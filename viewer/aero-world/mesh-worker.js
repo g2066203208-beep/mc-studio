@@ -13,8 +13,8 @@ export function compile(groups,height){
   for(const {p,coords} of b.items)for(let i=0;i<coords.length;i+=3)layers[coords[i+1]].push({p,x:coords[i],y:coords[i+1],z:coords[i+2]});
   let offset=0,uo=0;
   for(let y=0;y<height;y++){
-   for(const {p,x,y,z} of layers[y]){
-    for(let i=0;i<p.position.length;i+=3){pos[offset+i]=p.position[i]+x;pos[offset+i+1]=p.position[i+1]+y;pos[offset+i+2]=p.position[i+2]+z;}
+   for(const {p,x,y:by,z} of layers[y]){
+    for(let i=0;i<p.position.length;i+=3){pos[offset+i]=p.position[i]+x;pos[offset+i+1]=p.position[i+1]+by;pos[offset+i+2]=p.position[i+2]+z;}
     norm.set(p.normal,offset);uv.set(p.uv,uo);offset+=p.position.length;uo+=p.uv.length;
    }ends[y]=offset/3;
   }
