@@ -7,8 +7,10 @@ import {library,hashFile} from './support-library.js';
 import {signText} from './special-blocks.js';
 import {compile} from './mesh-worker.js';
 import {visualPlan} from './structure-render-plan.mjs';
+import {rotateState} from './block-rotation.mjs';
 const {installVoxelEditor}=await import('./voxel-editor.js'+new URL(import.meta.url).search);
 const {installShopUI}=await import('./shop-ui.js'+new URL(import.meta.url).search);
+const initialSearch=location.search;
 const previewMode=document.documentElement.dataset.preview==='true';
 const previewBase='../construction-preview/';
 const previewBuffers=new Map();
@@ -263,13 +265,13 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
  let missingMesh=null;if(miss.length){missingMesh=new THREE.InstancedMesh(missingGeo,missingMat,miss.length);const matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);missingMesh.setMatrixAt(i,matrix)});group.add(missingMesh);}
  for(const c of n.blocks){const t=c.id.endsWith('_wall_sign')?signText(c.nbt,c.state):previewMode&&c.id==='yuushya:board_black_framed_acrylic'&&c.pos[0]===14&&c.pos[1]===2&&c.pos[2]===15&&c.state.facing==='south'?laundryNameplate(): previewMode&&c.id==='createdeco:gray_placard'&&c.state.facing==='south'&&c.nbt?.Item?.id==='yuushya:washing_machine'?laundryPlacard():(await pressingTubContents(c)||await shopDisplay(c));if(t){t.position.set(...c.pos);t.userData.layer=c.pos[1];t.userData.pickPos=c.pos;t.traverse(o=>{if(o.isMesh){o.userData.owned=true;o.userData.ownMaterial=true;}});group.add(t);signs.push(t);}}
  const entry={group,meshes,missingMesh,miss,missEnds,countEnds,count:n.blocks.length,signs,repairs:plan.repairs.filter(c=>!miss.some(m=>m.pos.join(',')===c.pos.join(','))),bytes:result.bytes+miss.length*64};meshBytes+=entry.bytes;perf.builds++;perf.compileMs=performance.now()-begin;present(entry,k);}
-async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'编辑修改 · 尚未发布':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';setLayerBounds(nbt);fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
-$('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else select(selected.id)};
+async function select(id){if(world.on)return exitWorld(id);const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'编辑修改 · 尚未发布':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';setLayerBounds(nbt);fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
+$('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else if(world.on)void redrawWorld(false);else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
 $('layer').oninput=()=>{syncLayerLabel();if(activeScene&&!working)applyLayer(activeScene,sectionHeight());editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
 
 function updateFeed(){if(!selected)return;const i=entries.indexOf(selected);$('feedIndex').textContent=(i+1)+'/'+entries.length;$('prevBuilding').disabled=i<=0;$('nextBuilding').disabled=i>=entries.length-1;}
-function step(d){if(!selected)return;const i=entries.indexOf(selected)+d;if(i>=0&&i<entries.length){select(entries[i].id);canvas.animate([{transform:'translateY('+(d*30)+'px)',opacity:.65},{transform:'translateY(0)',opacity:1}],{duration:210,easing:'cubic-bezier(.2,.75,.2,1)'});const b=[...$('buildings').children].find(b=>b.dataset.id===entries[i].id);b?.scrollIntoView({block:'nearest',inline:'nearest'});}}
+function step(d){if(!selected||world.on)return;const i=entries.indexOf(selected)+d;if(i>=0&&i<entries.length){select(entries[i].id);canvas.animate([{transform:'translateY('+(d*30)+'px)',opacity:.65},{transform:'translateY(0)',opacity:1}],{duration:210,easing:'cubic-bezier(.2,.75,.2,1)'});const b=[...$('buildings').children].find(b=>b.dataset.id===entries[i].id);b?.scrollIntoView({block:'nearest',inline:'nearest'});}}
 $('prevBuilding').onclick=()=>step(-1);$('nextBuilding').onclick=()=>step(1);
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,button,a')||document.querySelector('dialog[open]'))return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();step(e.key==='ArrowDown'?1:-1);}});
 // Canvas gestures are exclusively OrbitControls: one finger rotates both axes,
@@ -301,6 +303,134 @@ function closeDirectory(){document.body.classList.remove('directory-open');$('di
 $('directoryToggle').onclick=()=>{const open=document.body.classList.toggle('directory-open');$('directoryToggle').setAttribute('aria-expanded',String(open));};
 $('directoryClose').onclick=closeDirectory;
 
+const WORLD_GRID=7,WORLD_CHUNK=16,WORLD_KEY='mc-studio-world-composer-v1',WORLD_MAX=24;
+const world={on:false,last:'',cells:[],version:0,focus:null,pending:false,ui:null};
+function normalizeWorld(value){
+ if(!Array.isArray(value))return [];
+ const result=[],seen=new Set();
+ for(const q of value){
+  if(!q||typeof q.id!=='string'||!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(q.id)||!Number.isInteger(q.x)||!Number.isInteger(q.z)||q.x<0||q.x>=WORLD_GRID||q.z<0||q.z>=WORLD_GRID||!Number.isInteger(q.r)||q.r<0||q.r>3)continue;
+  const id=q.x+','+q.z;if(seen.has(id))continue;seen.add(id);
+  result.push({id:q.id,x:q.x,z:q.z,r:q.r});if(result.length===WORLD_MAX)break;
+ }
+ return result;
+}
+function combineWorld(cells,structures){
+ const grade={corner_tavern:5},usable=cells.map(c=>[c,structures.get(c.id)]).filter(([,s])=>s&&s.dimensions[0]<=16&&s.dimensions[2]<=16);
+ const yBase=Math.max(0,...usable.map(([c])=>grade[c.id]||0));
+ const minx=Math.min(3,...usable.map(([c])=>c.x)),minz=Math.min(3,...usable.map(([c])=>c.z)),maxx=Math.max(3,...usable.map(([c])=>c.x)),maxz=Math.max(3,...usable.map(([c])=>c.z));
+ const out={dimensions:[16*(maxx-minx+1),1,16*(maxz-minz+1)],blocks:[],dataVersion:3955,entityCount:0,blockEntityCount:0};
+ for(const [c,s] of usable){
+  const [w,h,d]=s.dimensions,dy=yBase-(grade[c.id]||0);
+  out.dimensions[1]=Math.max(out.dimensions[1],dy+h);
+  for(const b of s.blocks){
+   const [a,y,t]=b.pos;const [x,z]=[[a,t],[d-1-t,a],[w-1-a,d-1-t],[t,w-1-a]][c.r];
+   const st=c.r?{...(rotateState(b.state,c.r)||b.state)}:b.state;
+   if(c.r){
+    const dirs=['north','east','south','west'],old=b.state||{};
+    for(let i=0;i<4;i++)if(Object.hasOwn(old,dirs[i]))delete st[dirs[i]];
+    for(let i=0;i<4;i++)if(Object.hasOwn(old,dirs[i]))st[dirs[(i+c.r)%4]]=old[dirs[i]];
+   }
+   out.blocks.push({...b,state:st,pos:[(c.x-minx)*16+x,dy+y,(c.z-minz)*16+z]});
+   if(b.nbt)out.blockEntityCount++;
+  }
+ }
+ return {out,usable:usable.length,yBase};
+}
+function installWorldComposer(){
+ const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs),button=(id,txt)=>el('button',{id,textContent:txt,type:'button'});
+ const toggle=button('worldToggle','大世界');toggle.className='world-toggle';$('search').after(toggle);
+ const style=el('style',{textContent:`
+.world-toggle,.world-dock-open,.world-head button,.world-actions button{font:inherit;font-weight:650;border:1px solid #8d9a83;background:#e5eadc;color:#334634;padding:6px 8px;min-height:34px;cursor:pointer}
+.world-toggle{width:100%;margin:5px 0}
+.world-composer{padding:8px 3px;color:#2b3930;min-width:0;overflow:auto}.world-composer small{display:block;font-size:11px;margin:6px 0}
+.world-head,.world-actions{display:flex;gap:4px;align-items:center;justify-content:space-between;margin-bottom:7px}.world-head button,.world-actions button{font-size:11px;padding:3px 4px;min-height:30px}
+.world-composer label{display:block;font-size:12px}.world-composer select{font:inherit;display:block;width:100%;min-width:0;background:#f7f8f2;border:1px solid #8d9a83;padding:6px;margin:3px 0}
+.world-map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:8px 0}.world-map button{min-width:0;aspect-ratio:1;border:1px solid #b9c4b5;background:#edf0e8;color:#3c624d;cursor:pointer;overflow:hidden;padding:1px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.world-map button.filled{background:#c7d8bb;border-color:#65885c}.world-map button[aria-pressed=true]{outline:2px solid #335947;outline-offset:-1px}.world-map button small{font-size:8px;line-height:1;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;margin:0}.world-status{font-size:11px;min-height:20px}
+.world-composer-active #buildings,.world-composer-active #search,.world-composer-active #editPanel,.world-composer-active #constructionPicker,.world-composer-active #previewRefresh,.world-composer-active #download,.world-composer-active #editToggle{display:none!important}.world-dock-open,.world-dock-enter{display:none}.world-composer-active .world-dock-enter{display:none!important}.world-composer-active .world-dock-open{margin-bottom:5px}
+@media(max-width:900px){.world-dock-enter{display:inline-block!important;width:auto;margin:0}.world-composer-active .world-dock-open{display:block;width:100%}}
+`});document.head.append(style);
+ const panel=el('section',{id:'worldComposer',className:'world-composer',hidden:true});panel.setAttribute('aria-label','大世界拼装');
+ const header=el('div',{className:'world-head'}),heading=el('strong',{textContent:'大世界拼装'}),exit=button('worldExit','返回蓝图库');header.append(heading,exit);
+ const label=el('label',{textContent:'建筑或道路模板'}),picker=el('select',{id:'worldTemplate'});picker.setAttribute('aria-label','建筑或道路模板');label.append(picker);
+ const map=el('div',{className:'world-map',id:'worldMap'});map.setAttribute('aria-label','区块地图，北在上');
+ const actions=el('div',{className:'world-actions'}),left=button('worldLeft','↶ 左转'),right=button('worldRight','↷ 右转'),remove=button('worldRemove','撤掉模板');actions.append(left,right,remove);
+ const status=el('div',{id:'worldStatus',className:'world-status'});status.setAttribute('role','status');
+ panel.append(header,label,el('small',{textContent:'上北下南 · 点空格放置，点已有模板后可转向。拼装保存在当前浏览器。'}),map,actions,status);
+ $('buildings').before(panel);
+ const mobile=button('worldDockOpen','区块地图 / 放模板');mobile.className='world-dock-open';mobile.hidden=true;$('feedDock').prepend(mobile);
+ const dock=button('worldDockEnter','大世界');dock.className='world-toggle world-dock-enter';document.querySelector('.feed-nav').prepend(dock);dock.onclick=()=>void openWorld();
+ world.ui={toggle,panel,header,exit,picker,map,left,right,remove,status,mobile};
+ try{world.cells=normalizeWorld(JSON.parse(localStorage.getItem(WORLD_KEY)||'[]'));}catch{}
+ toggle.onclick=()=>void openWorld();
+ exit.onclick=()=>void exitWorld();
+ mobile.onclick=()=>{$('directoryToggle').click();};
+ const act=(d)=>{if(world.pending||!world.focus)return;const p=world.cells.find(c=>c.x===world.focus.x&&c.z===world.focus.z);if(!p)return;p.r=(p.r+d+4)%4;void redrawWorld(true);};
+ left.onclick=()=>act(-1);right.onclick=()=>act(1);
+ remove.onclick=()=>{if(world.pending||!world.focus)return;world.cells=world.cells.filter(c=>c.x!==world.focus.x||c.z!==world.focus.z);void redrawWorld(true);};
+ refreshWorldUI();
+}
+function refreshWorldUI(){
+ if(!world.ui)return;
+ const {picker,map,left,right,remove}=world.ui,value=picker.value;
+ picker.replaceChildren(...entries.map(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name;return o;}));
+ if(entries.some(e=>e.id===value))picker.value=value;
+ const taken=new Map(world.cells.map(q=>[q.x+','+q.z,q])),fmt=q=>entries.find(e=>e.id===q.id)?.name||q.id;
+ const nodes=[];
+ for(let z=0;z<WORLD_GRID;z++)for(let x=0;x<WORLD_GRID;x++){
+  const cell=taken.get(x+','+z),b=document.createElement('button');b.type='button';b.dataset.worldX=x;b.dataset.worldZ=z;
+  b.setAttribute('aria-label','区块 '+x+'，'+z+(cell?' '+fmt(cell)+' '+cell.r*90+'°':' 空'));
+  const on=world.focus?.x===x&&world.focus?.z===z;b.setAttribute('aria-pressed',String(on));b.classList.toggle('filled',!!cell);
+  if(cell){const icon=document.createElement('span');icon.textContent=['↑','→','↓','←'][cell.r];const t=document.createElement('small');t.textContent=fmt(cell).replace(/^方块小镇 · /,'');b.append(icon,t);}else b.textContent='+';
+  b.disabled=world.pending;
+  b.onclick=()=>{world.focus={x,z};if(cell){refreshWorldUI();world.ui.status.textContent=fmt(cell)+' · '+cell.r*90+'°';return;}
+   if(!picker.value||world.cells.length>=WORLD_MAX){world.ui.status.textContent=picker.value?'当前布局最多放 24 个模板。':'先选择模板。';return;}
+   world.cells.push({id:picker.value,x,z,r:0});void redrawWorld(true);
+  };nodes.push(b);
+ }
+ map.replaceChildren(...nodes);const can=world.focus&&taken.has(world.focus.x+','+world.focus.z)&&!world.pending;left.disabled=right.disabled=remove.disabled=!can;
+}
+async function openWorld(){
+ if(!world.ui||world.pending)return;
+ if(!world.on){world.last=selected?.id||entries[0]?.id||'';world.on=true;editor?.close();document.body.classList.add('world-composer-active');
+  const ui=world.ui;ui.panel.hidden=false;ui.toggle.hidden=true;ui.mobile.hidden=false;
+  for(const id of ['download','editToggle','constructionPicker','previewRefresh'])$(id).hidden=true;
+  try{history.replaceState(null,'',location.pathname+'?mode=world')}catch{}
+ }
+ await redrawWorld(false);
+}
+async function exitWorld(id){
+ if(!world.on)return;
+ world.on=false;world.pending=false;document.body.classList.remove('world-composer-active');
+ const ui=world.ui;ui.panel.hidden=true;ui.toggle.hidden=false;ui.mobile.hidden=true;
+ closeDirectory();
+ for(const id of ['download','editToggle','constructionPicker','previewRefresh'])$(id).hidden=false;
+ const target=entries.find(e=>e.id===(id||world.last))||entries[0];if(target)await select(target.id);
+}
+async function redrawWorld(save){
+ if(!world.on||world.pending)return;
+ const {status}=world.ui;world.pending=true;refreshWorldUI();
+ let saved=true;if(save)try{localStorage.setItem(WORLD_KEY,JSON.stringify(world.cells));}catch{saved=false;}
+ const r=++rev;selectStart=performance.now();
+ try{
+  if(!world.cells.length){
+   nbt=null;clear();working=false;selected={id:'world-assembly',revision:'empty',name:'大世界拼装',mods:[]};
+   $('loading').hidden=true;$('warning').hidden=true;$('assetStatus').textContent='';modPanel();
+   $('name').textContent='大世界拼装';$('tag').textContent='选择模板，点空白区块放置';$('meta').textContent='0 个模板';$('previewRevision').textContent='浏览器拼装';
+   $('layer').max=0;$('layer').value=0;syncLayerLabel();status.textContent='选择模板，再点地图上的一个空格。';return;
+  }
+  status.textContent='正在拼装…';busy('正在合并蓝图');
+  const models=new Map();await Promise.all([...new Set(world.cells.map(x=>x.id))].map(async id=>{if(entries.some(e=>e.id===id))try{models.set(id,await data(id));}catch{}}));if(r!==rev||!world.on)return;
+  const {out,usable}=combineWorld(world.cells,models),meta=await previewMetadata(out);if(r!==rev||!world.on)return;
+  selected={id:'world-assembly',revision:String(++world.version),name:'大世界拼装',mods:meta.mods,unresolvedNamespaces:meta.unresolvedNamespaces};
+  nbt=out;clear();$('name').textContent='大世界拼装';$('tag').textContent='原版模板 · 16×16 区块拼装';$('meta').textContent=usable+' 个模板 · '+out.blocks.length.toLocaleString('zh-CN')+' 方块';$('previewRevision').textContent='浏览器拼装';
+  setLayerBounds(out);fit();await resources(out,r);if(r!==rev||!world.on)return;await render(r);
+  if(r===rev&&world.on)status.textContent=usable+' 个模板'+(usable<world.cells.length?'；另有 '+(world.cells.length-usable)+' 个模板未读取':'')+(saved?'':'；当前浏览器未能保存');
+ }catch(e){if(r===rev&&world.on){status.textContent='拼装暂未完成：'+e.message;fail(e);}}
+ finally{if(r===rev&&world.on){world.pending=false;refreshWorldUI();}}
+}
+
 if(previewMode){
  $('editToggle').hidden=false;
  shopUI=installShopUI({camera,canvas,structure:()=>nbt,id:()=>selected?.id,active:()=>activeScene,busy:()=>working,editing:()=>editor?.enabled,layer:sectionHeight});
@@ -328,7 +458,7 @@ if(previewMode){
  const picker=document.createElement('select');picker.id='constructionPicker';picker.setAttribute('aria-label','选择施工建筑');picker.style.cssText='width:100%;min-width:0;min-height:36px;margin:0 0 6px;padding:5px 8px;border:1px solid #a4afa1;background:#f7f8f2;color:#28312d;font:inherit';$('feedDock').prepend(picker);
  let polling=false;
  function refreshDirectory(){
-  $('total').textContent=entries.length;list();picker.replaceChildren(...entries.map(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name;return o;}));picker.value=selected?.id||requestedId||entries[0]?.id||'';picker.disabled=!entries.length;
+  $('total').textContent=entries.length;list();picker.replaceChildren(...entries.map(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name;return o;}));picker.value=selected?.id||requestedId||entries[0]?.id||'';picker.disabled=!entries.length;refreshWorldUI();
  }
  function reconcile(rows){
   const old=new Map(entries.map(e=>[e.id,e])),next=[];
@@ -348,7 +478,7 @@ if(previewMode){
   entries.push(entry);refreshDirectory();return entry;
  }
  async function poll(force=false){
-  if(polling||document.hidden||working)return;
+  if(polling||document.hidden||working||world.on)return;
   polling=true;refresh.disabled=true;
   const entry=selected,startingRev=rev;
   try{
@@ -392,7 +522,8 @@ if(previewMode){
  }
  picker.onchange=()=>select(picker.value);
  window.__pollConstruction=force=>poll(!!force);refresh.onclick=()=>poll(true);
- initialPreview().catch(fail);setInterval(()=>poll(false),previewApi.interval);
+ installWorldComposer();
+ initialPreview().then(()=>{if(new URLSearchParams(initialSearch).get('mode')==='world')return openWorld();}).catch(fail);setInterval(()=>poll(false),previewApi.interval);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(false);});
  window.addEventListener('pageshow',event=>{if(event.persisted)poll(false);});
  window.addEventListener('online',()=>poll(false));
