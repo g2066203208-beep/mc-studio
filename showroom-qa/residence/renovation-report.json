@@ -33,7 +33,7 @@
     "yuushya:stairs_smooth_dark_stonetile": 8,
     "yuushya:smooth_stonetile": 25
   },
-  "sha256": "45140e91dafc35581bcc692fa7d9aedc0a46a5ff7a97e7db5c89acb25447d24a",
+  "sha256": "00aa22a085e50a79c26c0aecabdfbf51cfb5b8976438e7080fa548eda6d17db6",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
