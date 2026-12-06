@@ -14,10 +14,7 @@ concurrency:
   group: "pages-model-viewer"
   cancel-in-progress: true
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout viewer
@@ -66,10 +63,42 @@ jobs:
           printf '%s' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../minecraft-buildings/"><title>我的世界建筑蓝图库</title><a href="../minecraft-buildings/">进入建筑蓝图库</a></html>' > viewer/aero-world/builder.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Preserve downloadable complete blueprint library and QA screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-buildings-tested-site
+          path: |
+            viewer/minecraft-buildings/
+            showroom-qa/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload static viewer website
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ./viewer
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check public site and real NBT response
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/minecraft-buildings/"
+          curl --fail --location --retry 5 --retry-all-errors --max-time 25 "$url" -o /tmp/blueprint-index.html
+          grep -q '建筑蓝图库' /tmp/blueprint-index.html
+          curl --fail --location --retry 5 --retry-all-errors --max-time 25 "${url}blueprints/townscape.nbt" -o /tmp/townscape.nbt
+          echo 'd131e555116e685b194c2aed8c2bcf9a16e78b730dffe6a7dc5f49866226ab09  /tmp/townscape.nbt' | sha256sum -c -
+          curl --fail --location --max-time 25 "${url}showroom-images/cottage-0.webp" -o /tmp/cover.webp
+          file /tmp/cover.webp
+          echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url"
+
