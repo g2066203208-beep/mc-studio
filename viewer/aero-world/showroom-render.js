@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {ModResourceLoader} from './showroom-resources.js';
 import {catalog} from './showroom-catalog.mjs';
+import {readStructure} from './nbt-reader.mjs';
 const assets=new ModResourceLoader(),canvas=document.querySelector('#stage'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -22,7 +23,7 @@ function setCamera(h,view){
 }
 async function draw(id,view=0){
  if(!ready)throw Error('Original asset archive not loaded');
- const h=catalog.find(x=>x.id===id);if(!h)throw Error('Unknown model');
+ const entry=catalog.find(x=>x.id===id);if(!entry)throw Error('Unknown model');const nbt=await readStructure(await fetch('./blueprints/'+id+'.nbt').then(r=>{if(!r.ok)throw Error('NBT unavailable');return r.arrayBuffer();}));const h={...entry,dimensions:nbt.dimensions,data:{blocks:nbt.blocks}};
  for(const o of root.children)o.dispose?.();root.clear();
  const cells=h.data.blocks.filter(c=>view!==2||c.pos[1]<=4),groups=new Map(),missing=new Set();
  for(const c of cells){const k=c.id+'|'+JSON.stringify(c.state);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c);}

@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'viewer/aero-world/showroom*'
+      - 'viewer/aero-world/nbt*'
+      - 'scripts/*nbt-library.mjs'
       - 'viewer/aero-world/builder.html'
       - 'scripts/showroom-fetch-vanilla.py'
       - '.github/workflows/aeroworld-showroom.yml'
@@ -25,7 +27,10 @@ jobs:
           python3 -m pip install --quiet Pillow
           python3 -m http.server 8765 --directory viewer > /tmp/showroom-http.log 2>&1 &
           export VANILLA_JAR="$RUNNER_TEMP/showroom-vanilla.jar"
+          node scripts/build-nbt-library.mjs
+          node scripts/test-nbt-library.mjs
           node viewer/aero-world/showroom-render-test.cjs
+          cp projects/aerogarage-townscape/evidence/front-before-after.jpg viewer/aero-world/showroom-images/townscape.jpg
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
@@ -34,6 +39,7 @@ jobs:
               p.unlink()
           PY
           node viewer/aero-world/showroom-ui-test.cjs
+          node viewer/aero-world/nbt-view-test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
