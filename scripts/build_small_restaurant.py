@@ -96,16 +96,18 @@ put(8,2,9,ys('small_soda',facing='north',waterlogged='false'))
 ns='kaleidoscope_cookery'
 devices={
  'stove':actual(ns,['stove','cooking_stove'],('stove',),('chimney','hood')),
- 'pot':actual(ns,['cooking_pot','pot','stockpot'],('cooking_pot','stockpot','pot'),('flower','soup','rice','plant','hotpot','potato','steam')),
+ 'wok':actual(ns,['pot','wok'],('wok',),()),
+ 'stockpot':actual(ns,['stockpot'],('stockpot',),('lid',)),
  'cutting':actual(ns,['cutting_board','chopping_board'],('cutting_board','chopping_board'),('food',)),
- 'sink':actual(ns,['sink','kitchen_sink','water_basin'],('sink','basin'),()),
+ 'sink':'minecraft:water_cauldron',
 }
 print('COOKERY_ASSETS',json.dumps(devices,ensure_ascii=False))
 # Stove at y1, pot directly on it. Preparation and wash on separate countertop.
 put(3,1,12,state(devices['stove'],facing='north'))
-put(3,2,12,state(devices['pot'],facing='north'))
+put(3,2,12,state(devices['wok'],facing='north'))
+put(4,1,12,state(devices['stove'],facing='north'));put(4,2,12,state(devices['stockpot'],facing='north'))
 put(5,1,12,table);put(5,2,12,state(devices['cutting'],facing='north'))
-put(7,1,12,state(devices['sink'],facing='north'))
+put(7,1,12,state(devices['sink'],level='3'))
 put(9,1,12,ys('refrigerator',facing='north',pos='bottom',waterlogged='false'));put(9,2,12,ys('refrigerator',facing='north',pos='top',waterlogged='false'))
 put(11,1,12,mc('barrel',facing='north',open='false'))
 put(2,1,1,mc('potted_azalea_bush'));put(13,1,1,mc('potted_fern'))
