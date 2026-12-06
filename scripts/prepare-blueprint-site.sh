@@ -45,11 +45,11 @@ node "$root/workspace-test.cjs"
 # Construction preview: pin known-good baseline, separate from the public catalog.
 preview=viewer/construction-preview
 mkdir -p "$preview"
-baseline=dfb21775504f87584f7a97249c3df28a2b3a644a
+baseline=b5ed77e4950b1ffd9dd9323bc1bf1b95bc933c7e
 raw="https://raw.githubusercontent.com/g2066203208-beep/mc-studio/$baseline"
 curl -fsSL --retry 3 "$raw/projects/minecraft-buildings/library/aerogarage_residence_v2.nbt" -o "$preview/residence.nbt"
 curl -fsSL --retry 3 "$raw/showroom-qa/residence/renovation-report.json" -o "$preview/revision.json"
-curl -fsSL --retry 3 "$raw/showroom-qa/residence/isometric.png" -o "$preview/cover.png"
+# Construction model changes independently; do not show a cover from an older build.
 python3 - <<'PY'
 import hashlib,json
 from pathlib import Path
@@ -58,7 +58,7 @@ p=Path('viewer/construction-preview')
 r=json.loads((p/'revision.json').read_text())
 assert hashlib.sha256((p/'residence.nbt').read_bytes()).hexdigest()==r['sha256']
 source=next(x for x in json.loads((root/'blueprints/catalog.json').read_text()) if x['id']=='townscape')
-entry={**source,'id':'residence','name':'方块小镇 · 住宅施工预览','tag':'住宅 · 1区块','count':r['non_air'],'dimensions':r['size'],'revision':r['sha256'],'thumbnail':'cover.png'}
+entry={**source,'id':'residence','name':'方块小镇 · 住宅施工预览','tag':'住宅 · 1区块','count':r['non_air'],'dimensions':r['size'],'revision':r['sha256'],'thumbnail':''}
 (p/'catalog.json').write_text(json.dumps([entry],ensure_ascii=False))
 html=(root/'workspace.html').read_text().replace('<html lang="zh-CN">','<html lang="zh-CN" data-preview="true">').replace('<head>','<head><base href="../minecraft-buildings/">').replace('<title>我的世界建筑蓝图库</title>','<title>住宅施工预览</title>')
 (p/'index.html').write_text(html)
