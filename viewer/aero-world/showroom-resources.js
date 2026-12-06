@@ -138,7 +138,21 @@ export class ModResourceLoader{
     const key=id+'|'+JSON.stringify(Object.entries(state).sort(([a],[b])=>a.localeCompare(b)));
     if(this.shapeCache.has(key))return this.shapeCache.get(key).clone(true);
     const special=await specialShape(this,id,state);if(special){this.shapeCache.set(key,special);return special.clone(true);}
-    const variants=await this.variants(id,state);
+    // Some native block entity renderers ship an empty block JSON but provide
+    // an authored 3D inventory model in the same official resource archive.
+    const barrel=id==='kaleidoscope_tavern:barrel',shaker=id==='kaleidoscope_tavern:shaker';
+    let variants;
+    if(barrel||shaker){
+      const nativeModel=barrel?'kaleidoscope_tavern:item/barrel':'kaleidoscope_tavern:item/shaker_3d';
+      if(!(await this.model(nativeModel))?.elements?.length)return null;
+      if(barrel){
+        if(!/^[0-8]$/.test(state.index??'')||!['floor','wall','ceiling'].includes(state.layer))return null;
+        if(state.index!=='4'||state.layer!=='floor'){
+          const companion=new THREE.Group();companion.userData.intentionalBlank=true;this.shapeCache.set(key,companion);return companion.clone(true);
+        }
+      }
+      variants=[{model:nativeModel,y:barrel?({north:180,east:270,south:0,west:90}[state.facing]??180):0}];
+    }else variants=await this.variants(id,state);
     if(!variants.length)return null;
     const complete=new THREE.Group(),ns=id.split(':')[0];
     for(const v of variants){
@@ -195,6 +209,14 @@ export class ModResourceLoader{
       }
       assembled.rotation.order='YXZ';
       assembled.rotation.set(-THREE.MathUtils.degToRad(v.x||0),-THREE.MathUtils.degToRad(v.y||0),0);
+      if(barrel||shaker){
+        const box=new THREE.Box3().setFromObject(assembled);
+        if(box.isEmpty())continue;
+        const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+        const factor=barrel?Math.min(2.92/size.x,2.92/size.y,2.92/size.z):Math.min(1,.48/Math.max(size.x,size.z),.72/size.y);
+        assembled.scale.setScalar(factor);
+        assembled.position.set(-center.x*factor,-.5-box.min.y*factor,-center.z*factor);
+      }
       complete.add(assembled);
     }
     let meshCount=0;complete.traverse(o=>{if(o.isMesh)meshCount++;});if(!meshCount){if(variants.every(v=>v?.model==='yuushya:extra_building_material/blank')){complete.userData.intentionalBlank=true;this.shapeCache.set(key,complete);return complete.clone(true);}return null;}
