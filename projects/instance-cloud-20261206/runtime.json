@@ -1,0 +1,54 @@
+{
+  "minecraft": "1.21.1",
+  "loader": {
+    "id": "neoforge",
+    "version": "21.1.268"
+  },
+  "java": {
+    "major": 21,
+    "observed": "OpenJDK 21.0.13.1+2-1-deb13u1"
+  },
+  "gradle": "9.2.1",
+  "moddevgradle": "2.0.148",
+  "neoform": "20240808.144430",
+  "modlauncher_target": "forgeclientdev",
+  "jvm_args": [
+    "-Xms512m",
+    "-Xmx3g"
+  ],
+  "gradle_jvm_args": [
+    "-Xmx2g"
+  ],
+  "gradle_workers_max": 4,
+  "render": {
+    "resolution": [
+      1280,
+      720
+    ],
+    "display": "Xvfb GLX, Mesa llvmpipe",
+    "library_env": {
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "LP_NUM_THREADS": "4",
+      "ALSOFT_DRIVERS": "null"
+    }
+  },
+  "launch_task": "runClient",
+  "dev_mod": {
+    "id": "aeroprobe",
+    "version": "0.0.1",
+    "source_kind": "local Gradle SourceSet; not a mods/ JAR",
+    "source_archive": "aeroprobe-source.zip",
+    "sha256": "0a0758d6525d0d78584a50757fda848c1605ca68d14ffba58d1941d78968b3b0"
+  },
+  "historical_startup": {
+    "source": "successful original instance launch (not the temporary port test)",
+    "world_usage": "successful entry observed; save and player state excluded",
+    "quick_play_optional": true,
+    "startup_parameters": [
+      "--width",
+      "1280",
+      "--height",
+      "720"
+    ]
+  }
+}

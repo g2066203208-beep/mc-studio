@@ -1,0 +1,9 @@
+{
+  "verified_mod_ids": 63,
+  "entered_world": false,
+  "scope": "World not required by launch check; true only if independently observed",
+  "install_source": "exact local files; no network dependency claims",
+  "jars_matching_sha256": 45,
+  "shader_packs_matching_sha256": 1,
+  "bare_title_client_render_marker_observed": true
+}
