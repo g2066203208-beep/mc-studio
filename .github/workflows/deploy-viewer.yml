@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p viewer/minecraft-buildings
           cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
-          cp viewer/aero-world/{workspace.css,workspace.js,mesh-worker.js,preview-session.js,structure-render-plan.mjs,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
+          cp viewer/aero-world/{workspace.css,workspace.js,mesh-worker.js,preview-session.js,structure-render-plan.mjs,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js,voxel-editor.js,structure-editor.mjs} viewer/minecraft-buildings/
           cp -r viewer/aero-world/{blueprints,showroom-images,prepared,vendor} viewer/minecraft-buildings/
           python3 - <<'PY'
           import os
