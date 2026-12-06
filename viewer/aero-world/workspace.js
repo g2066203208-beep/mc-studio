@@ -8,6 +8,7 @@ import {signText} from './special-blocks.js';
 import {compile} from './mesh-worker.js';
 import {visualPlan} from './structure-render-plan.mjs';
 const {installVoxelEditor}=await import('./voxel-editor.js'+new URL(import.meta.url).search);
+const {installShopUI}=await import('./shop-ui.js'+new URL(import.meta.url).search);
 const previewMode=document.documentElement.dataset.preview==='true';
 const previewBase='../construction-preview/';
 const previewBuffers=new Map();
@@ -21,7 +22,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});rend
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xe7eae2);scene.add(new THREE.HemisphereLight(0xffffff,0xa2ad99,1.55));const light=new THREE.DirectionalLight(0xfff4df,2.0);light.position.set(-30,65,-40);scene.add(light);
 const camera=new THREE.OrthographicCamera(-10,10,10,-10,.1,1000),controls=new OrbitControls(camera,canvas),root=new THREE.Group();scene.add(root);controls.enableDamping=true;controls.dampingFactor=.12;controls.minZoom=.35;controls.maxZoom=8;controls.maxPolarAngle=Math.PI*.96;
 let selected=null,nbt=null,rev=0,frameSize=10,working=false,needsFrame=true,assetQueue=Promise.resolve(),manual=new URLSearchParams(location.search).has('manualAssets');
-let editor=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:sectionHeight(),sectionDepth:previewMode?+$('layer').max-sectionHeight():null,performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
+let editor=null,shopUI=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:sectionHeight(),sectionDepth:previewMode?+$('layer').max-sectionHeight():null,performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
 
 // Publisher links are exact version URLs from the audited manifest. A download is
 // not an installation; only selected, hash-checked files are marked imported.
@@ -90,7 +91,7 @@ const missingMat=new THREE.MeshBasicMaterial({color:0xb95d88,wireframe:true}),mi
 function cancelCompile(){if(compileWorker){compileWorker.terminate();compileWorker=null;compileReject?.(new DOMException('Cancelled','AbortError'));compileReject=null;}}
 function disposeScene(entry){if(!entry)return;entry.group.traverse(o=>{if(o.userData.owned)o.geometry?.dispose();if(o.userData.ownMaterial){o.material?.map?.dispose();o.material?.dispose();}if(o.isInstancedMesh)o.dispose?.();});meshBytes-=entry.bytes;}
 function prune(){for(const [k,e] of scenes){if(scenes.size<=3&&meshBytes<=MAX_MESH_BYTES)break;if(e===activeScene)continue;scenes.delete(k);disposeScene(e);}}
-function clear(){cancelCompile();root.clear();activeScene=null;report=null;requestFrame();}
+function clear(){cancelCompile();root.clear();activeScene=null;report=null;shopUI?.sync();requestFrame();}
 function requestFrame(){if(frameRequested||document.hidden)return;frameRequested=true;requestAnimationFrame(()=>{frameRequested=false;if(document.hidden)return;controls.update();renderer.render(scene,camera);perf.frames++;});}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestFrame();});
 function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),a=w/h;renderer.setSize(w,h,false);camera.left=-frameSize*a;camera.right=frameSize*a;camera.top=frameSize;camera.bottom=-frameSize;camera.updateProjectionMatrix();requestFrame();}
@@ -160,7 +161,7 @@ function applyLayer(entry,limit){for(const mesh of entry.meshes){mesh.geometry.s
  if(entry.missingMesh)entry.missingMesh.count=entry.missEnds[limit]||0;for(const x of entry.signs)x.visible=x.userData.layer<=limit;
  const shown=entry.countEnds[limit]||0,missingIds={},missing=entry.missEnds[limit]||0;for(let i=0;i<missing;i++){const id=entry.miss[i].id;missingIds[id]=(missingIds[id]||0)+1;}
  report={count:entry.count,shown,missing,missingIds,textured:entry.meshes.length,visualRepairs:entry.repairs};$('warning').hidden=!missing;$('warning').textContent=missing+' 方块待加载';$('assetStatus').textContent=missing?'缺失 '+missing+' 块：'+Object.keys(missingIds).join('、'):'材质已载入';requestFrame();}
-function present(entry,k){root.clear();activeScene=entry;root.add(entry.group);scenes.delete(k);scenes.set(k,entry);applyLayer(entry,sectionHeight());prune();renderer.render(scene,camera);perf.frames++;$('loading').hidden=true;working=false;modPanel();perf.lastReadyMs=performance.now()-selectStart;if(!perf.firstReadyMs)perf.firstReadyMs=performance.now();requestFrame();}
+function present(entry,k){root.clear();activeScene=entry;root.add(entry.group);scenes.delete(k);scenes.set(k,entry);applyLayer(entry,sectionHeight());prune();renderer.render(scene,camera);perf.frames++;$('loading').hidden=true;working=false;modPanel();shopUI?.sync();perf.lastReadyMs=performance.now()-selectStart;if(!perf.firstReadyMs)perf.firstReadyMs=performance.now();requestFrame();}
 function workerCompile(groups,height){cancelCompile();return new Promise((resolve,reject)=>{
  let w;try{w=new Worker(new URL('./mesh-worker.js',import.meta.url),{type:'module'});}catch(e){try{resolve(compile(groups,height));}catch(err){reject(err);}return;}
  compileWorker=w;compileReject=reject;let timeout;
@@ -269,6 +270,7 @@ $('directoryClose').onclick=closeDirectory;
 
 if(previewMode){
  $('editToggle').hidden=false;
+ shopUI=installShopUI({camera,canvas,structure:()=>nbt,id:()=>selected?.id,active:()=>activeScene,busy:()=>working,editing:()=>editor?.enabled,layer:sectionHeight});
  editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,syncPublic:()=>window.__pollConstruction?.(true),layer:sectionHeight,reveal:y=>{if(y>sectionHeight()){$('layer').value=y;$('layer').dispatchEvent(new Event('input'));}},reload:()=>select(selected.id),
  replace:async n=>{
   const entry=selected,r=++rev;working=true;try{
