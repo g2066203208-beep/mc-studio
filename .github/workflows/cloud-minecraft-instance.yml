@@ -1,0 +1,89 @@
+name: Cloud Minecraft instance reproduction
+on:
+  push:
+    branches:
+      - feat/cloud-instance-repro-20261206
+    paths:
+      - 'projects/instance-cloud-20261206/**'
+      - '.github/workflows/cloud-minecraft-instance.yml'
+  pull_request:
+    paths:
+      - 'projects/instance-cloud-20261206/**'
+      - '.github/workflows/cloud-minecraft-instance.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Audit only, download and install, or launch the actual dev client
+        type: choice
+        required: true
+        default: audit
+        options: [audit, install, launch]
+
+permissions:
+  contents: read
+
+env:
+  INSTANCE_PROJECT: projects/instance-cloud-20261206
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check installed-version inventory and config archive
+        run: python3 "$INSTANCE_PROJECT/tooling/install.py" --audit | tee instance-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cloud-minecraft-instance-audit
+          path: |
+            instance-audit.json
+            projects/instance-cloud-20261206/mod-manifest.json
+            projects/instance-cloud-20261206/config-manifest.json
+            projects/instance-cloud-20261206/runtime.json
+          if-no-files-found: error
+
+  reproduce:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify and install all exact dependencies
+        run: python3 "$INSTANCE_PROJECT/tooling/install.py" --destination "$RUNNER_TEMP/cloud-minecraft"
+      - name: Install Linux virtual-display dependencies
+        if: inputs.mode == 'launch'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Start Minecraft and check the real loader
+        if: inputs.mode == 'launch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Separate sandbox; no copied player/world/account data; launch to title screen only.
+          log="$RUNNER_TEMP/instance-client.log"
+          timeout --kill-after=10s 15m bash "$INSTANCE_PROJECT/tooling/start-linux.sh" "$RUNNER_TEMP/cloud-minecraft" >"$log" 2>&1 &
+          p=$!
+          trap 'kill "$p" 2>/dev/null || true' EXIT
+          for i in $(seq 1 600); do
+            if grep -q 'Loaded .* recipes\|OpenAL initialized\|Created: .*atlas' "$log" && \
+              python3 "$INSTANCE_PROJECT/tooling/check-launch.py" "$log" > instance-launch-summary.json; then
+              cat instance-launch-summary.json
+              exit 0
+            fi
+            if ! kill -0 "$p" 2>/dev/null; then
+              echo 'Client stopped before the expected loader/runtime markers.' >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          echo 'Client did not produce expected markers before timeout.' >&2
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'launch' && success()
+        with:
+          name: cloud-minecraft-client-summary
+          path: instance-launch-summary.json

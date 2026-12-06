@@ -50,3 +50,6 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 ## 2026-12-06：AeroGarage 样板区副本
 
 按用户要求只在独立任务分支保留 [原生结构快照](../projects/aerogarage-townscape/)。原 AeroGarage 审核世界、既有 Mod 和旧工作流未覆盖。导出范围为两个区块的建筑，不含玩家存档或第三方二进制；见项目 README 区分原世界实走与导入后的待测项。
+
+## 2026-12-06：完整云端 Minecraft 实例
+如需还原云电脑真实运行环境，不要只安装 AeroGarage 建筑使用的几个 Mod。使用 [云端实例锁定版](../projects/instance-cloud-20261206/) 和独立 Actions 流程。版本冻结为 MC 1.21.1 / NeoForge 21.1.268 / Java 21；这不替其他工程升级加载器。原私人存档和账号不入库。

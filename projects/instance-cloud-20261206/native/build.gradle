@@ -1,0 +1,55 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = '21.1.268'
+    mods { aeroprobe { sourceSet(sourceSets.main) } }
+    runs {
+        client {
+            client()
+            gameDirectory = project.file(providers.gradleProperty('runDir').getOrElse('run'))
+            jvmArguments.addAll('-Xms512m', '-Xmx' + (findProperty('walkerClientHeap') ?: '3g'))
+            if (providers.gradleProperty('yardGiantTest').isPresent()) jvmArguments.add('-Dyard.giant.test=true')
+            if (providers.gradleProperty('microChassis').isPresent()) jvmArguments.add('-Dmicro.chassis=true')
+            if (providers.gradleProperty('microShell').isPresent()) jvmArguments.add('-Dmicro.shell=true')
+            if (providers.gradleProperty('microCockpit').isPresent()) jvmArguments.add('-Dmicro.cockpit=true')
+            if (providers.gradleProperty('microWired').isPresent()) jvmArguments.add('-Dmicro.wired=true')
+            if (providers.gradleProperty('microCompact').isPresent()) jvmArguments.add('-Dmicro.compact=true')
+            if (providers.gradleProperty('microCompactLowSeat').isPresent()) jvmArguments.add('-Dmicro.compact.low.seat=true')
+            if (providers.gradleProperty('microCompactLedge').isPresent()) jvmArguments.add('-Dmicro.compact.ledge=true')
+            if (providers.gradleProperty('microCompactTire').isPresent()) jvmArguments.add('-Dmicro.compact.tire=' + providers.gradleProperty('microCompactTire').get())
+            if (providers.gradleProperty('microCompactExteriorFilm').isPresent()) jvmArguments.add('-Dmicro.compact.show.exterior=true')
+            if (providers.gradleProperty('microCompactRetro').isPresent()) jvmArguments.add('-Dmicro.compact.retro=true')
+            if (providers.gradleProperty('microCompactClosedShell').isPresent()) jvmArguments.add('-Dmicro.compact.closed.shell=true')
+            if (providers.gradleProperty('microCompactCopycatShell').isPresent()) jvmArguments.add('-Dmicro.compact.copycat.shell=true')
+            if (providers.gradleProperty('microCompactRearLift').isPresent()) jvmArguments.add('-Dmicro.compact.rear.lift=true')
+            if (providers.gradleProperty('microCompactManualBoard').isPresent()) jvmArguments.add('-Dmicro.compact.manual.board=true')
+            if (providers.gradleProperty('microCompactRearPack').isPresent()) jvmArguments.add('-Dmicro.compact.rearpack=true')
+            if (providers.gradleProperty('microCompactAligned').isPresent()) jvmArguments.add('-Dmicro.compact.aligned=true')
+            if (providers.gradleProperty('microCompactHill').isPresent()) jvmArguments.add('-Dmicro.compact.hill=true')
+            if (providers.gradleProperty('microCompactIsolate').isPresent()) jvmArguments.add('-Dmicro.compact.isolate=true')
+            if (providers.gradleProperty('microCompactRamp').isPresent()) jvmArguments.add('-Dmicro.compact.ramp=true')
+            if (providers.gradleProperty('microCompactFourSteer').isPresent()) jvmArguments.add('-Dmicro.compact.foursteer=true')
+            if (providers.gradleProperty('microCompactFuelHatch').isPresent()) jvmArguments.add('-Dmicro.compact.fuel.hatch=true')
+            if (providers.gradleProperty('microCompactFuel').isPresent()) jvmArguments.add('-Dmicro.compact.fuel=true')
+            if (providers.gradleProperty('microCompactRails').isPresent()) jvmArguments.add('-Dmicro.compact.rails=true')
+            if (providers.gradleProperty('microCompactLow').isPresent()) jvmArguments.add('-Dmicro.compact.low=true')
+            if (providers.gradleProperty('microCompactSwap').isPresent()) jvmArguments.add('-Dmicro.compact.swap=true')
+            if (providers.gradleProperty('microCompactFront').isPresent()) jvmArguments.add('-Dmicro.compact.front=' + providers.gradleProperty('microCompactFront').get())
+            if (providers.gradleProperty('microTypewriter').isPresent()) jvmArguments.add('-Dmicro.typewriter=true')
+            if (providers.gradleProperty('microTypewriterBoost').isPresent()) jvmArguments.add('-Dmicro.typewriter.boost=true')
+            if (providers.gradleProperty('microWiredLap').isPresent()) jvmArguments.add('-Dmicro.wired.lap=true')
+            if (providers.gradleProperty('microCockpitBench').isPresent()) jvmArguments.add('-Dmicro.cockpit.bench=true')
+            if (providers.gradleProperty('microCockpitPointer').isPresent()) jvmArguments.add('-Dmicro.cockpit.pointer=true')
+            if (providers.gradleProperty('microExam').isPresent()) jvmArguments.add('-Dmicro.exam=true')
+            if (providers.gradleProperty('microOverhead').isPresent()) jvmArguments.add('-Dmicro.exam.overhead=true')
+            if (providers.gradleProperty('microManual').isPresent()) jvmArguments.add('-Dmicro.manual=true')
+            programArguments.addAll('--width', '1280', '--height', '720')
+            if (providers.gradleProperty('quickWorld').isPresent()) {
+                programArguments.addAll('--quickPlaySingleplayer', providers.gradleProperty('quickWorld').get())
+            }
+        }
+    }
+}

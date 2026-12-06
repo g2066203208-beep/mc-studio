@@ -4,6 +4,10 @@
 
 GitHub 是共享开发中心，桌面端与网页端通过同一仓库交接。新会话先读 [交接说明](docs/HANDOFF.md)。远程仓库：[g2066203208-beep/mc-studio](https://github.com/g2066203208-beep/mc-studio)。初始化 PR 已合入 main，[首次云端构建成功](https://github.com/g2066203208-beep/mc-studio/actions/runs/39402002769)，可在该运行页面的 Artifacts 下载 JAR 压缩包。
 
+## 云端完整 Minecraft 实例
+
+[2026-12-06 云端实例锁定版](projects/instance-cloud-20261206/)依据实际原生启动提取：全部 45 个外层 JAR、63 个运行时 Mod ID、经筛查的配置、自制源码和 GitHub Actions 复现入口。它独立于建筑结构包，不含私人存档或账号。
+
 ## 四个独立玩法项目（仓库结构，2026-10-22）
 
 本仓库是 MC Studio **多 Mod 工作室**，而不是一个把所有玩法塞在一起的 Mod。
