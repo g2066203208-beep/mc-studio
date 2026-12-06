@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {readShop,restoreState,orderAvailable,quote,checkout,pickup,replenish} from './shop-core.mjs';
-const labels={honey_bottle:'蜂蜜',clay_pot_milk_tea:'奶茶',barley_tea:'大麦茶',flower_tea:'花茶',sticky_candy:'糖果',cookie:'饼干',milk_bucket:'牛奶',tea_egg:'茶叶蛋',baozi:'包子',sticky_rice_cake:'糯米糕',fried_spring_roll:'春卷',meat_pie:'肉饼'};
+const labels={soda:'汽水',small_soda:'小瓶汽水',milk:'盒装牛奶',strawberry_milk:'草莓牛奶',chocolate_milk:'巧克力奶',milk_tea:'奶茶',potato_chips:'薯片',snack:'袋装零食',cookie:'饼干',bar_of_chocolate:'巧克力',sticky_candy:'糖果',ice_cream_cup:'杯装冰淇淋'};
 const label=id=>labels[id.split(':')[1]]??id.split(':')[1];
 const linesText=lines=>lines.map(l=>label(l.item)+' ×'+l.count).join('、');
 const make=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el;};
