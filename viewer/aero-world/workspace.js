@@ -8,7 +8,7 @@ import {signText} from './special-blocks.js';
 import {compile} from './mesh-worker.js';
 import {visualPlan} from './structure-render-plan.mjs';
 const previewMode=document.documentElement.dataset.preview==='true';
-const previewApi=previewMode?await import('./preview-session.js'):null;
+const previewApi=previewMode?await import('./preview-session.js'+new URL(import.meta.url).search):null;
 const entries=await fetch(previewMode?'../construction-preview/catalog.json':'./blueprints/catalog.json').then(r=>{if(!r.ok)throw Error('目录 '+r.status);return r.json();});
 const $=id=>document.getElementById(id),canvas=$('canvas'),assets=new ModResourceLoader(),prepared=new PreparedModels(),dataCache=new Map(),shapeCache=new Map();
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.35:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;
