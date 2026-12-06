@@ -45,7 +45,7 @@ node "$root/workspace-test.cjs"
 # Construction preview: pin known-good baseline, separate from the public catalog.
 preview=viewer/construction-preview
 mkdir -p "$preview"
-baseline=b5ed77e4950b1ffd9dd9323bc1bf1b95bc933c7e
+baseline=96080f67bb1a0cd8f988ffbbb525685a15e42072
 raw="https://raw.githubusercontent.com/g2066203208-beep/mc-studio/$baseline"
 curl -fsSL --retry 3 "$raw/projects/minecraft-buildings/library/aerogarage_residence_v2.nbt" -o "$preview/residence.nbt"
 curl -fsSL --retry 3 "$raw/showroom-qa/residence/renovation-report.json" -o "$preview/revision.json"
