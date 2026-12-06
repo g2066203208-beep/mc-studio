@@ -115,7 +115,8 @@ async function previewMetadata(structure){
   if(!j){unresolvedNamespaces.push(ns);continue;}
   const row=files.get(j.file)||{...j,direct:true,blocks:0,namespaces:[]};row.blocks+=count;row.namespaces.push(ns);files.set(j.file,row);
  }
- const queue=[...files.values()];for(let i=0;i<queue.length;i++){for(const req of queue[i].requires||[]){const j=jars.find(x=>x.ids.includes(req));if(!j||files.has(j.file))continue;const row={...j,direct:false,blocks:0,namespaces:[]};files.set(j.file,row);queue.push(row);}}
+ const byProject=new Map(jars.filter(j=>j.page?.includes('modrinth.com/mod/')).map(j=>[j.page.split('/mod/')[1].split('/')[0],j]));
+ const queue=[...files.values()];for(let i=0;i<queue.length;i++){const dependencies=[...(queue[i].requires||[]).map(req=>jars.find(x=>x.ids.includes(req))),...(queue[i].publisherRequires||[]).map(req=>byProject.get(req))];for(const j of dependencies){if(!j||files.has(j.file))continue;const row={...j,direct:false,blocks:0,namespaces:[]};files.set(j.file,row);queue.push(row);}}
  return {count:structure.blocks.length,dimensions:structure.dimensions,mods:[...files.values()].sort((a,b)=>Number(b.direct)-Number(a.direct)||b.blocks-a.blocks),unresolvedNamespaces};
 }
 function keepPreviewDownload(buffer,id,revision){
@@ -130,8 +131,9 @@ async function readRemote(row){
 function data(id){
  if(!dataCache.has(id)){
   const e=entries.find(x=>x.id===id);
-  const task=previewMode&&e?.remote?readRemote(e.remote).then(({buffer,structure,meta})=>{
-   Object.assign(e,meta,{revision:e.remote.revision});keepPreviewDownload(buffer,id,e.revision);return structure;
+  const remote=e?.remote;
+  const task=previewMode&&remote?readRemote(remote).then(({buffer,structure,meta})=>{
+   if(e.remote?.revision!==remote.revision)throw Error('施工版本已变化，请重试');Object.assign(e,meta,{revision:remote.revision});keepPreviewDownload(buffer,id,remote.revision);return structure;
   }):fetch(previewMode?previewPath(id):'./blueprints/'+id+'.nbt').then(r=>{if(!r.ok)throw Error('NBT '+r.status);return r.arrayBuffer()}).then(readStructure);
   dataCache.set(id,task.catch(e=>{dataCache.delete(id);throw e}));
  }return dataCache.get(id);
