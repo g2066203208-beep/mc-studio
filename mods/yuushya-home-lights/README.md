@@ -1,14 +1,9 @@
-# Yuushya Home Lights
+# 方块小镇家用灯适配 · Yuushya Home Lights
 
-NeoForge add-on for Minecraft **1.21.1** (Java 21; tested target NeoForge **21.1.268**) and Yuushya Townscape **2.2.3**. Install the same add-on on both client and any dedicated server; continue using Yuushya's original items to place lamps. Empty-main-hand right-click turns a supported lamp off, then on. No switches, wiring, commands or hidden light blocks are used.
+推荐 **1.1.0**。适配 Minecraft 1.21.1、Java 21、NeoForge 21.1.268、方块小镇 Yuushya 2.2.3。继续用方块小镇自己的灯，空着主手右键熄灯，再点一次恢复。没有 Create Deco 依赖。多人游戏在客户端和服务器安装同一版本。
 
-Supported Yuushya IDs: `modern_lamp_0`, `modern_lamp_1`, `modern_lamp_2`, `modern_lamp_ceiling`, `round_ceiling_lamp`, `gothic_ceiling_lamp`, `desk_lamp_0`, `desk_lamp_1`, `desk_lamp_2`. Other blocks are not intercepted. The fluorescent variants are intentionally excluded because they have extra form states.
+- [1.1.0 安装包](dist/yuushya-home-lights-1.1.0.jar)
+- [完整可构建源码（1.1.0）](dist/yuushya-home-lights-1.1.0-sources-project.tar.gz)
+- [1.1.0 原生游戏验证](verification-1.1.0.md)
 
-Yuushya 2.2.3 registers these originals at a fixed light level of 15. Turning one off swaps to a zero-emission companion block state in the same position. That state is saved normally, preserves facing and waterlogging, uses Yuushya's existing model and outline/collision, and drops the original item. Turning it back on restores the original block state. Shader/resource-pack effects can still affect the appearance of the unlit fixture independently of the Minecraft block light. No upstream textures, geometry or JARs are bundled.
-
-To uninstall, turn all switched-off lights back on and back up the save first: worlds containing unlit companion blocks require this add-on. Original lit lamp states and untouched Yuushya blocks do not depend on it.
-
-## Build and test
-- Java 21: `./gradlew build` (Gradle 9.2.1).
-- For the native integration test, put the unmodified official Yuushya 2.2.3 and Architectury 13.0.12 for NeoForge JARs in ignored `runtime-mods/`, and accept the Minecraft EULA for the disposable test directory. Run `./gradlew runGameTestServer`.
-- The integration test clicks an original ceiling lamp with and without a held item, checks exact state/orientation restoration, and measures column block-light propagation before / after / after turning back on.
+本目录历史源文件对应 1.0.0；以上源码包是已验证的完整 1.1.0 项目，包含登记表、生成脚本及游戏测试。升级请删除旧版 JAR，避免重复模组 ID；仍保留原九种灯的关灯方块 ID。灯关着时不要卸载该模组。网站静态建筑预览不是 Minecraft，不运行该开关。
