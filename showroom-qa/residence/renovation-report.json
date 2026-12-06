@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "1bd1e798bbcb7b7b550f9bfe603f254e607bd2364abd4788ce7cefbd7d881107",
+  "sha256": "173df0b80dd0f876ce4a45b4a5bcd81342d466597c7b458bf2919613e954685c",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "9353b1e283bdcc6faac0190642ed9bd2cb72116fc6d2674a15539a0d75ef4c2b",
+  "parent_revision_sha256": "1bd1e798bbcb7b7b550f9bfe603f254e607bd2364abd4788ce7cefbd7d881107",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -429,19 +429,14 @@
         7
       ],
       [
-        13,
-        9,
-        6
-      ],
-      [
-        13,
-        9,
-        5
-      ],
-      [
         12,
         9,
-        5
+        7
+      ],
+      [
+        11,
+        9,
+        7
       ]
     ],
     "validation": "block-level route clearance, backing wall and roof exit; native climb and neighbour updates not yet tested",
@@ -452,8 +447,9 @@
       8
     ],
     "top_rung_asset": "yuushya:iron_ladder_top",
-    "backing": "existing west wall",
-    "unnecessary_surround_removed": true
+    "backing": "existing west wall; Yuushya facing=west has collision minimum x=0",
+    "unnecessary_surround_removed": true,
+    "obstructions_removed": true
   },
   "interior_details": {
     "door_adjacent_glazing_removed": [
@@ -673,8 +669,8 @@
       }
     ],
     "curtains": {
-      "openings": 7,
-      "paired_panes": 14,
+      "openings": 11,
+      "paired_panes": 18,
       "matched_to_each_actual_glass_pane": true
     },
     "refrigerator_verified": {
@@ -691,7 +687,29 @@
         "top"
       ],
       "stove_front_verified": "north"
-    }
+    },
+    "front_windows": [
+      [
+        6,
+        2,
+        6
+      ],
+      [
+        8,
+        2,
+        6
+      ],
+      [
+        6,
+        6,
+        6
+      ],
+      [
+        8,
+        6,
+        6
+      ]
+    ]
   },
   "refuse_bin": {
     "pos": [
@@ -702,5 +720,5 @@
     "beside_front_entrance": true
   },
   "parent_revision_sha256_of_changes": "a7f8d6c7e6b6643b6dc393ee6cd10958a4dea0b8a728d85cbe081978433b9fa0",
-  "nbt_ref": "fe7a250a21f235a200766ae9e8cd6fc1e078ce3c"
+  "nbt_ref": "d76b52ca4badb43c1c9a73c5c08903f23142cfe2"
 }
