@@ -143,3 +143,46 @@ button:disabled{opacity:.6;box-shadow:0 0 0 1px #8f9681,0 3px 0 #8f9681}
  .mod-panel.expanded #modToggle{grid-column:3;grid-row:1}
  .mod-panel.expanded .mod-actions{grid-template-columns:minmax(0,1fr) auto}
 }
+
+/* V8: restrained pixel construction console; thin outlines and a single
+   raised lower edge instead of the heavy double-bevel inventory buttons. */
+:root{--ink:#28312d;--muted:#68736c;--paper:#f6f5ef;--panel:#eeefe8;--line:#d4d9d0;--dark:#27372f;--grass:#47754d}
+button,.download,.mod-actions a,.import-mod{
+ border:1px solid #a4afa1;border-bottom:2px solid #8e9b8a;
+ background:#f7f8f2;color:var(--ink);box-shadow:0 1px 0 #a7b1a2;
+ font-weight:650;letter-spacing:0;font-size:12px;padding:8px 11px;
+ min-height:40px;margin-bottom:1px;
+}
+.primary,.download,.mod-actions .get-mod:not(.stored){border:1px solid #366543;border-bottom:2px solid #294e34;background:#497951;color:#fff;box-shadow:0 1px 0 #294e34}
+.top-btn{border:1px solid #52695a;border-bottom:2px solid #182a20;background:#354a3c;color:#f2f6ed;box-shadow:0 1px 0 #182a20}
+button:not(:disabled):active,.download:active,.mod-actions a:active,.import-mod:active{transform:translateY(1px);box-shadow:0 0 0 transparent}
+button:disabled{box-shadow:none;background:#e4e8df;color:#788476}
+.building{background:#f4f6ef;border:1px solid #c7d1c4;box-shadow:none;text-align:left}
+.building.selected{background:#e1eadb;border-color:#8aa381;box-shadow:inset 3px 0 #63855d}
+#stage{background:#e7eae2}.top{border-bottom:2px solid #76916c;box-shadow:none}
+#layer::-webkit-slider-runnable-track{height:6px;border:0;background:#aebca8;box-shadow:none}
+#layer::-webkit-slider-thumb{width:22px;height:24px;margin-top:-9px;border:1px solid #658261;border-bottom:3px solid #52734f;background:#eaf1e5;box-shadow:0 1px 0 #658261}
+#layer::-moz-range-track{height:6px;border:0;background:#aebca8}
+#layer::-moz-range-thumb{width:22px;height:24px;border:1px solid #658261;border-bottom:3px solid #52734f;background:#eaf1e5;box-shadow:0 1px 0 #658261}
+.panel{border:1px solid #aab7a7;box-shadow:0 6px 20px #27372f26}
+.mod-card{border:1px solid #d0d8cb;box-shadow:none;background:#fbfcf7;padding:12px}
+.mod-heading b{font-size:15px}.mod-card h3{color:#2e4231}.mod-state.warn{color:#88602b}
+@media(max-width:1049px) and (orientation:portrait){
+ :root{--top-height:calc(52px + env(safe-area-inset-top))}
+ .top{height:var(--top-height);padding-left:12px;padding-right:12px;gap:7px}
+ .top-btn{min-height:34px;padding:5px 8px}.brand b{font-size:14px}
+ .feed-dock{padding:9px 14px 6px;border-top:1px solid #b8c5b5}
+ .model-head{gap:8px}.model-head h1{font-size:18px;font-weight:730;margin:2px 0 3px}
+ .tag{font-size:10px;letter-spacing:.06em;color:#63805c}
+ .model-head .download{min-height:40px;padding:7px 10px}
+ .section-row{min-height:42px;padding:3px 0 4px;gap:7px}
+ .section-row label{font-size:11px}.view-toggle{min-height:38px;padding:5px 8px}
+ .feed-actions{padding:4px 0 0;gap:3px}
+ .feed-nav .preview-refresh{min-height:36px;min-width:90px;padding:6px 10px}
+ .preview-revision{font-size:10px;font-variant-numeric:tabular-nums}
+ .mod-panel:not(.expanded){min-height:48px;padding:4px 14px max(4px,env(safe-area-inset-bottom));background:#eef0e8;border-top:1px solid #d4d9d0}
+ .mod-heading{min-height:40px}.mod-heading #modToggle{min-height:36px}
+ .mod-panel.expanded #modToggle,.mod-panel.expanded #downloadAll{min-height:44px}
+ .mod-panel.expanded #modList{gap:10px}
+}
+@media(max-width:350px) and (orientation:portrait){.top{gap:4px;padding-left:8px;padding-right:8px}.top-btn{padding:4px 5px}.brand b{font-size:12px}.feed-dock{padding-left:10px;padding-right:10px}.model-head h1{font-size:16px}.model-head .download{padding:6px;font-size:11px}}
