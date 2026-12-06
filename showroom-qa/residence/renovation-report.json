@@ -6,7 +6,7 @@
     16
   ],
   "ground": 256,
-  "non_air": 1007,
+  "non_air": 983,
   "block_entities": 15,
   "modified_positions": 246,
   "stair": {
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "173df0b80dd0f876ce4a45b4a5bcd81342d466597c7b458bf2919613e954685c",
+  "sha256": "f89524a360a8feec023a083f6777dd6bfd0138d0d378bebbeee6b2fd325af35a",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "1bd1e798bbcb7b7b550f9bfe603f254e607bd2364abd4788ce7cefbd7d881107",
+  "parent_revision_sha256": "173df0b80dd0f876ce4a45b4a5bcd81342d466597c7b458bf2919613e954685c",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -449,7 +449,212 @@
     "top_rung_asset": "yuushya:iron_ladder_top",
     "backing": "existing west wall; Yuushya facing=west has collision minimum x=0",
     "unnecessary_surround_removed": true,
-    "obstructions_removed": true
+    "obstructions_removed": true,
+    "outer_parapet_closed_loop": true,
+    "outer_parapet_positions": [
+      [
+        2,
+        9,
+        6
+      ],
+      [
+        2,
+        9,
+        7
+      ],
+      [
+        2,
+        9,
+        8
+      ],
+      [
+        2,
+        9,
+        9
+      ],
+      [
+        2,
+        9,
+        10
+      ],
+      [
+        2,
+        9,
+        11
+      ],
+      [
+        2,
+        9,
+        12
+      ],
+      [
+        2,
+        9,
+        13
+      ],
+      [
+        3,
+        9,
+        6
+      ],
+      [
+        3,
+        9,
+        13
+      ],
+      [
+        4,
+        9,
+        6
+      ],
+      [
+        4,
+        9,
+        13
+      ],
+      [
+        5,
+        9,
+        6
+      ],
+      [
+        5,
+        9,
+        13
+      ],
+      [
+        6,
+        9,
+        6
+      ],
+      [
+        6,
+        9,
+        13
+      ],
+      [
+        7,
+        9,
+        6
+      ],
+      [
+        7,
+        9,
+        13
+      ],
+      [
+        8,
+        9,
+        6
+      ],
+      [
+        8,
+        9,
+        13
+      ],
+      [
+        9,
+        9,
+        6
+      ],
+      [
+        9,
+        9,
+        13
+      ],
+      [
+        10,
+        9,
+        6
+      ],
+      [
+        10,
+        9,
+        13
+      ],
+      [
+        11,
+        9,
+        6
+      ],
+      [
+        11,
+        9,
+        13
+      ],
+      [
+        12,
+        9,
+        6
+      ],
+      [
+        12,
+        9,
+        10
+      ],
+      [
+        12,
+        9,
+        11
+      ],
+      [
+        12,
+        9,
+        12
+      ],
+      [
+        12,
+        9,
+        13
+      ],
+      [
+        13,
+        9,
+        6
+      ],
+      [
+        13,
+        9,
+        10
+      ],
+      [
+        14,
+        9,
+        6
+      ],
+      [
+        14,
+        9,
+        10
+      ],
+      [
+        15,
+        9,
+        6
+      ],
+      [
+        15,
+        9,
+        7
+      ],
+      [
+        15,
+        9,
+        8
+      ],
+      [
+        15,
+        9,
+        9
+      ],
+      [
+        15,
+        9,
+        10
+      ]
+    ],
+    "canopy_removed": 42,
+    "interior_access_kept_clear": true
   },
   "interior_details": {
     "door_adjacent_glazing_removed": [
@@ -709,6 +914,28 @@
         6,
         6
       ]
+    ],
+    "door_lamps": [
+      [
+        4,
+        3,
+        5
+      ],
+      [
+        10,
+        3,
+        5
+      ],
+      [
+        4,
+        7,
+        5
+      ],
+      [
+        10,
+        7,
+        5
+      ]
     ]
   },
   "refuse_bin": {
@@ -720,5 +947,5 @@
     "beside_front_entrance": true
   },
   "parent_revision_sha256_of_changes": "a7f8d6c7e6b6643b6dc393ee6cd10958a4dea0b8a728d85cbe081978433b9fa0",
-  "nbt_ref": "d76b52ca4badb43c1c9a73c5c08903f23142cfe2"
+  "nbt_ref": "ef08c7f842109d57ecff0e9f0c0704508550e9a6"
 }
