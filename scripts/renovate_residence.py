@@ -183,6 +183,143 @@ try:
 except Exception as exc:
  # Do not publish a broken fake ladder just to match an aesthetic request.
  ladder_check['reason']='Mod ladder not verified: '+str(exc)
+
+# V4: inspect the locked original models, not names or guessed facing.
+# Bounds are in Minecraft model units, and variant y rotation uses the same
+# negative rotation as the actual browser model loader.
+import math,itertools
+archive=zipfile.ZipFile(io.BytesIO(raw))
+def resource(path):
+ return json.loads(archive.read(path))
+def model_elements(name,seen=()):
+ ns,rel=name.split(':',1) if ':' in name else ('minecraft',name)
+ if name in seen:return []
+ path=f'assets/{ns}/models/{rel}.json'
+ if path not in archive.namelist():return []
+ m=resource(path)
+ if 'elements' in m:return m['elements']
+ if 'children' in m:return [el for c in m['children'].values() for el in c.get('elements',[])]
+ return model_elements(m['parent'],seen+(name,)) if 'parent' in m else []
+def rot(point,axis,degree,origin):
+ p=[v-o for v,o in zip(point,origin)];a=math.radians(degree);c,s=math.cos(a),math.sin(a)
+ j,k={'x':(1,2),'y':(2,0),'z':(0,1)}[axis]
+ p[j],p[k]=c*p[j]-s*p[k],s*p[j]+c*p[k]
+ return [v+o for v,o in zip(p,origin)]
+def boxes(variant):
+ if isinstance(variant,list):variant=variant[0]
+ out=[]
+ for e in model_elements(variant['model']):
+  corners=[]
+  for point in itertools.product(*zip(e['from'],e['to'])):
+   r=e.get('rotation')
+   if r:point=rot(point,r['axis'],r['angle'],r.get('origin',[8,8,8]))
+   point=rot(point,'x',-variant.get('x',0),[8,8,8])
+   point=rot(point,'y',-variant.get('y',0),[8,8,8]);corners.append(point)
+  out.append(([min(p[i] for p in corners) for i in range(3)],[max(p[i] for p in corners) for i in range(3)]))
+ return out
+def variants(block):
+ m=resource('assets/yuushya/blockstates/'+block.split(':')[1]+'.json')
+ for key,v in m.get('variants',{}).items():
+  prop=dict(s.split('=',1) for s in key.split(',') if '=' in s)
+  if prop.get('waterlogged','false')!='false':continue
+  b=boxes(v)
+  if b:yield prop,b
+def extent(b):
+ return [min(q[0][i] for q in b) for i in range(3)],[max(q[1][i] for q in b) for i in range(3)]
+def state_index(block,prop):
+ state=Compound({'Name':String(block)})
+ if prop:state['Properties']=Compound({k:String(v) for k,v in prop.items()})
+ if state not in palette:palette.append(state)
+ return palette.index(state)
+# A ladder must sit at the east edge of its cell, flush with the west side
+# of x=2. Facing names are not a substitute for inspecting the geometry.
+ladder_variants=[]
+for prop,b in variants('yuushya:iron_ladder'):
+ lo,hi=extent(b)
+ if hi[0]>=15.5 and lo[0]>=8 and hi[1]-lo[1]>=14:
+  ladder_variants.append((hi[0]-lo[0],prop,lo,hi))
+assert ladder_variants,'No flush wall-facing iron ladder geometry'
+_,lp,llo,lhi=min(ladder_variants,key=lambda r:r[0])
+ladder_id='yuushya:iron_ladder'
+for y in range(1,9):setb(1,y,11,state_index(ladder_id,lp))
+ladder_check.update(selected=ladder_id,properties=lp,model_bounds=[llo,lhi],reason='Climbable iron ladder: model reaches support face x=16')
+# Pick thin continuous rail members: a real horizontal member must span
+# the complete cell at upper-body height. A post alone cannot qualify.
+rail_options={}
+for name in archive.namelist():
+ if not name.startswith('assets/yuushya/blockstates/') or not name.endswith('.json'):continue
+ short=name.split('/')[-1][:-5]
+ if not any(k in short for k in ('fence','railing','guardrail')) or any(k in short for k in ('gate','door','barbed')):continue
+ block='yuushya:'+short
+ for prop,b in variants(block):
+  lo,hi=extent(b)
+  for axis in (0,2):
+   other=2-axis
+   if hi[other]-lo[other]>9 or hi[1]<12:continue
+   if not any(q[0][axis]<=.6 and q[1][axis]>=15.4 and q[1][1]>=10 and q[0][1]>=3 and q[1][other]-q[0][other]<=6 for q in b):continue
+   rail_options.setdefault((block,axis),[]).append((prop,lo,hi))
+families=[b for b,axis in rail_options if axis==0 and (b,2) in rail_options]
+assert families, 'No verified full-span thin railing family'
+family=sorted(families,key=lambda b:('iron' not in b,'stone' in b,b))[0]
+def rail_state(axis):
+ prop,lo,hi=min(rail_options[family,axis],key=lambda r:(abs((r[0].get('pos') or '')!='none'),r[2][2]-r[1][2] if axis==0 else r[2][0]-r[1][0]))
+ return state_index(family,prop),{'block':family,'properties':prop,'bounds':[lo,hi]}
+rx,rxmeta=rail_state(0);rz,rzmeta=rail_state(2)
+# Continuous slim balcony rail, side returns and stair handrails, with
+# an uninterrupted walking strip at z5. No bulky solid-block parapet.
+for x in range(2,13):
+ setb(x,4,4,cap)
+ setb(x,5,4,rx)
+for x in (2,15):setb(x,5,5,rz)
+for x in (13,14):setb(x,5,6,rx)
+for x in (12,15):
+ for z in range(1,5):
+  setb(x,z,z,accent)
+  setb(x,z+1,z,rz)
+# Roof safety rails replace the solid bulky parapet only where the floor
+# below supports them; preserve the ladder exit at x2,z11.
+for x in range(2,13):
+ for z in (6,13):
+  if bid(at(x,9,z)) in ('yuushya:embbed_stone_bricks','yuushya:light_gray_worn_concrete'):
+   setb(x,9,z,rx)
+   if bid(at(x,10,z))=='yuushya:slab_pale_bricks_1':setb(x,10,z,a)
+for z in range(7,13):
+ for x in (2,12):
+  if x==2 and z==11:continue
+  if bid(at(x,9,z)) in ('yuushya:embbed_stone_bricks','yuushya:light_gray_worn_concrete'):
+   setb(x,9,z,rz)
+   if bid(at(x,10,z))=='yuushya:slab_pale_bricks_1':setb(x,10,z,a)
+# Integrate WC entry beneath one continuous narrow canopy with the
+# stair landing. Match stone trim; don't block public passage below.
+for x in (13,14,15):
+ for z in range(6,10):
+  setb(x,4,z,cap if x==15 else tile)
+for z in range(6,9):
+ setb(15,3,z,accent)
+# Select a thin real pillar model (full height, substantially narrower
+# than a block) from the mod, not a whole concrete cube.
+posts=[]
+for name in archive.namelist():
+ if not name.startswith('assets/yuushya/blockstates/') or not name.endswith('.json'):continue
+ short=name.split('/')[-1][:-5]
+ if not any(k in short for k in ('pillar','column','post')) or any(k in short for k in ('sign','lamp','fence','wallpaper')):continue
+ block='yuushya:'+short
+ for prop,b in variants(block):
+  lo,hi=extent(b)
+  if lo[1]<=.5 and hi[1]>=15.5 and 2<=hi[0]-lo[0]<=8 and 2<=hi[2]-lo[2]<=8 and abs(lo[0]+hi[0]-16)<2 and abs(lo[2]+hi[2]-16)<2:
+   posts.append((block,prop,lo,hi))
+assert posts,'No verified slim pillar model'
+pb,pp,plo,phi=sorted(posts,key=lambda p:('white' not in p[0] and 'gray' not in p[0],'concrete' not in p[0],p[0]))[0]
+post=state_index(pb,pp)
+for x in (2,11):
+ for y in (1,2,3):setb(x,y,15,post)
+# Use matched end posts under the entrance canopy, outside the two-cell
+# public route. Retain solid privacy walls and existing furniture.
+for y in (1,2):setb(15,y,8,post)
+model_audit={'rail_x':rxmeta,'rail_z':rzmeta,'pillar':{'block':pb,'properties':pp,'bounds':[plo,phi]},'ladder':ladder_check}
+print('V4_MODEL_AUDIT',json.dumps(model_audit,ensure_ascii=False))
+archive.close()
+
 print('LADDER_AUDIT',json.dumps(ladder_check,ensure_ascii=False))
 
 # Static full-height walking-cell reachability check. Conservative: furniture,
@@ -224,9 +361,9 @@ for label,target in [('楼梯下通道入口',(12,1,4)),('楼梯下通道',(13,1
  routes.append(route(public,target,label))
 assert all(bid(at(12,y,z))=='yuushya:white_worn_concrete' for y in (1,2,3) for z in range(9,14))
 assert props(13,1,9).get('facing')=='north' and bid(at(13,1,14))=='yuushya:white_worn_concrete'
-assert all(floor(x,5,4) for x in range(2,13)) and floor(2,5,5) and floor(15,5,5)
+assert all(at(x,5,4)==rx for x in range(2,13)) and at(2,5,5)==rz and at(15,5,5)==rz
 assert all(floor(x,4,z) for x in (2,12) for z in range(6,14))
-assert all(floor(x,y,15) for x in (2,11) for y in (1,2,3))
+assert all(at(x,y,15)==post for x in (2,11) for y in (1,2,3))
 for label,target in [('二楼左户门口',(4,5,6)),('二楼左户室内',(4,5,7)),('二楼右户门口',(10,5,6)),('二楼右户室内',(10,5,7)),('二楼平台右侧',(14,5,5))]:
  routes.append(route(upper,target,label))
 for label,target in [('屋顶中央',(7,9,10)),('屋顶设备旁',(8,9,10))]:
@@ -253,7 +390,7 @@ for y in range(1,9):
  assert bid(at(1,y,11))==ladder_id
  assert not is_air(2,y,11),('ladder support missing',y)
 assert is_air(1,9,11) and is_air(1,10,11) and walkable((2,9,11))
-route_report={'method':'conservative block-cell walkability with explicit stair and ladder checks; not native collision physics','routes':routes,'reachable_ground_cells':len(ground),'reachable_upper_cells':len(upper),'reachable_roof_cells':len(roof),'room_and_gallery_floor_holes':holes,'door_pairs':doors,'ladder_segments':8,'stair_lanes':2,'guarded_edges':[[x,5,4] for x in range(2,13)]+[[2,5,5],[15,5,5],[13,5,6],[14,5,6],[1,9,10],[1,9,12]],'public_route_excludes_private_rooms':True,'toilet_privacy_wall':True,'ladder_resource':ladder_check}
+route_report={'method':'conservative block-cell walkability with explicit stair and ladder checks; not native collision physics','routes':routes,'reachable_ground_cells':len(ground),'reachable_upper_cells':len(upper),'reachable_roof_cells':len(roof),'room_and_gallery_floor_holes':holes,'door_pairs':doors,'ladder_segments':8,'stair_lanes':2,'guarded_edges':[[x,5,4] for x in range(2,13)]+[[2,5,5],[15,5,5],[13,5,6],[14,5,6],[1,9,10],[1,9,12]],'public_route_excludes_private_rooms':True,'toilet_privacy_wall':True,'ladder_resource':ladder_check,'model_geometry_audit':model_audit}
 print('ROUTE_AUDIT',json.dumps({k:v for k,v in route_report.items() if k!='routes'},ensure_ascii=False))
 for r in routes:print('ROUTE_PASS',r['label'],r['length'],r['cells'][-1])
 
