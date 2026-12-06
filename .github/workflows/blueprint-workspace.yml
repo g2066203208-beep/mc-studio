@@ -1,9 +1,10 @@
 name: Blueprint single page UI QA
 on:
   push:
-    branches: [feat/blueprint-local-mod-render]
+    branches: [feat/blueprint-performance-v4]
     paths:
       - 'viewer/aero-world/workspace*'
+      - 'viewer/aero-world/mesh-worker.js'
       - 'viewer/aero-world/special-blocks.js'
       - 'viewer/aero-world/support-library.js'
       - 'viewer/aero-world/pack-loader.js'
@@ -38,10 +39,10 @@ jobs:
             asset-report/asset-audit.json
           if-no-files-found: warn
       - name: Preserve screenshots on a separate branch
-        if: success() && github.ref == 'refs/heads/feat/blueprint-local-mod-render'
+        if: success() && github.ref == 'refs/heads/feat/blueprint-performance-v4'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f showroom-qa/workspace
           git commit -m "QA: verified live 3D workspace responsive screenshots"
-          git push origin HEAD:refs/heads/qa/blueprint-local-${GITHUB_SHA}
+          git push origin HEAD:refs/heads/qa/blueprint-perf-${GITHUB_SHA}
