@@ -50,7 +50,7 @@ jobs:
           import os
           from pathlib import Path
           rev=os.environ['GITHUB_SHA'][:12]
-          for p in (Path('viewer/minecraft-buildings/index.html'),Path('viewer/construction-preview/index.html')):
+          for p in (Path('viewer/minecraft-buildings/index.html'),Path('viewer/construction-preview/index.html'),Path('viewer/construction-store/index.html')):
               s=p.read_text().replace('href="./workspace.css"',f'href="./workspace.css?v={rev}"').replace('src="./workspace.js"',f'src="./workspace.js?v={rev}"')
               assert f'workspace.css?v={rev}' in s and f'workspace.js?v={rev}' in s
               p.write_text(s)
