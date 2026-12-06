@@ -1,0 +1,92 @@
+{
+  "id": "modern_convenience_store",
+  "size": [
+    16,
+    12,
+    16
+  ],
+  "non_air": 677,
+  "ground": 256,
+  "sha256": "23546921bee655814a1e6369a6f97704c286f8fddd6fe08f54f9a8d996ed328b",
+  "route_targets": {
+    "入口左": [
+      8,
+      3
+    ],
+    "入口右": [
+      9,
+      3
+    ],
+    "主货架通道": [
+      7,
+      7
+    ],
+    "左侧货架": [
+      7,
+      8
+    ],
+    "右侧货架": [
+      8,
+      8
+    ],
+    "冷柜": [
+      7,
+      12
+    ],
+    "结账顾客侧": [
+      11,
+      6
+    ],
+    "收银员侧": [
+      13,
+      6
+    ],
+    "用餐区": [
+      4,
+      6
+    ],
+    "后排通道": [
+      10,
+      11
+    ]
+  },
+  "reachable_cells": 186,
+  "verified_mod_blockstates": 23,
+  "materials": {
+    "yuushya:smooth_stonetile": 74,
+    "yuushya:pale_bricks_1": 14,
+    "yuushya:cut_tile": 168,
+    "yuushya:white_worn_concrete": 93,
+    "minecraft:gray_concrete": 22,
+    "minecraft:glass_pane": 29,
+    "yuushya:slab_pale_bricks_1": 62,
+    "yuushya:light_gray_worn_concrete": 36,
+    "minecraft:potted_azalea_bush": 1,
+    "yuushya:raw_spruce_table": 5,
+    "minecraft:potted_fern": 1,
+    "yuushya:slab_pale_bricks": 123,
+    "yuushya:classroom_chair": 2,
+    "yuushya:refrigerator": 8,
+    "minecraft:green_concrete": 10,
+    "minecraft:sea_lantern": 9,
+    "yuushya:goods_shelf_soft_drink": 2,
+    "yuushya:goods_shelf_potatochip": 1,
+    "yuushya:goods_shelf_snack": 1,
+    "minecraft:birch_door": 4,
+    "yuushya:shop_sign": 1,
+    "yuushya:goods_shelf_milk": 1,
+    "yuushya:goods_shelf_jam": 1,
+    "yuushya:goods_shelf_shampoo": 1,
+    "yuushya:goods_shelf_mini_boxes": 1,
+    "yuushya:small_soda": 1,
+    "yuushya:checkout_computer": 1,
+    "yuushya:bread_with_egg": 1,
+    "yuushya:air_conditioner": 1,
+    "yuushya:recycle_bin_0": 1,
+    "minecraft:barrel": 2
+  },
+  "limitations": [
+    "Static cell route checks; native collision and trading not yet tested.",
+    "Checkout is decorative; no copied player ownership or Create network."
+  ]
+}
