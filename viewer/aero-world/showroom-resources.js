@@ -181,13 +181,15 @@ export class ModResourceLoader{
           const arr=[...vert[0],...vert[1],...vert[2],...vert[1],...vert[3],...vert[2]];
           const uv=face.uv||({down:[el.from[0],16-el.to[2],el.to[0],16-el.from[2]],up:[el.from[0],el.from[2],el.to[0],el.to[2]],north:[16-el.to[0],16-el.to[1],16-el.from[0],16-el.from[1]],south:[el.from[0],16-el.to[1],el.to[0],16-el.from[1]],west:[el.from[2],16-el.to[1],el.to[2],16-el.from[1]],east:[16-el.to[2],16-el.to[1],16-el.from[2],16-el.from[1]]})[side];
           const u0=uv[0]/16,u1=uv[2]/16,v0=1-uv[1]/16,v1=1-uv[3]/16;
-          const pts=[[u0,v1],[u1,v1],[u0,v0],[u1,v1],[u1,v0],[u0,v0]];
+          // JSON face rotation permutes the corners of this atlas sub-rectangle.
+          // Rotating atlas-space UVs would read a completely different texture region.
+          const pts=[[0,0],[1,0],[0,1],[1,0],[1,1],[0,1]];
           const rotate=((face.rotation||0)/90)%4;
           const uvs=pts.flatMap(([u,v])=>{
-             if(rotate===1)return [v,1-u];
-             if(rotate===2)return [1-u,1-v];
-             if(rotate===3)return [1-v,u];
-             return [u,v];
+             if(rotate===1)[u,v]=[v,1-u];
+             else if(rotate===2)[u,v]=[1-u,1-v];
+             else if(rotate===3)[u,v]=[1-v,u];
+             return [u0+(u1-u0)*u,v1+(v0-v1)*v];
           });
           const geo=new THREE.BufferGeometry();
           geo.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));
