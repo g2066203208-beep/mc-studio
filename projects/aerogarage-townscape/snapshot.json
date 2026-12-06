@@ -13,6 +13,7 @@
   "block_positions": 8192,
   "palette_entries": 140,
   "block_entities": 27,
-  "merchant_entities": 2,
-  "sha256": "3588db192f858eb36e6719019fc654e48b02aedb8023a540c2f5155ef8478803"
+  "merchant_entities_in_template": 0,
+  "merchant_setup_count": 2,
+  "sha256": "d131e555116e685b194c2aed8c2bcf9a16e78b730dffe6a7dc5f49866226ab09"
 }

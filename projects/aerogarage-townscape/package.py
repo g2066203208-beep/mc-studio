@@ -22,8 +22,8 @@ if not nbt.startswith(b"\x0a\x00\x00") or not all(s in nbt for s in (b"DataVersi
     raise SystemExit("Malformed structure NBT")
 if manifest["origin"] != [16, 70, 0] or manifest["dimensions"] != [32, 16, 16]:
     raise SystemExit("Unexpected footprint")
-if manifest["block_positions"] != 8192 or manifest["merchant_entities"] != 2:
-    raise SystemExit("Missing positions or merchant entities")
+if manifest["block_positions"] != 8192 or (manifest["merchant_entities_in_template"] != 0 or manifest["merchant_setup_count"] != 2):
+    raise SystemExit("Missing positions or merchant setup")
 if json.loads((pack / "pack.mcmeta").read_text())["pack"]["pack_format"] != 48:
     raise SystemExit("Unexpected pack format")
 out = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
