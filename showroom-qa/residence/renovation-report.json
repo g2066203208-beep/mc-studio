@@ -6,7 +6,7 @@
     16
   ],
   "ground": 256,
-  "non_air": 985,
+  "non_air": 999,
   "block_entities": 16,
   "modified_positions": 246,
   "stair": {
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "085f9c1fbac944eec1121837c9b16205f54e4b91c86843c89d0a05b0055c3d2a",
+  "sha256": "4d9f8a666c23c506027319d9f299dab0cecd3061adfdea7783ec5fbb98c7e90b",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "082770b9f77935d4dbf2af1a74badccaa4bc5fb400742f9c98703ea30f570987",
+  "parent_revision_sha256": "085f9c1fbac944eec1121837c9b16205f54e4b91c86843c89d0a05b0055c3d2a",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -275,7 +275,24 @@
         13,
         8
       ]
-    ]
+    ],
+    "basin": [
+      14,
+      1,
+      5
+    ],
+    "wc": [
+      14,
+      1,
+      8
+    ],
+    "floor_drain": [
+      14,
+      0,
+      7
+    ],
+    "drainage_modeling": "physical grate, recessed channel, and outlet; no compatible in-game sewage simulation",
+    "ceiling_hole_sealed": true
   },
   "rear_laundry": {
     "door_lower": [
@@ -326,11 +343,33 @@
       ]
     ],
     "washer_front": "west",
-    "freestanding_rack": [
-      6,
-      1,
-      15
-    ]
+    "residential_drying_line": {
+      "wall_anchors": [
+        [
+          3,
+          3,
+          14
+        ],
+        [
+          11,
+          3,
+          14
+        ]
+      ],
+      "garments": [
+        [
+          5,
+          3,
+          14
+        ],
+        [
+          9,
+          3,
+          14
+        ]
+      ],
+      "unbroken": true
+    }
   },
   "side_facade": {
     "matched_stair_stone_skirt": true,
@@ -471,14 +510,15 @@
         12
       ]
     ],
-    "lamp_control": "Create Deco cage lamp, empty hand right click, no external wiring",
+    "lamp_control": "Yuushya native appearance; real right-click emission toggle needs separate custom compatibility",
     "asset_orientation_checked": [
       "old_tv",
       "fan_",
       "laptop",
       "classroom_chair"
     ],
-    "checks": "Geometry and source definitions only; native interaction and roof climb not yet walked"
+    "checks": "Geometry and source definitions only; native interaction and roof climb not yet walked",
+    "lamp_style": "Yuushya residential only"
   },
   "refuse_bin": {
     "pos": [
@@ -488,5 +528,5 @@
     ],
     "beside_front_entrance": true
   },
-  "nbt_ref": "2e79fc8397ddd8322057f542ac8cca9bfd045bf9"
+  "nbt_ref": "2b4eb00c54923e95cd333907653aff5e4aad308c"
 }
