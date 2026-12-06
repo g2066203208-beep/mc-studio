@@ -8,6 +8,10 @@ python3 scripts/aeroworld-audit-assets.py --out asset-report --jars "$original"
 npm install --no-save playwright-core@1.51.1 three@0.164.1 jszip@3.10.1
 python3 -m pip install --quiet Pillow
 mkdir -p "$root/vendor/addons/controls" "$root/showroom-images"
+# Keep the clean public route in sync with each ESM imported by the editor and shop.
+mkdir -p viewer/minecraft-buildings
+cp "$root"/{block-rotation.mjs,shop-core.mjs,shop-ui.js,shop-ui.css} viewer/minecraft-buildings/
+
 cp node_modules/three/build/three.module.js "$root/vendor/"
 cp node_modules/three/examples/jsm/controls/OrbitControls.js "$root/vendor/addons/controls/"
 cp node_modules/jszip/dist/jszip.min.js "$root/vendor/"
