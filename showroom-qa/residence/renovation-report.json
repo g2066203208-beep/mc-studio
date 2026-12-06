@@ -1,0 +1,41 @@
+{
+  "source_sha256": "d131e555116e685b194c2aed8c2bcf9a16e78b730dffe6a7dc5f49866226ab09",
+  "size": [
+    16,
+    16,
+    16
+  ],
+  "ground": 256,
+  "non_air": 958,
+  "block_entities": 15,
+  "modified_positions": 128,
+  "stair": {
+    "width": 2,
+    "rise": 4,
+    "direction": "south",
+    "entry": [
+      13,
+      0,
+      0
+    ],
+    "landing": [
+      13,
+      4,
+      5
+    ],
+    "head_clearance_blocks": 2
+  },
+  "materials": {
+    "minecraft:air": 24,
+    "yuushya:light_gray_worn_concrete": 41,
+    "yuushya:stone_fence": 8,
+    "yuushya:embbed_stone_bricks": 22,
+    "yuushya:stairs_smooth_dark_stonetile": 8,
+    "yuushya:smooth_stonetile": 25
+  },
+  "sha256": "45140e91dafc35581bcc692fa7d9aedc0a46a5ff7a97e7db5c89acb25447d24a",
+  "limitations": [
+    "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
+    "The apartment is a private construction draft, not a public gallery listing."
+  ]
+}
