@@ -3,7 +3,7 @@ const repo='g2066203208-beep/mc-studio',branch='construction-library',folder='bl
 const api='https://api.github.com/repos/'+repo+'/contents/'+folder+'?ref='+branch;
 const raw='https://raw.githubusercontent.com/'+repo+'/'+branch+'/'+folder+'/';
 const valid=/^[a-z0-9][a-z0-9_-]{0,63}\.nbt$/;
-let catalog=null,checkedAt=0,inflight=null;
+let catalog=null,checkedAt=0,inflight=null;const names=new Map();
 export const interval=120000; // 30 anonymous directory requests/hour, below GitHub's typical 60/h quota.
 export async function latestCatalog(force=false){
  if(inflight)return inflight;
@@ -13,6 +13,14 @@ export async function latestCatalog(force=false){
   if(!r.ok)throw Error(r.status===403||r.status===429?'GitHub 请求限额，请稍后刷新':'蓝图目录 '+r.status);
   const rows=await r.json();if(!Array.isArray(rows))throw Error('施工目录无效');
   const list=rows.filter(e=>e.type==='file'&&valid.test(e.name)&&/^[a-f0-9]{40}$/.test(e.sha)&&e.size>0&&e.size<=32*1024*1024).map(e=>({id:e.name.slice(0,-4),revision:e.sha,bytes:e.size,file:e.name})).sort((a,b)=>a.id.localeCompare(b.id));
+  const metadata=new Map(rows.filter(e=>e.type==='file'&&e.name.endsWith('.json')&&e.size>0&&e.size<16384).map(e=>[e.name,e]));
+  await Promise.all(list.map(async entry=>{
+   const meta=metadata.get(entry.id+'.json');if(!meta)return;
+   try{let m=names.get(meta.sha);if(!m){const r=await fetch(raw+encodeURIComponent(meta.name)+'?blob='+meta.sha,{signal:AbortSignal.timeout(4000)});if(!r.ok)return;m=await r.json();names.set(meta.sha,m);}
+    if(typeof m.name==='string'&&m.name.trim())entry.name=m.name.trim().slice(0,100);
+    if(typeof m.tag==='string'&&m.tag.trim())entry.tag=m.tag.trim().slice(0,100);
+   }catch{}
+  }));
   catalog=list;checkedAt=Date.now();return list;
  })();try{return await inflight}finally{inflight=null;}
 }
