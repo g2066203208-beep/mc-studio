@@ -6,7 +6,7 @@
     16
   ],
   "ground": 256,
-  "non_air": 968,
+  "non_air": 987,
   "block_entities": 15,
   "modified_positions": 246,
   "stair": {
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "c5e70c9a7362e897ed0bccb0761c40b63a3f43f9947bc94b1d622338b176399a",
+  "sha256": "be2b7d22a04343241d76a18bac6ad19ea08a15bf3687347b855929b9e3325fb7",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -232,6 +232,66 @@
       "properties": {
         "facing": "west"
       }
-    }
+    },
+    "reachability_totals_for_parent_revision": true
+  },
+  "parent_revision_sha256": "c5e70c9a7362e897ed0bccb0761c40b63a3f43f9947bc94b1d622338b176399a",
+  "side_toilet_entrance": {
+    "door_lower": [
+      12,
+      1,
+      4
+    ],
+    "opens_from": "west",
+    "under_stair": "upper_run",
+    "original_doorway": "internal_passage",
+    "route_xz": [
+      [
+        11,
+        4
+      ],
+      [
+        12,
+        4
+      ],
+      [
+        13,
+        4
+      ],
+      [
+        13,
+        5
+      ],
+      [
+        13,
+        6
+      ],
+      [
+        13,
+        7
+      ],
+      [
+        13,
+        8
+      ],
+      [
+        13,
+        9
+      ],
+      [
+        13,
+        10
+      ],
+      [
+        13,
+        11
+      ],
+      [
+        13,
+        12
+      ]
+    ],
+    "changed_positions": 25,
+    "validation": "2-block head clearance, continuous floor, intact stairs and fixtures; native player interaction not tested"
   }
 }
