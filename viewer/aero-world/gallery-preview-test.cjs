@@ -1,0 +1,15 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
+ const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ const base='http://127.0.0.1:8765',report=JSON.parse(fs.readFileSync('viewer/construction-preview/revision.json')),bytes=fs.readFileSync('viewer/construction-preview/residence.nbt');
+ // Change the gzip timestamp only, yielding a different valid revision for controlled hot-swap testing.
+ const next=Buffer.from(bytes);next[4]^=1;const sha=crypto.createHash('sha256').update(next).digest('hex');let mode='same';
+ await p.route(base+'/minecraft-buildings/**',async route=>route.fulfill({response:await route.fetch({url:route.request().url().replace('/minecraft-buildings/','/aero-world/')})}));
+ await p.route('https://raw.githubusercontent.com/**',async route=>{const u=route.request().url(),head={'access-control-allow-origin':'*'};if(u.includes('renovation-report.json'))return route.fulfill({status:200,headers:head,json:{...report,sha256:mode==='same'?report.sha256:sha}});return route.fulfill({status:200,headers:head,body:mode==='bad'?bytes:next});});
+ await p.goto(base+'/construction-preview/');await p.waitForFunction(()=>window.__workspace?.state.ready);
+ assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),958);const e=JSON.parse(fs.readFileSync('viewer/construction-preview/catalog.json'))[0];
+ await p.locator('#modFiles').setInputFiles(e.mods.map(m=>path.join(process.env.ORIGINAL_JARS,m.file)));await p.waitForFunction(()=>window.__workspace.state.ready&&window.__workspace.state.report.missing===0,null,{timeout:120000});
+ await p.locator('#layer').fill('4');await p.waitForFunction(()=>window.__workspace.state.report.shown<958);const before=await p.evaluate(()=>window.__workspace.state);
+ mode='bad';await p.locator('#previewRefresh').click();await p.waitForFunction(()=>document.querySelector('#previewRevision').textContent.includes('保留当前版本'));assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),958);
+ mode='next';await p.locator('#previewRefresh').click();await p.waitForFunction(s=>document.querySelector('#previewRevision').textContent.includes(s),sha.slice(0,8));const after=await p.evaluate(()=>window.__workspace.state);assert.equal(after.layer,4);assert.equal(after.camera.azimuth,before.camera.azimuth);assert.equal(after.camera.polar,before.camera.polar);assert.equal(after.report.missing,0);await p.locator('#layer').fill('15');await p.screenshot({path:'showroom-qa/workspace/construction-preview.png'});assert.deepEqual(errors,[]);console.log('PASS separate construction preview, hash rejection, in-place hot swap, preserved camera and section');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
