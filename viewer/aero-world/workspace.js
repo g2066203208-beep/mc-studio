@@ -21,7 +21,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});rend
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xe7eae2);scene.add(new THREE.HemisphereLight(0xffffff,0xa2ad99,1.55));const light=new THREE.DirectionalLight(0xfff4df,2.0);light.position.set(-30,65,-40);scene.add(light);
 const camera=new THREE.OrthographicCamera(-10,10,10,-10,.1,1000),controls=new OrbitControls(camera,canvas),root=new THREE.Group();scene.add(root);controls.enableDamping=true;controls.dampingFactor=.12;controls.minZoom=.35;controls.maxZoom=8;controls.maxPolarAngle=Math.PI*.96;
 let selected=null,nbt=null,rev=0,frameSize=10,working=false,needsFrame=true,assetQueue=Promise.resolve(),manual=new URLSearchParams(location.search).has('manualAssets');
-let editor=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:sectionHeight(),sectionDepth:previewMode?+$('layer').value:null,performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
+let editor=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:sectionHeight(),sectionDepth:previewMode?+$('layer').max-sectionHeight():null,performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
 
 // Publisher links are exact version URLs from the audited manifest. A download is
 // not an installation; only selected, hash-checked files are marked imported.
@@ -96,16 +96,16 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestFra
 function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),a=w/h;renderer.setSize(w,h,false);camera.left=-frameSize*a;camera.right=frameSize*a;camera.top=frameSize;camera.bottom=-frameSize;camera.updateProjectionMatrix();requestFrame();}
 new ResizeObserver(()=>{resize();if(nbt)fit(false)}).observe(canvas);
 function highestLayer(model){return (model?.blocks||[]).reduce((top,block)=>Math.max(top,block.pos[1]),0);}
-function sectionHeight(){const slider=$('layer');return previewMode?+slider.max-+slider.value:+slider.value;}
-function fullSection(){const slider=$('layer');return previewMode?+slider.value===0:slider.value===slider.max;}
+function sectionHeight(){const slider=$('layer');return +slider.value;}
+function fullSection(){const slider=$('layer');return slider.value===slider.max;}
 function syncLayerLabel(){
  const slider=$('layer'),label=$('layerValue');
  if(previewMode){
-  label.textContent=fullSection()?'最高点 · 全部':'向下 '+slider.value+' 格';
+  label.textContent=fullSection()?'最高点 · 全部':'Y='+slider.value;
   slider.setAttribute('aria-valuetext',label.textContent+'，Y='+sectionHeight());
  }else label.textContent=(fullSection()?'全部 · ':'')+'Y='+slider.value;
 }
-function setLayerBounds(model,next){const slider=$('layer');slider.max=highestLayer(model);slider.value=next==null?(previewMode?0:slider.max):Math.min(next,+slider.max);syncLayerLabel();}
+function setLayerBounds(model,next){const slider=$('layer');slider.max=highestLayer(model);slider.value=next==null?slider.max:Math.min(next,+slider.max);syncLayerLabel();}
 function fit(reset=true,direction=[1,.76,-1.2]){if(!nbt)return;const [x,y,z]=nbt.dimensions,center=new THREE.Vector3((x-1)/2,(sectionHeight())/2,(z-1)/2),d=reset?new THREE.Vector3(...direction):camera.position.clone().sub(controls.target);d.normalize();controls.target.copy(center);camera.position.copy(center).addScaledVector(d,Math.max(x,y,z)*3+12);camera.lookAt(center);camera.updateMatrixWorld(true);let halfX=0,halfY=0;const vector=new THREE.Vector3();for(const xx of [-.6,x-.4])for(const yy of [-.6,sectionHeight()+.6])for(const zz of [-.6,z-.4]){vector.set(xx,yy,zz).applyMatrix4(camera.matrixWorldInverse);halfX=Math.max(halfX,Math.abs(vector.x));halfY=Math.max(halfY,Math.abs(vector.y));}const a=Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight));frameSize=Math.max(halfY,halfX/a)*(a<.9?1.085:1.12);camera.zoom=1;resize();controls.update();requestFrame();}
 controls.addEventListener('change',requestFrame);
 requestFrame();
@@ -257,7 +257,7 @@ $('directoryClose').onclick=closeDirectory;
 
 if(previewMode){
  $('editToggle').hidden=false;
- editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,layer:sectionHeight,reveal:y=>{if(y>sectionHeight()){$('layer').value=Math.max(0,+$('layer').max-y);$('layer').dispatchEvent(new Event('input'));}},reload:()=>select(selected.id),
+ editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,layer:sectionHeight,reveal:y=>{if(y>sectionHeight()){$('layer').value=y;$('layer').dispatchEvent(new Event('input'));}},reload:()=>select(selected.id),
  replace:async n=>{
   const entry=selected,r=++rev;working=true;try{
    const meta=await previewMetadata(n);if(r!==rev)return;

@@ -203,8 +203,8 @@ button:disabled{opacity:.6;box-shadow:0 0 0 1px #8f9681,0 3px 0 #8f9681}
 /* Editing overlays the existing viewport without resizing or hiding the preview. */
 @media(max-width:700px){#editPanel:not([hidden]){top:clamp(44px,8dvh,55px);bottom:auto;left:auto;right:8px;width:min(270px,calc(100% - 16px));max-height:36dvh;border-radius:4px}}
 
-/* Roof-first section: zero depth at the right edge, deeper cuts to the left. */
-html[data-preview=true] #layer{direction:rtl}
+/* Native slider: highest occupied layer at the right, lower layers to the left. */
+html[data-preview=true] #layer{direction:ltr}
 
 /* Tools stay beside the model, while the canvas geometry remains unchanged. */
 html[data-preview=true] #editToggle{position:static;flex:0 0 auto;white-space:nowrap;min-height:34px;margin-left:auto;padding:5px 8px}
