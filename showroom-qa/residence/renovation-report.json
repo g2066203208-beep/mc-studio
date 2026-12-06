@@ -6,7 +6,7 @@
     16
   ],
   "ground": 256,
-  "non_air": 999,
+  "non_air": 1001,
   "block_entities": 16,
   "modified_positions": 246,
   "stair": {
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "4d9f8a666c23c506027319d9f299dab0cecd3061adfdea7783ec5fbb98c7e90b",
+  "sha256": "e16d57765e11294a30721b78c883ee73cd904b20f1a06861f628093662f10cb2",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "085f9c1fbac944eec1121837c9b16205f54e4b91c86843c89d0a05b0055c3d2a",
+  "parent_revision_sha256": "4d9f8a666c23c506027319d9f299dab0cecd3061adfdea7783ec5fbb98c7e90b",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -344,31 +344,32 @@
     ],
     "washer_front": "west",
     "residential_drying_line": {
-      "wall_anchors": [
+      "type": "freestanding outside, not attached to house",
+      "posts": [
         [
           3,
-          3,
-          14
+          1,
+          15
         ],
         [
-          11,
-          3,
-          14
+          10,
+          1,
+          15
         ]
       ],
       "garments": [
         [
           5,
           3,
-          14
+          15
         ],
         [
           9,
           3,
-          14
+          15
         ]
       ],
-      "unbroken": true
+      "checked": "block and geometric connector check; not native neighbor update simulation"
     }
   },
   "side_facade": {
@@ -518,7 +519,139 @@
       "classroom_chair"
     ],
     "checks": "Geometry and source definitions only; native interaction and roof climb not yet walked",
-    "lamp_style": "Yuushya residential only"
+    "lamp_style": "Yuushya residential only",
+    "compact_windows": [
+      {
+        "kept": [
+          [
+            10,
+            6,
+            13
+          ],
+          [
+            10,
+            7,
+            13
+          ]
+        ],
+        "infilled": [
+          [
+            9,
+            6,
+            13
+          ],
+          [
+            9,
+            7,
+            13
+          ]
+        ]
+      },
+      {
+        "kept": [
+          [
+            12,
+            7,
+            9
+          ],
+          [
+            12,
+            6,
+            9
+          ]
+        ],
+        "infilled": [
+          [
+            12,
+            7,
+            10
+          ],
+          [
+            12,
+            6,
+            10
+          ]
+        ]
+      },
+      {
+        "kept": [
+          [
+            2,
+            7,
+            9
+          ],
+          [
+            2,
+            6,
+            9
+          ]
+        ],
+        "infilled": [
+          [
+            2,
+            7,
+            10
+          ],
+          [
+            2,
+            6,
+            10
+          ]
+        ]
+      },
+      {
+        "kept": [
+          [
+            4,
+            6,
+            13
+          ],
+          [
+            4,
+            7,
+            13
+          ]
+        ],
+        "infilled": [
+          [
+            5,
+            6,
+            13
+          ],
+          [
+            5,
+            7,
+            13
+          ]
+        ]
+      },
+      {
+        "kept": [
+          [
+            2,
+            3,
+            10
+          ],
+          [
+            2,
+            2,
+            10
+          ]
+        ],
+        "infilled": [
+          [
+            2,
+            3,
+            9
+          ],
+          [
+            2,
+            2,
+            9
+          ]
+        ]
+      }
+    ]
   },
   "refuse_bin": {
     "pos": [
@@ -528,5 +661,5 @@
     ],
     "beside_front_entrance": true
   },
-  "nbt_ref": "2b4eb00c54923e95cd333907653aff5e4aad308c"
+  "nbt_ref": "136cf20dcc74bc373bc21ff00ef163bb5797fd53"
 }
