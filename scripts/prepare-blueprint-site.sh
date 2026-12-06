@@ -105,3 +105,5 @@ node "$root/gallery-public-test.cjs"
 node "$root/gallery-preview-test.cjs"
 
 node "$root/gallery-mobile-layout-test.cjs"
+
+node "$root/voxel-editor-test.cjs"
