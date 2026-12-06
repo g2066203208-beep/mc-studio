@@ -50,7 +50,7 @@ jobs:
           import os
           from pathlib import Path
           rev=os.environ['GITHUB_SHA'][:12]
-          for p in (Path('viewer/minecraft-buildings/index.html'),Path('viewer/construction-preview/index.html'),Path('viewer/construction-store/index.html')):
+          for p in (Path('viewer/minecraft-buildings/index.html'),Path('viewer/construction-preview/index.html')):
               s=p.read_text().replace('href="./workspace.css"',f'href="./workspace.css?v={rev}"').replace('src="./workspace.js"',f'src="./workspace.js?v={rev}"')
               assert f'workspace.css?v={rev}' in s and f'workspace.js?v={rev}' in s
               p.write_text(s)
@@ -113,5 +113,8 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "${url}workspace.css?v=${GITHUB_SHA:0:12}" -o /tmp/live-ui.css
           grep -q 'V7: solid raised pixel controls' /tmp/live-ui.css
           grep -q "workspace.css?v=${GITHUB_SHA:0:12}" /tmp/preview.html
+          curl -fsSL --retry 5 --retry-all-errors "${preview}catalog.json" -o /tmp/construction-catalog.json
+          curl -fsSL --retry 5 --retry-all-errors "${preview}store.nbt" -o /tmp/store.nbt
+          python3 -c 'import hashlib,json; rows=json.load(open("/tmp/construction-catalog.json")); assert {r["id"] for r in rows}>={"residence","modern_convenience_store"}; store=next(r for r in rows if r["id"]=="modern_convenience_store"); assert hashlib.sha256(open("/tmp/store.nbt","rb").read()).hexdigest()==store["revision"]; print("LIVE_CONSTRUCTION_CATALOG",[(r["id"],r["count"]) for r in rows])'
           echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url UI_VERSION=${GITHUB_SHA:0:12}"
 
