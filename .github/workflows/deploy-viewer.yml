@@ -46,6 +46,15 @@ jobs:
           cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
           cp viewer/aero-world/{workspace.css,workspace.js,mesh-worker.js,preview-session.js,structure-render-plan.mjs,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
           cp -r viewer/aero-world/{blueprints,showroom-images,prepared,vendor} viewer/minecraft-buildings/
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          rev=os.environ['GITHUB_SHA'][:12]
+          for p in (Path('viewer/minecraft-buildings/index.html'),Path('viewer/construction-preview/index.html')):
+              s=p.read_text().replace('href="./workspace.css"',f'href="./workspace.css?v={rev}"').replace('src="./workspace.js"',f'src="./workspace.js?v={rev}"')
+              assert f'workspace.css?v={rev}' in s and f'workspace.js?v={rev}' in s
+              p.write_text(s)
+          PY
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/nbt-view.html
           printf '%s' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../minecraft-buildings/"><title>我的世界建筑蓝图库</title><a href="../minecraft-buildings/">进入建筑蓝图库</a></html>' > viewer/aero-world/builder.html
@@ -101,5 +110,8 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "${preview}revision.json" -o /tmp/preview-revision.json
           curl -fsSL --retry 5 --retry-all-errors "${preview}residence.nbt" -o /tmp/preview-residence.nbt
           python3 -c 'import hashlib,json; assert hashlib.sha256(open("/tmp/preview-residence.nbt","rb").read()).hexdigest()==json.load(open("/tmp/preview-revision.json"))["sha256"]'
-          echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url"
+          curl -fsSL --retry 5 --retry-all-errors "${url}workspace.css?v=${GITHUB_SHA:0:12}" -o /tmp/live-ui.css
+          grep -q 'V7: solid raised pixel controls' /tmp/live-ui.css
+          grep -q "workspace.css?v=${GITHUB_SHA:0:12}" /tmp/preview.html
+          echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url UI_VERSION=${GITHUB_SHA:0:12}"
 
