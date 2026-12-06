@@ -89,3 +89,57 @@ html[data-preview=true] #feedDock{touch-action:auto}
  .mod-heading{display:flex;flex-wrap:wrap;gap:5px}.mod-heading b{flex:1 1 100%}.mod-heading #downloadAll{width:100%;min-height:34px}
  .mod-card{padding:7px}.mod-card h3{font-size:12px}.mod-meta,.mod-state{font-size:11px}.mod-actions{grid-template-columns:1fr}.mod-actions a{min-height:34px}.import-mod{min-height:34px}
 }
+
+/* V7: solid raised pixel controls, accessible layer slider and full-screen mobile resource browsing. */
+button,.download,.mod-actions a,.import-mod{
+ appearance:none;-webkit-appearance:none;
+ border-width:2px;border-style:solid;border-top-color:#fffff2;border-left-color:#fffff2;border-right-color:#777e68;border-bottom-color:#777e68;
+ outline-offset:3px;box-shadow:0 0 0 1px #535b47,0 3px 0 1px #535b47;
+ background:#e3e5d5;color:#283021;
+}
+.primary,.download,.mod-actions .get-mod:not(.stored){
+ border-top-color:#a0ca75;border-left-color:#a0ca75;border-bottom-color:#365426;border-right-color:#365426;
+ background:#5c893e;color:#fff;box-shadow:0 0 0 1px #2e4625,0 3px 0 1px #2e4625;
+}
+.top-btn{border-top-color:#849477;border-left-color:#849477;border-right-color:#303b29;border-bottom-color:#303b29;background:#526348;color:#fff;box-shadow:0 0 0 1px #263421,0 3px 0 1px #263421}
+button:not(:disabled):active,.download:active,.mod-actions a:active,.import-mod:active{
+ transform:translateY(2px);box-shadow:inset 2px 2px #46503b66,0 1px 0 1px #535b47;
+}
+button:disabled{opacity:.6;box-shadow:0 0 0 1px #8f9681,0 3px 0 #8f9681}
+#layer{appearance:none;-webkit-appearance:none;height:44px;min-height:44px;touch-action:none;background:transparent}
+#layer::-webkit-slider-runnable-track{height:10px;background:#758865;border:2px solid #526548;box-shadow:none}
+#layer::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:28px;height:30px;margin-top:-12px;border:2px solid;border-top-color:#fffff2;border-left-color:#fffff2;border-right-color:#68745b;border-bottom-color:#68745b;border-radius:0;background:#e8ebd7;box-shadow:0 0 0 1px #47543c,0 3px 0 #47543c}
+#layer::-moz-range-track{height:10px;background:#758865;border:2px solid #526548;box-shadow:none}
+#layer::-moz-range-thumb{width:24px;height:26px;border:2px solid;border-top-color:#fffff2;border-left-color:#fffff2;border-right-color:#68745b;border-bottom-color:#68745b;border-radius:0;background:#e8ebd7;box-shadow:0 0 0 1px #47543c,0 3px 0 #47543c}
+#libraryList{display:flex;flex-direction:column;align-items:stretch;min-width:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain}
+.library-row{flex:none;width:100%;min-width:0;gap:12px;padding:10px 5px}
+.library-row small{display:block;font-size:12px}.library-row button{min-height:44px}
+.mod-card{padding:10px 11px}.mod-meta,.mod-state{margin:2px 0}.mod-actions{margin-top:6px}
+@media(max-width:1049px){
+ .mod-panel.expanded{display:flex;position:fixed;inset:0;width:100%;height:100dvh;max-height:none;z-index:20;border:0;box-shadow:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:hidden}
+ .mod-panel.expanded .mod-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;flex:none;gap:8px;min-height:48px}
+ .mod-panel.expanded #modToggle{display:inline-flex;grid-column:2;grid-row:1;min-height:44px}
+ .mod-panel.expanded #downloadAll{grid-column:1/-1;grid-row:2;min-height:44px;width:100%}
+ .mod-panel.expanded #modList{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain}
+ .mod-panel.expanded #modSummary{flex:none;margin:4px 0 6px}
+ .mod-panel.expanded #importMod{flex:none;min-height:44px}
+ .mod-panel.expanded #importStatus{flex:none;max-height:48px;overflow:auto}
+ .mod-panel.expanded .mod-card{width:100%;min-width:0}
+ #libraryDialog[open]{display:flex;flex-direction:column;position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:hidden}
+ #libraryDialog .panel-title{flex:none;margin:0 0 8px;padding:4px 0 8px;background:transparent}
+ #libraryDialog #libraryClose{min-width:44px;width:44px;min-height:44px}
+ #librarySummary,#libraryDialog .fine{flex:none;margin:6px 0}
+ #libraryDialog #libraryList{flex:1 1 0;min-height:0;max-height:none;padding:0 2px 6px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ :root{--top-height:calc(58px + env(safe-area-inset-top))}
+ .top{height:var(--top-height);padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+ .top-btn{min-height:40px;padding:5px 8px}.section-row{padding:0;min-height:44px}
+}
+@media(max-width:1049px) and (max-height:500px) and (orientation:landscape){
+ .mod-panel:not(.no-mods) #modToggle{display:inline-flex;min-height:36px}
+ .mod-panel.expanded .mod-heading{grid-template-columns:minmax(0,1fr) auto auto}
+ .mod-panel.expanded #downloadAll{grid-column:2;grid-row:1;width:auto}
+ .mod-panel.expanded #modToggle{grid-column:3;grid-row:1}
+ .mod-panel.expanded .mod-actions{grid-template-columns:minmax(0,1fr) auto}
+}
