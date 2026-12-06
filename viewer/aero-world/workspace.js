@@ -319,9 +319,17 @@ if(previewMode){
   for(const row of rows){
    const e=old.get(row.id)||{id:row.id,name:row.id.replaceAll('_',' '),tag:'施工蓝图',count:null,mods:[],unresolvedNamespaces:[],thumbnail:'',revision:row.revision};
    if(e!==selected&&e.remote?.revision!==row.revision){dataCache.delete(e.id);const d=previewBuffers.get(e.id);if(d){URL.revokeObjectURL(d.url);previewBuffers.delete(e.id);}}
-   e.remote=row;if(row.name)e.name=row.name;if(row.tag)e.tag=row.tag;next.push(e);
+   e.remote=row;e.directOnly=false;if(row.name)e.name=row.name;if(row.tag)e.tag=row.tag;if(e===selected){$('name').textContent=e.name;$('tag').textContent=e.tag;}next.push(e);
   }
   entries.splice(0,entries.length,...next);refreshDirectory();
+ }
+ async function requestedEntry(){
+  if(!requestedId)return entries[0];
+  let entry=entries.find(e=>e.id===requestedId);
+  if(entry)return entry;
+  const row=await previewApi.latestKnownFile(requestedId);
+  entry={id:row.id,name:row.name||row.id.replaceAll('_',' '),tag:row.tag||'施工蓝图',count:null,mods:[],unresolvedNamespaces:[],thumbnail:'',revision:row.revision,remote:row,directOnly:true};
+  entries.push(entry);refreshDirectory();return entry;
  }
  async function poll(force=false){
   if(polling||document.hidden||working)return;
@@ -330,13 +338,17 @@ if(previewMode){
   try{
    try{const rows=await previewApi.latestCatalog(force);reconcile(rows);}
    catch(error){
-    if(!entry?.usingSeed||editor?.enabled||editor?.dirty)throw error;
+    if(!entry){const first=await requestedEntry();if(first)await select(first.id);return;}
+    if(editor?.enabled||editor?.dirty)throw error;
     const row=await previewApi.latestKnownFile(entry.id);
     if(selected!==entry||rev!==startingRev)return;
     entry.remote=row;
    }
-   if(!entry){const first=entries.find(e=>e.id===requestedId)||entries[0];if(first)await select(first.id);else note.textContent='施工目录为空';return;}
-   if(!entries.includes(entry)){note.textContent='此建筑已从目录移除，当前预览暂保留';return;}
+   if(!entry){const first=await requestedEntry();if(first)await select(first.id);else note.textContent='施工目录为空';return;}
+   if(!entries.includes(entry)){
+    if(!entry.directOnly){note.textContent='此建筑已从目录移除，当前预览暂保留';return;}
+    entry.remote=await previewApi.latestKnownFile(entry.id);entries.push(entry);refreshDirectory();
+   }
    if(selected!==entry||rev!==startingRev)return;
    if(!nbt){await select(entry.id);return;}
    if(editor?.dirty||editor?.enabled){note.textContent=editor.dirty?'编辑修改 · 尚未发布':'编辑中 · 已暂停模型更新';return;}
@@ -360,7 +372,7 @@ if(previewMode){
   // The cached deployment is an offline fallback only. Directory discovery is authoritative.
   refreshDirectory();refresh.disabled=true;
   try{const rows=await previewApi.latestCatalog();reconcile(rows);}catch(e){note.textContent='暂用离线底稿 · '+e.message;}
-  const e=entries.find(x=>x.id===requestedId)||entries[0];if(e)await select(e.id);else note.textContent='施工目录为空';refresh.disabled=false;
+  try{const e=await requestedEntry();if(e)await select(e.id);else note.textContent='施工目录为空';}catch(e){note.textContent='未能读取指定蓝图 · '+e.message;fail(e);}finally{refresh.disabled=false;}
  }
  picker.onchange=()=>select(picker.value);
  window.__pollConstruction=force=>poll(!!force);refresh.onclick=()=>poll(true);
