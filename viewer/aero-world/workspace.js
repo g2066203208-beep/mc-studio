@@ -348,8 +348,8 @@ function installWorldComposer(){
 .world-composer label{display:block;font-size:12px}.world-composer select{font:inherit;display:block;width:100%;min-width:0;background:#f7f8f2;border:1px solid #8d9a83;padding:6px;margin:3px 0}
 .world-map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:8px 0}.world-map button{min-width:0;aspect-ratio:1;border:1px solid #b9c4b5;background:#edf0e8;color:#3c624d;cursor:pointer;overflow:hidden;padding:1px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .world-map button.filled{background:#c7d8bb;border-color:#65885c}.world-map button[aria-pressed=true]{outline:2px solid #335947;outline-offset:-1px}.world-map button small{font-size:8px;line-height:1;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;margin:0}.world-status{font-size:11px;min-height:20px}
-.world-composer-active #buildings,.world-composer-active #search,.world-composer-active #editPanel,.world-composer-active #constructionPicker,.world-composer-active #previewRefresh,.world-composer-active #download,.world-composer-active #editToggle{display:none!important}.world-dock-open,.world-dock-enter{display:none}.world-composer-active .world-dock-enter{display:none!important}.world-composer-active .world-dock-open{margin-bottom:5px}
-@media(max-width:900px){.world-dock-enter{display:inline-block!important;width:auto;margin:0}.world-composer-active .world-dock-open{display:block;width:100%}}
+.world-composer-active #buildings,.world-composer-active #search,.world-composer-active #editPanel,.world-composer-active #constructionPicker,.world-composer-active #previewRefresh,.world-composer-active #download,.world-composer-active #editToggle{display:none!important}.world-dock-open{display:none}.world-composer-active .world-dock-open{margin-bottom:5px}
+@media(max-width:900px){.world-composer-active .world-dock-open{display:block;width:100%}}
 `});document.head.append(style);
  const panel=el('section',{id:'worldComposer',className:'world-composer',hidden:true});panel.setAttribute('aria-label','大世界拼装');
  const header=el('div',{className:'world-head'}),heading=el('strong',{textContent:'大世界拼装'}),exit=button('worldExit','返回蓝图库');header.append(heading,exit);
@@ -360,7 +360,6 @@ function installWorldComposer(){
  panel.append(header,label,el('small',{textContent:'上北下南 · 点空格放置，点已有模板后可转向。拼装保存在当前浏览器。'}),map,actions,status);
  $('buildings').before(panel);
  const mobile=button('worldDockOpen','区块地图 / 放模板');mobile.className='world-dock-open';mobile.hidden=true;$('feedDock').prepend(mobile);
- const dock=button('worldDockEnter','大世界');dock.className='world-toggle world-dock-enter';document.querySelector('.feed-nav').prepend(dock);dock.onclick=()=>void openWorld();
  world.ui={toggle,panel,header,exit,picker,map,left,right,remove,status,mobile};
  try{world.cells=normalizeWorld(JSON.parse(localStorage.getItem(WORLD_KEY)||'[]'));}catch{}
  toggle.onclick=()=>void openWorld();
