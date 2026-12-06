@@ -1,0 +1,237 @@
+{
+  "source_sha256": "d131e555116e685b194c2aed8c2bcf9a16e78b730dffe6a7dc5f49866226ab09",
+  "size": [
+    16,
+    16,
+    16
+  ],
+  "ground": 256,
+  "non_air": 968,
+  "block_entities": 15,
+  "modified_positions": 246,
+  "stair": {
+    "width": 2,
+    "rise": 4,
+    "direction": "south",
+    "entry": [
+      13,
+      0,
+      0
+    ],
+    "landing": [
+      13,
+      4,
+      5
+    ],
+    "head_clearance_blocks": 2
+  },
+  "materials": {
+    "minecraft:air": 36,
+    "yuushya:smooth_stonetile": 56,
+    "yuushya:light_gray_worn_concrete": 94,
+    "yuushya:stone_fence": 9,
+    "yuushya:embbed_stone_bricks": 19,
+    "yuushya:stairs_smooth_dark_stonetile": 8,
+    "yuushya:white_worn_concrete": 12,
+    "minecraft:spruce_door": 2,
+    "yuushya:public_toilet_sign": 1,
+    "yuushya:washing_machine": 1,
+    "yuushya:iron_ladder": 8
+  },
+  "sha256": "c5e70c9a7362e897ed0bccb0761c40b63a3f43f9947bc94b1d622338b176399a",
+  "limitations": [
+    "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
+    "The apartment is a private construction draft, not a public gallery listing."
+  ],
+  "route_audit": {
+    "method": "conservative block-cell walkability with explicit stair and ladder checks; not native collision physics",
+    "reachable_ground_cells": 176,
+    "reachable_upper_cells": 48,
+    "reachable_roof_cells": 53,
+    "room_and_gallery_floor_holes": [],
+    "door_pairs": 7,
+    "ladder_segments": 8,
+    "stair_lanes": 2,
+    "guarded_edges": [
+      [
+        2,
+        5,
+        4
+      ],
+      [
+        3,
+        5,
+        4
+      ],
+      [
+        4,
+        5,
+        4
+      ],
+      [
+        5,
+        5,
+        4
+      ],
+      [
+        6,
+        5,
+        4
+      ],
+      [
+        7,
+        5,
+        4
+      ],
+      [
+        8,
+        5,
+        4
+      ],
+      [
+        9,
+        5,
+        4
+      ],
+      [
+        10,
+        5,
+        4
+      ],
+      [
+        11,
+        5,
+        4
+      ],
+      [
+        12,
+        5,
+        4
+      ],
+      [
+        2,
+        5,
+        5
+      ],
+      [
+        15,
+        5,
+        5
+      ],
+      [
+        13,
+        5,
+        6
+      ],
+      [
+        14,
+        5,
+        6
+      ],
+      [
+        1,
+        9,
+        10
+      ],
+      [
+        1,
+        9,
+        12
+      ]
+    ],
+    "public_route_excludes_private_rooms": true,
+    "toilet_privacy_wall": true,
+    "ladder_resource": {
+      "selected": "yuushya:iron_ladder",
+      "reason": "Locked JAR variant and explicit climbable tag verified",
+      "available_ladder_ids": [
+        "foldable_ladder_black_concrete",
+        "foldable_ladder_blue_concrete",
+        "foldable_ladder_brown_concrete",
+        "foldable_ladder_cyan_concrete",
+        "foldable_ladder_gray_concrete",
+        "foldable_ladder_green_concrete",
+        "foldable_ladder_light_blue_concrete",
+        "foldable_ladder_light_gray_concrete",
+        "foldable_ladder_lime_concrete",
+        "foldable_ladder_magenta_concrete",
+        "foldable_ladder_orange_concrete",
+        "foldable_ladder_pink_concrete",
+        "foldable_ladder_purple_concrete",
+        "foldable_ladder_raw_acacia_wood",
+        "foldable_ladder_raw_bamboo",
+        "foldable_ladder_raw_birch_wood",
+        "foldable_ladder_raw_cherry_wood",
+        "foldable_ladder_raw_crimson_wood",
+        "foldable_ladder_raw_dark_oak_wood",
+        "foldable_ladder_raw_jungle_wood",
+        "foldable_ladder_raw_mangrove_wood",
+        "foldable_ladder_raw_oak_wood",
+        "foldable_ladder_raw_spruce_wood",
+        "foldable_ladder_raw_warped_wood",
+        "foldable_ladder_red_concrete",
+        "foldable_ladder_white_concrete",
+        "foldable_ladder_yellow_concrete",
+        "iron_ladder",
+        "iron_ladder_top",
+        "ladder_black_concrete",
+        "ladder_blue_concrete",
+        "ladder_brown_concrete",
+        "ladder_cyan_concrete",
+        "ladder_gray_concrete",
+        "ladder_green_concrete",
+        "ladder_light_blue_concrete",
+        "ladder_light_gray_concrete",
+        "ladder_lime_concrete",
+        "ladder_magenta_concrete",
+        "ladder_orange_concrete",
+        "ladder_pink_concrete",
+        "ladder_purple_concrete",
+        "ladder_raw_acacia_wood",
+        "ladder_raw_bamboo",
+        "ladder_raw_birch_wood",
+        "ladder_raw_cherry_wood",
+        "ladder_raw_crimson_wood",
+        "ladder_raw_dark_oak_wood",
+        "ladder_raw_jungle_wood",
+        "ladder_raw_mangrove_wood",
+        "ladder_raw_oak_wood",
+        "ladder_raw_spruce_wood",
+        "ladder_raw_warped_wood",
+        "ladder_red_concrete",
+        "ladder_white_concrete",
+        "ladder_yellow_concrete",
+        "leaning_ladder_black_concrete",
+        "leaning_ladder_blue_concrete",
+        "leaning_ladder_brown_concrete",
+        "leaning_ladder_cyan_concrete",
+        "leaning_ladder_gray_concrete",
+        "leaning_ladder_green_concrete",
+        "leaning_ladder_light_blue_concrete",
+        "leaning_ladder_light_gray_concrete",
+        "leaning_ladder_lime_concrete",
+        "leaning_ladder_magenta_concrete",
+        "leaning_ladder_orange_concrete",
+        "leaning_ladder_pink_concrete",
+        "leaning_ladder_purple_concrete",
+        "leaning_ladder_raw_acacia_wood",
+        "leaning_ladder_raw_bamboo",
+        "leaning_ladder_raw_birch_wood",
+        "leaning_ladder_raw_cherry_wood",
+        "leaning_ladder_raw_crimson_wood",
+        "leaning_ladder_raw_dark_oak_wood",
+        "leaning_ladder_raw_jungle_wood",
+        "leaning_ladder_raw_mangrove_wood",
+        "leaning_ladder_raw_oak_wood",
+        "leaning_ladder_raw_spruce_wood",
+        "leaning_ladder_raw_warped_wood",
+        "leaning_ladder_red_concrete",
+        "leaning_ladder_white_concrete",
+        "leaning_ladder_yellow_concrete"
+      ],
+      "properties": {
+        "facing": "west"
+      }
+    }
+  }
+}
