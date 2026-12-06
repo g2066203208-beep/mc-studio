@@ -8,8 +8,10 @@ import {signText} from './special-blocks.js';
 import {compile} from './mesh-worker.js';
 import {visualPlan} from './structure-render-plan.mjs';
 const previewMode=document.documentElement.dataset.preview==='true';
-const previewBase=location.pathname.includes('/construction-store/')?'../construction-store/':'../construction-preview/';
-const previewFile=location.pathname.includes('/construction-store/')?'store.nbt':'residence.nbt';
+const previewBase='../construction-preview/';
+const previewBuffers=new Map();
+const previewEntry=id=>entries.find(e=>e.id===id);
+const previewPath=id=>previewBase+(previewEntry(id)?.file||'residence.nbt');
 const previewApi=previewMode?await import('./preview-session.js'+new URL(import.meta.url).search):null;
 const entries=await fetch(previewMode?previewBase+'catalog.json':'./blueprints/catalog.json').then(r=>{if(!r.ok)throw Error('目录 '+r.status);return r.json();});
 const $=id=>document.getElementById(id),canvas=$('canvas'),assets=new ModResourceLoader(),prepared=new PreparedModels(),dataCache=new Map(),shapeCache=new Map();
@@ -96,11 +98,11 @@ controls.addEventListener('change',requestFrame);
 requestFrame();
 function busy(msg){working=true;$('loading').hidden=false;$('loadText').textContent=msg;$('retry').hidden=true;$('loading').querySelector('.spinner').hidden=false;$('warning').hidden=true;}
 function fail(e){console.error('WORKSPACE_RENDER_FAILURE',e);working=false;$('loading').hidden=false;$('loadText').textContent='材质加载失败';$('loading').querySelector('.spinner').hidden=true;$('retry').hidden=false;$('assetStatus').textContent=String(e.message||e);}
-function list(){const q=$('search').value.trim().toLowerCase();$('buildings').replaceChildren(...entries.filter(e=>[e.name,e.tag,e.id].some(s=>s.toLowerCase().includes(q))).map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';img.src=previewMode?previewBase+'cover.png':'./showroom-images/'+e.thumbnail;img.loading='lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+e.count.toLocaleString('zh-CN')+' 块';text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id);closeDirectory();};return b;}));}
+function list(){const q=$('search').value.trim().toLowerCase();$('buildings').replaceChildren(...entries.filter(e=>[e.name,e.tag,e.id].some(s=>s.toLowerCase().includes(q))).map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';img.src=previewMode?previewBase+(e.thumbnail||'cover.png'):'./showroom-images/'+e.thumbnail;img.loading='lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+e.count.toLocaleString('zh-CN')+' 块';text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id);closeDirectory();};return b;}));}
 function mark(){for(const b of $('buildings').children){const on=b.dataset.id===selected?.id;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))}}
 function materialList(){if(!nbt)return;$('materials').replaceChildren(...materials(nbt.blocks).map(({id,count})=>{const d=document.createElement('div');d.className='material-row';const a=document.createElement('span'),b=document.createElement('b');a.textContent=id;b.textContent=count.toLocaleString('zh-CN');d.append(a,b);return d;}));}
 function panel(open){if(open)viewPanel(false);$('materialsPanel').hidden=!open;$('materialsButton').setAttribute('aria-expanded',String(open));if(open)materialList();}
-function data(id){if(!dataCache.has(id))dataCache.set(id,fetch(previewMode?previewBase+previewFile:'./blueprints/'+id+'.nbt').then(r=>{if(!r.ok)throw Error('NBT '+r.status);return r.arrayBuffer()}).then(readStructure).catch(e=>{dataCache.delete(id);throw e}));return dataCache.get(id);}
+function data(id){if(!dataCache.has(id))dataCache.set(id,fetch(previewMode?previewPath(id):'./blueprints/'+id+'.nbt').then(r=>{if(!r.ok)throw Error('NBT '+r.status);return r.arrayBuffer()}).then(readStructure).catch(e=>{dataCache.delete(id);throw e}));return dataCache.get(id);}
 async function resources(n,r){await Promise.all([prepared.load(),loadRequired(n,r)]);}
 function batchKey(m){return [m.map?.uuid,m.color?.getHex(),m.transparent,m.alphaTest,m.side].join('|');}
 function sceneKey(){return selected.id+'|'+(previewMode?selected.revision:'')+'|'+(selected.mods?.length?assets.generation:0);}
@@ -140,7 +142,7 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
  let missingMesh=null;if(miss.length){missingMesh=new THREE.InstancedMesh(missingGeo,missingMat,miss.length);const matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);missingMesh.setMatrixAt(i,matrix)});group.add(missingMesh);}
  for(const c of n.blocks){const t=c.id.endsWith('_wall_sign')?signText(c.nbt,c.state):previewMode&&c.id==='createdeco:gray_placard'&&c.state.facing==='south'&&c.nbt?.Item?.id==='yuushya:washing_machine'?laundryPlacard():null;if(t){t.position.set(...c.pos);t.userData.layer=c.pos[1];t.traverse(o=>{if(o.isMesh){o.userData.owned=true;o.userData.ownMaterial=true;}});group.add(t);signs.push(t);}}
  const entry={group,meshes,missingMesh,miss,missEnds,countEnds,count:n.blocks.length,signs,repairs:plan.repairs.filter(c=>!miss.some(m=>m.pos.join(',')===c.pos.join(','))),bytes:result.bytes+miss.length*64};meshBytes+=entry.bytes;perf.builds++;perf.compileMs=performance.now()-begin;present(entry,k);}
-async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;selectStart=performance.now();if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?previewBase+previewFile:'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{const n=await data(id);if(r!==rev)return;nbt=n;$('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=n.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(n,r);if(r!==rev)return;await render(r);if(r===rev){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
+async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?previewBase+previewFile:'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{const n=await data(id);if(r!==rev)return;nbt=n;$('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=n.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(n,r);if(r!==rev)return;await render(r);if(r===rev){if(previewMode&&typeof window.__pollConstruction==='function')window.__pollConstruction();const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
 $('layer').oninput=()=>{$('layerValue').textContent=$('layer').value===$('layer').max?'全部':$('layer').value;if(activeScene&&!working)applyLayer(activeScene,+$('layer').value);};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
@@ -179,7 +181,7 @@ $('directoryToggle').onclick=()=>{const open=document.body.classList.toggle('dir
 $('directoryClose').onclick=closeDirectory;
 
 $('total').textContent=entries.length;list();libraryReady=restoreLibrary();prepared.load().catch(()=>{});
-const requestedId=new URLSearchParams(location.search).get('id');
+const requestedId=new URLSearchParams(location.search).get('id')||(location.pathname.includes('/construction-store/')?'modern_convenience_store':null);
 const firstEntry=entries.find(e=>e.id===requestedId)||entries[0];
 if(!previewMode)select(firstEntry?.id);
 
@@ -187,11 +189,12 @@ if(previewMode){
  const note=document.createElement('span');note.id='previewRevision';note.className='preview-revision';note.textContent='施工预览 · '+entries[0].revision.slice(0,8);
  const refresh=document.createElement('button');refresh.id='previewRefresh';refresh.textContent='刷新版本';refresh.className='preview-refresh';
  $('feedIndex').hidden=true;$('prevBuilding').hidden=true;$('nextBuilding').hidden=true;document.querySelector('.feed-nav').append(note,refresh);
- let polling=false,downloadUrl=null;
- function useDownload(buffer){
-  if(downloadUrl)URL.revokeObjectURL(downloadUrl);
-  downloadUrl=URL.createObjectURL(new Blob([buffer],{type:'application/octet-stream'}));
-  $('download').href=downloadUrl;
+ const picker=document.createElement('select');picker.id='constructionPicker';picker.setAttribute('aria-label','选择施工建筑');picker.style.cssText='width:100%;min-width:0;min-height:36px;margin:0 0 6px;padding:5px 8px;border:1px solid #a4afa1;background:#f7f8f2;color:#28312d;font:inherit';for(const e of entries){const o=document.createElement('option');o.value=e.id;o.textContent=e.name;picker.append(o);}picker.value=firstEntry.id;$('feedDock').prepend(picker);picker.onchange=()=>select(picker.value).then(()=>poll());
+ let polling=false;
+ function useDownload(buffer,id){
+  const old=previewBuffers.get(id);if(old)URL.revokeObjectURL(old.url);
+  const url=URL.createObjectURL(new Blob([buffer],{type:'application/octet-stream'}));previewBuffers.set(id,{url});
+  if(selected?.id===id)$('download').href=url;
  }
  async function initialPreview(){
   // Prefer the current construction branch. A slow or inconsistent release must not strand the viewer.
@@ -201,9 +204,9 @@ if(previewMode){
   try{
    candidate=await Promise.race([
     (async()=>{
-     const next=await previewApi.latestRevision();
+     const next=await previewApi.latestRevision(firstEntry.id);
      if(next.sha256===firstEntry.revision)return null;
-     const buffer=await previewApi.verifiedRevision(next),structure=await readStructure(buffer);
+     const buffer=await previewApi.verifiedRevision(next,firstEntry.id),structure=await readStructure(buffer);
      if(structure.dimensions[0]!==16||structure.dimensions[2]!==16)throw Error('地基尺寸不符');
      return {next,buffer,structure};
     })(),
@@ -218,18 +221,19 @@ if(previewMode){
   }
   try{
    await select(firstEntry.id);
-   if(candidate)useDownload(candidate.buffer);
+   if(candidate)useDownload(candidate.buffer,firstEntry.id);
    if(candidate||note.textContent==='正在读取最新施工版本')note.textContent='施工预览 · '+firstEntry.revision.slice(0,8);
   }finally{refresh.disabled=false;}
  }
  async function poll(){
   if(polling||document.hidden||working||!selected||!nbt)return;
   polling=true;refresh.disabled=true;
+  const entry=selected,startingRev=rev;
   try{
-   const next=await previewApi.latestRevision();if(next.sha256===selected.revision){note.textContent='施工预览 · '+next.sha256.slice(0,8);return;}
-   const buffer=await previewApi.verifiedRevision(next),updated=await readStructure(buffer);
+   const next=await previewApi.latestRevision(entry.id);if(selected!==entry||rev!==startingRev)return;if(next.sha256===selected.revision){note.textContent='施工预览 · '+next.sha256.slice(0,8);return;}
+   const buffer=await previewApi.verifiedRevision(next,entry.id),updated=await readStructure(buffer);
    if(updated.dimensions[0]!==16||updated.dimensions[2]!==16)throw Error('地基尺寸不符');
-   if(working||!selected||document.hidden)return;
+   if(working||selected!==entry||rev!==startingRev||document.hidden)return;
    const old=nbt,oldVersion=selected.revision,oldCount=selected.count,oldLayer=+$('layer').value,oldMax=+$('layer').max;
    const wasFull=oldLayer===oldMax;const r=++rev;working=true;
    try{
@@ -239,10 +243,10 @@ if(previewMode){
     dataCache.set(selected.id,Promise.resolve(updated));
     $('meta').textContent=updated.dimensions.join(' × ')+'  ·  '+updated.blocks.length.toLocaleString('zh-CN')+' 方块';
     $('layerValue').textContent=$('layer').value===$('layer').max?'全部':$('layer').value;
-    useDownload(buffer);
+    useDownload(buffer,entry.id);
     list();note.textContent='施工预览 · '+next.sha256.slice(0,8);
-   }catch(err){nbt=old;selected.revision=oldVersion;selected.count=oldCount;$('layer').max=oldMax;$('layer').value=oldLayer;working=false;throw err;}
-  }catch(e){note.textContent='保留当前版本 · '+e.message;}finally{polling=false;refresh.disabled=false;}
+   }catch(err){if(selected!==entry||r!==rev)return;nbt=old;selected.revision=oldVersion;selected.count=oldCount;$('layer').max=oldMax;$('layer').value=oldLayer;working=false;throw err;}
+  }catch(e){if(selected===entry)note.textContent='保留当前版本 · '+e.message;}finally{polling=false;refresh.disabled=false;}
  }
- refresh.onclick=poll;initialPreview().catch(fail);setInterval(poll,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+ window.__pollConstruction=poll;refresh.onclick=poll;initialPreview().catch(fail);setInterval(poll,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 }
