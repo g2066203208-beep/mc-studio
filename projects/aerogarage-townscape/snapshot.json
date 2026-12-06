@@ -1,0 +1,19 @@
+{
+  "data_version": 3955,
+  "dimensions": [
+    32,
+    16,
+    16
+  ],
+  "origin": [
+    16,
+    70,
+    0
+  ],
+  "block_positions": 8192,
+  "palette_entries": 140,
+  "block_entities": 27,
+  "merchant_entities_in_template": 0,
+  "merchant_setup_count": 2,
+  "sha256": "d131e555116e685b194c2aed8c2bcf9a16e78b730dffe6a7dc5f49866226ab09"
+}
