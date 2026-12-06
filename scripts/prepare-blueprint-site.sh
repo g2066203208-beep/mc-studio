@@ -83,3 +83,5 @@ PY
 node "$root/gallery-public-test.cjs"
 
 node "$root/gallery-preview-test.cjs"
+
+node "$root/gallery-mobile-layout-test.cjs"
