@@ -29,7 +29,7 @@ function isWhenMatch(when,state){
 }
 export class ModResourceLoader{
   constructor(){
-    this.archives=[];this.catalog=new Set();this.jsonCache=new Map();this.textureCache=new Map();
+    this.archives=[];this.fileIndex=new Map();this.catalog=new Set();this.jsonCache=new Map();this.textureCache=new Map();
     this.modelCache=new Map();this.shapeCache=new Map();this.urls=[];this.generation=0;
   }
   async addFiles(files){
@@ -42,7 +42,7 @@ export class ModResourceLoader{
         if(m){this.catalog.add(m[1]+':'+m[2]);n++;}
       }
       found+=n;
-      this.archives.push({name,zip,blocks:n,size});
+      this.archives.push({name,zip,blocks:n,size});for(const [path,entry] of Object.entries(zip.files)){if(!entry.dir&&path.startsWith('assets/'))this.fileIndex.set(path,entry);}
       if(depth>=2)return;
       // Bundled Aeronautics may nest Simulated and Offroad in NeoForge JarJar.
       // These are data archives only. Never execute any uploaded Java class.
@@ -67,13 +67,8 @@ export class ModResourceLoader{
     this.jsonCache.clear();this.modelCache.clear();this.shapeCache.clear();this.textureCache.clear();
     return {newBlockstates:found,total:this.catalog.size,archives:this.archives.length};
   }
-  async file(relativePath){
-    for(let i=this.archives.length-1;i>=0;i--){
-      const match=this.archives[i].zip.file(relativePath);
-      if(match)return match;
-    }
-    return null;
-  }
+  rebuildIndex(){this.fileIndex.clear();for(const a of this.archives)for(const [path,entry] of Object.entries(a.zip.files)){if(!entry.dir&&path.startsWith('assets/'))this.fileIndex.set(path,entry);}}
+  async file(relativePath){return this.fileIndex.get(relativePath)||null;}
   async json(name,folder,namespace='minecraft'){
     const key=refPath(name,folder,namespace);
     if(!key)return null;
@@ -92,13 +87,13 @@ export class ModResourceLoader{
     if(!f){this.textureCache.set(filePath,null);return null;}
     const bytes=await f.async('uint8array');
     const blob=new Blob([bytes],{type:'image/png'}), url=URL.createObjectURL(blob);
-    this.urls.push(url);
+    
     try{
       const tex=await new THREE.TextureLoader().loadAsync(url);
       tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;
       tex.generateMipmaps=false;tex.colorSpace=THREE.SRGBColorSpace;
       this.textureCache.set(filePath,tex);return tex;
-    }catch(e){this.textureCache.set(filePath,null);return null;}
+    }catch(e){this.textureCache.set(filePath,null);return null;}finally{URL.revokeObjectURL(url);}
   }
   async model(name,seen=new Set(),namespace='minecraft'){
     const n=name.includes(':')?name:namespace+':'+name;
