@@ -56,6 +56,14 @@ jobs:
           PY
           node viewer/aero-world/showroom-ui-test.cjs
           node viewer/aero-world/nbt-view-test.cjs
+      - name: Publish clean Minecraft blueprints route
+        run: |
+          mkdir -p viewer/minecraft-buildings
+          cp viewer/aero-world/builder.html viewer/minecraft-buildings/index.html
+          cp viewer/aero-world/{showroom.css,showroom.js,showroom-catalog.mjs,builder-core.mjs,nbt-reader.mjs,nbt-view.html,nbt-view.js,showroom-resources.js,pack-loader.js,pack-lock.json} viewer/minecraft-buildings/
+          cp -r viewer/aero-world/{blueprints,showroom-images} viewer/minecraft-buildings/
+          cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
+          printf '%s' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../minecraft-buildings/"><title>我的世界建筑蓝图库</title><a href="../minecraft-buildings/">进入建筑蓝图库</a></html>' > viewer/aero-world/builder.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload static viewer website
