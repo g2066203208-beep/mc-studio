@@ -1,0 +1,54 @@
+name: AeroGarage native building workshop
+on:
+  push:
+    paths:
+      - 'projects/aerogarage-workshop/**'
+      - '.github/workflows/aerogarage-workshop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aerogarage-workshop-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build-native-house:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install exact Dot instance and native screenshot tools
+        run: |
+          python3 projects/instance-cloud-20261206/tooling/install.py --destination "$RUNNER_TEMP/cloud-minecraft"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri openbox xdotool imagemagick
+          python3 -m pip install nbtlib==2.0.4
+      - name: Generate isolated building world and compile-ready construction harness
+        run: |
+          p=projects/aerogarage-workshop
+          python3 "$p/tooling/prepare.py" "$RUNNER_TEMP/cloud-minecraft" "$RUNNER_TEMP/workshop-evidence"
+          dest="$RUNNER_TEMP/cloud-minecraft/native/src/main/java/dev/reme/workshop"
+          mkdir -p "$dest"
+          cp "$p/tooling/WorkshopDriver.java" "$dest/"
+          bash -n "$p/tooling/run.sh"
+      - name: Build actual house in Minecraft and capture each phase
+        run: |
+          timeout --kill-after=15s 35m xvfb-run -a -s '-screen 0 1280x720x24' bash projects/aerogarage-workshop/tooling/run.sh "$RUNNER_TEMP/cloud-minecraft" "$RUNNER_TEMP/workshop-evidence"
+      - name: Upload real screenshots, structure and summarized test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aerogarage-workshop-v01-native-evidence
+          path: |
+            ${{ runner.temp }}/workshop-evidence/*.png
+            ${{ runner.temp }}/workshop-evidence/rowhouse-v01.nbt
+            ${{ runner.temp }}/workshop-evidence/*summary.json
+            ${{ runner.temp }}/workshop-evidence/result.json
+            ${{ runner.temp }}/workshop-evidence/complete.txt
+            ${{ runner.temp }}/workshop-evidence/failure.txt
+            ${{ runner.temp }}/workshop-evidence/plan.txt
+          if-no-files-found: warn
+          retention-days: 30

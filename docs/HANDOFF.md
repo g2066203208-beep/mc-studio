@@ -53,3 +53,7 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 
 ## 2026-12-06：完整云端 Minecraft 实例
 如需还原云电脑真实运行环境，不要只安装 AeroGarage 建筑使用的几个 Mod。使用 [云端实例锁定版](../projects/instance-cloud-20261206/) 和独立 Actions 流程。版本冻结为 MC 1.21.1 / NeoForge 21.1.268 / Java 21；这不替其他工程升级加载器。原私人存档和账号不入库。
+
+## 2026-12-06：原生建筑工坊
+
+以完整 Dot 实例为基线，独立 [AeroGarage 工坊](../projects/aerogarage-workshop/) 按版本化施工方案真实进入测试世界、导入原样板、分阶段施工、截图及导出 NBT。先核查对应 Actions 结果；不把构建或运行中当作验收通过。后续优先以实拍反馈迭代同一工坊，保留原样板和玩家存档。
