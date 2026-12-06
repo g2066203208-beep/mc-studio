@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {ModResourceLoader} from './resources.js';
+import {World,housePlan,phaseNames,functionText,validateCell} from './builder-core.mjs';
+const $=id=>document.getElementById(id),world=new World(),assets=new ModResourceLoader(),plan=housePlan();
+const canvas=$('world'),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.1,250);
+scene.background=new THREE.Color(0x8fa9b6);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputColorSpace=THREE.SRGBColorSpace;camera.position.set(34,29,36);
+const controls=new OrbitControls(camera,canvas);controls.target.set(11,5,9);controls.enableDamping=true;controls.maxDistance=140;controls.minDistance=3;
+scene.add(new THREE.HemisphereLight(0xffffff,0x788575,2.1));
+const sun=new THREE.DirectionalLight(0xffefcf,2);sun.position.set(-20,40,20);scene.add(sun);
+const grid=new THREE.GridHelper(64,64,0x57797e,0x78929a);grid.position.set(31.5,-.51,31.5);scene.add(grid);
+const plane=new THREE.Mesh(new THREE.PlaneGeometry(64,64),new THREE.MeshBasicMaterial({color:0x788982,side:THREE.DoubleSide}));plane.rotation.x=-Math.PI/2;plane.position.set(31.5,-.52,31.5);scene.add(plane);
+const root=new THREE.Group();scene.add(root);
+const missingGeo=new THREE.BoxGeometry(.94,.94,.94),missingMat=new THREE.MeshBasicMaterial({color:0xb9c4c8,wireframe:true});
+let mode='place',phase=0,offset=0,playing=false,credit=0,layer=63,dirty=true,busy=false,revision=0;
+const status=t=>$('status').textContent=t;
+function save(){try{localStorage.setItem('aeroworld-house-v1',JSON.stringify({world:world.export(),phase,offset}));}catch(e){status('浏览器存储空间不足，请导出模板。');}}
+function changed(){dirty=true;revision++;save();$('count').textContent=world.cells.size+' 方块';$('undo').disabled=!world.undoStack.length;$('redo').disabled=!world.redoStack.length;}
+function updateProgress(){ $('progress').textContent=phase>=plan.length?'施工完成':phaseNames[phase]+' '+offset+'/'+plan[phase].length; for(const [i,b] of [...$('phases').children].entries())b.textContent=(i<phase?'✓ ':i===phase?'▶ ':'○ ')+phaseNames[i]; }
+for(let i=0;i<phaseNames.length;i++){const b=document.createElement('button');b.textContent=phaseNames[i];b.onclick=()=>{playing=false;const p=plan[i];world.apply(p);changed();status('已应用 '+phaseNames[i]+'；自动施工游标未变更');};$('phases').append(b);}
+try{const s=JSON.parse(localStorage.getItem('aeroworld-house-v1'));if(s){world.load(s.world);phase=Math.min(plan.length,Math.max(0,Number(s.phase)||0));offset=Math.min(plan[phase]?.length||0,Math.max(0,Number(s.offset)||0));}}catch{}
+const modelCache=new Map();
+async function model(c){
+ const k=c.id+'|'+JSON.stringify(Object.entries(c.state).sort());
+ if(!modelCache.has(k))modelCache.set(k,assets.buildShape(c.id,c.state).catch(()=>null));
+ return modelCache.get(k);
+}
+async function rebuild(){
+ if(busy||!dirty)return;busy=true;dirty=false;const rev=revision,groups=new Map();
+ for(const c of world.cells.values()){if(c.pos[1]>layer)continue;const k=c.id+'|'+JSON.stringify(Object.entries(c.state).sort());if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c);}
+ const next=new THREE.Group(),m=new THREE.Matrix4(),trans=new THREE.Matrix4();let missing=0;
+ try{
+ for(const cells of groups.values()){
+  const shape=await model(cells[0]);if(rev!==revision){dirty=true;break;}
+  const add=(geo,mat,local)=>{const inst=new THREE.InstancedMesh(geo,mat,cells.length);cells.forEach((c,i)=>{trans.makeTranslation(...c.pos);m.multiplyMatrices(trans,local);inst.setMatrixAt(i,m);});inst.instanceMatrix.needsUpdate=true;inst.userData.cells=cells;next.add(inst);};
+  if(!shape){missing+=cells.length;add(missingGeo,missingMat,new THREE.Matrix4());}else{shape.updateMatrixWorld(true);shape.traverse(o=>{if(o.isMesh)add(o.geometry,o.material,o.matrixWorld);});}
+ }
+ if(rev===revision){for(const o of root.children)o.dispose?.();root.clear();for(const o of [...next.children])root.add(o);$('missing').textContent=missing?missing+' 块资源缺失':'可见方块静态模型已解析';}
+ else for(const o of next.children)o.dispose?.();
+ }finally{busy=false;}
+}
+function palette(){const q=$('search').value.toLowerCase();const ids=[...new Set([...plan.flat().map(c=>c.id),...assets.catalog])].filter(id=>id.includes(q)).sort();$('palette').replaceChildren();for(const id of ids.slice(0,250)){const b=document.createElement('button');b.textContent=id;b.onclick=async()=>{$('blockId').value=id;await defaults();palette();};if(id===$('blockId').value)b.className='active';$('palette').append(b);}if(ids.length>250){const p=document.createElement('small');p.textContent='共 '+ids.length+' 项，搜索查看更多';$('palette').append(p);}}
+async function defaults(){const id=$('blockId').value.trim(),bs=await assets.json(id,'blockstates');const variants=Object.keys(bs?.variants||{});const chosen=variants.find(x=>x==='')??variants[0];$('state').value=JSON.stringify(chosen?Object.fromEntries(chosen.split(',').map(x=>x.split('='))):{});status(bs?'已读取静态变体；不等于原生注册属性校验。':'没有该 ID 的原始 blockstate。');}
+$('defaults').onclick=defaults;$('search').oninput=palette;
+$('jars').onchange=async e=>{playing=false;const files=[...e.target.files];if(!files.length)return;$('assetStatus').textContent='读取本地原版资源…';try{const n=await assets.addFiles(files);assets.textureCache.clear();modelCache.clear();revision++;dirty=true;palette();$('assetStatus').textContent=n.total+' 个方块 ID · '+n.archives+' 个资源归档（仅本机读取）';}catch(err){$('assetStatus').textContent='导入失败：'+err.message;}e.target.value='';};
+function setMode(m){mode=m;for(const x of ['place','erase','pick'])$(x).classList.toggle('primary',x===m);}
+for(const x of ['place','erase','pick'])$(x).onclick=()=>{playing=false;setMode(x);};
+$('undo').onclick=()=>{playing=false;world.undo();changed();};$('redo').onclick=()=>{playing=false;world.redo();changed();};
+$('layer').oninput=e=>{layer=+e.target.value;$('layerLabel').textContent=layer===63?'全部楼层':'Y ≤ '+layer;dirty=true;revision++;};
+const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down;
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY,e.button];});
+canvas.addEventListener('pointerup',e=>{
+ if(!down||down[2]!==0||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5){down=null;return;}down=null;playing=false;
+ const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);
+ const hit=ray.intersectObjects([...root.children,plane],false)[0];if(!hit)return;
+ const c=hit.object.userData.cells?.[hit.instanceId];let pos;
+ if(c){pos=[...c.pos];if(mode==='pick'){$('blockId').value=c.id;$('state').value=JSON.stringify(c.state);palette();return;}if(mode==='place'){const v=hit.point.clone().sub(new THREE.Vector3(...pos));const a=[Math.abs(v.x),Math.abs(v.y),Math.abs(v.z)];const i=a.indexOf(Math.max(...a));pos[i]+=Math.sign(v.getComponent(i))||1;}}else{if(mode!=='place')return;pos=[Math.round(hit.point.x),0,Math.round(hit.point.z)];}
+ try{const cell=validateCell({pos,id:mode==='erase'?'minecraft:air':$('blockId').value.trim(),state:mode==='erase'?{}:JSON.parse($('state').value)});world.apply([cell]);changed();$('coords').textContent=pos.join(', ');}catch(err){status(err.message);}
+});
+$('play').onclick=()=>{if(phase===plan.length){status('已完成；清空地块可重新开始。');return;}playing=true;};$('pause').onclick=()=>{playing=false;status('已暂停施工');};
+$('clear').onclick=()=>{if(confirm('清空此建筑地块？')){playing=false;world.load({schema:1,type:'AEROWORLD_HOUSE_TEMPLATE',blocks:[]});phase=offset=0;changed();updateProgress();}};
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+$('save').onclick=()=>download(new Blob([JSON.stringify(world.export(),null,2)],{type:'application/json'}),'aeroworld-house.json');
+$('mc').onclick=async()=>{try{const zip=new JSZip();zip.file('pack.mcmeta',JSON.stringify({pack:{pack_format:48,description:'AeroWorld house template'}}));zip.file('data/aeroworld/function/build.mcfunction',functionText(world.export()));download(await zip.generateAsync({type:'blob'}),'aeroworld-house-datapack.zip');status('导入隔离世界 datapacks，/reload 后从建筑原点执行 /function aeroworld:build。仅放置方块，不清理空气，不含方块实体 NBT。');}catch(e){status(e.message);}};
+$('load').onclick=()=>$('loadFile').click();$('loadFile').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>8000000)throw Error('模板过大');world.load(JSON.parse(await f.text()));playing=false;phase=plan.length;offset=0;changed();updateProgress();}catch(err){status(err.message);}e.target.value='';};
+new ResizeObserver(()=>{renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);camera.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.updateProjectionMatrix();}).observe(canvas);
+let last=performance.now(),lastBuild=last;
+function frame(t){const dt=Math.min(.1,(t-last)/1000);last=t;
+ if(playing){credit+=dt*Number($('speed').value);if(t-lastBuild>130&&credit>=1){lastBuild=t;const batch=[];while(credit>=1&&phase<plan.length){batch.push(plan[phase][offset++]);credit--;if(offset===plan[phase].length){phase++;offset=0;}}if(batch.length){world.apply(batch);changed();updateProgress();}if(phase>=plan.length){playing=false;credit=0;}}}
+ void rebuild().catch(e=>status('渲染失败：'+e.message));controls.update();renderer.render(scene,camera);requestAnimationFrame(frame);}
+window.__HOUSE_BUILDER__={export:()=>world.export(),getPhase:()=>phase,assets:()=>assets.catalog.size,rendered:()=>root.children.length,apply:cells=>{world.apply(cells);changed();}};
+palette();changed();updateProgress();requestAnimationFrame(frame);
