@@ -33,7 +33,7 @@ PY
 node scripts/build-blueprint-mods.mjs
 cp asset-report/{asset-audit.json,blockstate-ids.json} "$root/prepared/"
 node "$root/showroom-render-test.cjs"
-cp projects/aerogarage-townscape/evidence/front-before-after.jpg "$root/showroom-images/townscape.jpg"
+node "$root/gallery-cover-test.cjs"
 python3 - <<'PY'
 from pathlib import Path
 from PIL import Image
@@ -42,3 +42,20 @@ for p in Path('viewer/aero-world/showroom-images').glob('*.png'):
     p.unlink()
 PY
 node "$root/workspace-test.cjs"
+# Remove the internal native fixture only from the public library after regression.
+python3 - <<'PY'
+import json
+from pathlib import Path
+root=Path("viewer/aero-world")
+p=root/"blueprints/catalog.json"
+rows=json.loads(p.read_text())
+rows=[r for r in rows if r["id"]!="townscape"]
+for r in rows:
+    r["thumbnail"]=r["id"]+"-0.webp"
+    assert (root/"showroom-images"/r["thumbnail"]).is_file()
+p.write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+(root/"blueprints/townscape.nbt").unlink(missing_ok=True)
+for p in (root/"showroom-images").glob("townscape*"): p.unlink()
+print("PUBLIC_GALLERY", [r["id"] for r in rows])
+PY
+node "$root/gallery-public-test.cjs"
