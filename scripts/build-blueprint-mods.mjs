@@ -3,7 +3,7 @@ const root='viewer/aero-world',m=JSON.parse(fs.readFileSync('projects/instance-c
 const all=[],byId=new Map(),byProject=new Map();
 function nested(j){return [...(j.mods||[]),...(j.embedded_jars||[]).flatMap(nested)]}
 for(const j of m.jars){const mods=nested(j),up=j.download.upstream_record||{},u=new URL(j.download.url);if(u.protocol!=='https:'||j.download.status!=='verified')throw Error('Unverified source '+j.file_name);
- const provider=up.provider,primary=j.mods[0],page=provider==='Modrinth'?'https://modrinth.com/mod/'+up.project_id+'/version/'+up.id:primary?.homepage||null;
+ const provider=up.provider,primary=(j.mods||[])[0],page=provider==='Modrinth'?'https://modrinth.com/mod/'+up.project_id+'/version/'+up.id:primary?.homepage||null;
  const item={file:j.file_name,name:primary?.name||j.file_name,version:primary?.version||up.version||'',size:j.size_bytes,sha256:j.sha256,download:j.download.url,homepage:primary?.homepage||page,provider,page,ids:mods.map(x=>x.id),requires:[...new Set(mods.flatMap(x=>(x.dependencies||[]).filter(d=>d.type==='required').map(d=>d.modId)))],publisherRequires:(up.dependencies||[]).filter(d=>d.dependency_type==='required').map(d=>String(d.project_id))};
  all.push(item);for(const id of item.ids){if(!byId.has(id))byId.set(id,item)}if(up.project_id)byProject.set(String(up.project_id),item);
 }
