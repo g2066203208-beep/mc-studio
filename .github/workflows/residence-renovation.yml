@@ -1,0 +1,52 @@
+name: Residence native NBT renovation
+on:
+  push:
+    branches: [feat/residence-chunk-v2]
+    paths:
+      - 'scripts/renovate_residence.py'
+      - 'viewer/aero-world/residence-capture.cjs'
+      - '.github/workflows/residence-renovation.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install nbtlib==2.0.4
+      - name: Renovate real residence NBT and verify ground and stair geometry
+        run: python scripts/renovate_residence.py
+      - name: Prepare original assets and run complete viewer regression
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          bash scripts/prepare-blueprint-site.sh
+      - name: Capture private renovation from real NBT
+        run: |
+          python3 -m http.server 8765 --directory viewer >/tmp/residence-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node viewer/aero-world/residence-capture.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aerogarage-residence-v2
+          path: |
+            projects/minecraft-buildings/library/aerogarage_residence_v2.*
+            showroom-qa/residence/
+          if-no-files-found: warn
+      - name: Preserve draft NBT and real screenshots separately from the public gallery
+        if: success()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f projects/minecraft-buildings/library/aerogarage_residence_v2.* showroom-qa/residence
+          git commit -m "Evidence: native 16x16 residence renovation and verified rendered sections"
+          git push origin HEAD:refs/heads/qa/residence-v2-${GITHUB_SHA}
