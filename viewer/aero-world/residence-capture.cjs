@@ -12,5 +12,15 @@ await page.locator('#viewToggle').click();await page.locator('#front').click();a
 await page.locator('#viewToggle').click();await page.locator('#reset').click();await page.locator('#viewClose').click();await page.locator('#layer').fill('4');await page.waitForFunction(()=>window.__workspace.state.layer===4&&window.__workspace.state.report.shown<window.__workspace.state.report.count);await shot('stair-section');
 await page.locator('#layer').fill('7');await shot('second-floor-section');
 await page.locator('#viewToggle').click();await page.locator('#top').click();await page.locator('#viewClose').click();await page.locator('#layer').fill('4');await shot('ground-plan');
+// Inspect all elevations and both rear corners, with complete model geometry.
+await page.locator('#layer').fill('15');
+await page.locator('#viewToggle').click();await page.locator('#reset').click();await page.locator('#viewClose').click();
+const canvas=page.locator('#canvas');const bounds=await canvas.boundingBox();
+for(let i=1;i<=7;i++){
+ await page.mouse.move(bounds.x+bounds.width*.55,bounds.y+bounds.height*.48);
+ await page.mouse.down();await page.mouse.move(bounds.x+bounds.width*.55-90,bounds.y+bounds.height*.48,{steps:12});await page.mouse.up();
+ await shot('orbit-'+i);
+}
+await page.locator('#layer').fill('3');await shot('toilet-ground-section');
 assert.deepEqual(errors,[]);console.log('PASS actual original-Mod residence renders and floor sections with no missing models');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
