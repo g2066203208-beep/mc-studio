@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Original archives remain in the CI temp directory. Only geometry and texture
-# data used by the published structures are exported; no complete JAR is served.
+# Original Mod archives remain in CI temp. The public site ships only vanilla resources,
+# required-Mod metadata, original NBT files and the rendering code.
 root=viewer/aero-world
 original="$RUNNER_TEMP/blueprint-original-jars"
 python3 scripts/aeroworld-audit-assets.py --out asset-report --jars "$original"
@@ -21,6 +21,15 @@ trap 'kill "$server" 2>/dev/null || true' EXIT
 export VANILLA_JAR="$original/minecraft-1.21.1.jar"
 export ORIGINAL_JARS="$original"
 node "$root/prepare-models.cjs"
+python3 - "$VANILLA_JAR" "$root/prepared/vanilla.zip" <<'PY'
+import sys,zipfile
+with zipfile.ZipFile(sys.argv[1]) as src,zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED,compresslevel=6) as dst:
+    for path in src.namelist():
+        if path.startswith(("assets/minecraft/models/","assets/minecraft/textures/block/","assets/minecraft/textures/entity/bed/","assets/minecraft/textures/entity/signs/","assets/minecraft/blockstates/")) and not path.endswith("/"):
+            dst.writestr(path,src.read(path))
+    assert all(p.startswith("assets/minecraft/") for p in dst.namelist())
+print("Vanilla-only JSON and texture archive created; no Mod models, textures or classes")
+PY
 node scripts/build-blueprint-mods.mjs
 cp asset-report/{asset-audit.json,blockstate-ids.json} "$root/prepared/"
 node "$root/showroom-render-test.cjs"
