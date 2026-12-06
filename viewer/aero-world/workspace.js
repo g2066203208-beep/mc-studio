@@ -21,7 +21,7 @@ let modIndexPromise=null;
 function modIndex(){return modIndexPromise??=fetch('./prepared/mod-downloads.json').then(r=>{if(!r.ok)throw Error('Mod 清单读取失败');return r.json()}).catch(e=>{modIndexPromise=null;throw e;});}
 async function checkMod(file,item,{persist=true}={}){
  if(await hashFile(file)!==item.sha256||file.size!==item.size)throw Error('版本或校验值不符');
- if(persist){await library.put(item,file);storedFiles.set(item.sha256,item);}
+ if(persist){await library.put(item,file);storedFiles.set(item.sha256,item);try{await navigator.storage?.persist?.();}catch{}}
  if(!verifiedFiles.has(item.file)){await assets.addFiles([file]);verifiedFiles.add(item.file);shapeCache.clear();}
  libraryBadge();
 }
@@ -35,7 +35,7 @@ async function downloadMod(m){if(storedFiles.has(m.sha256))return;if(pendingDown
 async function officialDownload(event,m){if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();
  if(storedFiles.has(m.sha256)||pendingDownloads.has(m.sha256))return;
  $('importStatus').textContent=m.name+' · 下载中';
- try{await downloadMod(m);$('importStatus').textContent=m.name+' · 已加入支持库';if(nbt&&!working)await render(++rev);modPanel();}
+ try{await downloadMod(m);$('importStatus').textContent=m.name+' · 已加入支持库';if(nbt&&!working)await render(++rev);modPanel();if($('libraryDialog').open)showLibrary();}
  catch(e){$('importStatus').replaceChildren(document.createTextNode('未能加入支持库：'+e.message+'。'));const fallback=document.createElement('a');fallback.href=m.download;fallback.textContent='官方下载原文件';fallback.download=m.file;fallback.rel='noopener';$('importStatus').append(fallback);}
 }
 function modPanel(){
