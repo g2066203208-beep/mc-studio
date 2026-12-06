@@ -71,17 +71,19 @@ python3 - <<'PY'
 import hashlib,json,shutil
 from pathlib import Path
 root=Path('viewer/aero-world')
-p=Path('viewer/construction-store');p.mkdir(exist_ok=True)
+p=Path('viewer/construction-preview')
 r=json.loads(Path('showroom-qa/store/renovation-report.json').read_text())
 entry=next(x for x in json.loads((root/'blueprints/catalog.json').read_text()) if x['id']=='modern_convenience_store')
 shutil.copyfile(root/'blueprints/modern_convenience_store.nbt',p/'store.nbt')
 assert hashlib.sha256((p/'store.nbt').read_bytes()).hexdigest()==r['sha256']
-shutil.copyfile(root/'showroom-images/modern_convenience_store-0.webp',p/'cover.png')
-shutil.copyfile('showroom-qa/store/renovation-report.json',p/'revision.json')
-entry.update(revision=r['sha256'],thumbnail='cover.png')
-(p/'catalog.json').write_text(json.dumps([entry],ensure_ascii=False))
-html=(Path('viewer/construction-preview')/'index.html').read_text().replace('住宅施工预览','便利店施工预览')
-(p/'index.html').write_text(html)
+shutil.copyfile(root/'showroom-images/modern_convenience_store-0.webp',p/'store-cover.webp')
+shutil.copyfile('showroom-qa/store/renovation-report.json',p/'store-revision.json')
+entry.update(revision=r['sha256'],thumbnail='store-cover.webp',file='store.nbt')
+entries=json.loads((p/'catalog.json').read_text());entries[0]['file']='residence.nbt';entries.append(entry)
+(p/'catalog.json').write_text(json.dumps(entries,ensure_ascii=False))
+# Keep prior convenience URL as a redirect, not a second viewer.
+legacy=Path('viewer/construction-store');legacy.mkdir(exist_ok=True)
+(legacy/'index.html').write_text('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../construction-preview/?id=modern_convenience_store"><title>施工预览</title></html>')
 PY
 # Remove the internal native fixture only from the public library after regression.
 python3 - <<'PY'
