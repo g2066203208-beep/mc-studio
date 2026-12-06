@@ -1,0 +1,26 @@
+name: Blueprint community server tests
+on:
+  push:
+    paths:
+      - 'community-server/**'
+      - 'viewer/aero-world/community-*'
+      - 'viewer/aero-world/workspace*'
+      - '.github/workflows/blueprint-community.yml'
+  pull_request:
+    paths:
+      - 'community-server/**'
+      - 'viewer/aero-world/community-*'
+      - 'viewer/aero-world/workspace*'
+permissions:
+  contents: read
+jobs:
+  community:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check community-server/server.mjs && node community-server/test.mjs
+      - run: node --input-type=module --check < viewer/aero-world/community-client.js && node --input-type=module --check < viewer/aero-world/workspace.js
