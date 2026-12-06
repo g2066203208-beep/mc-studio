@@ -3,6 +3,7 @@ const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).joi
 async function digest(bytes,algorithm){return hex(await crypto.subtle.digest(algorithm,bytes));}
 async function json(url){const r=await fetch(url,{credentials:'omit'});if(!r.ok)throw Error('HTTP '+r.status+' '+url);return r.json();}
 const cacheName='aeroworld-exact-pack-v1';
+const loaded=new WeakMap();
 async function fetchArchive(entry,signal){
  const algorithm=entry.sha256?'SHA-256':'SHA-1',expected=entry.sha256||entry.sha1;
  const key=new Request(new URL('./cached-archive/'+expected,location.href));
@@ -27,11 +28,11 @@ export async function getPack(){
  return {...lock,entries:[{name:'minecraft-1.21.1.jar',...client},...lock.jars]};
 }
 export async function loadPack(assets,onProgress,signal){
- const pack=await getPack(),results=[];
+ const pack=await getPack(),results=[];let verified=loaded.get(assets);if(!verified){verified=new Set();loaded.set(assets,verified);}
  for(const entry of pack.entries){
   if(signal?.aborted)throw Error('已取消');
   let result;
-  try{const file=await fetchArchive(entry,signal);await assets.addFiles([file]);result={name:entry.name,ok:true};}
+  try{const hash=entry.sha256||entry.sha1;if(!verified.has(hash)){const file=await fetchArchive(entry,signal);await assets.addFiles([file]);verified.add(hash);}result={name:entry.name,ok:true};}
   catch(e){result={name:entry.name,ok:false,error:e.message};}
   results.push(result);onProgress({results:[...results],total:pack.entries.length,ids:assets.catalog.size});
  }
