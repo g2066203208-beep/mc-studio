@@ -6,8 +6,8 @@
     16
   ],
   "ground": 256,
-  "non_air": 997,
-  "block_entities": 17,
+  "non_air": 995,
+  "block_entities": 16,
   "modified_positions": 246,
   "stair": {
     "width": 2,
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "4f8cd9923e868baeb9d47552216bd5b3686780a0971a8ad9dc401b6a8412c44b",
+  "sha256": "082770b9f77935d4dbf2af1a74badccaa4bc5fb400742f9c98703ea30f570987",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -50,7 +50,7 @@
     "reachable_roof_cells": 53,
     "room_and_gallery_floor_holes": [],
     "door_pairs": 8,
-    "ladder_segments": 8,
+    "ladder_segments": 4,
     "stair_lanes": 2,
     "guarded_edges": [
       [
@@ -233,9 +233,10 @@
         "facing": "west"
       }
     },
-    "reachability_totals_for_parent_revision": true
+    "reachability_totals_for_parent_revision": true,
+    "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "be2b7d22a04343241d76a18bac6ad19ea08a15bf3687347b855929b9e3325fb7",
+  "parent_revision_sha256": "4f8cd9923e868baeb9d47552216bd5b3686780a0971a8ad9dc401b6a8412c44b",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -244,7 +245,7 @@
     ],
     "opens_from": "west",
     "direct_entry": true,
-    "label": "卫生间",
+    "label": "yuushya:public_toilet_sign",
     "route_xz": [
       [
         11,
@@ -283,7 +284,7 @@
       14
     ],
     "opens_from": "south",
-    "label": "洗衣间",
+    "label": "createdeco:gray_placard",
     "route_xz": [
       [
         13,
@@ -310,11 +311,93 @@
         10
       ]
     ],
-    "toilet_separated": true
+    "toilet_separated": true,
+    "label_item": "yuushya:washing_machine",
+    "washers": [
+      [
+        14,
+        1,
+        10
+      ],
+      [
+        14,
+        1,
+        12
+      ]
+    ],
+    "washer_front": "west",
+    "washing_line_posts": [
+      [
+        2,
+        1,
+        15
+      ],
+      [
+        11,
+        1,
+        15
+      ]
+    ]
   },
   "side_facade": {
     "matched_stair_stone_skirt": true,
     "continuous_service_eave": true
   },
-  "nbt_ref": "a37314fa1bd93606d4fa6264084d7e12da5d950c"
+  "roof_access": {
+    "old_access_closed": true,
+    "upper_landing": [
+      13,
+      5,
+      5
+    ],
+    "ladder": [
+      [
+        13,
+        5,
+        6
+      ],
+      [
+        13,
+        6,
+        6
+      ],
+      [
+        13,
+        7,
+        6
+      ],
+      [
+        13,
+        8,
+        6
+      ]
+    ],
+    "roof_exit_path": [
+      [
+        13,
+        9,
+        6
+      ],
+      [
+        13,
+        9,
+        5
+      ],
+      [
+        12,
+        9,
+        5
+      ]
+    ],
+    "validation": "block-level route clearance, backing wall and roof exit; native climb and neighbour updates not yet tested"
+  },
+  "nbt_ref": "5f4591a691357986f66426e10ec9e5f2e51e6075",
+  "refuse_bin": {
+    "pos": [
+      2,
+      1,
+      5
+    ],
+    "beside_front_entrance": true
+  }
 }
