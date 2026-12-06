@@ -147,9 +147,10 @@ export class ModResourceLoader{
     for(const v of variants){
       if(!v?.model)continue;
       const model=await this.model(v.model,new Set(),ns);
-      if(!model?.elements?.length)continue;
+      if(!model)continue;
+      const parts=model.loader==='neoforge:composite'&&model.children?Object.values(model.children).map(child=>({...model,...child,textures:{...model.textures,...child.textures},elements:child.elements||[]})):[model];
       const assembled=new THREE.Group();
-      for(const el of model.elements){
+      for(const part of parts)for(const el of part.elements||[]){
         if(!el.from||!el.to)continue;
         const elGroup=new THREE.Group();
         const center=new THREE.Vector3(...(el.rotation?.origin||[8,8,8])).divideScalar(16).addScalar(-.5);
@@ -157,7 +158,7 @@ export class ModResourceLoader{
         for(const [side,face] of Object.entries(el.faces||{})){
           if(!FACE[side])continue;
           let texId=face.texture;
-          for(let i=0;i<9&&texId?.startsWith('#');i++)texId=model.textures?.[texId.slice(1)];
+          for(let i=0;i<9&&texId?.startsWith('#');i++)texId=part.textures?.[texId.slice(1)];
           if(!texId)continue;
           const tex=await this.texture(texId,ns);
           if(!tex)continue;
@@ -178,7 +179,7 @@ export class ModResourceLoader{
           geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
           geo.computeVertexNormals();
           const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
-            map:tex,color:face.tintindex!==undefined&&id.includes('leaves')?0x72a44c:0xffffff,roughness:.94,metalness:0,alphaTest:.15,transparent:id==='minecraft:glass',side:THREE.DoubleSide}));
+            map:tex,color:face.tintindex!==undefined&&id.includes('leaves')?0x72a44c:0xffffff,roughness:.94,metalness:0,alphaTest:.15,transparent:id==='minecraft:glass'||part.render_type==='minecraft:translucent',side:THREE.DoubleSide}));
           mesh.castShadow=true;mesh.receiveShadow=true;
           if(el.rotation?.angle){
             mesh.position.sub(center);
@@ -192,7 +193,7 @@ export class ModResourceLoader{
         assembled.add(elGroup);
       }
       assembled.rotation.order='YXZ';
-      assembled.rotation.set(THREE.MathUtils.degToRad(v.x||0),THREE.MathUtils.degToRad(v.y||0),0);
+      assembled.rotation.set(-THREE.MathUtils.degToRad(v.x||0),-THREE.MathUtils.degToRad(v.y||0),0);
       complete.add(assembled);
     }
     let meshCount=0;complete.traverse(o=>{if(o.isMesh)meshCount++;});if(!meshCount)return null;
