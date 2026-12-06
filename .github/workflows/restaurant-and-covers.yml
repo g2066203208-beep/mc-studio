@@ -1,0 +1,67 @@
+name: Build restaurant and exact construction thumbnails
+on:
+  push:
+    branches: [feat/restaurant-blueprint]
+    paths:
+      - '.github/workflows/restaurant-and-covers.yml'
+      - 'scripts/build_small_restaurant.py'
+      - 'viewer/aero-world/capture-construction-covers.cjs'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: restaurant-and-covers
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m pip install --quiet nbtlib==2.0.4 Pillow
+          python3 scripts/build_small_restaurant.py
+      - name: Retrieve verified originals and real construction files
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          npm install --no-save playwright-core@1.51.1
+          python3 scripts/aeroworld-audit-assets.py --out asset-report --jars "$RUNNER_TEMP/blueprint-original-jars"
+          git fetch origin construction-library
+          git worktree add --detach "$RUNNER_TEMP/construction-data" FETCH_HEAD
+          cp projects/minecraft-buildings/library/small_restaurant.* "$RUNNER_TEMP/construction-data/blueprints/"
+      - name: Render original blocks and capture covers
+        run: |
+          export ORIGINAL_JARS="$RUNNER_TEMP/blueprint-original-jars"
+          export BLUEPRINT_DIR="$RUNNER_TEMP/construction-data/blueprints"
+          export COVER_IDS="residence,modern_convenience_store,small_restaurant"
+          node viewer/aero-world/capture-construction-covers.cjs
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from PIL import Image
+          p=Path(os.environ['BLUEPRINT_DIR'])
+          for f in p.glob('*.png'):
+              Image.open(f).convert('RGB').save(f.with_suffix('.webp'),quality=90,method=6)
+              f.unlink()
+          PY
+      - name: Publish validated restaurant and exact thumbnail files atomically
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          target="$RUNNER_TEMP/construction-data"
+          git -C "$target" add -f blueprints
+          git -C "$target" commit -m "Publish verified restaurant and revision-matched building thumbnails"
+          git -C "$target" push origin HEAD:refs/heads/construction-library
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restaurant-native-blueprint-and-covers
+          path: |
+            projects/minecraft-buildings/library/small_restaurant.*
+            showroom-qa/restaurant/
+            ${{ runner.temp }}/construction-data/blueprints/*.webp
+          if-no-files-found: warn
