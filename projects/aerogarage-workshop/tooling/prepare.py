@@ -163,6 +163,22 @@ for x in (52,71):
 for x in range(53,71): b(x,71,19,m('spruce_fence'))
 b(62,71,19,m('spruce_fence_gate')+'[facing=north]')
 b(52,71,17,'create:andesite_casing');b(71,71,17,'create:andesite_casing')
+# V03: connect the raised front terrace to the surrounding ground and landscape
+# the narrow side yards. Keep the entrance and existing house intact.
+for x in range(59,65):
+    b(x,70,-2,m('stone_brick_stairs')+'[facing=south,half=bottom,shape=straight]')
+for x in (52,71):
+    for z in (4,6,8,10,12,14,16):
+        b(x,71,z,m('potted_fern' if z%4==0 else 'potted_red_tulip'))
+for x in (51,72):
+    for z in (5,6,9,10,13,14):
+        b(x,71,z,m('azalea_leaves')+'[persistent=true]')
+# Rear patio with a clear route from the back door to the gate.
+fill(59,70,16,65,70,18,m('stone_bricks'))
+for x in (56,68):
+    b(x,71,17,m('spruce_fence')); b(x,72,17,m('lantern'))
+for x in (56,57,58):
+    b(x,71,18,m('spruce_stairs')+'[facing=north,half=bottom,shape=straight]')
 stage('06-upper-floor','67.5 79 10 facing 66 78 5')
 stage('07-street-front','62 76 -17 facing 62 76 5')
 stage('08-aerial','46 101 -29 facing 45 75 7')
@@ -173,7 +189,7 @@ for (x,y,z),block in sorted(expected.items()):
 current.append('EXPORT')
 stages.append(current)
 (out/'plan.txt').write_text('\n'.join(line for s in stages for line in s)+'\n')
-(out/'design-summary.json').write_text(json.dumps({'project':'AeroGarage Workshop v02','original_origin':[16,70,0],'extension_origin':[50,69,-2],'extension_size':[24,17,22],'planned_positions':len(expected),'phases':[s[0].split()[1] for s in stages]},indent=2))
+(out/'design-summary.json').write_text(json.dumps({'project':'AeroGarage Workshop v03','original_origin':[16,70,0],'extension_origin':[50,69,-2],'extension_size':[24,17,22],'planned_positions':len(expected),'phases':[s[0].split()[1] for s in stages]},indent=2))
 # New disposable test only: do not modify the locked config in Git.
 opts=instance/'options.txt'
 if opts.exists():
