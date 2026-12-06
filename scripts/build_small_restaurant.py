@@ -84,11 +84,11 @@ for x in (4,8,12):
  for z in (5,8,11):put(x,4,z,light)
 # Dining room: two 4-seat tables with clear 2-cell center aisle.
 table=ys('raw_spruce_table',facing='north');chair_n=ys('classroom_chair',facing='north',waterlogged='false');chair_s=ys('classroom_chair',facing='south',waterlogged='false')
-for x in (4,11):
+for x in (4,10):
  for z in (5,7):put(x,1,z,table)
  for z,s in ((4,chair_s),(6,chair_n),(8,chair_n)):put(x,1,z,s)
 # L-shaped service counter, pass-through, separate access at x=12.
-for x in range(2,11):put(x,1,9,table)
+for x in range(2,10):put(x,1,9,table)
 put(2,2,9,ys('checkout_computer',facing='south',waterlogged='false'))
 put(5,2,9,ys('bread_with_egg',facing='north',waterlogged='false'))
 put(8,2,9,ys('small_soda',facing='north',waterlogged='false'))
@@ -121,7 +121,7 @@ while q:
  x,z=q.popleft()
  for p in ((x+1,z),(x-1,z),(x,z+1),(x,z-1)):
   if p not in seen and walk(*p):seen.add(p);q.append(p)
-targets={'main_door':(7,3),'second_door':(8,3),'guest_aisle':(7,7),'left_table':(5,5),'right_table':(12,5),'checkout':(3,8),'service_pass':(12,9),'cook':(3,11),'prep':(5,11),'wash':(7,11),'cold_storage':(9,11),'staff_storage':(11,11)}
+targets={'main_door':(7,3),'second_door':(8,3),'guest_aisle':(7,7),'left_table':(5,5),'right_table':(11,5),'checkout':(3,8),'service_pass':(12,9),'cook':(3,11),'prep':(5,11),'wash':(7,11),'cold_storage':(9,11),'staff_storage':(11,11)}
 for label,p in targets.items():assert p in seen,('blocked route',label,p)
 assert all(cells[x,0,z]!=air for x in range(16) for z in range(16))
 out=Path('projects/minecraft-buildings/library');out.mkdir(parents=True,exist_ok=True)
