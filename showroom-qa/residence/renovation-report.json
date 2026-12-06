@@ -6,9 +6,9 @@
     16
   ],
   "ground": 256,
-  "non_air": 958,
+  "non_air": 965,
   "block_entities": 15,
-  "modified_positions": 128,
+  "modified_positions": 135,
   "stair": {
     "width": 2,
     "rise": 4,
@@ -28,14 +28,46 @@
   "materials": {
     "minecraft:air": 24,
     "yuushya:light_gray_worn_concrete": 41,
-    "yuushya:stone_fence": 8,
+    "yuushya:stone_fence": 11,
     "yuushya:embbed_stone_bricks": 22,
     "yuushya:stairs_smooth_dark_stonetile": 8,
-    "yuushya:smooth_stonetile": 25
+    "yuushya:smooth_stonetile": 29
   },
-  "sha256": "00aa22a085e50a79c26c0aecabdfbf51cfb5b8976438e7080fa548eda6d17db6",
+  "sha256": "3ea23f8dab5fd64d9e3bc3f7db0be30e286089549bd48b42fd195e8fc9959e6c",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
-  ]
+  ],
+  "route_audit": {
+    "method": "conservative block-cell walkability with explicit stair and ladder checks; not native collision physics",
+    "reachable_ground_cells": 160,
+    "reachable_upper_cells": 48,
+    "reachable_roof_cells": 53,
+    "room_and_gallery_floor_holes": [],
+    "door_pairs": 7,
+    "ladder_segments": 8,
+    "stair_lanes": 2,
+    "guarded_edges": [
+      [
+        15,
+        5,
+        5
+      ],
+      [
+        12,
+        5,
+        4
+      ],
+      [
+        1,
+        9,
+        10
+      ],
+      [
+        1,
+        9,
+        12
+      ]
+    ]
+  }
 }
