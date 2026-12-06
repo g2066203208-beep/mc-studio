@@ -81,3 +81,5 @@ for p in (root/"showroom-images").glob("townscape*"): p.unlink()
 print("PUBLIC_GALLERY", [r["id"] for r in rows])
 PY
 node "$root/gallery-public-test.cjs"
+
+node "$root/gallery-preview-test.cjs"
