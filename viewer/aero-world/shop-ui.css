@@ -1,0 +1,9 @@
+#shopOpen{min-height:34px;padding:4px 8px}
+#shopOpen[hidden],#shopPanel[hidden],body.voxel-editing #shopPanel{display:none!important}
+#shopPanel{position:fixed;z-index:9;top:68px;right:10px;width:clamp(214px,21vw,300px);max-height:calc(100dvh - 90px);display:flex;flex-direction:column;gap:8px;background:#f5f6ef;color:#28312d;border:1px solid #abb7a5;border-radius:5px;padding:10px;box-shadow:0 8px 28px #28312d2b;overscroll-behavior:contain}
+.shop-heading,.shop-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.shop-tabs,.shop-restock{display:flex;gap:5px;flex-wrap:wrap}
+#shopPanel button,#shopPanel select,#shopPanel input{font-size:13px;min-height:30px}
+#shopPanel input{width:53px}.shop-body{overflow:auto;touch-action:pan-y;min-height:0;overscroll-behavior:contain}
+.shop-body p{margin:5px 0}.shop-row{padding:5px 2px;border-bottom:1px solid #d7ddd1}.shop-row div{display:grid;gap:2px}.shop-row small,.shop-meta{font-size:12px;color:#526255}.shop-focused{background:#e2eadb}.shop-notice{margin:0;font-size:12px;min-height:1.2em}
+@media(max-width:700px){#shopPanel{top:56px;right:6px;width:min(245px,62vw);max-height:48dvh;padding:7px}}
