@@ -26,7 +26,7 @@ const base='http://127.0.0.1:8765',out='showroom-qa/workspace';
  },{selector,occlusion});console.log('PIXEL_LAYOUT',label,JSON.stringify(result));assert.deepEqual(result.problems,[],label);assert.ok(result.checked>0);};
  for(const [width,height,label] of [[320,568,'320'],[360,640,'360'],[390,844,'390'],[430,932,'430'],[768,1024,'tablet'],[844,390,'landscape'],[1440,900,'desktop']]){
   await p.setViewportSize({width,height});await p.waitForTimeout(180);
-  const mobile=height>width&&width<1050;
+  const mobile=width<1050;
   await check(label+'-collapsed','.top button,.brand,.model-head h1,.model-head p,#download,.section-row label,#layer,#layerValue,#viewToggle,#previewRevision,#previewRefresh,.mod-heading b,.mod-heading button');
   const buttons=await p.evaluate(()=>{const r=document.querySelector('#previewRevision').getBoundingClientRect(),b=document.querySelector('#previewRefresh').getBoundingClientRect();return{gap:b.left-r.right,buttonWidth:b.width,buttonHeight:b.height,stage:document.querySelector('#stage').getBoundingClientRect().height,shadow:getComputedStyle(document.querySelector('#previewRefresh')).boxShadow}});
   assert.ok(buttons.gap>=5,label+' revision label overlaps');assert.ok(buttons.buttonWidth>=88,label+' refresh too narrow');assert.ok(buttons.stage>=130,label+' canvas too small');assert.ok(buttons.shadow.includes('0px 3px'),label+' raised button missing');
@@ -34,6 +34,7 @@ const base='http://127.0.0.1:8765',out='showroom-qa/workspace';
   if(mobile)await p.locator('#modToggle').click();
   await p.locator('#modList').waitFor({state:'visible'});
   const geometry=await p.evaluate(()=>{const list=document.querySelector('#modList'),cards=[...list.querySelectorAll('.mod-card')].map(x=>x.getBoundingClientRect().toJSON());return {cards,dir:getComputedStyle(list).flexDirection,scrollWidth:list.scrollWidth,clientWidth:list.clientWidth,scrollHeight:list.scrollHeight,clientHeight:list.clientHeight}});
+  if(mobile){const bounds=await p.locator('#modPanel').boundingBox();assert.ok(bounds.width>=width-2&&bounds.height>=height-2,label+' resources not full-screen');}
   assert.equal(geometry.dir,'column');assert.ok(geometry.cards.length>=5);assert.ok(geometry.scrollWidth<=geometry.clientWidth+1);assert.ok(geometry.cards.every((r,i)=>!i||r.y>=geometry.cards[i-1].bottom-1),'Resource cards must be vertical');
   // Test each card after scrolling fully into view, including its actual buttons.
   for(const card of await p.locator('#modList .mod-card').all()){
