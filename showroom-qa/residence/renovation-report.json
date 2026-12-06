@@ -293,5 +293,6 @@
     ],
     "changed_positions": 25,
     "validation": "2-block head clearance, continuous floor, intact stairs and fixtures; native player interaction not tested"
-  }
+  },
+  "nbt_ref": "2bd4f10a535fcbf06dacf95c9f5fab3defda53a0"
 }
