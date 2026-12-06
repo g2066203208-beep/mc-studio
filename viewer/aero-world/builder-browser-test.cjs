@@ -4,7 +4,7 @@ const fs=require('node:fs');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 try{const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.goto('http://127.0.0.1:8765/aero-world/builder.html');
+await page.goto('http://127.0.0.1:8765/aero-world/builder.html?manualAssets=1');
 await page.waitForFunction(()=>!!window.__HOUSE_BUILDER__,null,{timeout:45000});
 await page.locator('#phases button').first().click();
 await page.waitForFunction(()=>window.__HOUSE_BUILDER__.export().blocks.length>100&&window.__HOUSE_BUILDER__.rendered()>0);
@@ -17,5 +17,9 @@ await page.waitForTimeout(500);await page.screenshot({path:'builder-wireframe.pn
 const d=page.waitForEvent('download');await page.locator('#mc').click();assert.equal((await d).suggestedFilename(),'aeroworld-house-datapack.zip');
 await page.reload();await page.waitForFunction(()=>!!window.__HOUSE_BUILDER__);
 assert.equal(await page.evaluate(()=>window.__HOUSE_BUILDER__.export().blocks.length),num);
+await page.locator('#kinExample').click();
+assert.equal(await page.evaluate(()=>window.__HOUSE_BUILDER__.kinetics().rpms['27,2,5']),-16);
+await page.locator('#kinToggle').click();
+assert.equal(await page.evaluate(()=>window.__HOUSE_BUILDER__.kinetics()),null);
 assert.deepEqual(errors,[]);console.log('PASS actual Chrome editor, construction, export and reload',num);
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
