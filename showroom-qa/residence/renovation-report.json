@@ -6,8 +6,8 @@
     16
   ],
   "ground": 256,
-  "non_air": 987,
-  "block_entities": 15,
+  "non_air": 997,
+  "block_entities": 17,
   "modified_positions": 246,
   "stair": {
     "width": 2,
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "be2b7d22a04343241d76a18bac6ad19ea08a15bf3687347b855929b9e3325fb7",
+  "sha256": "4f8cd9923e868baeb9d47552216bd5b3686780a0971a8ad9dc401b6a8412c44b",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -49,7 +49,7 @@
     "reachable_upper_cells": 48,
     "reachable_roof_cells": 53,
     "room_and_gallery_floor_holes": [],
-    "door_pairs": 7,
+    "door_pairs": 8,
     "ladder_segments": 8,
     "stair_lanes": 2,
     "guarded_edges": [
@@ -235,7 +235,7 @@
     },
     "reachability_totals_for_parent_revision": true
   },
-  "parent_revision_sha256": "c5e70c9a7362e897ed0bccb0761c40b63a3f43f9947bc94b1d622338b176399a",
+  "parent_revision_sha256": "be2b7d22a04343241d76a18bac6ad19ea08a15bf3687347b855929b9e3325fb7",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -243,8 +243,8 @@
       4
     ],
     "opens_from": "west",
-    "under_stair": "upper_run",
-    "original_doorway": "internal_passage",
+    "direct_entry": true,
+    "label": "卫生间",
     "route_xz": [
       [
         11,
@@ -273,14 +273,33 @@
       [
         13,
         8
+      ]
+    ]
+  },
+  "rear_laundry": {
+    "door_lower": [
+      13,
+      1,
+      14
+    ],
+    "opens_from": "south",
+    "label": "洗衣间",
+    "route_xz": [
+      [
+        13,
+        15
       ],
       [
         13,
-        9
+        14
       ],
       [
         13,
-        10
+        13
+      ],
+      [
+        13,
+        12
       ],
       [
         13,
@@ -288,11 +307,14 @@
       ],
       [
         13,
-        12
+        10
       ]
     ],
-    "changed_positions": 25,
-    "validation": "2-block head clearance, continuous floor, intact stairs and fixtures; native player interaction not tested"
+    "toilet_separated": true
   },
-  "nbt_ref": "2bd4f10a535fcbf06dacf95c9f5fab3defda53a0"
+  "side_facade": {
+    "matched_stair_stone_skirt": true,
+    "continuous_service_eave": true
+  },
+  "nbt_ref": "a37314fa1bd93606d4fa6264084d7e12da5d950c"
 }
