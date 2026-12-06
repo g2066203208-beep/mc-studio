@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {ModResourceLoader} from './resources.js';
+import {loadPack} from './pack-loader.js';
 import {World,housePlan,phaseNames,functionText,validateCell} from './builder-core.mjs';
 const $=id=>document.getElementById(id),world=new World(),assets=new ModResourceLoader(),plan=housePlan();
 const canvas=$('world'),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.1,250);
@@ -41,9 +42,24 @@ async function rebuild(){
  else for(const o of next.children)o.dispose?.();
  }finally{busy=false;}
 }
-function palette(){const q=$('search').value.toLowerCase();const ids=[...new Set([...plan.flat().map(c=>c.id),...assets.catalog])].filter(id=>id.includes(q)).sort();$('palette').replaceChildren();for(const id of ids.slice(0,250)){const b=document.createElement('button');b.textContent=id;b.onclick=async()=>{$('blockId').value=id;await defaults();palette();};if(id===$('blockId').value)b.className='active';$('palette').append(b);}if(ids.length>250){const p=document.createElement('small');p.textContent='共 '+ids.length+' 项，搜索查看更多';$('palette').append(p);}}
+let page=0,packController=null;
+if(new URLSearchParams(location.search).get('from')==='paperchalk'){$('back').href='https://g2066203208-beep.github.io/paperchalk-world/';$('back').textContent='← 返回恐怖游戏主菜单';}
+function invalidateAssets(){modelCache.clear();revision++;dirty=true;palette();}
+$('loadPack').onclick=async()=>{
+ if(packController)return;playing=false;packController=new AbortController();$('loadPack').disabled=true;$('cancelPack').disabled=false;$('jars').disabled=true;
+ try{const out=await loadPack(assets,({results,total,ids})=>{
+  const ok=results.filter(x=>x.ok).length;$('packSummary').textContent=ok+'/'+total+' 个原始文件校验通过 · '+ids+' 个资源方块 ID';
+  $('packReport').replaceChildren(...results.map(x=>{const p=document.createElement('div');p.textContent=(x.ok?'✓ ':'× ')+x.name+(x.error?' · '+x.error:'');return p;}));
+  $('assetStatus').textContent='已处理 '+results.length+'/'+total+' 个原始文件';
+ },packController.signal);const ok=out.results.filter(x=>x.ok).length;
+ $('assetStatus').textContent=ok===out.results.length?'原版和45个Mod JAR全部校验通过；静态方块资源 '+assets.catalog.size+' 个':'资源不完整：'+ok+'/'+out.results.length+' 个成功，可重新下载或手动导入缺失原件。';
+ if(ok===out.results.length)localStorage.setItem('aeroworld-pack-ready','1');
+ }catch(e){$('assetStatus').textContent=e.message;}finally{packController=null;$('loadPack').disabled=false;$('cancelPack').disabled=true;$('jars').disabled=false;invalidateAssets();}
+};
+$('cancelPack').onclick=()=>packController?.abort();
+function palette(){const q=$('search').value.toLowerCase();const all=[...new Set([...plan.flat().map(c=>c.id),...assets.catalog])].filter(id=>id!=='minecraft:air').sort(),ns=$('ns').value;const namespaces=[...new Set(all.map(id=>id.split(':')[0]))];$('ns').replaceChildren(new Option('所有命名空间',''),...namespaces.map(x=>new Option(x,x)));$('ns').value=namespaces.includes(ns)?ns:'';const ids=all.filter(id=>id.includes(q)&&(!$('ns').value||id.startsWith($('ns').value+':')));const pages=Math.max(1,Math.ceil(ids.length/100));page=Math.min(page,pages-1);$('paletteCount').textContent=all.length+' 个方块 · 匹配 '+ids.length+' · '+(page+1)+'/'+pages+' 页';$('prev').disabled=page===0;$('next').disabled=page>=pages-1;$('palette').replaceChildren();for(const id of ids.slice(page*100,(page+1)*100)){const b=document.createElement('button');b.textContent=id;b.onclick=async()=>{$('blockId').value=id;await defaults();palette();};if(id===$('blockId').value)b.className='active';$('palette').append(b);}}
 async function defaults(){const id=$('blockId').value.trim(),bs=await assets.json(id,'blockstates');const variants=Object.keys(bs?.variants||{});const chosen=variants.find(x=>x==='')??variants[0];$('state').value=JSON.stringify(chosen?Object.fromEntries(chosen.split(',').map(x=>x.split('='))):{});status(bs?'已读取静态变体；不等于原生注册属性校验。':'没有该 ID 的原始 blockstate。');}
-$('defaults').onclick=defaults;$('search').oninput=palette;
+$('defaults').onclick=defaults;$('search').oninput=$('ns').onchange=()=>{page=0;palette();};$('prev').onclick=()=>{page--;palette();};$('next').onclick=()=>{page++;palette();};
 $('jars').onchange=async e=>{playing=false;const files=[...e.target.files];if(!files.length)return;$('assetStatus').textContent='读取本地原版资源…';try{const n=await assets.addFiles(files);assets.textureCache.clear();modelCache.clear();revision++;dirty=true;palette();$('assetStatus').textContent=n.total+' 个方块 ID · '+n.archives+' 个资源归档（仅本机读取）';}catch(err){$('assetStatus').textContent='导入失败：'+err.message;}e.target.value='';};
 function setMode(m){mode=m;for(const x of ['place','erase','pick'])$(x).classList.toggle('primary',x===m);}
 for(const x of ['place','erase','pick'])$(x).onclick=()=>{playing=false;setMode(x);};
@@ -72,3 +88,4 @@ function frame(t){const dt=Math.min(.1,(t-last)/1000);last=t;
  void rebuild().catch(e=>status('渲染失败：'+e.message));controls.update();renderer.render(scene,camera);requestAnimationFrame(frame);}
 window.__HOUSE_BUILDER__={export:()=>world.export(),getPhase:()=>phase,assets:()=>assets.catalog.size,rendered:()=>root.children.length,apply:cells=>{world.apply(cells);changed();}};
 palette();changed();updateProgress();requestAnimationFrame(frame);
+try{if(localStorage.getItem('aeroworld-pack-ready')==='1')$('loadPack').click();}catch{}
