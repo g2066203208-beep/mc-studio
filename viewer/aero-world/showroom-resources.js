@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {specialShape} from './special-blocks.js';
 
 /**
  * Read user-owned Minecraft/Create/Simulated JARs IN MEMORY, not as executable code.
@@ -141,6 +142,7 @@ export class ModResourceLoader{
   async buildShape(id,state={}){
     const key=id+'|'+JSON.stringify(Object.entries(state).sort(([a],[b])=>a.localeCompare(b)));
     if(this.shapeCache.has(key))return this.shapeCache.get(key).clone(true);
+    const special=await specialShape(this,id,state);if(special){this.shapeCache.set(key,special);return special.clone(true);}
     const variants=await this.variants(id,state);
     if(!variants.length)return null;
     const complete=new THREE.Group(),ns=id.split(':')[0];
@@ -196,7 +198,7 @@ export class ModResourceLoader{
       assembled.rotation.set(-THREE.MathUtils.degToRad(v.x||0),-THREE.MathUtils.degToRad(v.y||0),0);
       complete.add(assembled);
     }
-    let meshCount=0;complete.traverse(o=>{if(o.isMesh)meshCount++;});if(!meshCount)return null;
+    let meshCount=0;complete.traverse(o=>{if(o.isMesh)meshCount++;});if(!meshCount){if(variants.every(v=>v?.model==='yuushya:extra_building_material/blank')){complete.userData.intentionalBlank=true;this.shapeCache.set(key,complete);return complete.clone(true);}return null;}
     this.shapeCache.set(key,complete);
     return complete.clone(true);
   }
