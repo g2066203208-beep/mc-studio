@@ -1,0 +1,39 @@
+name: AeroWorld native viewer checks
+on:
+  push:
+    paths:
+      - 'viewer/aero-world/native*'
+      - 'viewer/aero-world/native-host/**'
+      - 'viewer/aero-world/index.html'
+      - '.github/workflows/aeroworld-native-viewer.yml'
+  pull_request:
+    paths:
+      - 'viewer/aero-world/native*'
+      - 'viewer/aero-world/native-host/**'
+      - 'viewer/aero-world/index.html'
+      - '.github/workflows/aeroworld-native-viewer.yml'
+permissions:
+  contents: read
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check URL security and native menu link
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const dir='viewer/aero-world/';
+          const source=fs.readFileSync(dir+'native-url.js','utf8');
+          const {makeViewerURL}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+          assert.equal(makeViewerURL('https://example.org/vnc.html'),'https://example.org/vnc.html?autoconnect=true&view_only=true&resize=scale');
+          for(const bad of ['http://example.org/vnc.html','javascript:alert(1)','https://user:pw@example.org/vnc.html','https://example.org/vnc.html?password=secret','https://example.org/vnc.html#secret','https://example.org/']) assert.throws(()=>makeViewerURL(bad));
+          assert.ok(fs.readFileSync(dir+'index.html','utf8').includes('href="./native.html"'));
+          assert.ok(fs.readFileSync(dir+'native.html','utf8').includes('未连接主机'));
+          JS
+      - name: Check relay syntax
+        run: bash -n viewer/aero-world/native-host/relay.sh
