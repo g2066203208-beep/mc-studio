@@ -26,8 +26,9 @@ node "$root/prepare-models.cjs"
 python3 - "$VANILLA_JAR" "$root/prepared/vanilla.zip" <<'PY'
 import sys,zipfile
 with zipfile.ZipFile(sys.argv[1]) as src,zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED,compresslevel=6) as dst:
+    shop_items={f"assets/minecraft/textures/item/{name}.png" for name in ("honey_bottle","cookie","milk_bucket")}
     for path in src.namelist():
-        if path.startswith(("assets/minecraft/models/","assets/minecraft/textures/block/","assets/minecraft/textures/entity/bed/","assets/minecraft/textures/entity/signs/","assets/minecraft/blockstates/")) and not path.endswith("/"):
+        if path in shop_items or path.startswith(("assets/minecraft/models/","assets/minecraft/textures/block/","assets/minecraft/textures/entity/bed/","assets/minecraft/textures/entity/signs/","assets/minecraft/blockstates/")) and not path.endswith("/"):
             dst.writestr(path,src.read(path))
     assert all(p.startswith("assets/minecraft/") for p in dst.namelist())
 print("Vanilla-only JSON and texture archive created; no Mod models, textures or classes")

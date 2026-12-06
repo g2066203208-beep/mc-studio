@@ -185,24 +185,34 @@ function laundryPlacard(){
  const tex=new THREE.CanvasTexture(icon);tex.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.54,.54),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
  m.position.z=-.264;const group=new THREE.Group();group.add(m);return group;
 }
-// Read the same item and payment data that Create uses. Decoration shelves do
-// not have RequestData and are never labeled as purchasable.
-const shopNames={'minecraft:honey_bottle':'蜂蜜','minecraft:cookie':'饼干','minecraft:milk_bucket':'牛奶','kaleidoscopecookery:sticky_candy':'糖果','kaleidoscopecookery:tea_egg':'茶叶蛋','kaleidoscopecookery:baozi':'包子','minecraft:emerald':'绿宝石'};
-function shopDisplay(block){
+// Mimic Create's table-cloth item pass using the actual configured item
+// models and archive textures. Never replace merchandise with text or cubes.
+async function shopDisplay(block){
  if(!previewMode||!block.id.startsWith('create:')||!block.id.endsWith('_table_cloth'))return null;
- const data=block.nbt,price=Number(data?.FilterAmount),currency=data?.Filter?.id;
- const items=data?.RequestData?.encoded_request?.ordered_stacks?.entries;
- if(!price||!currency||!items?.length||!data.RequestData.is_valid)return null;
- const label=document.createElement('canvas');label.width=384;label.height=144;
- const g=label.getContext('2d');g.fillStyle='#fffdf3';g.fillRect(0,0,384,144);g.fillStyle='#29382a';g.fillRect(0,0,384,8);
- g.textAlign='center';g.textBaseline='middle';g.font='600 45px sans-serif';
- g.fillText(items.map(a=>(shopNames[a.item_stack?.id]||a.item_stack?.id?.split(':').pop())+' ×'+a.count).join('、'),192,54,347);
- g.font='40px sans-serif';g.fillStyle='#236143';g.fillText(price+' '+(shopNames[currency]||currency.split(':').pop()),192,108,347);
- const map=new THREE.CanvasTexture(label);map.colorSpace=THREE.SRGBColorSpace;
- const card=new THREE.Mesh(new THREE.PlaneGeometry(.88,.33),new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,depthWrite:true}));
- const dir={west:[-.5,0,-Math.PI/2],east:[.5,0,Math.PI/2],north:[0,-.5,Math.PI],south:[0,.5,0]}[block.state.facing]||[-.5,0,-Math.PI/2];
- card.position.set(dir[0],.22,dir[1]);card.rotation.y=dir[2];card.userData.ownMaterial=true;card.userData.owned=true;
- const group=new THREE.Group();group.add(card);return group;
+ const order=block.nbt?.RequestData;
+ if(!order?.is_valid)return null;
+ const entries=order.encoded_request?.ordered_stacks?.entries;
+ if(!Array.isArray(entries)||!entries.length)return null;
+ if(!await assets.model('create:block/light_gray_table_cloth'))return null;
+ const group=new THREE.Group();
+ for(const [i,line] of entries.slice(0,4).entries()){
+  const id=line.item_stack?.id;if(typeof id!=='string'||!id.includes(':'))continue;
+  const [ns,item]=id.split(':');
+  if(ns==='minecraft')await vanilla().catch(()=>{});
+  const actual=await assets.model(ns+':item/'+item);
+  let ref=actual?.textures?.layer0;
+  for(let j=0;j<8&&ref?.startsWith('#');j++)ref=actual.textures[ref.slice(1)];
+  const texture=ref?await assets.texture(ref,ns):null;
+  if(!texture)continue;
+  const side=entries.length===1?.46:.29;
+  const geo=new THREE.PlaneGeometry(side,side),mat=new THREE.MeshStandardMaterial({map:texture,alphaTest:.5,side:THREE.DoubleSide,roughness:1});
+  const mesh=new THREE.Mesh(geo,mat);mesh.rotation.x=-Math.PI/2;
+  const angle=i*Math.PI*2/Math.min(entries.length,4)+Math.PI/4;
+  const offset=entries.length===1?0:.23;
+  mesh.position.set(Math.cos(angle)*offset,-.3125,Math.sin(angle)*offset);
+  mesh.userData.owned=true;mesh.userData.ownMaterial=true;group.add(mesh);
+ }
+ return group.children.length?group:null;
 }
 function template(shape){if(templateCache.has(shape))return templateCache.get(shape);shape.updateMatrixWorld(true);const parts=[];shape.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,p=g.getAttribute('position'),u=g.getAttribute('uv'),n=g.getAttribute('normal'),position=new Float32Array(p.count*3),normal=new Float32Array(p.count*3),uv=new Float32Array(p.count*2),v=new THREE.Vector3(),nv=new THREE.Vector3(),nm=new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);nv.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();v.toArray(position,i*3);nv.toArray(normal,i*3);uv[i*2]=u.getX(i);uv[i*2+1]=u.getY(i);}parts.push({mat:o.material,position,normal,uv});});templateCache.set(shape,parts);return parts;}
@@ -215,7 +225,7 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
  const group=new THREE.Group(),meshes=[],signs=[];for(const b of result.batches){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(b.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(b.norm,3));g.setAttribute('uv',new THREE.BufferAttribute(b.uv,2));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,mats[b.material]);mesh.userData.owned=true;mesh.userData.ends=b.ends;mesh.userData.owners=b.owners;mesh.userData.owners=b.owners;group.add(mesh);meshes.push(mesh);}
  miss.sort((a,b)=>a.pos[1]-b.pos[1]);for(const c of miss)missEnds[c.pos[1]]++;for(let y=1;y<height;y++){countEnds[y]+=countEnds[y-1];missEnds[y]+=missEnds[y-1];}
  let missingMesh=null;if(miss.length){missingMesh=new THREE.InstancedMesh(missingGeo,missingMat,miss.length);const matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);missingMesh.setMatrixAt(i,matrix)});group.add(missingMesh);}
- for(const c of n.blocks){const t=c.id.endsWith('_wall_sign')?signText(c.nbt,c.state):previewMode&&c.id==='yuushya:board_black_framed_acrylic'&&c.pos[0]===14&&c.pos[1]===2&&c.pos[2]===15&&c.state.facing==='south'?laundryNameplate(): previewMode&&c.id==='createdeco:gray_placard'&&c.state.facing==='south'&&c.nbt?.Item?.id==='yuushya:washing_machine'?laundryPlacard():shopDisplay(c);if(t){t.position.set(...c.pos);t.userData.layer=c.pos[1];t.traverse(o=>{if(o.isMesh){o.userData.owned=true;o.userData.ownMaterial=true;}});group.add(t);signs.push(t);}}
+ for(const c of n.blocks){const t=c.id.endsWith('_wall_sign')?signText(c.nbt,c.state):previewMode&&c.id==='yuushya:board_black_framed_acrylic'&&c.pos[0]===14&&c.pos[1]===2&&c.pos[2]===15&&c.state.facing==='south'?laundryNameplate(): previewMode&&c.id==='createdeco:gray_placard'&&c.state.facing==='south'&&c.nbt?.Item?.id==='yuushya:washing_machine'?laundryPlacard():await shopDisplay(c);if(t){t.position.set(...c.pos);t.userData.layer=c.pos[1];t.traverse(o=>{if(o.isMesh){o.userData.owned=true;o.userData.ownMaterial=true;}});group.add(t);signs.push(t);}}
  const entry={group,meshes,missingMesh,miss,missEnds,countEnds,count:n.blocks.length,signs,repairs:plan.repairs.filter(c=>!miss.some(m=>m.pos.join(',')===c.pos.join(','))),bytes:result.bytes+miss.length*64};meshBytes+=entry.bytes;perf.builds++;perf.compileMs=performance.now()-begin;present(entry,k);}
 async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'本机草稿 · 暂停模型自动更新':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';setLayerBounds(nbt);fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else select(selected.id)};
