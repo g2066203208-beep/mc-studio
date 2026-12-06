@@ -8,14 +8,14 @@ function box(group,from,to,tex,rects){
  for(const [face,pts] of Object.entries(FACE)){
   const rect=rects[face];if(!rect)continue;
   const p=pts.map(v=>v.map((n,i)=>(n?to[i]:from[i])/16-.5));
-  const [u0,v0,u1,v1]=rect,tw=tex.image.width,th=tex.image.height;
-  const uv=[[u0/tw,1-v1/th],[u1/tw,1-v1/th],[u0/tw,1-v0/th],[u1/tw,1-v0/th]];
+  const [u0,v0,u1,v1,rotate=0]=rect,tw=tex.image.width,th=tex.image.height;
+  let uv=[[u0/tw,1-v1/th],[u1/tw,1-v1/th],[u0/tw,1-v0/th],[u1/tw,1-v0/th]];if(rotate)uv=[uv[2],uv[0],uv[3],uv[1]];
   const order=[0,1,2,1,3,2],g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(order.flatMap(i=>p[i]),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(order.flatMap(i=>uv[i]),2));g.computeVertexNormals();group.add(new THREE.Mesh(g,material));
  }
 }
 function unwrap(u,v,w,h,d){return {west:[u,v+d,u+d,v+d+h],north:[u+d,v+d,u+d+w,v+d+h],east:[u+d+w,v+d,u+d+w+d,v+d+h],south:[u+d+w+d,v+d,u+d+w+d+w,v+d+h],up:[u+d,v,u+d+w,v+d],down:[u+d+w,v,u+d+w+w,v+d]};}
-function bedRect(v){return {up:[6,v+16,22,v+32],down:[22,v+16,38,v+32],north:[6,v,22,v+6],south:[22,v,38,v+6],west:[0,v+16,6,v+32],east:[22,v+16,28,v+32]};}
+function bedRect(v){return {up:[6,v+6,22,v+22],down:[28,v+6,44,v+22],north:[6,v,22,v+6],south:[22,v,38,v+6],west:[0,v+6,6,v+22,1],east:[22,v+6,28,v+22,1]};}
 export async function specialShape(loader,id,state){
  if(/^minecraft:[a-z_]+_bed$/.test(id)){
   const color=id.slice(10,-4),tex=await loader.texture('minecraft:entity/bed/'+color,'minecraft');if(!tex)return null;
