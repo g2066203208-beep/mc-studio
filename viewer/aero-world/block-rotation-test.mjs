@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {rotateState,rotationGroup} from './block-rotation.mjs';
+import {readStructure} from './nbt-reader.mjs';
+import {applyEdits,patchStructure} from './structure-editor.mjs';
+assert.deepEqual(rotateState({axis:'x',facing:'north',open:'true'}),{axis:'z',facing:'east',open:'true'});
+assert.deepEqual(rotateState({rotation:'12'}),{rotation:'0'});
+assert.equal(rotateState({facing:'up'}),null);
+const input=await readFile(process.argv[2]);
+const original=await readStructure(input);
+const choose=(id,where)=>original.blocks.find(b=>b.id===id&&(!where||b.pos.join(',')===where));
+const fridge=choose('yuushya:refrigerator','1,2,9');
+const door=choose('yuushya:gray_windows_door','14,1,14');
+assert.equal(rotationGroup(fridge,original.blocks).length,3);
+assert.equal(rotationGroup(door,original.blocks).length,2);
+assert.equal(rotationGroup(door,[door]),null);
+const machine=choose('create:packager');assert.ok(machine.nbt);
+const selected=[...rotationGroup(fridge,original.blocks),...rotationGroup(door,original.blocks),machine];
+const edits=Object.fromEntries(selected.map(b=>[b.pos.join(','),{id:b.id,state:rotateState(b.state),keepEntity:!!b.nbt}]));
+const exported=await readStructure(await patchStructure(input,edits));
+const internal=applyEdits(original,edits);
+assert.equal(exported.blocks.length,original.blocks.length);
+for(const block of original.blocks){
+ const key=block.pos.join(','),saved=exported.blocks.find(b=>b.pos.join(',')===key);
+ assert.deepEqual({...saved.state},{...(edits[key]?.state??block.state)});
+ assert.deepEqual(saved.nbt,block.nbt);
+ const other=internal.blocks.find(b=>b.pos.join(',')===key);assert.equal(other.id,saved.id);assert.deepEqual({...other.state},{...saved.state});assert.deepEqual(other.nbt,saved.nbt);
+}
+assert.equal(rotateState({facing:'west'}).facing,'north');
+console.log('Rotation passed: existing and placement states; coupled door/fridge; NBT preserved; changed coordinates only.');

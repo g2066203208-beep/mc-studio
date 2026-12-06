@@ -27,7 +27,10 @@ export async function patchStructure(input,edits){
   if(!block){cells.delete(key);continue;}
   const props=Object.entries(block.state||{}).sort(),pk=JSON.stringify([block.id,props]);let i=ids.get(pk);
   if(i===undefined){i=palette.length;const tags=[['Name',string(block.id)]];if(props.length)tags.push(['Properties',compound(props.map(([k,v])=>[k,string(v)]))]);palette.push(compound(tags));ids.set(pk,i);}
-  cells.set(key,compound([['pos',list(3,pos.map(integer))],['state',integer(i)]]));
+  const old=cells.get(key), oldID=old&&palette[num(old.value.get('state'))].value.get('Name').value;
+  const tags=[['pos',list(3,pos.map(integer))],['state',integer(i)]];
+  if(block.keepEntity&&oldID===block.id&&old.value.has('nbt'))tags.push(['nbt',old.value.get('nbt')]);
+  cells.set(key,compound(tags));
  }
  // Air explicitly clears excavated blocks when the structure is placed.
  const airKey=JSON.stringify(['minecraft:air',[]]);let air=ids.get(airKey);if(air===undefined){air=palette.length;palette.push(compound([['Name',string('minecraft:air')]]));}
@@ -37,4 +40,4 @@ export async function patchStructure(input,edits){
  function write(tag){const {t,value:x}=tag;if(t>=1&&t<=6)chunks.push(x);else if([7,11,12].includes(t)){i(x.n);chunks.push(x.bytes);}else if(t===8)s(x);else if(t===9){b(x.type);i(x.items.length);x.items.forEach(write);}else if(t===10){for(const [k,v] of x){b(v.t);s(k);write(v);}b(0);}}
  b(10);s(name);write({t:10,value:root});return new Uint8Array(await new Response(new Blob(chunks).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 }
-export function applyEdits(base,edits){const blocks=new Map(base.blocks.map(b=>[b.pos.join(','),b]));for(const [key,b] of Object.entries(edits)){if(b)blocks.set(key,{id:b.id,state:b.state,pos:key.split(',').map(Number)});else blocks.delete(key);}const result=[...blocks.values()];return {...base,blocks:result,blockEntityCount:result.filter(b=>b.nbt).length};}
+export function applyEdits(base,edits){const blocks=new Map(base.blocks.map(b=>[b.pos.join(','),b]));for(const [key,b] of Object.entries(edits)){if(b){const old=blocks.get(key), value={id:b.id,state:b.state,pos:key.split(',').map(Number)};if(b.keepEntity&&old?.id===b.id&&old.nbt)value.nbt=old.nbt;blocks.set(key,value);}else blocks.delete(key);}const result=[...blocks.values()];return {...base,blocks:result,blockEntityCount:result.filter(b=>b.nbt).length};}
