@@ -43,7 +43,8 @@ for p in Path('viewer/aero-world/showroom-images').glob('*.png'):
 PY
 PORT=8787 DB_PATH="$RUNNER_TEMP/community-qa.sqlite" ALLOWED_ORIGINS=http://127.0.0.1:8765 node community-server/server.mjs > /tmp/community-qa.log 2>&1 &
 community=$!
-trap 'kill "$server" "$community" 2>/dev/null || true; printf \'{"api":null}\\n\' > "$root/community-config.json"' EXIT
+cleanup(){ kill "$server" "$community" 2>/dev/null || true; printf '%s\n' '{"api":null}' > "$root/community-config.json"; }
+trap cleanup EXIT
 for attempt in $(seq 1 50); do if curl -fsS http://127.0.0.1:8787/health; then break; fi; sleep .2; done
 curl -fsS http://127.0.0.1:8787/health
 printf '{"api":"http://127.0.0.1:8787"}\n' > "$root/community-config.json"
