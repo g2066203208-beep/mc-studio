@@ -22,7 +22,9 @@ jobs:
       - name: Test house plan, block edits and commands
         run: |
           node viewer/aero-world/builder-test.mjs
+          node viewer/aero-world/kinetics-test.mjs
           node --input-type=module --check < viewer/aero-world/builder.js
+          node --input-type=module --check < viewer/aero-world/pack-loader.js
           python3 -m py_compile projects/instance-cloud-20261206/tooling/export-browser-assets.py
       - name: Real browser construction and screenshot
         run: |
