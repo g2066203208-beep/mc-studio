@@ -61,5 +61,10 @@ export async function latestKnownFile(id){
  const size=Number(r.headers.get('Content-Length'));if(size>32*1024*1024)throw Error('蓝图文件过大');
  const directBuffer=await r.arrayBuffer(),bytes=directBuffer.byteLength;
  if(!bytes||bytes>32*1024*1024)throw Error('蓝图文件无效');
- return {id,file,bytes,revision:await blobDigest(directBuffer),directBuffer};
+ const row={id,file,bytes,revision:await blobDigest(directBuffer),directBuffer};
+ try{
+  const m=await fetch(raw+encodeURIComponent(id+'.json')+'?slot='+slot,{signal:AbortSignal.timeout(2500)});
+  if(m.ok){const val=await m.json();for(const key of ['name','tag'])if(typeof val[key]==='string'&&val[key].trim())row[key]=val[key].trim().slice(0,100);}
+ }catch{}
+ return row;
 }
