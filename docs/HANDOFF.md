@@ -38,3 +38,6 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 - Skill 和网格检查不是已经创建原创摩托车 OBJ，也不表示 Minecraft、Sable 或公开网页版已通过真实游戏测试；下一位助手在用户要求做摩托车时按 Skill 创建并提供真正可旋转检视的新模型。
 - 已有真实 3D 源码 `viewer/index.html`，主要针对 Mustang；如果要预览自己制作的摩托车需扩展支持任意 OBJ+PNG。
 - 操作门槛：审查来源许可后使用原创资产；执行自动化测试，再审阅 CI 和 PR。
+
+## 2026-12-06：AeroWorld 原生建筑直播
+沿用原 AeroWorld 网页分支，增加 viewer/aero-world/native.html 及 native-host/ 私有串流接入。完整实例与施工工具分别来自 main 和原生施工 PR #159。网页静态校验不代表已部署、进游戏或通过 Sable 测试；需要持久主机及受保护的 HTTPS/WebSocket 端点，未修改线上发布分支。
