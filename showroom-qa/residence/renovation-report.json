@@ -6,7 +6,7 @@
     16
   ],
   "ground": 256,
-  "non_air": 1010,
+  "non_air": 1003,
   "block_entities": 15,
   "modified_positions": 246,
   "stair": {
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "587231eb58d6148fefbe88e9673a840620fc5f7bace22a5e82bc58a0c4326fb1",
+  "sha256": "2e107b9fdc882ffad5a3429414a6df07e04365b94a9d5f0533e635f45953a7ff",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "8784a1aae626f624f71ae4e4c47ba14014a0d28cb39f83d53905fff78107d4e4",
+  "parent_revision_sha256": "587231eb58d6148fefbe88e9673a840620fc5f7bace22a5e82bc58a0c4326fb1",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -635,7 +635,45 @@
       7
     ],
     "ladder_unchanged": true,
-    "front_second_floor_canopy_restored": 42
+    "front_second_floor_canopy_restored": 42,
+    "clear_east_projection_removals": [
+      [
+        13,
+        8,
+        6
+      ],
+      [
+        13,
+        8,
+        7
+      ],
+      [
+        13,
+        8,
+        9
+      ],
+      [
+        14,
+        8,
+        6
+      ],
+      [
+        14,
+        8,
+        7
+      ],
+      [
+        14,
+        8,
+        8
+      ],
+      [
+        15,
+        8,
+        6
+      ]
+    ],
+    "front_second_floor_canopy_preserved": true
   },
   "interior_details": {
     "door_adjacent_glazing_removed": [
@@ -928,5 +966,5 @@
     "beside_front_entrance": true
   },
   "parent_revision_sha256_of_changes": "a7f8d6c7e6b6643b6dc393ee6cd10958a4dea0b8a728d85cbe081978433b9fa0",
-  "nbt_ref": "0dced436300b8cab2c4870cd99b502e1751f28cb"
+  "nbt_ref": "f2bc29d5df148041e66ed6620c5aec1717b47efb"
 }
