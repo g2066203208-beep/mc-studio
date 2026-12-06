@@ -11,3 +11,22 @@ for(const h of catalog){
 }
 fs.copyFileSync('projects/aerogarage-townscape/pack/data/aerogarage/structure/townscape_20261206.nbt',out+'/townscape.nbt');
 console.log('Built 3 standard structure NBT files and copied original native townscape NBT unchanged');
+
+const names={cottage:['林间小屋','住宅'],townhouse:['红砖双层住宅','住宅'],workshop:['工业街角工坊','工坊'],townscape:['老公寓与便利店','街区']};
+const extrasDir='projects/minecraft-buildings/library';
+const extraMeta={};
+if(fs.existsSync(extrasDir)){
+ for(const filename of fs.readdirSync(extrasDir).filter(s=>s.endsWith('.nbt')).sort()){
+  const id=filename.slice(0,-4);if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)||names[id])throw Error('Invalid or duplicate blueprint ID '+id);
+  const metaPath=extrasDir+'/'+id+'.json';const meta=fs.existsSync(metaPath)?JSON.parse(fs.readFileSync(metaPath,'utf8')):{};
+  names[id]=[String(meta.name||id),String(meta.tag||'建筑')];extraMeta[id]=meta;
+  fs.copyFileSync(extrasDir+'/'+filename,out+'/'+filename);
+ }
+}
+const {readStructure}=await import('../viewer/aero-world/nbt-reader.mjs');
+const entries=[];
+for(const [id,[name,tag]] of Object.entries(names)){
+ const n=await readStructure(fs.readFileSync(out+'/'+id+'.nbt'));const namespaces=[...new Set(n.blocks.map(c=>c.id.split(':')[0]))].sort();
+ entries.push({id,name,tag:tag+(namespaces.some(ns=>ns!=='minecraft')?' · Mod':''),count:n.blocks.length,dimensions:n.dimensions,namespaces,blockEntities:n.blockEntityCount,dataVersion:n.dataVersion,thumbnail:id==='townscape'?'townscape.jpg':id+'-0.webp'});
+}
+fs.writeFileSync(out+'/catalog.json',JSON.stringify(entries,null,2));console.log('BLUEPRINT_CATALOG',JSON.stringify(entries));

@@ -38,3 +38,16 @@ export async function loadPack(assets,onProgress,signal){
  }
  return {pack,results};
 }
+
+let selectedPackPromise=null;
+export async function loadSelectedPack(assets,namespaces,onProgress=()=>{}){
+ const pack=await (selectedPackPromise??=getPack().catch(e=>{selectedPackPromise=null;throw e;}));
+ let verified=loaded.get(assets);if(!verified){verified=new Set();loaded.set(assets,verified);}
+ const wanted=new Set(namespaces),results=[],failed=[],loadedNs=[];
+ const matches=(entry,ns)=>ns==='minecraft'?entry.name==='minecraft-1.21.1.jar':entry.mods?.includes(ns)||(['simulated','aeronautics','offroad'].includes(ns)&&entry.mods?.includes('aeronautics_bundled'));
+ const entries=pack.entries.filter(entry=>[...wanted].some(ns=>matches(entry,ns)));
+ for(const ns of wanted)if(!entries.some(e=>matches(e,ns)))failed.push(ns+'：资源来源未登记');
+ let done=0;
+ for(const entry of entries){try{const hash=entry.sha256||entry.sha1;if(!verified.has(hash)){const file=await fetchArchive(entry,AbortSignal.timeout(90000));await assets.addFiles([file]);verified.add(hash);}results.push(entry);for(const ns of wanted)if(matches(entry,ns))loadedNs.push(ns);}catch(e){failed.push(entry.name+'：'+e.message);}onProgress(++done,entries.length);}
+ return {loaded:[...new Set(loadedNs)],failed};
+}
