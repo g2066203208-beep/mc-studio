@@ -13,6 +13,8 @@ cp node_modules/three/examples/jsm/controls/OrbitControls.js "$root/vendor/addon
 cp node_modules/jszip/dist/jszip.min.js "$root/vendor/"
 cp node_modules/three/LICENSE "$root/vendor/three-LICENSE.txt"
 cp node_modules/jszip/LICENSE.markdown "$root/vendor/jszip-LICENSE.txt"
+python3 -m pip install --quiet nbtlib==2.0.4
+python3 scripts/build_modern_convenience_store.py
 node scripts/build-nbt-library.mjs
 node scripts/test-nbt-library.mjs
 python3 -m http.server 8765 --directory viewer >/tmp/workspace-http.log 2>&1 &
@@ -49,7 +51,6 @@ baseline=96080f67bb1a0cd8f988ffbbb525685a15e42072
 raw="https://raw.githubusercontent.com/g2066203208-beep/mc-studio/$baseline"
 curl -fsSL --retry 3 "$raw/projects/minecraft-buildings/library/aerogarage_residence_v2.nbt" -o "$preview/residence.nbt"
 curl -fsSL --retry 3 "$raw/showroom-qa/residence/renovation-report.json" -o "$preview/revision.json"
-# Construction model changes independently; do not show a cover from an older build.
 python3 - <<'PY'
 import hashlib,json
 from pathlib import Path
@@ -64,6 +65,25 @@ html=(root/'workspace.html').read_text().replace('<html lang="zh-CN">','<html la
 (p/'index.html').write_text(html)
 PY
 
+# Separate second construction page, generated from its own native NBT.
+python3 - <<'PY'
+import hashlib,json,shutil
+from pathlib import Path
+root=Path('viewer/aero-world')
+p=Path('viewer/construction-preview')
+r=json.loads(Path('showroom-qa/store/renovation-report.json').read_text())
+entry=next(x for x in json.loads((root/'blueprints/catalog.json').read_text()) if x['id']=='modern_convenience_store')
+shutil.copyfile(root/'blueprints/modern_convenience_store.nbt',p/'store.nbt')
+assert hashlib.sha256((p/'store.nbt').read_bytes()).hexdigest()==r['sha256']
+shutil.copyfile(root/'showroom-images/modern_convenience_store-0.webp',p/'store-cover.webp')
+shutil.copyfile('showroom-qa/store/renovation-report.json',p/'store-revision.json')
+entry.update(revision=r['sha256'],thumbnail='store-cover.webp',file='store.nbt')
+entries=json.loads((p/'catalog.json').read_text());entries[0]['file']='residence.nbt';entries.append(entry)
+(p/'catalog.json').write_text(json.dumps(entries,ensure_ascii=False))
+# Keep prior convenience URL as a redirect, not a second viewer.
+legacy=Path('viewer/construction-store');legacy.mkdir(exist_ok=True)
+(legacy/'index.html').write_text('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../construction-preview/?id=modern_convenience_store"><title>施工预览</title></html>')
+PY
 # Remove the internal native fixture only from the public library after regression.
 python3 - <<'PY'
 import json

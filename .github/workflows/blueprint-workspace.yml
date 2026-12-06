@@ -1,7 +1,7 @@
 name: Blueprint single page UI QA
 on:
   push:
-    branches: [feat/pixel-mobile-layout-v6]
+    branches: [feat/shared-construction-catalog-v2]
     paths:
       - 'viewer/aero-world/workspace*'
       - 'viewer/aero-world/gallery-*.cjs'
@@ -14,8 +14,12 @@ on:
       - 'viewer/aero-world/showroom-resources.js'
       - 'scripts/prepare-blueprint-site.sh'
       - 'scripts/build-nbt-library.mjs'
+      - 'scripts/build_modern_convenience_store.py'
       - '.github/workflows/blueprint-workspace.yml'
   workflow_dispatch:
+concurrency:
+  group: store-catalog-qa
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -41,10 +45,26 @@ jobs:
             asset-report/asset-audit.json
           if-no-files-found: warn
       - name: Preserve screenshots on a separate branch
-        if: success() && github.ref == 'refs/heads/feat/pixel-mobile-layout-v6'
+        if: success() && github.ref == 'refs/heads/feat/shared-construction-catalog-v2'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f showroom-qa/workspace
+          git add -f showroom-qa/workspace showroom-qa/store projects/minecraft-buildings/library/modern_convenience_store.* viewer/aero-world/showroom-images/modern_convenience_store-0.webp
           git commit -m "QA: verified live 3D workspace responsive screenshots"
-          git push origin HEAD:refs/heads/qa/pixel-mobile-v6-${GITHUB_SHA}
+          git push origin HEAD:refs/heads/qa/modern-store-${GITHUB_SHA}
+          if git ls-remote --exit-code --heads origin preview-store >/dev/null; then
+            git fetch origin preview-store
+            target="$(mktemp -d)/store"
+            git worktree add --detach "$target" FETCH_HEAD
+            mkdir -p "$target/projects/minecraft-buildings/library" "$target/showroom-qa/store"
+            cp projects/minecraft-buildings/library/modern_convenience_store.* "$target/projects/minecraft-buildings/library/"
+            cp showroom-qa/store/* "$target/showroom-qa/store/"
+            git -C "$target" add -f projects/minecraft-buildings/library/modern_convenience_store.* showroom-qa/store
+            if ! git -C "$target" diff --cached --quiet; then
+              git -C "$target" commit -m "Publish verified store revision $GITHUB_SHA"
+              git -C "$target" push origin HEAD:refs/heads/preview-store
+            fi
+            git worktree remove "$target"
+          else
+            git push origin HEAD:refs/heads/preview-store
+          fi
