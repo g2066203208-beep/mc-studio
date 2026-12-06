@@ -1,0 +1,44 @@
+name: Finished house showroom QA
+on:
+  push:
+    paths:
+      - 'viewer/aero-world/showroom*'
+      - 'viewer/aero-world/builder.html'
+      - 'scripts/showroom-fetch-vanilla.py'
+      - '.github/workflows/aeroworld-showroom.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Render all finished buildings from original game assets
+        run: |
+          python3 scripts/showroom-fetch-vanilla.py "$RUNNER_TEMP/showroom-vanilla.jar"
+          npm install --no-save playwright-core@1.51.1
+          python3 -m pip install --quiet Pillow
+          python3 -m http.server 8765 --directory viewer > /tmp/showroom-http.log 2>&1 &
+          export VANILLA_JAR="$RUNNER_TEMP/showroom-vanilla.jar"
+          node viewer/aero-world/showroom-render-test.cjs
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for p in Path('viewer/aero-world/showroom-images').glob('*.png'):
+              Image.open(p).convert('RGB').save(p.with_suffix('.webp'),quality=90,method=6)
+              p.unlink()
+          PY
+          node viewer/aero-world/showroom-ui-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finished-house-showroom-evidence
+          path: |
+            showroom-qa/
+            viewer/aero-world/showroom-images/
+          if-no-files-found: warn
