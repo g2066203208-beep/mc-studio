@@ -30,3 +30,7 @@
 - **Actual status matters**: WorldSeam and experimental RPMotion already have independent Gradle subprojects on their feature branches; NPC 0.6.7 and PEAK 0.11 still occupy historical mod/ on separate branches and both use mod ID reme_studio. Therefore their existing JARs MUST NOT be installed together. Do not misrepresent NPC/PEAK standalone migration as complete.
 - Do not blindly merge multi-hundred-commit branches into main or clobber unrelated source. Merge only after isolated subprojects can coexist; never overwrite the user's other development streams.
 - `main` still has historical 0.1.0 reme_studio skeleton without NPC commands or egg. Never give this as NPC jar, and never claim absence in main means the feature branch is missing.
+
+## 2026-12-06 仓库整理入口
+
+- 先读 [项目索引与归档记录](docs/REPOSITORY_INDEX.md)，区分 Dot 实际实例、独立玩法 Mod 与历史开发骨架。仓库实际为 public；不要上传秘密或将 Dot 私人电脑注册为公开仓库 runner。
