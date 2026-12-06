@@ -59,7 +59,8 @@ p=Path('viewer/construction-preview')
 r=json.loads((p/'revision.json').read_text())
 assert hashlib.sha256((p/'residence.nbt').read_bytes()).hexdigest()==r['sha256']
 source=next(x for x in json.loads((root/'blueprints/catalog.json').read_text()) if x['id']=='townscape')
-entry={**source,'id':'residence','name':'方块小镇 · 住宅施工预览','tag':'住宅 · 1区块','count':r['non_air'],'dimensions':r['size'],'revision':r['sha256'],'thumbnail':''}
+entry={**source,'id':'residence','name':'方块小镇 · 住宅施工预览','tag':'住宅 · 1区块','count':r['non_air'],'dimensions':r['size'],'revision':r['sha256'],'thumbnail':'residence-cover.webp'}
+(p/'residence-cover.webp').write_bytes(Path('viewer/assets/construction/residence-cover.webp').read_bytes())
 (p/'catalog.json').write_text(json.dumps([entry],ensure_ascii=False))
 html=(root/'workspace.html').read_text().replace('<html lang="zh-CN">','<html lang="zh-CN" data-preview="true">').replace('<head>','<head><base href="../minecraft-buildings/">').replace('<title>我的世界建筑蓝图库</title>','<title>住宅施工预览</title>')
 (p/'index.html').write_text(html)
@@ -85,6 +86,31 @@ legacy=Path('viewer/construction-store');legacy.mkdir(exist_ok=True)
 (legacy/'index.html').write_text('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../construction-preview/?id=modern_convenience_store"><title>施工预览</title></html>')
 PY
 # Remove the internal native fixture only from the public library after regression.
+# Refresh the same-origin backups from one immutable revision of the
+# unified library. Online previews still follow NBT edits without a deploy.
+library_commit="$(git ls-remote origin refs/heads/construction-library | awk 'NR == 1 {print $1}')"
+test "${#library_commit}" -eq 40
+raw_library="https://raw.githubusercontent.com/g2066203208-beep/mc-studio/$library_commit/blueprints"
+curl -fsSL --retry 3 "$raw_library/residence.nbt" -o "$preview/residence.nbt"
+curl -fsSL --retry 3 "$raw_library/modern_convenience_store.nbt" -o "$preview/store.nbt"
+python3 - <<'PY'
+import hashlib,json,nbtlib
+from pathlib import Path
+p=Path('viewer/construction-preview')
+rows=json.loads((p/'catalog.json').read_text())
+for row in rows:
+    report_file='revision.json' if row['id']=='residence' else 'store-revision.json'
+    report=json.loads((p/report_file).read_text())
+    filename=p/row['file']; b=filename.read_bytes(); n=nbtlib.load(filename)
+    size=list(map(int,n['size'])); pal=n['palette']
+    count=sum(str(pal[x['state']]['Name']) not in ('minecraft:air','minecraft:cave_air','minecraft:void_air') for x in n['blocks'])
+    sha=hashlib.sha256(b).hexdigest()
+    report.update(sha256=sha,non_air=count,size=size)
+    row.update(count=count,dimensions=size,revision=sha)
+    (p/report_file).write_text(json.dumps(report,ensure_ascii=False))
+(p/'catalog.json').write_text(json.dumps(rows,ensure_ascii=False))
+PY
+
 python3 - <<'PY'
 import json
 from pathlib import Path

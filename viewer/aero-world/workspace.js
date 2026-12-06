@@ -14,7 +14,7 @@ const previewBuffers=new Map();
 const previewEntry=id=>entries.find(e=>e.id===id);
 const previewPath=id=>previewBase+(previewEntry(id)?.seedFile||previewEntry(id)?.file||id+'.nbt');
 const previewApi=previewMode?await import('./preview-session.js'+new URL(import.meta.url).search):null;
-const entries=await fetch(previewMode?previewBase+'catalog.json':'./blueprints/catalog.json').then(r=>{if(!r.ok)throw Error('目录 '+r.status);return r.json();});
+const entries=await fetch(previewMode?previewBase+'catalog.json'+new URL(import.meta.url).search:'./blueprints/catalog.json',previewMode?{cache:'no-store'}:undefined).then(r=>{if(!r.ok)throw Error('目录 '+r.status);return r.json();});
 if(previewMode)for(const e of entries)e.seedFile=e.file;
 const $=id=>document.getElementById(id),canvas=$('canvas'),assets=new ModResourceLoader(),prepared=new PreparedModels(),dataCache=new Map(),shapeCache=new Map();
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.35:1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -99,8 +99,8 @@ function fit(reset=true,direction=[1,.76,-1.2]){if(!nbt)return;const [x,y,z]=nbt
 controls.addEventListener('change',requestFrame);
 requestFrame();
 function busy(msg){working=true;$('loading').hidden=false;$('loadText').textContent=msg;$('retry').hidden=true;$('loading').querySelector('.spinner').hidden=false;$('warning').hidden=true;}
-function fail(e){console.error('WORKSPACE_RENDER_FAILURE',e);working=false;$('loading').hidden=false;$('loadText').textContent='材质加载失败';$('loading').querySelector('.spinner').hidden=true;$('retry').hidden=false;$('assetStatus').textContent=String(e.message||e);}
-function list(){const q=$('search').value.trim().toLowerCase();$('buildings').replaceChildren(...entries.filter(e=>[e.name,e.tag,e.id].some(s=>s.toLowerCase().includes(q))).map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';if(!previewMode)img.src='./showroom-images/'+e.thumbnail;else if(e.thumbnail)img.src=previewBase+e.thumbnail;else img.hidden=true;img.loading='lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+(Number.isInteger(e.count)?e.count.toLocaleString('zh-CN')+' 块':'待读取');text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id).then(()=>{if(previewMode)window.__pollConstruction?.();});closeDirectory();};return b;}));}
+function fail(e){console.error('WORKSPACE_RENDER_FAILURE',e);working=false;$('loading').hidden=false;$('loadText').textContent=previewMode&&!nbt?'蓝图暂未同步':'材质加载失败';$('loading').querySelector('.spinner').hidden=true;$('retry').hidden=false;$('assetStatus').textContent=String(e.message||e);}
+function list(){const q=$('search').value.trim().toLowerCase();$('buildings').replaceChildren(...entries.filter(e=>[e.name,e.tag,e.id].some(s=>s.toLowerCase().includes(q))).map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';if(!previewMode)img.src='./showroom-images/'+e.thumbnail;else if(e.thumbnail)img.src=previewBase+e.thumbnail+new URL(import.meta.url).search;else img.hidden=true;img.loading=previewMode?'eager':'lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+(Number.isInteger(e.count)?e.count.toLocaleString('zh-CN')+' 块':'待读取');text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id).then(()=>{if(previewMode)window.__pollConstruction?.();});closeDirectory();};return b;}));}
 function mark(){for(const b of $('buildings').children){const on=b.dataset.id===selected?.id;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))}}
 function materialList(){if(!nbt)return;$('materials').replaceChildren(...materials(nbt.blocks).map(({id,count})=>{const d=document.createElement('div');d.className='material-row';const a=document.createElement('span'),b=document.createElement('b');a.textContent=id;b.textContent=count.toLocaleString('zh-CN');d.append(a,b);return d;}));}
 function panel(open){if(open)viewPanel(false);$('materialsPanel').hidden=!open;$('materialsButton').setAttribute('aria-expanded',String(open));if(open)materialList();}
@@ -133,9 +133,10 @@ function data(id){
  if(!dataCache.has(id)){
   const e=entries.find(x=>x.id===id);
   const remote=e?.remote;
+  const seed=async()=>{const r=await fetch(previewMode?previewPath(id)+new URL(import.meta.url).search:'./blueprints/'+id+'.nbt');if(!r.ok)throw Error('NBT '+r.status);const structure=await readStructure(await r.arrayBuffer());if(previewMode){Object.assign(e,await previewMetadata(structure));e.usingSeed=true;}return structure;};
   const task=previewMode&&remote?readRemote(remote).then(({buffer,structure,meta})=>{
-   if(e.remote?.revision!==remote.revision)throw Error('施工版本已变化，请重试');Object.assign(e,meta,{revision:remote.revision});keepPreviewDownload(buffer,id,remote.revision);return structure;
-  }):fetch(previewMode?previewPath(id):'./blueprints/'+id+'.nbt').then(r=>{if(!r.ok)throw Error('NBT '+r.status);return r.arrayBuffer()}).then(readStructure);
+   if(e.remote?.revision!==remote.revision)throw Error('施工版本已变化，请重试');Object.assign(e,meta,{revision:remote.revision,usingSeed:false});keepPreviewDownload(buffer,id,remote.revision);return structure;
+  }).catch(err=>{if(!e.seedFile)throw err;return seed().then(n=>{e.seedReason=String(err.message||err);return n;});}):seed();
   dataCache.set(id,task.catch(e=>{dataCache.delete(id);throw e}));
  }return dataCache.get(id);
 }
@@ -186,7 +187,7 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
  let missingMesh=null;if(miss.length){missingMesh=new THREE.InstancedMesh(missingGeo,missingMat,miss.length);const matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);missingMesh.setMatrixAt(i,matrix)});group.add(missingMesh);}
  for(const c of n.blocks){const t=c.id.endsWith('_wall_sign')?signText(c.nbt,c.state):previewMode&&c.id==='yuushya:board_black_framed_acrylic'&&c.pos[0]===14&&c.pos[1]===2&&c.pos[2]===15&&c.state.facing==='south'?laundryNameplate(): previewMode&&c.id==='createdeco:gray_placard'&&c.state.facing==='south'&&c.nbt?.Item?.id==='yuushya:washing_machine'?laundryPlacard():null;if(t){t.position.set(...c.pos);t.userData.layer=c.pos[1];t.traverse(o=>{if(o.isMesh){o.userData.owned=true;o.userData.ownMaterial=true;}});group.add(t);signs.push(t);}}
  const entry={group,meshes,missingMesh,miss,missEnds,countEnds,count:n.blocks.length,signs,repairs:plan.repairs.filter(c=>!miss.some(m=>m.pos.join(',')===c.pos.join(','))),bytes:result.bytes+miss.length*64};meshBytes+=entry.bytes;perf.builds++;perf.compileMs=performance.now()-begin;present(entry,k);}
-async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'本机草稿 · 暂停模型自动更新':'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=nbt.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
+async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'本机草稿 · 暂停模型自动更新':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=nbt.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
 $('layer').oninput=()=>{$('layerValue').textContent=$('layer').value===$('layer').max?'全部':$('layer').value;if(activeScene&&!working)applyLayer(activeScene,+$('layer').value);editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
@@ -268,17 +269,17 @@ if(previewMode){
    const rows=await previewApi.latestCatalog(force);reconcile(rows);
    if(!entry){const first=entries.find(e=>e.id===requestedId)||entries[0];if(first)await select(first.id);else note.textContent='施工目录为空';return;}
    if(!entries.includes(entry)){note.textContent='此建筑已从目录移除，当前预览暂保留';return;}
-   if(selected!==entry||rev!==startingRev||!nbt)return;
+   if(selected!==entry||rev!==startingRev)return;
+   if(!nbt){await select(entry.id);return;}
    if(editor?.dirty||editor?.enabled){note.textContent=editor.dirty?'本机草稿 · 已暂停模型更新':'编辑中 · 已暂停模型更新';return;}
    const row=entry.remote;
-   if(editor?.dirty||editor?.enabled){note.textContent=editor.dirty?'本机草稿 · 云端模型更新已暂停':'编辑中 · 暂停模型更新';return;}
-   if(row.revision===entry.revision){note.textContent='施工预览 · '+row.revision.slice(0,8);return;}
+   if(!entry.usingSeed&&row.revision===entry.revision){note.textContent='施工预览 · '+row.revision.slice(0,8);return;}
    const {buffer,structure:updated,meta}=await readRemote(row);
    if(selected!==entry||rev!==startingRev||working||document.hidden||editor?.dirty||editor?.enabled)return;
-   const old=nbt,oldFields={revision:entry.revision,count:entry.count,dimensions:entry.dimensions,mods:entry.mods,unresolvedNamespaces:entry.unresolvedNamespaces},oldLayer=+$('layer').value,oldMax=+$('layer').max;
+   const old=nbt,oldFields={revision:entry.revision,count:entry.count,dimensions:entry.dimensions,mods:entry.mods,unresolvedNamespaces:entry.unresolvedNamespaces,usingSeed:entry.usingSeed},oldLayer=+$('layer').value,oldMax=+$('layer').max;
    const wasFull=oldLayer===oldMax,r=++rev;working=true;
    try{
-    nbt=updated;Object.assign(entry,meta,{revision:row.revision});modPanel();
+    nbt=updated;Object.assign(entry,meta,{revision:row.revision,usingSeed:false});modPanel();
     $('layer').max=updated.dimensions[1]-1;$('layer').value=wasFull?$('layer').max:Math.min(oldLayer,+$('layer').max);
     await resources(updated,r);await render(r);if(r!==rev)return;
     dataCache.set(entry.id,Promise.resolve(updated));keepPreviewDownload(buffer,entry.id,row.revision);
@@ -295,5 +296,8 @@ if(previewMode){
  }
  picker.onchange=()=>select(picker.value);
  window.__pollConstruction=()=>poll(false);refresh.onclick=()=>poll(true);
- initialPreview().catch(fail);setInterval(()=>poll(false),previewApi.interval);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(false);});
+ initialPreview().catch(fail);setInterval(()=>poll(false),previewApi.interval);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(false);});
+ window.addEventListener('pageshow',event=>{if(event.persisted)poll(false);});
+ window.addEventListener('online',()=>poll(false));
 }

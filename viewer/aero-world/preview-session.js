@@ -9,7 +9,8 @@ export async function latestCatalog(force=false){
  if(inflight)return inflight;
  if(!force&&catalog&&Date.now()-checkedAt<interval)return catalog;
  inflight=(async()=>{
-  const r=await fetch(api,{cache:'no-store',signal:AbortSignal.timeout(12000),headers:{Accept:'application/vnd.github+json'}});
+  const windowKey=Math.floor(Date.now()/interval);
+  const r=await fetch(api+'&slot='+windowKey,{cache:'no-store',signal:AbortSignal.timeout(12000),headers:{Accept:'application/vnd.github+json'}});
   if(!r.ok)throw Error(r.status===403||r.status===429?'GitHub 请求限额，请稍后刷新':'蓝图目录 '+r.status);
   const rows=await r.json();if(!Array.isArray(rows))throw Error('施工目录无效');
   const list=rows.filter(e=>e.type==='file'&&valid.test(e.name)&&/^[a-f0-9]{40}$/.test(e.sha)&&e.size>0&&e.size<=32*1024*1024).map(e=>({id:e.name.slice(0,-4),revision:e.sha,bytes:e.size,file:e.name})).sort((a,b)=>a.id.localeCompare(b.id));
@@ -24,14 +25,26 @@ export async function latestCatalog(force=false){
   catalog=list;checkedAt=Date.now();return list;
  })();try{return await inflight}finally{inflight=null;}
 }
-export async function verifiedRevision(entry){
- if(!valid.test(entry.file)||entry.file!==entry.id+'.nbt'||!/^[a-f0-9]{40}$/.test(entry.revision))throw Error('无效蓝图文件');
- const r=await fetch(raw+encodeURIComponent(entry.file)+'?blob='+entry.revision,{cache:'no-store',signal:AbortSignal.timeout(20000)});
- if(!r.ok)throw Error('施工蓝图 '+r.status);
- const bytes=await r.arrayBuffer();if(bytes.byteLength!==entry.bytes)throw Error('目录与文件尚未同步');
- // GitHub reports the exact Git blob SHA-1, not a plain file digest.
+async function checkBlob(bytes,entry){
+ if(bytes.byteLength!==entry.bytes)throw Error('目录与文件尚未同步');
  const head=new TextEncoder().encode('blob '+bytes.byteLength+'\0'),all=new Uint8Array(head.length+bytes.byteLength);all.set(head);all.set(new Uint8Array(bytes),head.length);
  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',all)),b=>b.toString(16).padStart(2,'0')).join('');
  if(sha!==entry.revision)throw Error('版本尚未同步，保留当前模型');
  return bytes;
+}
+export async function verifiedRevision(entry){
+ if(!valid.test(entry.file)||entry.file!==entry.id+'.nbt'||!/^[a-f0-9]{40}$/.test(entry.revision))throw Error('无效蓝图文件');
+ // Prefer the fast CDN route; fall back by immutable Git object when the directory and CDN disagree.
+ try{
+  const r=await fetch(raw+encodeURIComponent(entry.file)+'?blob='+entry.revision,{cache:'no-store',signal:AbortSignal.timeout(6500)});
+  if(!r.ok)throw Error('施工蓝图 '+r.status);
+  return await checkBlob(await r.arrayBuffer(),entry);
+ }catch(first){
+  const r=await fetch('https://api.github.com/repos/'+repo+'/git/blobs/'+entry.revision,{cache:'no-store',signal:AbortSignal.timeout(10000),headers:{Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw first;
+  const blob=await r.json();
+  if(blob.sha!==entry.revision||blob.encoding!=='base64'||typeof blob.content!=='string'||blob.size!==entry.bytes)throw first;
+  const data=Uint8Array.from(atob(blob.content),c=>c.charCodeAt(0));
+  return checkBlob(data.buffer,entry);
+ }
 }
