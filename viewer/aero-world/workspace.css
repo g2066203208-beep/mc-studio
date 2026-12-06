@@ -173,3 +173,32 @@ button:disabled{opacity:.6;box-shadow:0 0 0 1px #8f9681,0 3px 0 #8f9681}
 .edit-actions{display:flex;gap:5px;flex-wrap:wrap}.edit-actions button{flex:1;min-height:36px;padding:5px 7px;font-size:12px}
 .edit-search-row{display:flex;flex-direction:column;gap:4px}.edit-search-row input{min-height:38px;background:white;border:1px solid #b5c0b1;padding:6px 9px;min-width:0;color:#28312d;font:inherit}#editResultCount,#editMaterial,#editStatus{font-size:11px;overflow-wrap:anywhere;margin:0}#editResults{display:flex;flex-direction:column;max-height:150px;overflow:auto;gap:4px;min-height:40px}#editResults button{min-height:34px;text-align:left;font-size:11px;white-space:normal;overflow-wrap:anywhere}#editProperties{display:flex;flex-wrap:wrap;gap:6px}#editProperties label{display:flex;flex-direction:column;font-size:11px;gap:3px}#editProperties select{min-height:32px;max-width:130px;background:#fff;border:1px solid #a9b5a4}
 @media(max-width:700px) and (orientation:portrait){#editPanel{position:absolute;top:auto;bottom:0;left:0;right:0;width:100%;max-height:42dvh;border-radius:0;padding:8px;gap:5px}#editResults{max-height:90px}#editPanel .edit-heading{grid-template-columns:1fr auto}#editPanel .edit-actions button{min-height:34px}body.voxel-editing #feedDock{visibility:hidden;pointer-events:none}body.voxel-editing #modPanel{visibility:hidden;pointer-events:none}#editToggle{right:8px;top:8px}}
+
+/* Desktop construction preview: let the 3D stage take the space, not its chrome. */
+@media (min-width:1050px) and (min-height:501px){
+  html[data-preview=true]:not(:has(body.voxel-editing)) main{
+    grid-template-columns:clamp(168px,14vw,200px) minmax(0,1fr) clamp(196px,16vw,232px);
+  }
+  html[data-preview=true]:not(:has(body.voxel-editing)) main:has(.mod-panel.no-mods){
+    grid-template-columns:clamp(168px,14vw,200px) minmax(0,1fr);
+  }
+  html[data-preview=true]:not(:has(body.voxel-editing)) .viewer{padding:8px 8px 7px}
+  html[data-preview=true] .sidebar{padding-inline:8px}
+  html[data-preview=true] .sidebar .thumb{width:52px;height:48px}
+  html[data-preview=true] .sidebar .building{min-height:66px;gap:6px;padding:4px}
+  html[data-preview=true] .mod-panel{padding-inline:8px}
+  html[data-preview=true] .mod-card{padding:8px}
+  html[data-preview=true]:not(:has(body.voxel-editing)) #feedDock{
+    display:grid;grid-template-columns:minmax(280px,44%) minmax(0,1fr);
+    grid-template-areas:"picker slice" "model status";
+    align-items:center;column-gap:14px;row-gap:4px;padding:7px 0 0;
+  }
+  html[data-preview=true]:not(:has(body.voxel-editing)) #constructionPicker{grid-area:picker;min-height:32px!important;margin:0!important}
+  html[data-preview=true]:not(:has(body.voxel-editing)) #feedDock .model-head{grid-area:model}
+  html[data-preview=true]:not(:has(body.voxel-editing)) #feedDock .model-head h1{font-size:16px;line-height:1.18;margin:0 0 3px}
+  html[data-preview=true]:not(:has(body.voxel-editing)) #feedDock .model-head .tag{display:none}
+  html[data-preview=true]:not(:has(body.voxel-editing)) #feedDock .section-row{grid-area:slice;padding:0;min-height:36px;border:0}
+  html[data-preview=true]:not(:has(body.voxel-editing)) #feedDock .feed-actions{grid-area:status;padding:0;gap:4px}
+  html[data-preview=true]:not(:has(body.voxel-editing)) #feedDock :is(.download,.view-toggle,#previewRefresh){min-height:34px;padding:4px 8px;margin-bottom:0}
+  html[data-preview=true]:not(:has(body.voxel-editing)) :is(.view-panel,#materialsPanel){right:8px;bottom:98px}
+}
