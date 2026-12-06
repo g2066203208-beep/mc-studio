@@ -11,6 +11,8 @@ pid=$!
 cleanup(){ kill -INT "$pid" 2>/dev/null || true; }
 trap cleanup EXIT
 diagnose(){
+  # A live client may be waiting at a modal world-load confirmation, not crashed.
+  import -window root "$out/startup-blocked.png" 2>/dev/null || true
   echo '--- Client failure causes (isolated CI instance) ---'
   grep -nE 'Caused by:|Exception|FATAL|WORKSHOP_FAILED|Failed to|Error loading|Unknown registry|Description:' "$out/client.log" | tail -n 100 || true
   for report in "$instance"/crash-reports/*.txt; do
@@ -28,7 +30,15 @@ wait_for(){
   done
   diagnose; return 1
 }
-wait_for WORKSHOP_JOINED_WORLD 900
+# Capture the actual startup screen while waiting, so a modal cannot be
+# confused with a server crash. Do not blindly click unknown dialogs.
+for ((i=0;i<180;i++)); do
+  if grep -Fq WORKSHOP_JOINED_WORLD "$out/client.log"; then break; fi
+  if ! kill -0 "$pid" 2>/dev/null; then diagnose; exit 1; fi
+  sleep 1
+done
+import -window root "$out/startup-180s.png" 2>/dev/null || true
+wait_for WORKSHOP_JOINED_WORLD 180
 python3 "$root/projects/instance-cloud-20261206/tooling/check-launch.py" "$out/client.log" > "$out/loader-summary.json"
 for frame in 00-original 01-original-import 02-foundation 03-masonry 04-interiors 05-roof-garden 06-upper-floor 07-street-front 08-aerial; do
   wait_for "WORKSHOP_FRAME $frame" 120

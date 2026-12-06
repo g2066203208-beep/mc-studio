@@ -27,7 +27,7 @@ data=C({'DataVersion':I(3955),'Version':C({'Name':S('1.21.1'),'Id':I(3955),'Seri
 'LevelName':S('AeroGarageWorkshop'),'LastPlayed':L(0),'GameType':I(1),'allowCommands':B(1),'hardcore':B(0),'Difficulty':B(0),
 'SpawnX':I(35),'SpawnY':I(70),'SpawnZ':I(-14),'SpawnAngle':n.Float(0),'Time':L(6000),'DayTime':L(6000),'initialized':B(1),
 'WorldGenSettings':C({'seed':L(20261206),'generate_features':B(0),'bonus_chest':B(0),'dimensions':dims}),
-'DataPacks':C({'Enabled':A[S]([S('vanilla')]),'Disabled':A[S]([])}),'enabled_features':A[S]([S('minecraft:vanilla')]),
+'DataPacks':C({'Enabled':A[S]([S('vanilla'),S('mod_data')]),'Disabled':A[S]([])}),'enabled_features':A[S]([S('minecraft:vanilla')]),
 'GameRules':C({k:S(v) for k,v in {'doDaylightCycle':'false','doWeatherCycle':'false','doMobSpawning':'false','doFireTick':'false','spawnRadius':'0','commandBlockOutput':'false'}.items()})})
 n.File({'Data':data},gzipped=True).save(world/'level.dat')
 # All design instructions are ordinary native /fill, /setblock and /place.
