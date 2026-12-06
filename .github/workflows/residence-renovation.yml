@@ -7,6 +7,9 @@ on:
       - 'viewer/aero-world/residence-capture.cjs'
       - '.github/workflows/residence-renovation.yml'
   workflow_dispatch:
+concurrency:
+  group: residence-construction
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -50,3 +53,20 @@ jobs:
           git add -f projects/minecraft-buildings/library/aerogarage_residence_v2.* showroom-qa/residence
           git commit -m "Evidence: native 16x16 residence renovation and verified rendered sections"
           git push origin HEAD:refs/heads/qa/residence-v2-${GITHUB_SHA}
+      - name: Advance verified live construction revision without deploying Pages
+        if: success()
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/feat/residence-chunk-v2 | cut -f1)" = "$GITHUB_SHA"
+          git fetch origin preview-residence
+          target="$(mktemp -d)/revision"
+          git worktree add --detach "$target" FETCH_HEAD
+          mkdir -p "$target/projects/minecraft-buildings/library" "$target/showroom-qa/residence"
+          cp projects/minecraft-buildings/library/aerogarage_residence_v2.* "$target/projects/minecraft-buildings/library/"
+          cp showroom-qa/residence/* "$target/showroom-qa/residence/"
+          git -C "$target" add -f projects/minecraft-buildings/library/aerogarage_residence_v2.* showroom-qa/residence
+          if ! git -C "$target" diff --cached --quiet; then
+            git -C "$target" commit -m "Publish verified residence revision $GITHUB_SHA"
+            git -C "$target" push origin HEAD:refs/heads/preview-residence
+          fi
+          git worktree remove "$target"
