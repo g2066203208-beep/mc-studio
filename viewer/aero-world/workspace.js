@@ -136,7 +136,7 @@ function keepPreviewDownload(buffer,id,revision){
  const url=URL.createObjectURL(new Blob([buffer],{type:'application/octet-stream'}));previewBuffers.set(id,{url,revision});if(selected?.id===id)$('download').href=url;
 }
 async function readRemote(row){
- const buffer=await previewApi.verifiedRevision(row),structure=await readStructure(buffer);
+ const buffer=row.directBuffer??await previewApi.verifiedRevision(row),structure=await readStructure(buffer);
  if(!structure.dimensions.every(v=>Number.isInteger(v)&&v>0&&v<=512)||structure.dimensions.reduce((a,b)=>a*b,1)>4000000)throw Error('建筑尺寸超出预览限制');
  const meta=await previewMetadata(structure);return {buffer,structure,meta};
 }
@@ -147,7 +147,9 @@ function data(id){
   const seed=async()=>{const r=await fetch(previewMode?previewPath(id)+new URL(import.meta.url).search:'./blueprints/'+id+'.nbt');if(!r.ok)throw Error('NBT '+r.status);const structure=await readStructure(await r.arrayBuffer());if(previewMode){Object.assign(e,await previewMetadata(structure));e.usingSeed=true;}return structure;};
   const task=previewMode&&remote?readRemote(remote).then(({buffer,structure,meta})=>{
    if(e.remote?.revision!==remote.revision)throw Error('施工版本已变化，请重试');Object.assign(e,meta,{revision:remote.revision,usingSeed:false});keepPreviewDownload(buffer,id,remote.revision);return structure;
-  }).catch(err=>{if(!e.seedFile)throw err;return seed().then(n=>{e.seedReason=String(err.message||err);return n;});}):seed();
+  }).catch(err=>{if(!e.seedFile)throw err;return seed().then(n=>{e.seedReason=String(err.message||err);return n;}); }):previewMode?previewApi.latestKnownFile(id).then(async row=>{
+   const {buffer,structure,meta}=await readRemote(row);Object.assign(e,meta,{revision:row.revision,usingSeed:false});keepPreviewDownload(buffer,id,row.revision);return structure;
+  }).catch(seed):seed();
   dataCache.set(id,task.catch(e=>{dataCache.delete(id);throw e}));
  }return dataCache.get(id);
 }
@@ -307,7 +309,13 @@ if(previewMode){
   polling=true;refresh.disabled=true;
   const entry=selected,startingRev=rev;
   try{
-   const rows=await previewApi.latestCatalog(force);reconcile(rows);
+   try{const rows=await previewApi.latestCatalog(force);reconcile(rows);}
+   catch(error){
+    if(!entry?.usingSeed||editor?.enabled||editor?.dirty)throw error;
+    const row=await previewApi.latestKnownFile(entry.id);
+    if(selected!==entry||rev!==startingRev)return;
+    entry.remote=row;
+   }
    if(!entry){const first=entries.find(e=>e.id===requestedId)||entries[0];if(first)await select(first.id);else note.textContent='施工目录为空';return;}
    if(!entries.includes(entry)){note.textContent='此建筑已从目录移除，当前预览暂保留';return;}
    if(selected!==entry||rev!==startingRev)return;

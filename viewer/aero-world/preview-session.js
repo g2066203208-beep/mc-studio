@@ -25,11 +25,13 @@ export async function latestCatalog(force=false){
   catalog=list;checkedAt=Date.now();return list;
  })();try{return await inflight}finally{inflight=null;}
 }
+async function blobDigest(bytes){
+ const head=new TextEncoder().encode('blob '+bytes.byteLength+'\0'),all=new Uint8Array(head.length+bytes.byteLength);all.set(head);all.set(new Uint8Array(bytes),head.length);
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',all)),b=>b.toString(16).padStart(2,'0')).join('');
+}
 async function checkBlob(bytes,entry){
  if(bytes.byteLength!==entry.bytes)throw Error('目录与文件尚未同步');
- const head=new TextEncoder().encode('blob '+bytes.byteLength+'\0'),all=new Uint8Array(head.length+bytes.byteLength);all.set(head);all.set(new Uint8Array(bytes),head.length);
- const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',all)),b=>b.toString(16).padStart(2,'0')).join('');
- if(sha!==entry.revision)throw Error('版本尚未同步，保留当前模型');
+ if(await blobDigest(bytes)!==entry.revision)throw Error('版本尚未同步，保留当前模型');
  return bytes;
 }
 export async function verifiedRevision(entry){
@@ -47,4 +49,17 @@ export async function verifiedRevision(entry){
   const data=Uint8Array.from(atob(blob.content),c=>c.charCodeAt(0));
   return checkBlob(data.buffer,entry);
  }
+}
+
+// When GitHub's directory API is offline or rate limited, an existing entry
+// can still load its exact file from the public library branch, not a stale seed.
+export async function latestKnownFile(id){
+ const file=id+'.nbt';if(!valid.test(file))throw Error('无效蓝图文件');
+ const slot=Math.floor(Date.now()/interval);
+ const r=await fetch(raw+encodeURIComponent(file)+'?slot='+slot,{cache:'no-store',signal:AbortSignal.timeout(6500)});
+ if(!r.ok)throw Error('蓝图文件 '+r.status);
+ const size=Number(r.headers.get('Content-Length'));if(size>32*1024*1024)throw Error('蓝图文件过大');
+ const directBuffer=await r.arrayBuffer(),bytes=directBuffer.byteLength;
+ if(!bytes||bytes>32*1024*1024)throw Error('蓝图文件无效');
+ return {id,file,bytes,revision:await blobDigest(directBuffer),directBuffer};
 }
