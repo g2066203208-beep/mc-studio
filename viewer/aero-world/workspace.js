@@ -122,6 +122,7 @@ async function previewMetadata(structure){
  const [{jars},owners]=await Promise.all([modIndex(),ownerIndex??=fetch('./prepared/namespace-owners.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]);
  const counts={};for(const b of structure.blocks){const ns=b.id.split(':')[0];if(ns!=='minecraft')counts[ns]=(counts[ns]||0)+1;}
  const files=new Map(),unresolvedNamespaces=[];
+ for(const b of structure.blocks)for(const line of b.nbt?.RequestData?.encoded_request?.ordered_stacks?.entries??[]){const ns=line.item_stack?.id?.split(':')[0];if(ns&&ns!=='minecraft'&&!Object.hasOwn(counts,ns))counts[ns]=0;}
  for(const [ns,count] of Object.entries(counts)){
   const candidates=(owners[ns]||[]).map(f=>jars.find(j=>j.file===f)).filter(Boolean);
   const j=candidates.find(x=>x.ids.includes(ns))||candidates[0]||jars.find(x=>x.ids.includes(ns));
@@ -203,6 +204,22 @@ async function shopDisplay(block){
   const [ns,item]=id.split(':');
   if(ns==='minecraft')await vanilla().catch(()=>{});
   const actual=await assets.model(ns+':item/'+item);
+  const spacing=entries.length===1?.48:.28;
+  if(ns==='yuushya'&&actual?.elements?.length){
+   const state={facing:'north',...(item==='snack'?{form:'0'}:{})};
+   const shape=await assets.buildShape(id,state);
+   if(shape){
+    const box=new THREE.Box3().setFromObject(shape),size=box.getSize(new THREE.Vector3()),middle=box.getCenter(new THREE.Vector3());
+    if(!box.isEmpty()&&Math.max(size.x,size.y,size.z)>0){
+     const scale=Math.min(1,spacing/Math.max(size.x,size.z),.54/size.y);
+     shape.scale.setScalar(scale);shape.position.set(-middle.x*scale,-.3125-box.min.y*scale,-middle.z*scale);
+     shape.rotation.y=0;
+     if(entries.length>1){const a=i*Math.PI*2/Math.min(entries.length,4)+Math.PI/4;shape.position.x+=Math.cos(a)*.23;shape.position.z+=Math.sin(a)*.23;}
+     shape.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});
+     group.add(shape);continue;
+    }
+   }
+  }
   let ref=actual?.textures?.layer0;
   for(let j=0;j<8&&ref?.startsWith('#');j++)ref=actual.textures[ref.slice(1)];
   const texture=ref?await assets.texture(ref,ns):null;
