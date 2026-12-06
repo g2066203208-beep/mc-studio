@@ -5,6 +5,7 @@ on:
     paths:
       - 'viewer/aero-world/workspace*'
       - 'viewer/aero-world/mesh-worker.js'
+      - 'viewer/aero-world/structure-render-plan.mjs'
       - 'viewer/aero-world/special-blocks.js'
       - 'viewer/aero-world/support-library.js'
       - 'viewer/aero-world/pack-loader.js'
