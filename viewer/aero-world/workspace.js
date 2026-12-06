@@ -168,7 +168,7 @@ $('total').textContent=entries.length;list();libraryReady=restoreLibrary();prepa
 if(previewMode){
  const note=document.createElement('span');note.id='previewRevision';note.className='preview-revision';note.textContent='施工预览 · '+entries[0].revision.slice(0,8);
  const refresh=document.createElement('button');refresh.id='previewRefresh';refresh.textContent='刷新版本';refresh.className='preview-refresh';
- $('feedIndex').replaceWith(note);document.querySelector('.feed-nav').replaceChildren(note,refresh);
+ $('feedIndex').hidden=true;$('prevBuilding').hidden=true;$('nextBuilding').hidden=true;document.querySelector('.feed-nav').append(note,refresh);
  let polling=false,downloadUrl=null;
  async function poll(){
   if(polling||document.hidden||working||!selected||!nbt)return;
