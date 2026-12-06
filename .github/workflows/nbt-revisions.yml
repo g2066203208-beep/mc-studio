@@ -1,0 +1,36 @@
+name: Minecraft blueprint inventory and revision checks
+on:
+  push:
+    paths:
+      - 'scripts/edit_structure.py'
+      - 'scripts/test_edit_structure.py'
+      - '.github/workflows/nbt-revisions.yml'
+      - 'viewer/aero-world/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inventory all tracked structure files on this branch
+        run: |
+          git ls-files | grep -Ei '\.(nbt|schem|schematic|litematic|mcstructure)$' | tee tracked-blueprints.txt || true
+          echo "Tracked structure files: $(wc -l < tracked-blueprints.txt)"
+          git ls-files | grep -Ei '(blueprint|schematic|structure|townscape|house|workshop)' | head -100 || true
+      - name: Validate existing native structure and a guarded edit
+        run: |
+          python3 -m pip install --quiet nbtlib==2.0.4
+          python3 scripts/test_edit_structure.py
+          node scripts/build-nbt-library.mjs
+          node scripts/test-nbt-library.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blueprint-inventory
+          path: tracked-blueprints.txt
