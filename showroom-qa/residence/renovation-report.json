@@ -6,7 +6,7 @@
     16
   ],
   "ground": 256,
-  "non_air": 995,
+  "non_air": 985,
   "block_entities": 16,
   "modified_positions": 246,
   "stair": {
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "082770b9f77935d4dbf2af1a74badccaa4bc5fb400742f9c98703ea30f570987",
+  "sha256": "085f9c1fbac944eec1121837c9b16205f54e4b91c86843c89d0a05b0055c3d2a",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "4f8cd9923e868baeb9d47552216bd5b3686780a0971a8ad9dc401b6a8412c44b",
+  "parent_revision_sha256": "082770b9f77935d4dbf2af1a74badccaa4bc5fb400742f9c98703ea30f570987",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -326,17 +326,10 @@
       ]
     ],
     "washer_front": "west",
-    "washing_line_posts": [
-      [
-        2,
-        1,
-        15
-      ],
-      [
-        11,
-        1,
-        15
-      ]
+    "freestanding_rack": [
+      6,
+      1,
+      15
     ]
   },
   "side_facade": {
@@ -354,25 +347,35 @@
       [
         13,
         5,
-        6
+        8
       ],
       [
         13,
         6,
-        6
+        8
       ],
       [
         13,
         7,
-        6
+        8
       ],
       [
         13,
         8,
-        6
+        8
       ]
     ],
     "roof_exit_path": [
+      [
+        13,
+        9,
+        8
+      ],
+      [
+        13,
+        9,
+        7
+      ],
       [
         13,
         9,
@@ -389,9 +392,94 @@
         5
       ]
     ],
-    "validation": "block-level route clearance, backing wall and roof exit; native climb and neighbour updates not yet tested"
+    "validation": "block-level route clearance, backing wall and roof exit; native climb and neighbour updates not yet tested",
+    "rearward_landing": true
   },
-  "nbt_ref": "5f4591a691357986f66426e10ec9e5f2e51e6075",
+  "interior_details": {
+    "door_adjacent_glazing_removed": [
+      [
+        5,
+        2,
+        6
+      ],
+      [
+        9,
+        2,
+        6
+      ],
+      [
+        5,
+        2,
+        13
+      ],
+      [
+        9,
+        2,
+        13
+      ],
+      [
+        5,
+        3,
+        13
+      ],
+      [
+        9,
+        3,
+        13
+      ],
+      [
+        5,
+        6,
+        6
+      ],
+      [
+        9,
+        6,
+        6
+      ]
+    ],
+    "rear_apartment_doors_retained": true,
+    "lamps": [
+      [
+        6,
+        3,
+        10
+      ],
+      [
+        8,
+        3,
+        10
+      ],
+      [
+        6,
+        7,
+        10
+      ],
+      [
+        8,
+        7,
+        10
+      ],
+      [
+        14,
+        3,
+        7
+      ],
+      [
+        13,
+        3,
+        12
+      ]
+    ],
+    "lamp_control": "Create Deco cage lamp, empty hand right click, no external wiring",
+    "asset_orientation_checked": [
+      "old_tv",
+      "fan_",
+      "laptop",
+      "classroom_chair"
+    ],
+    "checks": "Geometry and source definitions only; native interaction and roof climb not yet walked"
+  },
   "refuse_bin": {
     "pos": [
       2,
@@ -399,5 +487,6 @@
       5
     ],
     "beside_front_entrance": true
-  }
+  },
+  "nbt_ref": "2e79fc8397ddd8322057f542ac8cca9bfd045bf9"
 }
