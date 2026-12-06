@@ -4,7 +4,7 @@ const base='http://127.0.0.1:8765',out='showroom-qa/workspace';
  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true});
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.route(base+'/minecraft-buildings/**',async r=>r.fulfill({response:await r.fetch({url:r.request().url().replace('/minecraft-buildings/','/aero-world/')})}));
- await p.route('https://raw.githubusercontent.com/**',r=>r.abort());
+ await p.route('https://raw.githubusercontent.com/**',r=>r.abort());await p.route('https://api.github.com/**',r=>r.abort());
  await p.goto(base+'/construction-preview/');await p.waitForFunction(()=>window.__workspace?.state.ready);
  const e=JSON.parse(fs.readFileSync('viewer/construction-preview/catalog.json'))[0];
  const check=async(label,selector,occlusion=true)=>{const result=await p.evaluate(({selector,occlusion})=>{

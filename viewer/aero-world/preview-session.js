@@ -1,57 +1,37 @@
-// Construction-only channel; public gallery never fetches this branch.
-// Each revision is content-addressed and verified before the live model is replaced.
-const raw='https://raw.githubusercontent.com/g2066203208-beep/mc-studio/';
-const channels={
- residence:{branch:'preview-residence',report:'showroom-qa/residence/renovation-report.json',nbt:'aerogarage_residence_v2'},
- modern_convenience_store:{branch:'preview-store',report:'showroom-qa/store/renovation-report.json',nbt:'modern_convenience_store'}
-};
-function channel(id){const c=channels[id];if(!c)throw Error('未知施工建筑 '+id);return {...c,source:raw+c.branch+'/',nbtPath:'projects/minecraft-buildings/library/'+c.nbt+'.nbt'};}
-const authoritative=new Map();
-const api='https://api.github.com/repos/g2066203208-beep/mc-studio/contents/';
-const retryMs=90000;
-function validate(x,id){
- if(!/^[a-f0-9]{64}$/.test(x?.sha256)||!Array.isArray(x.size)||x.size[0]!==16||x.size[2]!==16)throw Error('施工清单无效');
- if(id!=='residence'&&x.id!==id)throw Error('建筑 ID 不匹配');
- return x;
+// Single data-only directory. No per-building configuration or page deployment.
+const repo='g2066203208-beep/mc-studio',branch='construction-library',folder='blueprints';
+const api='https://api.github.com/repos/'+repo+'/contents/'+folder+'?ref='+branch;
+const raw='https://raw.githubusercontent.com/'+repo+'/'+branch+'/'+folder+'/';
+const valid=/^[a-z0-9][a-z0-9_-]{0,63}\.nbt$/;
+let catalog=null,checkedAt=0,inflight=null;const names=new Map();
+export const interval=120000; // 30 anonymous directory requests/hour, below GitHub's typical 60/h quota.
+export async function latestCatalog(force=false){
+ if(inflight)return inflight;
+ if(!force&&catalog&&Date.now()-checkedAt<interval)return catalog;
+ inflight=(async()=>{
+  const r=await fetch(api,{cache:'no-store',signal:AbortSignal.timeout(12000),headers:{Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw Error(r.status===403||r.status===429?'GitHub 请求限额，请稍后刷新':'蓝图目录 '+r.status);
+  const rows=await r.json();if(!Array.isArray(rows))throw Error('施工目录无效');
+  const list=rows.filter(e=>e.type==='file'&&valid.test(e.name)&&/^[a-f0-9]{40}$/.test(e.sha)&&e.size>0&&e.size<=32*1024*1024).map(e=>({id:e.name.slice(0,-4),revision:e.sha,bytes:e.size,file:e.name})).sort((a,b)=>a.id.localeCompare(b.id));
+  const metadata=new Map(rows.filter(e=>e.type==='file'&&e.name.endsWith('.json')&&e.size>0&&e.size<16384).map(e=>[e.name,e]));
+  await Promise.all(list.map(async entry=>{
+   const meta=metadata.get(entry.id+'.json');if(!meta)return;
+   try{let m=names.get(meta.sha);if(!m){const r=await fetch(raw+encodeURIComponent(meta.name)+'?blob='+meta.sha,{signal:AbortSignal.timeout(4000)});if(!r.ok)return;m=await r.json();names.set(meta.sha,m);}
+    if(typeof m.name==='string'&&m.name.trim())entry.name=m.name.trim().slice(0,100);
+    if(typeof m.tag==='string'&&m.tag.trim())entry.tag=m.tag.trim().slice(0,100);
+   }catch{}
+  }));
+  catalog=list;checkedAt=Date.now();return list;
+ })();try{return await inflight}finally{inflight=null;}
 }
-async function readLatestViaAPI(c,id){
- const resp=await fetch(api+c.report+'?ref='+encodeURIComponent(c.branch)+'&t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(2800)});
- if(!resp.ok)throw Error('施工清单 API '+resp.status);
- const payload=await resp.json();
- if(payload.encoding!=='base64'||typeof payload.content!=='string')throw Error('施工清单编码无效');
- const bytes=Uint8Array.from(atob(payload.content),c=>c.charCodeAt(0));
- return validate(JSON.parse(new TextDecoder().decode(bytes)),id);
-}
-export async function latestRevision(id='residence'){
- const c=channel(id);
- // Pages caches branch-raw independently of GitHub's Contents endpoint; prefer the latter
- // for a fresh open and throttle requests to stay below the anonymous API quota.
- const live=globalThis.location?.hostname==='g2066203208-beep.github.io';
- if(live){
-  const cached=authoritative.get(id);
-  if(cached&&Date.now()<cached.until&&cached.value)return cached.value;
-  if(!cached||Date.now()>=cached.until){
-   try{
-    const found=await readLatestViaAPI(c,id);
-    authoritative.set(id,{value:found,until:Date.now()+retryMs});
-    return found;
-   }catch(e){
-    authoritative.set(id,{value:cached?.value,until:Date.now()+retryMs});
-    if(cached?.value)return cached.value; // never replace a verified API version with older branch-raw bytes
-   }
-  }
- }
- const resp=await fetch(c.source+c.report+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)});
- if(!resp.ok)throw Error('施工版本 '+resp.status);
- return validate(await resp.json(),id);
-}
-export async function verifiedRevision(x,id='residence'){
- const {source,nbtPath}=channel(id);
- // Immutable NBT ref avoids a CDN serving the branch manifest and binary from different revisions.
- const origin=/^[a-f0-9]{40}$/.test(x.nbt_ref||'')?raw+x.nbt_ref+'/':source;
- const r=await fetch(origin+nbtPath+'?rev='+x.sha256,{cache:'no-store',signal:AbortSignal.timeout(20000)});
- if(!r.ok)throw Error('施工蓝图 '+r.status);const buffer=await r.arrayBuffer();
- const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),v=>v.toString(16).padStart(2,'0')).join('');
- if(sha!==x.sha256)throw Error('版本尚未同步，保留当前模型');
- return buffer;
+export async function verifiedRevision(entry){
+ if(!valid.test(entry.file)||entry.file!==entry.id+'.nbt'||!/^[a-f0-9]{40}$/.test(entry.revision))throw Error('无效蓝图文件');
+ const r=await fetch(raw+encodeURIComponent(entry.file)+'?blob='+entry.revision,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+ if(!r.ok)throw Error('施工蓝图 '+r.status);
+ const bytes=await r.arrayBuffer();if(bytes.byteLength!==entry.bytes)throw Error('目录与文件尚未同步');
+ // GitHub reports the exact Git blob SHA-1, not a plain file digest.
+ const head=new TextEncoder().encode('blob '+bytes.byteLength+'\0'),all=new Uint8Array(head.length+bytes.byteLength);all.set(head);all.set(new Uint8Array(bytes),head.length);
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',all)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(sha!==entry.revision)throw Error('版本尚未同步，保留当前模型');
+ return bytes;
 }
