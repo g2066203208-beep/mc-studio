@@ -10,6 +10,46 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0xe7eae2);scene.a
 const camera=new THREE.OrthographicCamera(-10,10,10,-10,.1,1000),controls=new OrbitControls(camera,canvas),root=new THREE.Group();scene.add(root);controls.enableDamping=true;controls.dampingFactor=.12;controls.minZoom=.35;controls.maxZoom=8;controls.maxPolarAngle=Math.PI*.96;
 let selected=null,nbt=null,rev=0,frameSize=10,working=false,needsFrame=true,assetQueue=Promise.resolve(),manual=new URLSearchParams(location.search).has('manualAssets');
 let report=null,localOverride=false;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:Number($('layer').value)}}};
+
+// Publisher links are exact version URLs from the audited manifest. A download is
+// not an installation; only selected, hash-checked files are marked imported.
+const verifiedFiles=new Set();
+const modIndex=fetch('./prepared/mod-downloads.json').then(r=>{if(!r.ok)throw Error('Mod 清单读取失败');return r.json()});
+function modPanel(){
+ const mods=selected?.mods||[],unresolved=selected?.unresolvedNamespaces||[];
+ $('modCount').textContent=mods.length;$('modPanel').classList.toggle('no-mods',!mods.length&&!unresolved.length);
+ $('modSummary').textContent=mods.length?'Java 1.21.1 · NeoForge 21.1.268':unresolved.length?'存在未识别 Mod':'无需 Mod';
+ $('importMod').hidden=!mods.length;$('modList').replaceChildren();
+ for(const m of mods){
+  const d=document.createElement('article');d.className='mod-card';d.dataset.file=m.file;
+  const title=document.createElement('h3');title.textContent=m.name==='Yuushya'?'方块小镇 · Yuushya':m.name==='Create'?'机械动力 · Create':m.name;
+  const meta=document.createElement('p');meta.className='mod-meta';meta.textContent=m.version+' · '+(m.size/1048576).toFixed(1)+' MB'+(m.direct?' · '+m.blocks+' 方块':' · 前置依赖');
+  const state=document.createElement('div');state.className='mod-state';
+  const missing=Object.entries(report?.missingIds||{}).some(([id])=>m.namespaces.includes(id.split(':')[0]));
+  state.classList.toggle('warn',missing);state.textContent=missing?'部分模型不支持':m.direct?(report?'预览已内置':'读取预览中'):'游戏前置';
+  if(verifiedFiles.has(m.file))state.textContent+=' · 文件已校验';
+  const actions=document.createElement('div');actions.className='mod-actions';
+  const get=document.createElement('a');get.className='get-mod';get.href=m.download;get.download=m.file;get.rel='noopener';get.textContent='官方下载';get.setAttribute('aria-label',m.name+' 官方下载');
+  actions.append(get);
+  const url=m.homepage||m.page;
+  if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='主页 ↗';actions.append(link);}
+  d.append(title,meta,state,actions);$('modList').append(d);
+ }
+ if(unresolved.length){const d=document.createElement('p');d.className='mod-note';d.textContent='未知资源：'+unresolved.join('、');$('modList').append(d);}
+}
+$('modFiles').onchange=async e=>{
+ const files=[...e.target.files];if(!files.length)return;
+ $('importStatus').textContent='校验文件…';
+ try{const index=await modIndex;let ok=0;const messages=[];for(const file of files){
+ const item=index.jars.find(m=>m.file===file.name)||index.jars.find(m=>m.size===file.size&&m.file.toLowerCase()===file.name.toLowerCase());
+ if(!item){messages.push(file.name+'：不在整合包清单');continue;}
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+ if(digest!==item.sha256){messages.push(file.name+'：版本或校验值不符');continue;}
+ if(!verifiedFiles.has(item.file)){await assets.addFiles([file]);verifiedFiles.add(item.file);}ok++;
+ }$('importStatus').textContent='已校验 '+ok+' 个文件'+(messages.length?'；'+messages.join('；'):'');shapeCache.clear();if(nbt&&!working)await render(++rev);modPanel();
+ }catch(err){$('importStatus').textContent=err.message;}finally{e.target.value='';}
+};
+
 const missingMat=new THREE.MeshBasicMaterial({color:0xb95d88,wireframe:true}),missingGeo=new THREE.BoxGeometry(.93,.93,.93);
 function clear(){for(const o of root.children){if(o.userData.owned)o.geometry.dispose();else o.dispose?.()}root.clear();report=null;needsFrame=true;}
 function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),a=w/h;renderer.setSize(w,h,false);camera.left=-frameSize*a;camera.right=frameSize*a;camera.top=frameSize;camera.bottom=-frameSize;camera.updateProjectionMatrix();needsFrame=true;}
@@ -28,9 +68,9 @@ async function resources(n,r){if(manual){if(!assets.archives.length)throw Error(
 function batchKey(m){return [m.map?.uuid,m.color?.getHex(),m.transparent,m.alphaTest,m.side].join('|');}
 async function render(r){if(!nbt||r!==rev)return;const n=nbt,limit=+$('layer').value;const groups=new Map(),batches=new Map(),missingIds={},miss=[];let shown=0;
 for(const c of n.blocks){if(c.pos[1]>limit)continue;shown++;const k=modelKey(c);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c);}
-for(const [key,cs] of groups){if(r!==rev)return;if(!shapeCache.has(key))shapeCache.set(key,manual?assets.buildShape(cs[0].id,cs[0].state):prepared.shape(key));const shape=await shapeCache.get(key);if(r!==rev)return;if(!shape){missingIds[cs[0].id]=(missingIds[cs[0].id]||0)+cs.length;miss.push(...cs);continue;}shape.updateMatrixWorld(true);shape.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,p=g.getAttribute('position'),uv=g.getAttribute('uv'),norm=g.getAttribute('normal'),key=batchKey(o.material);if(!batches.has(key))batches.set(key,{mat:o.material,p:[],uv:[],norm:[]});const batch=batches.get(key),nmat=new THREE.Matrix3().getNormalMatrix(o.matrixWorld),v=new THREE.Vector3(),nv=new THREE.Vector3();const base=[];for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);nv.fromBufferAttribute(norm,i).applyMatrix3(nmat).normalize();base.push([v.x,v.y,v.z,nv.x,nv.y,nv.z,uv.getX(i),uv.getY(i)]);}for(const c of cs)for(const v of base){batch.p.push(v[0]+c.pos[0],v[1]+c.pos[1],v[2]+c.pos[2]);batch.norm.push(v[3],v[4],v[5]);batch.uv.push(v[6],v[7]);}});}
-if(r!==rev)return;clear();for(const b of batches.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(b.norm,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,b.mat);mesh.userData.owned=true;root.add(mesh);}if(miss.length){const inst=new THREE.InstancedMesh(missingGeo,missingMat,miss.length),matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);inst.setMatrixAt(i,matrix)});root.add(inst);}report={count:n.blocks.length,shown,missing:miss.length,missingIds,textured:batches.size};$('warning').hidden=!miss.length;$('warning').textContent=miss.length+' 个特殊方块未渲染';$('assetStatus').textContent=miss.length?'缺失 '+miss.length+' 块：'+Object.keys(missingIds).join('、'):'材质已载入';$('loading').hidden=true;working=false;needsFrame=true;}
-async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;selected=e;nbt=null;clear();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href='./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{const n=await data(id);if(r!==rev)return;nbt=n;$('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=n.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(n,r);if(r!==rev)return;await render(r);}catch(e){if(r===rev)fail(e);}}
+for(const [key,cs] of groups){if(r!==rev)return;if(!shapeCache.has(key))shapeCache.set(key,manual?assets.buildShape(cs[0].id,cs[0].state):prepared.shape(key).then(shape=>shape||assets.buildShape(cs[0].id,cs[0].state)));const shape=await shapeCache.get(key);if(r!==rev)return;if(!shape){missingIds[cs[0].id]=(missingIds[cs[0].id]||0)+cs.length;miss.push(...cs);continue;}shape.updateMatrixWorld(true);shape.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,p=g.getAttribute('position'),uv=g.getAttribute('uv'),norm=g.getAttribute('normal'),key=batchKey(o.material);if(!batches.has(key))batches.set(key,{mat:o.material,p:[],uv:[],norm:[]});const batch=batches.get(key),nmat=new THREE.Matrix3().getNormalMatrix(o.matrixWorld),v=new THREE.Vector3(),nv=new THREE.Vector3();const base=[];for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);nv.fromBufferAttribute(norm,i).applyMatrix3(nmat).normalize();base.push([v.x,v.y,v.z,nv.x,nv.y,nv.z,uv.getX(i),uv.getY(i)]);}for(const c of cs)for(const v of base){batch.p.push(v[0]+c.pos[0],v[1]+c.pos[1],v[2]+c.pos[2]);batch.norm.push(v[3],v[4],v[5]);batch.uv.push(v[6],v[7]);}});}
+if(r!==rev)return;clear();for(const b of batches.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(b.norm,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,b.mat);mesh.userData.owned=true;root.add(mesh);}if(miss.length){const inst=new THREE.InstancedMesh(missingGeo,missingMat,miss.length),matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);inst.setMatrixAt(i,matrix)});root.add(inst);}report={count:n.blocks.length,shown,missing:miss.length,missingIds,textured:batches.size};$('warning').hidden=!miss.length;$('warning').textContent=miss.length+' 个特殊方块未渲染';$('assetStatus').textContent=miss.length?'缺失 '+miss.length+' 块：'+Object.keys(missingIds).join('、'):'材质已载入';$('loading').hidden=true;working=false;modPanel();needsFrame=true;}
+async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;selected=e;nbt=null;clear();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href='./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{const n=await data(id);if(r!==rev)return;nbt=n;$('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=n.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(n,r);if(r!==rev)return;await render(r);}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
 let layerTimer;$('layer').oninput=()=>{$('layerValue').textContent=$('layer').value===$('layer').max?'全部':$('layer').value;clearTimeout(layerTimer);if(nbt&&!working)layerTimer=setTimeout(()=>{const r=++rev;render(r).catch(fail)},75)};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
