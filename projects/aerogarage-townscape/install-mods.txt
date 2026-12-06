@@ -1,0 +1,12 @@
+Minecraft: 1.21.1 (Java Edition)
+NeoForge: 21.1.268
+Java: 21
+Snapshot block palette providers (besides Minecraft):
+- Create 6.0.10
+- Yuushya Townscape 2.2.3
+- Create Deco 2.1.3
+- Kaleidoscope Cookery 1.7.0
+- Kaleidoscope Tavern 1.2.0
+- Retain their official required dependencies.
+Original environment also loaded Create: Aeronautics 1.3.3 and Sable 2.0.6.
+This snapshot is not a redistribution of the above JARs.

@@ -77,3 +77,7 @@ bash scripts/build.sh
 - **结构检查**：`python3 skills/immersive-vehicles-modeling/scripts/inspect_obj.py MODEL.obj --texture ATLAS.png --definition VEHICLE.json --json`。
 - **单测**：`python3 -m unittest discover -s skills/immersive-vehicles-modeling/tests -v`。
 - **真实 3D 参照**：[`viewer/index.html`](viewer/index.html)；来源研究还可见 `research/immersive-vehicles/`。没有游戏实际体验前不宣称可驾驶。
+
+## AeroGarage 方块小镇样板区
+
+保留一份独立的 [航空学样板区快照（2026-12-06）](projects/aerogarage-townscape/)：两层老公寓和两间便利店，附实拍、原生导入步骤与专用 Actions 数据包。它不替换现有 Mod、开发客户端或网页 AeroWorld。

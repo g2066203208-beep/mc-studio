@@ -1,0 +1,36 @@
+name: AeroGarage Townscape snapshot
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/aerogarage-townscape-20261206
+    paths:
+      - 'projects/aerogarage-townscape/**'
+      - '.github/workflows/aerogarage-townscape.yml'
+  pull_request:
+    paths:
+      - 'projects/aerogarage-townscape/**'
+      - '.github/workflows/aerogarage-townscape.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and build native Minecraft datapack
+        run: python3 projects/aerogarage-townscape/package.py dist/aerogarage
+      - name: Upload separate AeroGarage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AeroGarage-Townscape-20261206
+          path: |
+            dist/aerogarage/*.zip
+            projects/aerogarage-townscape/README.md
+            projects/aerogarage-townscape/snapshot.json
+            projects/aerogarage-townscape/install-mods.txt
+            projects/aerogarage-townscape/evidence/front-before-after.jpg
+          if-no-files-found: error
