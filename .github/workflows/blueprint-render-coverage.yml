@@ -1,0 +1,42 @@
+name: Blueprint original model render coverage
+on:
+  push:
+    branches: [feat/blueprint-live-publication-qa]
+    paths:
+      - 'viewer/aero-world/nbt-view.js'
+      - 'viewer/aero-world/nbt-full-render-test.cjs'
+      - '.github/workflows/blueprint-render-coverage.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  full-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact original game archive hashes and render every blueprint
+        run: |
+          python3 scripts/aeroworld-audit-assets.py --out asset-report --jars "$RUNNER_TEMP/original-jars"
+          npm install --no-save playwright-core@1.51.1
+          node scripts/build-nbt-library.mjs
+          python3 -m http.server 8765 --directory viewer > /tmp/blueprint-http.log 2>&1 &
+          export ORIGINAL_JARS="$RUNNER_TEMP/original-jars"
+          node viewer/aero-world/nbt-full-render-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-blueprint-render-evidence
+          path: showroom-qa/full-render/
+          if-no-files-found: warn
+      - name: Preserve actual screenshots and coverage report in evidence branch
+        if: success() && github.ref == 'refs/heads/feat/blueprint-live-publication-qa'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f showroom-qa/full-render
+          git commit -m "QA: actual NBT model rendering evidence"
+          git push origin HEAD:refs/heads/feat/blueprint-live-publication-qa
