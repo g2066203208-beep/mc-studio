@@ -7,6 +7,8 @@ import {library,hashFile} from './support-library.js';
 import {signText} from './special-blocks.js';
 import {compile} from './mesh-worker.js';
 import {visualPlan} from './structure-render-plan.mjs';
+import {installVoxelEditor} from './voxel-editor.js';
+let editor=null;
 const previewMode=document.documentElement.dataset.preview==='true';
 const previewBase='../construction-preview/';
 const previewBuffers=new Map();
@@ -140,7 +142,7 @@ function data(id){
 }
 async function resources(n,r){await Promise.all([prepared.load(),loadRequired(n,r)]);}
 function batchKey(m){return [m.map?.uuid,m.color?.getHex(),m.transparent,m.alphaTest,m.side].join('|');}
-function sceneKey(){return selected.id+'|'+(previewMode?selected.revision:'')+'|'+(selected.mods?.length?assets.generation:0);}
+function sceneKey(){return selected.id+'|'+(previewMode?selected.revision:'')+'|'+(selected.mods?.length?assets.generation:0)+(editor?.dirty?'|draft:'+editor.version:'');}
 function applyLayer(entry,limit){for(const mesh of entry.meshes){mesh.geometry.setDrawRange(0,mesh.userData.ends[Math.min(limit,mesh.userData.ends.length-1)]||0);}
  if(entry.missingMesh)entry.missingMesh.count=entry.missEnds[limit]||0;for(const x of entry.signs)x.visible=x.userData.layer<=limit;
  const shown=entry.countEnds[limit]||0,missingIds={},missing=entry.missEnds[limit]||0;for(let i=0;i<missing;i++){const id=entry.miss[i].id;missingIds[id]=(missingIds[id]||0)+1;}
@@ -180,15 +182,15 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
  for(const [key,cs] of groups){if(r!==rev)return;if(!shapeCache.has(key))shapeCache.set(key,cs[0].id.startsWith('minecraft:')?(previewMode?prepared.shape(key).then(async shape=>{if(shape)return shape;await vanilla();return assets.buildShape(cs[0].id,cs[0].state);}):prepared.shape(key)):assets.buildShape(cs[0].id,cs[0].state));const shape=await shapeCache.get(key);if(r!==rev)return;if(!shape){miss.push(...cs);continue;}
  const parts=template(shape).map(p=>{const mk=batchKey(p.mat);if(!materialsByKey.has(mk)){materialsByKey.set(mk,mats.length);mats.push(p.mat);}return {material:materialsByKey.get(mk),position:p.position,normal:p.normal,uv:p.uv};});jobs.push({parts,coords:Int32Array.from(cs.flatMap(c=>c.pos))});if(performance.now()-lastYield>9){await new Promise(resolve=>setTimeout(resolve,0));lastYield=performance.now();}}
  let result;try{result=await workerCompile(jobs,height);}catch(e){if(r!==rev||e.name==='AbortError')return;throw e;}if(r!==rev)return;
- const group=new THREE.Group(),meshes=[],signs=[];for(const b of result.batches){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(b.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(b.norm,3));g.setAttribute('uv',new THREE.BufferAttribute(b.uv,2));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,mats[b.material]);mesh.userData.owned=true;mesh.userData.ends=b.ends;group.add(mesh);meshes.push(mesh);}
+ const group=new THREE.Group(),meshes=[],signs=[];for(const b of result.batches){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(b.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(b.norm,3));g.setAttribute('uv',new THREE.BufferAttribute(b.uv,2));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,mats[b.material]);mesh.userData.owned=true;mesh.userData.ends=b.ends;mesh.userData.owners=b.owners;group.add(mesh);meshes.push(mesh);}
  miss.sort((a,b)=>a.pos[1]-b.pos[1]);for(const c of miss)missEnds[c.pos[1]]++;for(let y=1;y<height;y++){countEnds[y]+=countEnds[y-1];missEnds[y]+=missEnds[y-1];}
  let missingMesh=null;if(miss.length){missingMesh=new THREE.InstancedMesh(missingGeo,missingMat,miss.length);const matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);missingMesh.setMatrixAt(i,matrix)});group.add(missingMesh);}
  for(const c of n.blocks){const t=c.id.endsWith('_wall_sign')?signText(c.nbt,c.state):previewMode&&c.id==='yuushya:board_black_framed_acrylic'&&c.pos[0]===14&&c.pos[1]===2&&c.pos[2]===15&&c.state.facing==='south'?laundryNameplate(): previewMode&&c.id==='createdeco:gray_placard'&&c.state.facing==='south'&&c.nbt?.Item?.id==='yuushya:washing_machine'?laundryPlacard():null;if(t){t.position.set(...c.pos);t.userData.layer=c.pos[1];t.traverse(o=>{if(o.isMesh){o.userData.owned=true;o.userData.ownMaterial=true;}});group.add(t);signs.push(t);}}
  const entry={group,meshes,missingMesh,miss,missEnds,countEnds,count:n.blocks.length,signs,repairs:plan.repairs.filter(c=>!miss.some(m=>m.pos.join(',')===c.pos.join(','))),bytes:result.bytes+miss.length*64};meshBytes+=entry.bytes;perf.builds++;perf.compileMs=performance.now()-begin;present(entry,k);}
-async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{const n=await data(id);if(r!==rev)return;nbt=n;if(previewMode){modPanel();$('previewRevision').textContent='施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=n.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(n,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
+async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'本机草稿 · 暂停模型自动更新':'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';$('layer').max=n.dimensions[1]-1;$('layer').value=$('layer').max;$('layerValue').textContent='全部';fit();$('loadText').textContent='加载材质';await resources(n,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
-$('layer').oninput=()=>{$('layerValue').textContent=$('layer').value===$('layer').max?'全部':$('layer').value;if(activeScene&&!working)applyLayer(activeScene,+$('layer').value);};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
+$('layer').oninput=()=>{$('layerValue').textContent=$('layer').value===$('layer').max?'全部':$('layer').value;if(activeScene&&!working)applyLayer(activeScene,+$('layer').value);editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
 
 function updateFeed(){if(!selected)return;const i=entries.indexOf(selected);$('feedIndex').textContent=(i+1)+'/'+entries.length;$('prevBuilding').disabled=i<=0;$('nextBuilding').disabled=i>=entries.length-1;}
 function step(d){if(!selected)return;const i=entries.indexOf(selected)+d;if(i>=0&&i<entries.length){select(entries[i].id);canvas.animate([{transform:'translateY('+(d*30)+'px)',opacity:.65},{transform:'translateY(0)',opacity:1}],{duration:210,easing:'cubic-bezier(.2,.75,.2,1)'});const b=[...$('buildings').children].find(b=>b.dataset.id===entries[i].id);b?.scrollIntoView({block:'nearest',inline:'nearest'});}}
@@ -223,6 +225,19 @@ function closeDirectory(){document.body.classList.remove('directory-open');$('di
 $('directoryToggle').onclick=()=>{const open=document.body.classList.toggle('directory-open');$('directoryToggle').setAttribute('aria-expanded',String(open));};
 $('directoryClose').onclick=closeDirectory;
 
+if(previewMode){
+ $('editToggle').hidden=false;
+ editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,layer:()=>+$('layer').value,reload:()=>select(selected.id),
+ replace:async n=>{
+  const entry=selected,r=++rev;working=true;try{
+   const meta=await previewMetadata(n);if(r!==rev)return;
+   nbt=n;entry.mods=meta.mods;entry.unresolvedNamespaces=meta.unresolvedNamespaces;
+   $('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';
+   $('previewRevision').textContent=editor.dirty?'本机草稿 · 暂停模型自动更新':'施工预览 · '+entry.revision.slice(0,8);
+   await resources(n,r);await render(r);
+  }catch(e){if(r===rev){working=false;fail(e);}throw e;}
+ }});
+}
 $('total').textContent=entries.length;list();libraryReady=restoreLibrary();prepared.load().catch(()=>{});
 const requestedId=new URLSearchParams(location.search).get('id')||(location.pathname.includes('/construction-store/')?'modern_convenience_store':null);
 const firstEntry=entries.find(e=>e.id===requestedId)||entries[0];
@@ -256,9 +271,10 @@ if(previewMode){
    if(!entries.includes(entry)){note.textContent='此建筑已从目录移除，当前预览暂保留';return;}
    if(selected!==entry||rev!==startingRev||!nbt)return;
    const row=entry.remote;
+   if(editor?.dirty||editor?.enabled){note.textContent=editor.dirty?'本机草稿 · 云端模型更新已暂停':'编辑中 · 暂停模型更新';return;}
    if(row.revision===entry.revision){note.textContent='施工预览 · '+row.revision.slice(0,8);return;}
    const {buffer,structure:updated,meta}=await readRemote(row);
-   if(selected!==entry||rev!==startingRev||working||document.hidden)return;
+   if(selected!==entry||rev!==startingRev||working||document.hidden||editor?.dirty||editor?.enabled)return;
    const old=nbt,oldFields={revision:entry.revision,count:entry.count,dimensions:entry.dimensions,mods:entry.mods,unresolvedNamespaces:entry.unresolvedNamespaces},oldLayer=+$('layer').value,oldMax=+$('layer').max;
    const wasFull=oldLayer===oldMax,r=++rev;working=true;
    try{
