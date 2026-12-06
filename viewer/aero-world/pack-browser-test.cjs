@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 try{const page=await browser.newPage({viewport:{width:1440,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.goto('http://127.0.0.1:8765/aero-world/builder.html?manualAssets=1');
+await page.goto('http://127.0.0.1:8765/aero-world/editor.html?manualAssets=1');
 await page.waitForFunction(()=>!!window.__HOUSE_BUILDER__);
 const expected=JSON.parse(fs.readFileSync('asset-report/blockstate-ids.json'));
 const jars=fs.readdirSync(process.env.ORIGINAL_JARS).filter(x=>x.endsWith('.jar')).map(x=>path.join(process.env.ORIGINAL_JARS,x));
