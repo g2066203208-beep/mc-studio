@@ -227,7 +227,7 @@ $('directoryClose').onclick=closeDirectory;
 
 if(previewMode){
  $('editToggle').hidden=false;
- editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,layer:()=>+$('layer').value,reload:()=>select(selected.id),
+ editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,layer:()=>+$('layer').value,reveal:y=>{if(y>+$('layer').value){$('layer').value=y;$('layer').dispatchEvent(new Event('input'));}},reload:()=>select(selected.id),
  replace:async n=>{
   const entry=selected,r=++rev;working=true;try{
    const meta=await previewMetadata(n);if(r!==rev)return;
