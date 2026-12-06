@@ -5,6 +5,10 @@ on:
     paths:
       - 'viewer/aero-world/workspace*'
       - 'viewer/aero-world/pack-loader.js'
+      - 'viewer/aero-world/prepar*'
+      - 'viewer/aero-world/showroom-resources.js'
+      - 'scripts/prepare-blueprint-site.sh'
+      - 'scripts/build-nbt-library.mjs'
       - '.github/workflows/blueprint-workspace.yml'
   workflow_dispatch:
 permissions:
@@ -20,31 +24,16 @@ jobs:
           node-version: '22'
       - name: Install Chinese screenshot fonts
         run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
-      - name: Build native blueprints and test actual direct resource loading
-        run: |
-          npm install --no-save playwright-core@1.51.1
-          node scripts/build-nbt-library.mjs
-          node scripts/test-nbt-library.mjs
-          mkdir -p viewer/aero-world/showroom-images
-          cp projects/aerogarage-townscape/evidence/front-before-after.jpg viewer/aero-world/showroom-images/townscape.jpg
-          python3 scripts/showroom-fetch-vanilla.py "$RUNNER_TEMP/showroom-vanilla.jar"
-          python3 -m pip install --quiet Pillow
-          python3 -m http.server 8765 --directory viewer >/tmp/workspace-http.log 2>&1 &
-          export VANILLA_JAR="$RUNNER_TEMP/showroom-vanilla.jar"
-          node viewer/aero-world/showroom-render-test.cjs
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          for p in Path('viewer/aero-world/showroom-images').glob('*.png'):
-              Image.open(p).convert('RGB').save(p.with_suffix('.webp'),quality=90,method=6)
-              p.unlink()
-          PY
-          node viewer/aero-world/workspace-test.cjs
+      - name: Prepare all original mod assets and test same-origin 3D
+        run: bash scripts/prepare-blueprint-site.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: workspace-ui-screenshots
-          path: showroom-qa/workspace/
+          path: |
+            showroom-qa/workspace/
+            viewer/aero-world/prepared/report.json
+            asset-report/asset-audit.json
           if-no-files-found: warn
       - name: Preserve screenshots on a separate branch
         if: success() && github.ref == 'refs/heads/feat/blueprints-live-workspace'
@@ -53,4 +42,4 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f showroom-qa/workspace
           git commit -m "QA: verified live 3D workspace responsive screenshots"
-          git push origin HEAD:refs/heads/qa/blueprint-workspace-ui
+          git push origin HEAD:refs/heads/qa/blueprint-workspace-embedded
