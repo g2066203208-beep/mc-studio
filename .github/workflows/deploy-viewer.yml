@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p viewer/minecraft-buildings
           cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
-          cp viewer/aero-world/{workspace.css,workspace.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
+          cp viewer/aero-world/{workspace.css,workspace.js,support-library.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
           cp -r viewer/aero-world/{blueprints,showroom-images,prepared,vendor} viewer/minecraft-buildings/
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/nbt-view.html
@@ -84,6 +84,9 @@ jobs:
           url="https://g2066203208-beep.github.io/mc-studio/minecraft-buildings/"
           curl --fail --location --retry 5 --retry-all-errors --max-time 25 "$url" -o /tmp/blueprint-index.html
           grep -q '建筑蓝图库' /tmp/blueprint-index.html
+          grep -q '我的支持库' /tmp/blueprint-index.html
+          curl --fail --location --max-time 25 "${url}support-library.js" -o /tmp/support-library.js
+          grep -q 'indexedDB' /tmp/support-library.js
           curl --fail --location --retry 5 --retry-all-errors --max-time 25 "${url}blueprints/townscape.nbt" -o /tmp/townscape.nbt
           echo 'd131e555116e685b194c2aed8c2bcf9a16e78b730dffe6a7dc5f49866226ab09  /tmp/townscape.nbt' | sha256sum -c -
           curl --fail --location --max-time 25 "${url}showroom-images/cottage-0.webp" -o /tmp/cover.webp
