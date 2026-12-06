@@ -21,7 +21,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});rend
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xe7eae2);scene.add(new THREE.HemisphereLight(0xffffff,0xa2ad99,1.55));const light=new THREE.DirectionalLight(0xfff4df,2.0);light.position.set(-30,65,-40);scene.add(light);
 const camera=new THREE.OrthographicCamera(-10,10,10,-10,.1,1000),controls=new OrbitControls(camera,canvas),root=new THREE.Group();scene.add(root);controls.enableDamping=true;controls.dampingFactor=.12;controls.minZoom=.35;controls.maxZoom=8;controls.maxPolarAngle=Math.PI*.96;
 let selected=null,nbt=null,rev=0,frameSize=10,working=false,needsFrame=true,assetQueue=Promise.resolve(),manual=new URLSearchParams(location.search).has('manualAssets');
-let editor=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:Number($('layer').value),performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
+let editor=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:sectionHeight(),sectionDepth:previewMode?+$('layer').value:null,performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
 
 // Publisher links are exact version URLs from the audited manifest. A download is
 // not an installation; only selected, hash-checked files are marked imported.
@@ -96,9 +96,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestFra
 function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),a=w/h;renderer.setSize(w,h,false);camera.left=-frameSize*a;camera.right=frameSize*a;camera.top=frameSize;camera.bottom=-frameSize;camera.updateProjectionMatrix();requestFrame();}
 new ResizeObserver(()=>{resize();if(nbt)fit(false)}).observe(canvas);
 function highestLayer(model){return (model?.blocks||[]).reduce((top,block)=>Math.max(top,block.pos[1]),0);}
-function syncLayerLabel(){const slider=$('layer');$('layerValue').textContent=(slider.value===slider.max?'全部 · ':'')+'Y='+slider.value;}
-function setLayerBounds(model,next){const slider=$('layer');slider.max=highestLayer(model);slider.value=next==null?slider.max:Math.min(next,+slider.max);syncLayerLabel();}
-function fit(reset=true,direction=[1,.76,-1.2]){if(!nbt)return;const [x,y,z]=nbt.dimensions,center=new THREE.Vector3((x-1)/2,(Math.min(highestLayer(nbt),+$('layer').value))/2,(z-1)/2),d=reset?new THREE.Vector3(...direction):camera.position.clone().sub(controls.target);d.normalize();controls.target.copy(center);camera.position.copy(center).addScaledVector(d,Math.max(x,y,z)*3+12);camera.lookAt(center);camera.updateMatrixWorld(true);let halfX=0,halfY=0;const vector=new THREE.Vector3();for(const xx of [-.6,x-.4])for(const yy of [-.6,Math.min(highestLayer(nbt),+$('layer').value)+.6])for(const zz of [-.6,z-.4]){vector.set(xx,yy,zz).applyMatrix4(camera.matrixWorldInverse);halfX=Math.max(halfX,Math.abs(vector.x));halfY=Math.max(halfY,Math.abs(vector.y));}const a=Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight));frameSize=Math.max(halfY,halfX/a)*(a<.9?1.085:1.12);camera.zoom=1;resize();controls.update();requestFrame();}
+function sectionHeight(){const slider=$('layer');return previewMode?+slider.max-+slider.value:+slider.value;}
+function fullSection(){const slider=$('layer');return previewMode?+slider.value===0:slider.value===slider.max;}
+function syncLayerLabel(){
+ const slider=$('layer'),label=$('layerValue');
+ if(previewMode){
+  label.textContent=fullSection()?'最高点 · 全部':'向下 '+slider.value+' 格';
+  slider.setAttribute('aria-valuetext',label.textContent+'，Y='+sectionHeight());
+ }else label.textContent=(fullSection()?'全部 · ':'')+'Y='+slider.value;
+}
+function setLayerBounds(model,next){const slider=$('layer');slider.max=highestLayer(model);slider.value=next==null?(previewMode?0:slider.max):Math.min(next,+slider.max);syncLayerLabel();}
+function fit(reset=true,direction=[1,.76,-1.2]){if(!nbt)return;const [x,y,z]=nbt.dimensions,center=new THREE.Vector3((x-1)/2,(sectionHeight())/2,(z-1)/2),d=reset?new THREE.Vector3(...direction):camera.position.clone().sub(controls.target);d.normalize();controls.target.copy(center);camera.position.copy(center).addScaledVector(d,Math.max(x,y,z)*3+12);camera.lookAt(center);camera.updateMatrixWorld(true);let halfX=0,halfY=0;const vector=new THREE.Vector3();for(const xx of [-.6,x-.4])for(const yy of [-.6,sectionHeight()+.6])for(const zz of [-.6,z-.4]){vector.set(xx,yy,zz).applyMatrix4(camera.matrixWorldInverse);halfX=Math.max(halfX,Math.abs(vector.x));halfY=Math.max(halfY,Math.abs(vector.y));}const a=Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight));frameSize=Math.max(halfY,halfX/a)*(a<.9?1.085:1.12);camera.zoom=1;resize();controls.update();requestFrame();}
 controls.addEventListener('change',requestFrame);
 requestFrame();
 function busy(msg){working=true;$('loading').hidden=false;$('loadText').textContent=msg;$('retry').hidden=true;$('loading').querySelector('.spinner').hidden=false;$('warning').hidden=true;}
@@ -150,7 +158,7 @@ function applyLayer(entry,limit){for(const mesh of entry.meshes){mesh.geometry.s
  if(entry.missingMesh)entry.missingMesh.count=entry.missEnds[limit]||0;for(const x of entry.signs)x.visible=x.userData.layer<=limit;
  const shown=entry.countEnds[limit]||0,missingIds={},missing=entry.missEnds[limit]||0;for(let i=0;i<missing;i++){const id=entry.miss[i].id;missingIds[id]=(missingIds[id]||0)+1;}
  report={count:entry.count,shown,missing,missingIds,textured:entry.meshes.length,visualRepairs:entry.repairs};$('warning').hidden=!missing;$('warning').textContent=missing+' 方块待加载';$('assetStatus').textContent=missing?'缺失 '+missing+' 块：'+Object.keys(missingIds).join('、'):'材质已载入';requestFrame();}
-function present(entry,k){root.clear();activeScene=entry;root.add(entry.group);scenes.delete(k);scenes.set(k,entry);applyLayer(entry,+$('layer').value);prune();renderer.render(scene,camera);perf.frames++;$('loading').hidden=true;working=false;modPanel();perf.lastReadyMs=performance.now()-selectStart;if(!perf.firstReadyMs)perf.firstReadyMs=performance.now();requestFrame();}
+function present(entry,k){root.clear();activeScene=entry;root.add(entry.group);scenes.delete(k);scenes.set(k,entry);applyLayer(entry,sectionHeight());prune();renderer.render(scene,camera);perf.frames++;$('loading').hidden=true;working=false;modPanel();perf.lastReadyMs=performance.now()-selectStart;if(!perf.firstReadyMs)perf.firstReadyMs=performance.now();requestFrame();}
 function workerCompile(groups,height){cancelCompile();return new Promise((resolve,reject)=>{
  let w;try{w=new Worker(new URL('./mesh-worker.js',import.meta.url),{type:'module'});}catch(e){try{resolve(compile(groups,height));}catch(err){reject(err);}return;}
  compileWorker=w;compileReject=reject;let timeout;
@@ -212,7 +220,7 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
 async function select(id){const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'本机草稿 · 暂停模型自动更新':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';setLayerBounds(nbt);fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
-$('layer').oninput=()=>{syncLayerLabel();if(activeScene&&!working)applyLayer(activeScene,+$('layer').value);editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
+$('layer').oninput=()=>{syncLayerLabel();if(activeScene&&!working)applyLayer(activeScene,sectionHeight());editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
 
 function updateFeed(){if(!selected)return;const i=entries.indexOf(selected);$('feedIndex').textContent=(i+1)+'/'+entries.length;$('prevBuilding').disabled=i<=0;$('nextBuilding').disabled=i>=entries.length-1;}
 function step(d){if(!selected)return;const i=entries.indexOf(selected)+d;if(i>=0&&i<entries.length){select(entries[i].id);canvas.animate([{transform:'translateY('+(d*30)+'px)',opacity:.65},{transform:'translateY(0)',opacity:1}],{duration:210,easing:'cubic-bezier(.2,.75,.2,1)'});const b=[...$('buildings').children].find(b=>b.dataset.id===entries[i].id);b?.scrollIntoView({block:'nearest',inline:'nearest'});}}
@@ -249,11 +257,11 @@ $('directoryClose').onclick=closeDirectory;
 
 if(previewMode){
  $('editToggle').hidden=false;
- editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,layer:()=>+$('layer').value,reveal:y=>{if(y>+$('layer').value){$('layer').value=y;$('layer').dispatchEvent(new Event('input'));}},reload:()=>select(selected.id),
+ editor=installVoxelEditor({scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,structure:()=>nbt,id:()=>selected?.id,revision:()=>selected?.revision,download:()=>$('download').href,active:()=>activeScene,busy:()=>working,layer:sectionHeight,reveal:y=>{if(y>sectionHeight()){$('layer').value=Math.max(0,+$('layer').max-y);$('layer').dispatchEvent(new Event('input'));}},reload:()=>select(selected.id),
  replace:async n=>{
   const entry=selected,r=++rev;working=true;try{
    const meta=await previewMetadata(n);if(r!==rev)return;
-   const previousLayer=$('layer').value===$('layer').max?null:+$('layer').value;
+   const previousLayer=fullSection()?null:+$('layer').value;
    nbt=n;setLayerBounds(n,previousLayer);entry.mods=meta.mods;entry.unresolvedNamespaces=meta.unresolvedNamespaces;
    $('meta').textContent=n.dimensions.join(' × ')+'  ·  '+n.blocks.length.toLocaleString('zh-CN')+' 方块';
    $('previewRevision').textContent=editor.dirty?'本机草稿 · 暂停模型自动更新':'施工预览 · '+entry.revision.slice(0,8);
@@ -300,7 +308,7 @@ if(previewMode){
    const {buffer,structure:updated,meta}=await readRemote(row);
    if(selected!==entry||rev!==startingRev||working||document.hidden||editor?.dirty||editor?.enabled)return;
    const old=nbt,oldFields={revision:entry.revision,count:entry.count,dimensions:entry.dimensions,mods:entry.mods,unresolvedNamespaces:entry.unresolvedNamespaces,usingSeed:entry.usingSeed},oldLayer=+$('layer').value,oldMax=+$('layer').max;
-   const wasFull=oldLayer===oldMax,r=++rev;working=true;
+   const wasFull=fullSection(),r=++rev;working=true;
    try{
     nbt=updated;Object.assign(entry,meta,{revision:row.revision,usingSeed:false});modPanel();
     setLayerBounds(updated,wasFull?null:oldLayer);

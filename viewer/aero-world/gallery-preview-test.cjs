@@ -12,12 +12,13 @@ await p.route('https://raw.githubusercontent.com/**',r=>{const u=r.request().url
 await p.goto(base+'/construction-preview/?id=residence');await p.waitForFunction(()=>window.__workspace?.state.ready);
 assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),report.non_air);
 const entries=JSON.parse(fs.readFileSync(dir+'catalog.json')),mods=entries[0].mods;await p.locator('#modFiles').setInputFiles(mods.map(m=>path.join(process.env.ORIGINAL_JARS,m.file)));await p.waitForFunction(()=>window.__workspace.state.ready&&window.__workspace.state.report.missing===0,null,{timeout:120000});
-await p.locator('#layer').fill('4');const before=await p.evaluate(()=>window.__workspace.state);
+const top=Number(await p.locator('#layer').getAttribute('max'));assert.equal(await p.locator('#layer').inputValue(),'0');assert.equal(await p.evaluate(()=>window.__workspace.state.layer),top);
+await p.locator('#layer').fill('4');const before=await p.evaluate(()=>window.__workspace.state);assert.equal(before.layer,Math.max(0,top-4));
 mode='bad';await p.locator('#previewRefresh').click();await p.waitForFunction(()=>document.querySelector('#previewRevision').textContent.includes('保留当前版本'));
 assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),report.non_air);
-mode='next';extra=true;await p.locator('#previewRefresh').click();await p.waitForFunction(s=>document.querySelector('#previewRevision').textContent.includes(s),blob(next).slice(0,8));const after=await p.evaluate(()=>window.__workspace.state);assert.equal(after.layer,4);assert.equal(after.camera.azimuth,before.camera.azimuth);assert.equal(after.camera.polar,before.camera.polar);assert.equal(after.report.missing,0);
+mode='next';extra=true;await p.locator('#previewRefresh').click();await p.waitForFunction(s=>document.querySelector('#previewRevision').textContent.includes(s),blob(next).slice(0,8));const after=await p.evaluate(()=>window.__workspace.state);assert.equal(after.layer,before.layer);assert.equal(after.sectionDepth,before.sectionDepth);assert.equal(after.camera.azimuth,before.camera.azimuth);assert.equal(after.camera.polar,before.camera.polar);assert.equal(after.report.missing,0);
 assert.equal(await p.locator('#constructionPicker option').count(),3);assert.ok(!filesRead.some(u=>u.includes('third_building.nbt')),'Unselected new building must remain lazy');
-await p.locator('#layer').fill('15');await p.screenshot({path:'showroom-qa/workspace/construction-preview.png'});
+await p.locator('#layer').fill('0');await p.screenshot({path:'showroom-qa/workspace/construction-preview.png'});
 await p.locator('#constructionPicker').selectOption('third_building');await p.waitForFunction(()=>window.__workspace?.state.id==='third_building'&&window.__workspace.state.ready);assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),sr.non_air);
 await p.locator('#constructionPicker').selectOption('modern_convenience_store');await p.waitForFunction(()=>window.__workspace?.state.id==='modern_convenience_store'&&window.__workspace.state.ready);assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),sr.non_air);
 await p.locator('#constructionPicker').selectOption('residence');await p.waitForFunction(()=>window.__workspace?.state.id==='residence'&&window.__workspace.state.ready);
