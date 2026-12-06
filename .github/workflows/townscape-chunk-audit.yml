@@ -1,0 +1,35 @@
+name: Native townscape chunk audit
+on:
+  push:
+    branches: [feat/townscape-chunk-plots]
+    paths:
+      - 'scripts/audit_split_townscape.py'
+      - '.github/workflows/townscape-chunk-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install nbtlib==2.0.4
+      - run: python scripts/audit_split_townscape.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: townscape-two-chunk-drafts
+          path: dist/townscape-chunk-plots/
+          if-no-files-found: error
+      - name: Preserve native split audit outputs on separate evidence branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mkdir -p projects/aerogarage-townscape/chunk-audit
+          cp dist/townscape-chunk-plots/* projects/aerogarage-townscape/chunk-audit/
+          git add -f projects/aerogarage-townscape/chunk-audit
+          git commit -m "Audit native plot split without modifying original structure"
+          git push origin HEAD:refs/heads/qa/townscape-chunks-${GITHUB_SHA}
