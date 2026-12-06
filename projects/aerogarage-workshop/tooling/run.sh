@@ -10,14 +10,23 @@ bash "$root/mod/gradlew" --no-daemon -p "$instance/native" runClient "-PrunDir=$
 pid=$!
 cleanup(){ kill -INT "$pid" 2>/dev/null || true; }
 trap cleanup EXIT
+diagnose(){
+  echo '--- Client failure causes (isolated CI instance) ---'
+  grep -nE 'Caused by:|Exception|FATAL|WORKSHOP_FAILED|Failed to|Error loading|Unknown registry|Description:' "$out/client.log" | tail -n 100 || true
+  for report in "$instance"/crash-reports/*.txt; do
+    [[ -f "$report" ]] || continue
+    sed -n '1,100p' "$report"
+  done
+  tail -n 180 "$out/client.log"
+}
 wait_for(){
   local needle="$1" limit="$2"
   for ((i=0;i<limit;i++)); do
     if grep -Fq "$needle" "$out/client.log"; then return 0; fi
-    if [[ -f "$out/failure.txt" ]] || ! kill -0 "$pid" 2>/dev/null; then tail -n 90 "$out/client.log"; return 1; fi
+    if [[ -f "$out/failure.txt" ]] || ! kill -0 "$pid" 2>/dev/null; then diagnose; return 1; fi
     sleep 1
   done
-  tail -n 90 "$out/client.log"; return 1
+  diagnose; return 1
 }
 wait_for WORKSHOP_JOINED_WORLD 900
 python3 "$root/projects/instance-cloud-20261206/tooling/check-launch.py" "$out/client.log" > "$out/loader-summary.json"
