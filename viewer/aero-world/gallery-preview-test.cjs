@@ -12,7 +12,7 @@ await p.route('https://raw.githubusercontent.com/**',r=>{const u=r.request().url
 await p.goto(base+'/construction-preview/?id=residence');await p.waitForFunction(()=>window.__workspace?.state.ready);
 assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),report.non_air);
 const entries=JSON.parse(fs.readFileSync(dir+'catalog.json')),mods=entries[0].mods;await p.locator('#modFiles').setInputFiles(mods.map(m=>path.join(process.env.ORIGINAL_JARS,m.file)));await p.waitForFunction(()=>window.__workspace.state.ready&&window.__workspace.state.report.missing===0,null,{timeout:120000});
-const top=Number(await p.locator('#layer').getAttribute('max'));assert.equal(await p.locator('#layer').inputValue(),'0');assert.equal(await p.evaluate(()=>window.__workspace.state.layer),top);
+const top=Number(await p.locator('#layer').getAttribute('max'));assert.equal(await p.locator('#layer').inputValue(),'0');assert.equal(await p.locator('#layer').evaluate(el=>getComputedStyle(el).direction),'rtl');assert.equal(await p.evaluate(()=>window.__workspace.state.layer),top);
 await p.locator('#layer').fill('4');const before=await p.evaluate(()=>window.__workspace.state);assert.equal(before.layer,Math.max(0,top-4));
 mode='bad';await p.locator('#previewRefresh').click();await p.waitForFunction(()=>document.querySelector('#previewRevision').textContent.includes('保留当前版本'));
 assert.equal(await p.evaluate(()=>window.__workspace.state.report.count),report.non_air);

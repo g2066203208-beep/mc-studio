@@ -202,3 +202,13 @@ button:disabled{opacity:.6;box-shadow:0 0 0 1px #8f9681,0 3px 0 #8f9681}
 
 /* Editing overlays the existing viewport without resizing or hiding the preview. */
 @media(max-width:700px){#editPanel:not([hidden]){top:clamp(44px,8dvh,55px);bottom:auto;left:auto;right:8px;width:min(270px,calc(100% - 16px));max-height:36dvh;border-radius:4px}}
+
+/* Roof-first section: zero depth at the right edge, deeper cuts to the left. */
+html[data-preview=true] #layer{direction:rtl}
+
+/* Tools stay beside the model, while the canvas geometry remains unchanged. */
+html[data-preview=true] #editToggle{position:static;flex:0 0 auto;white-space:nowrap;min-height:34px;margin-left:auto;padding:5px 8px}
+html[data-preview=true] #editPanel:not([hidden]){top:8px;left:auto;right:8px;bottom:auto;width:min(238px,58vw);max-height:44dvh}
+@media(min-width:1050px) and (min-height:501px){
+ html[data-preview=true] main:not(:has(.mod-panel.no-mods)) #editPanel:not([hidden]){position:fixed;top:70px;right:8px;width:calc(clamp(196px,16vw,232px) - 16px);max-height:calc(100dvh - 82px)}
+}
