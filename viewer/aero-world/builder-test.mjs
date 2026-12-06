@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {World,housePlan,functionText} from './builder-core.mjs';
+const w=new World(),p=housePlan();
+assert.equal(p.length,5);
+for(const phase of p)w.apply(phase);
+assert.ok(w.cells.size>1000);
+assert.equal(w.cells.get('10,1,4').id,'minecraft:spruce_door');
+assert.equal(w.cells.get('10,17,4').id,'minecraft:spruce_planks');
+const before=JSON.stringify(w.export());assert.ok(w.undo());assert.ok(w.redo());assert.equal(JSON.stringify(w.export()),before);
+const restored=new World();restored.load(w.export());assert.equal(JSON.stringify(restored.export()),before);
+assert.throws(()=>w.apply([{pos:[-1,0,0],id:'minecraft:stone'}]));
+assert.throws(()=>w.apply([{pos:[0,0,0],id:'minecraft:stone',state:{test:'x] run say injected'}}]));
+assert.equal(JSON.stringify(w.export()),before);
+assert.match(functionText(w.export()),/setblock ~10 ~1 ~4 minecraft:spruce_door\[/);
+console.log('PASS',w.cells.size,'blocks, all phases, undo/redo, roundtrip, validation and native commands');
