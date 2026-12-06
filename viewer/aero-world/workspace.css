@@ -212,3 +212,18 @@ html[data-preview=true] #editPanel:not([hidden]){top:8px;left:auto;right:8px;bot
 @media(min-width:1050px) and (min-height:501px){
  html[data-preview=true] main:not(:has(.mod-panel.no-mods)) #editPanel:not([hidden]){position:fixed;top:70px;right:8px;width:calc(clamp(196px,16vw,232px) - 16px);max-height:calc(100dvh - 82px)}
 }
+
+/* Keep the model tall enough on short screens: two dock rows, not four. */
+@media(max-height:500px) and (orientation:landscape){
+ html[data-preview=true] #feedDock{
+  display:grid;grid-template-columns:minmax(225px,48%) minmax(0,1fr);
+  grid-template-areas:"picker slice" "model status";align-items:center;gap:4px 8px;padding:4px 0 0
+ }
+ html[data-preview=true] #constructionPicker{grid-area:picker;min-height:28px!important;margin:0!important}
+ html[data-preview=true] #feedDock .model-head{grid-area:model;gap:4px}
+ html[data-preview=true] #feedDock .model-head h1{font-size:13px;line-height:1.18;margin:0 0 2px}
+ html[data-preview=true] #feedDock .model-head .tag{display:none}
+ html[data-preview=true] #feedDock .section-row{grid-area:slice;padding:0;border:0}
+ html[data-preview=true] #feedDock .feed-actions{grid-area:status;padding:0}
+ html[data-preview=true] #editToggle{padding-inline:5px;font-size:11px}
+}
