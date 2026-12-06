@@ -38,7 +38,22 @@ for ((i=0;i<180;i++)); do
   sleep 1
 done
 import -window root "$out/startup-180s.png" 2>/dev/null || true
-wait_for WORKSHOP_JOINED_WORLD 180
+# Run 47599890774 artifact 15966916580 visually confirmed the experimental
+# world warning, with "I know what I'm doing" at root (799,312).
+# Only acknowledge in our newly generated disposable world, after recipe
+# loading and before any integrated-server startup. Never touch user saves.
+if ! grep -Fq WORKSHOP_JOINED_WORLD "$out/client.log" && \
+   grep -Eq 'Loaded [0-9]+ recipes' "$out/client.log" && \
+   ! grep -Eq 'Starting integrated minecraft server|Preparing start region' "$out/client.log"; then
+  [[ -f "$instance/saves/AeroGarageWorkshop/level.dat" ]]
+  wid="$(xdotool search --onlyvisible --name 'Minecraft' | head -1)"
+  [[ -n "$wid" ]]
+  xdotool windowactivate --sync "$wid"
+  xdotool mousemove --sync 799 312 click 1
+  sleep 5
+  import -window root "$out/startup-after-confirm.png" 2>/dev/null || true
+fi
+wait_for WORKSHOP_JOINED_WORLD 300
 python3 "$root/projects/instance-cloud-20261206/tooling/check-launch.py" "$out/client.log" > "$out/loader-summary.json"
 for frame in 00-original 01-original-import 02-foundation 03-masonry 04-interiors 05-roof-garden 06-upper-floor 07-street-front 08-aerial; do
   wait_for "WORKSHOP_FRAME $frame" 120
