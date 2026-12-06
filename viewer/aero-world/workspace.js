@@ -268,7 +268,7 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
 async function select(id){if(world.on)return exitWorld(id);const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'编辑修改 · 尚未发布':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';setLayerBounds(nbt);fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else if(world.on)void redrawWorld(false);else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
-$('layer').oninput=()=>{syncLayerLabel();if(activeScene&&!working)applyLayer(activeScene,sectionHeight());editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
+$('layer').oninput=()=>{syncLayerLabel();if(activeScene&&!working)applyLayer(activeScene,sectionHeight());if(world.on)syncWorldMarkers();editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
 
 function updateFeed(){if(!selected)return;const i=entries.indexOf(selected);$('feedIndex').textContent=(i+1)+'/'+entries.length;$('prevBuilding').disabled=i<=0;$('nextBuilding').disabled=i>=entries.length-1;}
 function step(d){if(!selected||world.on)return;const i=entries.indexOf(selected)+d;if(i>=0&&i<entries.length){select(entries[i].id);canvas.animate([{transform:'translateY('+(d*30)+'px)',opacity:.65},{transform:'translateY(0)',opacity:1}],{duration:210,easing:'cubic-bezier(.2,.75,.2,1)'});const b=[...$('buildings').children].find(b=>b.dataset.id===entries[i].id);b?.scrollIntoView({block:'nearest',inline:'nearest'});}}
@@ -304,7 +304,7 @@ $('directoryToggle').onclick=()=>{const open=document.body.classList.toggle('dir
 $('directoryClose').onclick=closeDirectory;
 
 const WORLD_GRID=7,WORLD_CHUNK=16,WORLD_KEY='mc-studio-world-composer-v1',WORLD_MAX=24;
-const world={on:false,last:'',cells:[],version:0,focus:null,pending:false,ui:null};
+const world={on:false,last:'',cells:[],version:0,focus:null,pending:false,ui:null,move:null,drag:null};
 function normalizeWorld(value){
  if(!Array.isArray(value))return [];
  const result=[],seen=new Set();
@@ -318,8 +318,7 @@ function normalizeWorld(value){
 function combineWorld(cells,structures){
  const grade={corner_tavern:5},usable=cells.map(c=>[c,structures.get(c.id)]).filter(([,s])=>s&&s.dimensions[0]<=16&&s.dimensions[2]<=16);
  const yBase=Math.max(0,...usable.map(([c])=>grade[c.id]||0));
- const minx=Math.min(3,...usable.map(([c])=>c.x)),minz=Math.min(3,...usable.map(([c])=>c.z)),maxx=Math.max(3,...usable.map(([c])=>c.x)),maxz=Math.max(3,...usable.map(([c])=>c.z));
- const out={dimensions:[16*(maxx-minx+1),1,16*(maxz-minz+1)],blocks:[],dataVersion:3955,entityCount:0,blockEntityCount:0};
+ const out={dimensions:[WORLD_GRID*WORLD_CHUNK,1,WORLD_GRID*WORLD_CHUNK],blocks:[],dataVersion:3955,entityCount:0,blockEntityCount:0};
  for(const [c,s] of usable){
   const [w,h,d]=s.dimensions,dy=yBase-(grade[c.id]||0);
   out.dimensions[1]=Math.max(out.dimensions[1],dy+h);
@@ -331,12 +330,100 @@ function combineWorld(cells,structures){
     for(let i=0;i<4;i++)if(Object.hasOwn(old,dirs[i]))delete st[dirs[i]];
     for(let i=0;i<4;i++)if(Object.hasOwn(old,dirs[i]))st[dirs[(i+c.r)%4]]=old[dirs[i]];
    }
-   out.blocks.push({...b,state:st,pos:[(c.x-minx)*16+x,dy+y,(c.z-minz)*16+z]});
+   out.blocks.push({...b,state:st,pos:[c.x*16+x,dy+y,c.z*16+z]});
    if(b.nbt)out.blockEntityCount++;
   }
  }
  return {out,usable:usable.length,yBase};
 }
+let worldStage=null;
+function plotAt(x,z,size=WORLD_CHUNK,count=WORLD_GRID){
+ const col=Math.floor((x+.5)/size),row=Math.floor((z+.5)/size);
+ return col>=0&&col<count&&row>=0&&row<count?{x:col,z:row}:null;
+}
+function cellAt(p){return p&&world.cells.find(c=>c.x===p.x&&c.z===p.z);}
+function chooseWorldPlot(p,id=world.ui?.picker.value,drop=false){
+ if(!p||!world.on||world.pending)return;
+ const occupied=cellAt(p),moving=world.move;
+ if(moving){
+  if(occupied){world.ui.status.textContent='目标区块已有模板。点空格移动，或取消移动。';return;}
+  moving.x=p.x;moving.z=p.z;world.focus=p;world.move=null;void redrawWorld(true);return;
+ }
+ world.focus=p;
+ if(occupied){
+  if(drop){world.ui.status.textContent='这一格已有模板，未覆盖。';syncWorldMarkers();return;}
+  refreshWorldUI();
+  world.ui.status.textContent=(entries.find(e=>e.id===occupied.id)?.name||occupied.id)+' · '+occupied.r*90+'°';
+  return;
+ }
+ if(!id||!entries.some(e=>e.id===id)||world.cells.length>=WORLD_MAX){world.ui.status.textContent=world.cells.length>=WORLD_MAX?'当前布局最多放 24 个模板。':'请先选模板。';return;}
+ world.cells.push({id,x:p.x,z:p.z,r:0});
+ if(matchMedia('(max-width:720px)').matches)closeDirectory();
+ void redrawWorld(true);
+}
+function installWorldStage(){
+ const span=WORLD_CHUNK*WORLD_GRID;
+ const grid=new THREE.GridHelper(span,WORLD_GRID,0x6f857b,0x9cb1a3);
+ grid.material.transparent=true;grid.material.opacity=.72;
+ const bed=new THREE.Mesh(new THREE.PlaneGeometry(span,span),new THREE.MeshBasicMaterial({color:0xdce5d8}));
+ bed.rotation.x=-Math.PI/2;
+ const marker=(c,a)=>{const g=new THREE.Group(),plane=new THREE.Mesh(new THREE.PlaneGeometry(15.8,15.8),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:a,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,side:THREE.DoubleSide}));plane.rotation.x=-Math.PI/2;g.add(plane);
+ const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-7.8,0,-7.8],[7.8,0,-7.8],[7.8,0,7.8],[-7.8,0,7.8]].map(p=>new THREE.Vector3(...p))),new THREE.LineBasicMaterial({color:c,depthWrite:false}));g.add(edge);return g;};
+ const hover=marker(0x4b8066,.15),active=marker(0x2f6954,.21);
+ const group=new THREE.Group();group.visible=false;group.add(bed,grid,hover,active);scene.add(group);
+ grid.position.set(span/2-.5,.53,span/2-.5);bed.position.set(span/2-.5,.49,span/2-.5);
+ const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),floor=new THREE.Plane(new THREE.Vector3(0,1,0),-.5),point=new THREE.Vector3();
+ const hit=(e,models=false)=>{
+  const r=canvas.getBoundingClientRect();
+  if(!r.width||!r.height)return null;
+  ndc.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
+  camera.updateMatrixWorld();ray.setFromCamera(ndc,camera);
+  if(models&&activeScene){
+   const b=ray.intersectObjects(activeScene.meshes,false)[0];
+   if(b){const p=plotAt(b.point.x,b.point.z);if(cellAt(p))return p;}
+  }
+  floor.constant=-(worldStage.grade+.5);
+  return ray.ray.intersectPlane(floor,point)?plotAt(point.x,point.z):null;
+ };
+ let start=null,pointerCount=0,hoverRAF=0,lastMove=null,keyboardPlot={x:3,z:3};
+ function moveHover(e){
+  lastMove=e;
+  if(hoverRAF)return;
+  hoverRAF=requestAnimationFrame(()=>{hoverRAF=0;if(!world.on)return;worldStage.over=hit(lastMove);syncWorldMarkers();});
+ }
+ canvas.addEventListener('pointerdown',e=>{if(!world.on||e.button!==0)return;pointerCount++;
+  if(pointerCount>1){start=null;return;}
+  start={id:e.pointerId,x:e.clientX,y:e.clientY};});
+ canvas.addEventListener('pointermove',e=>{if(!world.on)return;if(e.pointerType!=='touch'&&pointerCount===0)moveHover(e);
+  if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>7)start=null;});
+ canvas.addEventListener('pointerup',e=>{if(!world.on)return;pointerCount=Math.max(0,pointerCount-1);
+  if(start?.id!==e.pointerId)return;const was=start;start=null;
+  if(!world.pending&&Math.hypot(e.clientX-was.x,e.clientY-was.y)<=7)chooseWorldPlot(hit(e,!world.move));});
+ canvas.addEventListener('pointercancel',()=>{pointerCount=Math.max(0,pointerCount-1);start=null;});
+ canvas.addEventListener('pointerleave',()=>{if(!world.on)return;worldStage.over=null;syncWorldMarkers();});
+ canvas.addEventListener('dragover',e=>{if(!world.on||!world.drag)return;e.preventDefault();e.dataTransfer.dropEffect='copy';moveHover(e);});
+ canvas.addEventListener('drop',e=>{if(!world.on||!world.drag)return;e.preventDefault();const id=world.drag;world.drag=null;worldStage.over=null;chooseWorldPlot(hit(e),id,true);syncWorldMarkers();});
+ canvas.addEventListener('keydown',e=>{if(!world.on)return;
+  const step={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(step){e.preventDefault();e.stopPropagation();keyboardPlot={x:Math.max(0,Math.min(6,keyboardPlot.x+step[0])),z:Math.max(0,Math.min(6,keyboardPlot.z+step[1]))};worldStage.over=keyboardPlot;syncWorldMarkers();}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();chooseWorldPlot(keyboardPlot);}
+ });
+ worldStage={group,grid,bed,hover,active,over:null,grade:0};
+}
+function syncWorldMarkers(){
+ if(!worldStage)return;const w=worldStage;
+ w.group.visible=world.on&&sectionHeight()>=w.grade;
+ w.grid.position.y=w.grade+.53;w.bed.position.y=w.grade+.49;
+ for(const [mesh,plot] of [[w.hover,w.over],[w.active,world.focus]]){
+  mesh.visible=!!plot;if(plot)mesh.position.set(plot.x*16+7.5,w.grade+.56,plot.z*16+7.5);
+ }
+ if(world.ui&&world.on){
+  const p=w.over||world.focus;
+  world.ui.hint.textContent=p?'区块 '+(p.x+1)+'，'+(p.z+1)+(cellAt(p)?' · 已有模板':' · 空地'):'点击地面网格放置 · 拖动画面旋转视角';
+ }
+ requestFrame();
+}
+
 function installWorldComposer(){
  const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs),button=(id,txt)=>el('button',{id,textContent:txt,type:'button'});
  const toggle=button('worldToggle','大世界');toggle.className='world-toggle';$('search').after(toggle);
@@ -346,54 +433,57 @@ function installWorldComposer(){
 .world-composer{padding:8px 3px;color:#2b3930;min-width:0;overflow:auto}.world-composer small{display:block;font-size:11px;margin:6px 0}
 .world-head,.world-actions{display:flex;gap:4px;align-items:center;justify-content:space-between;margin-bottom:7px}.world-head button,.world-actions button{font-size:11px;padding:3px 4px;min-height:30px}
 .world-composer label{display:block;font-size:12px}.world-composer select{font:inherit;display:block;width:100%;min-width:0;background:#f7f8f2;border:1px solid #8d9a83;padding:6px;margin:3px 0}
-.world-map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:8px 0}.world-map button{min-width:0;aspect-ratio:1;border:1px solid #b9c4b5;background:#edf0e8;color:#3c624d;cursor:pointer;overflow:hidden;padding:1px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.world-map button.filled{background:#c7d8bb;border-color:#65885c}.world-map button[aria-pressed=true]{outline:2px solid #335947;outline-offset:-1px}.world-map button small{font-size:8px;line-height:1;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;margin:0}.world-status{font-size:11px;min-height:20px}
+.world-status{font-size:12px;line-height:1.45;min-height:20px}
+.world-tile-card{border:1px solid #b3c2b4;background:#e6ede0;padding:9px;margin:8px 0;display:grid;gap:7px;cursor:grab;color:#315946;user-select:none}
+.world-tile-card:active{cursor:grabbing}.world-tile-card img{width:100%;max-height:95px;object-fit:contain;background:#e4e9de}.world-tile-card img[hidden]{display:none}.world-tile-card b{font-size:12px}.world-tile-card small{margin:0}
+.world-composer-active #stage{position:relative}.world-composer-active #canvas{cursor:crosshair}.world-stage-hint{position:absolute;z-index:2;top:8px;left:10px;max-width:calc(100% - 20px);pointer-events:none;color:#284333;background:#f3f5ebee;padding:6px 9px;border:1px solid #b3c5b4;font-size:12px}
+.world-stage-hint[hidden]{display:none}.world-actions{flex-wrap:wrap;justify-content:flex-start}.world-actions button{flex:1 0 45%}
 .world-composer-active #buildings,.world-composer-active #search,.world-composer-active #editPanel,.world-composer-active #constructionPicker,.world-composer-active #previewRefresh,.world-composer-active #download,.world-composer-active #editToggle{display:none!important}.world-dock-open{display:none}.world-composer-active .world-dock-open{margin-bottom:5px}
 @media(max-width:900px){.world-composer-active .world-dock-open{display:block;width:100%}}
 `});document.head.append(style);
  const panel=el('section',{id:'worldComposer',className:'world-composer',hidden:true});panel.setAttribute('aria-label','大世界拼装');
  const header=el('div',{className:'world-head'}),heading=el('strong',{textContent:'大世界拼装'}),exit=button('worldExit','返回蓝图库');header.append(heading,exit);
  const label=el('label',{textContent:'建筑或道路模板'}),picker=el('select',{id:'worldTemplate'});picker.setAttribute('aria-label','建筑或道路模板');label.append(picker);
- const map=el('div',{className:'world-map',id:'worldMap'});map.setAttribute('aria-label','区块地图，北在上');
- const actions=el('div',{className:'world-actions'}),left=button('worldLeft','↶ 左转'),right=button('worldRight','↷ 右转'),remove=button('worldRemove','撤掉模板');actions.append(left,right,remove);
+ const chip=el('div',{className:'world-tile-card',draggable:true}),chipImage=new Image(),chipTitle=el('b'),chipHelp=el('small',{textContent:'拖到地面网格，或点击主画面空格。'});chipImage.alt='';chipImage.draggable=false;chip.append(chipImage,chipTitle,chipHelp);
+ const actions=el('div',{className:'world-actions'}),left=button('worldLeft','↶ 左转'),right=button('worldRight','↷ 右转'),move=button('worldMove','移动'),remove=button('worldRemove','撤掉');actions.append(left,right,move,remove);
  const status=el('div',{id:'worldStatus',className:'world-status'});status.setAttribute('role','status');
- panel.append(header,label,el('small',{textContent:'上北下南 · 点空格放置，点已有模板后可转向。拼装保存在当前浏览器。'}),map,actions,status);
+ panel.append(header,label,chip,el('small',{textContent:'每格 16×16。点空格放下，点已放的模板可旋转、移动或撤掉。拼装保存在当前浏览器。'}),actions,status);
  $('buildings').before(panel);
- const mobile=button('worldDockOpen','区块地图 / 放模板');mobile.className='world-dock-open';mobile.hidden=true;$('feedDock').prepend(mobile);
- world.ui={toggle,panel,header,exit,picker,map,left,right,remove,status,mobile};
+ const mobile=button('worldDockOpen','选择模板');mobile.className='world-dock-open';mobile.hidden=true;$('feedDock').prepend(mobile);
+ const hint=el('div',{className:'world-stage-hint',hidden:true});hint.setAttribute('aria-live','off');$('stage').append(hint);
+ world.ui={toggle,panel,header,exit,picker,chip,chipImage,chipTitle,left,right,move,remove,status,mobile,hint};
+ installWorldStage();
+ chip.addEventListener('dragstart',e=>{if(!picker.value||world.pending){e.preventDefault();return;}world.drag=picker.value;e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/plain',picker.value);});
+ chip.addEventListener('dragend',()=>{world.drag=null;worldStage.over=null;syncWorldMarkers();});
+ picker.onchange=()=>{world.move=null;refreshWorldUI();closeDirectory();};
  try{world.cells=normalizeWorld(JSON.parse(localStorage.getItem(WORLD_KEY)||'[]'));}catch{}
  toggle.onclick=()=>void openWorld();
  exit.onclick=()=>void exitWorld();
  mobile.onclick=()=>{$('directoryToggle').click();};
  const act=(d)=>{if(world.pending||!world.focus)return;const p=world.cells.find(c=>c.x===world.focus.x&&c.z===world.focus.z);if(!p)return;p.r=(p.r+d+4)%4;void redrawWorld(true);};
  left.onclick=()=>act(-1);right.onclick=()=>act(1);
+ move.onclick=()=>{world.move=world.move?null:cellAt(world.focus);refreshWorldUI();status.textContent=world.move?'再点画面上的空区块移动。':'已取消移动。';closeDirectory();};
  remove.onclick=()=>{if(world.pending||!world.focus)return;world.cells=world.cells.filter(c=>c.x!==world.focus.x||c.z!==world.focus.z);void redrawWorld(true);};
  refreshWorldUI();
 }
 function refreshWorldUI(){
  if(!world.ui)return;
- const {picker,map,left,right,remove}=world.ui,value=picker.value;
+ const {picker,left,right,move,remove,chipImage,chipTitle}=world.ui,value=picker.value;
  picker.replaceChildren(...entries.map(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name;return o;}));
  if(entries.some(e=>e.id===value))picker.value=value;
- const taken=new Map(world.cells.map(q=>[q.x+','+q.z,q])),fmt=q=>entries.find(e=>e.id===q.id)?.name||q.id;
- const nodes=[];
- for(let z=0;z<WORLD_GRID;z++)for(let x=0;x<WORLD_GRID;x++){
-  const cell=taken.get(x+','+z),b=document.createElement('button');b.type='button';b.dataset.worldX=x;b.dataset.worldZ=z;
-  b.setAttribute('aria-label','区块 '+x+'，'+z+(cell?' '+fmt(cell)+' '+cell.r*90+'°':' 空'));
-  const on=world.focus?.x===x&&world.focus?.z===z;b.setAttribute('aria-pressed',String(on));b.classList.toggle('filled',!!cell);
-  if(cell){const icon=document.createElement('span');icon.textContent=['↑','→','↓','←'][cell.r];const t=document.createElement('small');t.textContent=fmt(cell).replace(/^方块小镇 · /,'');b.append(icon,t);}else b.textContent='+';
-  b.disabled=world.pending;
-  b.onclick=()=>{world.focus={x,z};if(cell){refreshWorldUI();world.ui.status.textContent=fmt(cell)+' · '+cell.r*90+'°';return;}
-   if(!picker.value||world.cells.length>=WORLD_MAX){world.ui.status.textContent=picker.value?'当前布局最多放 24 个模板。':'先选择模板。';return;}
-   world.cells.push({id:picker.value,x,z,r:0});void redrawWorld(true);
-  };nodes.push(b);
- }
- map.replaceChildren(...nodes);const can=world.focus&&taken.has(world.focus.x+','+world.focus.z)&&!world.pending;left.disabled=right.disabled=remove.disabled=!can;
+ const entry=entries.find(e=>e.id===picker.value);
+ const cover=entry?.remote?.cover||(entry?.thumbnail?previewBase+entry.thumbnail+new URL(import.meta.url).search:'');
+ chipTitle.textContent=entry?.name||'选择模板';chipImage.hidden=!cover;
+ if(cover&&chipImage.getAttribute('src')!==cover)chipImage.src=cover;
+ const selectedCell=cellAt(world.focus);
+ const can=!!selectedCell&&!world.pending;left.disabled=right.disabled=move.disabled=remove.disabled=!can;
+ move.textContent=world.move?'取消移动':'移动';
+ syncWorldMarkers();
 }
 async function openWorld(){
  if(!world.ui||world.pending)return;
- if(!world.on){world.last=selected?.id||entries[0]?.id||'';world.on=true;editor?.close();document.body.classList.add('world-composer-active');
-  const ui=world.ui;ui.panel.hidden=false;ui.toggle.hidden=true;ui.mobile.hidden=false;
+ if(!world.on){world.last=selected?.id||entries[0]?.id||'';world.on=true;world.fitPending=true;editor?.close();document.body.classList.add('world-composer-active');canvas.tabIndex=0;canvas.setAttribute('aria-label','大世界地面网格；方向键移动光标，回车放置');closeDirectory();
+  const ui=world.ui;ui.panel.hidden=false;ui.toggle.hidden=true;ui.mobile.hidden=false;ui.hint.hidden=false;
   for(const id of ['download','editToggle','constructionPicker','previewRefresh'])$(id).hidden=true;
   try{history.replaceState(null,'',location.pathname+'?mode=world')}catch{}
  }
@@ -401,8 +491,8 @@ async function openWorld(){
 }
 async function exitWorld(id){
  if(!world.on)return;
- world.on=false;world.pending=false;document.body.classList.remove('world-composer-active');
- const ui=world.ui;ui.panel.hidden=true;ui.toggle.hidden=false;ui.mobile.hidden=true;
+ world.on=false;world.pending=false;world.drag=null;world.move=null;worldStage.over=null;document.body.classList.remove('world-composer-active');canvas.removeAttribute('tabindex');canvas.setAttribute('aria-label','建筑三维模型');syncWorldMarkers();
+ const ui=world.ui;ui.panel.hidden=true;ui.toggle.hidden=false;ui.mobile.hidden=true;ui.hint.hidden=true;
  closeDirectory();
  for(const id of ['download','editToggle','constructionPicker','previewRefresh'])$(id).hidden=false;
  const target=entries.find(e=>e.id===(id||world.last))||entries[0];if(target)await select(target.id);
@@ -414,17 +504,17 @@ async function redrawWorld(save){
  const r=++rev;selectStart=performance.now();
  try{
   if(!world.cells.length){
-   nbt=null;clear();working=false;selected={id:'world-assembly',revision:'empty',name:'大世界拼装',mods:[]};
+   worldStage.grade=0;nbt={dimensions:[WORLD_GRID*16,1,WORLD_GRID*16],blocks:[]};clear();working=false;selected={id:'world-assembly',revision:'empty',name:'大世界拼装',mods:[]};
    $('loading').hidden=true;$('warning').hidden=true;$('assetStatus').textContent='';modPanel();
    $('name').textContent='大世界拼装';$('tag').textContent='选择模板，点空白区块放置';$('meta').textContent='0 个模板';$('previewRevision').textContent='浏览器拼装';
-   $('layer').max=0;$('layer').value=0;syncLayerLabel();status.textContent='选择模板，再点地图上的一个空格。';return;
+   $('layer').max=0;$('layer').value=0;syncLayerLabel();if(world.fitPending){fit(true,[1,1.55,-1.55]);world.fitPending=false;}syncWorldMarkers();status.textContent='选好模板，直接点主画面的一个空格。';return;
   }
   status.textContent='正在拼装…';busy('正在合并蓝图');
   const models=new Map();await Promise.all([...new Set(world.cells.map(x=>x.id))].map(async id=>{if(entries.some(e=>e.id===id))try{models.set(id,await data(id));}catch{}}));if(r!==rev||!world.on)return;
-  const {out,usable}=combineWorld(world.cells,models),meta=await previewMetadata(out);if(r!==rev||!world.on)return;
+  const {out,usable,yBase}=combineWorld(world.cells,models),meta=await previewMetadata(out);if(r!==rev||!world.on)return;
   selected={id:'world-assembly',revision:String(++world.version),name:'大世界拼装',mods:meta.mods,unresolvedNamespaces:meta.unresolvedNamespaces};
   nbt=out;clear();$('name').textContent='大世界拼装';$('tag').textContent='原版模板 · 16×16 区块拼装';$('meta').textContent=usable+' 个模板 · '+out.blocks.length.toLocaleString('zh-CN')+' 方块';$('previewRevision').textContent='浏览器拼装';
-  setLayerBounds(out);fit();await resources(out,r);if(r!==rev||!world.on)return;await render(r);
+  setLayerBounds(out);const rise=yBase-worldStage.grade;worldStage.grade=yBase;if(world.fitPending){fit(true,[1,1.55,-1.55]);world.fitPending=false;}else if(rise){camera.position.y+=rise;controls.target.y+=rise;controls.update();}syncWorldMarkers();await resources(out,r);if(r!==rev||!world.on)return;await render(r);
   if(r===rev&&world.on)status.textContent=usable+' 个模板'+(usable<world.cells.length?'；另有 '+(world.cells.length-usable)+' 个模板未读取':'')+(saved?'':'；当前浏览器未能保存');
  }catch(e){if(r===rev&&world.on){status.textContent='拼装暂未完成：'+e.message;fail(e);}}
  finally{if(r===rev&&world.on){world.pending=false;refreshWorldUI();}}
