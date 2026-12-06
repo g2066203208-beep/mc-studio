@@ -157,6 +157,10 @@ export class ModResourceLoader{
           let texId=face.texture;
           for(let i=0;i<9&&texId?.startsWith('#');i++)texId=part.textures?.[texId.slice(1)];
           if(!texId)continue;
+          // Townscape's connected glass stores tinted pane alpha in its PNG,
+          // not in the inherited model JSON. Render each zero-thickness pane once.
+          const townGlass=/^yuushya:(?:gray|white|black|cyan|red|oak)_windows_[012]$/.test(id)&&texId.includes('/frame_nctm/');
+          if(townGlass&&from[2]===to[2]&&side==='south'&&el.faces.north)continue;
           const tex=await this.texture(texId,ns);
           if(!tex)continue;
           const vert=FACE[side].map(p=>[p[0]?to[0]:from[0],p[1]?to[1]:from[1],p[2]?to[2]:from[2]]);
@@ -176,7 +180,7 @@ export class ModResourceLoader{
           geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
           geo.computeVertexNormals();
           const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
-            map:tex,color:face.tintindex!==undefined&&id.includes('leaves')?0x72a44c:0xffffff,roughness:.94,metalness:0,alphaTest:.15,transparent:id==='minecraft:glass'||part.render_type==='minecraft:translucent',side:THREE.DoubleSide}));
+            map:tex,color:face.tintindex!==undefined&&id.includes('leaves')?0x72a44c:0xffffff,roughness:.94,metalness:0,alphaTest:.15,transparent:townGlass||id==='minecraft:glass'||part.render_type==='minecraft:translucent',depthWrite:!townGlass,forceSinglePass:townGlass,side:THREE.DoubleSide}));
           mesh.castShadow=true;mesh.receiveShadow=true;
           if(el.rotation?.angle){
             mesh.position.sub(center);

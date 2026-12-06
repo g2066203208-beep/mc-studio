@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {ModResourceLoader} from './showroom-resources.js';
+const {ModResourceLoader}=await import('./showroom-resources.js'+new URL(import.meta.url).search);
 import {readStructure,materials} from './nbt-reader.mjs';
 import {PreparedModels,modelKey} from './prepared-models.js';
 import {library,hashFile} from './support-library.js';
