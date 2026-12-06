@@ -14,6 +14,8 @@ export async function latestCatalog(force=false){
   if(!r.ok)throw Error(r.status===403||r.status===429?'GitHub 请求限额，请稍后刷新':'蓝图目录 '+r.status);
   const rows=await r.json();if(!Array.isArray(rows))throw Error('施工目录无效');
   const list=rows.filter(e=>e.type==='file'&&valid.test(e.name)&&/^[a-f0-9]{40}$/.test(e.sha)&&e.size>0&&e.size<=32*1024*1024).map(e=>({id:e.name.slice(0,-4),revision:e.sha,bytes:e.size,file:e.name})).sort((a,b)=>a.id.localeCompare(b.id));
+  const covers=new Map(rows.filter(e=>e.type==='file'&&/^[a-z0-9][a-z0-9_-]{0,63}\.webp$/.test(e.name)&&/^[a-f0-9]{40}$/.test(e.sha)&&e.size>0&&e.size<=524288).map(e=>[e.name,e.sha]));
+  for(const entry of list){const file=entry.id+'.webp', sha=covers.get(file);if(sha)entry.cover=raw+encodeURIComponent(file)+'?blob='+sha;}
   const metadata=new Map(rows.filter(e=>e.type==='file'&&e.name.endsWith('.json')&&e.size>0&&e.size<16384).map(e=>[e.name,e]));
   await Promise.all(list.map(async entry=>{
    const meta=metadata.get(entry.id+'.json');if(!meta)return;
