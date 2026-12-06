@@ -1,0 +1,24 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+version = '1.0.0'
+group = 'dev.reme'
+base { archivesName = 'yuushya-home-lights' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = '21.1.268'
+    mods { yuushya_home_lights { sourceSet(sourceSets.main) } }
+    runs {
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = project.file('run-gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'yuushya_home_lights'
+            jvmArguments.addAll('-Xms256m', '-Xmx2g')
+        }
+    }
+}
+configurations { runtimeClasspath.extendsFrom localRuntime }
+dependencies { localRuntime fileTree(dir: 'runtime-mods', include: '*.jar') }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(Jar).configureEach { preserveFileTimestamps = false; reproducibleFileOrder = true }
