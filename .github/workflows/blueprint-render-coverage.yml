@@ -39,4 +39,4 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f showroom-qa/full-render
           git commit -m "QA: actual NBT model rendering evidence"
-          git push origin HEAD:refs/heads/feat/blueprint-live-publication-qa
+          git push origin HEAD:refs/heads/qa/blueprint-render-evidence
