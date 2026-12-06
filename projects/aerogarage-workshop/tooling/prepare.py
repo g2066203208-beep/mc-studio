@@ -98,7 +98,7 @@ for y0 in (72,77):
     fill(63,y0,8,63,y0+1,9,m('air'))
     fill(64,y0,11,68,y0+3,11,m('smooth_sandstone'))
     fill(66,y0,11,66,y0+1,11,m('air'))
-stage('04-interiors','61.5 74 5.5 facing 66 73 8')
+stage('04-interiors','67.5 74 10 facing 66 73 4')
 # Ground floor kitchen, living room and bathroom.
 for x in range(65,69): b(x,72,4,m('smooth_quartz'))
 b(66,72,4,m('smoker')+'[facing=south]'); b(68,72,4,m('cauldron'))
@@ -131,6 +131,28 @@ for z in (3,15):
     fill(56,82,z,67,82,z,m('stripped_dark_oak_log')+'[axis=x]')
     fill(57,83,z,66,83,z,m('bricks'))
     fill(60,83,z,63,83,z,m('glass'))
+# V02 exterior envelope: close the visible daylight gaps below the raised roof.
+# Continuous solid backing under the sloped tiles, including the front/rear gables.
+for z in range(2,17):
+    for x in range(53,71):
+        rise=min(x-53,70-x,3)
+        if rise:
+            fill(x,81,z,x,80+rise,z,m('dark_oak_planks'))
+# Restore the glazed clerestory and its brick surround after backing the roof.
+for z in (3,15):
+    fill(57,83,z,66,83,z,m('bricks'))
+    fill(60,83,z,63,83,z,m('glass'))
+# Articulated stone window surrounds and a sheltered entrance, outside the wall.
+for y0 in (72,77):
+    for x in (57,64):
+        fill(x-1,y0+1,2,x-1,y0+2,2,m('polished_andesite'))
+        fill(x+2,y0+1,2,x+2,y0+2,2,m('polished_andesite'))
+        fill(x-1,y0,2,x+2,y0,2,m('stone_brick_slab')+'[type=top]')
+        fill(x-1,y0+3,2,x+2,y0+3,2,m('stone_brick_slab')+'[type=bottom]')
+for x in (59,63):
+    fill(x,72,1,x,74,1,m('stripped_dark_oak_log'))
+fill(58,75,0,64,75,2,m('deepslate_tile_slab')+'[type=bottom]')
+b(61,74,1,m('lantern')+'[hanging=true]')
 for y in range(82,86): b(67,y,12,m('bricks'))
 b(67,85,12,m('campfire')+'[lit=true,signal_fire=false]')
 # Porch, edging, flowerbeds, boundary fence, modded mechanical detail.
@@ -141,7 +163,7 @@ for x in (52,71):
 for x in range(53,71): b(x,71,19,m('spruce_fence'))
 b(62,71,19,m('spruce_fence_gate')+'[facing=north]')
 b(52,71,17,'create:andesite_casing');b(71,71,17,'create:andesite_casing')
-stage('06-upper-floor','61 79 12 facing 66 78 5')
+stage('06-upper-floor','67.5 79 10 facing 66 78 5')
 stage('07-street-front','62 76 -17 facing 62 76 5')
 stage('08-aerial','46 101 -29 facing 45 75 7')
 # Validate every planned position by live registry ID (not merely command count).
@@ -151,7 +173,7 @@ for (x,y,z),block in sorted(expected.items()):
 current.append('EXPORT')
 stages.append(current)
 (out/'plan.txt').write_text('\n'.join(line for s in stages for line in s)+'\n')
-(out/'design-summary.json').write_text(json.dumps({'project':'AeroGarage Workshop v01','original_origin':[16,70,0],'extension_origin':[50,69,-2],'extension_size':[24,17,22],'planned_positions':len(expected),'phases':[s[0].split()[1] for s in stages]},indent=2))
+(out/'design-summary.json').write_text(json.dumps({'project':'AeroGarage Workshop v02','original_origin':[16,70,0],'extension_origin':[50,69,-2],'extension_size':[24,17,22],'planned_positions':len(expected),'phases':[s[0].split()[1] for s in stages]},indent=2))
 # New disposable test only: do not modify the locked config in Git.
 opts=instance/'options.txt'
 if opts.exists():
