@@ -1,0 +1,293 @@
+[
+  {
+    "id": "minecraft:light_gray_bed",
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blockstate": {
+      "variants": {
+        "": {
+          "model": "minecraft:block/bed"
+        }
+      }
+    },
+    "variants": [
+      {
+        "v": {
+          "model": "minecraft:block/bed"
+        },
+        "raw": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          }
+        },
+        "resolved": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          },
+          "elements": []
+        }
+      }
+    ],
+    "related": [
+      "assets/minecraft/blockstates/light_gray_bed.json",
+      "assets/minecraft/models/item/light_gray_bed.json"
+    ]
+  },
+  {
+    "id": "minecraft:gray_bed",
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blockstate": {
+      "variants": {
+        "": {
+          "model": "minecraft:block/bed"
+        }
+      }
+    },
+    "variants": [
+      {
+        "v": {
+          "model": "minecraft:block/bed"
+        },
+        "raw": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          }
+        },
+        "resolved": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          },
+          "elements": []
+        }
+      }
+    ],
+    "related": [
+      "assets/minecraft/blockstates/light_gray_bed.json",
+      "assets/minecraft/blockstates/gray_bed.json",
+      "assets/minecraft/models/item/light_gray_bed.json",
+      "assets/minecraft/models/item/gray_bed.json"
+    ]
+  },
+  {
+    "id": "yuushya:refrigerator",
+    "state": {
+      "waterlogged": "false",
+      "pos": "bottom",
+      "facing": "north"
+    },
+    "blockstate": {
+      "variants": {
+        "facing=east,pos=bottom": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 90
+        },
+        "facing=east,pos=middle": {
+          "model": "yuushya:extra_building_material/refrigerator_",
+          "y": 90
+        },
+        "facing=east,pos=none": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 90
+        },
+        "facing=east,pos=top": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 90
+        },
+        "facing=north,pos=bottom": {
+          "model": "yuushya:extra_building_material/blank"
+        },
+        "facing=north,pos=middle": {
+          "model": "yuushya:extra_building_material/refrigerator_"
+        },
+        "facing=north,pos=none": {
+          "model": "yuushya:extra_building_material/blank"
+        },
+        "facing=north,pos=top": {
+          "model": "yuushya:extra_building_material/blank"
+        },
+        "facing=south,pos=bottom": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 180
+        },
+        "facing=south,pos=middle": {
+          "model": "yuushya:extra_building_material/refrigerator_",
+          "y": 180
+        },
+        "facing=south,pos=none": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 180
+        },
+        "facing=south,pos=top": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 180
+        },
+        "facing=west,pos=bottom": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 270
+        },
+        "facing=west,pos=middle": {
+          "model": "yuushya:extra_building_material/refrigerator_",
+          "y": 270
+        },
+        "facing=west,pos=none": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 270
+        },
+        "facing=west,pos=top": {
+          "model": "yuushya:extra_building_material/blank",
+          "y": 270
+        }
+      }
+    },
+    "variants": [
+      {
+        "v": {
+          "model": "yuushya:extra_building_material/blank"
+        },
+        "raw": {
+          "credit": "Yuushya",
+          "textures": {
+            "particle": "yuushya:block/pt"
+          },
+          "ambientocclusion": false
+        },
+        "resolved": {
+          "credit": "Yuushya",
+          "textures": {
+            "particle": "yuushya:block/pt"
+          },
+          "ambientocclusion": false,
+          "elements": []
+        }
+      }
+    ],
+    "related": [
+      "assets/yuushya/blockstates/decorated_refrigerator.json",
+      "assets/yuushya/blockstates/refrigerator.json",
+      "assets/yuushya/models/extra_building_material/refrigerator_.json",
+      "assets/yuushya/models/extra_building_material/refrigerator_decorated_.json",
+      "assets/yuushya/models/extra_building_material/refrigerator_decorated_open.json",
+      "assets/yuushya/models/item/decorated_refrigerator.json",
+      "assets/yuushya/models/item/refrigerator.json",
+      "assets/yuushya/textures/0extra_building_material/preview/refrigerator.png",
+      "assets/yuushya/textures/0extra_building_material/preview/refrigerator_dec.png",
+      "assets/yuushya/textures/0extra_building_material/preview/refrigerator_s.png"
+    ]
+  },
+  {
+    "id": "minecraft:spruce_wall_sign",
+    "state": {
+      "waterlogged": "false",
+      "facing": "north"
+    },
+    "blockstate": {
+      "variants": {
+        "": {
+          "model": "minecraft:block/spruce_sign"
+        }
+      }
+    },
+    "variants": [
+      {
+        "v": {
+          "model": "minecraft:block/spruce_sign"
+        },
+        "raw": {
+          "textures": {
+            "particle": "minecraft:block/spruce_planks"
+          }
+        },
+        "resolved": {
+          "textures": {
+            "particle": "minecraft:block/spruce_planks"
+          },
+          "elements": []
+        }
+      }
+    ],
+    "related": [
+      "assets/minecraft/blockstates/spruce_wall_sign.json"
+    ]
+  },
+  {
+    "id": "minecraft:white_bed",
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blockstate": {
+      "variants": {
+        "": {
+          "model": "minecraft:block/bed"
+        }
+      }
+    },
+    "variants": [
+      {
+        "v": {
+          "model": "minecraft:block/bed"
+        },
+        "raw": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          }
+        },
+        "resolved": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          },
+          "elements": []
+        }
+      }
+    ],
+    "related": [
+      "assets/minecraft/blockstates/white_bed.json",
+      "assets/minecraft/models/item/white_bed.json"
+    ]
+  },
+  {
+    "id": "minecraft:brown_bed",
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blockstate": {
+      "variants": {
+        "": {
+          "model": "minecraft:block/bed"
+        }
+      }
+    },
+    "variants": [
+      {
+        "v": {
+          "model": "minecraft:block/bed"
+        },
+        "raw": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          }
+        },
+        "resolved": {
+          "textures": {
+            "particle": "minecraft:block/oak_planks"
+          },
+          "elements": []
+        }
+      }
+    ],
+    "related": [
+      "assets/minecraft/blockstates/brown_bed.json",
+      "assets/minecraft/models/item/brown_bed.json"
+    ]
+  }
+]
