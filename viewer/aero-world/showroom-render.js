@@ -18,13 +18,13 @@ function size(){renderer.setSize(innerWidth,innerHeight,false);}
 function setCamera(h,view){
  const [x,y,z]=h.dimensions;const target=new THREE.Vector3(x/2-.5,view===2?2.4:y*.44,z/2-.5);const vectors=[[1,.75,-1],[-1,.7,1],[1,1.8,-.9],[.1,2,-.15]];
  const direction=new THREE.Vector3(...vectors[view]).normalize();camera.position.copy(target).addScaledVector(direction,55);camera.lookAt(target);
- const extent=Math.max(x,z,y)*1.02;const aspect=innerWidth/innerHeight;camera.left=-extent*aspect/2;camera.right=extent*aspect/2;camera.top=extent/2;camera.bottom=-extent/2;camera.updateProjectionMatrix();sun.target.position.copy(target);sun.position.copy(target).add(new THREE.Vector3(-22,37,-26));
+ camera.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(root);const lo=box.min,hi=box.max;let dx=0,dy=0;for(const a of [lo.x,hi.x])for(const b of [lo.y,hi.y])for(const c of [lo.z,hi.z]){const p=new THREE.Vector3(a,b,c).applyMatrix4(camera.matrixWorldInverse);dx=Math.max(dx,Math.abs(p.x));dy=Math.max(dy,Math.abs(p.y));}const aspect=innerWidth/innerHeight;const extent=Math.max(dy,dx/aspect)*1.10;camera.left=-extent*aspect;camera.right=extent*aspect;camera.top=extent;camera.bottom=-extent;camera.updateProjectionMatrix();sun.target.position.copy(target);sun.position.copy(target).add(new THREE.Vector3(-22,37,-26));
 }
 async function draw(id,view=0){
  if(!ready)throw Error('Original asset archive not loaded');
  const h=catalog.find(x=>x.id===id);if(!h)throw Error('Unknown model');
  for(const o of root.children)o.dispose?.();root.clear();
- const cells=h.data.blocks.filter(c=>view!==2||c.pos[1]<=5),groups=new Map(),missing=new Set();
+ const cells=h.data.blocks.filter(c=>view!==2||c.pos[1]<=4),groups=new Map(),missing=new Set();
  for(const c of cells){const k=c.id+'|'+JSON.stringify(c.state);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c);}
  const a=new THREE.Matrix4(),b=new THREE.Matrix4();
  for(const cs of groups.values()){
