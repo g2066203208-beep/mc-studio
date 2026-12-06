@@ -46,3 +46,11 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 - **禁止另起新 Mod 或平行目录**：此前误建 `projects/seamless-dimensions/` 是检查不完整造成的重复，已撤销。后续唯一开发源在 WorldSeam 原工程分支，不覆盖 0.8/0.9 已有实现、配置或测试。
 - 本无缝维度对话只负责跨维度渲染、稳定双维度加载、垂直维度排序与边界映射；不改 NPC、Create/Aeronautics/Sable 网站或 `mod/` 等其他项目。
 - **验收状态**：已有 0.8/0.9 功能源码和测试机制，但尚不能宣称完成真正跨维多 LevelRenderer 同帧视觉拼接、完整实体/流体/粒子/光照同步和全兼容。单独检查其 PR、CI、客户端原始截图和日志。
+
+## 2026-12-06：Dot 云端 NeoForge 安装更新
+
+- 独立任务分支 `feat/dot-neoforge-cloud-install`，新增 `scripts/dot-neoforge-stage.sh` 和 `.github/workflows/dot-neoforge-cloud.yml`。
+- 测试候选为 MC 1.21.1 / Java 21 / NeoForge 21.1.262（main 的独立 NPC 工程要求该版本）；不是无条件升级正式实例。采用现有官方下载脚本的 Create 6.0.10、Aeronautics 1.3.2、Sable 2.0.6 版本匹配规则，加独立 REME NPC 0.6.7-dev。实际精确版本、文件哈希及依赖写入报告。
+- Actions 在 GitHub 托管临时 Ubuntu 环境安装 NeoForge 客户端、构建独立 NPC、检查顶层 Mod ID 冲突。只上传报告和安装日志，不上传第三方 JAR、账号或存档。不宣称已完成登录、客户端启动、全依赖兼容或完整整合包。
+- Dot 云电脑需由 Dot 自己访问现有实例：先只读确定启动器实际 gameDir、加载器版本、所有 Mod ID/版本与配置，再备份存档/配置并比较候选。可在 Dot 上从本分支运行 `bash scripts/dot-neoforge-stage.sh /绝对路径/全新实例目录`，仅在新目录安装，原有路径存在则拒绝操作。当前没有 Dot 部署连接或其完整 Mod 清单；禁止用候选覆盖原实例。仓库当前为 public，不注册 Dot 私有机器为该仓库 self-hosted runner。
+- CI 与 Dot 实机验收状态需分别记录；本次尚未验证 Dot 实机。

@@ -1,0 +1,42 @@
+name: Dot NeoForge isolated client install
+on:
+  push:
+    paths:
+      - '.github/workflows/dot-neoforge-cloud.yml'
+      - 'scripts/dot-neoforge-stage.sh'
+  pull_request:
+    paths:
+      - '.github/workflows/dot-neoforge-cloud.yml'
+      - 'scripts/dot-neoforge-stage.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dot-neoforge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  stage-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check shell syntax
+        run: bash -n scripts/dot-neoforge-stage.sh
+      - name: Install actual NeoForge and repository-known mods into a new instance
+        run: bash scripts/dot-neoforge-stage.sh "$RUNNER_TEMP/dot-neoforge-instance"
+      - name: Upload installation report and installer log only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dot-neoforge-install-evidence
+          path: |
+            ${{ runner.temp }}/dot-neoforge-instance/install-report.json
+            ${{ runner.temp }}/dot-neoforge-instance/neoforge-install.log
+          if-no-files-found: warn
+          retention-days: 7
