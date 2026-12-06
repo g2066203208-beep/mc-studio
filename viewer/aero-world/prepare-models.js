@@ -15,8 +15,8 @@ async function shape(c){const k=idKey(c);if(k in models||k in failures)return;co
  if(!parts.length)failures[k]=c.id;else models[k]=parts;
 }
 async function diagnostic(c){const bs=await assets.json(c.id,'blockstates');const vars=await assets.variants(c.id,c.state);return {id:c.id,state:c.state,blockstate:bs,variants:await Promise.all(vars.map(async v=>({v,raw:await assets.json(v.model,'models',c.id.split(':')[0]),resolved:await assets.model(v.model,new Set(),c.id.split(':')[0])}))),related:assets.archives.flatMap(a=>Object.keys(a.zip.files).filter(p=>p.startsWith('assets/')&&p.includes(c.id.split(':')[1])&&!p.endsWith('/')).slice(0,40)).slice(0,80)};}
-window.__prepareModels=async ids=>{const report=[],structures=[];
-for(const id of ids){const n=await readStructure(await fetch('./blueprints/'+id+'.nbt').then(r=>r.arrayBuffer()));structures.push({id,n});for(const c of n.blocks)await shape(c);}
+window.__prepareModels=async (ids,onlyVanilla=false)=>{const report=[],structures=[];
+for(const id of ids){const n=await readStructure(await fetch('./blueprints/'+id+'.nbt').then(r=>r.arrayBuffer()));if(onlyVanilla)n.blocks=n.blocks.filter(c=>c.id.startsWith('minecraft:'));structures.push({id,n});for(const c of n.blocks)await shape(c);}
 const byState=new Map();
 for(const {n} of structures){const coords=new Map(n.blocks.map(c=>[c.pos.join(','),c]));for(const c of n.blocks){
  const key=idKey(c);if(models[key])continue;
@@ -28,6 +28,6 @@ for(const {n} of structures){const coords=new Map(n.blocks.map(c=>[c.pos.join(',
 }}
 for(const [k,checks] of byState){if(checks.length&&checks.every(Boolean)){const [id]=k.split('|');const state=Object.fromEntries(JSON.parse(k.slice(id.length+1)));const variants=await assets.variants(id,state);if(variants.length&&variants.every(v=>v.model==='yuushya:extra_building_material/blank')){models[k]=[];invisible[k]='original multiblock placeholder';delete failures[k];}}}
 for(const {id,n} of structures){const missing=n.blocks.filter(c=>!models[idKey(c)]);const blank=n.blocks.filter(c=>invisible[idKey(c)]);report.push({id,count:n.blocks.length,missing:missing.length,intentionalInvisible:blank.length,missingIds:[...new Set(missing.map(c=>c.id))]});}
- const specialStates=structures.flatMap(({id,n})=>n.blocks.filter(c=>c.id==='yuushya:refrigerator'||c.id.endsWith('_bed')||c.id.endsWith('_wall_sign')).map(c=>({blueprint:id,id:c.id,pos:c.pos,state:c.state,blank:!!invisible[idKey(c)],geometry:models[idKey(c)]?.length||0})));const diagnostics=[];const seen=new Set();for(const id of ids){const n=await readStructure(await fetch('./blueprints/'+id+'.nbt').then(r=>r.arrayBuffer()));for(const c of n.blocks){if(!models[idKey(c)]&&!seen.has(c.id)){seen.add(c.id);diagnostics.push(await diagnostic(c));}}}
+ const specialStates=structures.flatMap(({id,n})=>n.blocks.filter(c=>c.id==='yuushya:refrigerator'||c.id.endsWith('_bed')||c.id.endsWith('_wall_sign')).map(c=>({blueprint:id,id:c.id,pos:c.pos,state:c.state,blank:!!invisible[idKey(c)],geometry:models[idKey(c)]?.length||0})));const diagnostics=[];const seen=new Set();for(const {id,n} of structures){for(const c of n.blocks){if(!models[idKey(c)]&&!seen.has(c.id)){seen.add(c.id);diagnostics.push(await diagnostic(c));}}}
  const namespaceOwners={};for(const a of assets.archives){const file=a.name.split('!/')[0];for(const key of Object.keys(a.zip.files)){const match=key.match(/^assets\/([^/]+)\/blockstates\/[^/].*\.json$/);if(!match)continue;const ns=match[1];if(!namespaceOwners[ns])namespaceOwners[ns]=new Set();namespaceOwners[ns].add(file);}}
  return {schema:1,models,textures,report,diagnostics,specialStates,resourceIds:assets.catalog.size,namespaceOwners:Object.fromEntries(Object.entries(namespaceOwners).map(([ns,files])=>[ns,[...files]]))};};
