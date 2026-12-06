@@ -111,6 +111,10 @@ for y,half in ((1,'lower'),(2,'upper')):
 for y in (1,2,3):
  for z in range(9,14):setb(12,y,z,wall)
 setb(14,3,14,wall)
+# Relocate the decorative shower hook away from the central walking lane.
+assert bid(at(13,2,10))=='minecraft:tripwire_hook'
+setb(13,2,10,a)
+setb(13,0,10,tile)
 # Move the existing sign onto the north entrance wall; no new resource ID.
 sign=at(14,3,15);assert bid(sign)=='yuushya:public_toilet_sign'
 setb(14,3,15,a);setb(14,3,8,sign)
@@ -164,14 +168,14 @@ try:
   for name in names:
    if not name.startswith('assets/yuushya/blockstates/') or not name.endswith('.json'):continue
    block='yuushya:'+name.removeprefix('assets/yuushya/blockstates/').removesuffix('.json')
-   if 'ladder' not in block or block not in tags:continue
+   if block not in tags or block not in ('yuushya:iron_ladder','yuushya:ladder_gray_concrete','yuushya:ladder_light_gray_concrete'):continue
    for variant in json.loads(archive.read(name)).get('variants',{}):
     properties=dict(s.split('=',1) for s in variant.split(',') if '=' in s)
     if properties.get('facing')=='west' and properties.get('waterlogged','false')=='false':
      candidates.append((block,properties))
   ladder_check['available_ladder_ids']=[name.removeprefix('assets/yuushya/blockstates/').removesuffix('.json') for name in names if name.startswith('assets/yuushya/blockstates/') and 'ladder' in name and name.endswith('.json')]
   if candidates:
-   ladder_id,properties=sorted(candidates,key=lambda v:(v[0]!='yuushya:ladder1',v[1].get('form','0')!='0',v[0]))[0]
+   ladder_id,properties=sorted(candidates,key=lambda v:(v[0]!='yuushya:iron_ladder',v[1].get('form','0')!='0',v[0]))[0]
    state=Compound({'Name':String(ladder_id),'Properties':Compound({k:String(v) for k,v in properties.items()})})
    if state not in palette:palette.append(state)
    for y in range(1,9):setb(1,y,11,palette.index(state))
