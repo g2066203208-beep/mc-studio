@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p viewer/minecraft-buildings
           cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
-          cp viewer/aero-world/{workspace.css,workspace.js,mesh-worker.js,structure-render-plan.mjs,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
+          cp viewer/aero-world/{workspace.css,workspace.js,mesh-worker.js,preview-session.js,structure-render-plan.mjs,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
           cp -r viewer/aero-world/{blueprints,showroom-images,prepared,vendor} viewer/minecraft-buildings/
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/nbt-view.html
@@ -95,5 +95,11 @@ jobs:
           python3 -c 'import json; p=json.load(open("/tmp/models.json")); assert p["schema"]==1 and p["models"] and p["textures"] and all(k.startswith("minecraft:") for k in p["models"])'
           ! grep -q '返回游戏' /tmp/blueprint-index.html
           ! grep -Eq 'id="(like|save|share|commentOpen|chatOpen)"' /tmp/blueprint-index.html
+          preview="https://g2066203208-beep.github.io/mc-studio/construction-preview/"
+          curl -fsSL --retry 5 --retry-all-errors "$preview" -o /tmp/preview.html
+          grep -q 'data-preview="true"' /tmp/preview.html
+          curl -fsSL --retry 5 --retry-all-errors "${preview}revision.json" -o /tmp/preview-revision.json
+          curl -fsSL --retry 5 --retry-all-errors "${preview}residence.nbt" -o /tmp/preview-residence.nbt
+          python3 -c 'import hashlib,json; assert hashlib.sha256(open("/tmp/preview-residence.nbt","rb").read()).hexdigest()==json.load(open("/tmp/preview-revision.json"))["sha256"]'
           echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url"
 
