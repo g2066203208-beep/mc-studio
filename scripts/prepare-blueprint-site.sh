@@ -21,6 +21,7 @@ trap 'kill "$server" 2>/dev/null || true' EXIT
 export VANILLA_JAR="$original/minecraft-1.21.1.jar"
 export ORIGINAL_JARS="$original"
 node "$root/prepare-models.cjs"
+node scripts/build-blueprint-mods.mjs
 cp asset-report/{asset-audit.json,blockstate-ids.json} "$root/prepared/"
 node "$root/showroom-render-test.cjs"
 cp projects/aerogarage-townscape/evidence/front-before-after.jpg "$root/showroom-images/townscape.jpg"
