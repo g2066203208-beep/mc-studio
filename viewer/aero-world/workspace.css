@@ -227,3 +227,9 @@ html[data-preview=true] #editPanel:not([hidden]){top:8px;left:auto;right:8px;bot
  html[data-preview=true] #feedDock .feed-actions{grid-area:status;padding:0}
  html[data-preview=true] #editToggle{padding-inline:5px;font-size:11px}
 }
+@media(max-height:500px) and (orientation:landscape){
+ html[data-preview=true] #feedDock .section-row{grid-template-columns:max-content minmax(40px,1fr) max-content max-content;gap:5px}
+ html[data-preview=true] #feedDock .section-row label{min-width:max-content;white-space:nowrap;font-size:11px;gap:3px}
+ html[data-preview=true] #feedDock .section-row label .px{width:16px;height:16px}
+ html[data-preview=true] #layerValue{min-width:max-content;font-size:11px}
+}
