@@ -6,8 +6,8 @@
     16
   ],
   "ground": 256,
-  "non_air": 1001,
-  "block_entities": 16,
+  "non_air": 1013,
+  "block_entities": 15,
   "modified_positions": 246,
   "stair": {
     "width": 2,
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "94db3d5ab898429dac1ae0eb9de6891c9dafcb3ee82a2be3dc8515d23db03058",
+  "sha256": "935d6720751b7714081165522d6128148ffd279d5e93f4f72cce02d6afcc2ff7",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "e16d57765e11294a30721b78c883ee73cd904b20f1a06861f628093662f10cb2",
+  "parent_revision_sha256": "94db3d5ab898429dac1ae0eb9de6891c9dafcb3ee82a2be3dc8515d23db03058",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -302,7 +302,7 @@
       14
     ],
     "opens_from": "south",
-    "label": "createdeco:gray_placard",
+    "label": "洗衣间",
     "route_xz": [
       [
         13,
@@ -330,7 +330,6 @@
       ]
     ],
     "toilet_separated": true,
-    "label_item": "yuushya:washing_machine",
     "washers": [
       [
         14,
@@ -371,7 +370,14 @@
         ]
       ],
       "checked": "block and geometric connector check; not native neighbor update simulation"
-    }
+    },
+    "label_block": "yuushya:board_black_framed_acrylic",
+    "label_pos": [
+      14,
+      2,
+      15
+    ],
+    "label_style": "flat acrylic plaque, high contrast text only"
   },
   "side_facade": {
     "matched_stair_stone_skirt": true,
@@ -652,7 +658,12 @@
           ]
         ]
       }
-    ]
+    ],
+    "curtains": {
+      "openings": 7,
+      "paired_panes": 14,
+      "matched_to_each_actual_glass_pane": true
+    }
   },
   "refuse_bin": {
     "pos": [
@@ -662,5 +673,6 @@
     ],
     "beside_front_entrance": true
   },
-  "nbt_ref": "4190228eab0409e6850a60fca888944094f3547b"
+  "parent_revision_sha256_of_changes": "a7f8d6c7e6b6643b6dc393ee6cd10958a4dea0b8a728d85cbe081978433b9fa0",
+  "nbt_ref": "f83f5eee8eff9b8c85fdd4a03690452f590f7982"
 }
