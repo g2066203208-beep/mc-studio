@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "e16d57765e11294a30721b78c883ee73cd904b20f1a06861f628093662f10cb2",
+  "sha256": "94db3d5ab898429dac1ae0eb9de6891c9dafcb3ee82a2be3dc8515d23db03058",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "4d9f8a666c23c506027319d9f299dab0cecd3061adfdea7783ec5fbb98c7e90b",
+  "parent_revision_sha256": "e16d57765e11294a30721b78c883ee73cd904b20f1a06861f628093662f10cb2",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -291,8 +291,9 @@
       0,
       7
     ],
-    "drainage_modeling": "physical grate, recessed channel, and outlet; no compatible in-game sewage simulation",
-    "ceiling_hole_sealed": true
+    "drainage_modeling": "one Create Item Drain only; no extra grate, channel, or outdoor pipe, no sewage simulation",
+    "ceiling_hole_sealed": true,
+    "drain_block": "create:item_drain"
   },
   "rear_laundry": {
     "door_lower": [
@@ -661,5 +662,5 @@
     ],
     "beside_front_entrance": true
   },
-  "nbt_ref": "136cf20dcc74bc373bc21ff00ef163bb5797fd53"
+  "nbt_ref": "4190228eab0409e6850a60fca888944094f3547b"
 }
