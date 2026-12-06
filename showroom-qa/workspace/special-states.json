@@ -1,0 +1,224 @@
+[
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:light_gray_bed",
+    "pos": [
+      3,
+      1,
+      8
+    ],
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:gray_bed",
+    "pos": [
+      11,
+      1,
+      8
+    ],
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:light_gray_bed",
+    "pos": [
+      3,
+      1,
+      9
+    ],
+    "state": {
+      "part": "head",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:gray_bed",
+    "pos": [
+      11,
+      1,
+      9
+    ],
+    "state": {
+      "part": "head",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "yuushya:refrigerator",
+    "pos": [
+      3,
+      1,
+      12
+    ],
+    "state": {
+      "waterlogged": "false",
+      "pos": "bottom",
+      "facing": "north"
+    },
+    "blank": true,
+    "geometry": 0
+  },
+  {
+    "blueprint": "townscape",
+    "id": "yuushya:refrigerator",
+    "pos": [
+      22,
+      1,
+      6
+    ],
+    "state": {
+      "waterlogged": "false",
+      "pos": "bottom",
+      "facing": "west"
+    },
+    "blank": true,
+    "geometry": 0
+  },
+  {
+    "blueprint": "townscape",
+    "id": "yuushya:refrigerator",
+    "pos": [
+      3,
+      2,
+      12
+    ],
+    "state": {
+      "waterlogged": "false",
+      "pos": "top",
+      "facing": "north"
+    },
+    "blank": true,
+    "geometry": 0
+  },
+  {
+    "blueprint": "townscape",
+    "id": "yuushya:refrigerator",
+    "pos": [
+      22,
+      2,
+      6
+    ],
+    "state": {
+      "waterlogged": "false",
+      "pos": "top",
+      "facing": "west"
+    },
+    "blank": true,
+    "geometry": 0
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:spruce_wall_sign",
+    "pos": [
+      19,
+      4,
+      3
+    ],
+    "state": {
+      "waterlogged": "false",
+      "facing": "north"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:spruce_wall_sign",
+    "pos": [
+      28,
+      4,
+      3
+    ],
+    "state": {
+      "waterlogged": "false",
+      "facing": "north"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:white_bed",
+    "pos": [
+      3,
+      5,
+      8
+    ],
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:white_bed",
+    "pos": [
+      3,
+      5,
+      9
+    ],
+    "state": {
+      "part": "head",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:brown_bed",
+    "pos": [
+      11,
+      5,
+      9
+    ],
+    "state": {
+      "part": "foot",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  },
+  {
+    "blueprint": "townscape",
+    "id": "minecraft:brown_bed",
+    "pos": [
+      11,
+      5,
+      10
+    ],
+    "state": {
+      "part": "head",
+      "facing": "south",
+      "occupied": "false"
+    },
+    "blank": false,
+    "geometry": 1
+  }
+]
