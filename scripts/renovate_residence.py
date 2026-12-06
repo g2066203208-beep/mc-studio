@@ -92,6 +92,95 @@ for y in range(1,9):
 for z in (10,12):
  setb(1,8,z,tile)
  setb(1,9,z,rail)
+# V3: rebuild public circulation, privacy, coherent facade and laundry court.
+# The street is z=0. Use a transverse opening beneath the high end of the
+# existing stair, not a tunnel beneath the first low tread.
+for x in (12,13,14):
+ for y in (1,2):setb(x,y,4,a)
+for x in (13,14):
+ for z in range(5,9):
+  for y in (1,2):setb(x,y,z,a)
+  setb(x,0,z,tile)
+# Preserve solid stair underside above the two-block-high passage.
+for x in (12,13,14):
+ setb(x,0,4,tile)
+# The north-facing toilet entrance opens from the public passage.
+for y,half in ((1,'lower'),(2,'upper')):
+ setb(13,y,9,idx('minecraft:spruce_door',half=half,facing='north',hinge='right',open='true'))
+ setb(13,y,14,wall)
+for y in (1,2,3):
+ for z in range(9,14):setb(12,y,z,wall)
+setb(14,3,14,wall)
+# Move the existing sign onto the north entrance wall; no new resource ID.
+sign=at(14,3,15);assert bid(sign)=='yuushya:public_toilet_sign'
+setb(14,3,15,a);setb(14,3,8,sign)
+# Uniform full-block low parapet rather than isolated thin fence segments;
+# keep the two stair arrivals open. Remove the leftover tall orphan pillar.
+for x in range(2,13):
+ setb(x,4,4,tile if x<12 else accent)
+ setb(x,5,4,accent)
+for y in (6,7):setb(2,y,4,a)
+setb(2,5,5,accent)
+setb(15,5,5,accent)
+for x in (13,14):
+ setb(x,4,6,tile)
+ setb(x,5,6,accent)
+# Sidewalls at the floor junction previously contained air behind exposed
+# plank edges. Continuous matching facade band around the existing rooms.
+for x in (2,12):
+ for z in range(6,14):setb(x,4,z,accent)
+for z in (6,13):
+ for x in range(2,13):setb(x,4,z,accent)
+# Align both clothesline supports with the actual hanging span. Preserve
+# the original clothes/rod states at x3..10; no mixed, offset posts.
+for x in (2,11):
+ for y in (1,2,3):setb(x,y,15,accent)
+# Group the useful laundry furniture in one corner; remove loose bucket.
+washer=at(8,1,15);bin_state=at(10,1,15)
+assert bid(washer)=='yuushya:washing_machine' and bid(bin_state)=='yuushya:recycle_bin_0'
+setb(8,1,15,a);setb(9,1,15,washer)
+setb(12,1,15,a)
+for x in range(2,13):setb(x,0,15,tile)
+# Use the actual locked Yuushya archive to discover a west-facing ladder
+# variant. Only replace the vanilla climbable ladder if the resource also
+# explicitly declares a climbable block tag; decoration alone is unsafe.
+import io, urllib.request, zipfile
+from nbtlib import String
+ladder_id='minecraft:ladder'
+ladder_check={'selected':ladder_id,'reason':'No verified climbable mod ladder variant'}
+try:
+ lock=json.loads(Path('viewer/aero-world/pack-lock.json').read_text())
+ jar=next(e for e in lock['jars'] if 'yuushya' in e.get('mods',[]))
+ with urllib.request.urlopen(urllib.request.Request(jar['url'],headers={'User-Agent':'MC-Studio-resource-audit/1.0'}),timeout=45) as res:raw=res.read()
+ assert len(raw)==jar['size'] and hashlib.sha256(raw).hexdigest()==jar['sha256']
+ with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+  names=archive.namelist()
+  tags=set()
+  for name in ('data/minecraft/tags/block/climbable.json','data/minecraft/tags/blocks/climbable.json'):
+   if name in names:
+    for item in json.loads(archive.read(name)).get('values',[]):
+     tags.add(item if isinstance(item,str) else item['id'])
+  candidates=[]
+  for name in names:
+   if not name.startswith('assets/yuushya/blockstates/') or not name.endswith('.json'):continue
+   block='yuushya:'+name.removeprefix('assets/yuushya/blockstates/').removesuffix('.json')
+   if 'ladder' not in block or block not in tags:continue
+   for variant in json.loads(archive.read(name)).get('variants',{}):
+    properties=dict(s.split('=',1) for s in variant.split(',') if '=' in s)
+    if properties.get('facing')=='west' and properties.get('waterlogged','false')=='false':
+     candidates.append((block,properties))
+  ladder_check['available_ladder_ids']=[name.removeprefix('assets/yuushya/blockstates/').removesuffix('.json') for name in names if name.startswith('assets/yuushya/blockstates/') and 'ladder' in name and name.endswith('.json')]
+  if candidates:
+   ladder_id,properties=sorted(candidates,key=lambda v:(v[0]!='yuushya:ladder1',v[1].get('form','0')!='0',v[0]))[0]
+   state=Compound({'Name':String(ladder_id),'Properties':Compound({k:String(v) for k,v in properties.items()})})
+   if state not in palette:palette.append(state)
+   for y in range(1,9):setb(1,y,11,palette.index(state))
+   ladder_check.update(selected=ladder_id,reason='Locked JAR variant and explicit climbable tag verified',properties=properties)
+except Exception as exc:
+ # Do not publish a broken fake ladder just to match an aesthetic request.
+ ladder_check['reason']='Mod ladder not verified: '+str(exc)
+print('LADDER_AUDIT',json.dumps(ladder_check,ensure_ascii=False))
+
 # Static full-height walking-cell reachability check. Conservative: furniture,
 # closed doors, windows and railings are obstacles, not assumed passable.
 from collections import deque
@@ -100,7 +189,7 @@ def is_air(x,y,z):return bid(at(x,y,z)) in air
 def passable(x,y,z):
  if not (0<=x<16 and 0<=y<16 and 0<=z<16):return False
  id=bid(at(x,y,z))
- return id in air or id=='minecraft:ladder' or (id=='minecraft:spruce_door' and props(x,y,z).get('open')=='true') or id.startswith('yuushya:carpet_')
+ return id in air or id in ('minecraft:ladder',ladder_id) or (id=='minecraft:spruce_door' and props(x,y,z).get('open')=='true') or id.startswith('yuushya:carpet_')
 def floor(x,y,z):
  if y<0:return False
  id=bid(at(x,y,z))
@@ -108,13 +197,14 @@ def floor(x,y,z):
 def walkable(q):
  x,y,z=q
  return 0<=x<16 and 0<=z<16 and 1<=y<15 and floor(x,y-1,z) and passable(x,y,z) and passable(x,y+1,z)
-def reach(start):
+def reach(start,public_only=False):
  assert walkable(start),('invalid start',start,bid(at(*start)))
  prev={start:None};q=deque([start])
  while q:
   x,y,z=q.popleft()
   for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
    k=(x+dx,y,z+dz)
+   if public_only and 3<=k[0]<=11 and 6<=k[2]<=13:continue
    if k not in prev and walkable(k):prev[k]=(x,y,z);q.append(k)
  return prev
 def route(prev,target,label):
@@ -122,10 +212,17 @@ def route(prev,target,label):
  result=[];q=target
  while q is not None:result.append(list(q));q=prev[q]
  return {'label':label,'cells':list(reversed(result)),'length':len(result)-1}
-ground=reach((7,1,0));upper=reach((13,5,5));roof=reach((2,9,11))
+ground=reach((7,1,0));public=reach((7,1,0),public_only=True);upper=reach((13,5,5));roof=reach((2,9,11))
 routes=[]
-for label,target in [('一楼左户门口',(4,1,6)),('一楼左户室内',(4,1,7)),('一楼右户门口',(10,1,6)),('一楼右户室内',(10,1,7)),('左户后门',(6,1,13)),('右户后门',(8,1,13)),('后院',(7,1,14)),('公共卫浴门',(13,1,14)),('公共卫浴内部',(13,1,13)),('屋顶检修梯入口',(1,1,11)),('主楼梯左入口',(13,1,0)),('主楼梯右入口',(14,1,0))]:
+for label,target in [('一楼左户门口',(4,1,6)),('一楼左户室内',(4,1,7)),('一楼右户门口',(10,1,6)),('一楼右户室内',(10,1,7)),('左户后门',(6,1,13)),('右户后门',(8,1,13)),('后院',(7,1,14)),('屋顶检修梯入口',(1,1,11)),('主楼梯左入口',(13,1,0)),('主楼梯右入口',(14,1,0))]:
  routes.append(route(ground,target,label))
+for label,target in [('楼梯下通道入口',(12,1,4)),('楼梯下通道',(13,1,4)),('公共卫浴正门',(13,1,9)),('公共卫浴内部',(13,1,10)),('公共后院',(7,1,14))]:
+ routes.append(route(public,target,label))
+assert all(bid(at(12,y,z))=='yuushya:white_worn_concrete' for y in (1,2,3) for z in range(9,14))
+assert props(13,1,9).get('facing')=='north' and bid(at(13,1,14))=='yuushya:white_worn_concrete'
+assert all(floor(x,5,4) for x in range(2,13)) and floor(2,5,5) and floor(15,5,5)
+assert all(floor(x,4,z) for x in (2,12) for z in range(6,14))
+assert all(floor(x,y,15) for x in (2,11) for y in (1,2,3))
 for label,target in [('二楼左户门口',(4,5,6)),('二楼左户室内',(4,5,7)),('二楼右户门口',(10,5,6)),('二楼右户室内',(10,5,7)),('二楼平台右侧',(14,5,5))]:
  routes.append(route(upper,target,label))
 for label,target in [('屋顶中央',(7,9,10)),('屋顶设备旁',(8,9,10))]:
@@ -149,10 +246,10 @@ for x in range(3,15):
  if not floor(x,4,5):holes.append([x,4,5])
 assert not holes,('floor gaps',holes)
 for y in range(1,9):
- assert bid(at(1,y,11))=='minecraft:ladder'
+ assert bid(at(1,y,11))==ladder_id
  assert not is_air(2,y,11),('ladder support missing',y)
 assert is_air(1,9,11) and is_air(1,10,11) and walkable((2,9,11))
-route_report={'method':'conservative block-cell walkability with explicit stair and ladder checks; not native collision physics','routes':routes,'reachable_ground_cells':len(ground),'reachable_upper_cells':len(upper),'reachable_roof_cells':len(roof),'room_and_gallery_floor_holes':holes,'door_pairs':doors,'ladder_segments':8,'stair_lanes':2,'guarded_edges':[[15,5,5],[12,5,4],[1,9,10],[1,9,12]]}
+route_report={'method':'conservative block-cell walkability with explicit stair and ladder checks; not native collision physics','routes':routes,'reachable_ground_cells':len(ground),'reachable_upper_cells':len(upper),'reachable_roof_cells':len(roof),'room_and_gallery_floor_holes':holes,'door_pairs':doors,'ladder_segments':8,'stair_lanes':2,'guarded_edges':[[x,5,4] for x in range(2,13)]+[[2,5,5],[15,5,5],[13,5,6],[14,5,6],[1,9,10],[1,9,12]],'public_route_excludes_private_rooms':True,'toilet_privacy_wall':True,'ladder_resource':ladder_check}
 print('ROUTE_AUDIT',json.dumps({k:v for k,v in route_report.items() if k!='routes'},ensure_ascii=False))
 for r in routes:print('ROUTE_PASS',r['label'],r['length'],r['cells'][-1])
 
