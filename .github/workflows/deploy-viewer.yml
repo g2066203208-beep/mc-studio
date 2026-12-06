@@ -41,11 +41,14 @@ jobs:
       - name: Prepare all original mod assets and test same-origin 3D
         run: bash scripts/prepare-blueprint-site.sh
       - name: Publish clean Minecraft blueprints route
+        env:
+          COMMUNITY_API_URL: ${{ vars.COMMUNITY_API_URL }}
         run: |
           mkdir -p viewer/minecraft-buildings
           cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
-          cp viewer/aero-world/{workspace.css,workspace.js,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
+          cp viewer/aero-world/{workspace.css,workspace.js,community-client.js,community-config.json,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
           cp -r viewer/aero-world/{blueprints,showroom-images,prepared,vendor} viewer/minecraft-buildings/
+          python3 -c 'import json,os; u=os.environ.get("COMMUNITY_API_URL", ""); assert not u or u.startswith("https://"), "Community API must use HTTPS"; json.dump({"api":u or None},open("viewer/minecraft-buildings/community-config.json","w"))'
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/nbt-view.html
           printf '%s' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../minecraft-buildings/"><title>我的世界建筑蓝图库</title><a href="../minecraft-buildings/">进入建筑蓝图库</a></html>' > viewer/aero-world/builder.html
