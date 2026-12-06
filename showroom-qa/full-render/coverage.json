@@ -1,0 +1,42 @@
+[
+  {
+    "id": "cottage",
+    "count": 674,
+    "missing": 0,
+    "missingIds": {},
+    "textured": 128,
+    "meshes": 128
+  },
+  {
+    "id": "townhouse",
+    "count": 1279,
+    "missing": 0,
+    "missingIds": {},
+    "textured": 133,
+    "meshes": 133
+  },
+  {
+    "id": "workshop",
+    "count": 1099,
+    "missing": 0,
+    "missingIds": {},
+    "textured": 122,
+    "meshes": 122
+  },
+  {
+    "id": "townscape",
+    "count": 1686,
+    "missing": 16,
+    "missingIds": {
+      "minecraft:light_gray_bed": 2,
+      "minecraft:gray_bed": 2,
+      "yuushya:refrigerator": 4,
+      "create:stock_link": 2,
+      "minecraft:spruce_wall_sign": 2,
+      "minecraft:white_bed": 2,
+      "minecraft:brown_bed": 2
+    },
+    "textured": 4648,
+    "meshes": 4662
+  }
+]
