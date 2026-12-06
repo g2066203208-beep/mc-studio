@@ -6,7 +6,7 @@
     16
   ],
   "ground": 256,
-  "non_air": 1013,
+  "non_air": 1006,
   "block_entities": 15,
   "modified_positions": 246,
   "stair": {
@@ -38,7 +38,7 @@
     "yuushya:washing_machine": 1,
     "yuushya:iron_ladder": 8
   },
-  "sha256": "935d6720751b7714081165522d6128148ffd279d5e93f4f72cce02d6afcc2ff7",
+  "sha256": "9353b1e283bdcc6faac0190642ed9bd2cb72116fc6d2674a15539a0d75ef4c2b",
   "limitations": [
     "Geometry and typed NBT validation only; real player collision and mod neighbor updates require native Minecraft testing.",
     "The apartment is a private construction draft, not a public gallery listing."
@@ -50,7 +50,7 @@
     "reachable_roof_cells": 53,
     "room_and_gallery_floor_holes": [],
     "door_pairs": 8,
-    "ladder_segments": 4,
+    "ladder_segments": 5,
     "stair_lanes": 2,
     "guarded_edges": [
       [
@@ -236,7 +236,7 @@
     "reachability_totals_for_parent_revision": true,
     "guarded_edges_for_parent_revision": true
   },
-  "parent_revision_sha256": "94db3d5ab898429dac1ae0eb9de6891c9dafcb3ee82a2be3dc8515d23db03058",
+  "parent_revision_sha256": "935d6720751b7714081165522d6128148ffd279d5e93f4f72cce02d6afcc2ff7",
   "side_toilet_entrance": {
     "door_lower": [
       12,
@@ -410,6 +410,11 @@
         13,
         8,
         8
+      ],
+      [
+        13,
+        9,
+        8
       ]
     ],
     "roof_exit_path": [
@@ -440,7 +445,15 @@
       ]
     ],
     "validation": "block-level route clearance, backing wall and roof exit; native climb and neighbour updates not yet tested",
-    "rearward_landing": true
+    "rearward_landing": true,
+    "top_grab_rung": [
+      13,
+      9,
+      8
+    ],
+    "top_rung_asset": "yuushya:iron_ladder_top",
+    "backing": "existing west wall",
+    "unnecessary_surround_removed": true
   },
   "interior_details": {
     "door_adjacent_glazing_removed": [
@@ -674,5 +687,5 @@
     "beside_front_entrance": true
   },
   "parent_revision_sha256_of_changes": "a7f8d6c7e6b6643b6dc393ee6cd10958a4dea0b8a728d85cbe081978433b9fa0",
-  "nbt_ref": "f83f5eee8eff9b8c85fdd4a03690452f590f7982"
+  "nbt_ref": "2e340790f6b75fb5b4ac6b8417de30e3d4e70a9d"
 }
