@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'viewer/**'
+      - 'scripts/prepare-blueprint-site.sh'
+      - 'scripts/build-nbt-library.mjs'
+      - 'projects/minecraft-buildings/**'
       - '.github/workflows/deploy-viewer.yml'
   workflow_dispatch:
 permissions:
@@ -33,33 +36,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Render and verify finished showroom images before publication
-        run: |
-          python3 scripts/showroom-fetch-vanilla.py "$RUNNER_TEMP/showroom-vanilla.jar"
-          npm install --no-save playwright-core@1.51.1
-          python3 -m pip install --quiet Pillow
-          python3 -m http.server 8765 --directory viewer > /tmp/showroom-http.log 2>&1 &
-          export VANILLA_JAR="$RUNNER_TEMP/showroom-vanilla.jar"
-          node scripts/build-nbt-library.mjs
-          node scripts/test-nbt-library.mjs
-          node viewer/aero-world/showroom-render-test.cjs
-          cp projects/aerogarage-townscape/evidence/front-before-after.jpg viewer/aero-world/showroom-images/townscape.jpg
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          for p in Path('viewer/aero-world/showroom-images').glob('*.png'):
-              Image.open(p).convert('RGB').save(p.with_suffix('.webp'),quality=90,method=6)
-              p.unlink()
-          PY
-          node viewer/aero-world/showroom-ui-test.cjs
-          node viewer/aero-world/nbt-view-test.cjs
+      - name: Install Chinese screenshot fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Prepare all original mod assets and test same-origin 3D
+        run: bash scripts/prepare-blueprint-site.sh
       - name: Publish clean Minecraft blueprints route
         run: |
           mkdir -p viewer/minecraft-buildings
-          cp viewer/aero-world/builder.html viewer/minecraft-buildings/index.html
-          cp viewer/aero-world/{showroom.css,showroom.js,showroom-catalog.mjs,builder-core.mjs,nbt-reader.mjs,nbt-view.html,nbt-view.js,showroom-resources.js,pack-loader.js,pack-lock.json} viewer/minecraft-buildings/
-          cp -r viewer/aero-world/{blueprints,showroom-images} viewer/minecraft-buildings/
+          cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
+          cp viewer/aero-world/{workspace.css,workspace.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js} viewer/minecraft-buildings/
+          cp -r viewer/aero-world/{blueprints,showroom-images,prepared,vendor} viewer/minecraft-buildings/
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
+          cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/nbt-view.html
           printf '%s' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../minecraft-buildings/"><title>我的世界建筑蓝图库</title><a href="../minecraft-buildings/">进入建筑蓝图库</a></html>' > viewer/aero-world/builder.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -100,5 +88,7 @@ jobs:
           echo 'd131e555116e685b194c2aed8c2bcf9a16e78b730dffe6a7dc5f49866226ab09  /tmp/townscape.nbt' | sha256sum -c -
           curl --fail --location --max-time 25 "${url}showroom-images/cottage-0.webp" -o /tmp/cover.webp
           file /tmp/cover.webp
+          curl --fail --location --max-time 45 "${url}prepared/models.json" -o /tmp/models.json
+          python3 -c 'import json; p=json.load(open("/tmp/models.json")); assert p["schema"]==1 and p["models"] and p["textures"]'
           echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url"
 
