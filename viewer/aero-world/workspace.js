@@ -8,8 +8,6 @@ import {signText} from './special-blocks.js';
 import {compile} from './mesh-worker.js';
 import {visualPlan} from './structure-render-plan.mjs';
 import {installVoxelEditor} from './voxel-editor.js';
-import {installVoxelEditor} from './voxel-editor.js';
-let editor=null;
 const previewMode=document.documentElement.dataset.preview==='true';
 const previewBase='../construction-preview/';
 const previewBuffers=new Map();
@@ -238,21 +236,6 @@ if(previewMode){
    await resources(n,r);await render(r);
   }catch(e){if(r===rev){working=false;fail(e);}throw e;}
  }});
-}
-if(previewMode){
- $('editToggle').hidden=false;
- editor=installVoxelEditor({
-  scene,camera,canvas,assets,requestFrame,loadVanilla:vanilla,
-  active:()=>activeScene,structure:()=>nbt,layer:()=>+$('layer').value,id:()=>selected?.id,revision:()=>selected?.revision,
-  busy:()=>working,download:()=>$('download').href,
-  reload:async()=>{if(selected){const id=selected.id;dataCache.delete(id);await select(id);}},
-  replace:async updated=>{
-   if(!selected||working)throw Error('请等待当前模型加载');
-   const r=++rev;working=true;nbt=updated;
-   try{await render(r);if(r!==rev)return;$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';$('previewRevision').textContent=editor.dirty?'本机草稿':'施工预览 · '+selected.revision.slice(0,8);}
-   catch(e){working=false;throw e;}
-  }
- });
 }
 $('total').textContent=entries.length;list();libraryReady=restoreLibrary();prepared.load().catch(()=>{});
 const requestedId=new URLSearchParams(location.search).get('id')||(location.pathname.includes('/construction-store/')?'modern_convenience_store':null);
