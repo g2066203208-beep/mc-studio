@@ -14,7 +14,23 @@ let report=null,localOverride=false;window.__workspace={get state(){return {id:s
 // Publisher links are exact version URLs from the audited manifest. A download is
 // not an installation; only selected, hash-checked files are marked imported.
 const verifiedFiles=new Set();
-const modIndex=fetch('./prepared/mod-downloads.json').then(r=>{if(!r.ok)throw Error('Mod 清单读取失败');return r.json()});
+let modIndexPromise=null;
+function modIndex(){return modIndexPromise??=fetch('./prepared/mod-downloads.json').then(r=>{if(!r.ok)throw Error('Mod 清单读取失败');return r.json()}).catch(e=>{modIndexPromise=null;throw e;});}
+async function checkMod(file,item){const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');if(digest!==item.sha256||file.size!==item.size)throw Error('版本或校验值不符');if(!verifiedFiles.has(item.file)){await assets.addFiles([file]);verifiedFiles.add(item.file);shapeCache.clear();}}
+async function officialDownload(event,m){
+ if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();const button=event.currentTarget;
+ if(button.dataset.busy)return;button.dataset.busy='1';button.textContent='下载中…';$('importStatus').textContent=m.name+' · 正在下载官方文件';
+ try{
+ const response=await fetch(m.download,{credentials:'omit',signal:AbortSignal.timeout(120000)});if(!response.ok)throw Error('HTTP '+response.status);
+ const blob=await response.blob(),file=new File([blob],m.file,{type:'application/java-archive'});
+ await checkMod(file,m);
+ const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=m.file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ $('importStatus').textContent=m.name+' · 文件已校验，已读取预览资源。请检查浏览器下载。';
+ if(nbt&&!working)await render(++rev);modPanel();
+ }catch(e){$('importStatus').replaceChildren(document.createTextNode('浏览器读取失败，可直接下载：'));const fallback=document.createElement('a');fallback.href=m.download;fallback.textContent=m.name+' 官方原文件';fallback.download=m.file;fallback.rel='noopener';$('importStatus').append(fallback);}
+ finally{delete button.dataset.busy;button.textContent='官方下载';}
+}
 function modPanel(){
  const mods=selected?.mods||[],unresolved=selected?.unresolvedNamespaces||[];
  $('modCount').textContent=mods.length;$('modPanel').classList.toggle('no-mods',!mods.length&&!unresolved.length);
@@ -30,7 +46,7 @@ function modPanel(){
   if(verifiedFiles.has(m.file))state.textContent+=' · 文件已校验';
   const actions=document.createElement('div');actions.className='mod-actions';
   const get=document.createElement('a');get.className='get-mod';get.href=m.download;get.download=m.file;get.rel='noopener';get.textContent='官方下载';get.setAttribute('aria-label',m.name+' 官方下载');
-  actions.append(get);
+  get.addEventListener('click',e=>officialDownload(e,m));actions.append(get);
   const url=m.homepage||m.page;
   if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='主页 ↗';actions.append(link);}
   d.append(title,meta,state,actions);$('modList').append(d);
@@ -40,12 +56,10 @@ function modPanel(){
 $('modFiles').onchange=async e=>{
  const files=[...e.target.files];if(!files.length)return;
  $('importStatus').textContent='校验文件…';
- try{const index=await modIndex;let ok=0;const messages=[];for(const file of files){
+ try{const index=await modIndex();let ok=0;const messages=[];for(const file of files){
  const item=index.jars.find(m=>m.file===file.name)||index.jars.find(m=>m.size===file.size&&m.file.toLowerCase()===file.name.toLowerCase());
  if(!item){messages.push(file.name+'：不在整合包清单');continue;}
- const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
- if(digest!==item.sha256){messages.push(file.name+'：版本或校验值不符');continue;}
- if(!verifiedFiles.has(item.file)){await assets.addFiles([file]);verifiedFiles.add(item.file);}ok++;
+ try{await checkMod(file,item);ok++;}catch(err){messages.push(file.name+'：'+err.message);}
  }$('importStatus').textContent='已校验 '+ok+' 个文件'+(messages.length?'；'+messages.join('；'):'');shapeCache.clear();if(nbt&&!working)await render(++rev);modPanel();
  }catch(err){$('importStatus').textContent=err.message;}finally{e.target.value='';}
 };
