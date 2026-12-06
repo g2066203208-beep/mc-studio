@@ -167,13 +167,50 @@ function closeDirectory(){document.body.classList.remove('directory-open');$('di
 $('directoryToggle').onclick=()=>{const open=document.body.classList.toggle('directory-open');$('directoryToggle').setAttribute('aria-expanded',String(open));};
 $('directoryClose').onclick=closeDirectory;
 
-$('total').textContent=entries.length;list();libraryReady=restoreLibrary();prepared.load().catch(()=>{});select(entries.some(e=>e.id===new URLSearchParams(location.search).get('id'))?new URLSearchParams(location.search).get('id'):entries[0]?.id);
+$('total').textContent=entries.length;list();libraryReady=restoreLibrary();prepared.load().catch(()=>{});
+const requestedId=new URLSearchParams(location.search).get('id');
+const firstEntry=entries.find(e=>e.id===requestedId)||entries[0];
+if(!previewMode)select(firstEntry?.id);
 
 if(previewMode){
  const note=document.createElement('span');note.id='previewRevision';note.className='preview-revision';note.textContent='施工预览 · '+entries[0].revision.slice(0,8);
  const refresh=document.createElement('button');refresh.id='previewRefresh';refresh.textContent='刷新版本';refresh.className='preview-refresh';
  $('feedIndex').hidden=true;$('prevBuilding').hidden=true;$('nextBuilding').hidden=true;document.querySelector('.feed-nav').append(note,refresh);
  let polling=false,downloadUrl=null;
+ function useDownload(buffer){
+  if(downloadUrl)URL.revokeObjectURL(downloadUrl);
+  downloadUrl=URL.createObjectURL(new Blob([buffer],{type:'application/octet-stream'}));
+  $('download').href=downloadUrl;
+ }
+ async function initialPreview(){
+  // Prefer the current construction branch. A slow or inconsistent release must not strand the viewer.
+  let timer;let candidate;
+  note.textContent='正在读取最新施工版本';
+  refresh.disabled=true;
+  try{
+   candidate=await Promise.race([
+    (async()=>{
+     const next=await previewApi.latestRevision();
+     if(next.sha256===firstEntry.revision)return null;
+     const buffer=await previewApi.verifiedRevision(next),structure=await readStructure(buffer);
+     if(structure.dimensions[0]!==16||structure.dimensions[2]!==16)throw Error('地基尺寸不符');
+     return {next,buffer,structure};
+    })(),
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('自动更新超时')),6500);})
+   ]);
+  }catch(e){note.textContent='施工预览 · 暂用底稿';}
+  finally{clearTimeout(timer);}
+  if(candidate){
+   const {next,structure}=candidate;
+   firstEntry.revision=next.sha256;firstEntry.count=structure.blocks.length;firstEntry.dimensions=structure.dimensions;
+   dataCache.set(firstEntry.id,Promise.resolve(structure));
+  }
+  try{
+   await select(firstEntry.id);
+   if(candidate)useDownload(candidate.buffer);
+   if(candidate||note.textContent==='正在读取最新施工版本')note.textContent='施工预览 · '+firstEntry.revision.slice(0,8);
+  }finally{refresh.disabled=false;}
+ }
  async function poll(){
   if(polling||document.hidden||working||!selected||!nbt)return;
   polling=true;refresh.disabled=true;
@@ -191,10 +228,10 @@ if(previewMode){
     dataCache.set(selected.id,Promise.resolve(updated));
     $('meta').textContent=updated.dimensions.join(' × ')+'  ·  '+updated.blocks.length.toLocaleString('zh-CN')+' 方块';
     $('layerValue').textContent=$('layer').value===$('layer').max?'全部':$('layer').value;
-    if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(new Blob([buffer],{type:'application/octet-stream'}));$('download').href=downloadUrl;
+    useDownload(buffer);
     list();note.textContent='施工预览 · '+next.sha256.slice(0,8);
    }catch(err){nbt=old;selected.revision=oldVersion;selected.count=oldCount;$('layer').max=oldMax;$('layer').value=oldLayer;working=false;throw err;}
   }catch(e){note.textContent='保留当前版本 · '+e.message;}finally{polling=false;refresh.disabled=false;}
  }
- refresh.onclick=poll;setInterval(poll,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+ refresh.onclick=poll;initialPreview().catch(fail);setInterval(poll,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 }
