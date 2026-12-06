@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'viewer/aero-world/showroom*'
+      - 'viewer/aero-world/nbt*'
+      - 'scripts/*nbt-library.mjs'
       - 'viewer/aero-world/builder.html'
       - 'scripts/showroom-fetch-vanilla.py'
       - '.github/workflows/aeroworld-showroom.yml'
