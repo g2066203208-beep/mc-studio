@@ -1,0 +1,69 @@
+name: Live hosted mobile UI verification
+on:
+  push:
+    branches: [feat/pixel-mobile-layout-v6]
+    paths: ['.github/workflows/live-mobile-ui.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          npm install --no-save playwright-core@1.51.1
+      - name: Open actual production URL with Chromium and test mobile controls
+        run: |
+          mkdir -p showroom-qa/live-mobile
+          node <<'JS'
+          const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{
+           const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+           try{
+            const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto('https://g2066203208-beep.github.io/mc-studio/construction-preview/?liveqa='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000});
+            await page.waitForFunction(()=>window.__workspace?.state.ready,null,{timeout:90000});
+            assert.ok((await page.locator('link[rel=stylesheet]').getAttribute('href')).includes('2246c3f61b3f'));
+            for(const [w,h] of [[320,568],[390,844],[844,390]]){
+             await page.setViewportSize({width:w,height:h});
+             await page.waitForTimeout(250);
+             const style=await page.locator('#previewRefresh').evaluate(el=>({shadow:getComputedStyle(el).boxShadow,rect:el.getBoundingClientRect().toJSON()}));
+             assert.ok(style.shadow.includes('0px 3px'));assert.ok(!style.shadow.includes('inset'));assert.ok(style.rect.right<=w&&style.rect.bottom<=h);
+             await page.screenshot({path:'showroom-qa/live-mobile/'+w+'-main.png'});
+             await page.locator('#modToggle').click();
+             const info=await page.locator('#modPanel').evaluate(el=>{const r=el.getBoundingClientRect(),l=el.querySelector('#modList');return {width:r.width,height:r.height,direction:getComputedStyle(l).flexDirection,scrollHeight:l.scrollHeight,clientHeight:l.clientHeight,scrollWidth:l.scrollWidth,clientWidth:l.clientWidth,rows:l.children.length}});
+             assert.ok(info.width>=w-2&&info.height>=h-2);assert.equal(info.direction,'column');assert.ok(info.scrollWidth<=info.clientWidth+1&&info.rows>=5);
+             await page.screenshot({path:'showroom-qa/live-mobile/'+w+'-resources.png'});
+             await page.locator('#modList').evaluate(el=>el.scrollTop=el.scrollHeight);
+             assert.ok(await page.locator('#modList').evaluate(el=>el.scrollTop+el.clientHeight>=el.scrollHeight-2));
+             await page.screenshot({path:'showroom-qa/live-mobile/'+w+'-resources-bottom.png'});
+             await page.locator('#modToggle').click();
+             await page.locator('#libraryOpen').click();
+             const box=await page.locator('#libraryDialog').boundingBox();assert.ok(box.width>=w-2&&box.height>=h-2);
+             await page.screenshot({path:'showroom-qa/live-mobile/'+w+'-library.png'});await page.locator('#libraryClose').click();
+             console.log('LIVE_UI_PASS',w,h,JSON.stringify(info));
+            }
+            assert.deepEqual(errors,[]);
+           }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-mobile-screenshots
+          path: showroom-qa/live-mobile/
+      - name: Save actual live screenshots separately
+        if: success()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f showroom-qa/live-mobile/
+          git commit -m 'Evidence: actual production mobile browser screenshots'
+          git push origin HEAD:refs/heads/qa/live-mobile-${GITHUB_SHA}
