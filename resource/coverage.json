@@ -1,0 +1,19 @@
+{
+  "limitations": [
+    "resource inventory is not registry",
+    "custom/external/inherited models may be unresolved",
+    "resource rotation is an estimate; native baked geometry is authoritative",
+    "no collision inferred from model",
+    "usage requires evidence"
+  ],
+  "native_block_count": null,
+  "native_collision_verified": 0,
+  "native_item_count": null,
+  "resource_blocks_with_some_geometry": 5769,
+  "resource_blocks_with_unresolved_models": 476,
+  "resource_blockstate_count": 5773,
+  "resource_item_model_count": 5963,
+  "sha256": "193c1469ece0bd281364e817cd099aae1e0929c2bbd34f835358a2e5b194125f",
+  "source_jar": "yuushya-1.21.0-neoforge-2.2.3.jar",
+  "usage_verified": 0
+}
