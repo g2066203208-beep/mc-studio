@@ -64,6 +64,14 @@ public final class WorkshopDriver {
                     String id=BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString();
                     if (!id.equals(t[4])) throw new IllegalStateException("Block mismatch at "+p+": expected "+t[4]+", got "+id);
                     checked++;
+                } else if (line.startsWith("STATE ")) {
+                    String[] t = line.split(" ");
+                    BlockPos p = new BlockPos(Integer.parseInt(t[1]),Integer.parseInt(t[2]),Integer.parseInt(t[3]));
+                    String[] kv = t[4].split("=");
+                    var state = level.getBlockState(p);
+                    boolean matches = state.getValues().entrySet().stream().anyMatch(e -> e.getKey().getName().equals(kv[0]) && e.getValue().toString().equals(kv[1]));
+                    if (!matches) throw new IllegalStateException("State mismatch at "+p+": "+t[4]+" actual "+state);
+                    checked++;
                 } else if (line.equals("EXPORT")) {
                     StructureTemplate template = new StructureTemplate();
                     template.fillFromWorld(level,new BlockPos(50,69,-2),new Vec3i(24,17,22),false,Blocks.STRUCTURE_VOID);

@@ -86,12 +86,15 @@ for y in (72,73): b(62,y,15,m('air'))
 b(62,72,15,m('spruce_door')+'[facing=north,half=lower,hinge=left,open=false,powered=false]')
 b(62,73,15,m('spruce_door')+'[facing=north,half=upper,hinge=left,open=false,powered=false]')
 # Stairs: five rises, each supported, unobstructed, west-side landing.
-for i in range(5):
+for i in range(4):
     y=72+i; z=5+i
     if i: fill(56,72,z,57,y-1,z,m('spruce_planks'))
     fill(56,y,z,57,y,z,m('spruce_stairs')+'[facing=south,half=bottom,shape=straight]')
-fill(56,76,10,57,76,11,m('spruce_planks'))
-for z in (4,5,6,7,8,9): b(58,77,z,m('spruce_fence'))
+fill(56,76,9,57,76,11,m('spruce_planks'))
+# V04: replace the fifth stair (which overshot the floor) with a level landing.
+# Guard the open edge without blocking the landing exit.
+for z in (4,5,6,7,8): b(55,77,z,m('spruce_fence'))
+for z in (4,5,6,7,8): b(58,77,z,m('spruce_fence'))
 # Interior partitions and usable 2-block openings.
 for y0 in (72,77):
     fill(63,y0,4,63,y0+3,14,m('smooth_sandstone'))
@@ -182,6 +185,15 @@ for x in (56,57,58):
 stage('06-upper-floor','67.5 79 10 facing 66 78 5')
 stage('07-street-front','62 76 -17 facing 62 76 5')
 stage('08-aerial','46 101 -29 facing 45 75 7')
+# V04 live state assertions: stairs rise south, landing and headroom remain clear.
+for i in range(4):
+    for x in (56,57):
+        current.append(f'STATE {x} {72+i} {5+i} facing=south')
+        current.append(f'STATE {x} {72+i} {5+i} half=bottom')
+        for dy in (1,2): current.append(f'CHECK {x} {72+i+dy} {5+i} minecraft:air')
+for x in (56,57):
+    for z in (9,10,11):
+        for y in (77,78): current.append(f'CHECK {x} {y} {z} minecraft:air')
 # Validate every planned position by live registry ID (not merely command count).
 for (x,y,z),block in sorted(expected.items()):
     # Air over floors may change into mod-free decorations only by explicit instructions.
@@ -189,7 +201,7 @@ for (x,y,z),block in sorted(expected.items()):
 current.append('EXPORT')
 stages.append(current)
 (out/'plan.txt').write_text('\n'.join(line for s in stages for line in s)+'\n')
-(out/'design-summary.json').write_text(json.dumps({'project':'AeroGarage Workshop v03','original_origin':[16,70,0],'extension_origin':[50,69,-2],'extension_size':[24,17,22],'planned_positions':len(expected),'phases':[s[0].split()[1] for s in stages]},indent=2))
+(out/'design-summary.json').write_text(json.dumps({'project':'AeroGarage Workshop v04','original_origin':[16,70,0],'extension_origin':[50,69,-2],'extension_size':[24,17,22],'planned_positions':len(expected),'phases':[s[0].split()[1] for s in stages]},indent=2))
 # New disposable test only: do not modify the locked config in Git.
 opts=instance/'options.txt'
 if opts.exists():
