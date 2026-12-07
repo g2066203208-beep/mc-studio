@@ -10,7 +10,7 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,10 +30,10 @@ jobs:
           cp "$p/YuushyaKnowledgeExport.java" "$dest/"
           export YUUSHYA_KNOWLEDGE_EXPORT="$PWD/native-audit/yuushya-knowledge.json"
           log="$RUNNER_TEMP/yuushya-knowledge.log"
-          timeout --kill-after=10s 25m bash "$p/start-linux.sh" "$RUNNER_TEMP/cloud-minecraft" > "$log" 2>&1 &
+          timeout --kill-after=10s 50m bash "$p/start-linux.sh" "$RUNNER_TEMP/cloud-minecraft" > "$log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
-          for i in $(seq 1 1400); do
+          for i in $(seq 1 2900); do
             if grep -q YUUSHYA_KNOWLEDGE_WRITTEN "$log" && test -s "$YUUSHYA_KNOWLEDGE_EXPORT"; then
               python3 "$p/check-launch.py" "$log" > native-audit/loader-summary.json
               python3 - <<'PY'
@@ -60,7 +60,9 @@ jobs:
             if ! kill -0 "$pid" 2>/dev/null; then break; fi
             sleep 1
           done
-          grep -E 'Caused by:|Exception|error:|FATAL|FAILED' "$log" | tail -100 || true
+          echo 'Native export did not complete; last progress and final log lines:'
+          grep -E 'YUUSHYA_KNOWLEDGE_|OutOfMemory|BUILD FAILED|Exception in thread|FATAL' "$log" | tail -80 || true
+          tail -60 "$log" || true
           exit 1
       - uses: actions/upload-artifact@v4
         if: always()

@@ -101,6 +101,7 @@ public final class YuushyaKnowledgeExport {
         String target=System.getenv("YUUSHYA_KNOWLEDGE_EXPORT");
         if(target==null||written||!(Minecraft.getInstance().screen instanceof TitleScreen))return;
         written=true;
+        System.out.println("YUUSHYA_KNOWLEDGE_STARTED");
         try{
             JsonArray blocks=new JsonArray(),items=new JsonArray();int states=0;
             for(Block block:BuiltInRegistries.BLOCK){
@@ -125,6 +126,7 @@ public final class YuushyaKnowledgeExport {
                 maxima.add("outline",ob.json());maxima.add("support",sb.json());
                 maxima.addProperty("status","union_of_successfully_sampled_baselines_not_proven_global_maximum");
                 row.add("observed_maximum_envelopes",maxima);blocks.add(row);
+                if(blocks.size()%100==0)System.out.println("YUUSHYA_KNOWLEDGE_PROGRESS blocks="+blocks.size()+" states="+states);
             }
             for(Item item:BuiltInRegistries.ITEM){
                 var id=BuiltInRegistries.ITEM.getKey(item);
