@@ -197,9 +197,10 @@ const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const expected=require('./viewer/construction-preview/catalog.json');
 (async()=>{
+ let p;
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try {
-  const p=await browser.newPage();
+  p=await browser.newPage();
   const base='http://127.0.0.1:8765';
   await p.route(base+'/minecraft-buildings/**',async r=>r.fulfill({response:await r.fetch({url:r.request().url().replace('/minecraft-buildings/','/aero-world/')})}));
   await p.route('https://api.github.com/**',r=>r.fulfill({status:429,headers:{'access-control-allow-origin':'*'},body:'{}'}));
@@ -242,6 +243,6 @@ const expected=require('./viewer/construction-preview/catalog.json');
   assert.match(await p.locator('#name').textContent(),/电影院/);
   console.log('VISUAL_CATALOG_MOBILE_OK',expected.length);
 
- } finally {await browser.close();}
+ } finally {if(p)await p.unrouteAll({behavior:'ignoreErrors'});await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
 JS
