@@ -209,7 +209,20 @@ const expected=require('./viewer/construction-preview/catalog.json');
   assert.equal(await p.locator('#buildings .building').count(),expected.length);
   assert.match(await p.locator('#name').textContent(),/电影院/);
   assert.ok(expected.length>=25);
+  const category=p.getByLabel('建筑分类');
+  await category.selectOption('transport');
+  const roads=await p.locator('#buildings .building').evaluateAll(bs=>bs.map(b=>b.dataset.id));
+  assert.deepEqual(roads.sort(),expected.filter(e=>e.id.startsWith('road_')||e.id==='yuushya_large_parking').map(e=>e.id).sort());
+  await category.selectOption('leisure');
+  await p.locator('#search').fill('电影');
+  assert.deepEqual(await p.locator('#buildings .building').evaluateAll(bs=>bs.map(b=>b.dataset.id)),['yuushya_cinema']);
+  await category.selectOption('food');
+  assert.equal(await p.locator('#buildings .building').count(),0);
+  await p.locator('#search').fill('');
+  await category.selectOption('all');
+  assert.equal(await p.locator('#buildings .building').count(),expected.length);
   console.log('CONSTRUCTION_API_UNAVAILABLE_OK',expected.length);
+  console.log('CONSTRUCTION_CATEGORY_AND_SEARCH_OK',roads.length);
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
 JS
