@@ -138,3 +138,78 @@ node "$root/gallery-preview-test.cjs"
 node "$root/gallery-mobile-layout-test.cjs"
 
 node "$root/voxel-editor-test.cjs"
+
+
+# Ship a complete, same-origin construction library even when the browser's
+# anonymous GitHub API request is rate limited or unavailable.
+snapshot_dir="$(mktemp -d)"
+git fetch --no-tags origin "$library_commit"
+git archive FETCH_HEAD blueprints | tar -x -C "$snapshot_dir"
+python3 - "$snapshot_dir/blueprints" "$library_commit" <<'PY'
+import hashlib, json, re, shutil, sys
+from pathlib import Path
+import nbtlib
+source=Path(sys.argv[1])
+commit=sys.argv[2]
+target=Path('viewer/construction-preview')
+catalog=target/'catalog.json'
+rows=json.loads(catalog.read_text())
+by_id={r['id']:r for r in rows}
+files=sorted(p for p in source.glob('*.nbt') if p.is_file() and re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}\.nbt',p.name))
+ids={p.stem for p in files}
+assert len(ids)>=25 and {'residence','modern_convenience_store','yuushya_cinema','yuushya_school_campus'}<=ids, 'Refusing to deploy a partial construction library'
+for src in files:
+    b=src.read_bytes()
+    assert 0<len(b)<=32*1024*1024, src
+    n=nbtlib.load(src)
+    pal=n['palette']
+    count=sum(str(pal[x['state']]['Name']) not in ('minecraft:air','minecraft:cave_air','minecraft:void_air') for x in n['blocks'])
+    row=by_id.get(src.stem)
+    if row is None:
+        row={'id':src.stem,'name':src.stem.replace('_',' '),'tag':'施工蓝图','mods':[],'unresolvedNamespaces':[]}
+        rows.append(row)
+    name=row.get('file',src.name)
+    (target/name).write_bytes(b)
+    rev=hashlib.sha256(b).hexdigest()
+    row.update(file=name,revision=rev,count=count,dimensions=list(map(int,n['size'])),libraryCommit=commit)
+    meta=src.with_suffix('.json')
+    if meta.is_file():
+        doc=json.loads(meta.read_text())
+        for key in ('name','tag'):
+            if isinstance(doc.get(key),str) and doc[key].strip():
+                row[key]=doc[key].strip()[:100]
+    cover=src.with_suffix('.webp')
+    if cover.is_file():
+        shutil.copyfile(cover,target/cover.name)
+        row['thumbnail']=cover.name
+assert len(rows)==len(ids)==len({r['id'] for r in rows})
+out=target/'catalog.json.tmp'
+out.write_text(json.dumps(rows,ensure_ascii=False),encoding='utf-8')
+out.replace(catalog)
+print('FULL_CONSTRUCTION_SNAPSHOT',commit,len(rows))
+PY
+rm -r "$snapshot_dir"
+
+# Reproduce the reported failure: deny the live GitHub directory and verify that
+# both the list and selector still offer the entire packaged snapshot.
+node <<'JS'
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const expected=require('./viewer/construction-preview/catalog.json');
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ try {
+  const p=await browser.newPage();
+  const base='http://127.0.0.1:8765';
+  await p.route(base+'/minecraft-buildings/**',async r=>r.fulfill({response:await r.fetch({url:r.request().url().replace('/minecraft-buildings/','/aero-world/')})}));
+  await p.route('https://api.github.com/**',r=>r.fulfill({status:429,headers:{'access-control-allow-origin':'*'},body:'{}'}));
+  await p.route('https://raw.githubusercontent.com/**',r=>r.abort());
+  await p.goto(base+'/construction-preview/?id=yuushya_cinema');
+  await p.waitForFunction(({count})=>document.querySelectorAll('#constructionPicker option').length===count&&document.querySelector('#meta')?.textContent.includes('方块'),{count:expected.length},{timeout:30000});
+  assert.equal(await p.locator('#buildings .building').count(),expected.length);
+  assert.match(await p.locator('#name').textContent(),/电影院/);
+  assert.ok(expected.length>=25);
+  console.log('CONSTRUCTION_API_UNAVAILABLE_OK',expected.length);
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
+JS
