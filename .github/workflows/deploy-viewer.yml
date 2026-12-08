@@ -94,6 +94,12 @@ jobs:
           curl --fail --location --retry 5 --retry-all-errors --max-time 25 "$url" -o /tmp/blueprint-index.html
           grep -q '建筑蓝图库' /tmp/blueprint-index.html
           grep -q '我的支持库' /tmp/blueprint-index.html
+          curl -fsSL --retry 5 --retry-all-errors "${url}workspace.js?v=${GITHUB_SHA:0:12}" -o /tmp/live-workspace.js
+          grep -Fq 'creativeStart' /tmp/live-workspace.js
+          grep -Fq "controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE" /tmp/live-workspace.js
+          grep -Fq "workspace.js?v=${GITHUB_SHA:0:12}" /tmp/blueprint-index.html
+          echo "LIVE_CREATIVE_AND_WORLD_ORBIT_SOURCE_VERIFIED"
+
           curl --fail --location --max-time 25 "${url}support-library.js" -o /tmp/support-library.js
           grep -q 'indexedDB' /tmp/support-library.js
           curl --fail --location --max-time 25 "${url}blueprints/catalog.json" -o /tmp/gallery-catalog.json
