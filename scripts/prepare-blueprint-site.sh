@@ -223,6 +223,24 @@ const expected=require('./viewer/construction-preview/catalog.json');
   assert.equal(await p.locator('#buildings .building').count(),expected.length);
   console.log('CONSTRUCTION_API_UNAVAILABLE_OK',expected.length);
   console.log('CONSTRUCTION_CATEGORY_AND_SEARCH_OK',roads.length);
+  await p.setViewportSize({width:390,height:844});
+  await p.goto(base+'/construction-preview/');
+  const catalog=p.locator('#visualCatalog[open]');
+  await catalog.waitFor();
+  await p.waitForFunction(n=>document.querySelectorAll('#visualCatalog .mc-catalog-card').length===n,expected.length);
+  assert.ok(await catalog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await catalog.getByRole('button',{name:/^文化休闲/}).click();
+  await catalog.getByRole('searchbox',{name:'在蓝图库中搜索'}).fill('电影');
+  await catalog.getByRole('combobox',{name:'蓝图占地'}).selectOption('large');
+  const match=catalog.locator('.mc-catalog-card');
+  assert.equal(await match.count(),1);
+  assert.equal(await match.getAttribute('data-id'),'yuushya_cinema');
+  await p.waitForFunction(()=>{const i=document.querySelector('#visualCatalog .mc-catalog-card img');return i?.complete&&i.naturalWidth>0});
+  await match.click();
+  assert.equal(await p.locator('#visualCatalog[open]').count(),0);
+  assert.match(await p.locator('#name').textContent(),/电影院/);
+  console.log('VISUAL_CATALOG_MOBILE_OK',expected.length);
+
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
 JS
