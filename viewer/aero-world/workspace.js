@@ -168,7 +168,84 @@ function refreshCatalogCategories(){
  }));
  catalogCategorySelect.value=activeCatalogCategory;
 }
-function list(){refreshCatalogCategories();const q=$('search').value.trim().toLowerCase();const found=entries.filter(e=>catalogMatches(e,activeCatalogCategory,q));$('buildings').replaceChildren(...found.map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';if(!previewMode)img.src='./showroom-images/'+e.thumbnail;else if(e.remote?.cover){img.src=e.remote.cover;img.referrerPolicy='no-referrer';}else if(e.thumbnail)img.src=previewBase+e.thumbnail+new URL(import.meta.url).search;else img.hidden=true;img.loading=previewMode?'eager':'lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+(Number.isInteger(e.count)?e.count.toLocaleString('zh-CN')+' 块':'待读取');text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id).then(()=>{if(previewMode)window.__pollConstruction?.();});closeDirectory();};return b;}));if(!found.length){const msg=document.createElement('p');msg.textContent='这个分类下没有匹配的蓝图';msg.setAttribute('role','status');$('buildings').append(msg);}}
+
+let visualCatalog=null,visualCategory='all',visualSearch=null,visualSize=null,visualCards=null,visualTabs=null,visualStatus=null;
+function visualCover(e){
+ return e.thumbnail ? previewBase+e.thumbnail+new URL(import.meta.url).search : (e.remote?.cover||'');
+}
+function renderVisualCatalog(){
+ if(!visualCatalog?.open)return;
+ const q=visualSearch.value.trim().toLowerCase();
+ const counts=new Map([['all',entries.length]]);
+ for(const e of entries){const k=catalogCategory(e);counts.set(k,(counts.get(k)||0)+1);}
+ if(!counts.has(visualCategory))visualCategory='all';
+ const active=visualTabs.contains(document.activeElement)?document.activeElement.dataset.category:null;
+ visualTabs.replaceChildren(...catalogCategories.filter(([k])=>counts.has(k)).map(([k,label])=>{
+  const b=document.createElement('button');b.type='button';b.dataset.category=k;
+  b.setAttribute('aria-pressed',String(k===visualCategory));
+  b.textContent=label+' '+counts.get(k);
+  b.onclick=()=>{visualCategory=k;renderVisualCatalog();visualCards.scrollTop=0;};
+  return b;
+ }));
+ if(active)Array.from(visualTabs.children).find(b=>b.dataset.category===active)?.focus({preventScroll:true});
+ const size=visualSize.value;
+ const found=entries.filter(e=>catalogMatches(e,visualCategory,q)&&(!size||e.dimensions?.length===3&&(size==='small'?e.dimensions[0]<=16&&e.dimensions[2]<=16:e.dimensions[0]>16||e.dimensions[2]>16)));
+ visualStatus.textContent='显示 '+found.length+' / '+entries.length+' 项';
+ visualCards.replaceChildren(...found.map(e=>{
+  const b=document.createElement('button');b.type='button';b.className='mc-catalog-card';b.dataset.id=e.id;
+  const thumb=document.createElement('span');thumb.className='mc-catalog-thumb';
+  const src=visualCover(e), live=e.remote?.cover;
+  if(src){const img=new Image();img.alt='';img.loading='lazy';img.decoding='async';img.src=src;
+   img.onerror=()=>{if(live&&img.src!==live)img.src=live;else img.remove();};thumb.append(img);}
+  const info=document.createElement('span');info.className='mc-catalog-copy';
+  const kind=document.createElement('small');kind.textContent=catalogCategories.find(([k])=>k===catalogCategory(e))?.[1]||'其他';
+  const name=document.createElement('strong');name.textContent=e.name;
+  const meta=document.createElement('span');
+  meta.textContent=[e.dimensions?.join(' × '),Number.isInteger(e.count)?e.count.toLocaleString('zh-CN')+' 方块':null].filter(Boolean).join(' · ');
+  info.append(kind,name,meta);b.append(thumb,info);
+  b.onclick=()=>{visualCatalog.close();closeDirectory();void select(e.id);};
+  return b;
+ }));
+ if(!found.length){const empty=document.createElement('p');empty.textContent='没有匹配的蓝图。可以清空搜索或放宽尺寸。';visualCards.append(empty);}
+}
+function openVisualCatalog(){
+ if(!visualCatalog.open){visualCatalog.showModal();renderVisualCatalog();}
+}
+if(previewMode){
+ const css=document.createElement('style');css.textContent=`
+ .mc-catalog{box-sizing:border-box;width:min(1120px,96vw);max-width:none;max-height:92dvh;padding:0;border:2px solid #7e8e74;background:#eeefe5;color:#203125;border-radius:14px;box-shadow:0 18px 70px #14201899}
+ .mc-catalog[open]{display:flex;flex-direction:column}.mc-catalog::backdrop{background:#172116b3}
+ .mc-catalog-head{padding:20px 22px 12px;background:#e2e9d9;border-bottom:1px solid #bbc7b4}
+ .mc-catalog-title{display:flex;gap:12px;align-items:center;justify-content:space-between}.mc-catalog-title h2{margin:0;font-size:clamp(19px,4vw,29px)}
+ .mc-catalog-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+ .mc-catalog-controls input,.mc-catalog-controls select{box-sizing:border-box;min-height:38px;border:1px solid #8a9b80;background:#f7f8f1;color:#203125;padding:6px 9px}
+ .mc-catalog-controls input{flex:1;min-width:130px}
+ .mc-catalog-tabs{display:flex;flex-wrap:wrap;gap:5px}.mc-catalog-tabs button,.mc-catalog-close{font:inherit;font-size:13px;min-height:34px;padding:5px 9px;border:1px solid #839678;background:#f3f7ef;color:#253726;border-radius:6px;cursor:pointer}
+ .mc-catalog-tabs [aria-pressed=true]{background:#355b3d;color:white;border-color:#354d38}
+ .mc-catalog-status{margin:8px 0 0;color:#3e5240;font-size:12px}
+ .mc-catalog-grid{overflow:auto;overscroll-behavior:contain;min-height:0;padding:15px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:12px;align-content:start}
+ .mc-catalog-card{display:grid;min-width:0;padding:0;text-align:left;border:1px solid #acb8a4;background:#fafbf6;color:#203125;border-radius:8px;overflow:hidden;cursor:pointer;box-shadow:none;white-space:normal}
+ .mc-catalog-card:hover,.mc-catalog-card:focus-visible{outline:2px solid #54754e;outline-offset:1px}
+ .mc-catalog-thumb{display:grid;place-items:center;width:100%;aspect-ratio:16/10;background:#dce4d6;overflow:hidden}
+ .mc-catalog-thumb img{width:100%;height:100%;object-fit:contain}
+ .mc-catalog-copy{padding:9px 10px;display:grid;gap:3px;line-height:1.3}.mc-catalog-copy strong{font-size:15px}.mc-catalog-copy span{color:#4c5c4d;font-size:12px}.mc-catalog-copy small{color:#416344;font-size:11px}
+ @media(max-width:1049px){#directoryToggle{display:none}}
+ @media(max-width:600px){.mc-catalog{width:100vw;max-height:96dvh;border-radius:8px}.mc-catalog-head{padding:12px}.mc-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:7px}.mc-catalog-copy{padding:6px}.mc-catalog-copy strong{font-size:13px}}
+ `;
+ document.head.append(css);
+ visualCatalog=document.createElement('dialog');visualCatalog.className='mc-catalog';visualCatalog.id='visualCatalog';visualCatalog.setAttribute('aria-labelledby','visualCatalogTitle');
+ visualCatalog.innerHTML='<header class="mc-catalog-head"><div class="mc-catalog-title"><h2 id="visualCatalogTitle">施工蓝图库</h2><button type="button" class="mc-catalog-close">返回模型</button></div><div class="mc-catalog-controls"><input type="search" aria-label="在蓝图库中搜索" placeholder="搜索建筑，例如电影院"><select aria-label="蓝图占地"><option value="">所有占地</option><option value="small">单区块（≤16×16）</option><option value="large">多区块</option></select></div><nav class="mc-catalog-tabs" aria-label="浏览蓝图分类"></nav><p class="mc-catalog-status" role="status"></p></header><section class="mc-catalog-grid" aria-label="蓝图缩略图"></section>';
+ document.body.append(visualCatalog);
+ visualSearch=visualCatalog.querySelector('input');visualSize=visualCatalog.querySelector('select');visualTabs=visualCatalog.querySelector('nav');visualStatus=visualCatalog.querySelector('.mc-catalog-status');visualCards=visualCatalog.querySelector('.mc-catalog-grid');
+ visualSearch.oninput=()=>{renderVisualCatalog();visualCards.scrollTop=0;};visualSize.onchange=visualSearch.oninput;
+ visualCatalog.querySelector('.mc-catalog-close').onclick=()=>visualCatalog.close();
+ const launch=document.createElement('button');launch.id='visualCatalogOpen';launch.type='button';launch.className='top-btn';launch.textContent='蓝图库';launch.onclick=openVisualCatalog;
+ $('directoryToggle').insertAdjacentElement('afterend',launch);
+ const entry=new URLSearchParams(initialSearch);
+ if(entry.get('view')==='catalog'||(!entry.has('id')&&!entry.has('mode')&&entry.get('view')!=='model'))openVisualCatalog();
+}
+
+function list(){refreshCatalogCategories();renderVisualCatalog();const q=$('search').value.trim().toLowerCase();const found=entries.filter(e=>catalogMatches(e,activeCatalogCategory,q));$('buildings').replaceChildren(...found.map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';if(!previewMode)img.src='./showroom-images/'+e.thumbnail;else if(e.remote?.cover){img.src=e.remote.cover;img.referrerPolicy='no-referrer';}else if(e.thumbnail)img.src=previewBase+e.thumbnail+new URL(import.meta.url).search;else img.hidden=true;img.loading=previewMode?'eager':'lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+(Number.isInteger(e.count)?e.count.toLocaleString('zh-CN')+' 块':'待读取');text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id).then(()=>{if(previewMode)window.__pollConstruction?.();});closeDirectory();};return b;}));if(!found.length){const msg=document.createElement('p');msg.textContent='这个分类下没有匹配的蓝图';msg.setAttribute('role','status');$('buildings').append(msg);}}
 function mark(){for(const b of $('buildings').children){const on=b.dataset.id===selected?.id;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))}}
 function materialList(){if(!nbt)return;$('materials').replaceChildren(...materials(nbt.blocks).map(({id,count})=>{const d=document.createElement('div');d.className='material-row';const a=document.createElement('span'),b=document.createElement('b');a.textContent=id;b.textContent=count.toLocaleString('zh-CN');d.append(a,b);return d;}));}
 function panel(open){if(open)viewPanel(false);$('materialsPanel').hidden=!open;$('materialsButton').setAttribute('aria-expanded',String(open));if(open)materialList();}
