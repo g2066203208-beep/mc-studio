@@ -231,7 +231,7 @@ const expected=require('./viewer/construction-preview/catalog.json');
   await p.waitForFunction(n=>document.querySelectorAll('#visualCatalog .mc-catalog-card').length===n,expected.length);
   assert.ok(await catalog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.equal(new URL(p.url()).searchParams.has('id'),false);
-  await catalog.getByRole('button',{name:/^文化休闲/}).click();
+  await catalog.locator('.mc-catalog-tabs [data-category=leisure]').click();
   await catalog.getByRole('searchbox',{name:'在蓝图库中搜索'}).fill('电影');
   await catalog.getByRole('combobox',{name:'蓝图占地'}).selectOption('large');
   const match=catalog.locator('.mc-catalog-card');
