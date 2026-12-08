@@ -114,7 +114,61 @@ controls.addEventListener('change',requestFrame);
 requestFrame();
 function busy(msg){working=true;$('loading').hidden=false;$('loadText').textContent=msg;$('retry').hidden=true;$('loading').querySelector('.spinner').hidden=false;$('warning').hidden=true;}
 function fail(e){console.error('WORKSPACE_RENDER_FAILURE',e);working=false;$('loading').hidden=false;$('loadText').textContent=previewMode&&!nbt?'蓝图暂未同步':'材质加载失败';$('loading').querySelector('.spinner').hidden=true;$('retry').hidden=false;$('assetStatus').textContent=String(e.message||e);}
-function list(){const q=$('search').value.trim().toLowerCase();$('buildings').replaceChildren(...entries.filter(e=>[e.name,e.tag,e.id].some(s=>s.toLowerCase().includes(q))).map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';if(!previewMode)img.src='./showroom-images/'+e.thumbnail;else if(e.remote?.cover){img.src=e.remote.cover;img.referrerPolicy='no-referrer';}else if(e.thumbnail)img.src=previewBase+e.thumbnail+new URL(import.meta.url).search;else img.hidden=true;img.loading=previewMode?'eager':'lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+(Number.isInteger(e.count)?e.count.toLocaleString('zh-CN')+' 块':'待读取');text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id).then(()=>{if(previewMode)window.__pollConstruction?.();});closeDirectory();};return b;}));}
+
+const catalogCategories=[
+ ['all','全部'],
+ ['housing','住宅'],
+ ['food','餐饮零售'],
+ ['leisure','文化休闲'],
+ ['public','公共服务'],
+ ['business','商务商业'],
+ ['transport','道路交通'],
+ ['other','其他'],
+];
+const catalogCategoryIds={
+ housing:new Set(['brick_timber_home','residence','side_courtyard_home']),
+ food:new Set(['corner_tavern','modern_convenience_store','senluo_kitchen','yuushya_corner_cafe','yuushya_modern_bakery']),
+ leisure:new Set(['yuushya_cinema','yuushya_city_park','yuushya_concert_hall']),
+ public:new Set(['yuushya_city_hall','yuushya_fire_station','yuushya_general_hospital','yuushya_police_station','yuushya_school_campus']),
+ business:new Set(['yuushya_bank','yuushya_car_dealership','yuushya_office_tower']),
+ transport:new Set(['yuushya_large_parking']),
+};
+function catalogCategory(entry){
+ if(entry.id.startsWith('road_'))return 'transport';
+ for(const [id,set] of Object.entries(catalogCategoryIds))if(set.has(entry.id))return id;
+ const name=String(entry.name||'');
+ if(/隧道|车站|停车|路口|公路/.test(name))return 'transport';
+ if(/住宅|公寓|小宅|别墅/.test(name))return 'housing';
+ if(/咖啡|酒馆|厨房|餐厅|面包|便利店|零售/.test(name))return 'food';
+ if(/影院|电影院|体育|公园|音乐|剧院|画室|美术|博物/.test(name))return 'leisure';
+ if(/医院|消防|学校|警察|市政|图书馆/.test(name))return 'public';
+ if(/银行|办公|展厅|商场|商务/.test(name))return 'business';
+ return 'other';
+}
+function catalogMatches(entry,category,q){
+ const group=catalogCategory(entry);
+ return (category==='all'||category===group)&&[entry.name,entry.tag,entry.id,catalogCategories.find(([k])=>k===group)?.[1]].some(s=>String(s||'').toLowerCase().includes(q));
+}
+let activeCatalogCategory='all', catalogCategorySelect=null;
+if(previewMode){
+ const label=document.createElement('label');label.htmlFor='catalogCategory';label.textContent='建筑分类';
+ label.style.cssText='display:grid;gap:5px;font-size:12px;font-weight:700;color:inherit';
+ catalogCategorySelect=document.createElement('select');catalogCategorySelect.id='catalogCategory';
+ catalogCategorySelect.style.cssText='width:100%;min-width:0;min-height:36px;padding:4px 7px;color:#2c3929;background:#eeeee2;border:2px solid #a8b29c;font:inherit';
+ label.append(catalogCategorySelect);$('search').insertAdjacentElement('afterend',label);
+ catalogCategorySelect.addEventListener('change',()=>{activeCatalogCategory=catalogCategorySelect.value;list();$('buildings').scrollTop=0;});
+}
+function refreshCatalogCategories(){
+ if(!catalogCategorySelect)return;
+ const counts=new Map([['all',entries.length]]);
+ for(const e of entries){const k=catalogCategory(e);counts.set(k,(counts.get(k)||0)+1);}
+ if(!counts.has(activeCatalogCategory))activeCatalogCategory='all';
+ catalogCategorySelect.replaceChildren(...catalogCategories.filter(([id])=>id==='all'||counts.has(id)).map(([id,name])=>{
+  const o=document.createElement('option');o.value=id;o.textContent=name+'（'+(counts.get(id)||0)+'）';return o;
+ }));
+ catalogCategorySelect.value=activeCatalogCategory;
+}
+function list(){refreshCatalogCategories();const q=$('search').value.trim().toLowerCase();const found=entries.filter(e=>catalogMatches(e,activeCatalogCategory,q));$('buildings').replaceChildren(...found.map(e=>{const b=document.createElement('button');b.className='building'+(e.id===selected?.id?' selected':'');b.dataset.id=e.id;b.setAttribute('aria-pressed',String(e.id===selected?.id));const img=new Image();img.className='thumb';img.alt='';if(!previewMode)img.src='./showroom-images/'+e.thumbnail;else if(e.remote?.cover){img.src=e.remote.cover;img.referrerPolicy='no-referrer';}else if(e.thumbnail)img.src=previewBase+e.thumbnail+new URL(import.meta.url).search;else img.hidden=true;img.loading=previewMode?'eager':'lazy';img.decoding='async';img.onerror=()=>{img.style.visibility='hidden'};const text=document.createElement('span');text.className='item-copy';const title=document.createElement('strong');title.textContent=e.name;const meta=document.createElement('small');meta.textContent=e.tag+' · '+(Number.isInteger(e.count)?e.count.toLocaleString('zh-CN')+' 块':'待读取');text.append(title,meta);b.append(img,text);b.onclick=()=>{select(e.id).then(()=>{if(previewMode)window.__pollConstruction?.();});closeDirectory();};return b;}));if(!found.length){const msg=document.createElement('p');msg.textContent='这个分类下没有匹配的蓝图';msg.setAttribute('role','status');$('buildings').append(msg);}}
 function mark(){for(const b of $('buildings').children){const on=b.dataset.id===selected?.id;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on))}}
 function materialList(){if(!nbt)return;$('materials').replaceChildren(...materials(nbt.blocks).map(({id,count})=>{const d=document.createElement('div');d.className='material-row';const a=document.createElement('span'),b=document.createElement('b');a.textContent=id;b.textContent=count.toLocaleString('zh-CN');d.append(a,b);return d;}));}
 function panel(open){if(open)viewPanel(false);$('materialsPanel').hidden=!open;$('materialsButton').setAttribute('aria-expanded',String(open));if(open)materialList();}
