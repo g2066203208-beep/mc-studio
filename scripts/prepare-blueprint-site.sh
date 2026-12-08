@@ -265,7 +265,13 @@ const expected=require('./viewer/construction-preview/catalog.json');
   await p.mouse.click(p1.x,p1.y);
   assert.equal((await state()).cells.length,1);
   await p.keyboard.press('Escape');
-  await p.mouse.click(p0.x,p0.y);
+  const placed=(await state()).cells[0];
+  // Rendering a large Mod template changes the viewport width; project the current ground position again.
+  const pick=await plot(placed.x+1,placed.z+1);
+  await p.mouse.move(pick.x,pick.y);
+  await p.waitForFunction(([x,z])=>{const q=window.__worldPlanner.state.hover;return q?.x===x&&q?.z===z;},[placed.x+1,placed.z+1]);
+  await p.mouse.click(pick.x,pick.y);
+  assert.equal(await p.locator('#worldRemove').isEnabled(),true,'Clicking inside the placed footprint should select the whole school');
   await p.keyboard.press('Delete');
   await p.waitForFunction(()=>window.__worldPlanner.state.cells.length===0&&!window.__worldPlanner.state.pending);
   await p.keyboard.press('Control+z');
