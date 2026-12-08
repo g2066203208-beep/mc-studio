@@ -9,17 +9,23 @@ try{
  await page.waitForFunction(()=>window.__creative?.state.active);
  const playBefore=await page.evaluate(()=>window.__creative.state);
  assert.equal(playBefore.sourceCount,674);assert.equal(playBefore.flying,true);
- await page.keyboard.down('w');await page.waitForTimeout(600);await page.keyboard.up('w');
+ await page.keyboard.down('KeyW');try{await page.waitForFunction(p=>window.__creative.state.position[2]<p-.3,playBefore.position[2],{timeout:10000});}catch(e){console.log('CREATIVE_MOVEMENT_FAILURE',JSON.stringify(await page.evaluate(()=>window.__creative.state)));throw e;}finally{await page.keyboard.up('KeyW');}
  const playAfter=await page.evaluate(()=>window.__creative.state);
  assert.ok(playAfter.position[2]<playBefore.position[2]-.3,'first person movement');
- await page.keyboard.press('f');assert.equal(await page.evaluate(()=>window.__creative.state.flying),false);
+ await page.keyboard.press('KeyF');assert.equal(await page.evaluate(()=>window.__creative.state.flying),false);
  await page.screenshot({path:out+'/creative-building.png'});
  await page.evaluate(()=>document.exitPointerLock?.());await page.locator('#creativeExit').click();
  await page.waitForFunction(()=>!window.__creative.state.active);
  assert.equal((await ready('cottage')).report.count,674);
  await page.locator('#worldToggle').click();await page.waitForFunction(()=>window.__worldPlanner.state.on&&!window.__worldPlanner.state.pending);
+ const beforeOrbit=await page.evaluate(()=>window.__workspace.state.camera);
+ const stage=await page.locator('#canvas').boundingBox();const cx=stage.x+stage.width*.5,cy=stage.y+stage.height*.5;
+ await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+90,cy+40,{steps:8});await page.mouse.up();
+ await page.waitForFunction(c=>Math.abs(window.__workspace.state.camera.azimuth-c.azimuth)>.08&&Math.abs(window.__workspace.state.camera.polar-c.polar)>.04,beforeOrbit);
+ assert.equal(await page.evaluate(()=>window.__worldPlanner.state.cells.length),0,'orbit drag must not place a template');
+ await page.screenshot({path:out+'/world-orbit.png'});
  await page.locator('#creativeStart').click();await page.waitForFunction(()=>window.__creative.state.active&&window.__creative.state.world);
- await page.keyboard.down('Space');await page.waitForTimeout(350);await page.keyboard.up('Space');
+ const height=await page.evaluate(()=>window.__creative.state.position[1]);await page.keyboard.down('Space');try{await page.waitForFunction(y=>window.__creative.state.position[1]>y+.2,height,{timeout:10000});}finally{await page.keyboard.up('Space');}
  await page.screenshot({path:out+'/creative-world.png'});await page.evaluate(()=>document.exitPointerLock?.());await page.locator('#creativeExit').click();
  await page.locator('#worldExit').click();await ready('cottage');
  console.log('PASS creative first-person movement, flight toggle, original NBT restore and world entry');
