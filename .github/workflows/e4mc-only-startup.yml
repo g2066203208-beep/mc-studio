@@ -1,0 +1,118 @@
+name: NeoForge 1.21.1 - e4mc only startup
+on:
+  push:
+    branches: [feat/e4mc-only-startup-20261208]
+    paths: ['.github/workflows/e4mc-only-startup.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri imagemagick
+      - name: Prepare isolated game with exactly one external mod
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/e4mc-only"
+          mkdir -p "$root/game/mods" "$root/build" "$root/evidence"
+          export ROOT="$root"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request, urllib.parse
+          root=pathlib.Path(os.environ["ROOT"])
+          url="https://api.modrinth.com/v2/project/e4mc/version?"+urllib.parse.urlencode({"loaders":json.dumps(["neoforge"]),"game_versions":json.dumps(["1.21.1"])})
+          def get(url):
+              return urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"MC-Studio-e4mc-startup-test/1.0 (github.com/g2066203208-beep/mc-studio)"}),timeout=60).read()
+          versions=json.loads(get(url))
+          eligible=[v for v in versions if v["version_type"]=="release" and "neoforge" in v["loaders"] and "1.21.1" in v["game_versions"] and not any(d["dependency_type"]=="required" for d in v.get("dependencies",[]))]
+          if not eligible: raise SystemExit("No compatible standalone release found")
+          v=eligible[0]
+          f=next(f for f in v["files"] if f["primary"] and f["filename"].endswith(".jar"))
+          assert f["url"].startswith("https://cdn.modrinth.com/")
+          data=get(f["url"])
+          assert hashlib.sha512(data).hexdigest()==f["hashes"]["sha512"]
+          (root/"game/mods"/pathlib.Path(f["filename"]).name).write_bytes(data)
+          (root/"evidence/mod.json").write_text(json.dumps({"minecraft":"1.21.1","neoforge":"21.1.268","java":21,"version":v["version_number"],"version_id":v["id"],"file":f["filename"],"sha512":f["hashes"]["sha512"],"external_mod_count":1},indent=2))
+          print((root/"evidence/mod.json").read_text())
+          PY
+          cat > "$root/build/settings.gradle" <<'EOF'
+          pluginManagement {
+              repositories {
+                  maven { url = uri('https://maven.neoforged.net/releases') }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = 'e4mc-only'
+          EOF
+          cat > "$root/build/build.gradle" <<'EOF'
+          plugins {
+              id 'java'
+              id 'net.neoforged.moddev' version '2.0.148'
+          }
+          java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+          neoForge {
+              version = '21.1.268'
+              runs {
+                  client {
+                      client()
+                      gameDirectory = project.file(System.getenv('RUNNER_TEMP') + '/e4mc-only/game')
+                      jvmArguments.addAll('-Xms512m', '-Xmx3g')
+                      programArguments.addAll('--width', '1280', '--height', '720')
+                  }
+              }
+          }
+          EOF
+          printf 'org.gradle.jvmargs=-Xmx2g\norg.gradle.workers.max=4\n' > "$root/build/gradle.properties"
+          test "$(find "$root/game/mods" -maxdepth 1 -name '*.jar' | wc -l)" -eq 1
+      - name: Launch Minecraft client and verify startup
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LP_NUM_THREADS: '4'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/e4mc-only"
+          log="$root/evidence/client.log"
+          Xvfb :91 -screen 0 1280x720x24 -nolisten tcp > "$root/evidence/xvfb.log" 2>&1 &
+          display_pid=$!
+          export DISPLAY=:91
+          trap 'kill "${game_pid:-0}" "$display_pid" 2>/dev/null || true' EXIT
+          sleep 2
+          bash "$GITHUB_WORKSPACE/mod/gradlew" --no-daemon -p "$root/build" runClient > "$log" 2>&1 &
+          game_pid=$!
+          for i in $(seq 1 900); do
+            if ! kill -0 "$game_pid" 2>/dev/null; then
+              tail -n 120 "$log"; exit 1
+            fi
+            runtime="$root/game/logs/latest.log"
+            if [[ -f "$runtime" ]] && grep -Eiq 'e4mc' "$runtime" && grep -Eq 'OpenAL initialized|Created: .*atlas' "$runtime"; then
+              sleep 15
+              kill -0 "$game_pid"
+              if grep -Eiq 'Mod loading error|Failed to load mods|Crash report saved' "$runtime"; then tail -n 100 "$runtime"; exit 1; fi
+              import -window root "$root/evidence/client.png"
+              cp "$runtime" "$root/evidence/latest.log"
+              echo 'Client startup markers and e4mc detected; inspect screenshot for actual UI. LAN and remote join are not tested.' | tee "$root/evidence/result.txt"
+              exit 0
+            fi
+            sleep 1
+          done
+          tail -n 120 "$log"; exit 1
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e4mc-only-startup-evidence
+          path: ${{ runner.temp }}/e4mc-only/evidence/
+          retention-days: 7
