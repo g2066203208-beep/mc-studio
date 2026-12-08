@@ -24,7 +24,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});rend
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xe7eae2);scene.add(new THREE.HemisphereLight(0xffffff,0xa2ad99,1.55));const light=new THREE.DirectionalLight(0xfff4df,2.0);light.position.set(-30,65,-40);scene.add(light);
 const camera=new THREE.OrthographicCamera(-10,10,10,-10,.1,1000),controls=new OrbitControls(camera,canvas),root=new THREE.Group();scene.add(root);controls.enableDamping=true;controls.dampingFactor=.12;controls.minZoom=.35;controls.maxZoom=8;controls.maxPolarAngle=Math.PI*.96;
 let selected=null,nbt=null,rev=0,frameSize=10,working=false,needsFrame=true,assetQueue=Promise.resolve(),manual=new URLSearchParams(location.search).has('manualAssets');
-let editor=null,shopUI=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:sectionHeight(),sectionDepth:previewMode?+$('layer').max-sectionHeight():null,performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
+const play={on:false,serial:0,epoch:0,keys:new Set()};let editor=null,shopUI=null;let report=null,localOverride=false;const perf={builds:0,cacheHits:0,frames:0,archiveLoads:0,compileMs:0,firstReadyMs:0,lastReadyMs:0};let selectStart=performance.now(),activeScene=null,meshBytes=0,frameRequested=false;const scenes=new Map(),MAX_MESH_BYTES=48*1024*1024;let compileWorker=null,compileReject=null;window.__workspace={get state(){return {id:selected?.id,ready:!!report&&!working,report,drawCalls:renderer.info.render.calls,geometry:root.children.length,layer:sectionHeight(),sectionDepth:previewMode?+$('layer').max-sectionHeight():null,performance:{...perf,meshBytes,cacheEntries:scenes.size},triangles:renderer.info.render.triangles,camera:{azimuth:controls.getAzimuthalAngle(),polar:controls.getPolarAngle(),zoom:camera.zoom}}}};
 
 // Publisher links are exact version URLs from the audited manifest. A download is
 // not an installation; only selected, hash-checked files are marked imported.
@@ -94,10 +94,10 @@ function cancelCompile(){if(compileWorker){compileWorker.terminate();compileWork
 function disposeScene(entry){if(!entry)return;entry.group.traverse(o=>{if(o.userData.owned)o.geometry?.dispose();if(o.userData.ownMaterial){o.material?.map?.dispose();o.material?.dispose();}if(o.isInstancedMesh)o.dispose?.();});meshBytes-=entry.bytes;}
 function prune(){for(const [k,e] of scenes){if(scenes.size<=3&&meshBytes<=MAX_MESH_BYTES)break;if(e===activeScene)continue;scenes.delete(k);disposeScene(e);}}
 function clear(){cancelCompile();root.clear();activeScene=null;report=null;shopUI?.sync();requestFrame();}
-function requestFrame(){if(frameRequested||document.hidden)return;frameRequested=true;requestAnimationFrame(()=>{frameRequested=false;if(document.hidden)return;controls.update();renderer.render(scene,camera);perf.frames++;});}
+function requestFrame(){if(frameRequested||document.hidden)return;frameRequested=true;requestAnimationFrame(()=>{frameRequested=false;if(document.hidden)return;if(!play.on)controls.update();renderer.render(scene,play.on?play.camera:camera);perf.frames++;});}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestFrame();});
-function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),a=w/h;renderer.setSize(w,h,false);camera.left=-frameSize*a;camera.right=frameSize*a;camera.top=frameSize;camera.bottom=-frameSize;camera.updateProjectionMatrix();requestFrame();}
-new ResizeObserver(()=>{resize();if(nbt)fit(false)}).observe(canvas);
+function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),a=w/h;renderer.setSize(w,h,false);camera.left=-frameSize*a;camera.right=frameSize*a;camera.top=frameSize;camera.bottom=-frameSize;camera.updateProjectionMatrix();if(play.camera){play.camera.aspect=a;play.camera.updateProjectionMatrix();}requestFrame();}
+new ResizeObserver(()=>{resize();if(nbt&&!play.on)fit(false)}).observe(canvas);
 function highestLayer(model){return (model?.blocks||[]).reduce((top,block)=>Math.max(top,block.pos[1]),0);}
 function sectionHeight(){const slider=$('layer');return +slider.value;}
 function fullSection(){const slider=$('layer');return slider.value===slider.max;}
@@ -290,12 +290,12 @@ function data(id){
 }
 async function resources(n,r){await Promise.all([prepared.load(),loadRequired(n,r)]);}
 function batchKey(m){return [m.map?.uuid,m.color?.getHex(),m.transparent,m.alphaTest,m.side].join('|');}
-function sceneKey(){return selected.id+'|'+(previewMode?selected.revision:'')+'|'+(selected.mods?.length?assets.generation:0)+'|'+(editor?.dirty?editor.version:0);}
+function sceneKey(){return selected.id+'|'+(previewMode||world.on?selected.revision:'')+(play.on?'|play:'+play.epoch+':'+play.serial:'')+'|'+(selected.mods?.length?assets.generation:0)+'|'+(editor?.dirty?editor.version:0);}
 function applyLayer(entry,limit){for(const mesh of entry.meshes){mesh.geometry.setDrawRange(0,mesh.userData.ends[Math.min(limit,mesh.userData.ends.length-1)]||0);}
  if(entry.missingMesh)entry.missingMesh.count=entry.missEnds[limit]||0;for(const x of entry.signs)x.visible=x.userData.layer<=limit;
  const shown=entry.countEnds[limit]||0,missingIds={},missing=entry.missEnds[limit]||0;for(let i=0;i<missing;i++){const id=entry.miss[i].id;missingIds[id]=(missingIds[id]||0)+1;}
  report={count:entry.count,shown,missing,missingIds,textured:entry.meshes.length,visualRepairs:entry.repairs};$('warning').hidden=!missing;$('warning').textContent=missing+' 方块待加载';$('assetStatus').textContent=missing?'缺失 '+missing+' 块：'+Object.keys(missingIds).join('、'):'材质已载入';requestFrame();}
-function present(entry,k){root.clear();activeScene=entry;root.add(entry.group);scenes.delete(k);scenes.set(k,entry);applyLayer(entry,sectionHeight());prune();renderer.render(scene,camera);perf.frames++;$('loading').hidden=true;working=false;modPanel();shopUI?.sync();perf.lastReadyMs=performance.now()-selectStart;if(!perf.firstReadyMs)perf.firstReadyMs=performance.now();requestFrame();}
+function present(entry,k){root.clear();activeScene=entry;root.add(entry.group);scenes.delete(k);scenes.set(k,entry);applyLayer(entry,sectionHeight());prune();renderer.render(scene,play.on?play.camera:camera);perf.frames++;$('loading').hidden=true;working=false;modPanel();shopUI?.sync();perf.lastReadyMs=performance.now()-selectStart;if(!perf.firstReadyMs)perf.firstReadyMs=performance.now();requestFrame();}
 function workerCompile(groups,height){cancelCompile();return new Promise((resolve,reject)=>{
  let w;try{w=new Worker(new URL('./mesh-worker.js',import.meta.url),{type:'module'});}catch(e){try{resolve(compile(groups,height));}catch(err){reject(err);}return;}
  compileWorker=w;compileReject=reject;let timeout;
@@ -388,7 +388,7 @@ function template(shape){if(templateCache.has(shape))return templateCache.get(sh
 async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(scenes.has(k)){perf.cacheHits++;present(scenes.get(k),k);return;}const begin=performance.now(),height=n.dimensions[1],groups=new Map(),materialsByKey=new Map(),mats=[],jobs=[],miss=[],countEnds=new Uint32Array(height),missEnds=new Uint32Array(height);
  const plan=visualPlan(n.blocks);for(const c of plan.blocks){countEnds[c.pos[1]]++;if(c.visualCompanion&&verifiedFiles.has((selected.mods||[]).find(m=>m.namespaces.includes('yuushya'))?.file))continue;const key=modelKey(c);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
  let lastYield=performance.now();
- for(const [key,cs] of groups){if(r!==rev)return;if(!shapeCache.has(key))shapeCache.set(key,cs[0].id.startsWith('minecraft:')?(previewMode?prepared.shape(key).then(async shape=>{if(shape)return shape;await vanilla();return assets.buildShape(cs[0].id,cs[0].state);}):prepared.shape(key)):assets.buildShape(cs[0].id,cs[0].state));const shape=await shapeCache.get(key);if(r!==rev)return;if(!shape){miss.push(...cs);continue;}
+ for(const [key,cs] of groups){if(r!==rev)return;if(!shapeCache.has(key))shapeCache.set(key,cs[0].id.startsWith('minecraft:')?((previewMode||play.on||world.on)?prepared.shape(key).then(async shape=>{if(shape)return shape;await vanilla();return assets.buildShape(cs[0].id,cs[0].state);}):prepared.shape(key)):assets.buildShape(cs[0].id,cs[0].state));const shape=await shapeCache.get(key);if(r!==rev)return;if(!shape){miss.push(...cs);continue;}
  const parts=template(shape).map(p=>{const mk=batchKey(p.mat);if(!materialsByKey.has(mk)){materialsByKey.set(mk,mats.length);mats.push(p.mat);}return {material:materialsByKey.get(mk),position:p.position,normal:p.normal,uv:p.uv};});jobs.push({parts,coords:Int32Array.from(cs.flatMap(c=>c.pos))});if(performance.now()-lastYield>9){await new Promise(resolve=>setTimeout(resolve,0));lastYield=performance.now();}}
  let result;try{result=await workerCompile(jobs,height);}catch(e){if(r!==rev||e.name==='AbortError')return;throw e;}if(r!==rev)return;
  const group=new THREE.Group(),meshes=[],signs=[];for(const b of result.batches){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(b.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(b.norm,3));g.setAttribute('uv',new THREE.BufferAttribute(b.uv,2));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,mats[b.material]);mesh.userData.owned=true;mesh.userData.ends=b.ends;mesh.userData.owners=b.owners;mesh.userData.owners=b.owners;group.add(mesh);meshes.push(mesh);}
@@ -396,7 +396,7 @@ async function render(r){if(!nbt||r!==rev)return;const n=nbt,k=sceneKey();if(sce
  let missingMesh=null;if(miss.length){missingMesh=new THREE.InstancedMesh(missingGeo,missingMat,miss.length);const matrix=new THREE.Matrix4();miss.forEach((c,i)=>{matrix.makeTranslation(...c.pos);missingMesh.setMatrixAt(i,matrix)});group.add(missingMesh);}
  for(const c of n.blocks){const t=c.id.endsWith('_wall_sign')?signText(c.nbt,c.state):previewMode&&c.id==='yuushya:board_black_framed_acrylic'&&c.pos[0]===14&&c.pos[1]===2&&c.pos[2]===15&&c.state.facing==='south'?laundryNameplate(): previewMode&&c.id==='createdeco:gray_placard'&&c.state.facing==='south'&&c.nbt?.Item?.id==='yuushya:washing_machine'?laundryPlacard():(await pressingTubContents(c)||await shopDisplay(c));if(t){t.position.set(...c.pos);t.userData.layer=c.pos[1];t.userData.pickPos=c.pos;t.traverse(o=>{if(o.isMesh){o.userData.owned=true;o.userData.ownMaterial=true;}});group.add(t);signs.push(t);}}
  const entry={group,meshes,missingMesh,miss,missEnds,countEnds,count:n.blocks.length,signs,repairs:plan.repairs.filter(c=>!miss.some(m=>m.pos.join(',')===c.pos.join(','))),bytes:result.bytes+miss.length*64};meshBytes+=entry.bytes;perf.builds++;perf.compileMs=performance.now()-begin;present(entry,k);}
-async function select(id){if(world.on)return exitWorld(id);const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{if(!visualCatalog?.open)history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'编辑修改 · 尚未发布':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';setLayerBounds(nbt);fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
+async function select(id){if(play.on)return;if(world.on)return exitWorld(id);const e=entries.find(x=>x.id===id);if(!e)return;const r=++rev;editor?.close();selectStart=performance.now();if(previewMode){const note=$('previewRevision');if(note)note.textContent='施工预览 · '+e.revision.slice(0,8);const picker=$('constructionPicker');if(picker)picker.value=id;}if($('modPanel').classList.contains('expanded'))setModsOpen(false);selected=e;nbt=null;clear();viewPanel(false);updateFeed();$('importStatus').textContent='';modPanel();busy('读取蓝图');mark();panel(false);$('name').textContent=e.name;$('tag').textContent=e.tag;$('meta').textContent='';$('download').href=previewMode?(previewBuffers.get(id)?.url||previewPath(id)):'./blueprints/'+id+'.nbt';$('download').download=id+'.nbt';try{if(!visualCatalog?.open)history.replaceState(null,'',location.pathname+'?id='+id+(manual?'&manualAssets=1':''))}catch{}try{let n=await data(id);if(r!==rev)return;if(editor){n=await editor.load(id,n);if(r!==rev)return;if(editor.dirty){const meta=await previewMetadata(n);if(r!==rev)return;e.mods=meta.mods;e.unresolvedNamespaces=meta.unresolvedNamespaces;}}nbt=n;if(previewMode){modPanel();$('previewRevision').textContent=editor?.dirty?'编辑修改 · 尚未发布':e.usingSeed?'暂用网站备份 · '+e.revision.slice(0,8):'施工预览 · '+e.revision.slice(0,8);list();}$('meta').textContent=nbt.dimensions.join(' × ')+'  ·  '+nbt.blocks.length.toLocaleString('zh-CN')+' 方块';setLayerBounds(nbt);fit();$('loadText').textContent='加载材质';await resources(nbt,r);if(r!==rev)return;await render(r);if(r===rev&&!previewMode){const i=entries.indexOf(e);for(const adjacent of [entries[i-1],entries[i+1]])if(adjacent) data(adjacent.id).catch(()=>{});}}catch(e){if(r===rev)fail(e);}}
 $('search').oninput=list;$('materialsButton').onclick=()=>panel($('materialsPanel').hidden);$('materialsClose').onclick=()=>panel(false);$('settings').onclick=()=>$('resourceDialog').showModal();$('settingsClose').onclick=()=>$('resourceDialog').close();$('retryAssets').onclick=()=>{manual=false;shapeCache.clear();prepared.reset();$('resourceDialog').close();select(selected.id)};$('retry').onclick=()=>{if(manual)$('resourceDialog').showModal();else if(world.on)void redrawWorld(false);else select(selected.id)};
 $('jars').onchange=async e=>{if(!e.target.files.length)return;const r=++rev;busy('读取本地材质');$('resourceDialog').close();try{await assets.addFiles([...e.target.files]);shapeCache.clear();manual=true;if(r===rev)await render(r);}catch(e){if(r===rev)fail(e);}};
 $('layer').oninput=()=>{syncLayerLabel();if(activeScene&&!working)applyLayer(activeScene,sectionHeight());if(world.on)syncWorldMarkers();editor?.layer();};$('reset').onclick=()=>fit();$('front').onclick=()=>fit(true,[0,.08,-1]);$('top').onclick=()=>fit(true,[.0001,1,-.0001]);
@@ -651,7 +651,7 @@ function setWorldGhost(draft,blocked){
  if(g.visible){g.position.set(draft.x*16,w.grade-(structuralGrade[draft.id]||0),draft.z*16);g.children[0].material.color.setHex(blocked?0xe96369:0x70d49a);}
 }
 function syncWorldMarkers(){
- if(!worldStage)return;
+ if(!worldStage)return;if(play.on){worldStage.group.visible=false;return;}
  const w=worldStage,visible=world.on;
  w.group.visible=visible&&sectionHeight()>=w.grade;
  const near=plotAt(controls.target.x,controls.target.z);
@@ -722,7 +722,7 @@ function refreshWorldUI(){
  picker.replaceChildren(...entries.map(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name;return o;}));
  if(entries.some(e=>e.id===value))picker.value=value;
  const entry=entries.find(e=>e.id===picker.value);
- const cover=entry?.remote?.cover||(entry?.thumbnail?previewBase+entry.thumbnail+new URL(import.meta.url).search:'');
+ const cover=entry?.remote?.cover||(entry?.thumbnail?(previewMode?previewBase:'./showroom-images/')+entry.thumbnail+new URL(import.meta.url).search:'');
  chipTitle.textContent=entry?.name||'选择模板';chipImage.hidden=!cover;
  if(cover&&chipImage.getAttribute('src')!==cover)chipImage.src=cover;
  const selectedCell=cellAt(world.focus);
@@ -731,24 +731,24 @@ function refreshWorldUI(){
  syncWorldMarkers();
 }
 async function openWorld(){
- if(!world.ui||world.pending)return;
+ if(!world.ui||world.pending||play.on)return;
  if(!world.on){world.last=selected?.id||entries[0]?.id||'';world.on=true;world.fitPending=true;world.previousLeft=controls.mouseButtons.LEFT;controls.mouseButtons.LEFT=THREE.MOUSE.PAN;visualCatalog?.close();editor?.close();document.body.classList.add('world-composer-active');canvas.tabIndex=0;canvas.setAttribute('aria-label','大世界地面网格；方向键移动光标，回车放置');closeDirectory();
   const ui=world.ui;ui.panel.hidden=false;ui.toggle.hidden=true;ui.mobile.hidden=false;ui.hint.hidden=false;
-  for(const id of ['download','editToggle','constructionPicker','previewRefresh'])$(id).hidden=true;
+  for(const id of ['download','editToggle','constructionPicker','previewRefresh'])if($(id))$(id).hidden=true;
   try{history.replaceState(null,'',location.pathname+'?mode=world')}catch{}
  }
  await redrawWorld(false);
 }
 async function exitWorld(id){
- if(!world.on)return;
+ if(!world.on||play.on)return;
  world.on=false;world.pending=false;world.drag=null;world.move=null;world.armed=false;world.draftVersion++;if(world.previousLeft!==null)controls.mouseButtons.LEFT=world.previousLeft;worldStage.over=null;document.body.classList.remove('world-composer-active');canvas.removeAttribute('tabindex');canvas.setAttribute('aria-label','建筑三维模型');syncWorldMarkers();
  const ui=world.ui;ui.panel.hidden=true;ui.toggle.hidden=false;ui.mobile.hidden=true;ui.hint.hidden=true;
  closeDirectory();
- for(const id of ['download','editToggle','constructionPicker','previewRefresh'])$(id).hidden=false;
+ for(const id of ['download','editToggle','constructionPicker','previewRefresh'])if($(id))$(id).hidden=false;
  const target=entries.find(e=>e.id===(id||world.last))||entries[0];if(target)await select(target.id);
 }
 async function redrawWorld(save){
- if(!world.on||world.pending)return;
+ if(!world.on||world.pending||play.on)return;
  const {status}=world.ui;world.pending=true;refreshWorldUI();
  let saved=true;if(save)try{localStorage.setItem(WORLD_KEY,JSON.stringify(world.cells));}catch{saved=false;}
  const r=++rev;selectStart=performance.now();
@@ -789,7 +789,7 @@ if(previewMode){
 $('total').textContent=entries.length;list();libraryReady=restoreLibrary();prepared.load().catch(()=>{});
 const requestedId=new URLSearchParams(location.search).get('id')||(location.pathname.includes('/construction-store/')?'modern_convenience_store':null);
 const firstEntry=entries.find(e=>e.id===requestedId)||entries[0];
-if(!previewMode)select(firstEntry?.id);
+if(!previewMode){const note=document.createElement('span');note.id='previewRevision';note.hidden=true;$('feedDock').append(note);installWorldComposer();select(firstEntry?.id).then(()=>{if(new URLSearchParams(initialSearch).get('mode')==='world')return openWorld();});}
 
 if(previewMode){
  const note=document.createElement('span');note.id='previewRevision';note.className='preview-revision';note.textContent='正在读取施工目录';
@@ -817,7 +817,7 @@ if(previewMode){
   entry={id:row.id,name:row.name||row.id.replaceAll('_',' '),tag:row.tag||'施工蓝图',count:null,mods:[],unresolvedNamespaces:[],thumbnail:'',revision:row.revision,remote:row,directOnly:true};
   entries.push(entry);refreshDirectory();return entry;
  }
- async function poll(force=false){
+ async function poll(force=false){if(play.on)return;
   if(polling||document.hidden||working||world.on)return;
   polling=true;refresh.disabled=true;
   const entry=selected,startingRev=rev;
@@ -868,3 +868,63 @@ if(previewMode){
  window.addEventListener('pageshow',event=>{if(event.persisted)poll(false);});
  window.addEventListener('online',()=>poll(false));
 }
+
+/* First-person creative sandbox: reuse the current loaded NBT and renderer. */
+function installCreative(){
+ const P=play,make=(tag,id,t)=>Object.assign(document.createElement(tag),{id,textContent:t||''});
+ const start=make('button','creativeStart','▶ 启动 · 创造模式');start.type='button';start.className='creative-launch';$('feedDock').prepend(start);
+ const hud=make('section','creativeHUD');hud.hidden=true;hud.innerHTML='<div class="creative-top"><strong>创造模式</strong><span id="creativeCoords"></span><button id="creativeFlight">切换行走</button><button id="creativeExport">导出修改</button><button id="creativeExit">退出游玩</button></div><div id="creativeCross">+</div><div id="creativeNotice" role="status"></div><div class="creative-bottom"><div id="creativeHelp">WASD 移动 · 鼠标视角 · 空格上升/跳跃 · Shift下降 · F飞行 · 左键拆除 · 右键放置 · 1–9选材 · Esc释放鼠标</div><div id="creativeHotbar"></div><div id="creativeTouch"><div><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div><div><button data-key="Space">升/跳</button><button data-key="ShiftLeft">降</button><button id="creativeBreak">拆除</button><button id="creativePlace">放置</button></div></div></div>';
+ $('stage').append(hud);
+ const style=document.createElement('style');style.textContent=`
+ .creative-launch{display:block;width:100%;min-height:36px;margin:0 0 6px;background:#537b3c;color:white;border:2px solid #314b26;box-shadow:inset 0 2px #8ab365,0 2px #243a1d;font:700 14px system-ui;cursor:pointer}
+ body.creative-playing #stage{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;z-index:10000!important;background:#87bfdf;border:0!important;box-shadow:none!important}
+ body.creative-playing #canvas{width:100%!important;height:100%!important;display:block;touch-action:none;cursor:crosshair}
+ body.creative-playing #loading,body.creative-playing .world-stage-hint{display:none!important}
+ #creativeHUD{position:absolute;inset:0;pointer-events:none;z-index:5;color:white;font:600 14px system-ui;text-shadow:0 1px 3px #000}#creativeHUD[hidden]{display:none!important}
+ #creativeHUD button{pointer-events:auto;border:2px solid #283128;background:#454e40;color:white;min-height:40px;padding:6px 10px;font:inherit;box-shadow:inset 0 2px #788b70;touch-action:none}
+ .creative-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;background:linear-gradient(#19241cc9,transparent)}#creativeCoords{flex:1;min-width:110px}
+ #creativeCross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:30px monospace}
+ #creativeNotice{position:absolute;left:50%;top:20%;transform:translateX(-50%);padding:5px 9px;background:#142316a8;text-align:center;max-width:90vw}#creativeNotice:empty{display:none}
+ .creative-bottom{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,760px);text-align:center}
+ #creativeHelp{font-size:12px;margin-bottom:8px;background:#132119a9;padding:6px}#creativeHotbar{display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
+ #creativeHotbar button{flex:1 1 55px;max-width:80px;font-size:11px;min-height:44px;padding:4px}#creativeHotbar button[aria-pressed=true]{border-color:#f8f5c3;background:#658b43}
+ #creativeTouch{display:none;justify-content:space-between;gap:8px;margin-top:10px}#creativeTouch div{display:flex;gap:4px;flex-wrap:wrap}
+ @media(pointer:coarse){#creativeTouch{display:flex}#creativeHelp{display:none}#creativeHotbar button{min-height:35px;flex-basis:30px}#creativeHUD button{font-size:12px;padding:5px}#creativeTouch button{min-width:40px;min-height:44px}}
+ `;document.head.append(style);
+ const palette=[['stone','石头'],['oak_planks','橡木'],['glass','玻璃'],['bricks','红砖'],['white_concrete','白混凝土'],['stone_bricks','石砖'],['sea_lantern','海晶灯'],['iron_block','铁块'],['grass_block','草方块']];
+ P.camera=new THREE.PerspectiveCamera(75,1,.05,1800);P.camera.rotation.order='YXZ';
+ const terrain=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshStandardMaterial({color:0x779b59,roughness:1}));terrain.rotation.x=-Math.PI/2;terrain.visible=false;scene.add(terrain);
+ const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015,1.015,1.015)),new THREE.LineBasicMaterial({color:0xffffff,depthTest:false}));outline.visible=false;outline.renderOrder=999;scene.add(outline);
+ const key=p=>p.join(','),v=new THREE.Vector3(),dir=new THREE.Vector3(),eye=1.62,rad=.28;let slot=0,raf=0,last=0,vy=0,grounded=false,touch=null,until=0;
+ function say(t){$('creativeNotice').textContent=t;until=performance.now()+3200}
+ function pick(i){slot=(i+9)%9;[...$('creativeHotbar').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===slot)))}
+ palette.forEach(([id,label],i)=>{const b=make('button','creativeSlot'+i,(i+1)+' '+label);b.type='button';b.onclick=()=>pick(i);$('creativeHotbar').append(b)});pick(0);
+ function lock(){if(matchMedia('(pointer:fine)').matches&&canvas.requestPointerLock&&document.pointerLockElement!==canvas)try{Promise.resolve(canvas.requestPointerLock()).catch(()=>say('点击场景锁定鼠标，或拖动视角'))}catch{}}
+ function solid(p){return P.cells.has(key(p))}
+ function collision(p){if(p.y-eye<P.floor-.001)return true;for(let x=Math.floor(p.x-rad+.5);x<=Math.floor(p.x+rad+.5);x++)for(let y=Math.floor(p.y-eye+.5001);y<=Math.floor(p.y+.68);y++)for(let z=Math.floor(p.z-rad+.5);z<=Math.floor(p.z+rad+.5);z++)if(solid([x,y,z])&&p.x+rad>x-.499&&p.x-rad<x+.499&&p.z+rad>z-.499&&p.z-rad<z+.499&&p.y+.18>y-.499&&p.y-eye<y+.499)return true;return false}
+ function aim(){P.camera.getWorldDirection(dir);let prev=null;for(let d=.05;d<=7;d+=.075){v.copy(P.camera.position).addScaledVector(dir,d);const p=[Math.floor(v.x+.5),Math.floor(v.y+.5),Math.floor(v.z+.5)];if(solid(p))return {hit:p,place:prev};if(v.y<P.floor)return {hit:null,place:[p[0],Math.floor(P.floor+.5),p[2]]};prev=p}return null}
+ function motion(dt){const p=P.camera.position,k=P.keys,f=+k.has('KeyW')-+k.has('KeyS'),side=+k.has('KeyD')-+k.has('KeyA'),speed=(k.has('ControlLeft')?10:P.fly?7:4.5)*dt/Math.max(1,Math.hypot(f,side));const test=p.clone();test.x+=(-Math.sin(P.yaw)*f+Math.cos(P.yaw)*side)*speed;if(P.fly||!collision(test))p.x=test.x;test.copy(p);test.z+=(-Math.cos(P.yaw)*f-Math.sin(P.yaw)*side)*speed;if(P.fly||!collision(test))p.z=test.z;
+ if(P.fly){p.y+=(+k.has('Space')-+(k.has('ShiftLeft')||k.has('ShiftRight')))*speed;vy=0}else{if(k.has('Space')&&grounded){vy=7;grounded=false}vy=Math.max(-20,vy-22*dt);const delta=vy*dt,n=Math.max(1,Math.ceil(Math.abs(delta)/.1));for(let i=0;i<n;i++){test.copy(p);test.y+=delta/n;if(collision(test)){grounded=vy<0;vy=0;break}p.y=test.y;grounded=false}}
+ p.x=THREE.MathUtils.clamp(p.x,P.bounds[0]-128,P.bounds[1]+128);p.z=THREE.MathUtils.clamp(p.z,P.bounds[2]-128,P.bounds[3]+128);p.y=THREE.MathUtils.clamp(p.y,P.floor+eye,Math.max(128,nbt.dimensions[1]+48))}
+ function frame(t){if(!P.on)return;motion(Math.min(.05,(t-last)/1000||0));last=t;P.camera.rotation.set(P.pitch,P.yaw,0,'YXZ');P.camera.updateMatrixWorld(true);const a=aim();outline.visible=!!a?.hit;if(a?.hit)outline.position.set(...a.hit);renderer.render(scene,P.camera);perf.frames++;const p=P.camera.position;$('creativeCoords').textContent='X '+p.x.toFixed(1)+' Y '+p.y.toFixed(1)+' Z '+p.z.toFixed(1)+(P.fly?' · 飞行':' · 行走');if(t>until)$('creativeNotice').textContent='';raf=requestAnimationFrame(frame)}
+ function flight(){if(P.busy)return;P.fly=!P.fly;vy=0;if(!P.fly&&collision(P.camera.position)){P.fly=true;return say('请先飞到空处')}$('creativeFlight').textContent=P.fly?'切换行走':'切换飞行'}
+ async function edit(place){if(!P.on||P.busy)return;const a=aim(),pos=place?a?.place:a?.hit;if(!pos)return say('靠近并瞄准方块');if(pos[1]<0||pos[1]>255)return say('超出建造高度');const k=key(pos),old=P.cells.get(k);if(place){if(old)return;P.cells.set(k,{id:'minecraft:'+palette[slot][0],state:{},pos});if(!P.fly&&collision(P.camera.position)){P.cells.delete(k);return say('不能在身体内放置')}}else P.cells.delete(k);
+ const before=nbt;P.busy=true;nbt={...nbt,dimensions:[...nbt.dimensions],blocks:[...P.cells.values()]};nbt.dimensions[1]=Math.max(nbt.dimensions[1],pos[1]+1);P.serial++;setLayerBounds(nbt);try{await render(++rev);P.changes.set(k,{pos,block:P.cells.get(k)||null});say(place?'已放置 '+palette[slot][1]:'已拆除方块')}catch(e){nbt=before;if(old)P.cells.set(k,old);else P.cells.delete(k);P.serial++;setLayerBounds(nbt);await render(++rev).catch(()=>{});say('修改未应用：'+e.message)}finally{P.busy=false}}
+ start.onclick=()=>{if(P.on||working||world.pending||!nbt)return;editor?.close();if(world.on)stopWorldPlacement();P.original={nbt,layer:sectionHeight(),background:scene.background,aria:canvas.getAttribute('aria-label')};P.changes=new Map();P.epoch++;P.serial=0;P.on=true;P.fly=true;P.yaw=0;P.pitch=-.12;P.keys.clear();vy=0;grounded=false;P.cells=new Map(nbt.blocks.map(b=>[key(b.pos),b]));
+ let minX=0,maxX=nbt.dimensions[0]-1,minZ=0,maxZ=nbt.dimensions[2]-1;if(world.on&&nbt.blocks.length){minX=Infinity;maxX=-Infinity;minZ=Infinity;maxZ=-Infinity;for(const b of nbt.blocks){minX=Math.min(minX,b.pos[0]);maxX=Math.max(maxX,b.pos[0]);minZ=Math.min(minZ,b.pos[2]);maxZ=Math.max(maxZ,b.pos[2])}}
+ P.bounds=[minX,maxX,minZ,maxZ];P.floor=world.on?(worldStage?.grade||0)+.49:-.5;P.camera.position.set((minX+maxX)/2,P.floor+eye+2,maxZ+7);terrain.position.set((minX+maxX)/2,P.floor,(minZ+maxZ)/2);terrain.scale.set(Math.max(300,maxX-minX+256),Math.max(300,maxZ-minZ+256),1);terrain.visible=true;scene.background=new THREE.Color(0x91c7ec);controls.enabled=false;document.body.classList.add('creative-playing');hud.hidden=false;canvas.setAttribute('aria-label','第一人称创造模式');$('creativeFlight').textContent='切换行走';$('layer').value=$('layer').max;syncLayerLabel();if(activeScene)applyLayer(activeScene,sectionHeight());if(worldStage)worldStage.group.visible=false;resize();lock();say('创造模式 · 修改不影响原始蓝图');last=performance.now();raf=requestAnimationFrame(frame)};
+ $('creativeExit').onclick=async()=>{if(!P.on||P.busy)return;P.on=false;cancelAnimationFrame(raf);P.keys.clear();if(document.pointerLockElement===canvas)document.exitPointerLock();terrain.visible=outline.visible=false;scene.background=P.original.background;nbt=P.original.nbt;hud.hidden=true;document.body.classList.remove('creative-playing');controls.enabled=true;canvas.setAttribute('aria-label',P.original.aria||'建筑三维模型');setLayerBounds(nbt,P.original.layer);if(world.on)syncWorldMarkers();resize();if(P.serial)await render(++rev).catch(fail);else if(activeScene)applyLayer(activeScene,sectionHeight());requestFrame()};
+ $('creativeFlight').onclick=flight;$('creativeExport').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({id:selected.id,revision:selected.revision,changes:[...P.changes.values()]},null,2)],{type:'application/json'}));a.href=url;a.download='creative-'+selected.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ document.addEventListener('keydown',e=>{if(!P.on)return;if(e.target.closest?.('#creativeHUD button')&&['Enter',' '].includes(e.key))return;e.stopImmediatePropagation();if(e.code==='Escape'){P.keys.clear();return}if(/^Digit[1-9]$/.test(e.code)){pick(+e.code.slice(-1)-1);return}if(e.code==='KeyF'&&!e.repeat){flight();return}P.keys.add(e.code);if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','ControlLeft'].includes(e.code))e.preventDefault()},true);
+ document.addEventListener('keyup',e=>{if(P.on){P.keys.delete(e.code);e.stopImmediatePropagation()}},true);window.addEventListener('blur',()=>P.keys.clear());document.addEventListener('pointerlockchange',()=>{if(P.on&&document.pointerLockElement!==canvas){P.keys.clear();say('鼠标已释放，点击场景继续或退出游玩')}});
+ function look(dx,dy){P.yaw-=dx*.003;P.pitch=THREE.MathUtils.clamp(P.pitch-dy*.003,-1.53,1.53)}
+ document.addEventListener('mousemove',e=>{if(P.on&&document.pointerLockElement===canvas)look(e.movementX,e.movementY)});
+ canvas.addEventListener('pointerdown',e=>{if(!P.on)return;e.stopImmediatePropagation();if(e.pointerType==='touch'){touch=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);return}if(document.pointerLockElement!==canvas){lock();touch=[e.clientX,e.clientY];return}if(e.button===0)void edit(false);if(e.button===2)void edit(true)},true);
+ canvas.addEventListener('pointermove',e=>{if(!P.on)return;e.stopImmediatePropagation();if(touch&&document.pointerLockElement!==canvas){look(e.clientX-touch[0],e.clientY-touch[1]);touch=[e.clientX,e.clientY]}},true);
+ for(const type of ['pointerup','pointercancel'])canvas.addEventListener(type,e=>{if(P.on){touch=null;e.stopImmediatePropagation()}},true);
+ canvas.addEventListener('contextmenu',e=>{if(P.on){e.preventDefault();e.stopImmediatePropagation()}},true);canvas.addEventListener('wheel',e=>{if(P.on){e.preventDefault();e.stopImmediatePropagation();pick(slot+(e.deltaY>0?1:-1))}},{capture:true,passive:false});
+ for(const b of hud.querySelectorAll('[data-key]')){const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);P.keys.add(k)});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>P.keys.delete(k))}
+ $('creativeBreak').onclick=()=>void edit(false);$('creativePlace').onclick=()=>void edit(true);
+ window.__creative={get state(){return {active:P.on,world:world.on,position:P.camera.position.toArray(),flying:P.fly,changes:P.changes?.size||0,sourceCount:P.original?.nbt.blocks.length,count:nbt?.blocks.length,busy:!!P.busy}}};
+}
+installCreative();
