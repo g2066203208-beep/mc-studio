@@ -606,7 +606,7 @@ if(previewMode){
  async function initialPreview(){
   // The cached deployment is an offline fallback only. Directory discovery is authoritative.
   refreshDirectory();refresh.disabled=true;
-  try{const rows=await previewApi.latestCatalog();reconcile(rows);}catch(e){note.textContent='暂用离线底稿 · '+e.message;}
+  try{const rows=await previewApi.latestCatalog();reconcile(rows);}catch(e){refreshDirectory();note.textContent='使用网站备份目录 · '+e.message;}
   try{const e=await requestedEntry();if(e)await select(e.id);else note.textContent='施工目录为空';}catch(e){note.textContent='未能读取指定蓝图 · '+e.message;fail(e);}finally{refresh.disabled=false;}
  }
  picker.onchange=()=>select(picker.value);
