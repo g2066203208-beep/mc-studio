@@ -686,7 +686,7 @@ function installWorldComposer(){
 .world-status{font-size:12px;line-height:1.45;min-height:20px}
 .world-tile-card{border:1px solid #b3c2b4;background:#e6ede0;padding:9px;margin:8px 0;display:grid;gap:7px;cursor:grab;color:#315946;user-select:none}
 .world-tile-card:active{cursor:grabbing}.world-tile-card img{width:100%;max-height:95px;object-fit:contain;background:#e4e9de}.world-tile-card img[hidden]{display:none}.world-tile-card b{font-size:12px}.world-tile-card small{margin:0}
-.world-composer-active #stage{position:relative}.world-composer-active #canvas{cursor:crosshair}.world-stage-hint{position:absolute;z-index:2;top:8px;left:10px;max-width:calc(100% - 20px);pointer-events:none;color:#284333;background:#f3f5ebee;padding:6px 9px;border:1px solid #b3c5b4;font-size:12px}
+.world-composer-active #stage{position:relative}.world-composer-active #canvas{cursor:crosshair}.world-stage-hint{position:absolute;z-index:2;top:8px;left:10px;max-width:calc(100% - 155px);pointer-events:none;color:#284333;background:#f3f5ebee;padding:6px 9px;border:1px solid #b3c5b4;font-size:12px}
 .world-stage-hint[hidden]{display:none}.world-actions{flex-wrap:wrap;justify-content:flex-start}.world-actions button{flex:1 0 45%}
 .world-composer-active #buildings,.world-composer-active label:has(#catalogCategory),.world-composer-active #search,.world-composer-active #editPanel,.world-composer-active #constructionPicker,.world-composer-active #previewRefresh,.world-composer-active #download,.world-composer-active #editToggle{display:none!important}.world-dock-open{display:none}.world-composer-active .world-dock-open{margin-bottom:5px}
 @media(max-width:1049px){.world-composer-active .world-dock-open{display:block;width:100%}}
@@ -872,11 +872,11 @@ if(previewMode){
 /* First-person creative sandbox: reuse the current loaded NBT and renderer. */
 function installCreative(){
  const P=play,make=(tag,id,t)=>Object.assign(document.createElement(tag),{id,textContent:t||''});
- const start=make('button','creativeStart','▶ 启动 · 创造模式');start.type='button';start.className='creative-launch';$('feedDock').prepend(start);
+ const start=make('button','creativeStart','▶ 启动 · 创造模式');start.type='button';start.className='creative-launch';$('stage').after(start);
  const hud=make('section','creativeHUD');hud.hidden=true;hud.innerHTML='<div class="creative-top"><strong>创造模式</strong><span id="creativeCoords"></span><button id="creativeFlight">切换行走</button><button id="creativeExport">导出修改</button><button id="creativeExit">退出游玩</button></div><div id="creativeCross">+</div><div id="creativeNotice" role="status"></div><div class="creative-bottom"><div id="creativeHelp">WASD 移动 · 鼠标视角 · 空格上升/跳跃 · Shift下降 · F飞行 · 左键拆除 · 右键放置 · 1–9选材 · Esc释放鼠标</div><div id="creativeHotbar"></div><div id="creativeTouch"><div><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div><div><button data-key="Space">升/跳</button><button data-key="ShiftLeft">降</button><button id="creativeBreak">拆除</button><button id="creativePlace">放置</button></div></div></div>';
  $('stage').append(hud);
  const style=document.createElement('style');style.textContent=`
- .creative-launch{display:block;width:100%;min-height:36px;margin:0 0 6px;background:#537b3c;color:white;border:2px solid #314b26;box-shadow:inset 0 2px #8ab365,0 2px #243a1d;font:700 14px system-ui;cursor:pointer}
+ .creative-launch{position:absolute;top:24px;right:26px;z-index:7;display:block;width:auto;min-height:36px;margin:0;padding:6px 12px;background:#537b3c;color:white;border:2px solid #314b26;box-shadow:inset 0 2px #8ab365,0 2px #243a1d;font:700 14px system-ui;cursor:pointer} @media(max-width:1049px){.creative-launch{top:8px;right:8px;min-height:34px;font-size:12px;padding:5px 9px}} html[data-preview=true] .creative-launch{top:12px;right:12px} body.creative-playing .creative-launch{display:none}
  body.creative-playing #stage{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;z-index:10000!important;background:#87bfdf;border:0!important;box-shadow:none!important}
  body.creative-playing #canvas{width:100%!important;height:100%!important;display:block;touch-action:none;cursor:crosshair}
  body.creative-playing #loading,body.creative-playing .world-stage-hint{display:none!important}
