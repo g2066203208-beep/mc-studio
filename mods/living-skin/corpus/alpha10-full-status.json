@@ -1,0 +1,20 @@
+{
+  "engine_commit": "b6b9c0559430da2c5eb201820f8207ee3eb55348",
+  "archive_sha256": "3463c761fde6ca3836bde7efeaf23e10d2ee710d1c527a744af6889da74ef985",
+  "private_preview_zip_sha256": "cb6e196cbf224b15a27f7de004ad82bcbe1e820fdae66e56ebf3a488c509d424",
+  "preview_manifest_sha256": "c808502c702f2ccc0e378dde3916b5d56bf9e1478d32e44eb7cd5a5e6657ffd1",
+  "private_java_inventory_sha256": "83557cd6d6ac8b58ffd1a628bd361ecba10ff3f6e55b2ae67e0c46fde3e4a454",
+  "source_records": 2985,
+  "animated": 178,
+  "regions": 367,
+  "counts": {
+    "corpus:animate": 110,
+    "corpus:defer": 88,
+    "corpus:protect": 24,
+    "unresolved": 2693,
+    "heuristic:mirrored-pair": 54,
+    "exact": 14,
+    "protected": 2
+  },
+  "notes": "One row per original source index; status is actual engine classification, not visual acceptance. Exact duplicate fingerprints can share an earlier annotation. Raw PNGs and animation preview bytes are private. The public Pages viewer loads that private ZIP locally."
+}
