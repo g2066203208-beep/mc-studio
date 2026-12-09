@@ -322,7 +322,9 @@ def test_cookery_board_recipe():
             x("mousemove",px,py)
             time.sleep(.35)
             x("click",1)
-            time.sleep(1)
+            time.sleep(.10)
+            snapshot("recipe-board-strike-"+str(i+1))
+            time.sleep(.9)
             new=native_int("CurrentCutCount")
             assert new>count,("Knife did not advance native cut count",count,new)
             count=new
