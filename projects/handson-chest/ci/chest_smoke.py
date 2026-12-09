@@ -205,6 +205,8 @@ def interact():
         assert not re.search(r"Scene model handson_chest:.*not loaded", data), "Missing model in "+log
     print("PASS: server-observed pickup and exact quantity return; both clients have loaded models. Observer rendering still requires visual review.")
     errors=[]
+    try: test_jukebox()
+    except Exception as exc: errors.append('jukebox: '+str(exc))
     try: test_chest_variants()
     except Exception as exc: errors.append("chest variants: "+str(exc))
     if os.environ.get("CHEST_TEST_SUITE") == "compat":
@@ -252,6 +254,35 @@ def test_chest_variants():
             if double: assert "minecraft:emerald" in command("data get block 1 81 0 Items")
             print("PASS: "+name+" opened canonical storage; unchanged contents. Visual verification required.",flush=True)
 
+
+def test_jukebox():
+    command("clear ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:music_disc_cat")
+    stage("minecraft:jukebox")
+    command("tp ChestTester 0.5 81 -1.5 facing 0.5 81.75 0.5")
+    time.sleep(1)
+    x("click",3)
+    time.sleep(3)
+    snapshot("jukebox-open")
+    _,_,_,ax,ay,_,_,overlap=panel_for("handson_chest:jukebox")
+    assert overlap==0,"Jukebox interaction overlaps GUI"
+    click_at(ax,ay)
+    click_at(640,360)
+    time.sleep(2)
+    snapshot("jukebox-inserted")
+    assert "minecraft:music_disc_cat" in command("data get block 0 81 0 RecordItem"),"Disc not inserted"
+    assert "Test passed" in command("execute if block 0 81 0 minecraft:jukebox[has_record=true]")
+    click_at(640,360)
+    click_at(ax,ay)
+    time.sleep(1)
+    snapshot("jukebox-removed")
+    assert "Test passed" in command("execute if block 0 81 0 minecraft:jukebox[has_record=false]")
+    assert "minecraft:music_disc_cat" in command("data get entity ChestTester Inventory")
+    x("key","Escape")
+    time.sleep(3)
+    print("PASS: actual jukebox insertion, native record state, removal and return",flush=True)
+
+
 def player_inventory():
     return command("data get entity ChestTester Inventory")
 
@@ -277,7 +308,7 @@ def test_addons():
     wait_for(lambda: "MCSTUDIO_STATION_CATALOG_COMPLETE" in logpath.read_text(errors="replace"),30)
     raw=logpath.read_text(errors="replace")
     cases=sorted(set(re.findall(r"MCSTUDIO_STATION ([a-z0-9_]+:[a-z0-9_./-]+) (BLOCK|HELD) ([a-z0-9_]+:[a-z0-9_./-]+)",raw)))
-    cases=[c for c in cases if not c[0].startswith("handson_chest:")]
+    cases=[c for c in cases if not c[0].startswith("handson_chest:") or c[0].split(":")[1] in {"farmers_basket","fruit_basket","cellar_cabinet"}]
     Path("artifacts/station-catalog.tsv").write_text("station\tkind\tobject\n"+"\n".join("\t".join(c) for c in cases)+"\n")
     assert cases,"No addon stations discovered"
     results=[]
@@ -288,7 +319,7 @@ def test_addons():
             command("clear ChestTester")
             command("item replace entity ChestTester inventory.0 with minecraft:oak_planks 12")
             command("item replace entity ChestTester inventory.1 with minecraft:apple 3")
-            stage(obj if kind=="BLOCK" else "minecraft:air")
+            stage((obj+"[facing=up]") if sid=="handson_chest:farmers_basket" else (obj if kind=="BLOCK" else "minecraft:air"))
             if kind=="HELD":
                 command("item replace entity ChestTester hotbar.0 with "+obj)
                 x("key","1")

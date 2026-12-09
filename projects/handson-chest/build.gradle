@@ -32,6 +32,8 @@ if (providers.gradleProperty('fullHandsOn').isPresent()) {
         runtimeOnly 'curse.maven:refurbished-furniture-897116:7473565'
         runtimeOnly 'curse.maven:framework-549225:7530361'
         runtimeOnly 'maven.modrinth:aquaculture:EVDXfAI9'
+        runtimeOnly 'maven.modrinth:v17FatAc:7vH6mhde'
+        runtimeOnly 'maven.modrinth:r9RZvhiJ:W9ILsQt7'
         runtimeOnly 'maven.modrinth:architectury-api:xGfBrBzj'
         runtimeOnly 'maven.modrinth:lets-do-foundation:eJNr3phb'
         runtimeOnly 'maven.modrinth:lets-do-farm-charm:MHwqmUI6'
@@ -50,7 +52,7 @@ if (providers.gradleProperty('fullHandsOn').isPresent()) {
     tasks.register('verifyHandsOnRuntime') {
         doLast {
             def jars = configurations.runtimeClasspath.resolve()
-            def expected = ['handson_vanilla','handson_delight','handson_furniture','handson_fishing','handson_letsdo']
+            def expected = ['handson_vanilla','handson_delight','handson_furniture','handson_fishing','handson_letsdo','kaleidoscope_cookery','kaleidoscope_tavern']
             def found = [] as Set
             def evidence = []
             jars.findAll { it.name.endsWith('.jar') }.each { jarFile ->

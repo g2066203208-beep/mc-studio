@@ -4,7 +4,11 @@
   "package": "io.github.mcstudio.handsonchest.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ChestStateMixin"
+    "ChestStateMixin",
+    "JukeboxStateMixin",
+    "FarmersBasketStateMixin",
+    "FruitBasketStateMixin",
+    "CellarStateMixin"
   ],
   "client": [
     "ChestRendererMixin",
