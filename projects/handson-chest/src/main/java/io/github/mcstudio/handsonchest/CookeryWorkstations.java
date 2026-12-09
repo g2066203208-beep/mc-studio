@@ -27,6 +27,7 @@ public final class CookeryWorkstations {
     private static final StationSchema BOARD=StationSchema.builder()
         .slots("food",1,SlotRules.DEFAULT)
         .slots("knife",1,SlotRules.DEFAULT.maxStack(1).accepts(s->s.is(KNIVES)))
+        .control("cut_serial",ControlSpec.stepped(0,100000,100000,0).locked())
         .control("cut",ControlSpec.button()).control("retrieve",ControlSpec.button()).build();
     private CookeryWorkstations(){}
     static void register(){
@@ -50,6 +51,8 @@ public final class CookeryWorkstations {
     }
     private static final class BoardLogic implements StationLogic {
         private boolean transferring;
+        private long lastCut=-1000;
+        private int serial;
         private Player operator(StationContext ctx){return ctx.users().stream().findFirst().orElse(null);}
         @Override public void onSlotChanged(StationContext ctx,SlotRef slot){
             if(!FOOD.equals(slot)||transferring||ctx.isClientSide())return;
@@ -73,14 +76,19 @@ public final class CookeryWorkstations {
             if(api==null)return;
             try{
                 if(control.equals("cut")){
+                    long now=ctx.level().getGameTime();
+                    if(now-lastCut<5)return;
                     ItemStack knife=ctx.state().getItem(KNIFE);
                     int current=((Number)api.current().invoke(entity)).intValue();
                     int max=((Number)api.max().invoke(entity)).intValue();
                     if(max>0&&(current>=max||!knife.isEmpty()&&knife.is(KNIVES))){
                         ItemStack copy=knife.copy();
-                        api.cut().invoke(entity,ctx.level(),player,copy);
-                        ctx.state().setItem(KNIFE,copy);
-                        entity.setChanged();
+                        if(Boolean.TRUE.equals(api.cut().invoke(entity,ctx.level(),player,copy))){
+                            lastCut=now;
+                            ctx.state().setControl("cut_serial",++serial%100001);
+                            ctx.state().setItem(KNIFE,copy);
+                            entity.setChanged();
+                        }
                     }
                 }else if(control.equals("retrieve")){
                     api.take().invoke(entity,ctx.level(),player);entity.setChanged();

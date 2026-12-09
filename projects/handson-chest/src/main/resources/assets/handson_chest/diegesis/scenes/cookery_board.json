@@ -99,7 +99,7 @@
       },
       "slot": {
         "slot": "knife",
-        "display": "flat",
+        "display": "hidden",
         "size": 4,
         "counts": "never"
       },
@@ -162,6 +162,17 @@
         ]
       },
       "tooltip": "handson_chest.cookery.retrieve"
+    },
+    {
+      "id": "knife_motion",
+      "pos": [
+        14,
+        2.5,
+        8
+      ],
+      "scale": 0.43,
+      "pickable": false,
+      "hidden": true
     }
   ]
 }
