@@ -9,7 +9,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
     version = neo_version
     parchment { minecraftVersion = '1.21.1'; mappingsVersion = '2024.11.17' }
-    runs { client { client() } }
+    runs { client { client(); gameDirectory = project.file('run') } }
     mods { reme_livingskin { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
