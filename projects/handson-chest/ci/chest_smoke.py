@@ -331,7 +331,16 @@ def test_cookery_board_recipe():
         time.sleep(.65)
         x("keyup","w")
         time.sleep(2)
+        # Collect actual dropped entities by movement, not by commands that alter
+        # the result. Log remaining stacks to distinguish loss from missed pickup.
+        for key in ("d","s","a","w","d","s","a"):
+            if count_item(player_inventory(),"kaleidoscope_cookery:raw_cow_offal")==3:break
+            x("keydown",key)
+            time.sleep(.22)
+            x("keyup",key)
+            time.sleep(.6)
         output=player_inventory()
+        print("Board output remaining entities:",command('execute as @e[type=minecraft:item,x=0.5,y=81,z=0.5,distance=..6] run data get entity @s Item'),flush=True)
         assert expected==["kaleidoscope_cookery:raw_cow_offal"],expected
         assert count_item(output,"kaleidoscope_cookery:raw_cow_offal")==3,output
         assert count_item(output,"minecraft:beef")==0,output

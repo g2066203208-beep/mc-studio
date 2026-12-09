@@ -52,7 +52,7 @@ public final class CookeryBoardBehavior implements StationBehavior {
             float dip=strike<0.065F?strike/0.065F:Math.max(0,1-(strike-0.065F)/0.235F);
             y-=2.4F*dip;pitch-=35*dip;
         }
-        tool.moveTo(x,y,z,0);
+        tool.moveTo(x-14,y-2.5F,z-8,0);
         tool.rotateTo(pitch,0,-22*grip,0);
         strike+=dt;
     }

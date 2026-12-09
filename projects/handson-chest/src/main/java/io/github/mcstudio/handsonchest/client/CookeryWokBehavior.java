@@ -23,7 +23,7 @@ public final class CookeryWokBehavior implements StationBehavior {
         return false; // Native inventory shift-click remains available for the shovel slot.
     }
     @Override public void onEvent(StationView v,SceneEvent e){
-        if(e instanceof SceneEvent.Click click && "mouth".equals(click.node())&&click.button()==1){
+        if(e instanceof SceneEvent.Click click && ("mouth".equals(click.node())||"stir_area".equals(click.node()))&&click.button()==1){
             v.sendAction("back",new CompoundTag());return;
         }
         if(!(e instanceof SceneEvent.Stroke s)||!"stir_area".equals(s.node()))return;
@@ -69,7 +69,7 @@ public final class CookeryWokBehavior implements StationBehavior {
         float follow=1-(float)Math.exp(-18*dt);
         x=Mth.lerp(follow,x,tx);z=Mth.lerp(follow,z,tz);
         float dip=age<.38F?(float)Math.sin(age/.38F*Math.PI):0;
-        n.moveTo(x,6.5F-1.4F*dip,z,0);
+        n.moveTo(x-14,2.5F-1.4F*dip,z-8,0);
         n.rotateTo(35+25*dip,0,-18,0);
         age+=dt;
     }
