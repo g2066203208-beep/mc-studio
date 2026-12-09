@@ -1,4 +1,6 @@
 """Black-box client smoke test. RCON observes real server state; X11 drives actual game input."""
+import re
+from collections import Counter
 import socket
 import struct
 import subprocess
@@ -57,6 +59,17 @@ def player_ready():
 def chest():
     return command("data get block 0 81 0 Items")
 
+def contents():
+    """Read quantities from vanilla Items NBT, independent of which slots the objects occupy."""
+    data = chest()
+    result = Counter()
+    for part in re.findall(r"\{[^{}]*\}", data):
+        item = re.search(r'id:\s*"([^"]+)"', part)
+        count = re.search(r'count:\s*(\d+)', part)
+        if item and count:
+            result[item.group(1)] += int(count.group(1))
+    return result
+
 def prepare():
     for cmd in [
         "fill -4 80 -5 4 80 5 minecraft:stone",
@@ -86,6 +99,8 @@ def interact():
     snapshot("02-open")
     snapshot("observer-02-open",":98.0")
     print("Opened NBT:",command("data get block 0 81 0 mcstudio_handson"),flush=True)
+    original = contents()
+    assert original == {"minecraft:diamond":7,"minecraft:apple":16,"minecraft:iron_ingot":32}, original
     found = None
     # Try the projected centre and nearby points. State checks, not a screenshot name, establish success.
     for px,py in [(640,360),(640,400),(640,440),(600,400),(680,400),(600,360),(680,360),(560,420),(720,420)]:
@@ -93,7 +108,8 @@ def interact():
         time.sleep(0.6)
         x("click",1)
         time.sleep(1)
-        if "minecraft:diamond" not in chest():
+        if contents() != original:
+            print("Inventory after actual click:", contents(), flush=True)
             found=(px,py)
             break
     snapshot("03-picked-up")
@@ -104,10 +120,15 @@ def interact():
         x("mousemove",540,330)
         time.sleep(2)
         snapshot("04-carried")
-        x("mousemove",*found)
-        x("click",1)
-        time.sleep(2)
-    returned = "minecraft:diamond" in chest()
+        # Try a new location first; stop on the first verified complete return.
+        for px,py in [(640,420),(620,390),(680,410),found]:
+            x("mousemove",px,py)
+            time.sleep(0.6)
+            x("click",1)
+            time.sleep(1.5)
+            if contents() == original:
+                break
+    returned = contents() == original
     snapshot("05-returned")
     snapshot("observer-05-returned",":98.0")
     x("key","Escape")
@@ -124,7 +145,10 @@ def interact():
     time.sleep(4)
     print("pickup:",found,"return:",returned,flush=True)
     assert found and returned, "Pickup or return was not confirmed: "+chest()
-    print("PASS: server-observed pickup and return; visual review still required.")
+    for log in ("client.log","observer.log"):
+        data = (Path("artifacts") / log).read_text(errors="replace")
+        assert not re.search(r"Scene model handson_chest:.*not loaded", data), "Missing model in "+log
+    print("PASS: server-observed pickup and exact quantity return; both clients have loaded models. Observer rendering still requires visual review.")
 
 if __name__ == "__main__":
     mode=sys.argv[1]
