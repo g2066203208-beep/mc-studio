@@ -550,6 +550,120 @@ def recipe_only():
     assert all(row[1]=="PASS" for row in results),results
 
 
+
+def ref_count(item):
+    return count_item(player_inventory(),item)
+
+def ref_open(sid,block,pitch,heat=False):
+    command("clear ChestTester")
+    if heat:
+        # Stage actual stove/campfire below the cooking block after the reset.
+        stage(block)
+        command("setblock 0 80 0 minecraft:campfire[lit=true]")
+        command(f"tp ChestTester 0.5 81 -1.5 0 {pitch}")
+        time.sleep(2)
+        offset=len(Path("artifacts/client.log").read_text(errors="replace"))
+        x("click",3)
+        wait_for(lambda:"MCSTUDIO_FOCUS "+sid+" true" in Path("artifacts/client.log").read_text(errors="replace")[offset:],15)
+        time.sleep(2)
+        return panel_for(sid)
+    return open_verified(sid,block,pitch)
+
+def shift_click_at(px,py):
+    x("mousemove",px,py)
+    x("keydown","Shift_L")
+    try:x("click",1)
+    finally:x("keyup","Shift_L")
+    time.sleep(1)
+
+def ref_board():
+    sid="handson_delight:cutting_board"
+    _,_,_,ax,ay,bx,by,_=ref_open(sid,"farmersdelight:cutting_board[facing=north]",42)
+    command("item replace entity ChestTester inventory.0 with minecraft:beef")
+    command("item replace entity ChestTester inventory.1 with farmersdelight:iron_knife")
+    time.sleep(1)
+    shift_click_at(ax,ay)
+    assert ref_count("minecraft:beef")==0,"Ingredient not placed"
+    snapshot("reference-delight-board-loaded")
+    # Real board behavior offers the knife from inventory. Try the actual surface
+    # around the food and cutting marks; never send station actions directly.
+    px,py=node_at(sid,"surface")
+    for dx,dy in [(0,0),(-12,0),(12,0),(-24,0),(24,0),(0,-12),(0,12)]:
+        click_at(px+dx,py+dy)
+        time.sleep(.45)
+        if ref_count("farmersdelight:minced_beef")>0:break
+    snapshot("reference-delight-board-cut")
+    assert ref_count("farmersdelight:minced_beef")>0,"No actual minced beef in inventory"
+
+def ref_skillet():
+    sid="handson_delight:skillet"
+    _,_,_,ax,ay,_,_,_=ref_open(sid,"farmersdelight:skillet[facing=north]",40,True)
+    command("item replace entity ChestTester inventory.0 with minecraft:beef")
+    time.sleep(1)
+    shift_click_at(ax,ay)
+    assert ref_count("minecraft:beef")==0,"Food not placed in native pan"
+    snapshot("reference-delight-skillet-loaded")
+    for n in range(12):
+        px,py=node_at(sid,"handle")
+        x("mousemove",px,py)
+        x("mousedown",1)
+        x("mousemove",px,py-25)
+        x("mouseup",1)
+        time.sleep(2)
+        if n in (0,3,7):snapshot("reference-delight-skillet-toss-"+str(n))
+        click_at(*node_at(sid,"food"))
+        if ref_count("minecraft:cooked_beef")>0:break
+    assert ref_count("minecraft:cooked_beef")>0,"Native skillet recipe not completed"
+    snapshot("reference-delight-skillet-served")
+
+def ref_pot():
+    sid="handson_delight:cooking_pot"
+    _,_,_,ax,ay,bx,by,_=ref_open(sid,"farmersdelight:cooking_pot[facing=north]",35,True)
+    # A known vanilla-compatible meal candidate; the installed recipe manager decides.
+    for i,item in enumerate(("minecraft:carrot","minecraft:potato","minecraft:beetroot","farmersdelight:cabbage","minecraft:bowl")):
+        command(f"item replace entity ChestTester inventory.{i} with {item}")
+    time.sleep(1)
+    for i in range(4):shift_click_at(ax+i*(bx-ax),ay)
+    snapshot("reference-delight-pot-loaded")
+    px,py=node_at(sid,"broth")
+    x("mousemove",px,py)
+    x("mousedown",1)
+    import math
+    for i in range(100):
+        ang=i*.22
+        x("mousemove",round(px+38*math.cos(ang)),round(py+20*math.sin(ang)))
+        time.sleep(.12)
+    x("mouseup",1)
+    snapshot("reference-delight-pot-stir")
+    time.sleep(15)
+    click_at(ax+4*(bx-ax),ay)
+    click_at(*node_at(sid,"soup"))
+    time.sleep(2)
+    snapshot("reference-delight-pot-served")
+    assert ref_count("farmersdelight:vegetable_soup")>0,"No native vegetable soup served"
+
+def delight_reference():
+    time.sleep(4)
+    windows=subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
+    x("windowfocus","--sync",windows[-1])
+    logpath=Path("artifacts/client.log")
+    results=[]
+    for name,fn in [("cutting_board",ref_board),("skillet",ref_skillet),("cooking_pot",ref_pot)]:
+        try:
+            ensure_world(logpath)
+            fn()
+            results.append((name,"PASS","actual completed native food recipe"))
+        except Exception as exc:
+            results.append((name,"FAIL",str(exc).replace("\n"," ")))
+            snapshot("reference-"+name+"-failed")
+        finally:
+            try:ensure_world(logpath)
+            except Exception as exc:print("reset:",exc,flush=True)
+            Path("artifacts/delight-reference-results.tsv").write_text("station\tstatus\tdetail\n"+"\n".join("\t".join(row) for row in results)+"\n")
+            print(results[-1],flush=True)
+    assert all(row[1]=="PASS" for row in results),results
+
+
 if __name__ == "__main__":
     mode=sys.argv[1]
     if mode=="wait-server": wait_for(lambda: "players" in command("list"),300)
@@ -557,6 +671,7 @@ if __name__ == "__main__":
     elif mode=="wait-observer": wait_for(lambda: "ChestObserver" in command("list"),300)
     elif mode=="prepare": prepare()
     elif mode=="interact":
-        if os.environ.get("MCSTUDIO_RECIPE_ONLY")=="1": recipe_only()
+        if os.environ.get("MCSTUDIO_DELIGHT_REFERENCE")=="1": delight_reference()
+        elif os.environ.get("MCSTUDIO_RECIPE_ONLY")=="1": recipe_only()
         else: interact()
     else: raise ValueError(mode)

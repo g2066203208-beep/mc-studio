@@ -3,13 +3,13 @@
   "idle_visible": false,
   "camera": {
     "position": [
-      0,
-      54,
-      -18
+      -11,
+      38,
+      -24
     ],
     "target": [
       8,
-      16,
+      17,
       8
     ],
     "fov": 45,
@@ -52,36 +52,59 @@
   },
   "nodes": [
     {
+      "id": "case",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/jukebox/body",
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      },
+      "pickable": false
+    },
+    {
       "id": "record",
       "pos": [
         8,
-        16.25,
+        16.15,
         8
       ],
       "collider": {
         "from": [
-          -6,
-          -0.2,
+          -1,
+          -0.15,
           -6
         ],
         "to": [
-          6,
-          1.4,
+          1,
+          1.8,
           6
         ]
       },
       "slot": {
         "slot": "items[0]",
-        "display": "flat",
-        "size": 12,
-        "item_size": 11.5,
+        "display": "hidden",
+        "size": 11,
         "counts": "never",
-        "highlight": false,
-        "ghost": [
-          "minecraft:music_disc_13"
-        ],
-        "ghost_alpha": 0.22
+        "highlight": false
       }
+    },
+    {
+      "id": "disc_motion",
+      "pos": [
+        8,
+        16,
+        8
+      ],
+      "scale": 0.68,
+      "pickable": false,
+      "hidden": true
     }
   ]
 }

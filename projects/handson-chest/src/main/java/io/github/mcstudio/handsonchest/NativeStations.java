@@ -41,7 +41,7 @@ public final class NativeStations {
         return false;
     }
     static void register(){
-        Diegesis.station(id("jukebox")).blocks(Blocks.JUKEBOX).orientation(StationType.Orientation.PLAYER)
+        Diegesis.station(id("jukebox")).blocks(Blocks.JUKEBOX).orientation(StationType.Orientation.FIXED).hidesBlock()
             .schema(JUKEBOX).openWhen((p,pos,state)->!p.isShiftKeyDown()&&p.level().getBlockEntity(pos) instanceof StationHost)
             .leaveWhenHurt().register();
         registerOptional("farmers_basket",Set.of("farmersdelight:bamboo_basket","farmersdelight:wooden_basket","farmersdelight:basket"),BASKET,true);

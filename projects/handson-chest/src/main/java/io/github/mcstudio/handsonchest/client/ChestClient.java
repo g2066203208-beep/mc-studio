@@ -18,8 +18,10 @@ public final class ChestClient {
         // or on FMLClientSetupEvent ordering during the first resource reload.
         bus.addListener(ModelEvent.RegisterAdditional.class, event -> {
             for (String part : PARTS) event.register(ModelResourceLocation.standalone(model(part)));
+            event.register(ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/jukebox/body")));
         });
         for (String part : PARTS) DiegesisClient.registerModel(model(part));
+        DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/jukebox/body"));
         bus.addListener(this::setup);
         if ("compat".equals(System.getenv("CHEST_TEST_SUITE")))
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HandsOnAudit::tick);
@@ -33,6 +35,7 @@ public final class ChestClient {
                 DiegesisClient.registerBehavior(id,view -> new ChestBehavior());
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_board"),view -> new CookeryBoardBehavior());
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_wok"),view -> new CookeryWokBehavior());
+            DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"jukebox"),view -> new JukeboxBehavior());
         });
     }
 }
