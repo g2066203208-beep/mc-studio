@@ -617,30 +617,47 @@ def ref_skillet():
     snapshot("reference-delight-skillet-served")
 
 def ref_pot():
+    import math
     sid="handson_delight:cooking_pot"
     _,_,_,ax,ay,bx,by,_=ref_open(sid,"farmersdelight:cooking_pot[facing=north]",35,True)
-    # A known vanilla-compatible meal candidate; the installed recipe manager decides.
     for i,item in enumerate(("minecraft:carrot","minecraft:potato","minecraft:beetroot","farmersdelight:cabbage","minecraft:bowl")):
         command(f"item replace entity ChestTester inventory.{i} with {item}")
     time.sleep(1)
     for i in range(4):shift_click_at(ax+i*(bx-ax),ay)
+    for item in ("minecraft:carrot","minecraft:potato","minecraft:beetroot","farmersdelight:cabbage"):
+        assert ref_count(item)==0,"Ingredient not transferred: "+item
     snapshot("reference-delight-pot-loaded")
-    px,py=node_at(sid,"broth")
-    x("mousemove",px,py)
+    hx,hy=node_at(sid,"ladle")
+    px,py=node_at(sid,"mouth")
+    logpath=Path("artifacts/client.log")
+    offset=len(logpath.read_text(errors="replace"))
+    x("mousemove",hx,hy)
+    time.sleep(.5)
     x("mousedown",1)
-    import math
-    for i in range(100):
-        ang=i*.22
-        x("mousemove",round(px+38*math.cos(ang)),round(py+20*math.sin(ang)))
-        time.sleep(.12)
-    x("mouseup",1)
-    snapshot("reference-delight-pot-stir")
-    time.sleep(15)
+    try:
+        for n in range(320):
+            ang=n*.21
+            x("mousemove",round(px+31*math.cos(ang)),round(py+17*math.sin(ang)))
+            time.sleep(.10)
+            if n in (15,65,130,195,260):
+                snapshot("reference-delight-pot-stir-"+str(n))
+                snapshot("observer-reference-delight-pot-stir-"+str(n),":98.0")
+    finally:
+        x("mouseup",1)
+    samples=re.findall(r"MCSTUDIO_STIR ([\d.eE+-]+) ([\d.eE+-]+) ([\d.eE+-]+) ([\d.eE+-]+)",logpath.read_text(errors="replace")[offset:])
+    active=[tuple(map(float,row)) for row in samples if float(row[0])>.5]
+    print("Original Delight accepted stirring samples:",len(active),flush=True)
+    assert len(active)>=5,"No confirmed continuous stirring"
+    assert len({(round(row[1],1),round(row[2],1)) for row in active})>=4,"Spoon did not move across soup"
+    assert max(row[3] for row in active)>0,"No actual cooking progress"
+    snapshot("reference-delight-pot-stir-finished")
+    _,_,_,ax,ay,bx,by,_=panel_for(sid)
     click_at(ax+4*(bx-ax),ay)
     click_at(*node_at(sid,"soup"))
     time.sleep(2)
     snapshot("reference-delight-pot-served")
     assert ref_count("farmersdelight:vegetable_soup")>0,"No native vegetable soup served"
+
 
 def delight_reference():
     time.sleep(4)
