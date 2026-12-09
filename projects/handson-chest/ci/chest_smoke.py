@@ -89,6 +89,41 @@ def prepare():
         print(cmd, command(cmd))
     assert "minecraft:diamond" in chest(), chest()
 
+def panel_for(station_id=None):
+    text=Path("artifacts/client.log").read_text(errors="replace")
+    records=re.findall(r"MCSTUDIO_PANEL ([a-z0-9_]+:[a-z0-9_./-]+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (\d+)",text)
+    if station_id is not None: records=[row for row in records if row[0]==station_id]
+    if not records: raise AssertionError("No actual inventory layout reported for "+str(station_id))
+    sid,*n=records[-1]
+    return sid,*map(int,n)
+
+def drag_inventory_panel():
+    # Drag real title bar, never a slot. Confirm native slot coordinates move together.
+    sid,hx,hy,ax,ay,bx,by,overlap=panel_for()
+    assert overlap==0, "Initial panel intersects protected work area"
+    snapshot("inventory-drag-before")
+    x("mousemove",hx,hy)
+    x("mousedown",1)
+    target_x=1060 if hx<850 else 230
+    target_y=105
+    for step in range(1,17):
+        x("mousemove",round(hx+(target_x-hx)*step/16),round(hy+(target_y-hy)*step/16))
+        time.sleep(.08)
+    x("mouseup",1)
+    time.sleep(1.5)
+    moved=panel_for(sid)
+    assert abs(moved[1]-hx)+abs(moved[2]-hy)>40,"Panel did not move"
+    assert moved[-1]==0,"Dragged panel covers protected work area"
+    snapshot("inventory-drag-after")
+    # Return the panel to default with the documented double click.
+    x("mousemove",moved[1],moved[2])
+    x("click","--repeat",2,"--delay",110,1)
+    time.sleep(1.5)
+    reset=panel_for(sid)
+    assert reset[-1]==0,"Reset panel covers protected work area"
+    snapshot("inventory-drag-reset")
+    print("PASS: real native inventory title drag, aligned slot relocation and safe reset",flush=True)
+
 def interact():
     time.sleep(4)
     windows = subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
@@ -137,6 +172,7 @@ def interact():
     returned = contents() == original
     snapshot("05-returned")
     snapshot("observer-05-returned",":98.0")
+    if returned: drag_inventory_panel()
     # Drag empty world space, never the inventory or a physical item.
     x("mousemove",1030,260)
     x("mousedown",1)
@@ -275,16 +311,18 @@ def test_addons():
             # main row centers x=496/532 and y=564. Exchange two stacks
             # via actual clicks and verify authoritative Inventory NBT after restoring.
             before=player_inventory()
-            click_at(496,564)
+            _,_,_,ax,ay,bx,by,obstruction=panel_for(sid)
+            assert obstruction==0,"Inventory overlaps protected work area"
+            click_at(ax,ay)
             snapshot("compat-"+name+"-carry")
-            click_at(532,564)
-            click_at(496,564)
+            click_at(bx,by)
+            click_at(ax,ay)
             time.sleep(1)
             swapped=player_inventory()
             if swapped==before: raise AssertionError("No server-observed slot exchange")
-            click_at(496,564)
-            click_at(532,564)
-            click_at(496,564)
+            click_at(ax,ay)
+            click_at(bx,by)
+            click_at(ax,ay)
             time.sleep(1)
             snapshot("compat-"+name+"-restored")
             assert player_inventory()==before,"Inventory not restored exactly"

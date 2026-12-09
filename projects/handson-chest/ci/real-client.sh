@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+export MCSTUDIO_UI_TEST=1
 mkdir -p artifacts run-server run-client run-observer
 printf 'eula=true\n' > run-server/eula.txt
 for dir in run-server run-client run-observer; do mkdir -p "$dir/config"; printf 'maxThreads = 1\n' > "$dir/config/fml.toml"; done

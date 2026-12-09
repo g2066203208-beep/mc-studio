@@ -9,7 +9,9 @@
   "client": [
     "ChestRendererMixin",
     "HandsOnInventoryMixin",
-    "HandsOnFocusAuditMixin"
+    "HandsOnFocusAuditMixin",
+    "HandsOnPanelMixin",
+    "HandsOnPanelCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 1
