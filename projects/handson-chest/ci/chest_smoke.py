@@ -120,6 +120,7 @@ def interact():
         x("mousemove",540,330)
         time.sleep(2)
         snapshot("04-carried")
+        snapshot("observer-04-carried",":98.0")
         # Try a new location first; stop on the first verified complete return.
         for px,py in [(640,420),(620,390),(680,410),found]:
             x("mousemove",px,py)

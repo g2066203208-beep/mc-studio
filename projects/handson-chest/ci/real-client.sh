@@ -19,6 +19,7 @@ simulation-distance=5
 EOF
 cat > run-client/options.txt <<'EOF'
 fullscreen:false
+tutorialStep:none
 guiScale:2
 renderDistance:5
 simulationDistance:5
