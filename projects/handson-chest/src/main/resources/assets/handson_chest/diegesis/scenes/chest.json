@@ -9,7 +9,7 @@
     ],
     "target": [
       8,
-      10,
+      11,
       9
     ],
     "fov": 46,
@@ -19,12 +19,15 @@
   "interface": {
     "hide_player": true,
     "inventory_panel": false,
-    "counts_on_top": true
+    "counts_on_top": true,
+    "hover_outline": false,
+    "carry_lift": 3.5
   },
   "inventory_drawer": {
     "layout": "hotbar",
     "always_open": true,
-    "carry_size": 3.2
+    "carry_size": 3.2,
+    "extra_rows": 0
   },
   "placing": {
     "group": "storage",
@@ -47,7 +50,7 @@
         ],
         "height": 2,
         "clearance": 8,
-        "wall": 12,
+        "wall": 10,
         "flat_rest": "lie"
       }
     ]

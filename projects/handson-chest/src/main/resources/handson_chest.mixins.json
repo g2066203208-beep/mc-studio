@@ -7,7 +7,8 @@
     "ChestStateMixin"
   ],
   "client": [
-    "ChestRendererMixin"
+    "ChestRendererMixin",
+    "ChestHotbarMixin"
   ],
   "injectors": {
     "defaultRequire": 1
