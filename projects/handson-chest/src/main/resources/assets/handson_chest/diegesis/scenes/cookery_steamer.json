@@ -1,0 +1,119 @@
+{
+  "work_plane": 8,
+  "idle_visible": false,
+  "camera": {
+    "position": [
+      -8,
+      46,
+      -25
+    ],
+    "target": [
+      8,
+      8,
+      8
+    ],
+    "fov": 40,
+    "transition": 0.4,
+    "interactive_at": 0.85,
+    "orbit": {
+      "yaw": [
+        -70,
+        70
+      ],
+      "pitch": [
+        -20,
+        15
+      ],
+      "zoom": [
+        0.85,
+        1.6
+      ],
+      "speed": 180,
+      "step": 0.1,
+      "glide": 14
+    }
+  },
+  "interface": {
+    "hide_player": true,
+    "inventory_panel": false,
+    "counts_on_top": false,
+    "hover_outline": false,
+    "carry_lift": 3
+  },
+  "inventory_drawer": {
+    "layout": "rows",
+    "side": "bottom",
+    "align": 0.5,
+    "style": "panel",
+    "always_open": true,
+    "compact": false,
+    "margin": 4,
+    "carry_size": 3.2
+  },
+  "nodes": [
+    {
+      "id": "mouth",
+      "pos": [
+        8,
+        8,
+        8
+      ],
+      "collider": {
+        "from": [
+          -5,
+          -0.5,
+          -5
+        ],
+        "to": [
+          5,
+          2,
+          5
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "lid",
+      "pos": [
+        8,
+        10,
+        14
+      ],
+      "collider": {
+        "from": [
+          -4,
+          -1,
+          -1
+        ],
+        "to": [
+          4,
+          2,
+          1
+        ]
+      },
+      "takes_items": true,
+      "tooltip": "handson_chest.cookery.lid"
+    },
+    {
+      "id": "take",
+      "pos": [
+        8,
+        8,
+        1.5
+      ],
+      "collider": {
+        "from": [
+          -4,
+          -1,
+          -1.5
+        ],
+        "to": [
+          4,
+          2,
+          1.5
+        ]
+      },
+      "tooltip": "handson_chest.cookery.take"
+    }
+  ]
+}

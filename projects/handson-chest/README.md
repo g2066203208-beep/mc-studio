@@ -69,3 +69,6 @@ Actual a6beff6 capture `recipe-board-cut-2.png` (run 48370815295) shows the hand
 
 ### Native cut-progress alignment
 Real run 48373177010 passed all four native tests after yaw reversal. The screenshot shows a corrected knife orientation but a repeated central cutting position. Add read-only synchronized native cut count/max/strike index; the blade now approaches successive lines and animates the server-confirmed cut at that index rather than jumping to the center. For the actual beef four-cut shape, provisional line X positions are 11/9/7/5 in block pixels, Z centered at 8. These are screenshot-calibrated estimates, not yet a per-recipe mesh extraction; other shapes need a model-derived layout. Capture strike frames during motion. The original native recipe, tool consumption, and item transfer remain unchanged. Do not claim exact blade contact until inspected in the new video.
+
+### Kitchen expansion
+Added four optional native action adapters: steamer, stockpot, teapot, millstone. See docs/COOKERY-APPLIANCE-COVERAGE.md for coverage and explicit gaps. No synthetic cooking or grinding results; native state restrictions apply. These initial adapters have not yet passed recipe or visual tests.
