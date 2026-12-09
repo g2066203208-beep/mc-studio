@@ -47,3 +47,44 @@ jobs:
             projects/handson-chest/run-server/logs/
             projects/handson-chest/run-observer/logs/
           if-no-files-found: warn
+  publish-gifs:
+    name: Archive real-client GIFs in Git
+    needs: real-client
+    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: handson-chest-captures
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: handson-chest-real-client
+          path: /tmp/chest-capture
+      - name: Commit immutable test evidence
+        env:
+          TEST_RESULT: ${{ needs.real-client.result }}
+        run: |
+          set -euo pipefail
+          if ! test -s /tmp/chest-capture/artifacts/game.gif; then
+            echo "::warning::No real-client GIF was produced; see build and runtime logs."
+            exit 0
+          fi
+          dir="test-evidence/handson-chest/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$dir"
+          cp /tmp/chest-capture/artifacts/game.gif "$dir/"
+          if test -s /tmp/chest-capture/artifacts/observer.gif; then
+            cp /tmp/chest-capture/artifacts/observer.gif "$dir/"
+          fi
+          printf 'Source: %s\nRun: %s\nResult: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$TEST_RESULT" > "$dir/status.txt"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$dir"
+          git commit -m "Archive Hands-On Chest real-client GIFs: $GITHUB_RUN_ID ($TEST_RESULT)"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:handson-chest-captures; then exit 0; fi
+            git pull --rebase origin handson-chest-captures
+          done
+          exit 1
