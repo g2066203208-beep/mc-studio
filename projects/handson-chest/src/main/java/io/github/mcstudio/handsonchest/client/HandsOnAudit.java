@@ -14,7 +14,7 @@ public final class HandsOnAudit {
     private static final Logger LOG=LoggerFactory.getLogger("MCStudio/HandsOnAudit");
     private static boolean done;
     private static long lastStirSample;
-    private static String previousScreen="";
+    private static String previousScreen="",previousHover="";
     private HandsOnAudit(){}
     public static void tick(ClientTickEvent.Post event) {
         var mc=Minecraft.getInstance();
@@ -25,6 +25,12 @@ public final class HandsOnAudit {
             LOG.info("MCSTUDIO_SCREEN {}",screen);
         }
         var station=com.pockyl.diegesis.impl.client.focus.FocusController.get().station();
+        if(station!=null&&station.isFocused()){
+            var input=com.pockyl.diegesis.impl.client.focus.FocusInput.get();
+            var node=input.hovered();var carried=input.carried();
+            String hit=station.type().id()+" "+(node==null?"NONE":node.id())+" "+(carried==null?"empty":BuiltInRegistries.ITEM.getKey(carried.stack().getItem())+"@"+carried.stack().getCount());
+            if(!hit.equals(previousHover)){LOG.info("MCSTUDIO_HOVER {}",hit);previousHover=hit;}
+        }else previousHover="";
         if(station!=null && station.isFocused() && station.type().id().toString().equals("handson_delight:cooking_pot") && mc.level.getGameTime()-lastStirSample>=4){
             lastStirSample=mc.level.getGameTime();
             var state=station.state();

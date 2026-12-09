@@ -69,8 +69,9 @@ public final class CookeryWokBehavior implements StationBehavior {
         float follow=1-(float)Math.exp(-18*dt);
         x=Mth.lerp(follow,x,tx);z=Mth.lerp(follow,z,tz);
         float dip=age<.38F?(float)Math.sin(age/.38F*Math.PI):0;
-        n.moveTo(x-18,1.0F-1.4F*dip,z-8,0);
-        n.rotateTo(35+25*dip,0,-18,0);
+        // Rest the spoon head against the rim instead of leaving it high in the air.
+        n.moveTo(x-18,(held?2.0F:-1.0F)-1.4F*dip,z-8,0);
+        n.rotateTo(held?35+25*dip:90,0,held?-18:0,0);
         age+=dt;
     }
 }

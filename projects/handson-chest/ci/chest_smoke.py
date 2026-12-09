@@ -748,9 +748,9 @@ def test_steamer_recipe():
     # Native recipe is normally 1200 ticks; no time or NBT overrides.
     wait_for(lambda:count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==2,150)
     snapshot("steamer-cooked")
-    click_at(*node_at(sid,"lid"))
+    click_at(*node_at(sid,"lid_handle"))
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=false]"),"Steamer lid did not open"
-    click_at(*node_at(sid,"take"))
+    click_at(*node_at(sid,"mouth"))
     wait_for(lambda:ref_count("kaleidoscope_cookery:qingtuan")==2,10)
     assert count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==0
     snapshot("steamer-served")
@@ -785,8 +785,8 @@ def test_wok_recipe():
     appliance_put(sid,0,"shovel")
     assert ref_count("kaleidoscope_cookery:kitchen_shovel")==0,"Shovel not transferred from player inventory"
     snapshot("wok-shovel-equipped")
-    appliance_put(sid,1,"mouth")
-    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:pot[has_oil=true]")
+    appliance_put(sid,1,"stir_area")
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:pot[has_oil=true]"),"Oil not accepted at wok work surface"
     snapshot("wok-oil")
     appliance_put(sid,2,"stir_area",3)
     assert count_item(block_nbt("Inputs"),"minecraft:porkchop")==3,"Pork input not accepted: "+block_nbt()
@@ -839,7 +839,7 @@ def test_stockpot_recipe():
     snapshot("stockpot-covered")
     wait_for(lambda:block_number("Status")==3,150)
     assert "pork_bone_soup" in block_nbt("Result"),block_nbt()
-    click_at(*node_at(sid,"lid"))
+    click_at(*node_at(sid,"lid_handle"))
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stockpot[has_lid=false]"),"Stockpot lid did not reopen"
     snapshot("stockpot-cooked")
     appliance_put(sid,3)
