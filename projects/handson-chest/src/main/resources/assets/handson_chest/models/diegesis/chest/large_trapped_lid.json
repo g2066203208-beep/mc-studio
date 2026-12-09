@@ -43,20 +43,20 @@
         "up": {
           "texture": "#left",
           "uv": [
-            3.5,
-            0,
             7.25,
+            0,
+            11,
             3.5
           ],
           "rotation": 180
         },
         "down": {
-          "texture": "#left",
+          "texture": "#skin",
           "uv": [
-            3.75,
-            0.25,
-            7.25,
-            3.25
+            4,
+            0.5,
+            6.5,
+            3
           ]
         },
         "west": {
@@ -94,20 +94,20 @@
           "rotation": 180
         },
         "south": {
-          "texture": "#left",
+          "texture": "#skin",
           "uv": [
-            3.75,
+            4,
             0.5,
-            7.25,
-            1.49375
+            6.5,
+            3
           ]
         },
         "down": {
-          "texture": "#left",
+          "texture": "#skin",
           "uv": [
-            3.5,
+            4,
             0,
-            7.25,
+            6.5,
             0.25
           ]
         }
@@ -136,21 +136,21 @@
           "rotation": 180
         },
         "north": {
-          "texture": "#left",
+          "texture": "#skin",
           "uv": [
-            3.75,
+            4,
             0.5,
-            7.25,
-            1.49375
+            6.5,
+            3
           ]
         },
         "down": {
-          "texture": "#left",
+          "texture": "#skin",
           "uv": [
-            3.5,
-            3.25,
-            7.25,
-            3.5
+            4,
+            0,
+            6.5,
+            0.25
           ]
         }
       }
@@ -178,21 +178,21 @@
           "rotation": 180
         },
         "east": {
-          "texture": "#left",
+          "texture": "#skin",
           "uv": [
-            3.75,
+            4,
             0.5,
-            6.75,
-            1.49375
+            6.5,
+            3
           ]
         },
         "down": {
-          "texture": "#left",
+          "texture": "#skin",
           "uv": [
-            3.5,
-            0.25,
-            3.75,
-            3.25
+            4,
+            0,
+            6.5,
+            0.25
           ]
         }
       }
@@ -232,20 +232,20 @@
         "up": {
           "texture": "#right",
           "uv": [
-            3.5,
-            0,
             7.25,
+            0,
+            11,
             3.5
           ],
           "rotation": 180
         },
         "down": {
-          "texture": "#right",
+          "texture": "#skin",
           "uv": [
-            3.5,
-            0.25,
-            7,
-            3.25
+            4,
+            0.5,
+            6.5,
+            3
           ]
         },
         "east": {
@@ -283,20 +283,20 @@
           "rotation": 180
         },
         "south": {
-          "texture": "#right",
+          "texture": "#skin",
           "uv": [
-            3.5,
+            4,
             0.5,
-            7,
-            1.49375
+            6.5,
+            3
           ]
         },
         "down": {
-          "texture": "#right",
+          "texture": "#skin",
           "uv": [
-            3.5,
+            4,
             0,
-            7.25,
+            6.5,
             0.25
           ]
         }
@@ -325,21 +325,21 @@
           "rotation": 180
         },
         "north": {
-          "texture": "#right",
+          "texture": "#skin",
           "uv": [
-            3.5,
+            4,
             0.5,
-            7,
-            1.49375
+            6.5,
+            3
           ]
         },
         "down": {
-          "texture": "#right",
+          "texture": "#skin",
           "uv": [
-            3.5,
-            3.25,
-            7.25,
-            3.5
+            4,
+            0,
+            6.5,
+            0.25
           ]
         }
       }
@@ -367,21 +367,21 @@
           "rotation": 180
         },
         "west": {
-          "texture": "#right",
+          "texture": "#skin",
           "uv": [
-            3.75,
+            4,
             0.5,
-            6.75,
-            1.49375
+            6.5,
+            3
           ]
         },
         "down": {
-          "texture": "#right",
+          "texture": "#skin",
           "uv": [
-            7,
-            0.25,
-            7.25,
-            3.25
+            4,
+            0,
+            6.5,
+            0.25
           ]
         }
       }
