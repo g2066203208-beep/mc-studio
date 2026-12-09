@@ -44,3 +44,6 @@ Exact atlas/model reviewed records; 72 decisions including 50 eye annotation can
 
 ## Alpha.9 — batch 002 and full Java corpus audit
 144 reviewed ledger rows, 90 explicit animation marks, 14 protected, 40 deferred. Local full 2,985 PNG archive ran through actual Java plans: 162 animated source records passed neutral identity, no writes outside masks, three pose samples and original restoration, 0 errors. See corpus/PROGRESS.md and corpus/batch-002-summary.json. The local full index is not distributed publicly. Reproduce with `bash tools/audit_corpus_java.sh /path/skins.zip /path/mod.jar /path/private.tsv`. Actual client visual approval for all skins not claimed.
+
+## Alpha.10 — batch 003
+Source indices 144–215 inspected (one duplicate). 71 new exact ledger entries, 17 annotated candidates, 10 protected, 44 deferred. Closure preview rejects lingering pupil and hair artifacts, not just invalid pixels. Full local Java audit: 2,985 records, 178 with effective animation, 367 regions, 534 tested poses, 0 errors. See corpus/batch-003-summary.json. No raw PNGs published.

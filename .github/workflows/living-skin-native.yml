@@ -32,18 +32,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          jar=mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.9.jar
+          jar=mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.10.jar
           test -s "$jar"
           jar tf "$jar" > /tmp/living-skin-jar.txt
-          for f in dev/reme/livingskin/LivingSkin.class dev/reme/livingskin/SkinCore.class dev/reme/livingskin/ContinuousEye.class dev/reme/livingskin/AutoEyes.class dev/reme/livingskin/AutoSkinRuntime.class dev/reme/livingskin/SkinEditor.class dev/reme/livingskin/ManualEyes.class dev/reme/livingskin/SurfaceMotion.class dev/reme/livingskin/CorpusEyes.class assets/reme_livingskin/corpus/batch-001.tsv assets/reme_livingskin/corpus/batch-002.tsv assets/reme_livingskin/corpus/batches.txt dev/reme/livingskin/mixin/HttpSkinMixin.class dev/reme/livingskin/LocalSkinRuntime.class dev/reme/livingskin/mixin/PlayerSkinMixin.class reme_livingskin.mixins.json META-INF/neoforge.mods.toml; do
+          for f in dev/reme/livingskin/LivingSkin.class dev/reme/livingskin/SkinCore.class dev/reme/livingskin/ContinuousEye.class dev/reme/livingskin/AutoEyes.class dev/reme/livingskin/AutoSkinRuntime.class dev/reme/livingskin/SkinEditor.class dev/reme/livingskin/ManualEyes.class dev/reme/livingskin/SurfaceMotion.class dev/reme/livingskin/CorpusEyes.class assets/reme_livingskin/corpus/batch-001.tsv assets/reme_livingskin/corpus/batch-002.tsv assets/reme_livingskin/corpus/batch-003.tsv assets/reme_livingskin/corpus/batches.txt dev/reme/livingskin/mixin/HttpSkinMixin.class dev/reme/livingskin/LocalSkinRuntime.class dev/reme/livingskin/mixin/PlayerSkinMixin.class reme_livingskin.mixins.json META-INF/neoforge.mods.toml; do
             grep -Fx "$f" /tmp/living-skin-jar.txt
           done
           unzip -p "$jar" META-INF/neoforge.mods.toml | grep -F 'modId="reme_livingskin"'
           sha256sum "$jar" | tee mods/living-skin/build/libs/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: reme-livingskin-1.21.1-alpha.9
+          name: reme-livingskin-1.21.1-alpha.10
           path: |
-            mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.9.jar
+            mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.10.jar
             mods/living-skin/build/libs/SHA256SUMS.txt
           if-no-files-found: error

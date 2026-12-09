@@ -3,8 +3,8 @@ import java.util.*;
 public final class CorpusEyesTest {
     public static int run(){
         var rows=CorpusEyes.records();
-        if(rows.size()!=144||rows.stream().filter(r->r.status().equals("animate")).count()!=90||rows.stream().filter(r->r.status().equals("protect")).count()!=14||rows.stream().filter(r->r.status().equals("defer")).count()!=40)throw new AssertionError("batch ledger");
-        if(rows.stream().mapToInt(r->r.regions().size()).sum()!=181)throw new AssertionError("region count");
+        if(rows.size()!=215||rows.stream().filter(r->r.status().equals("animate")).count()!=107||rows.stream().filter(r->r.status().equals("protect")).count()!=24||rows.stream().filter(r->r.status().equals("defer")).count()!=84)throw new AssertionError("batch ledger");
+        if(rows.stream().mapToInt(r->r.regions().size()).sum()!=215)throw new AssertionError("region count");
         int[] src=new int[4096];Arrays.fill(src,0xffaa8060);
         src[13*64+9]=0xffeeeeee;src[13*64+10]=0xff993344;
         src[14*64+9]=0xfffafafa;src[14*64+10]=0xffbb5566;

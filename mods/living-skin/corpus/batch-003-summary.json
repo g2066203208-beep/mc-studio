@@ -1,0 +1,37 @@
+{
+  "archive_sha256": "3463c761fde6ca3836bde7efeaf23e10d2ee710d1c527a744af6889da74ef985",
+  "inventory_sha256": "83557cd6d6ac8b58ffd1a628bd361ecba10ff3f6e55b2ae67e0c46fde3e4a454",
+  "batch_003_sha256": "7fafb3a0f6e0c274dc8901d755e4742b50ae855529d631ac7da8a2ff3088aa87",
+  "files": 2985,
+  "unique_normalized_fingerprint_model": 2882,
+  "batch_003": {
+    "first_index": 144,
+    "last_index": 215,
+    "duplicate_index": 198,
+    "duplicate_of": 159,
+    "animate": 17,
+    "protect": 10,
+    "defer": 44,
+    "regions": 34
+  },
+  "reviewed_source_indices": 216,
+  "reviewed_unique_rows": 215,
+  "reviewed_animations": 107,
+  "reviewed_protect": 24,
+  "reviewed_defer": 84,
+  "reviewed_regions": 215,
+  "animated_records_validated": 178,
+  "regions_all_animated_records": 367,
+  "poses_validated": 534,
+  "errors": 0,
+  "counts": {
+    "corpus:animate": 110,
+    "corpus:defer": 88,
+    "corpus:protect": 24,
+    "heuristic:mirrored-pair": 54,
+    "prior-exact": 14,
+    "prior-protected": 2,
+    "unresolved": 2693
+  },
+  "evidence": "Actual alpha.9 Java JAR plus batch-003 classpath resource override, original PNG bytes. Actual closed-state preview gate rejected residual eyes or shadow artifacts. Not full in-game art approval."
+}
