@@ -66,7 +66,7 @@ def prepare():
         "item replace block 0 81 0 container.26 with minecraft:iron_ingot 32",
         "time set noon",
         "tp ChestTester 0.5 81 -1.5 0 30",
-        "tp ChestObserver 2.6 82.0 -1.9 facing 0.5 81.6 0.5",
+        "tp ChestObserver 2.2 84.0 -2.3 facing 0.5 81.7 0.5",
         "gamemode spectator ChestObserver",
     ]:
         print(cmd, command(cmd))

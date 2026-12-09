@@ -9,10 +9,10 @@
     ],
     "target": [
       8,
-      7,
+      9,
       9
     ],
-    "fov": 34,
+    "fov": 42,
     "transition": 0.4,
     "interactive_at": 0.85
   },
