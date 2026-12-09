@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
 public final class CookeryBoardBehavior implements StationBehavior {
     private static final SlotRef KNIFE=SlotRef.of("knife");
     private Item model;
-    private float x=14,z=8,grip;
+    private float x=13,z=8,grip;
     private float strike=10;
     private float serial;
     private boolean initialized;
@@ -56,7 +56,9 @@ public final class CookeryBoardBehavior implements StationBehavior {
         // Parent yaw aligns the blade with the native food cuts (along Z).
         // Child keeps the blade edge down instead of adding roll after yaw.
         turn.moveTo(x-14,y-2.5F,z-8,0);
-        turn.rotateTo(0,90,0,0);
+        // Reverse horizontal direction only: handle toward the operator (north / -Z),
+        // blade toward the far side. Y is unchanged, so the cutting edge stays down.
+        turn.rotateTo(0,-90,0,0);
         tool.rotateTo(pitch,0,0,0);
         strike+=dt;
     }
