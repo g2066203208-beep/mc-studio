@@ -19,9 +19,13 @@ public final class ChestClient {
         bus.addListener(ModelEvent.RegisterAdditional.class, event -> {
             for (String part : PARTS) event.register(ModelResourceLocation.standalone(model(part)));
             event.register(ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/jukebox/body")));
+            if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_tavern"))
+                for(String part:new String[]{"body","knob"})event.register(ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/tavern_tap/"+part)));
         });
         for (String part : PARTS) DiegesisClient.registerModel(model(part));
         DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/jukebox/body"));
+        if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_tavern"))
+            for(String part:new String[]{"body","knob"})DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/tavern_tap/"+part));
         bus.addListener(this::setup);
         if ("compat".equals(System.getenv("CHEST_TEST_SUITE")))
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HandsOnAudit::tick);
@@ -38,8 +42,9 @@ public final class ChestClient {
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"jukebox"),view -> new JukeboxBehavior());
             for(String name:new String[]{"steamer","stockpot","teapot","millstone"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name),view -> new CookeryApplianceBehavior());
-            for(String name:new String[]{"pressing_tub","barrel","tap","shaker"})
+            for(String name:new String[]{"pressing_tub","barrel","shaker"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name),view -> new CookeryApplianceBehavior());
+            DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_tap"),view -> new TavernTapBehavior());
         });
     }
 }

@@ -52,6 +52,42 @@
   },
   "nodes": [
     {
+      "id": "body",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/tavern_tap/body",
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      },
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "knob",
+      "pos": [
+        8,
+        11.75,
+        10
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/tavern_tap/knob",
+        "anchor": [
+          8,
+          11.75,
+          10
+        ]
+      },
+      "pickable": false,
+      "hidden": true
+    },
+    {
       "id": "lid",
       "pos": [
         8,
@@ -60,16 +96,17 @@
       ],
       "collider": {
         "from": [
-          -2.9,
-          -0.5,
-          -2.9
+          -3,
+          -0.7,
+          -3
         ],
         "to": [
-          2.9,
-          1.5,
-          2.9
+          3,
+          1.2,
+          3
         ]
-      }
+      },
+      "strokes": true
     }
   ]
 }

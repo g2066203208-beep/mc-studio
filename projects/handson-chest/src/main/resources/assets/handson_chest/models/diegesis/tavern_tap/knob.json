@@ -1,0 +1,79 @@
+{
+  "credit": "Compatibility mesh split using original Kaleidoscope Tavern tap geometry and texture coordinates; original asset belongs to its authors.",
+  "parent": "minecraft:block/block",
+  "render_type": "cutout",
+  "textures": {
+    "0": "kaleidoscope_tavern:block/brew/tap",
+    "particle": "kaleidoscope_tavern:block/brew/tap"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        11.25,
+        8
+      ],
+      "to": [
+        10,
+        12.25,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            6,
+            6,
+            7
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            2,
+            6,
+            6,
+            7
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            2,
+            6,
+            6,
+            7
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            2,
+            6,
+            6,
+            7
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            10,
+            0,
+            6,
+            4
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            6,
+            0,
+            10,
+            4
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

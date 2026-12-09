@@ -38,12 +38,14 @@ public final class TavernAppliances {
     private TavernAppliances(){}
     static void register(){
         for(String name:List.of("pressing_tub","barrel","tap","shaker")){
-            Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name))
+            var builder=Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":"+name)).toList())
                 .when(s->!name.equals("barrel")||top(s))
                 .orientation(StationType.Orientation.BLOCK).schema(SCHEMA)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&resolve(p.level(),pos,state,name)!=null)
-                .logic(ctx->new Logic(name)).leaveWhenHurt().register();
+                .logic(ctx->new Logic(name)).leaveWhenHurt();
+            if(name.equals("tap"))builder.hidesBlock();
+            builder.register();
         }
     }
     private static boolean top(BlockState s){

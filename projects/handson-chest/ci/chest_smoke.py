@@ -862,7 +862,16 @@ def test_tavern_tap():
     wait_for(lambda:"MCSTUDIO_FOCUS "+sid+" true" in log.read_text(errors="replace")[offset:],15)
     time.sleep(2)
     snapshot("tavern-tap-closed")
-    click_at(*node_at(sid,"lid"))
+    px,py=node_at(sid,"lid")
+    x("mousemove",px,py)
+    x("mousedown",1)
+    try:
+        for step in range(1,16):
+            x("mousemove",px+step*2,py)
+            time.sleep(.045)
+            if step==8:snapshot("tavern-tap-half-turn")
+    finally:x("mouseup",1)
+    time.sleep(.8)
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:tap[open=true]"),"Native tap did not open"
     snapshot("tavern-tap-open")
     click_at(*node_at(sid,"lid"))
@@ -873,6 +882,7 @@ def test_tavern_tap():
 def test_tavern_shaker():
     sid="handson_chest:tavern_shaker"
     command("clear ChestTester")
+    x("key","9") # Keep selected main-hand slot empty for native pickup.
     open_verified(sid,"kaleidoscope_tavern:shaker",31)
     command("gamemode survival ChestTester")
     for i in range(3):
@@ -890,7 +900,76 @@ def test_tavern_shaker():
     assert "Test passed" in command("execute if block 0 81 0 minecraft:air"),"Shaker did not become a held item"
     assert len(re.findall(r'id:\s*"minecraft:potion"',player_inventory()))==3,"Stored ingredients were lost"
     snapshot("tavern-shaker-picked-up")
-    print("PASS native shaker loading and pickup; held shaking is not part of this test",flush=True)
+    # The collected native item now owns the three ingredients. Exit focus,
+    # select the actual inventory slot and use the original timed shaking action.
+    ensure_world(Path("artifacts/client.log"))
+    response=command('data get entity ChestTester Inventory[{id:"kaleidoscope_tavern:shaker"}].Slot')
+    m=re.search(r"data: (\d+)b",response)
+    assert m and 0<=int(m.group(1))<=8,"Collected shaker is not in hotbar: "+response
+    x("key",str(int(m.group(1))+1))
+    command("tp ChestTester 0.5 81 -1.5 0 -30")
+    time.sleep(1)
+    x("mousedown",3)
+    try:
+        for n in range(9):
+            time.sleep(.5)
+            if n in (2,5,8):snapshot("tavern-shaker-shaking-"+str(n))
+    finally:x("mouseup",3)
+    time.sleep(.8)
+    result=command('data get entity ChestTester SelectedItem')
+    assert "kaleidoscope_tavern:shaker_result" in result,"Original timed shaking produced no result: "+result
+    assert "mystery_cocktail" not in result,"Shaking missed the native timing window: "+result
+    snapshot("tavern-shaker-mixed")
+    command("setblock 0 81 0 kaleidoscope_tavern:empty_glassware[facing=north]")
+    command("tp ChestTester 0.5 81 -1.5 0 35")
+    time.sleep(1)
+    x("click",3)
+    time.sleep(2)
+    assert "Test passed" not in command("execute if block 0 81 0 kaleidoscope_tavern:empty_glassware"),"Native pour did not fill glass"
+    assert "kaleidoscope_tavern:shaker_result" not in command("data get entity ChestTester SelectedItem"),"Result not consumed by native serving"
+    snapshot("tavern-shaker-served")
+    print("PASS native shaker: ingredient storage, pickup, held shaking and glass serving",flush=True)
+
+
+def test_tavern_pressing_tub():
+    sid="handson_chest:tavern_pressing_tub"
+    command("clear ChestTester")
+    open_verified(sid,"kaleidoscope_tavern:pressing_tub[facing=north,tilt=false]",37)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:sweet_berries 8")
+    command("item replace entity ChestTester inventory.1 with minecraft:bucket")
+    time.sleep(1)
+    appliance_put(sid,0)
+    assert count_item(block_nbt("items"),"minecraft:sweet_berries")==8,block_nbt()
+    snapshot("tavern-tub-loaded")
+    ensure_world(Path("artifacts/client.log"))
+    # Put the player on the existing tub at rest. Real keyboard jumps cause
+    # native fallOn processing; never invoke press with invented fall distance.
+    command("tp ChestTester 0.5 81.5 0.5 0 75")
+    time.sleep(2)
+    for n in range(12):
+        if count_item(block_nbt("items"),"minecraft:sweet_berries")==0:break
+        x("keydown","space")
+        time.sleep(.22)
+        x("keyup","space")
+        time.sleep(.9)
+        if n in (0,3,7):snapshot("tavern-tub-jump-"+str(n+1))
+    assert count_item(block_nbt("items"),"minecraft:sweet_berries")==0,"Native pressing did not consume all eight berries: "+block_nbt()
+    fluid=block_nbt("fluid")
+    assert "sweet_berries" in fluid and re.search(r"(?i)amount:\s*1000",fluid),"Expected a full native juice tank: "+fluid
+    snapshot("tavern-tub-full")
+    command("tp ChestTester 0.5 81 -1.5 0 35")
+    time.sleep(2)
+    log=Path("artifacts/client.log")
+    offset=len(log.read_text(errors="replace"))
+    x("click",3)
+    wait_for(lambda:"MCSTUDIO_FOCUS "+sid+" true" in log.read_text(errors="replace")[offset:],15)
+    time.sleep(2)
+    appliance_put(sid,1)
+    wait_for(lambda:ref_count("kaleidoscope_tavern:sweet_berries_bucket")==1,12)
+    assert ref_count("minecraft:bucket")==0
+    snapshot("tavern-tub-served")
+    print("PASS native pressing tub: eight real jumps, full juice tank, collected bucket",flush=True)
 
 def appliance_reference():
     logpath=Path("artifacts/client.log")
@@ -898,14 +977,16 @@ def appliance_reference():
     windows=subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
     x("windowfocus","--sync",windows[-1])
     results=[]
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-load",test_tavern_shaker)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub)]:
         try:
             ensure_world(logpath)
             command("gamemode creative ChestTester")
             fn()
             results.append((name,"PASS","native completed processing verified"))
         except Exception as exc:
-            results.append((name,"FAIL",str(exc).replace("\n"," ")))
+            import traceback
+            traceback.print_exc()
+            results.append((name,"FAIL",repr(exc).replace("\n"," ")))
             snapshot(name+"-failed")
         finally:
             try:ensure_world(logpath)
