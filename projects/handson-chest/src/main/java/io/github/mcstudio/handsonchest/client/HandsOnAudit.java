@@ -13,9 +13,17 @@ import org.slf4j.LoggerFactory;
 public final class HandsOnAudit {
     private static final Logger LOG=LoggerFactory.getLogger("MCStudio/HandsOnAudit");
     private static boolean done;
+    private static String previousScreen="";
     private HandsOnAudit(){}
     public static void tick(ClientTickEvent.Post event) {
-        if(done || Minecraft.getInstance().level==null || Minecraft.getInstance().player==null) return;
+        var mc=Minecraft.getInstance();
+        if(mc.level==null || mc.player==null) return;
+        String screen=mc.screen==null?"NONE":mc.screen.getClass().getName();
+        if(!screen.equals(previousScreen)){
+            previousScreen=screen;
+            LOG.info("MCSTUDIO_SCREEN {}",screen);
+        }
+        if(done)return;
         done=true;
         for(StationType type:StationRegistry.all()){
             if(!type.id().getNamespace().startsWith("handson_")) continue;

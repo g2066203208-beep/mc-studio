@@ -23,3 +23,6 @@ Baseline single chest is preserved in baseline/handson-chest-20261209 at 84fa3b7
 
 ## Installed-station audit
 The compat CI client discovers actual registered Hands-On station types (including held items) and records station-catalog.tsv. X11 probes attempt real focus and two-way inventory exchange, recording per-station results, screenshots and operator/observer GIF. Special opening conditions, recipes and tool actions need targeted tests; an attempted probe is not counted as a pass unless actual focus and server inventory exchange are observed.
+
+### First full integration run (48327656796)
+All five addon JAR identities verified. Regular and trapped double/single chest canonical storage checks passed. Actual screenshots showed crafting, furnace, cooler, fridge, mincer inventory panels. Cooking-pot and cutting-board probes were false positives because the scene lookup logs did not establish focus and Escape opened pause after a failed interaction. Fishing used ordinary right-click instead of the upstream documented Shift+right-click rod assembly. Corrected aim, empty-hand preparation, screen-state-aware exit, held trigger, and actual focus gate. Full recipes and station-specific actions remain unverified.

@@ -178,11 +178,11 @@ def interact():
 
 
 def stage(block, x_pos=0.5):
-    command("setblock 0 81 0 minecraft:air")
-    command("setblock 1 81 0 minecraft:air")
+    command("fill -2 81 -1 3 84 3 minecraft:air")
+    command("fill -4 80 -5 4 80 5 minecraft:stone")
     response=command("setblock 0 81 0 "+block)
     assert "Unknown" not in response and "Invalid" not in response, response
-    command(f"tp ChestTester {x_pos} 81 -1.5 0 30")
+    command(f"tp ChestTester {x_pos} 81 -1.5 facing {x_pos} 81.3 0.5")
     command("tp ChestObserver 2.7 84 -2.8 facing 0.8 81.7 0.5")
     time.sleep(2)
 
@@ -225,6 +225,16 @@ def click_at(px,py,button=1):
     x("click",button)
     time.sleep(0.75)
 
+def ensure_world(logpath):
+    # Escape closes an active screen but opens the pause menu in the world.
+    # Observe the actual screen transition, rather than blindly pressing Escape.
+    for _ in range(3):
+        screens=re.findall(r"MCSTUDIO_SCREEN ([^\s]+)",logpath.read_text(errors="replace"))
+        if not screens or screens[-1]=="NONE": return
+        x("key","Escape")
+        time.sleep(1.5)
+    raise AssertionError("Client could not return to world")
+
 def test_addons():
     # Discover actual registrations from the installed client, not an assumed list of block IDs.
     logpath=Path("artifacts/client.log")
@@ -238,15 +248,24 @@ def test_addons():
     for sid,kind,obj in cases:
         name=sid.replace(":","-").replace("/","-")
         try:
+            ensure_world(logpath)
             command("clear ChestTester")
             command("item replace entity ChestTester inventory.0 with minecraft:oak_planks 12")
             command("item replace entity ChestTester inventory.1 with minecraft:apple 3")
-            stage(obj if kind=="BLOCK" else "minecraft:water")
+            stage(obj if kind=="BLOCK" else "minecraft:air")
             if kind=="HELD":
                 command("item replace entity ChestTester hotbar.0 with "+obj)
                 x("key","1")
             offset=len(logpath.read_text(errors="replace"))
-            x("click",3)
+            if kind=="HELD":
+                x("keydown","Shift_L")
+                try: x("click",3)
+                finally: x("keyup","Shift_L")
+            else:
+                # Aim at the block's real outline (thin boards need a low target).
+                command("tp ChestTester 0.5 81 -1.5 facing 0.5 81.08 0.5" if "board" in obj else "tp ChestTester 0.5 81 -1.5 facing 0.5 81.45 0.5")
+                time.sleep(0.8)
+                x("click",3)
             time.sleep(3)
             snapshot("compat-"+name+"-open")
             delta=logpath.read_text(errors="replace")[offset:]
@@ -274,8 +293,8 @@ def test_addons():
             results.append((sid,kind,obj,"FAIL",str(exc)))
             snapshot("compat-"+name+"-failure")
         finally:
-            x("key","Escape")
-            time.sleep(2)
+            ensure_world(logpath)
+            time.sleep(1)
             Path("artifacts/station-results.tsv").write_text("station\tkind\tobject\tstatus\tdetail\n"+"\n".join("\t".join(row) for row in results)+"\n")
     passed=sum(row[3]=="PASS" for row in results)
     print(f"Addon interactions: {passed}/{len(results)} passed",flush=True)
