@@ -1,0 +1,48 @@
+name: Hands-On Chest - real Minecraft client
+on:
+  push:
+    branches: [main, 'feature/handson-chest']
+    paths: ['projects/handson-chest/**', '.github/workflows/handson-chest.yml']
+  pull_request:
+    paths: ['projects/handson-chest/**', '.github/workflows/handson-chest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: projects/handson-chest
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      DISPLAY: ':99'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Compile and package
+        run: gradle --no-daemon build
+      - name: Install virtual display and capture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool ffmpeg mesa-utils libgl1-mesa-dri
+      - name: Start real client and run scripted interactions
+        run: bash ci/real-client.sh
+      - name: Upload game capture, logs and JAR
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: handson-chest-real-client
+          path: |
+            projects/handson-chest/artifacts/
+            projects/handson-chest/build/libs/
+            projects/handson-chest/run-client/logs/
+            projects/handson-chest/run-server/logs/
+          if-no-files-found: warn

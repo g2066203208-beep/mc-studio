@@ -1,0 +1,17 @@
+plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.150' }
+group = 'io.github.mcstudio'
+version = '0.1.0-alpha.1'
+base { archivesName = 'handson-chest-neoforge-1.21.1' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
+repositories { maven { url = 'https://cursemaven.com'; content { includeGroup 'curse.maven' } } }
+dependencies { implementation 'curse.maven:diegesis-1790227:10047866' }
+neoForge {
+    version = '21.1.268'
+    runs {
+        client { client(); gameDirectory = file('run-client'); programArguments.addAll('--username','ChestTester','--quickPlayMultiplayer','127.0.0.1:25565','--width','1280','--height','720') }
+        server { server(); gameDirectory = file('run-server'); programArgument '--nogui' }
+    }
+    mods { handson_chest { sourceSet(sourceSets.main) } }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(AbstractArchiveTask).configureEach { preserveFileTimestamps = false; reproducibleFileOrder = true }

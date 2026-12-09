@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="handson_chest"
+version="0.1.0-alpha.1"
+displayName="MC Studio Hands-On Chest"
+description='''Vanilla chest immersion via the open-source Diegesis API.'''
+[[dependencies.handson_chest]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.handson_chest]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.handson_chest]]
+modId="diegesis"
+type="required"
+versionRange="[1.0.0-beta.22,)"
+ordering="AFTER"
+side="CLIENT"
