@@ -220,7 +220,7 @@ def stage(block, x_pos=0.5):
     command("fill -4 80 -5 4 80 5 minecraft:stone")
     response=command("setblock 0 81 0 "+block)
     assert "Unknown" not in response and "Invalid" not in response, response
-    command(f"tp ChestTester {x_pos} 81 -1.5 facing {x_pos} 81.3 0.5")
+    command(f"tp ChestTester {x_pos} 81 -1.5 0 35")
     command("tp ChestObserver 2.7 84 -2.8 facing 0.8 81.7 0.5")
     time.sleep(2)
 
@@ -259,7 +259,7 @@ def test_jukebox():
     command("clear ChestTester")
     command("item replace entity ChestTester inventory.0 with minecraft:music_disc_cat")
     stage("minecraft:jukebox")
-    command("tp ChestTester 0.5 81 -1.5 facing 0.5 81.75 0.5")
+    command("tp ChestTester 0.5 81 -1.5 0 30")
     time.sleep(1)
     x("click",3)
     time.sleep(3)
@@ -308,7 +308,7 @@ def test_addons():
     wait_for(lambda: "MCSTUDIO_STATION_CATALOG_COMPLETE" in logpath.read_text(errors="replace"),30)
     raw=logpath.read_text(errors="replace")
     cases=sorted(set(re.findall(r"MCSTUDIO_STATION ([a-z0-9_]+:[a-z0-9_./-]+) (BLOCK|HELD) ([a-z0-9_]+:[a-z0-9_./-]+)",raw)))
-    cases=[c for c in cases if not c[0].startswith("handson_chest:") or c[0].split(":")[1] in {"farmers_basket","fruit_basket","cellar_cabinet"}]
+    cases=[c for c in cases if not c[0].startswith("handson_chest:") or c[0].split(":")[1] in {"farmers_basket","fruit_basket","cellar_cabinet","bamboo_tray","cookery_board"}]
     Path("artifacts/station-catalog.tsv").write_text("station\tkind\tobject\n"+"\n".join("\t".join(c) for c in cases)+"\n")
     assert cases,"No addon stations discovered"
     results=[]
@@ -330,7 +330,7 @@ def test_addons():
                 finally: x("keyup","Shift_L")
             else:
                 # Aim at the block's real outline (thin boards need a low target).
-                command("tp ChestTester 0.5 81 -1.5 facing 0.5 81.08 0.5" if "board" in obj else "tp ChestTester 0.5 81 -1.5 facing 0.5 81.45 0.5")
+                command("tp ChestTester 0.5 81 -1.5 0 42" if any(k in obj for k in ("board","tray","basket")) else "tp ChestTester 0.5 81 -1.5 0 30")
                 time.sleep(0.8)
                 x("click",3)
             time.sleep(3)

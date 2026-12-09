@@ -25,6 +25,7 @@ public final class NativeStations {
     public static final StationSchema BASKET=schema(27,SlotRules.DEFAULT.placed().kept());
     public static final StationSchema FRUIT=schema(8,SlotRules.DEFAULT.kept().accepts(s->s.getItem().canFitInsideContainerItems()));
     public static final StationSchema CELLAR=schema(9,SlotRules.DEFAULT.maxStack(1).kept().accepts(NativeStations::bottle));
+    public static final StationSchema TRAY=schema(4,SlotRules.DEFAULT.kept());
     private NativeStations(){}
     private static StationSchema schema(int n,SlotRules rules){return StationSchema.builder().slots(STORAGE,n,rules).build();}
     private static ResourceLocation id(String path){return ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,path);}
@@ -44,6 +45,8 @@ public final class NativeStations {
             .schema(JUKEBOX).openWhen((p,pos,state)->!p.isShiftKeyDown()&&p.level().getBlockEntity(pos) instanceof StationHost)
             .leaveWhenHurt().register();
         registerOptional("farmers_basket",Set.of("farmersdelight:bamboo_basket","farmersdelight:wooden_basket","farmersdelight:basket"),BASKET,true);
+        registerOptional("bamboo_tray",Set.of("kaleidoscope_cookery:bamboo_tray"),TRAY,false);
+        CookeryWorkstations.register();
         registerOptional("fruit_basket",Set.of("kaleidoscope_cookery:fruit_basket"),FRUIT,false);
         registerOptional("cellar_cabinet",Set.of("kaleidoscope_tavern:cellar_cabinet"),CELLAR,false);
     }
