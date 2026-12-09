@@ -2,10 +2,12 @@
 Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21. MIT. Uses the Diegesis public API.
 ## Alpha 2
 Server-authoritative station, native 27-slot inventory bound with SlotStorage, free physical placement (no fixed grid), pose NBT on the existing chest block entity, shared lid control, five solid shell pieces plus independent lid. Closed chests retain vanilla behavior and do not send inventory data in block entity updates; Diegesis syncs active station snapshots and deltas to nearby modded clients.
-Known scope: single regular chest only; 27 stacks remain the limit; initial shell uses vanilla oak/dark oak/iron atlas textures (not yet a pixel-identical entity texture conversion). Vanilla redstone opener counts and mixed-mod compatibility still need verification. Not approved for valuable production worlds until multiplayer, save/reload, hopper, blocked chest and duplication tests pass. Both clients and server must install the mod and Diegesis.
+Known scope: single regular chest only; 27 stacks remain the limit; shell maps the original 64×64 chest entity skin into the block atlas at runtime, with explicit per-face UVs; no textures shipped; pixel correspondence awaits screenshot review. Vanilla redstone opener counts and mixed-mod compatibility still need verification. Not approved for valuable production worlds until multiplayer, save/reload, hopper, blocked chest and duplication tests pass. Both clients and server must install the mod and Diegesis.
 ## References
 - https://github.com/Pocky-l/diegesis/tree/1.21.1
 - https://github.com/Pocky-l/handson-furniture (Cooler scene, StorageLogic and block entity persistence architecture; independent implementation)
 - https://mappings.dev/1.21.1/net/minecraft/world/level/block/entity/ChestBlockEntity.html
+## Vanilla identity
+This mod upgrades existing minecraft:chest block entities. It registers no new block, item, recipe or block entity type. The original chest renderer is left in place when not working at a station. During interaction the hollow shell uses the original resource-pack chest texture via an atlas single-source alias.
 ## CI
 Real Minecraft server, operator and spectator clients; screen capture and server-side checks. A rendered screenshot alone is not a passed multiplayer test.

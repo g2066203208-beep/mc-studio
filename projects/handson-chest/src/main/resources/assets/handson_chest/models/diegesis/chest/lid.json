@@ -1,10 +1,9 @@
 {
   "parent": "minecraft:block/block",
+  "ambientocclusion": true,
   "textures": {
-    "particle": "minecraft:block/oak_planks",
-    "wood": "minecraft:block/oak_planks",
-    "trim": "minecraft:block/dark_oak_planks",
-    "latch": "minecraft:block/iron_block"
+    "particle": "handson_chest:block/vanilla_chest",
+    "skin": "handson_chest:block/vanilla_chest"
   },
   "elements": [
     {
@@ -20,86 +19,64 @@
       ],
       "faces": {
         "north": {
-          "texture": "#wood"
+          "texture": "#skin",
+          "uv": [
+            10.5,
+            3.5,
+            14,
+            4.5
+          ],
+          "rotation": 180
         },
         "south": {
-          "texture": "#wood"
+          "texture": "#skin",
+          "uv": [
+            3.5,
+            3.5,
+            7,
+            4.5
+          ],
+          "rotation": 180
         },
         "east": {
-          "texture": "#wood"
+          "texture": "#skin",
+          "uv": [
+            0,
+            3.5,
+            3.5,
+            4.5
+          ],
+          "rotation": 180
         },
         "west": {
-          "texture": "#wood"
+          "texture": "#skin",
+          "uv": [
+            7,
+            3.5,
+            10.5,
+            4.5
+          ],
+          "rotation": 180
         },
         "up": {
-          "texture": "#wood"
+          "texture": "#skin",
+          "uv": [
+            3.5,
+            0,
+            7,
+            3.5
+          ],
+          "rotation": 180
         },
         "down": {
-          "texture": "#wood"
-        }
-      }
-    },
-    {
-      "from": [
-        1,
-        13,
-        0.85
-      ],
-      "to": [
-        15,
-        14,
-        1
-      ],
-      "faces": {
-        "north": {
-          "texture": "#trim"
-        },
-        "south": {
-          "texture": "#trim"
-        },
-        "east": {
-          "texture": "#trim"
-        },
-        "west": {
-          "texture": "#trim"
-        },
-        "up": {
-          "texture": "#trim"
-        },
-        "down": {
-          "texture": "#trim"
-        }
-      }
-    },
-    {
-      "from": [
-        1,
-        13,
-        14.99
-      ],
-      "to": [
-        15,
-        14,
-        15.15
-      ],
-      "faces": {
-        "north": {
-          "texture": "#trim"
-        },
-        "south": {
-          "texture": "#trim"
-        },
-        "east": {
-          "texture": "#trim"
-        },
-        "west": {
-          "texture": "#trim"
-        },
-        "up": {
-          "texture": "#trim"
-        },
-        "down": {
-          "texture": "#trim"
+          "texture": "#skin",
+          "uv": [
+            7,
+            0,
+            10.5,
+            3.5
+          ],
+          "rotation": 180
         }
       }
     },
@@ -107,31 +84,71 @@
       "from": [
         7,
         8,
-        0.2
+        0
       ],
       "to": [
         9,
         12,
-        1.1
+        1
       ],
       "faces": {
         "north": {
-          "texture": "#latch"
+          "texture": "#skin",
+          "uv": [
+            1,
+            0.25,
+            1.5,
+            1.25
+          ],
+          "rotation": 180
         },
         "south": {
-          "texture": "#latch"
+          "texture": "#skin",
+          "uv": [
+            0.25,
+            0.25,
+            0.75,
+            1.25
+          ],
+          "rotation": 180
         },
         "east": {
-          "texture": "#latch"
+          "texture": "#skin",
+          "uv": [
+            0,
+            0.25,
+            0.25,
+            1.25
+          ],
+          "rotation": 180
         },
         "west": {
-          "texture": "#latch"
+          "texture": "#skin",
+          "uv": [
+            0.75,
+            0.25,
+            1,
+            1.25
+          ],
+          "rotation": 180
         },
         "up": {
-          "texture": "#latch"
+          "texture": "#skin",
+          "uv": [
+            0.25,
+            0,
+            0.75,
+            0.25
+          ]
         },
         "down": {
-          "texture": "#latch"
+          "texture": "#skin",
+          "uv": [
+            0.75,
+            0,
+            1.25,
+            0.25
+          ]
         }
       }
     }

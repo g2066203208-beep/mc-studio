@@ -1,0 +1,9 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "minecraft:entity/chest/normal",
+      "sprite": "handson_chest:block/vanilla_chest"
+    }
+  ]
+}
