@@ -1,5 +1,5 @@
 # REME Living Skin — 原版双层动态纹理
-研发状态：alpha.1；仅本地玩家、明确授权的区域和预绘制 PNG 帧。不是已验证的完整游戏成品。
+研发状态：alpha.2；仅本地玩家、明确授权的区域和预绘制 PNG 帧。不是已验证的完整游戏成品。
 沿用 mc-studio/mods/npc 的 NeoForge 1.21.1 / 21.1.262 / Java 21 / ModDevGradle 2.0.148。
 不增加模型、骨骼、渲染层或几何体。保留原版 Steve/Alex 的体型、UV、盔甲和外层开关。
 每个身体部分 6 个面，6 个部分 x 6 x 2 层 = 72 个独立 UV 面。可手工标注任意眼睛或纹理区域。
@@ -14,9 +14,15 @@ profile.json:
 {"version":1,"sourceTexture":"从日志复制","model":"WIDE","sha256":"原始 PNG 文件 SHA256","regions":[{"driver":"BLINK","mask":"eye-mask.png","frames":["skin.png","eye-half.png","eye-closed.png"],"period":93,"offset":0}]}
 ```
 所有 PNG 为 64x64；mask 的非透明像素为允许变更的 UV 像素；每一帧必须是完整皮肤且 mask 之外完全等于原图。
-多个区域必须不重叠。支持 BLINK / IDLE / MOVE / LOOK_X / LOOK_Y / HURT / SLEEP。BLINK/IDLE/MOVE 由 20Hz tick 驱动，离散帧；LOOK_X/Y 以转头和俯仰角选帧，不是真实眼球追踪。眼白、肤色、无瞳孔、无眼角色由作者标注，不猜。
+多个区域必须不重叠。支持 BLINK / IDLE / MOVE / LOOK_X / LOOK_Y / HURT / SLEEP / EYES。BLINK/IDLE/MOVE 由 20Hz tick 驱动，离散帧；LOOK_X/Y 以转头和俯仰角选帧，不是真实眼球追踪。眼白、肤色、无瞳孔、无眼角色由作者标注，不猜。
 注意 sourceTexture 与文件 hash 仅验证配置绑定及本地文件完整性，尚未对实际 GPU 原皮肤做逐像素比对。不要拿错误皮肤制作 profile。
 运行 `gradle verifySkinCore build`；CI 核验独立 jar。没有实机视觉证据之前不声明画面或兼容性通过。
 
+## Alpha.2 组合眼睛驱动
+EYES 必须提供 7 帧：neutral, left, right, up, down, half, closed。睡眠优先闭眼；自然眨眼覆盖视线帧；其他时间由头身相对转角、俯仰角选择方向。无瞳孔或不支持某方向时该帧应原样复制 neutral，绝不自动绘制假瞳孔。独立区域可设置不同 offset。当前仍是 64×64 离散帧，不是亚像素形变。
+## 私有本地皮肤复现工具
+`python -m pip install pillow`
+`python tools/build_pilot.py /path/to/skins.zip /path/to/output`
+按 SHA256 匹配18张已人工圈定区域的实际样本；16张动画原型，2张反例保留。记录所有72个UV面非透明像素计数；保护未标注像素和基础层透明度。原始皮肤和预览素材不纳入公开仓库。当前仅初步人工原型，不是2967张剩余皮肤已经复核，也不是游戏实测通过。
 ## 研究记录
 见 RESEARCH.md。下一阶段：全身标注器、批量数据审查、连续变形合成器、游戏画面验证、与 EMF/ETF/第一人称/盔甲的共存策略。所有第三方样本留本地，公开仅上传授权代码、合成测试素材及汇总。

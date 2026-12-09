@@ -4,7 +4,7 @@ import java.util.*;
 /** Pure Java atlas compositor. Every index is in the original 64x64 UV layout. */
 public final class SkinCore {
     public static final int SIDE=64, N=4096;
-    public enum Driver { BLINK, IDLE, MOVE, LOOK_X, LOOK_Y, HURT, SLEEP }
+    public enum Driver { BLINK, IDLE, MOVE, LOOK_X, LOOK_Y, HURT, SLEEP, EYES }
     public record Input(long tick, int seed, double speed, float yaw, float pitch, boolean hurt, boolean sleeping) {}
     public record Region(Driver driver, BitSet mask, List<int[]> frames, int period, int offset) {}
     public record Face(String part, String side, boolean outer, int x,int y,int w,int h) {}
@@ -38,6 +38,7 @@ public final class SkinCore {
         for(Region r:regions){
             if(r.driver()==null || r.mask().isEmpty() || r.frames().isEmpty() || r.frames().size()>32 || r.period()<1 || r.period()>12000)
                 throw new IllegalArgumentException("bad region");
+            if(r.driver()==Driver.EYES && r.frames().size()!=7)throw new IllegalArgumentException("EYES needs seven frames: neutral,left,right,up,down,half,closed");
             BitSet invalid=(BitSet)r.mask().clone();invalid.andNot(allowed);
             if(!invalid.isEmpty() || used.intersects(r.mask()))throw new IllegalArgumentException("invalid or overlapping UV mask");
             used.or(r.mask());
@@ -54,6 +55,19 @@ public final class SkinCore {
     private static double loop(long t,int period){return (1-Math.cos(2*Math.PI*Math.floorMod(t,period)/period))/2;}
     public static int select(Region r,Input in) {
         long t=in.tick()+r.offset()+Math.floorMod(in.seed(),97);
+        // A single region can combine blinking and gaze without overlapping masks.
+        // The authored neutral frame is also supplied for unsupported gaze directions.
+        if(r.driver()==Driver.EYES){
+            if(in.sleeping())return 6;
+            long phase=Math.floorMod(t,Math.max(12,r.period()));
+            if(phase==1 || phase==4)return 5;
+            if(phase==2 || phase==3)return 6;
+            double x=Float.isFinite(in.yaw())?in.yaw()/28.0:0;
+            double y=Float.isFinite(in.pitch())?in.pitch()/22.0:0;
+            if(Math.abs(x)<.55 && Math.abs(y)<.55)return 0;
+            if(Math.abs(x)>=Math.abs(y))return x<0?1:2;
+            return y<0?3:4;
+        }
         double v=switch(r.driver()){
             case BLINK -> {
                 if(in.sleeping())yield 1;
@@ -66,6 +80,7 @@ public final class SkinCore {
             case LOOK_Y -> clamp((in.pitch()+90)/180);
             case HURT -> in.hurt()?1:0;
             case SLEEP -> in.sleeping()?1:0;
+            case EYES -> throw new IllegalStateException("EYES handled by discrete selector");
         };
         return (int)Math.round(clamp(v)*(r.frames().size()-1));
     }
