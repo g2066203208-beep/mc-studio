@@ -1,0 +1,5 @@
+case	status	detail
+cookery-board-recipe	FAIL	ChestTester has the following entity data: [{count: 1, Slot: 0b, id: "kaleidoscope_cookery:iron_kitchen_knife"}, {count: 2, Slot: 1b, id: "kaleidoscope_cookery:raw_cow_offal"}] 
+cookery-bamboo-tray	PASS	native state verified
+cookery-fruit-basket	PASS	native state verified
+jukebox-native	PASS	native state verified
