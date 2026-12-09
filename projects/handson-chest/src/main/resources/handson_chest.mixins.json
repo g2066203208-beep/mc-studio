@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.mcstudio.handsonchest.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChestStateMixin"
+  ],
+  "client": [
+    "ChestRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

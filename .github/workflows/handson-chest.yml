@@ -45,4 +45,5 @@ jobs:
             projects/handson-chest/build/libs/
             projects/handson-chest/run-client/logs/
             projects/handson-chest/run-server/logs/
+            projects/handson-chest/run-observer/logs/
           if-no-files-found: warn

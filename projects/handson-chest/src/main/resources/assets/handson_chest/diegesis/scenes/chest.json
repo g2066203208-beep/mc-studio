@@ -1,409 +1,89 @@
 {
-  "work_plane": 10.2,
+  "work_plane": 2,
   "idle_visible": false,
   "camera": {
     "position": [
-      8,
-      39,
-      -12
+      -4,
+      55,
+      -13
     ],
     "target": [
       8,
-      10,
-      8
+      7,
+      9
     ],
-    "fov": 37,
+    "fov": 34,
     "transition": 0.4,
     "interactive_at": 0.85
   },
   "interface": {
     "hide_player": true,
     "inventory_panel": false,
-    "carry_lift": 1.5,
-    "hover_outline": true
+    "counts_on_top": true
   },
   "inventory_drawer": {
     "layout": "hotbar",
     "always_open": true,
-    "carry_size": 2
+    "carry_size": 3.2
+  },
+  "placing": {
+    "group": "storage",
+    "item_size": 3.2,
+    "scale_range": [
+      0.5,
+      1.4
+    ],
+    "counts": "hover",
+    "physics": {},
+    "surfaces": [
+      {
+        "from": [
+          2,
+          2
+        ],
+        "to": [
+          14,
+          14
+        ],
+        "height": 2,
+        "clearance": 8,
+        "wall": 12,
+        "flat_rest": "lie"
+      }
+    ]
   },
   "nodes": [
     {
-      "id": "storage_0",
+      "id": "body",
       "pos": [
-        14.2,
-        10.2,
-        12.5
+        8,
+        0,
+        8
       ],
-      "slot": {
-        "slot": "storage[0]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
+      "pickable": false,
+      "hidden": true,
+      "visual": {
+        "model": "handson_chest:diegesis/chest/body",
+        "lit_as_block": true
       }
     },
     {
-      "id": "storage_1",
+      "id": "lid",
       "pos": [
-        12.649999999999999,
-        10.2,
-        12.5
+        8,
+        10,
+        15
       ],
-      "slot": {
-        "slot": "storage[1]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_2",
-      "pos": [
-        11.1,
-        10.2,
-        12.5
-      ],
-      "slot": {
-        "slot": "storage[2]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_3",
-      "pos": [
-        9.549999999999999,
-        10.2,
-        12.5
-      ],
-      "slot": {
-        "slot": "storage[3]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_4",
-      "pos": [
-        7.999999999999999,
-        10.2,
-        12.5
-      ],
-      "slot": {
-        "slot": "storage[4]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_5",
-      "pos": [
-        6.449999999999999,
-        10.2,
-        12.5
-      ],
-      "slot": {
-        "slot": "storage[5]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_6",
-      "pos": [
-        4.899999999999999,
-        10.2,
-        12.5
-      ],
-      "slot": {
-        "slot": "storage[6]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_7",
-      "pos": [
-        3.3499999999999996,
-        10.2,
-        12.5
-      ],
-      "slot": {
-        "slot": "storage[7]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_8",
-      "pos": [
-        1.799999999999999,
-        10.2,
-        12.5
-      ],
-      "slot": {
-        "slot": "storage[8]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_9",
-      "pos": [
-        14.2,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[9]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_10",
-      "pos": [
-        12.649999999999999,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[10]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_11",
-      "pos": [
-        11.1,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[11]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_12",
-      "pos": [
-        9.549999999999999,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[12]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_13",
-      "pos": [
-        7.999999999999999,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[13]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_14",
-      "pos": [
-        6.449999999999999,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[14]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_15",
-      "pos": [
-        4.899999999999999,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[15]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_16",
-      "pos": [
-        3.3499999999999996,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[16]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_17",
-      "pos": [
-        1.799999999999999,
-        10.2,
-        8.2
-      ],
-      "slot": {
-        "slot": "storage[17]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_18",
-      "pos": [
-        14.2,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[18]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_19",
-      "pos": [
-        12.649999999999999,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[19]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_20",
-      "pos": [
-        11.1,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[20]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_21",
-      "pos": [
-        9.549999999999999,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[21]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_22",
-      "pos": [
-        7.999999999999999,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[22]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_23",
-      "pos": [
-        6.449999999999999,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[23]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_24",
-      "pos": [
-        4.899999999999999,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[24]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_25",
-      "pos": [
-        3.3499999999999996,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[25]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
-      }
-    },
-    {
-      "id": "storage_26",
-      "pos": [
-        1.799999999999999,
-        10.2,
-        3.9000000000000004
-      ],
-      "slot": {
-        "slot": "storage[26]",
-        "size": 1.45,
-        "item_size": 1.3,
-        "counts": "hover"
+      "pickable": false,
+      "hidden": true,
+      "visual": {
+        "model": "handson_chest:diegesis/chest/lid",
+        "anchor": [
+          8,
+          10,
+          15
+        ],
+        "lit_as_block": true
       }
     }
   ]

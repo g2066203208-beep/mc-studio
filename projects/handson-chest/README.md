@@ -1,10 +1,11 @@
-# MC Studio Hands-On Chest
-Alpha, Minecraft 1.21.1, NeoForge 21.1.268, Java 21. Original MIT-licensed extension using the public Diegesis API (beta.22, CurseForge file 10047866). No upstream code or proprietary binaries vendored.
-## Scope
-Single vanilla chest only. Native chest renderer and server-driven lid animation; original textures and resource packs. The 27 slots are represented by physical item models on a three-row, nine-column plane above the chest base. This is a first implementation, not yet a hollow interior or free-placement physics. Double chests and sneak-use fall back to vanilla. The server owns menu, permissions, persistence, reach, all item movement and closure.
-## Verification
-The workflow builds and starts a real NeoForge server and client with a virtual X display, sets up a chest over RCON, and records the actual window. A failed run is not an acceptance. Review video for camera motion, slot layout, native lid, clipping, and escape. No simulated render is accepted. Manual follow-up: all 27 slots, full inventory, split, shift transfer, disconnect, two players, resource packs, blocked chest, and reload.
+# Hands-On Chest — open-source NeoForge extension
+Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21. MIT. Uses the Diegesis public API.
+## Alpha 2
+Server-authoritative station, native 27-slot inventory bound with SlotStorage, free physical placement (no fixed grid), pose NBT on the existing chest block entity, shared lid control, five solid shell pieces plus independent lid. Closed chests retain vanilla behavior and do not send inventory data in block entity updates; Diegesis syncs active station snapshots and deltas to nearby modded clients.
+Known scope: single regular chest only; 27 stacks remain the limit; initial shell uses vanilla oak/dark oak/iron atlas textures (not yet a pixel-identical entity texture conversion). Vanilla redstone opener counts and mixed-mod compatibility still need verification. Not approved for valuable production worlds until multiplayer, save/reload, hopper, blocked chest and duplication tests pass. Both clients and server must install the mod and Diegesis.
 ## References
-- https://github.com/Pocky-l/diegesis — camera, projection, scene picking and native menu architecture.
-- https://github.com/Pocky-l/handson-vanilla — menu-backed stations.
-- https://www.curseforge.com/minecraft/mc-mods/diegesis/files/10047866 — exact binary dependency.
+- https://github.com/Pocky-l/diegesis/tree/1.21.1
+- https://github.com/Pocky-l/handson-furniture (Cooler scene, StorageLogic and block entity persistence architecture; independent implementation)
+- https://mappings.dev/1.21.1/net/minecraft/world/level/block/entity/ChestBlockEntity.html
+## CI
+Real Minecraft server, operator and spectator clients; screen capture and server-side checks. A rendered screenshot alone is not a passed multiplayer test.

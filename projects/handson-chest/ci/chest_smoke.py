@@ -48,8 +48,8 @@ def wait_for(check, seconds=180):
 def x(*args):
     subprocess.run(["xdotool", *map(str,args)], check=True)
 
-def snapshot(name):
-    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","x11grab","-video_size","1280x720","-i",":99.0","-frames:v","1","artifacts/"+name+".png"],check=True)
+def snapshot(name, display=":99.0"):
+    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","x11grab","-video_size","1280x720","-i",display,"-frames:v","1","artifacts/"+name+".png"],check=True)
 
 def player_ready():
     return "ChestTester" in command("list")
@@ -66,6 +66,8 @@ def prepare():
         "item replace block 0 81 0 container.26 with minecraft:iron_ingot 32",
         "time set noon",
         "tp ChestTester 0.5 81 -1.5 0 30",
+        "tp ChestObserver 2.6 82.0 -1.9 facing 0.5 81.6 0.5",
+        "gamemode spectator ChestObserver",
     ]:
         print(cmd, command(cmd))
     assert "minecraft:diamond" in chest(), chest()
@@ -78,12 +80,15 @@ def interact():
     print(command("tp ChestTester 0.5 81 -1.5 0 30"), flush=True)
     time.sleep(3)
     snapshot("01-before")
+    snapshot("observer-01-before",":98.0")
     x("click",3)
     time.sleep(4)
     snapshot("02-open")
+    snapshot("observer-02-open",":98.0")
+    print("Opened NBT:",command("data get block 0 81 0 mcstudio_handson"),flush=True)
     found = None
     # Try the projected centre and nearby points. State checks, not a screenshot name, establish success.
-    for px,py in [(640,360),(640,350),(640,370),(640,340),(640,380)]:
+    for px,py in [(640,360),(640,400),(640,440),(600,400),(680,400),(600,360),(680,360),(560,420),(720,420)]:
         x("mousemove",px,py)
         time.sleep(0.6)
         x("click",1)
@@ -92,6 +97,7 @@ def interact():
             found=(px,py)
             break
     snapshot("03-picked-up")
+    snapshot("observer-03-picked-up",":98.0")
     if found:
         x("mousemove",750,410)
         time.sleep(2)
@@ -103,9 +109,12 @@ def interact():
         time.sleep(2)
     returned = "minecraft:diamond" in chest()
     snapshot("05-returned")
+    snapshot("observer-05-returned",":98.0")
     x("key","Escape")
     time.sleep(4)
     snapshot("06-closed")
+    snapshot("observer-06-closed",":98.0")
+    print("Closed NBT:",command("data get block 0 81 0 mcstudio_handson"),flush=True)
     print(command("tp ChestTester 0.5 81 -1.5 0 30"),flush=True)
     time.sleep(2)
     x("click",3)
@@ -121,6 +130,7 @@ if __name__ == "__main__":
     mode=sys.argv[1]
     if mode=="wait-server": wait_for(lambda: "players" in command("list"),300)
     elif mode=="wait-player": wait_for(player_ready,300)
+    elif mode=="wait-observer": wait_for(lambda: "ChestObserver" in command("list"),300)
     elif mode=="prepare": prepare()
     elif mode=="interact": interact()
     else: raise ValueError(mode)

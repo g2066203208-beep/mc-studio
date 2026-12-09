@@ -1,30 +1,34 @@
 package io.github.mcstudio.handsonchest;
 
 import com.pockyl.diegesis.api.Diegesis;
+import com.pockyl.diegesis.api.state.ControlSpec;
+import com.pockyl.diegesis.api.state.SlotRules;
 import com.pockyl.diegesis.api.state.StationSchema;
-import com.pockyl.diegesis.api.station.MenuBinding;
 import com.pockyl.diegesis.api.station.StationType;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
-/** The server's vanilla chest menu owns every stack. No duplicate inventory or custom item packets. */
-final class ChestStation {
-    static final int CAPACITY = 27;
-    static final String STORAGE = "storage";
+public final class ChestStation {
+    public static final int CAPACITY = 27;
+    public static final String STORAGE = "storage";
+    public static final String OPEN = "open";
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID, "chest");
+    public static final StationSchema SCHEMA = StationSchema.builder()
+        .slots(STORAGE, CAPACITY, SlotRules.DEFAULT.placed().kept())
+        .control(OPEN, ControlSpec.toggle(false).locked()).build();
     private ChestStation() {}
 
     static void register() {
-        Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID, "chest"))
-            .blocks(Blocks.CHEST)
+        Diegesis.station(ID).blocks(Blocks.CHEST)
             .when(state -> state.getValue(ChestBlock.TYPE) == ChestType.SINGLE)
-            .orientation(StationType.Orientation.BLOCK)
-            .reach(4.5)
-            .schema(StationSchema.builder().slots(STORAGE, CAPACITY).build())
-            .menu(MenuBinding.of(MenuType.GENERIC_9x3).slots(STORAGE, 0, CAPACITY).build())
-            .openWhen((player, pos, state) -> !player.isShiftKeyDown())
-            .register();
+            .orientation(StationType.Orientation.BLOCK).reach(4.5)
+            .hidesBlock().leaveWhenHurt().schema(SCHEMA)
+            .openWhen((player, pos, state) -> !player.isShiftKeyDown()
+                && player.level().getBlockEntity(pos) instanceof ChestBlockEntity
+                && ChestBlock.getContainer((ChestBlock) state.getBlock(), state, player.level(), pos, false) != null)
+            .logic(ChestLogic::new).register();
     }
 }
