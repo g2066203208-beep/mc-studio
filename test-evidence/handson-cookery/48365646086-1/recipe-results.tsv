@@ -1,0 +1,5 @@
+case	status	detail
+cookery-board-recipe	PASS	native state verified
+cookery-bamboo-tray	PASS	native state verified
+cookery-fruit-basket	PASS	native state verified
+jukebox-native	FAIL	Disc not inserted
