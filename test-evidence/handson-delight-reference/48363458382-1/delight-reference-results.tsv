@@ -1,0 +1,4 @@
+station	status	detail
+cutting_board	PASS	actual completed native food recipe
+skillet	PASS	actual completed native food recipe
+cooking_pot	FAIL	No projected target: handson_delight:cooking_pot/broth
