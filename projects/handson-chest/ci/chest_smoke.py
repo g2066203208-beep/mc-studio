@@ -361,6 +361,7 @@ def test_cookery_board_recipe():
 
 
 def test_jukebox():
+    sid="handson_chest:jukebox"
     command("clear ChestTester")
     command("item replace entity ChestTester inventory.0 with minecraft:music_disc_cat")
     stage("minecraft:jukebox")
@@ -369,20 +370,34 @@ def test_jukebox():
     x("click",3)
     time.sleep(3)
     snapshot("jukebox-open")
-    _,_,_,ax,ay,_,_,overlap=panel_for("handson_chest:jukebox")
+    _,_,_,ax,ay,_,_,overlap=panel_for(sid)
     assert overlap==0,"Jukebox interaction overlaps GUI"
     click_at(ax,ay)
-    click_at(*node_at("handson_chest:jukebox","record"))
-    time.sleep(2)
+    assert count_item(player_inventory(),"minecraft:music_disc_cat")==0,"Disc was not picked up from inventory"
+    px,py=node_at(sid,"record")
+    x("mousemove",px,py)
+    time.sleep(1.4)
+    snapshot("jukebox-vertical-preview")
+    x("click",1)
+    time.sleep(.35)
+    snapshot("jukebox-insertion-motion")
+    time.sleep(.4)
+    snapshot("jukebox-mid-insertion")
+    snapshot("observer-jukebox-mid-insertion",":98.0")
+    time.sleep(1)
     snapshot("jukebox-inserted")
     assert "minecraft:music_disc_cat" in command("data get block 0 81 0 RecordItem"),"Disc not inserted"
     assert "Test passed" in command("execute if block 0 81 0 minecraft:jukebox[has_record=true]")
-    click_at(*node_at("handson_chest:jukebox","record"))
+    time.sleep(3)
+    click_at(*node_at(sid,"record"))
+    time.sleep(.3)
+    snapshot("jukebox-ejection-motion")
+    time.sleep(1.3)
     click_at(ax,ay)
     time.sleep(1)
     snapshot("jukebox-removed")
     assert "Test passed" in command("execute if block 0 81 0 minecraft:jukebox[has_record=false]")
-    assert "minecraft:music_disc_cat" in command("data get entity ChestTester Inventory")
+    assert count_item(player_inventory(),"minecraft:music_disc_cat")==1,"Record not returned"
     x("key","Escape")
     time.sleep(3)
     print("PASS: actual jukebox insertion, native record state, removal and return",flush=True)

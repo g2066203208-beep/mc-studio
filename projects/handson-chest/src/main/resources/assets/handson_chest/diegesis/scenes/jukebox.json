@@ -77,34 +77,42 @@
       ],
       "collider": {
         "from": [
-          -1,
+          -1.8,
           -0.15,
-          -6
+          -6.1
         ],
         "to": [
-          1,
           1.8,
-          6
+          3,
+          6.1
         ]
       },
       "slot": {
         "slot": "items[0]",
         "display": "hidden",
-        "size": 11,
+        "size": 4,
         "counts": "never",
         "highlight": false
       }
     },
     {
-      "id": "disc_motion",
+      "id": "record_turn",
       "pos": [
         8,
         16,
         8
       ],
-      "scale": 0.68,
+      "scale": 1,
       "pickable": false,
-      "hidden": true
+      "hidden": false,
+      "children": [
+        {
+          "id": "disc_motion",
+          "scale": 0.72,
+          "pickable": false,
+          "hidden": true
+        }
+      ]
     }
   ]
 }

@@ -75,24 +75,23 @@
         "display": "flat",
         "size": 5,
         "counts": "hover"
-      },
-      "tooltip": "handson_chest.cookery.food"
+      }
     },
     {
       "id": "knife",
       "pos": [
-        14,
+        13,
         2,
         8
       ],
       "collider": {
         "from": [
-          -2,
+          -1.4,
           -1,
           -3
         ],
         "to": [
-          2,
+          1.4,
           3,
           3
         ]
@@ -102,8 +101,7 @@
         "display": "hidden",
         "size": 4,
         "counts": "never"
-      },
-      "tooltip": "handson_chest.cookery.knife"
+      }
     },
     {
       "id": "cut",
@@ -162,15 +160,28 @@
       }
     },
     {
-      "id": "knife_motion",
+      "id": "knife_turn",
       "pos": [
         14,
         2.5,
         8
       ],
-      "scale": 0.43,
+      "scale": 1,
       "pickable": false,
-      "hidden": true
+      "hidden": false,
+      "children": [
+        {
+          "id": "knife_motion",
+          "rotation": [
+            0,
+            0,
+            -135
+          ],
+          "scale": 0.43,
+          "pickable": false,
+          "hidden": true
+        }
+      ]
     }
   ]
 }

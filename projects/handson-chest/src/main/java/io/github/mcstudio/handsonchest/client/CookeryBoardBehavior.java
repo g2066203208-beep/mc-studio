@@ -24,7 +24,8 @@ public final class CookeryBoardBehavior implements StationBehavior {
     @Override public void frame(StationView view,float dt){
         dt=Mth.clamp(dt,0,0.08F);
         NodeView tool=view.node("knife_motion").orElse(null);
-        if(tool==null)return;
+        NodeView turn=view.node("knife_turn").orElse(null);
+        if(tool==null||turn==null)return;
         ItemStack knife=view.state().getItem(KNIFE);
         float next=view.state().getControl("cut_serial");
         if(initialized&&next!=serial){strike=0;x=8;z=8;grip=1;}
@@ -32,7 +33,7 @@ public final class CookeryBoardBehavior implements StationBehavior {
         if(knife.isEmpty()){tool.setVisible(false);model=null;return;}
         if(model!=knife.getItem()){model=knife.getItem();tool.setVisual(Visual.ofItem(model).withAnchor(new org.joml.Vector3f(8,8,8)));}
         tool.setVisible(true);
-        float tx=14,tz=8,targetGrip=0;
+        float tx=13,tz=8,targetGrip=0;
         if(view.isFocused()){
             var cursor=view.cursorOn(2.5F);
             if(cursor.isPresent()){
@@ -45,15 +46,18 @@ public final class CookeryBoardBehavior implements StationBehavior {
         if(strike<0.26F){tx=8;tz=8;targetGrip=1;}
         float follow=1-(float)Math.exp(-18*dt);
         x=Mth.lerp(follow,x,tx);z=Mth.lerp(follow,z,tz);grip=Mth.lerp(follow,grip,targetGrip);
-        float y=3.0F+3.8F*grip;
-        float pitch=75F-55F*grip;
+        float y=2.75F+4.3F*grip;
+        float pitch=90F*(1-grip);
         if(strike<0.30F){
             // Quick downstroke, short contact, slower recovery. No repeated strike until server accepts another cut.
             float dip=strike<0.065F?strike/0.065F:Math.max(0,1-(strike-0.065F)/0.235F);
-            y-=2.6F*dip;pitch-=6F*dip;
+            y-=3.0F*dip;
         }
-        tool.moveTo(x-14,y-2.5F,z-8,0);
-        tool.rotateTo(pitch,0,-135,0);
+        // Parent yaw aligns the blade with the native food cuts (along Z).
+        // Child keeps the blade edge down instead of adding roll after yaw.
+        turn.moveTo(x-14,y-2.5F,z-8,0);
+        turn.rotateTo(0,90,0,0);
+        tool.rotateTo(pitch,0,0,0);
         strike+=dt;
     }
 }

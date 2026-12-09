@@ -57,3 +57,6 @@ The jukebox uses a native-textured hollow replacement case, top aperture x7..9, 
 
 ### Delight pot reference correction
 Original pot uses the nested `ladle` stroke collider, not `broth` (a noninteractive liquid tank). Reference test places four actual ingredients, grabs ladle, moves around the mouth for 32 seconds, captures operator/observer at intervals, and requires synchronized stirring controls to change across several positions and real recipe progress before serving vegetable soup. Completion requires successful real-client capture.
+
+### Utensil alignment and jukebox vertical preview
+Separate knife yaw and blade local orientation into parent/child transforms, align yaw with the native cut line and lower the blade along Y. Split record into an upright parent (yaw 90 degrees, generated item in XY becomes YZ) and a child spinning on its own normal. Show upright carried preview at the actual record collider, keep native record playback ownership, and capture preview/insertion/ejection frames in the real client. A slightly wider hit tolerance than the visible slit is used for accessibility. Native record insertion failed in the previous run; this change must pass actual pickup, native record state, return and visual review before acceptance. Knife contact remains provisional.
