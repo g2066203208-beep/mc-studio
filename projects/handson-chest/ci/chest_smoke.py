@@ -168,8 +168,13 @@ def interact():
         data = (Path("artifacts") / log).read_text(errors="replace")
         assert not re.search(r"Scene model handson_chest:.*not loaded", data), "Missing model in "+log
     print("PASS: server-observed pickup and exact quantity return; both clients have loaded models. Observer rendering still requires visual review.")
-    test_chest_variants()
-    if os.environ.get("CHEST_TEST_SUITE") == "compat": test_addons()
+    errors=[]
+    try: test_chest_variants()
+    except Exception as exc: errors.append("chest variants: "+str(exc))
+    if os.environ.get("CHEST_TEST_SUITE") == "compat":
+        try: test_addons()
+        except Exception as exc: errors.append("addons: "+str(exc))
+    assert not errors, errors
 
 
 def stage(block, x_pos=0.5):
@@ -211,49 +216,70 @@ def test_chest_variants():
             if double: assert "minecraft:emerald" in command("data get block 1 81 0 Items")
             print("PASS: "+name+" opened canonical storage; unchanged contents. Visual verification required.",flush=True)
 
+def player_inventory():
+    return command("data get entity ChestTester Inventory")
+
+def click_at(px,py,button=1):
+    x("mousemove",px,py)
+    time.sleep(0.45)
+    x("click",button)
+    time.sleep(0.75)
+
 def test_addons():
-    # Actual gameplay scenes, not a synthetic GUI. These are representative initial
-    # probes; the full station coverage must be expanded and verified independently.
-    cases=[
-        ("vanilla-crafting","minecraft:crafting_table","handson_vanilla"),
-        ("vanilla-furnace","minecraft:furnace[facing=north]","handson_vanilla"),
-        ("delight-cutting-board","farmersdelight:cutting_board","handson_delight"),
-        ("delight-cooking-pot","farmersdelight:cooking_pot","handson_delight"),
-        ("furniture-cooler","refurbished_furniture:white_cooler","handson_furniture"),
-        ("furniture-fridge","refurbished_furniture:light_fridge","handson_furniture"),
-        ("letsdo-mincer","farm_and_charm:mincer","handson_letsdo"),
-    ]
-    failures=[]
-    for name,block,namespace in cases:
+    # Discover actual registrations from the installed client, not an assumed list of block IDs.
+    logpath=Path("artifacts/client.log")
+    wait_for(lambda: "MCSTUDIO_STATION_CATALOG_COMPLETE" in logpath.read_text(errors="replace"),30)
+    raw=logpath.read_text(errors="replace")
+    cases=sorted(set(re.findall(r"MCSTUDIO_STATION ([a-z0-9_]+:[a-z0-9_./-]+) (BLOCK|HELD) ([a-z0-9_]+:[a-z0-9_./-]+)",raw)))
+    cases=[c for c in cases if not c[0].startswith("handson_chest:")]
+    Path("artifacts/station-catalog.tsv").write_text("station\tkind\tobject\n"+"\n".join("\t".join(c) for c in cases)+"\n")
+    assert cases,"No addon stations discovered"
+    results=[]
+    for sid,kind,obj in cases:
+        name=sid.replace(":","-").replace("/","-")
         try:
-            stage(block)
+            command("clear ChestTester")
+            command("item replace entity ChestTester inventory.0 with minecraft:oak_planks 12")
+            command("item replace entity ChestTester inventory.1 with minecraft:apple 3")
+            stage(obj if kind=="BLOCK" else "minecraft:water")
+            if kind=="HELD":
+                command("item replace entity ChestTester hotbar.0 with "+obj)
+                x("key","1")
+            offset=len(logpath.read_text(errors="replace"))
             x("click",3)
             time.sleep(3)
-            snapshot("compat-"+name)
-            log=(Path("artifacts")/"client.log").read_text(errors="replace")
-            if "Vanilla 36-slot panel applied to "+namespace+":" not in log:
-                raise AssertionError("No normalized scene observed for "+namespace)
+            snapshot("compat-"+name+"-open")
+            delta=logpath.read_text(errors="replace")[offset:]
+            if "MCSTUDIO_FOCUS "+sid+" true" not in delta:
+                raise AssertionError("Actual station focus not observed; special opening condition may be required")
+            # Native panel, GUI scale 2, 1280x720, width176 and height100:
+            # main row centers x=496/532 and y=564. Exchange two stacks
+            # via actual clicks and verify authoritative Inventory NBT after restoring.
+            before=player_inventory()
+            click_at(496,564)
+            snapshot("compat-"+name+"-carry")
+            click_at(532,564)
+            click_at(496,564)
+            time.sleep(1)
+            swapped=player_inventory()
+            if swapped==before: raise AssertionError("No server-observed slot exchange")
+            click_at(496,564)
+            click_at(532,564)
+            click_at(496,564)
+            time.sleep(1)
+            snapshot("compat-"+name+"-restored")
+            assert player_inventory()==before,"Inventory not restored exactly"
+            results.append((sid,kind,obj,"PASS","focus and two-way inventory exchange"))
         except Exception as exc:
-            failures.append(name+": "+str(exc))
+            results.append((sid,kind,obj,"FAIL",str(exc)))
+            snapshot("compat-"+name+"-failure")
         finally:
             x("key","Escape")
             time.sleep(2)
-    # Fishing's held-station trigger is different; record actual use of the rod.
-    try:
-        stage("minecraft:water")
-        command("item replace entity ChestTester hotbar.0 with minecraft:fishing_rod")
-        x("key","1")
-        x("click",3)
-        time.sleep(3)
-        snapshot("compat-fishing-rod")
-        log=(Path("artifacts")/"client.log").read_text(errors="replace")
-        assert "Vanilla 36-slot panel applied to handson_fishing:" in log, "Fishing station not observed"
-    except Exception as exc:
-        failures.append("fishing: "+str(exc))
-    finally:
-        x("key","Escape")
-    print("Compatibility probe failures:",failures,flush=True)
-    assert not failures, failures
+            Path("artifacts/station-results.tsv").write_text("station\tkind\tobject\tstatus\tdetail\n"+"\n".join("\t".join(row) for row in results)+"\n")
+    passed=sum(row[3]=="PASS" for row in results)
+    print(f"Addon interactions: {passed}/{len(results)} passed",flush=True)
+    assert passed==len(results),"Some discovered stations need targeted tests; see station-results.tsv"
 
 if __name__ == "__main__":
     mode=sys.argv[1]

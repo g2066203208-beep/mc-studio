@@ -21,6 +21,8 @@ public final class ChestClient {
         });
         for (String part : PARTS) DiegesisClient.registerModel(model(part));
         bus.addListener(this::setup);
+        if ("compat".equals(System.getenv("CHEST_TEST_SUITE")))
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HandsOnAudit::tick);
     }
     private static ResourceLocation model(String part) {
         return ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID, "diegesis/chest/" + part);
