@@ -1,0 +1,4 @@
+station	status	detail
+steamer	FAIL	
+teapot	PASS	native completed processing verified
+wok	FAIL	0, 81, 0 has the following block data: {Status: 0, StirFryCount: 0, Seed: 1796842213273L, x: 0, CurrentTick: 966, y: 81, z: 0, Carrier: [], id: "kaleidoscope_cookery:pot", Inputs: {Items: []}, Result: {}} 
