@@ -35,3 +35,6 @@ No profile is required for the conservative supported eyes. Reads already-decode
 
 ## Alpha.6 — F8 skin editor
 F8 opens the local on-device editor in world; choose player, global/remote/player/skin switches, select detected regions on full atlas, toggle individual eyes, and add manual blink or pupil regions on any of 72 faces. Add blink: two corners then lid sample. Add pupil: additionally choose pupil sample and pupil-free backing sample. Marks persist per normalized skin hash and model, overlapping manual mark replaces automatic patch. Undo removes last mark; Reset clears manual marks. No source skin mutation. Existing renderer-conflict bypass still applies; UI and remote rendering require real-client verification. Layout and English labels are initial; this is not a full editor or completed corpus. 
+
+## Alpha.7 surface animation
+F8 cycles Options / Eyes / Surfaces. Mark Hair or Cloth on any UV face with two corners; animated texture only, pin rectangle edges and preserve all alpha, reject eye overlap. No added geometry or automatic hair/cloth semantic recognition. Live UV preview, independent face-group blink timing, natural irregular blink schedule, per-player surface switches, and runtime first-change witness log. Preview deliberately shows motion even if a player is disabled; actual world honors settings. Not tested in a real client yet.

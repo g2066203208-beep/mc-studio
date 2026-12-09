@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/living-skin-core
-          javac -d /tmp/living-skin-core mods/living-skin/src/main/java/dev/reme/livingskin/SkinCore.java mods/living-skin/src/main/java/dev/reme/livingskin/ContinuousEye.java mods/living-skin/src/main/java/dev/reme/livingskin/AutoEyes.java mods/living-skin/src/main/java/dev/reme/livingskin/ManualEyes.java mods/living-skin/src/test/java/dev/reme/livingskin/SkinCoreTest.java mods/living-skin/src/test/java/dev/reme/livingskin/ContinuousEyeTest.java mods/living-skin/src/test/java/dev/reme/livingskin/AutoEyesTest.java mods/living-skin/src/test/java/dev/reme/livingskin/ManualEyesTest.java
+          javac -d /tmp/living-skin-core mods/living-skin/src/main/java/dev/reme/livingskin/SkinCore.java mods/living-skin/src/main/java/dev/reme/livingskin/ContinuousEye.java mods/living-skin/src/main/java/dev/reme/livingskin/AutoEyes.java mods/living-skin/src/main/java/dev/reme/livingskin/ManualEyes.java mods/living-skin/src/main/java/dev/reme/livingskin/SurfaceMotion.java mods/living-skin/src/test/java/dev/reme/livingskin/SkinCoreTest.java mods/living-skin/src/test/java/dev/reme/livingskin/ContinuousEyeTest.java mods/living-skin/src/test/java/dev/reme/livingskin/AutoEyesTest.java mods/living-skin/src/test/java/dev/reme/livingskin/ManualEyesTest.java mods/living-skin/src/test/java/dev/reme/livingskin/SurfaceMotionTest.java
           java -cp /tmp/living-skin-core dev.reme.livingskin.SkinCoreTest
       - uses: gradle/actions/setup-gradle@v4
       - name: Build independent mod using existing NPC Gradle wrapper
@@ -32,18 +32,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          jar=mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.6.jar
+          jar=mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.7.jar
           test -s "$jar"
           jar tf "$jar" > /tmp/living-skin-jar.txt
-          for f in dev/reme/livingskin/LivingSkin.class dev/reme/livingskin/SkinCore.class dev/reme/livingskin/ContinuousEye.class dev/reme/livingskin/AutoEyes.class dev/reme/livingskin/AutoSkinRuntime.class dev/reme/livingskin/SkinEditor.class dev/reme/livingskin/ManualEyes.class dev/reme/livingskin/mixin/HttpSkinMixin.class dev/reme/livingskin/LocalSkinRuntime.class dev/reme/livingskin/mixin/PlayerSkinMixin.class reme_livingskin.mixins.json META-INF/neoforge.mods.toml; do
+          for f in dev/reme/livingskin/LivingSkin.class dev/reme/livingskin/SkinCore.class dev/reme/livingskin/ContinuousEye.class dev/reme/livingskin/AutoEyes.class dev/reme/livingskin/AutoSkinRuntime.class dev/reme/livingskin/SkinEditor.class dev/reme/livingskin/ManualEyes.class dev/reme/livingskin/SurfaceMotion.class dev/reme/livingskin/mixin/HttpSkinMixin.class dev/reme/livingskin/LocalSkinRuntime.class dev/reme/livingskin/mixin/PlayerSkinMixin.class reme_livingskin.mixins.json META-INF/neoforge.mods.toml; do
             grep -Fx "$f" /tmp/living-skin-jar.txt
           done
           unzip -p "$jar" META-INF/neoforge.mods.toml | grep -F 'modId="reme_livingskin"'
           sha256sum "$jar" | tee mods/living-skin/build/libs/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: reme-livingskin-1.21.1-alpha.6
+          name: reme-livingskin-1.21.1-alpha.7
           path: |
-            mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.6.jar
+            mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.7.jar
             mods/living-skin/build/libs/SHA256SUMS.txt
           if-no-files-found: error

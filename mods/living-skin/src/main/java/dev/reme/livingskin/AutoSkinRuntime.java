@@ -36,15 +36,17 @@ public final class AutoSkinRuntime {
     private static long nextConfig;
     private static long serial;
     private static boolean inspectRaw;
-    public record Snapshot(int[] pixels,boolean slim,String hash,AutoEyes.Plan plan){}
+    public record Snapshot(int[] pixels,boolean slim,String hash,AutoEyes.Plan plan,List<SurfaceMotion.Mark> surfaces){}
 
     private static final boolean OTHER_RENDERER=ModList.get().isLoaded("entity_model_features")||ModList.get().isLoaded("entity_texture_features")||ModList.get().isLoaded("skinlayers3d");
     private static final class Entry {
         final int[] source;final String hash;final PlayerSkin.Model model;final ResourceLocation input;final AutoEyes.Plan plan;
         final int[] atlas;final ResourceLocation output;final DynamicTexture texture;
+        final List<SurfaceMotion.Mark> surfaces;final int[] eyeSeeds;final double[] eyeClosure;boolean witnessed;
         long seen,last,disabled=-1;double gx,gy,dilation=1,closure=-1,prevX=Double.NaN,prevY,prevScale;
-        Entry(int[] src,PlayerSkin skin,AutoEyes.Plan p,DynamicTexture t,ResourceLocation out,int[] a){
-            source=src;hash=hash(src);model=skin.model();input=skin.texture();plan=p;texture=t;output=out;atlas=a;
+        Entry(int[] src,PlayerSkin skin,AutoEyes.Plan p,List<SurfaceMotion.Mark> sm,DynamicTexture t,ResourceLocation out,int[] a,UUID uuid){
+            source=src;hash=hash(src);model=skin.model();input=skin.texture();plan=p;texture=t;output=out;atlas=a;surfaces=sm;eyeSeeds=new int[p.eyes().size()];eyeClosure=new double[p.eyes().size()];Arrays.fill(eyeClosure,-1);
+            for(int i=0;i<eyeSeeds.length;i++)eyeSeeds[i]=uuid.hashCode()^SurfaceMotion.group(p.eyes().get(i),model==PlayerSkin.Model.SLIM);
         }
     }
     private AutoSkinRuntime(){}
@@ -70,7 +72,7 @@ public final class AutoSkinRuntime {
     }
     public static Snapshot inspect(AbstractClientPlayer player){
         Minecraft mc=Minecraft.getInstance();inspectRaw=true;
-        try{PlayerSkin skin=player.getSkin();int[] src=source(mc,skin.texture());if(src==null)return null;boolean slim=skin.model()==PlayerSkin.Model.SLIM;String h=hash(src);return new Snapshot(src.clone(),slim,h,plan(src,slim,h));}
+        try{PlayerSkin skin=player.getSkin();int[] src=source(mc,skin.texture());if(src==null)return null;boolean slim=skin.model()==PlayerSkin.Model.SLIM;String h=hash(src);AutoEyes.Plan p=plan(src,slim,h);return new Snapshot(src.clone(),slim,h,p,surfaces(h,slim,p));}
         finally{inspectRaw=false;}
     }
     public static boolean option(String key){return setting(key,true);}
@@ -90,6 +92,17 @@ public final class AutoSkinRuntime {
     }
     public static boolean undoMark(Snapshot s){
         String key=markKey(s.hash,s.slim);var marks=ManualEyes.parse(settings.getProperty(key));if(marks.isEmpty())return false;marks.removeLast();return persist(key,ManualEyes.encode(marks));
+    }
+    private static String surfaceKey(String hash,boolean slim){return "surfaces."+hash+"."+(slim?"slim":"wide");}
+    private static List<SurfaceMotion.Mark> surfaces(String hash,boolean slim,AutoEyes.Plan plan){return SurfaceMotion.filter(SurfaceMotion.parse(settings.getProperty(surfaceKey(hash,slim))),slim,plan.eyes());}
+    public static boolean addSurface(Snapshot s,SurfaceMotion.Mark m){
+        String key=surfaceKey(s.hash,s.slim);var list=SurfaceMotion.parse(settings.getProperty(key));if(list.size()>=24||!SurfaceMotion.valid(m,s.slim)||SurfaceMotion.filter(List.of(m),s.slim,s.plan.eyes()).isEmpty())return false;
+        list.add(m);return persist(key,SurfaceMotion.encode(list));
+    }
+    public static boolean undoSurface(Snapshot s){String key=surfaceKey(s.hash,s.slim);var list=SurfaceMotion.parse(settings.getProperty(key));if(list.isEmpty())return false;list.removeLast();return persist(key,SurfaceMotion.encode(list));}
+    public static boolean clearSurfaces(Snapshot s){return persist(surfaceKey(s.hash,s.slim),"");}
+    public static boolean surfaceEnabled(UUID uuid,String hash,SurfaceMotion.Mark m){
+        String key=".surface."+m.x()+"_"+m.y()+".enabled";return setting("player."+uuid+key,true)&&setting("skin."+hash+key,true);
     }
     public static boolean clearMarks(Snapshot s){return persist(markKey(s.hash,s.slim),"");}
     private static boolean setting(String key,boolean fallback){return Boolean.parseBoolean(settings.getProperty(key,Boolean.toString(fallback)));}
@@ -131,39 +144,41 @@ public final class AutoSkinRuntime {
                 String hash=hash(src);
                 if(!setting("skin."+hash+".enabled",true))return vanilla;
                 AutoEyes.Plan plan=plan(src,vanilla.model()==PlayerSkin.Model.SLIM,hash);
-                if(plan.eyes().isEmpty()||ACTIVE.size()>=MAX_ACTIVE||disabled(plan,hash,uuid)==(1L<<plan.eyes().size())-1)return vanilla;
+                List<SurfaceMotion.Mark> surfaces=surfaces(hash,vanilla.model()==PlayerSkin.Model.SLIM,plan);
+                if(ACTIVE.size()>=MAX_ACTIVE||(surfaces.isEmpty()&&(plan.eyes().isEmpty()||disabled(plan,hash,uuid)==(1L<<plan.eyes().size())-1)))return vanilla;
                 int[] atlas=AutoEyes.upscale(src,SCALE);
                 NativeImage im=new NativeImage(SIDE,SIDE,false);write(im,atlas);
                 DynamicTexture t=new DynamicTexture(im);t.setFilter(false,false);
                 ResourceLocation out=ResourceLocation.fromNamespaceAndPath("reme_livingskin","dynamic/auto/"+uuid+"/"+(++serial));
                 mc.getTextureManager().register(out,t);
-                e=new Entry(src,vanilla,plan,t,out,atlas);ACTIVE.put(uuid,e);
+                e=new Entry(src,vanilla,plan,surfaces,t,out,atlas,uuid);ACTIVE.put(uuid,e);
                 LOG.info("LivingSkin auto binding player={} skin={} plan={} regions={}",uuid,hash,plan.reason(),plan.eyes().size());
             }
             if(!setting("skin."+e.hash+".enabled",true))return vanilla;
             e.seen=now;
             long flags=disabled(e.plan,e.hash,uuid);
-            if(flags==(1L<<e.plan.eyes().size())-1)return vanilla;
+            if(flags==(1L<<e.plan.eyes().size())-1&&e.surfaces.isEmpty())return vanilla;
             if(now-e.last>=16_000_000L||flags!=e.disabled){
                 double dt=e.last==0?1.0/60:Math.min(.1,(now-e.last)*1e-9);e.last=now;
                 double x=Mth.clamp(Mth.wrapDegrees(player.getYHeadRot()-player.yBodyRot)/55.0,-1,1)*.6;
                 double y=Mth.clamp(player.getXRot()/70.0,-1,1)*.5;
                 e.gx=ContinuousEye.follow(e.gx,x,dt,.075);e.gy=ContinuousEye.follow(e.gy,y,dt,.075);
                 e.dilation=ContinuousEye.follow(e.dilation,player.hurtTime>0?1.3:1,dt,.13);
-                double phase=(now*1e-9+Math.floorMod(uuid.hashCode(),700)/100.0)%4.7;
-                double closure=player.isSleeping()?1:ContinuousEye.blink(phase,.085,.025,.16);
-                // Quantize only to subtexel precision to avoid uploads for imperceptible changes.
-                double gx=Math.rint(e.gx*32)/32,gy=Math.rint(e.gy*32)/32,ds=Math.rint(e.dilation*32)/32,cl=Math.rint(closure*64)/64;
-                if(gx!=e.prevX||gy!=e.prevY||ds!=e.prevScale||cl!=e.closure||flags!=e.disabled){
-                    boolean changed=false;
-                    for(int i=0;i<e.plan.eyes().size();i++){
-                        AutoEyes.Eye eye=e.plan.eyes().get(i);
-                        ContinuousEye.Pose pose=(flags&(1L<<i))!=0?new ContinuousEye.Pose(0,0,1,0):new ContinuousEye.Pose(eye.reverse()?-gx:gx,gy,ds,cl);
-                        changed|=AutoEyes.paint(e.atlas,SCALE,eye,pose);
+                double seconds=now*1e-9;
+                double gx=Math.rint(e.gx*32)/32,gy=Math.rint(e.gy*32)/32,ds=Math.rint(e.dilation*32)/32;
+                boolean moved=gx!=e.prevX||gy!=e.prevY||ds!=e.prevScale||flags!=e.disabled,changed=false;
+                for(int i=0;i<e.plan.eyes().size();i++){
+                    AutoEyes.Eye eye=e.plan.eyes().get(i);
+                    boolean off=(flags&(1L<<i))!=0;
+                    double cl=off?0:player.isSleeping()?1:Math.rint(SurfaceMotion.blink(seconds,e.eyeSeeds[i])*64)/64;
+                    if(moved||cl!=e.eyeClosure[i]){
+                        var pose=off?new ContinuousEye.Pose(0,0,1,0):new ContinuousEye.Pose(eye.reverse()?-gx:gx,gy,ds,cl);
+                        changed|=AutoEyes.paint(e.atlas,SCALE,eye,pose);e.eyeClosure[i]=cl;
                     }
-                    if(changed){write(e.texture.getPixels(),e.atlas);e.texture.upload();}
-                    e.prevX=gx;e.prevY=gy;e.prevScale=ds;e.closure=cl;e.disabled=flags;
                 }
+                for(var m:e.surfaces)changed|=SurfaceMotion.paint(e.atlas,e.source,SCALE,m,seconds,player.getDeltaMovement().horizontalDistance(),surfaceEnabled(uuid,e.hash,m)?1:0);
+                if(changed){write(e.texture.getPixels(),e.atlas);e.texture.upload();if(!e.witnessed){e.witnessed=true;LOG.info("LIVING_SKIN_RUNTIME_CHANGED player={} plan={} eyes={} surfaces={}",uuid,e.plan.reason(),e.plan.eyes().size(),e.surfaces.size());}}
+                e.prevX=gx;e.prevY=gy;e.prevScale=ds;e.disabled=flags;
             }
             return new PlayerSkin(e.output,vanilla.textureUrl(),vanilla.capeTexture(),vanilla.elytraTexture(),vanilla.model(),vanilla.secure());
         }catch(Exception ex){
