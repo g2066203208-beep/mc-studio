@@ -23,11 +23,11 @@ if (providers.gradleProperty('fullHandsOn').isPresent()) {
         maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
     }
     dependencies {
-        runtimeOnly 'maven.modrinth:handson-vanilla:2HFE4ZnB'
+        runtimeOnly 'curse.maven:hands-on-vanilla-1809623:10048090'
         runtimeOnly 'curse.maven:hands-on-delight-1790221:10047928'
-        runtimeOnly 'maven.modrinth:handson-furniture:5Or75QtD'
+        runtimeOnly 'curse.maven:hands-on-furniture-1809763:10047997'
         runtimeOnly 'curse.maven:hands-on-fishing-1845118:10068461'
-        runtimeOnly 'maven.modrinth:handson-letsdo:FHAp1Xdm'
+        runtimeOnly 'curse.maven:hands-on-lets-do-1827173:9928607'
         runtimeOnly 'curse.maven:farmers-delight-398521:8765184'
         runtimeOnly 'curse.maven:refurbished-furniture-897116:7473565'
         runtimeOnly 'curse.maven:framework-549225:7530361'
@@ -44,4 +44,35 @@ if (providers.gradleProperty('fullHandsOn').isPresent()) {
         runtimeOnly 'maven.modrinth:lets-do-wok-bowl:15CAvApH'
         runtimeOnly 'maven.modrinth:lets-do-addon-corn-expansion:PFmgoFck'
     }
+}
+
+if (providers.gradleProperty('fullHandsOn').isPresent()) {
+    tasks.register('verifyHandsOnRuntime') {
+        doLast {
+            def jars = configurations.runtimeClasspath.resolve()
+            def expected = ['handson_vanilla','handson_delight','handson_furniture','handson_fishing','handson_letsdo']
+            def found = [] as Set
+            def evidence = []
+            jars.findAll { it.name.endsWith('.jar') }.each { jarFile ->
+                new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+                    def entry = zip.getEntry('META-INF/neoforge.mods.toml')
+                    if (entry != null) {
+                        def meta = zip.getInputStream(entry).getText('UTF-8')
+                        expected.each { id ->
+                            if (meta =~ /modId\s*=\s*"\Q${id}\E"/) {
+                                found.add(id)
+                                def hash = java.security.MessageDigest.getInstance('SHA-256').digest(jarFile.bytes).encodeHex().toString()
+                                evidence.add(id + '\t' + jarFile.name + '\t' + hash)
+                            }
+                        }
+                    }
+                }
+            }
+            if (!found.containsAll(expected)) throw new GradleException("Missing Hands-On runtime mod IDs: " + (expected - found))
+            def out = file('artifacts/addon-lock.tsv')
+            out.parentFile.mkdirs()
+            out.text = 'mod_id\tjar\tsha256\n' + evidence.sort().join('\n') + '\n'
+        }
+    }
+    tasks.named('build') { dependsOn 'verifyHandsOnRuntime' }
 }
