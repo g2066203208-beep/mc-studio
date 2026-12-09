@@ -705,6 +705,142 @@ def delight_reference():
     assert all(row[1]=="PASS" for row in results),results
 
 
+
+# Native cooking appliances: genuine client mouse input, normal game ticks,
+# RCON used only to arrange initial equipment and inspect authoritative NBT.
+def appliance_open(name,block,pitch,items):
+    sid="handson_chest:cookery_"+name
+    panel=ref_open(sid,block,pitch,True)
+    command("gamemode survival ChestTester")
+    for i,stack in enumerate(items):
+        assert "Unknown" not in command(f"item replace entity ChestTester inventory.{i} with {stack}")
+    time.sleep(1)
+    snapshot(name+"-open")
+    return sid,panel
+
+def appliance_slot(sid,i):
+    _,_,_,ax,ay,bx,by,_=panel_for(sid)
+    return ax+i*(bx-ax),ay
+
+def appliance_put(sid,i,node="mouth",n=1):
+    click_at(*appliance_slot(sid,i))
+    for _ in range(n):click_at(*node_at(sid,node))
+
+def block_nbt(field=""):
+    return command("data get block 0 81 0"+(" "+field if field else ""))
+
+def block_number(field):
+    m=re.search(r"data: (-?\d+)",block_nbt(field))
+    if not m:raise AssertionError("Missing native field: "+field+" "+block_nbt())
+    return int(m.group(1))
+
+def test_steamer_recipe():
+    sid,_=appliance_open("steamer","kaleidoscope_cookery:steamer[half=true,has_lid=false]",36,["minecraft:slime_ball 2"])
+    appliance_put(sid,0)
+    assert count_item(block_nbt("Items"),"minecraft:slime_ball")==2,block_nbt()
+    assert ref_count("minecraft:slime_ball")==0
+    snapshot("steamer-loaded")
+    click_at(*node_at(sid,"lid"))
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=true]")
+    snapshot("steamer-lid-closed")
+    # Native recipe is normally 1200 ticks; no time or NBT overrides.
+    wait_for(lambda:count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==2,150)
+    snapshot("steamer-cooked")
+    click_at(*node_at(sid,"lid"))
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=false]")
+    click_at(*node_at(sid,"take"))
+    wait_for(lambda:ref_count("kaleidoscope_cookery:qingtuan")==2,10)
+    assert count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==0
+    snapshot("steamer-served")
+    print("PASS native steamer: 2 slime balls -> 2 qingtuan",flush=True)
+
+def test_teapot_recipe():
+    sid,_=appliance_open("teapot","kaleidoscope_cookery:teapot[facing=north]",39,
+        ["minecraft:water_bucket","kaleidoscope_cookery:barley_tea_bag"])
+    appliance_put(sid,0)
+    assert ref_count("minecraft:water_bucket")==0,"Water not transferred"
+    assert ref_count("minecraft:bucket")==1,"Empty bucket not returned"
+    snapshot("teapot-filled")
+    appliance_put(sid,1)
+    assert "barley_tea_bag" in block_nbt("Input"),block_nbt()
+    assert ref_count("kaleidoscope_cookery:barley_tea_bag")==0
+    snapshot("teapot-loaded")
+    wait_for(lambda:block_number("Status")==2,100)
+    brewed=block_nbt("Result")
+    assert "barley_tea" in brewed and "barley_tea_bag" not in brewed,brewed
+    snapshot("teapot-brewed")
+    click_at(*node_at(sid,"take"))
+    wait_for(lambda:"kaleidoscope_cookery:teapot" in player_inventory(),10)
+    assert "barley_tea" in player_inventory(),player_inventory()
+    assert "Test passed" in command("execute if block 0 81 0 minecraft:air")
+    snapshot("teapot-collected")
+    print("PASS native teapot: water, bag, brewing, result NBT retained in collected pot",flush=True)
+
+def test_wok_recipe():
+    import math
+    sid,_=appliance_open("wok","kaleidoscope_cookery:pot[facing=north]",43,
+        ["kaleidoscope_cookery:kitchen_shovel","kaleidoscope_cookery:oil","minecraft:porkchop 3","minecraft:sugar 3","minecraft:bowl 8"])
+    appliance_put(sid,0,"shovel")
+    appliance_put(sid,1,"mouth")
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:pot[has_oil=true]")
+    snapshot("wok-oil")
+    appliance_put(sid,2,"mouth",3)
+    appliance_put(sid,3,"mouth",3)
+    assert count_item(block_nbt("Inputs"),"minecraft:porkchop")==3,block_nbt()
+    assert count_item(block_nbt("Inputs"),"minecraft:sugar")==3,block_nbt()
+    snapshot("wok-loaded")
+    px,py=node_at(sid,"stir_area")
+    x("mousemove",px,py)
+    x("mousedown",1)
+    accepted=[]
+    started=time.monotonic()
+    try:
+        for n in range(600):
+            a=n*.29
+            x("mousemove",round(px+34*math.cos(a)),round(py+19*math.sin(a)))
+            time.sleep(.09)
+            if n%8==0:
+                state=block_number("Status")
+                if state==1:
+                    accepted.append(block_number("StirFryCount"))
+                if state==2:break
+                if state==3:raise AssertionError("Wok burnt")
+            if n in (12,45,90,150,230):snapshot("wok-stir-"+str(n))
+            if time.monotonic()-started>85:break
+    finally:x("mouseup",1)
+    assert block_number("Status")==2,block_nbt()
+    assert accepted and min(accepted)==0,"Required native stir-fry count not completed"
+    assert "sweet_and_sour_pork" in block_nbt("Result"),block_nbt()
+    snapshot("wok-finished")
+    appliance_put(sid,4,"mouth")
+    wait_for(lambda:ref_count("kaleidoscope_cookery:sweet_and_sour_pork")>0,10)
+    snapshot("wok-served")
+    print("PASS native wok: real oil, six ingredients, stir count, finished recipe and serving",flush=True)
+
+def appliance_reference():
+    logpath=Path("artifacts/client.log")
+    time.sleep(4)
+    windows=subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
+    x("windowfocus","--sync",windows[-1])
+    results=[]
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe)]:
+        try:
+            ensure_world(logpath)
+            command("gamemode creative ChestTester")
+            fn()
+            results.append((name,"PASS","native completed processing verified"))
+        except Exception as exc:
+            results.append((name,"FAIL",str(exc).replace("\n"," ")))
+            snapshot(name+"-failed")
+        finally:
+            try:ensure_world(logpath)
+            except Exception as exc:print("reset:",exc,flush=True)
+            command("gamemode creative ChestTester")
+            print(results[-1],flush=True)
+            Path("artifacts/appliance-results.tsv").write_text("station\tstatus\tdetail\n"+"\n".join("\t".join(row) for row in results)+"\n")
+    assert all(row[1]=="PASS" for row in results),results
+
+
 if __name__ == "__main__":
     mode=sys.argv[1]
     if mode=="wait-server": wait_for(lambda: "players" in command("list"),300)
@@ -712,7 +848,8 @@ if __name__ == "__main__":
     elif mode=="wait-observer": wait_for(lambda: "ChestObserver" in command("list"),300)
     elif mode=="prepare": prepare()
     elif mode=="interact":
-        if os.environ.get("MCSTUDIO_DELIGHT_REFERENCE")=="1": delight_reference()
+        if os.environ.get("MCSTUDIO_APPLIANCE_PROOF")=="1": appliance_reference()
+        elif os.environ.get("MCSTUDIO_DELIGHT_REFERENCE")=="1": delight_reference()
         elif os.environ.get("MCSTUDIO_RECIPE_ONLY")=="1": recipe_only()
         else: interact()
     else: raise ValueError(mode)

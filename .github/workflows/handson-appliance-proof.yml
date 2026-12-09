@@ -1,0 +1,90 @@
+name: Cookery appliance real processing - 720p
+on:
+  push:
+    branches: ['feature/handson-chest']
+    paths: ['projects/handson-chest/**', '.github/workflows/handson-appliance-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recipe-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: projects/handson-chest
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      DISPLAY: ':99'
+      ORG_GRADLE_PROJECT_fullHandsOn: '1'
+      CHEST_TEST_SUITE: compat
+      MCSTUDIO_RECIPE_ONLY: '1'
+      MCSTUDIO_APPLIANCE_PROOF: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Resolve all pinned addons and build
+        run: gradle --no-daemon build
+      - name: Install virtual display and capture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool ffmpeg mesa-utils libgl1-mesa-dri
+      - name: Actual two-client integration probes
+        run: bash ci/real-client.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: handson-appliance-real-processing
+          path: |
+            projects/handson-chest/artifacts/
+            projects/handson-chest/run-client/logs/
+            projects/handson-chest/run-server/logs/
+            projects/handson-chest/run-observer/logs/
+            projects/handson-chest/build/libs/
+  archive:
+    needs: recipe-proof
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: handson-chest-captures
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: handson-appliance-real-processing
+          path: /tmp/capture
+      - name: Archive actual videos as GIFs
+        env:
+          TEST_RESULT: ${{ needs.recipe-proof.result }}
+        run: |
+          set -euo pipefail
+          if ! test -s /tmp/capture/artifacts/game.gif; then
+            echo "::warning::No integration GIF generated."
+            exit 0
+          fi
+          dir="test-evidence/handson-appliance/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$dir"
+          # Git cannot accept individual files above 100MB. Keep those in the original Actions artifact.
+          for gif in /tmp/capture/artifacts/*.gif; do
+            if test "$(stat -c %s "$gif")" -lt 95000000; then cp "$gif" "$dir/"; fi
+          done
+          if test -f /tmp/capture/artifacts/appliance-results.tsv; then cp /tmp/capture/artifacts/appliance-results.tsv "$dir/"; fi
+          printf 'Source: %s\nRun: %s\nResult: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$TEST_RESULT" > "$dir/status.txt"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$dir"
+          git commit -m "Archive full Hands-On suite real-client GIFs: $GITHUB_RUN_ID ($TEST_RESULT)"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:handson-chest-captures; then exit 0; fi
+            git pull --rebase origin handson-chest-captures
+          done
+          exit 1

@@ -3,16 +3,16 @@
   "idle_visible": false,
   "camera": {
     "position": [
-      -6,
-      51,
-      -25
+      -10,
+      39,
+      -24
     ],
     "target": [
       8,
-      5,
+      4,
       8
     ],
-    "fov": 44,
+    "fov": 36,
     "transition": 0.4,
     "interactive_at": 0.85,
     "orbit": {
@@ -70,8 +70,7 @@
           5
         ]
       },
-      "takes_items": true,
-      "tooltip": "handson_chest.cookery.wok_use"
+      "takes_items": true
     },
     {
       "id": "shovel",
@@ -119,8 +118,7 @@
         ]
       },
       "strokes": true,
-      "takes_items": true,
-      "tooltip": "handson_chest.cookery.wok_stir"
+      "takes_items": true
     },
     {
       "id": "shovel_motion",

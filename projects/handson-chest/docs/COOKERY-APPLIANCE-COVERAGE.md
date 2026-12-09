@@ -6,3 +6,6 @@
 - Wok: existing prototype, not visually verified.
 - Remaining kitchenware: kitchen shelf/racks, basin, oil pot, shawarma, tea serving, stove, fermentation and tavern brewing machines. No claim of complete adaptation.
 All four new scenes retain original native block renders and player inventory panel. They are initial native action adapters, not Delight-quality animations. Each requires a targeted real-client test, no inventory-only certification.
+
+## Dedicated appliance runtime proof
+Separate full-resolution workflow now plays actual native steamer (two slime balls to qingtuan, normal cooking ticks), teapot (water + barley tea bag, returned bucket and brewed-pot NBT) and wok (oil, pork, sugar, physical stirring and native stir count, bowl serving). No game-time skipping or injected result. These are test cases, not pass results. Stockpot and millstone still need dedicated tests. Native assets stay unchanged; custom physical animations are not yet accepted.
