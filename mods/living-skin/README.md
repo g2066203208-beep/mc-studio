@@ -41,3 +41,6 @@ F8 cycles Options / Eyes / Surfaces. Mark Hair or Cloth on any UV face with two 
 
 ## Alpha.8 corpus batch 001
 Exact atlas/model reviewed records; 72 decisions including 50 eye annotation candidates, 8 protected, 14 deferred. Explicit per-texel multicolor pupil/backing maps. See corpus/PROGRESS.md and tools/corpus_inventory.py. Full corpus not yet semantically reviewed; no raw third-party PNGs bundled.
+
+## Alpha.9 — batch 002 and full Java corpus audit
+144 reviewed ledger rows, 90 explicit animation marks, 14 protected, 40 deferred. Local full 2,985 PNG archive ran through actual Java plans: 162 animated source records passed neutral identity, no writes outside masks, three pose samples and original restoration, 0 errors. See corpus/PROGRESS.md and corpus/batch-002-summary.json. The local full index is not distributed publicly. Reproduce with `bash tools/audit_corpus_java.sh /path/skins.zip /path/mod.jar /path/private.tsv`. Actual client visual approval for all skins not claimed.

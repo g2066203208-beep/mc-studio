@@ -1,0 +1,35 @@
+{
+  "archive_sha256": "3463c761fde6ca3836bde7efeaf23e10d2ee710d1c527a744af6889da74ef985",
+  "inventory_sha256": "087f8628430b3c50ca27e3f8220a02828183bb1c0badc6f6cdcdd3de0013d0d0",
+  "batch_002_sha256": "6d8dae470454dc82894d87894b967df24fcc96cc5b52600fee7175d338770f71",
+  "files": 2985,
+  "unique_normalized_fingerprint_model": 2882,
+  "batch_002": {
+    "first_index": 72,
+    "last_index": 143,
+    "animate": 40,
+    "protect": 6,
+    "defer": 26,
+    "regions": 80,
+    "marked_pixels": 248
+  },
+  "reviewed_unique_rows": 144,
+  "reviewed_animations": 90,
+  "reviewed_protect": 14,
+  "reviewed_defer": 40,
+  "reviewed_regions": 181,
+  "animated_records_validated": 162,
+  "regions_all_animated_records": 335,
+  "poses_validated": 486,
+  "errors": 0,
+  "counts": {
+    "corpus:animate": 92,
+    "corpus:defer": 40,
+    "corpus:protect": 14,
+    "heuristic:mirrored-pair": 56,
+    "prior-exact": 14,
+    "prior-protected": 2,
+    "unresolved": 2767
+  },
+  "evidence": "Actual alpha.8 Java JAR with new corpus resource override; local archive re-zipped with ASCII entry names and identical PNG bytes/order/model; not visual approval of every animation."
+}
