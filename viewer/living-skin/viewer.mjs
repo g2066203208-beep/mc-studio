@@ -57,3 +57,6 @@ function view(z,y=16,dist=65){controls.target.set(0,y,0);camera.position.set(0,y
 $('front').onclick=()=>view(1);$('back').onclick=()=>view(-1);$('zoom').onclick=()=>view($('skin').selectedIndex===3?-1:1,28,19);
 function loop(now){requestAnimationFrame(loop);let dt=Math.min(.1,(now-last)/1000);last=now;if(playing&&sheet)frame=(frame+dt*60*+$('speed').value)%240;const n=Math.floor(frame);if(n!==lastDraw&&sheet){draw(n);lastDraw=n;}controls.update();renderer.render(scene,camera);}
 select();requestAnimationFrame(loop);
+
+// Read-only QA witness: actual mesh and animation state, no fake rendering flags.
+window.__livingSkinQA=()=>({meshes:root.children.length,outer:outerMeshes.filter(m=>m.visible).length,loaded:!!sheet&&!!original,frame:lastDraw,skin:$('skin').selectedIndex,rendered:renderer.info.render.triangles,aspect:camera.aspect});

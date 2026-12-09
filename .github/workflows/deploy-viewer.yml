@@ -81,6 +81,20 @@ jobs:
           path: /tmp/living-skin-evidence
       - name: Publish actual Minecraft screenshots
         run: python3 viewer/living-skin/evidence.py /tmp/living-skin-evidence viewer/living-skin/evidence
+      - name: Verify Living Skin browser animation and all six 3D avatars
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8766 --directory viewer >/tmp/living-skin-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:8766/living-skin/ >/dev/null; then break; fi; sleep 1; done
+          node viewer/living-skin/browser-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-skin-browser-qa
+          path: living-skin-qa/
+          if-no-files-found: warn
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Preserve downloadable complete blueprint library and QA screenshots
