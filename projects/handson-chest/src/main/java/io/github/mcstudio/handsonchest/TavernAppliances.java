@@ -4,6 +4,14 @@ import com.pockyl.diegesis.api.Diegesis;
 import com.pockyl.diegesis.api.state.StationSchema;
 import com.pockyl.diegesis.api.station.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -26,11 +34,10 @@ import java.util.List;
 public final class TavernAppliances {
     private static final String NS="kaleidoscope_tavern";
     private static final StationSchema SCHEMA=StationSchema.builder().build();
-    private static final IntegerProperty INDEX=IntegerProperty.create("index",0,8);
-    private static final EnumProperty<AttachFace> LAYER=EnumProperty.create("layer",AttachFace.class);
+    private static final TagKey<Item> COCKTAIL=TagKey.create(Registries.ITEM,ResourceLocation.fromNamespaceAndPath(NS,"cocktail_ingredient"));
     private TavernAppliances(){}
     static void register(){
-        for(String name:List.of("pressing_tub","barrel")){
+        for(String name:List.of("pressing_tub","barrel","tap","shaker")){
             Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":"+name)).toList())
                 .when(s->!name.equals("barrel")||top(s))
@@ -40,7 +47,15 @@ public final class TavernAppliances {
         }
     }
     private static boolean top(BlockState s){
-        return s.hasProperty(INDEX)&&s.hasProperty(LAYER)&&s.getValue(INDEX)==4&&s.getValue(LAYER)==AttachFace.CEILING;
+        return barrelPart(s,AttachFace.CEILING);
+    }
+    private static boolean barrelPart(BlockState s,AttachFace face){
+        int index=-1;AttachFace layer=null;
+        for(var property:s.getProperties()){
+            if(property instanceof IntegerProperty i&&i.getName().equals("index"))index=s.getValue(i);
+            if(property instanceof EnumProperty<?> e&&e.getName().equals("layer")&&s.getValue(e) instanceof AttachFace a)layer=a;
+        }
+        return index==4&&layer==face;
     }
     private static BlockEntity resolve(Level l,BlockPos pos,BlockState state,String name){
         if(!BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals(NS+":"+name))return null;
@@ -50,12 +65,11 @@ public final class TavernAppliances {
             target=pos.below(2);
             BlockState middle=l.getBlockState(pos.below());
             BlockState bottom=l.getBlockState(target);
-            if(!middle.is(state.getBlock())||!bottom.is(state.getBlock())||!middle.hasProperty(INDEX)||!middle.hasProperty(LAYER)||!bottom.hasProperty(INDEX)||!bottom.hasProperty(LAYER))return null;
-            if(middle.getValue(INDEX)!=4||middle.getValue(LAYER)!=AttachFace.WALL||bottom.getValue(INDEX)!=4||bottom.getValue(LAYER)!=AttachFace.FLOOR)return null;
+            if(!middle.is(state.getBlock())||!bottom.is(state.getBlock())||!barrelPart(middle,AttachFace.WALL)||!barrelPart(bottom,AttachFace.FLOOR))return null;
         }
         BlockEntity be=l.getBlockEntity(target);
         if(be==null||be.isRemoved())return null;
-        String expected=name.equals("barrel")?"BarrelBlockEntity":"PressingTubBlockEntity";
+        String expected=switch(name){case "barrel"->"BarrelBlockEntity";case "tap"->"TapBlockEntity";case "shaker"->"ShakerBlockEntity";default->"PressingTubBlockEntity";};
         return be.getClass().getSimpleName().equals(expected)?be:null;
     }
     private static boolean call(BlockEntity be,String method,Player p,ItemStack stack)throws ReflectiveOperationException{
@@ -63,6 +77,18 @@ public final class TavernAppliances {
     }
     private static boolean call(BlockEntity be,String method,Player p)throws ReflectiveOperationException{
         return Boolean.TRUE.equals(be.getClass().getMethod(method,LivingEntity.class).invoke(be,p));
+    }
+    private static void nativeInteract(StationContext ctx,Player p,boolean protectedMethod)throws ReflectiveOperationException{
+        Level level=ctx.level();
+        BlockState state=level.getBlockState(ctx.pos());
+        var block=state.getBlock();
+        Class<?>[] signature={ItemStack.class,BlockState.class,Level.class,BlockPos.class,Player.class,InteractionHand.class,BlockHitResult.class};
+        var method=protectedMethod?block.getClass().getDeclaredMethod("useItemOn",signature):block.getClass().getMethod("useItemOn",signature);
+        if(protectedMethod&&!method.trySetAccessible())return;
+        Direction side=state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)?state.getValue(BlockStateProperties.HORIZONTAL_FACING):Direction.UP;
+        // The native handler owns the tap's delayed dispensing, source checks
+        // and sounds; the shaker's native pickup preserves its components.
+        method.invoke(block,p.getMainHandItem(),state,level,ctx.pos(),p,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(ctx.pos()),side,ctx.pos(),false));
     }
     private static final class Logic implements StationLogic{
         private final String name;
@@ -75,6 +101,24 @@ public final class TavernAppliances {
             last=ctx.level().getGameTime();
             boolean barrel=name.equals("barrel");
             try{
+                if(name.equals("tap")){
+                    if(action.equals("lid"))nativeInteract(ctx,p,false);
+                    return;
+                }
+                if(name.equals("shaker")){
+                    if(action.equals("take")){
+                        // Original pickup uses the real main hand. Never replace
+                        // a selected item with a fake empty stack.
+                        if(p.getMainHandItem().isEmpty()&&p.inventoryMenu.getCarried().isEmpty())nativeInteract(ctx,p,true);
+                    }else if(action.equals("use")){
+                        ItemStack stack=p.inventoryMenu.getCarried();
+                        if(!stack.isEmpty()&&stack.is(COCKTAIL)&&Boolean.TRUE.equals(be.getClass().getMethod("addIngredient",ItemStack.class,LivingEntity.class).invoke(be,stack,p))){
+                            p.inventoryMenu.setCarried(stack.isEmpty()?ItemStack.EMPTY:stack);
+                            p.getInventory().setChanged();
+                        }
+                    }
+                    return;
+                }
                 if(action.equals("lid")&&barrel){
                     boolean open=Boolean.TRUE.equals(be.getClass().getMethod("isOpen").invoke(be));
                     call(be,open?"closeLid":"openLid",p);return;

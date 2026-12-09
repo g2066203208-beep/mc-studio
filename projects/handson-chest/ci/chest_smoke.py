@@ -847,13 +847,58 @@ def test_stockpot_recipe():
     snapshot("stockpot-served")
     print("PASS native stockpot: soup base, seven bones, lid, real cooking and serving",flush=True)
 
+
+def test_tavern_tap():
+    sid="handson_chest:tavern_tap"
+    command("clear ChestTester")
+    stage("minecraft:air")
+    command("setblock 0 81 1 minecraft:stone")
+    command("setblock 0 81 0 kaleidoscope_tavern:tap[facing=north,open=false]")
+    command("tp ChestTester 0.5 81 -1.5 0 30")
+    time.sleep(2)
+    log=Path("artifacts/client.log")
+    offset=len(log.read_text(errors="replace"))
+    x("click",3)
+    wait_for(lambda:"MCSTUDIO_FOCUS "+sid+" true" in log.read_text(errors="replace")[offset:],15)
+    time.sleep(2)
+    snapshot("tavern-tap-closed")
+    click_at(*node_at(sid,"lid"))
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:tap[open=true]"),"Native tap did not open"
+    snapshot("tavern-tap-open")
+    click_at(*node_at(sid,"lid"))
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:tap[open=false]"),"Native tap did not close"
+    snapshot("tavern-tap-reclosed")
+    print("PASS native tap valve state; connected dispensing remains a separate test",flush=True)
+
+def test_tavern_shaker():
+    sid="handson_chest:tavern_shaker"
+    command("clear ChestTester")
+    open_verified(sid,"kaleidoscope_tavern:shaker",31)
+    command("gamemode survival ChestTester")
+    for i in range(3):
+        command(f'item replace entity ChestTester inventory.{i} with minecraft:potion[minecraft:potion_contents={{potion:"minecraft:water"}}]')
+    time.sleep(1)
+    for i in range(3):
+        appliance_put(sid,i)
+        snapshot("tavern-shaker-input-"+str(i+1))
+    state=block_nbt()
+    assert len(re.findall(r'id:\s*"minecraft:potion"',state))==3,state
+    assert len(re.findall(r'id:\s*"minecraft:potion"',player_inventory()))==0,"Potion still in player inventory"
+    assert ref_count("minecraft:glass_bottle")==3,"Three empty bottles must be returned"
+    click_at(*node_at(sid,"take"))
+    wait_for(lambda:"kaleidoscope_tavern:shaker" in player_inventory(),10)
+    assert "Test passed" in command("execute if block 0 81 0 minecraft:air"),"Shaker did not become a held item"
+    assert len(re.findall(r'id:\s*"minecraft:potion"',player_inventory()))==3,"Stored ingredients were lost"
+    snapshot("tavern-shaker-picked-up")
+    print("PASS native shaker loading and pickup; held shaking is not part of this test",flush=True)
+
 def appliance_reference():
     logpath=Path("artifacts/client.log")
     time.sleep(4)
     windows=subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
     x("windowfocus","--sync",windows[-1])
     results=[]
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-load",test_tavern_shaker)]:
         try:
             ensure_world(logpath)
             command("gamemode creative ChestTester")
