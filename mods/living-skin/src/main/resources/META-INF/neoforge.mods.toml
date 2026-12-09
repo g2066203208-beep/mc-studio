@@ -3,7 +3,7 @@ loaderVersion="[1,)"
 license="MIT"
 [[mods]]
 modId="reme_livingskin"
-version="0.1.0-alpha.7"
+version="0.1.0-alpha.8"
 displayName="REME Living Skin"
 description='''Animated pixel regions on the two original player skin layers; no additional geometry.'''
 [[mixins]]

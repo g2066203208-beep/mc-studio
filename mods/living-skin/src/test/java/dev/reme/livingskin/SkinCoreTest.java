@@ -47,7 +47,9 @@ public final class SkinCoreTest {
         System.out.println("MANUAL_EYE_PASS checks="+manual);
         int surface=SurfaceMotionTest.run();
         System.out.println("SURFACE_MOTION_PASS checks="+surface);
-        System.out.println("SKIN_CORE_PASS checks="+(checks+continuous+auto+manual+surface));
+        int corpus=CorpusEyesTest.run();
+        System.out.println("CORPUS_EYES_PASS checks="+corpus);
+        System.out.println("SKIN_CORE_PASS checks="+(checks+continuous+auto+manual+surface+corpus));
     }
     static void expectReject(Runnable r){try{r.run();}catch(IllegalArgumentException ok){return;}throw new AssertionError("expected rejection");}
 }

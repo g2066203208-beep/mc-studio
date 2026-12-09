@@ -49,7 +49,10 @@ public final class AutoEyes {
     private static int dist(int a,int b){return Math.abs((a>>>16&255)-(b>>>16&255))+Math.abs((a>>>8&255)-(b>>>8&255))+Math.abs((a&255)-(b&255));}
     private static boolean iris(int c){return opaque(c)&&!white(c)&&lum(c)<165;}
     public static Plan plan(int[] source,boolean slim){
-        Known k=KNOWN.get(fingerprint(source));
+        String hash=fingerprint(source);
+        Plan reviewed=CorpusEyes.lookup(source,slim,hash);
+        if(reviewed!=null)return reviewed;
+        Known k=KNOWN.get(hash);
         if(k!=null&&k.slim==slim){
             if(k.rects.length==0)return new Plan("protected:"+k.id,List.of());
             var eyes=new ArrayList<Eye>();

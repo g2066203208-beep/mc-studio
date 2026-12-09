@@ -1,0 +1,23 @@
+{
+  "archive_sha256": "3463c761fde6ca3836bde7efeaf23e10d2ee710d1c527a744af6889da74ef985",
+  "files": 2985,
+  "models": {
+    "slim": 1668,
+    "wide": 1317
+  },
+  "unique_normalized_fingerprint_model": 2882,
+  "full_uv_faces_indexed": 214920,
+  "reviewed_unique_rows": 72,
+  "explicit_animations": 50,
+  "protected": 8,
+  "deferred": 14,
+  "eye_regions": 101,
+  "marked_pixels": 286,
+  "exact_match_counts": {
+    "animate": 50,
+    "defer": 14,
+    "protect": 8,
+    "unreviewed": 2913
+  },
+  "scope": "batch 001 only; prior pilot and heuristic counts not included; index 17 overlaps prior pilot"
+}

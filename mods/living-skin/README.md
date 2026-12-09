@@ -38,3 +38,6 @@ F8 opens the local on-device editor in world; choose player, global/remote/playe
 
 ## Alpha.7 surface animation
 F8 cycles Options / Eyes / Surfaces. Mark Hair or Cloth on any UV face with two corners; animated texture only, pin rectangle edges and preserve all alpha, reject eye overlap. No added geometry or automatic hair/cloth semantic recognition. Live UV preview, independent face-group blink timing, natural irregular blink schedule, per-player surface switches, and runtime first-change witness log. Preview deliberately shows motion even if a player is disabled; actual world honors settings. Not tested in a real client yet.
+
+## Alpha.8 corpus batch 001
+Exact atlas/model reviewed records; 72 decisions including 50 eye annotation candidates, 8 protected, 14 deferred. Explicit per-texel multicolor pupil/backing maps. See corpus/PROGRESS.md and tools/corpus_inventory.py. Full corpus not yet semantically reviewed; no raw third-party PNGs bundled.
