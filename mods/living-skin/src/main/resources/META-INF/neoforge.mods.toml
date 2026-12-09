@@ -1,0 +1,22 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+[[mods]]
+modId="reme_livingskin"
+version="0.1.0-alpha.1"
+displayName="REME Living Skin"
+description='''Animated pixel regions on the two original player skin layers; no additional geometry.'''
+[[mixins]]
+config="reme_livingskin.mixins.json"
+[[dependencies.reme_livingskin]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.262,)"
+ordering="NONE"
+side="CLIENT"
+[[dependencies.reme_livingskin]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="CLIENT"

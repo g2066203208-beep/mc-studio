@@ -1,0 +1,22 @@
+# REME Living Skin — 原版双层动态纹理
+研发状态：alpha.1；仅本地玩家、明确授权的区域和预绘制 PNG 帧。不是已验证的完整游戏成品。
+沿用 mc-studio/mods/npc 的 NeoForge 1.21.1 / 21.1.262 / Java 21 / ModDevGradle 2.0.148。
+不增加模型、骨骼、渲染层或几何体。保留原版 Steve/Alex 的体型、UV、盔甲和外层开关。
+每个身体部分 6 个面，6 个部分 x 6 x 2 层 = 72 个独立 UV 面。可手工标注任意眼睛或纹理区域。
+运行时只替换明确匹配的本地玩家皮肤纹理引用，保留原 PlayerSkin 的其余字段。
+没有配置、校验失败或未匹配均回退原版；不联网、不发布第三方皮肤。暂不支持远端玩家自动识别、真实头发几何飘动、连续亚像素形变和自动语义识别。
+
+## 配置（重启客户端生效）
+第一次启动在 latest.log 找到 LivingSkin local binding 行，记录 UUID、sourceTexture、model。
+创建 config/reme_livingskin/<UUID>/，放入原始 skin.png、profile.json 和区域 mask/帧文件。
+profile.json:
+```json
+{"version":1,"sourceTexture":"从日志复制","model":"WIDE","sha256":"原始 PNG 文件 SHA256","regions":[{"driver":"BLINK","mask":"eye-mask.png","frames":["skin.png","eye-half.png","eye-closed.png"],"period":93,"offset":0}]}
+```
+所有 PNG 为 64x64；mask 的非透明像素为允许变更的 UV 像素；每一帧必须是完整皮肤且 mask 之外完全等于原图。
+多个区域必须不重叠。支持 BLINK / IDLE / MOVE / LOOK_X / LOOK_Y / HURT / SLEEP。BLINK/IDLE/MOVE 由 20Hz tick 驱动，离散帧；LOOK_X/Y 以转头和俯仰角选帧，不是真实眼球追踪。眼白、肤色、无瞳孔、无眼角色由作者标注，不猜。
+注意 sourceTexture 与文件 hash 仅验证配置绑定及本地文件完整性，尚未对实际 GPU 原皮肤做逐像素比对。不要拿错误皮肤制作 profile。
+运行 `gradle verifySkinCore build`；CI 核验独立 jar。没有实机视觉证据之前不声明画面或兼容性通过。
+
+## 研究记录
+见 RESEARCH.md。下一阶段：全身标注器、批量数据审查、连续变形合成器、游戏画面验证、与 EMF/ETF/第一人称/盔甲的共存策略。所有第三方样本留本地，公开仅上传授权代码、合成测试素材及汇总。
