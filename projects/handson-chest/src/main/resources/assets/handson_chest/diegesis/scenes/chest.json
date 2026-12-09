@@ -1,40 +1,44 @@
 {
-  "work_plane": 2,
+  "work_plane": 1,
   "idle_visible": false,
   "camera": {
     "position": [
       -4,
-      55,
-      -13
+      59,
+      -17
     ],
     "target": [
       8,
-      9,
+      10.5,
       9
     ],
-    "fov": 46,
+    "fov": 47,
     "transition": 0.4,
     "interactive_at": 0.85,
-    "inventory": {
-      "position": [
-        -4,
-        55,
-        -13
+    "orbit": {
+      "yaw": [
+        -115,
+        115
       ],
-      "target": [
-        8,
-        9,
-        9
+      "pitch": [
+        -25,
+        18
       ],
-      "fov": 46
+      "zoom": [
+        0.85,
+        1.6
+      ],
+      "speed": 180,
+      "step": 0.1,
+      "glide": 14
     }
   },
   "interface": {
     "hide_player": true,
     "inventory_panel": false,
-    "counts_on_top": true,
+    "counts_on_top": false,
     "hover_outline": false,
-    "carry_lift": 3.5
+    "carry_lift": 3
   },
   "inventory_drawer": {
     "layout": "rows",
@@ -65,9 +69,9 @@
           14,
           14
         ],
-        "height": 2,
+        "height": 1,
         "clearance": 8,
-        "wall": 10,
+        "wall": 9,
         "flat_rest": "lie"
       }
     ]
@@ -84,14 +88,19 @@
       "hidden": true,
       "visual": {
         "model": "handson_chest:diegesis/chest/body",
-        "lit_as_block": true
+        "lit_as_block": true,
+        "anchor": [
+          8,
+          0,
+          8
+        ]
       }
     },
     {
       "id": "lid",
       "pos": [
         8,
-        10,
+        9,
         15
       ],
       "pickable": false,
@@ -100,7 +109,7 @@
         "model": "handson_chest:diegesis/chest/lid",
         "anchor": [
           8,
-          10,
+          9,
           15
         ],
         "lit_as_block": true

@@ -14,3 +14,6 @@ Real Minecraft server, operator and spectator clients; screen capture and server
 
 ## Inventory presentation
 Always-visible vanilla inventory panel: 27 main inventory slots plus nine hotbar slots, using Diegesis' native vanilla texture rendering and slot hit testing. No separate supplemental slots, no Tab toggle, no custom inventory skin. Both empty and populated slots remain visible. Removed private HotbarLayout patch in favor of the documented rows/panel layout.
+
+## Hollow lid and orbit
+The top is a 1px roof with four 1px walls and open underside. Body floor is 1px, exterior closed height 14px; hinge at y=9/z=15. Internal shared faces are omitted and the rim uses a 0.025px separation. A short closed-state hold precedes restoration of vanilla rendering. Drag empty world space to orbit; wheel empty space to zoom. CI records orbit and zoom captures in addition to close/open transitions. Visual match and physical clearance must be checked in real client.

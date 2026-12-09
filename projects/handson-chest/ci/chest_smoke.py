@@ -136,6 +136,19 @@ def interact():
     returned = contents() == original
     snapshot("05-returned")
     snapshot("observer-05-returned",":98.0")
+    # Drag empty world space, never the inventory or a physical item.
+    x("mousemove",1030,260)
+    x("mousedown",1)
+    for px,py in [(1000,265),(970,270),(940,275),(910,280),(880,285),(850,290)]:
+        x("mousemove",px,py)
+        time.sleep(0.12)
+    x("mouseup",1)
+    time.sleep(1.5)
+    snapshot("05b-orbit")
+    x("mousemove",1050,245)
+    x("click",5)
+    time.sleep(1.5)
+    snapshot("05c-zoom")
     x("key","Escape")
     time.sleep(4)
     snapshot("06-closed")
