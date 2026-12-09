@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          jar=mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.4.jar
+          jar=mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.5.jar
           test -s "$jar"
           jar tf "$jar" > /tmp/living-skin-jar.txt
           for f in dev/reme/livingskin/LivingSkin.class dev/reme/livingskin/SkinCore.class dev/reme/livingskin/ContinuousEye.class dev/reme/livingskin/AutoEyes.class dev/reme/livingskin/AutoSkinRuntime.class dev/reme/livingskin/mixin/HttpSkinMixin.class dev/reme/livingskin/LocalSkinRuntime.class dev/reme/livingskin/mixin/PlayerSkinMixin.class reme_livingskin.mixins.json META-INF/neoforge.mods.toml; do
@@ -42,8 +42,8 @@ jobs:
           sha256sum "$jar" | tee mods/living-skin/build/libs/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: reme-livingskin-1.21.1-alpha.4
+          name: reme-livingskin-1.21.1-alpha.5
           path: |
-            mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.4.jar
+            mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.5.jar
             mods/living-skin/build/libs/SHA256SUMS.txt
           if-no-files-found: error

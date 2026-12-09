@@ -25,6 +25,7 @@ public final class AutoSkinRuntime {
     private static final int SCALE=4,SIDE=64*SCALE,MAX_ACTIVE=16;
     private static final Map<AbstractTexture,int[]> CAPTURE=Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<ResourceLocation,int[]> DEFAULTS=new HashMap<>();
+    private static final Map<int[],String> HASHES=new WeakHashMap<>();
     private static final Map<UUID,Entry> ACTIVE=new HashMap<>();
     private static final Map<String,AutoEyes.Plan> PLANS=new LinkedHashMap<>(128,.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<String,AutoEyes.Plan> e){return size()>256;}
@@ -38,9 +39,9 @@ public final class AutoSkinRuntime {
     private static final class Entry {
         final int[] source;final String hash;final PlayerSkin.Model model;final ResourceLocation input;final AutoEyes.Plan plan;
         final int[] atlas;final ResourceLocation output;final DynamicTexture texture;
-        long seen,last;double gx,gy,dilation=1,closure=-1,prevX=Double.NaN,prevY,prevScale;
+        long seen,last,disabled=-1;double gx,gy,dilation=1,closure=-1,prevX=Double.NaN,prevY,prevScale;
         Entry(int[] src,PlayerSkin skin,AutoEyes.Plan p,DynamicTexture t,ResourceLocation out,int[] a){
-            source=src;hash=AutoEyes.fingerprint(src);model=skin.model();input=skin.texture();plan=p;texture=t;output=out;atlas=a;
+            source=src;hash=hash(src);model=skin.model();input=skin.texture();plan=p;texture=t;output=out;atlas=a;
         }
     }
     private AutoSkinRuntime(){}
@@ -50,6 +51,15 @@ public final class AutoSkinRuntime {
         catch(RuntimeException ignored){}
     }
     private static int swap(int c){return (c&0xff00ff00)|((c&255)<<16)|((c>>>16)&255);}
+    private static String hash(int[] pixels){return HASHES.computeIfAbsent(pixels,AutoEyes::fingerprint);}
+    private static long disabled(AutoEyes.Plan plan,String hash,UUID uuid){
+        long flags=0;
+        for(int i=0;i<plan.eyes().size();i++){
+            AutoEyes.Eye e=plan.eyes().get(i);String key=".eye."+e.x()+"_"+e.y()+".enabled";
+            if(!setting("skin."+hash+key,true)||!setting("player."+uuid+key,true))flags|=1L<<i;
+        }
+        return flags;
+    }
     private static boolean setting(String key,boolean fallback){return Boolean.parseBoolean(settings.getProperty(key,Boolean.toString(fallback)));}
     private static boolean enabled(AbstractClientPlayer p,Minecraft mc){
         return setting("enabled",true)&&(p==mc.player||setting("remote",true))&&setting("player."+p.getUUID()+".enabled",true);
@@ -86,11 +96,11 @@ public final class AutoSkinRuntime {
             int[] src=source(mc,vanilla.texture());if(src==null)return vanilla;
             if(e==null||e.source!=src||e.model!=vanilla.model()||!e.input.equals(vanilla.texture())){
                 if(e!=null){retire(e);ACTIVE.remove(uuid);}
-                String hash=AutoEyes.fingerprint(src);
+                String hash=hash(src);
                 if(!setting("skin."+hash+".enabled",true))return vanilla;
                 String key=hash+"|"+vanilla.model();
                 AutoEyes.Plan plan=PLANS.computeIfAbsent(key,k->AutoEyes.plan(src,vanilla.model()==PlayerSkin.Model.SLIM));
-                if(plan.eyes().isEmpty()||ACTIVE.size()>=MAX_ACTIVE)return vanilla;
+                if(plan.eyes().isEmpty()||ACTIVE.size()>=MAX_ACTIVE||disabled(plan,hash,uuid)==(1L<<plan.eyes().size())-1)return vanilla;
                 int[] atlas=AutoEyes.upscale(src,SCALE);
                 NativeImage im=new NativeImage(SIDE,SIDE,false);write(im,atlas);
                 DynamicTexture t=new DynamicTexture(im);t.setFilter(false,false);
@@ -101,7 +111,9 @@ public final class AutoSkinRuntime {
             }
             if(!setting("skin."+e.hash+".enabled",true))return vanilla;
             e.seen=now;
-            if(now-e.last>=16_000_000L){
+            long flags=disabled(e.plan,e.hash,uuid);
+            if(flags==(1L<<e.plan.eyes().size())-1)return vanilla;
+            if(now-e.last>=16_000_000L||flags!=e.disabled){
                 double dt=e.last==0?1.0/60:Math.min(.1,(now-e.last)*1e-9);e.last=now;
                 double x=Mth.clamp(Mth.wrapDegrees(player.getYHeadRot()-player.yBodyRot)/55.0,-1,1)*.6;
                 double y=Mth.clamp(player.getXRot()/70.0,-1,1)*.5;
@@ -111,10 +123,15 @@ public final class AutoSkinRuntime {
                 double closure=player.isSleeping()?1:ContinuousEye.blink(phase,.085,.025,.16);
                 // Quantize only to subtexel precision to avoid uploads for imperceptible changes.
                 double gx=Math.rint(e.gx*32)/32,gy=Math.rint(e.gy*32)/32,ds=Math.rint(e.dilation*32)/32,cl=Math.rint(closure*64)/64;
-                if(gx!=e.prevX||gy!=e.prevY||ds!=e.prevScale||cl!=e.closure){
-                    for(AutoEyes.Eye eye:e.plan.eyes())AutoEyes.paint(e.atlas,SCALE,eye,new ContinuousEye.Pose(eye.reverse()?-gx:gx,gy,ds,cl));
-                    write(e.texture.getPixels(),e.atlas);e.texture.upload();
-                    e.prevX=gx;e.prevY=gy;e.prevScale=ds;e.closure=cl;
+                if(gx!=e.prevX||gy!=e.prevY||ds!=e.prevScale||cl!=e.closure||flags!=e.disabled){
+                    boolean changed=false;
+                    for(int i=0;i<e.plan.eyes().size();i++){
+                        AutoEyes.Eye eye=e.plan.eyes().get(i);
+                        ContinuousEye.Pose pose=(flags&(1L<<i))!=0?new ContinuousEye.Pose(0,0,1,0):new ContinuousEye.Pose(eye.reverse()?-gx:gx,gy,ds,cl);
+                        changed|=AutoEyes.paint(e.atlas,SCALE,eye,pose);
+                    }
+                    if(changed){write(e.texture.getPixels(),e.atlas);e.texture.upload();}
+                    e.prevX=gx;e.prevY=gy;e.prevScale=ds;e.closure=cl;e.disabled=flags;
                 }
             }
             return new PlayerSkin(e.output,vanilla.textureUrl(),vanilla.capeTexture(),vanilla.elytraTexture(),vanilla.model(),vanilla.secure());

@@ -23,6 +23,18 @@ public final class AutoEyesTest {
         int[] single=src.clone();single[12*64+14]=skin;
         if(!AutoEyes.plan(single,false).eyes().isEmpty())throw new AssertionError("single unreviewed");
         int[] blank=new int[4096];if(!AutoEyes.plan(blank,true).eyes().isEmpty())throw new AssertionError("blank");
-        return checks+3;
+        int[] motif=new int[4096];Arrays.fill(motif,0xff000000);
+        motif[11*64+10]=white;motif[11*64+13]=white;
+        for(int y=8;y<16;y++)for(int x=40;x<48;x++)motif[y*64+x]=0;
+        if(!AutoEyes.plan(motif,false).eyes().isEmpty())throw new AssertionError("flat background is not a pupil");
+        int[] current=AutoEyes.upscale(src,4);
+        var pose=new ContinuousEye.Pose(.25,0,1,.25);
+        for(var e:plan.eyes()){
+            if(!AutoEyes.paint(current,4,e,pose))throw new AssertionError("changed pixels");
+            if(AutoEyes.paint(current,4,e,pose))throw new AssertionError("unchanged upload guard");
+            AutoEyes.paint(current,4,e,new ContinuousEye.Pose(0,0,1,0));
+        }
+        if(!Arrays.equals(current,before))throw new AssertionError("region disable restores neutral");
+        return checks+9;
     }
 }

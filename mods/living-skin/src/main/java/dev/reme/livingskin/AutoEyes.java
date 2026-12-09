@@ -73,6 +73,8 @@ public final class AutoEyes {
             if(!opaque(l)||!opaque(r)||white(l)||white(r)||dist(l,r)>100||dist(l,at(source,8,y))>105||dist(r,at(source,15,y))>105||
                dist(l,at(source,11,y))>120||dist(r,at(source,12,y))>120||
                dist(l,at(source,9,y+1))>120||dist(r,at(source,14,y+1))>120)continue;
+            // Corpus audit: an iris must be distinguishable from the adjacent background.
+            if(dist(white(a)?b:a,l)<=65||dist(white(c)?d:c,r)<=65)continue;
             Eye e1=make(source,slim,new int[]{9,y,2,1,9,y-1},"pair"),e2=make(source,slim,new int[]{13,y,2,1,13,y-1},"pair");
             if(e1!=null&&e2!=null)candidates.add(List.of(e1,e2));
         }
@@ -105,9 +107,14 @@ public final class AutoEyes {
         for(int y=0;y<side;y++)for(int x=0;x<side;x++)result[y*side+x]=source[(y/scale)*64+x/scale];
         return result;
     }
-    public static void paint(int[] atlas,int scale,Eye e,ContinuousEye.Pose pose){
+    public static boolean paint(int[] atlas,int scale,Eye e,ContinuousEye.Pose pose){
         int w=e.patch.width()*scale,h=e.patch.height()*scale,side=64*scale;
         int[] region=ContinuousEye.render(e.patch,pose,scale);
-        for(int j=0;j<h;j++)System.arraycopy(region,j*w,atlas,(e.y*scale+j)*side+e.x*scale,w);
+        boolean changed=false;
+        for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+            int dst=(e.y*scale+j)*side+e.x*scale+i,c=region[j*w+i];
+            if(atlas[dst]!=c){atlas[dst]=c;changed=true;}
+        }
+        return changed;
     }
 }
