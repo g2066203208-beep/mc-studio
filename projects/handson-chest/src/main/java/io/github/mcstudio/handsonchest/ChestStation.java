@@ -27,7 +27,8 @@ public final class ChestStation {
             .orientation(StationType.Orientation.BLOCK).reach(4.5)
             .hidesBlock().leaveWhenHurt().schema(SCHEMA)
             .openWhen((player, pos, state) -> !player.isShiftKeyDown()
-                && player.level().getBlockEntity(pos) instanceof ChestBlockEntity
+                && player.level().getBlockEntity(pos) instanceof ChestBlockEntity chest
+                && chest.canOpen(player)
                 && ChestBlock.getContainer((ChestBlock) state.getBlock(), state, player.level(), pos, false) != null)
             .logic(ChestLogic::new).register();
     }

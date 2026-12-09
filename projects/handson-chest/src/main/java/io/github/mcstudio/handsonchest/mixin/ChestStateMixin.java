@@ -6,6 +6,7 @@ import com.pockyl.diegesis.api.state.StationState;
 import io.github.mcstudio.handsonchest.ChestStation;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -22,7 +23,19 @@ abstract class ChestStateMixin implements StationHost {
         if (mcstudio$state == null) {
             ChestBlockEntity chest = (ChestBlockEntity)(Object)this;
             mcstudio$state = new StationState(ChestStation.SCHEMA);
-            mcstudio$state.bindSlots(ChestStation.STORAGE, SlotStorage.of(chest, 0, ChestStation.CAPACITY));
+            mcstudio$state.bindSlots(ChestStation.STORAGE, new SlotStorage() {
+                @Override public int size() { return ChestStation.CAPACITY; }
+                @Override public ItemStack get(int index) {
+                    return chest.getLootTable() != null ? ItemStack.EMPTY : chest.getItem(index);
+                }
+                @Override public void set(int index, ItemStack stack) {
+                    chest.setItem(index, stack);
+                    chest.setChanged();
+                }
+                @Override public boolean mayPlace(int index, ItemStack stack) {
+                    return chest.canPlaceItem(index, stack);
+                }
+            });
         }
         return mcstudio$state;
     }
