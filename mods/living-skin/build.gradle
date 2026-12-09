@@ -19,3 +19,10 @@ tasks.register('verifySkinCore', JavaExec) {
     mainClass = 'dev.reme.livingskin.SkinCoreTest'
 }
 tasks.named('check') { dependsOn 'verifySkinCore' }
+
+// The dependency-free assertion suite is executed by verifySkinCore (JavaExec), not JUnit.
+// Keep it mandatory when running test or check; Gradle 9 otherwise fails discovery on main-only test sources.
+tasks.named('test', Test) {
+    dependsOn 'verifySkinCore'
+    failOnNoDiscoveredTests = false
+}
