@@ -8,12 +8,8 @@ import net.minecraft.util.Mth;
 /** All clients animate from the same server control, including non-interacting watchers. */
 final class ChestBehavior implements StationBehavior {
     private float openness;
-    @Override public void onOpen(StationView view) { ChestInventory.reset(); }
-    @Override public void onClose(StationView view) { ChestInventory.reset(); }
-    @Override public boolean onKey(StationView view, int key, int scan, int mods) { return ChestInventory.key(key); }
     @Override public boolean holdsBlock(StationView view) { return openness > 0F; }
     @Override public void frame(StationView view, float dt) {
-        if (view.isFocused()) ChestInventory.frame();
         boolean open = view.isInUse() && view.state().getControl(ChestStation.OPEN) > 0.5F;
         openness = Mth.clamp(openness + (open ? dt : -dt) / 0.32F, 0F, 1F);
         float eased = openness * openness * (3F - 2F * openness);

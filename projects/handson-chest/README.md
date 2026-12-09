@@ -11,3 +11,6 @@ Known scope: single regular chest only; 27 stacks remain the limit; shell maps t
 This mod upgrades existing minecraft:chest block entities. It registers no new block, item, recipe or block entity type. The original chest renderer is left in place when not working at a station. During interaction the hollow shell uses the original resource-pack chest texture via an atlas single-source alias.
 ## CI
 Real Minecraft server, operator and spectator clients; screen capture and server-side checks. A rendered screenshot alone is not a passed multiplayer test.
+
+## Inventory presentation
+Always-visible vanilla inventory panel: 27 main inventory slots plus nine hotbar slots, using Diegesis' native vanilla texture rendering and slot hit testing. No separate supplemental slots, no Tab toggle, no custom inventory skin. Both empty and populated slots remain visible. Removed private HotbarLayout patch in favor of the documented rows/panel layout.

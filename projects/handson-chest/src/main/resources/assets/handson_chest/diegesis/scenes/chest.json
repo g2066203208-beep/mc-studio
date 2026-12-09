@@ -9,12 +9,25 @@
     ],
     "target": [
       8,
-      11,
+      9,
       9
     ],
     "fov": 46,
     "transition": 0.4,
-    "interactive_at": 0.85
+    "interactive_at": 0.85,
+    "inventory": {
+      "position": [
+        -4,
+        55,
+        -13
+      ],
+      "target": [
+        8,
+        9,
+        9
+      ],
+      "fov": 46
+    }
   },
   "interface": {
     "hide_player": true,
@@ -24,10 +37,14 @@
     "carry_lift": 3.5
   },
   "inventory_drawer": {
-    "layout": "hotbar",
+    "layout": "rows",
+    "side": "bottom",
+    "align": 0.5,
+    "style": "panel",
     "always_open": true,
-    "carry_size": 3.2,
-    "extra_rows": 0
+    "compact": false,
+    "margin": 4,
+    "carry_size": 3.2
   },
   "placing": {
     "group": "storage",

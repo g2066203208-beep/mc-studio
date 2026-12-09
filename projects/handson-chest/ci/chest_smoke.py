@@ -77,6 +77,9 @@ def prepare():
         "item replace block 0 81 0 container.13 with minecraft:diamond 7",
         "item replace block 0 81 0 container.0 with minecraft:apple 16",
         "item replace block 0 81 0 container.26 with minecraft:iron_ingot 32",
+        "item replace entity ChestTester hotbar.0 with minecraft:torch 16",
+        "item replace entity ChestTester inventory.0 with minecraft:oak_planks 32",
+        "item replace entity ChestTester inventory.13 with minecraft:bread 8",
         "time set noon",
         "tp ChestTester 0.5 81 -1.5 0 30",
         "tp ChestObserver 2.2 84.0 -2.3 facing 0.5 81.7 0.5",
@@ -97,12 +100,7 @@ def interact():
     x("click",3)
     time.sleep(4)
     snapshot("02-open")
-    x("key","Tab")
-    time.sleep(1)
-    snapshot("02b-inventory-expanded")
-    x("key","Tab")
-    time.sleep(1)
-    snapshot("02c-inventory-collapsed")
+    snapshot("02b-full-inventory-always-visible")
     snapshot("observer-02-open",":98.0")
     print("Opened NBT:",command("data get block 0 81 0 mcstudio_handson"),flush=True)
     original = contents()
