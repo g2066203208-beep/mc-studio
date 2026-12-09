@@ -299,8 +299,16 @@ def test_cookery_board_recipe():
         assert "minecraft:beef" in command("data get block 0 81 0 CurrentCutStack")
         total=native_int("MaxCutCount")
         assert 0<total<=32,total
-        expected=re.findall(r'id:\s*"([^"]+)"',command("data get block 0 81 0 ResultItem"))
-        assert expected, "Native board did not provide recipe output"
+        recipe_nbt=command("data get block 0 81 0 ResultItem")
+        Path("artifacts/board-native-recipe.txt").write_text(recipe_nbt+"\n")
+        print("Native runtime recipe ResultItem:",recipe_nbt,flush=True)
+        expected={}
+        for part in re.findall(r"\{[^{}]*\}",recipe_nbt):
+            item=re.search(r'id:\s*"([^"]+)"',part)
+            count=re.search(r'count:\s*(\d+)',part)
+            if item and count:expected[item.group(1)]=expected.get(item.group(1),0)+int(count.group(1))
+        assert expected and "kaleidoscope_cookery:raw_cow_offal" in expected,recipe_nbt
+        assert total==4,("unexpected native cut count",total)
         snapshot("recipe-board-ingredient")
         click_at(bx,by)
         click_at(*node_at(sid,"knife"))
@@ -334,15 +342,16 @@ def test_cookery_board_recipe():
         # Collect actual dropped entities by movement, not by commands that alter
         # the result. Log remaining stacks to distinguish loss from missed pickup.
         for key in ("d","s","a","w","d","s","a"):
-            if count_item(player_inventory(),"kaleidoscope_cookery:raw_cow_offal")==3:break
+            if all(count_item(player_inventory(),item)==quantity for item,quantity in expected.items()):break
             x("keydown",key)
             time.sleep(.22)
             x("keyup",key)
             time.sleep(.6)
         output=player_inventory()
         print("Board output remaining entities:",command('execute as @e[type=minecraft:item,x=0.5,y=81,z=0.5,distance=..6] run data get entity @s Item'),flush=True)
-        assert expected==["kaleidoscope_cookery:raw_cow_offal"],expected
-        assert count_item(output,"kaleidoscope_cookery:raw_cow_offal")==3,output
+        actual={item:count_item(output,item) for item in expected}
+        print("Native expected output:",expected,"actual collected:",actual,flush=True)
+        assert actual==expected,(expected,actual,output)
         assert count_item(output,"minecraft:beef")==0,output
         snapshot("recipe-board-collected")
         print("PASS COOKERY RECIPE: native ingredient -> confirmed strokes -> actual result -> player inventory",flush=True)

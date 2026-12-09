@@ -131,8 +131,7 @@
           0,
           0
         ]
-      },
-      "tooltip": "handson_chest.cookery.cut"
+      }
     },
     {
       "id": "retrieve",
@@ -160,8 +159,7 @@
           0,
           0
         ]
-      },
-      "tooltip": "handson_chest.cookery.retrieve"
+      }
     },
     {
       "id": "knife_motion",

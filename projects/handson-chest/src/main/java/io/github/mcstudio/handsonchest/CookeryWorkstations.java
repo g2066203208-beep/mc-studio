@@ -85,7 +85,11 @@ public final class CookeryWorkstations {
                         ItemStack copy=knife.copy();
                         if(Boolean.TRUE.equals(api.cut().invoke(entity,ctx.level(),player,copy))){
                             lastCut=now;
-                            ctx.state().setControl("cut_serial",++serial%100001);
+                            if(current<max){
+                                ctx.state().setControl("cut_serial",++serial%100001);
+                                if(ctx.level().random.nextDouble()<0.25)
+                                    copy.hurtAndBreak(1,player,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+                            }
                             ctx.state().setItem(KNIFE,copy);
                             entity.setChanged();
                         }
