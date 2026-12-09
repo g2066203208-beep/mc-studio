@@ -39,7 +39,9 @@ public final class SkinCoreTest {
                 for(int t=0;t<300;t++){int n=SkinCore.select(r,new SkinCore.Input(t,37,.2,30,-45,t%10==0,t%20==0));if(n<0||n>=r.frames().size())throw new AssertionError(driver);checks++;}
             }
         }
-        System.out.println("SKIN_CORE_PASS checks="+checks);
+        int continuous=ContinuousEyeTest.run();
+        System.out.println("CONTINUOUS_EYE_PASS checks="+continuous);
+        System.out.println("SKIN_CORE_PASS checks="+(checks+continuous));
     }
     static void expectReject(Runnable r){try{r.run();}catch(IllegalArgumentException ok){return;}throw new AssertionError("expected rejection");}
 }

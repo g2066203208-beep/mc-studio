@@ -26,3 +26,6 @@ EYES 必须提供 7 帧：neutral, left, right, up, down, half, closed。睡眠�
 按 SHA256 匹配18张已人工圈定区域的实际样本；16张动画原型，2张反例保留。记录所有72个UV面非透明像素计数；保护未标注像素和基础层透明度。原始皮肤和预览素材不纳入公开仓库。当前仅初步人工原型，不是2967张剩余皮肤已经复核，也不是游戏实测通过。
 ## 研究记录
 见 RESEARCH.md。下一阶段：全身标注器、批量数据审查、连续变形合成器、游戏画面验证、与 EMF/ETF/第一人称/盔甲的共存策略。所有第三方样本留本地，公开仅上传授权代码、合成测试素材及汇总。
+
+## Alpha.3 research core
+See NATIVE-SURFACE-CONTRACT.md. ContinuousEye is an explicit-patch CPU reference compositor with floating-point gaze, dilation, curved lid coverage and continuous blink timing. It is not wired to the existing Minecraft runtime. The current playable runtime still requires alpha.2 manual profiles. No automatic or multiplayer support is claimed.
