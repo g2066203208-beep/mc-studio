@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
  * Cookery renderer animates the real ingredients from its native stir seed. */
 public final class CookeryWokBehavior implements StationBehavior {
     private boolean held,ready;
-    private float x=13,z=8,age=10,serial,clock,lastSent=-10,prevX,prevZ,travel;
+    private float x=18,z=8,age=10,serial,clock,lastSent=-10,prevX,prevZ,travel;
     private Item model;
     @Override public boolean onItemClick(StationView v,String node,ItemStack stack,int button,boolean shift){
         if(!"mouth".equals(node)&&!"stir_area".equals(node))return false;
@@ -55,7 +55,7 @@ public final class CookeryWokBehavior implements StationBehavior {
         float next=v.state().getControl("stir_serial");
         if(ready&&next!=serial)age=0;
         serial=next;ready=true;
-        float tx=13,tz=8;
+        float tx=18,tz=8;
         if(held&&v.isFocused()){
             var cursor=v.cursorOn(5);
             if(cursor.isPresent()){
@@ -69,7 +69,7 @@ public final class CookeryWokBehavior implements StationBehavior {
         float follow=1-(float)Math.exp(-18*dt);
         x=Mth.lerp(follow,x,tx);z=Mth.lerp(follow,z,tz);
         float dip=age<.38F?(float)Math.sin(age/.38F*Math.PI):0;
-        n.moveTo(x-14,2.5F-1.4F*dip,z-8,0);
+        n.moveTo(x-18,1.0F-1.4F*dip,z-8,0);
         n.rotateTo(35+25*dip,0,-18,0);
         age+=dt;
     }

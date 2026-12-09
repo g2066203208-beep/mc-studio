@@ -21,7 +21,6 @@ import org.slf4j.LoggerFactory;
  * original block entity. The millstone still requires a legitimate bound animal. */
 public final class CookeryAppliances {
     private static final String NS="kaleidoscope_cookery";
-    private static final BooleanProperty LID=BooleanProperty.create("has_lid");
     private static final StationSchema SCHEMA=StationSchema.builder().build();
     private CookeryAppliances(){}
     static void register(){
@@ -66,13 +65,14 @@ public final class CookeryAppliances {
             if(be==null||be.isRemoved())return;
             last=ctx.level().getGameTime();
             Level l=ctx.level();
-            var state=be.getBlockState();
-            boolean lid=state.hasProperty(LID)&&state.getValue(LID);
+            var state=l.getBlockState(be.getBlockPos());
+            BooleanProperty lidProperty=NativeProperties.bool(state,"has_lid");
+            boolean lid=lidProperty!=null&&state.getValue(lidProperty);
             try{
                 if(action.equals("lid")){
                     if(name.equals("steamer")){
-                        if(lid||!l.getBlockState(be.getBlockPos().above()).is(state.getBlock()))
-                            l.setBlockAndUpdate(be.getBlockPos(),state.setValue(LID,!lid));
+                        if(lidProperty!=null&&(lid||!l.getBlockState(be.getBlockPos().above()).is(state.getBlock())))
+                            l.setBlockAndUpdate(be.getBlockPos(),state.setValue(lidProperty,!lid));
                     }else if(name.equals("stockpot")&&lid){
                         // Native lid removal writes to main hand if passed an empty stack.
                         // Never overwrite an unrelated held item; with a nonempty hand

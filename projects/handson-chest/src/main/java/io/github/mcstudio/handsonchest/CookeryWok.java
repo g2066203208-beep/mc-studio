@@ -25,12 +25,14 @@ public final class CookeryWok {
     private static final String NS="kaleidoscope_cookery";
     public static final ResourceLocation ID=ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_wok");
     private static final TagKey<Item> SHOVELS=TagKey.create(Registries.ITEM,ResourceLocation.fromNamespaceAndPath(NS,"kitchen_shovel"));
-    private static final BooleanProperty OIL=BooleanProperty.create("has_oil");
     private static final StationSchema SCHEMA=StationSchema.builder()
-        .slots("shovel",1,SlotRules.DEFAULT.maxStack(1).accepts(s->s.is(SHOVELS)))
+        .slots("shovel",1,SlotRules.DEFAULT.maxStack(1).accepts(CookeryWok::isShovel))
         .control("stir_serial",ControlSpec.stepped(0,100000,100000,0).locked())
         .control("stir_x",ControlSpec.range(-1,1,0).locked())
         .control("stir_z",ControlSpec.range(-1,1,0).locked()).build();
+    private static boolean isShovel(ItemStack s){
+        return s.is(SHOVELS)||BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(NS+":kitchen_shovel");
+    }
     private CookeryWok(){}
     static void register(){
         Diegesis.station(ID).blocks(()->BuiltInRegistries.BLOCK.stream()
@@ -65,13 +67,13 @@ public final class CookeryWok {
             try{
                 int status=((Number)api.status().invoke(be)).intValue();
                 boolean heat=Boolean.TRUE.equals(api.heat().invoke(be,ctx.level()));
-                var state=ctx.blockState();
-                boolean oil=state.hasProperty(OIL)&&state.getValue(OIL);
+                var state=ctx.level().getBlockState(be.getBlockPos());
+                boolean oil=NativeProperties.value(state,"has_oil");
                 if("stir".equals(action)){
                     ItemStack tool=ctx.state().getItem(SHOVEL);
                     float x=data.getFloat("x"),z=data.getFloat("z");
                     if(!Float.isFinite(x)||!Float.isFinite(z)||!heat||!oil||status>1||
-                        !tool.is(SHOVELS)||ctx.level().getGameTime()-lastStir<5)return;
+                        !isShovel(tool)||ctx.level().getGameTime()-lastStir<5)return;
                     lastStir=ctx.level().getGameTime();
                     ItemStack copy=tool.copy();
                     if(ctx.level().random.nextDouble()<0.25)copy.hurtAndBreak(1,p,EquipmentSlot.MAINHAND);
@@ -97,7 +99,7 @@ public final class CookeryWok {
                 if(status==2||status==3)changed=Boolean.TRUE.equals(api.serve().invoke(be,ctx.level(),p,held));
                 else if(heat&&status==0){
                     if(!oil)changed=Boolean.TRUE.equals(api.oil().invoke(be,ctx.level(),p,held));
-                    else if(!held.is(SHOVELS))changed=Boolean.TRUE.equals(api.add().invoke(be,ctx.level(),p,held));
+                    else if(!isShovel(held))changed=Boolean.TRUE.equals(api.add().invoke(be,ctx.level(),p,held));
                 }
                 if(changed){
                     if(from<0)p.inventoryMenu.setCarried(held.isEmpty()?ItemStack.EMPTY:held);

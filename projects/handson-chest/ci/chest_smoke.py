@@ -557,7 +557,9 @@ def recipe_only():
             fn()
             results.append((name,"PASS","native state verified"))
         except Exception as exc:
-            results.append((name,"FAIL",str(exc).replace("\n"," ")))
+            import traceback
+            traceback.print_exc()
+            results.append((name,"FAIL",repr(exc).replace("\n"," ")))
             snapshot(name+"-failed")
         finally:
             try:ensure_world(logpath)
@@ -741,13 +743,13 @@ def test_steamer_recipe():
     assert ref_count("minecraft:slime_ball")==0
     snapshot("steamer-loaded")
     click_at(*node_at(sid,"lid"))
-    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=true]")
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=true]"),"Steamer lid did not close"
     snapshot("steamer-lid-closed")
     # Native recipe is normally 1200 ticks; no time or NBT overrides.
     wait_for(lambda:count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==2,150)
     snapshot("steamer-cooked")
     click_at(*node_at(sid,"lid"))
-    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=false]")
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=false]"),"Steamer lid did not open"
     click_at(*node_at(sid,"take"))
     wait_for(lambda:ref_count("kaleidoscope_cookery:qingtuan")==2,10)
     assert count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==0
@@ -781,11 +783,15 @@ def test_wok_recipe():
     sid,_=appliance_open("wok","kaleidoscope_cookery:pot[facing=north]",43,
         ["kaleidoscope_cookery:kitchen_shovel","kaleidoscope_cookery:oil","minecraft:porkchop 3","minecraft:sugar 3","minecraft:bowl 8"])
     appliance_put(sid,0,"shovel")
+    assert ref_count("kaleidoscope_cookery:kitchen_shovel")==0,"Shovel not transferred from player inventory"
+    snapshot("wok-shovel-equipped")
     appliance_put(sid,1,"mouth")
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:pot[has_oil=true]")
     snapshot("wok-oil")
-    appliance_put(sid,2,"mouth",3)
-    appliance_put(sid,3,"mouth",3)
+    appliance_put(sid,2,"stir_area",3)
+    assert count_item(block_nbt("Inputs"),"minecraft:porkchop")==3,"Pork input not accepted: "+block_nbt()
+    snapshot("wok-pork-loaded")
+    appliance_put(sid,3,"stir_area",3)
     assert count_item(block_nbt("Inputs"),"minecraft:porkchop")==3,block_nbt()
     assert count_item(block_nbt("Inputs"),"minecraft:sugar")==3,block_nbt()
     snapshot("wok-loaded")
@@ -812,7 +818,7 @@ def test_wok_recipe():
     assert accepted and min(accepted)==0,"Required native stir-fry count not completed"
     assert "sweet_and_sour_pork" in block_nbt("Result"),block_nbt()
     snapshot("wok-finished")
-    appliance_put(sid,4,"mouth")
+    appliance_put(sid,4,"stir_area")
     wait_for(lambda:ref_count("kaleidoscope_cookery:sweet_and_sour_pork")>0,10)
     snapshot("wok-served")
     print("PASS native wok: real oil, six ingredients, stir count, finished recipe and serving",flush=True)
@@ -834,7 +840,7 @@ def test_stockpot_recipe():
     wait_for(lambda:block_number("Status")==3,150)
     assert "pork_bone_soup" in block_nbt("Result"),block_nbt()
     click_at(*node_at(sid,"lid"))
-    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stockpot[has_lid=false]")
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stockpot[has_lid=false]"),"Stockpot lid did not reopen"
     snapshot("stockpot-cooked")
     appliance_put(sid,3)
     wait_for(lambda:ref_count("kaleidoscope_cookery:pork_bone_soup")>0,12)
