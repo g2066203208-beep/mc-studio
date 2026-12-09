@@ -40,11 +40,22 @@ cleanup() {
     kill -INT "$recording_observer" 2>/dev/null || true
     wait "$recording_observer" || true
   fi
+  # Recipe proof uses native 720p resolution and a frame-adaptive palette; no temporal edits.
+  if [[ "${MCSTUDIO_RECIPE_ONLY:-0}" == "1" ]]; then
+    for stream in game observer; do
+      if [[ -s "artifacts/$stream.mp4" ]]; then
+        ffmpeg -hide_banner -loglevel error -y -filter_complex_threads 1 -i "artifacts/$stream.mp4" \
+          -filter_complex 'fps=12,split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle' \
+          "artifacts/$stream.gif" || true
+      fi
+    done
+  else
   if [[ -s artifacts/observer.mp4 ]]; then
     ffmpeg -hide_banner -loglevel error -y -i artifacts/observer.mp4 -vf 'fps=10,scale=800:-1:flags=lanczos' artifacts/observer.gif || true
   fi
   if [[ -s artifacts/game.mp4 ]]; then
     ffmpeg -hide_banner -loglevel error -y -i artifacts/game.mp4 -vf 'fps=10,scale=800:-1:flags=lanczos' artifacts/game.gif || true
+  fi
   fi
   for pid in "$client" "$observer" "$server" "$xvfb" "$xvfb_observer"; do
     [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true

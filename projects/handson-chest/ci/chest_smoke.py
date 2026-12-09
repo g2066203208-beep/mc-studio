@@ -286,9 +286,11 @@ def test_cookery_board_recipe():
         command("tp ChestTester 0.5 81 -1.5 0 42")
         time.sleep(2)
         snapshot("recipe-board-before")
-        x("click",3)
-        time.sleep(3)
         sid="handson_chest:cookery_board"
+        offset=len(logpath.read_text(errors="replace"))
+        x("click",3)
+        wait_for(lambda: "MCSTUDIO_FOCUS "+sid+" true" in logpath.read_text(errors="replace")[offset:],15)
+        time.sleep(2)
         _,_,_,ax,ay,bx,by,overlap=panel_for(sid)
         assert overlap==0
         click_at(ax,ay)
@@ -317,6 +319,7 @@ def test_cookery_board_recipe():
             assert new>count,("Knife did not advance native cut count",count,new)
             count=new
             snapshot("recipe-board-cut-"+str(count))
+            snapshot("observer-recipe-board-cut-"+str(count),":98.0")
         assert count>=total
         click_at(*node_at(sid,"cut"))
         time.sleep(2)
@@ -329,7 +332,9 @@ def test_cookery_board_recipe():
         x("keyup","w")
         time.sleep(2)
         output=player_inventory()
-        assert all(item in output for item in expected),(expected,output)
+        assert expected==["kaleidoscope_cookery:raw_cow_offal"],expected
+        assert count_item(output,"kaleidoscope_cookery:raw_cow_offal")==3,output
+        assert count_item(output,"minecraft:beef")==0,output
         snapshot("recipe-board-collected")
         print("PASS COOKERY RECIPE: native ingredient -> confirmed strokes -> actual result -> player inventory",flush=True)
     finally:
@@ -451,11 +456,89 @@ def test_addons():
     print(f"Addon inventory-only checks: {passed}/{len(results)} passed",flush=True)
     assert passed==len(results),"Some discovered stations need targeted tests; see station-results.tsv"
 
+
+def open_verified(sid,block,pitch):
+    logpath=Path("artifacts/client.log")
+    ensure_world(logpath)
+    stage(block)
+    command(f"tp ChestTester 0.5 81 -1.5 0 {pitch}")
+    time.sleep(2)
+    offset=len(logpath.read_text(errors="replace"))
+    x("click",3)
+    wait_for(lambda: "MCSTUDIO_FOCUS "+sid+" true" in logpath.read_text(errors="replace")[offset:],15)
+    time.sleep(2)
+    panel=panel_for(sid)
+    assert panel[-1]==0,("panel covers work area",panel)
+    return panel
+
+def count_item(text,item):
+    result=0
+    for part in re.findall(r"\{[^{}]*\}",text):
+        if re.search(r'id:\s*"'+re.escape(item)+r'"',part):
+            m=re.search(r'count:\s*(\d+)',part)
+            if m:result+=int(m.group(1))
+    return result
+
+def test_native_transfer(name,block,sid,node,field,pitch):
+    command("clear ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:apple 3")
+    _,_,_,ax,ay,_,_,_=open_verified(sid,block,pitch)
+    snapshot(name+"-open")
+    before=count_item(player_inventory(),"minecraft:apple")
+    assert before==3
+    click_at(ax,ay)
+    time.sleep(.5)
+    click_at(*node_at(sid,node))
+    time.sleep(1)
+    stored=command("data get block 0 81 0 "+field)
+    assert count_item(stored,"minecraft:apple")==3,stored
+    snapshot(name+"-stored")
+    snapshot("observer-"+name+"-stored",":98.0")
+    click_at(*node_at(sid,node))
+    click_at(ax,ay)
+    time.sleep(1)
+    assert count_item(player_inventory(),"minecraft:apple")==3,player_inventory()
+    assert count_item(command("data get block 0 81 0 "+field),"minecraft:apple")==0
+    snapshot(name+"-returned")
+    ensure_world(Path("artifacts/client.log"))
+    print("PASS NATIVE TRANSFER: "+name+" player -> real block inventory -> player, exact three apples",flush=True)
+
+def recipe_only():
+    logpath=Path("artifacts/client.log")
+    time.sleep(4)
+    windows=subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
+    x("windowfocus","--sync",windows[-1])
+    cases=[
+        ("cookery-board-recipe",test_cookery_board_recipe),
+        ("cookery-bamboo-tray",lambda: test_native_transfer("recipe-tray","kaleidoscope_cookery:bamboo_tray","handson_chest:bamboo_tray","tray_0","Items",40)),
+        ("cookery-fruit-basket",lambda: test_native_transfer("recipe-fruit","kaleidoscope_cookery:fruit_basket[facing=north]","handson_chest:fruit_basket","fruit_0","BasketItems",37)),
+        ("jukebox-native",test_jukebox),
+    ]
+    results=[]
+    for name,fn in cases:
+        started=time.monotonic()
+        try:
+            ensure_world(logpath)
+            fn()
+            results.append((name,"PASS","native state verified"))
+        except Exception as exc:
+            results.append((name,"FAIL",str(exc).replace("\n"," ")))
+            snapshot(name+"-failed")
+        finally:
+            try:ensure_world(logpath)
+            except Exception as exc:print("Screen reset failed:",exc,flush=True)
+            print(name,results[-1],round(time.monotonic()-started,1),"s",flush=True)
+            Path("artifacts/recipe-results.tsv").write_text("case\tstatus\tdetail\n"+"\n".join("\t".join(row) for row in results)+"\n")
+    assert all(row[1]=="PASS" for row in results),results
+
+
 if __name__ == "__main__":
     mode=sys.argv[1]
     if mode=="wait-server": wait_for(lambda: "players" in command("list"),300)
     elif mode=="wait-player": wait_for(player_ready,300)
     elif mode=="wait-observer": wait_for(lambda: "ChestObserver" in command("list"),300)
     elif mode=="prepare": prepare()
-    elif mode=="interact": interact()
+    elif mode=="interact":
+        if os.environ.get("MCSTUDIO_RECIPE_ONLY")=="1": recipe_only()
+        else: interact()
     else: raise ValueError(mode)

@@ -40,3 +40,6 @@ See [Hands-On quality standard](docs/HANDSON-QUALITY-STANDARD.md) for the refere
 
 ### Render and action acceptance correction
 Double chest models now use distinct vanilla left/right entity atlas sprites, instead of repeating the single texture. Orientation, lighting, closure transition and double seam require visual review of the next client capture. CI logs projected scene node coordinates to target jukebox and Cookery chopping board. The recipe probe places real beef and knife with X11 input, checks native cut counter after each stroke, finishes the native recipe, collects results and checks inventory. Generic exchanges are explicitly inventory-only evidence. Failure is retained in the full capture.
+
+### Focused recipe proof
+Separate real two-client workflow prioritizes Cookery beef cutting (native 4-stroke recipe, exact 3 raw cow offal, no remaining beef), bamboo tray/fruit basket real inventory transfer, and jukebox. It records fresh focus and projected coordinates, and archives unedited 720p GIF and MP4 even on failure. Tray/basket tests prove transfer only, not drying/wetting or recipe execution. No bulk opening/slot-swap substitutes for recipe proof.
