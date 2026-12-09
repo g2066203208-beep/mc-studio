@@ -37,6 +37,7 @@ public final class InventoryPlacement {
     private static int overlap;
     private static List<Rect> obstacles=List.of();
     private static String lastReport="";
+    private static final java.util.Map<String,String> nodeReports=new java.util.HashMap<>();
     private InventoryPlacement(){}
 
     public record Rect(int x,int y,int w,int h) {
@@ -70,7 +71,7 @@ public final class InventoryPlacement {
     private static String key(ClientStation s){return s.type().id().toString();}
     public static void reset(){
         station=null;current=null;sampled=0;zoom=1.0;overlap=0;lastReport="";
-        obstacles=List.of();
+        obstacles=List.of();nodeReports.clear();
     }
     public static void remember(ClientStation s,int w,int h,Rect rect){
         if(!supports(s)||rect==null)return;
@@ -217,6 +218,18 @@ public final class InventoryPlacement {
                 +" "+Math.round((current.x()+16)*sx)+" "+Math.round((current.y()+26)*sy)
                 +" "+Math.round((current.x()+34)*sx)+" "+Math.round((current.y()+26)*sy)+" "+overlap;
             if(!report.equals(lastReport)){lastReport=report;LOG.info("MCSTUDIO_PANEL {}",report);}
+            if(Projector.isValid()&&s.scene()!=null){
+                for(NodeInstance node:s.scene().nodes()){
+                    Box b=node.collider();
+                    if(b==null||!node.isEnabled())continue;
+                    Vector3f pos=node.pickMatrix().transformPosition(new Vector3f(
+                        (b.from().x()+b.to().x())/2,(b.from().y()+b.to().y())/2,(b.from().z()+b.to().z())/2));
+                    Vector2f screen=Projector.toScreen(s.toWorld(pos.x,pos.y,pos.z));
+                    if(screen==null||!Float.isFinite(screen.x)||!Float.isFinite(screen.y))continue;
+                    String value=key(s)+" "+node.id()+" "+Math.round(screen.x*sx)+" "+Math.round(screen.y*sy);
+                    if(!value.equals(nodeReports.put(node.id(),value)))LOG.info("MCSTUDIO_NODE {}",value);
+                }
+            }
         }
         return current;
     }

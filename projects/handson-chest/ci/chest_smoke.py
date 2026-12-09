@@ -210,6 +210,10 @@ def interact():
     try: test_chest_variants()
     except Exception as exc: errors.append("chest variants: "+str(exc))
     if os.environ.get("CHEST_TEST_SUITE") == "compat":
+        try: test_cookery_board_recipe()
+        except Exception as exc:
+            errors.append("cookery recipe: "+str(exc))
+            snapshot("recipe-board-failed")
         try: test_addons()
         except Exception as exc: errors.append("addons: "+str(exc))
     assert not errors, errors
@@ -255,6 +259,84 @@ def test_chest_variants():
             print("PASS: "+name+" opened canonical storage; unchanged contents. Visual verification required.",flush=True)
 
 
+
+def node_at(station,node):
+    logs=Path("artifacts/client.log").read_text(errors="replace")
+    matches=re.findall(r"MCSTUDIO_NODE "+re.escape(station)+r" "+re.escape(node)+r" (-?\d+) (-?\d+)",logs)
+    assert matches, "No projected target: "+station+"/"+node
+    px,py=map(int,matches[-1])
+    assert 0<=px<1280 and 0<=py<720,(station,node,px,py)
+    return px,py
+
+def native_int(field):
+    data=command("data get block 0 81 0 "+field)
+    match=re.search(r":\s*(-?\d+)[bsl]?\s*$",data)
+    assert match,(field,data)
+    return int(match.group(1))
+
+def test_cookery_board_recipe():
+    logpath=Path("artifacts/client.log")
+    ensure_world(logpath)
+    command("clear ChestTester")
+    command("gamemode survival ChestTester")
+    try:
+        stage("kaleidoscope_cookery:chopping_board[facing=north]")
+        command("item replace entity ChestTester inventory.0 with minecraft:beef")
+        command("item replace entity ChestTester inventory.1 with kaleidoscope_cookery:iron_kitchen_knife")
+        command("tp ChestTester 0.5 81 -1.5 0 42")
+        time.sleep(2)
+        snapshot("recipe-board-before")
+        x("click",3)
+        time.sleep(3)
+        sid="handson_chest:cookery_board"
+        _,_,_,ax,ay,bx,by,overlap=panel_for(sid)
+        assert overlap==0
+        click_at(ax,ay)
+        click_at(*node_at(sid,"food"))
+        time.sleep(1)
+        assert "minecraft:beef" in command("data get block 0 81 0 CurrentCutStack")
+        total=native_int("MaxCutCount")
+        assert 0<total<=32,total
+        expected=re.findall(r'id:\s*"([^"]+)"',command("data get block 0 81 0 ResultItem"))
+        assert expected, "Native board did not provide recipe output"
+        snapshot("recipe-board-ingredient")
+        click_at(bx,by)
+        click_at(*node_at(sid,"knife"))
+        time.sleep(1)
+        count=native_int("CurrentCutCount")
+        for i in range(total+1):
+            if count>=total:break
+            px,py=node_at(sid,"cut")
+            x("mousemove",px-25,py)
+            time.sleep(.35)
+            x("mousemove",px,py)
+            time.sleep(.35)
+            x("click",1)
+            time.sleep(1)
+            new=native_int("CurrentCutCount")
+            assert new>count,("Knife did not advance native cut count",count,new)
+            count=new
+            snapshot("recipe-board-cut-"+str(count))
+        assert count>=total
+        click_at(*node_at(sid,"cut"))
+        time.sleep(2)
+        snapshot("recipe-board-result")
+        assert native_int("MaxCutCount")==0,"Native output not collected from board"
+        x("key","Escape")
+        time.sleep(1.5)
+        x("keydown","w")
+        time.sleep(.65)
+        x("keyup","w")
+        time.sleep(2)
+        output=player_inventory()
+        assert all(item in output for item in expected),(expected,output)
+        snapshot("recipe-board-collected")
+        print("PASS COOKERY RECIPE: native ingredient -> confirmed strokes -> actual result -> player inventory",flush=True)
+    finally:
+        ensure_world(logpath)
+        command("gamemode creative ChestTester")
+
+
 def test_jukebox():
     command("clear ChestTester")
     command("item replace entity ChestTester inventory.0 with minecraft:music_disc_cat")
@@ -267,12 +349,12 @@ def test_jukebox():
     _,_,_,ax,ay,_,_,overlap=panel_for("handson_chest:jukebox")
     assert overlap==0,"Jukebox interaction overlaps GUI"
     click_at(ax,ay)
-    click_at(640,360)
+    click_at(*node_at("handson_chest:jukebox","record"))
     time.sleep(2)
     snapshot("jukebox-inserted")
     assert "minecraft:music_disc_cat" in command("data get block 0 81 0 RecordItem"),"Disc not inserted"
     assert "Test passed" in command("execute if block 0 81 0 minecraft:jukebox[has_record=true]")
-    click_at(640,360)
+    click_at(*node_at("handson_chest:jukebox","record"))
     click_at(ax,ay)
     time.sleep(1)
     snapshot("jukebox-removed")
@@ -357,7 +439,7 @@ def test_addons():
             time.sleep(1)
             snapshot("compat-"+name+"-restored")
             assert player_inventory()==before,"Inventory not restored exactly"
-            results.append((sid,kind,obj,"PASS","focus and two-way inventory exchange"))
+            results.append((sid,kind,obj,"PASS","inventory-only check; NOT a recipe or device-action pass"))
         except Exception as exc:
             results.append((sid,kind,obj,"FAIL",str(exc)))
             snapshot("compat-"+name+"-failure")
@@ -366,7 +448,7 @@ def test_addons():
             time.sleep(1)
             Path("artifacts/station-results.tsv").write_text("station\tkind\tobject\tstatus\tdetail\n"+"\n".join("\t".join(row) for row in results)+"\n")
     passed=sum(row[3]=="PASS" for row in results)
-    print(f"Addon interactions: {passed}/{len(results)} passed",flush=True)
+    print(f"Addon inventory-only checks: {passed}/{len(results)} passed",flush=True)
     assert passed==len(results),"Some discovered stations need targeted tests; see station-results.tsv"
 
 if __name__ == "__main__":
