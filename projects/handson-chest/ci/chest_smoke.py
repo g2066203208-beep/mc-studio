@@ -671,7 +671,14 @@ def ref_pot():
     click_at(*node_at(sid,"soup"))
     time.sleep(2)
     snapshot("reference-delight-pot-served")
-    assert ref_count("farmersdelight:vegetable_soup")>0,"No native vegetable soup served"
+    # The native scoop replaces the carried empty bowl with the meal, not a
+    # player inventory slot. Put it away through the normal panel interaction.
+    _,_,_,ax,ay,bx,by,_=panel_for(sid)
+    if ref_count("farmersdelight:vegetable_soup")==0:
+        click_at(ax+4*(bx-ax),ay)
+        time.sleep(1)
+    snapshot("reference-delight-pot-meal-in-inventory")
+    assert ref_count("farmersdelight:vegetable_soup")>0,"No native vegetable soup returned to inventory"
 
 
 def delight_reference():

@@ -4,7 +4,7 @@
   "textures": {
     "side": "minecraft:block/jukebox_side",
     "top": "minecraft:block/jukebox_top",
-    "inside": "minecraft:block/jukebox_side",
+    "inside": "minecraft:block/jukebox_top",
     "particle": "#side"
   },
   "elements": [
@@ -32,10 +32,10 @@
         "up": {
           "texture": "#inside",
           "uv": [
-            1,
-            1,
-            15,
-            15
+            7,
+            4,
+            9,
+            12
           ]
         },
         "north": {
@@ -300,10 +300,10 @@
         "east": {
           "texture": "#inside",
           "uv": [
-            0,
+            7,
             4,
-            16,
-            6
+            9,
+            12
           ]
         }
       }
@@ -359,10 +359,10 @@
         "west": {
           "texture": "#inside",
           "uv": [
-            0,
+            7,
             4,
-            16,
-            6
+            9,
+            12
           ]
         },
         "east": {
@@ -421,7 +421,7 @@
             7,
             4,
             9,
-            6
+            12
           ]
         }
       }
@@ -462,7 +462,7 @@
             7,
             4,
             9,
-            6
+            12
           ]
         },
         "south": {
