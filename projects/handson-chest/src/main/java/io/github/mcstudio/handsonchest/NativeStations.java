@@ -47,6 +47,7 @@ public final class NativeStations {
         registerOptional("farmers_basket",Set.of("farmersdelight:bamboo_basket","farmersdelight:wooden_basket","farmersdelight:basket"),BASKET,true);
         registerOptional("bamboo_tray",Set.of("kaleidoscope_cookery:bamboo_tray"),TRAY,false);
         CookeryWorkstations.register();
+        CookeryWok.register();
         registerOptional("fruit_basket",Set.of("kaleidoscope_cookery:fruit_basket"),FRUIT,false);
         registerOptional("cellar_cabinet",Set.of("kaleidoscope_tavern:cellar_cabinet"),CELLAR,false);
     }

@@ -1,0 +1,76 @@
+package io.github.mcstudio.handsonchest.client;
+
+import com.pockyl.diegesis.api.client.*;
+import com.pockyl.diegesis.api.event.SceneEvent;
+import com.pockyl.diegesis.api.scene.Visual;
+import com.pockyl.diegesis.api.state.SlotRef;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/** Follow the player's gesture with the actual utensil model; the original
+ * Cookery renderer animates the real ingredients from its native stir seed. */
+public final class CookeryWokBehavior implements StationBehavior {
+    private boolean held,ready;
+    private float x=13,z=8,age=10,serial,clock,lastSent=-10,prevX,prevZ,travel;
+    private Item model;
+    @Override public boolean onItemClick(StationView v,String node,ItemStack stack,int button,boolean shift){
+        if(!"mouth".equals(node)&&!"stir_area".equals(node))return false;
+        v.sendAction("use",new CompoundTag());return true;
+    }
+    @Override public boolean onInventoryShiftClick(StationView v,int slot,ItemStack stack){
+        return false; // Native inventory shift-click remains available for the shovel slot.
+    }
+    @Override public void onEvent(StationView v,SceneEvent e){
+        if(e instanceof SceneEvent.Click click && "mouth".equals(click.node())&&click.button()==1){
+            v.sendAction("back",new CompoundTag());return;
+        }
+        if(!(e instanceof SceneEvent.Stroke s)||!"stir_area".equals(s.node()))return;
+        switch(s.phase()){
+            case START -> {held=true;travel=0;prevX=s.point().x();prevZ=s.point().z();}
+            case MOVE -> {
+                float px=s.point().x(),pz=s.point().z();
+                travel+=(float)Math.hypot(px-prevX,pz-prevZ);prevX=px;prevZ=pz;
+                if(travel>=3.5F&&clock-lastSent>=.26F){send(v,px,pz);travel=0;}
+            }
+            case END -> {if(clock-lastSent>=.26F&&travel<3.5F)send(v,s.point().x(),s.point().z());held=false;}
+            default -> {}
+        }
+    }
+    private void send(StationView v,float px,float pz){
+        if(v.state().getItem(SlotRef.of("shovel")).isEmpty())return;
+        CompoundTag data=new CompoundTag();
+        data.putFloat("x",Mth.clamp((px-8)/5,-1,1));data.putFloat("z",Mth.clamp((pz-8)/5,-1,1));
+        lastSent=clock;v.sendAction("stir",data);
+    }
+    @Override public void onClose(StationView v){held=false;}
+    @Override public void frame(StationView v,float dt){
+        dt=Mth.clamp(dt,0,.08F);clock+=dt;
+        var n=v.node("shovel_motion").orElse(null);if(n==null)return;
+        ItemStack tool=v.state().getItem(SlotRef.of("shovel"));
+        if(tool.isEmpty()){n.setVisible(false);model=null;return;}
+        if(model!=tool.getItem()){model=tool.getItem();n.setVisual(Visual.ofItem(model));}
+        n.setVisible(true);
+        float next=v.state().getControl("stir_serial");
+        if(ready&&next!=serial)age=0;
+        serial=next;ready=true;
+        float tx=13,tz=8;
+        if(held&&v.isFocused()){
+            var cursor=v.cursorOn(5);
+            if(cursor.isPresent()){
+                float dx=cursor.get().x-8,dz=cursor.get().z-8;
+                float scale=Math.min(1,5/Math.max(.001F,(float)Math.hypot(dx,dz)));
+                tx=8+dx*scale;tz=8+dz*scale;
+            }
+        }else if(age<.38F){
+            tx=8+v.state().getControl("stir_x")*5;tz=8+v.state().getControl("stir_z")*5;
+        }
+        float follow=1-(float)Math.exp(-18*dt);
+        x=Mth.lerp(follow,x,tx);z=Mth.lerp(follow,z,tz);
+        float dip=age<.38F?(float)Math.sin(age/.38F*Math.PI):0;
+        n.moveTo(x,6.5F-1.4F*dip,z,0);
+        n.rotateTo(35+25*dip,0,-18,0);
+        age+=dt;
+    }
+}

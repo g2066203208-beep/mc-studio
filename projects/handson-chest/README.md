@@ -43,3 +43,6 @@ Double chest models now use distinct vanilla left/right entity atlas sprites, in
 
 ### Focused recipe proof
 Separate real two-client workflow prioritizes Cookery beef cutting (native 4-stroke recipe, exact 3 raw cow offal, no remaining beef), bamboo tray/fruit basket real inventory transfer, and jukebox. It records fresh focus and projected coordinates, and archives unedited 720p GIF and MP4 even on failure. Tray/basket tests prove transfer only, not drying/wetting or recipe execution. No bulk opening/slot-swap substitutes for recipe proof.
+
+### Cookery wok first gesture adapter
+Real pot block and renderer remain in the world. Server calls the native pot oil/ingredient/stir/serve methods, validates heat/oil/state, checks the actual tool, and rate-limits native strokes. Temporary shovel slot returns on close. Client pointer movement follows a clamped radius, with confirmed stir movement and original native ingredient animation. No synthetic recipe or outcome. This is a prototype: exact tool alignment, input priority, carrier and shift serving, oil and heat requirements, and multiplayer rendering need actual test. No claim of full skillet toss or stockpot liquid simulation.

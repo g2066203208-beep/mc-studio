@@ -32,6 +32,7 @@ public final class ChestClient {
             for (ResourceLocation id : new ResourceLocation[]{ChestStation.ID,ChestStation.LARGE_ID,ChestStation.TRAPPED_ID,ChestStation.LARGE_TRAPPED_ID})
                 DiegesisClient.registerBehavior(id,view -> new ChestBehavior());
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_board"),view -> new CookeryBoardBehavior());
+            DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_wok"),view -> new CookeryWokBehavior());
         });
     }
 }
