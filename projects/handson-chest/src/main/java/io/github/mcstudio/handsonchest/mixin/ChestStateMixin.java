@@ -20,20 +20,31 @@ abstract class ChestStateMixin implements StationHost {
     @Unique private static final String MCSTUDIO_POSES = "mcstudio_handson";
     @Unique private StationState mcstudio$state;
     @Override public StationState stationState() {
-        if (mcstudio$state == null) {
-            ChestBlockEntity chest = (ChestBlockEntity)(Object)this;
-            mcstudio$state = new StationState(ChestStation.SCHEMA);
+        ChestBlockEntity chest = (ChestBlockEntity)(Object)this;
+        boolean large = ChestStation.isLarge(chest.getBlockState());
+        var schema = large ? ChestStation.LARGE_SCHEMA : ChestStation.SCHEMA;
+        int size = large ? ChestStation.LARGE_CAPACITY : ChestStation.CAPACITY;
+        if (mcstudio$state == null || mcstudio$state.schema() != schema) {
+            mcstudio$state = new StationState(schema);
             mcstudio$state.bindSlots(ChestStation.STORAGE, new SlotStorage() {
-                @Override public int size() { return ChestStation.CAPACITY; }
+                private ChestBlockEntity owner(int index) {
+                    return index < 27 ? chest : ChestStation.partner(chest);
+                }
+                @Override public int size() { return size; }
                 @Override public ItemStack get(int index) {
-                    return chest.getLootTable() != null ? ItemStack.EMPTY : chest.getItem(index);
+                    ChestBlockEntity owner = owner(index);
+                    return owner == null || owner.getLootTable() != null ? ItemStack.EMPTY : owner.getItem(index % 27);
                 }
                 @Override public void set(int index, ItemStack stack) {
-                    chest.setItem(index, stack);
-                    chest.setChanged();
+                    ChestBlockEntity owner = owner(index);
+                    if (owner != null) {
+                        owner.setItem(index % 27, stack);
+                        owner.setChanged();
+                    }
                 }
                 @Override public boolean mayPlace(int index, ItemStack stack) {
-                    return chest.canPlaceItem(index, stack);
+                    ChestBlockEntity owner = owner(index);
+                    return owner != null && owner.canPlaceItem(index % 27, stack);
                 }
             });
         }
@@ -43,13 +54,18 @@ abstract class ChestStateMixin implements StationHost {
     private void mcstudio$save(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         if (mcstudio$state == null) return;
         CompoundTag saved = mcstudio$state.save(registries);
-        saved.remove("controls"); // an active session is never restored as an open lid after a restart
+        saved.remove("controls");
+        saved.putInt("capacity", mcstudio$state.schema()==ChestStation.LARGE_SCHEMA?54:27); // an active session is never restored as an open lid after a restart
         tag.put(MCSTUDIO_POSES, saved);
     }
     @Inject(method="loadAdditional",at=@At("TAIL"))
     private void mcstudio$load(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         if (!tag.contains(MCSTUDIO_POSES) && mcstudio$state == null) return;
-        stationState().load(tag.getCompound(MCSTUDIO_POSES), registries);
+        CompoundTag saved=tag.getCompound(MCSTUDIO_POSES);
+        int capacity=saved.contains("capacity")?saved.getInt("capacity"):27;
+        ChestBlockEntity chest=(ChestBlockEntity)(Object)this;
+        if (capacity==(ChestStation.isLarge(chest.getBlockState())?54:27))
+            stationState().load(saved, registries);
         stationState().pollStorages();
     }
 }

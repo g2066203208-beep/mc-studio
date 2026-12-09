@@ -4,6 +4,11 @@
       "type": "single",
       "resource": "minecraft:entity/chest/normal",
       "sprite": "handson_chest:block/vanilla_chest"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:entity/chest/trapped",
+      "sprite": "handson_chest:block/vanilla_trapped_chest"
     }
   ]
 }

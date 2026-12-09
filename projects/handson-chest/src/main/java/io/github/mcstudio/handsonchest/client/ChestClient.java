@@ -12,21 +12,23 @@ import net.minecraft.resources.ResourceLocation;
 
 @Mod(value=HandsOnChest.ID, dist=Dist.CLIENT)
 public final class ChestClient {
+    private static final String[] PARTS={"body","lid","large_body","large_lid","trapped_body","trapped_lid","large_trapped_body","large_trapped_lid"};
     public ChestClient(IEventBus bus) {
         // Explicit standalone registration: do not rely on resource directory discovery
         // or on FMLClientSetupEvent ordering during the first resource reload.
         bus.addListener(ModelEvent.RegisterAdditional.class, event -> {
-            event.register(ModelResourceLocation.standalone(model("body")));
-            event.register(ModelResourceLocation.standalone(model("lid")));
+            for (String part : PARTS) event.register(ModelResourceLocation.standalone(model(part)));
         });
-        DiegesisClient.registerModel(model("body"));
-        DiegesisClient.registerModel(model("lid"));
+        for (String part : PARTS) DiegesisClient.registerModel(model(part));
         bus.addListener(this::setup);
     }
     private static ResourceLocation model(String part) {
         return ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID, "diegesis/chest/" + part);
     }
     private void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> DiegesisClient.registerBehavior(ChestStation.ID, view -> new ChestBehavior()));
+        event.enqueueWork(() -> {
+            for (ResourceLocation id : new ResourceLocation[]{ChestStation.ID,ChestStation.LARGE_ID,ChestStation.TRAPPED_ID,ChestStation.LARGE_TRAPPED_ID})
+                DiegesisClient.registerBehavior(id,view -> new ChestBehavior());
+        });
     }
 }

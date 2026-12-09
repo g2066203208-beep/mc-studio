@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ChestRendererMixin {
     @Inject(method="render",at=@At("HEAD"),cancellable=true)
     private void mcstudio$hideChest(BlockEntity entity, float partialTick, PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
-        if (entity instanceof ChestBlockEntity && DiegesisClient.station(entity.getBlockPos())
-                .filter(view -> view.type().id().equals(ChestStation.ID) && view.isBlockHidden()).isPresent()) ci.cancel();
+        if (entity instanceof ChestBlockEntity && DiegesisClient.station(ChestStation.anchor(entity.getLevel(),entity.getBlockPos(),entity.getBlockState()))
+                .filter(view -> ChestStation.ours(view.type().id()) && view.isBlockHidden()).isPresent()) ci.cancel();
     }
 }

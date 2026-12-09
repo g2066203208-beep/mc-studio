@@ -1,0 +1,119 @@
+{
+  "work_plane": 1,
+  "idle_visible": false,
+  "camera": {
+    "position": [
+      -4,
+      59,
+      -17
+    ],
+    "target": [
+      8,
+      10.5,
+      9
+    ],
+    "fov": 47,
+    "transition": 0.4,
+    "interactive_at": 0.85,
+    "orbit": {
+      "yaw": [
+        -115,
+        115
+      ],
+      "pitch": [
+        -25,
+        18
+      ],
+      "zoom": [
+        0.85,
+        1.6
+      ],
+      "speed": 180,
+      "step": 0.1,
+      "glide": 14
+    }
+  },
+  "interface": {
+    "hide_player": true,
+    "inventory_panel": false,
+    "counts_on_top": false,
+    "hover_outline": false,
+    "carry_lift": 3
+  },
+  "inventory_drawer": {
+    "layout": "rows",
+    "side": "bottom",
+    "align": 0.5,
+    "style": "panel",
+    "always_open": true,
+    "compact": false,
+    "margin": 4,
+    "carry_size": 3.2
+  },
+  "placing": {
+    "group": "storage",
+    "item_size": 3.2,
+    "scale_range": [
+      0.5,
+      1.4
+    ],
+    "counts": "hover",
+    "physics": {},
+    "surfaces": [
+      {
+        "from": [
+          2,
+          2
+        ],
+        "to": [
+          14,
+          14
+        ],
+        "height": 1,
+        "clearance": 8,
+        "wall": 9,
+        "flat_rest": "lie"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "body",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "pickable": false,
+      "hidden": true,
+      "visual": {
+        "model": "handson_chest:diegesis/chest/trapped_body",
+        "lit_as_block": true,
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      }
+    },
+    {
+      "id": "lid",
+      "pos": [
+        8,
+        9,
+        15
+      ],
+      "pickable": false,
+      "hidden": true,
+      "visual": {
+        "model": "handson_chest:diegesis/chest/trapped_lid",
+        "anchor": [
+          8,
+          9,
+          15
+        ],
+        "lit_as_block": true
+      }
+    }
+  ]
+}
