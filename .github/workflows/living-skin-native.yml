@@ -1,0 +1,49 @@
+name: Living Skin native dual-layer NeoForge
+on:
+  push:
+    branches: [feat/living-skin-native-texture]
+    paths:
+      - 'mods/living-skin/**'
+      - '.github/workflows/living-skin-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify pure Java UV core before downloading Minecraft
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/living-skin-core
+          javac -d /tmp/living-skin-core mods/living-skin/src/main/java/dev/reme/livingskin/SkinCore.java mods/living-skin/src/test/java/dev/reme/livingskin/SkinCoreTest.java
+          java -cp /tmp/living-skin-core dev.reme.livingskin.SkinCoreTest
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build independent mod using existing NPC Gradle wrapper
+        run: bash mods/npc/gradlew -p mods/living-skin --no-daemon --stacktrace verifySkinCore build
+      - name: Verify standalone mod identity and runtime classes
+        shell: bash
+        run: |
+          set -euo pipefail
+          jar=mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.1.jar
+          test -s "$jar"
+          jar tf "$jar" > /tmp/living-skin-jar.txt
+          for f in dev/reme/livingskin/LivingSkin.class dev/reme/livingskin/SkinCore.class dev/reme/livingskin/LocalSkinRuntime.class dev/reme/livingskin/mixin/PlayerSkinMixin.class reme_livingskin.mixins.json META-INF/neoforge.mods.toml; do
+            grep -Fx "$f" /tmp/living-skin-jar.txt
+          done
+          unzip -p "$jar" META-INF/neoforge.mods.toml | grep -F 'modId="reme_livingskin"'
+          sha256sum "$jar" | tee mods/living-skin/build/libs/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reme-livingskin-1.21.1-alpha.1
+          path: |
+            mods/living-skin/build/libs/reme_livingskin-0.1.0-alpha.1.jar
+            mods/living-skin/build/libs/SHA256SUMS.txt
+          if-no-files-found: error
