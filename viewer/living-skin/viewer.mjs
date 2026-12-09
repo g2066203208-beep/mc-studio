@@ -31,19 +31,64 @@ function model(slim){
  outerMeshes.forEach(m=>m.visible=$('outer').checked);
 }
 let sheet=null,original=null,playing=true,frame=0,last=performance.now(),lastDraw=-1,version=0;
+let corpusZip=null,corpusRows=[],localMode=false,localReady=false,localPatches=[],localRow=null;
+function ready(){return !!original&&(localMode?localReady:!!sheet);}
+function parseCorpus(text){
+ const lines=text.split(/\r?\n/);if(lines.shift()!=="LS-CORPUS-1\t60\t240\t15\t4")throw Error("不支持的预览包格式");
+ const rows=[];for(const line of lines){if(!line)continue;const a=line.split("\t");
+  if(a.length!==4||!/^\d+$/.test(a[0])||+a[0]!==rows.length||!["wide","slim"].includes(a[1])||!(/^[a-zA-Z0-9:_-]{1,100}$/.test(a[2])))throw Error("皮肤目录格式错误");
+  const regions=a[3]?a[3].split(";").map(s=>{const v=s.split(",").map(Number);if(v.length!==4||v.some(n=>!Number.isInteger(n))||v[0]<0||v[1]<0||v[2]<1||v[3]<1||v[2]>16||v[3]>16||v[0]+v[2]>64||v[1]+v[3]>64)throw Error("动画区域越界");return v;}):[];
+  if(regions.length>64)throw Error("动画区域过多");rows.push({id:+a[0],slim:a[1]==="slim",status:a[2],regions});
+  if(rows.length>10000)throw Error("皮肤数量超过上限");
+ }if(!rows.length)throw Error("空皮肤包");return rows;
+}
+function corpusFilter(){
+ const kind=$('corpusFilter').value,sel=$('corpusSkin'),before=sel.value;sel.replaceChildren();
+ for(const r of corpusRows){if(kind==="animated"&&!r.regions.length||kind==="reviewed"&&!r.status.startsWith("corpus:animate")||kind==="deferred"&&r.regions.length)continue;const opt=new Option("#"+String(r.id).padStart(4,"0")+" · "+(r.slim?"Alex":"Steve")+" · "+(r.regions.length?"动态":"原样"),String(r.id));sel.add(opt);}
+ if([...sel.options].some(o=>o.value===before))sel.value=before;
+ const empty=!sel.options.length;sel.disabled=empty;$('prevSkin').disabled=empty;$('nextSkin').disabled=empty;
+ if(!empty)selectCorpus();
+}
+async function readPNG(zip,path,w,h){
+ const entry=zip.file(path);if(!entry)throw Error("缺少 "+path);const bytes=await entry.async("uint8array");
+ if(bytes.length<24||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error("PNG 格式错误");
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(v.getUint32(16)!==w||v.getUint32(20)!==h)throw Error("PNG 尺寸错误");
+ const url=URL.createObjectURL(new Blob([bytes],{type:"image/png"}));try{return await loadImage(url);}finally{URL.revokeObjectURL(url);}
+}
+async function selectCorpus(){
+ const row=corpusRows[+$('corpusSkin').value];if(!row||!corpusZip)return;
+ const v=++version;localMode=true;localReady=false;localRow=row;original=null;sheet=null;localPatches=[];lastDraw=-1;
+ model(row.slim);$('status').textContent="加载本地皮肤 #"+row.id+"…";
+ try{const o=await readPNG(corpusZip,"skin/"+row.id+".png",64,64);const parts=await Promise.all(row.regions.map(async ([x,y,w,h],j)=>({x:x*4,y:y*4,w:w*4,h:h*4,img:await readPNG(corpusZip,"patch/"+row.id+"/"+j+".png",w*4*15,h*4*16)})));
+ if(v!==version)return;original=o;localPatches=parts;localReady=true;frame=0;lastDraw=-1;
+ $('status').textContent="#"+row.id+" · "+(row.regions.length?"真实 Java 动画":"保留原始皮肤");
+ $('corpusInfo').textContent=row.status+" · "+row.regions.length+" 个动画区域"+(row.status.startsWith("heuristic:")?"（自动候选）":row.status.startsWith("corpus:animate")?"（人工标注候选）":"");
+ }catch(e){if(v===version)$('status').textContent="本地皮肤读取失败："+e.message;}
+}
+$('corpusFile').onchange=async()=>{const f=$('corpusFile').files[0];if(!f)return;try{
+ if(f.size>100*1024*1024)throw Error("ZIP 超过100 MB");
+ const zip=await globalThis.JSZip.loadAsync(f);const m=zip.file("manifest.tsv");if(!m)throw Error("请导入 Java 预览包，而非普通 skins.zip");
+ const rows=parseCorpus(await m.async("string"));corpusZip=zip;corpusRows=rows;
+ $('corpusCount').textContent=rows.length+" 张 · "+rows.filter(r=>r.regions.length).length+" 张有动画";
+ $('corpusFilter').disabled=false;corpusFilter();
+ }catch(e){$('corpusCount').textContent="导入失败："+e.message;}};
+$('corpusFilter').onchange=corpusFilter;$('corpusSkin').onchange=selectCorpus;
+for(const [id,dir] of [["prevSkin",-1],["nextSkin",1]])$(id).onclick=()=>{const s=$('corpusSkin');if(s.options.length){s.selectedIndex=(s.selectedIndex+dir+s.options.length)%s.options.length;selectCorpus();}};
+$('demoMode').onclick=()=>select();
 function loadImage(path){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=path;});}
 async function select(){
- const v=++version,id=$('skin').selectedIndex;sheet=null;original=null;lastDraw=-1;model(id%2===1);
+ const v=++version,id=$('skin').selectedIndex;localMode=false;localReady=false;localRow=null;localPatches=[];sheet=null;original=null;lastDraw=-1;model(id%2===1);
  $('status').textContent='加载 Java 帧序列…';
  try{const [s,o]=await Promise.all([loadImage('data/skin-'+id+'.png'),loadImage('data/original-'+id+'.png')]);if(v!==version)return;sheet=s;original=o;frame=0;$('status').textContent='原版双层 3D · Java 60 FPS';}catch(e){if(v===version)$('status').textContent='动画数据加载失败，请刷新';}
 }
 function draw(n){
- if(!sheet||!original)return;
+ if(!ready())return;
  ctx.clearRect(0,0,256,256);
- if($('original').checked)ctx.drawImage(original,0,0,256,256);else ctx.drawImage(sheet,n%15*256,Math.floor(n/15)*256,256,256,0,0,256,256);
+ if(localMode){ctx.drawImage(original,0,0,256,256);if(!$('original').checked)for(const p of localPatches){ctx.clearRect(p.x,p.y,p.w,p.h);ctx.drawImage(p.img,n%15*p.w,Math.floor(n/15)*p.h,p.w,p.h,p.x,p.y,p.w,p.h);}}
+ else if($('original').checked)ctx.drawImage(original,0,0,256,256);else ctx.drawImage(sheet,n%15*256,Math.floor(n/15)*256,256,256,0,0,256,256);
  tex.needsUpdate=true;
  const d=$('detail').getContext('2d');d.imageSmoothingEnabled=false;d.clearRect(0,0,256,256);
- const id=$('skin').selectedIndex,xy=id===3?[24,8]:id===2?[40,8]:[8,8];
+ const id=$('skin').selectedIndex,xy=localMode?[8,8]:id===3?[24,8]:id===2?[40,8]:[8,8];
  d.drawImage(atlas,xy[0]*4,xy[1]*4,32,32,0,0,256,256);
  $('time').value=n;
 }
@@ -54,9 +99,9 @@ $('time').oninput=()=>{playing=false;$('play').textContent='播放';frame=+$('ti
 $('outer').onchange=()=>outerMeshes.forEach(m=>m.visible=$('outer').checked);
 $('original').onchange=()=>lastDraw=-1;
 function view(z,y=16,dist=65){controls.target.set(0,y,0);camera.position.set(0,y+2,z*dist);controls.update();}
-$('front').onclick=()=>view(1);$('back').onclick=()=>view(-1);$('zoom').onclick=()=>view($('skin').selectedIndex===3?-1:1,28,19);
-function loop(now){requestAnimationFrame(loop);let dt=Math.min(.1,(now-last)/1000);last=now;if(playing&&sheet)frame=(frame+dt*60*+$('speed').value)%240;const n=Math.floor(frame);if(n!==lastDraw&&sheet){draw(n);lastDraw=n;}controls.update();renderer.render(scene,camera);}
+$('front').onclick=()=>view(1);$('back').onclick=()=>view(-1);$('zoom').onclick=()=>view(!localMode&&$('skin').selectedIndex===3?-1:1,28,19);
+function loop(now){requestAnimationFrame(loop);let dt=Math.min(.1,(now-last)/1000);last=now;if(playing&&ready())frame=(frame+dt*60*+$('speed').value)%240;const n=Math.floor(frame);if(n!==lastDraw&&ready()){draw(n);lastDraw=n;}controls.update();renderer.render(scene,camera);}
 select();requestAnimationFrame(loop);
 
 // Read-only QA witness: actual mesh and animation state, no fake rendering flags.
-window.__livingSkinQA=()=>({meshes:root.children.length,outer:outerMeshes.filter(m=>m.visible).length,loaded:!!sheet&&!!original,frame:lastDraw,skin:$('skin').selectedIndex,rendered:renderer.info.render.triangles,aspect:camera.aspect});
+window.__livingSkinQA=()=>({meshes:root.children.length,outer:outerMeshes.filter(m=>m.visible).length,loaded:ready(),local:localMode,corpusSize:corpusRows.length,corpusId:localRow?.id??null,patches:localPatches.length,frame:lastDraw,skin:$('skin').selectedIndex,rendered:renderer.info.render.triangles,aspect:camera.aspect});
