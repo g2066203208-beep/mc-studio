@@ -1,0 +1,5 @@
+station	status	detail
+steamer	FAIL	Steamer lid did not close
+teapot	PASS	native completed processing verified
+wok	FAIL	
+stockpot	FAIL	Stockpot lid did not reopen
