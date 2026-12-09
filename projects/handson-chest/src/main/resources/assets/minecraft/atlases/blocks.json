@@ -9,6 +9,26 @@
       "type": "single",
       "resource": "minecraft:entity/chest/trapped",
       "sprite": "handson_chest:block/vanilla_trapped_chest"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:entity/chest/normal_left",
+      "sprite": "handson_chest:block/vanilla_chest_left"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:entity/chest/normal_right",
+      "sprite": "handson_chest:block/vanilla_chest_right"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:entity/chest/trapped_left",
+      "sprite": "handson_chest:block/vanilla_trapped_chest_left"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:entity/chest/trapped_right",
+      "sprite": "handson_chest:block/vanilla_trapped_chest_right"
     }
   ]
 }
