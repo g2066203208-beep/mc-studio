@@ -35,6 +35,9 @@ public final class AutoSkinRuntime {
     private static Properties settings=new Properties();
     private static long nextConfig;
     private static long serial;
+    private static boolean inspectRaw;
+    public record Snapshot(int[] pixels,boolean slim,String hash,AutoEyes.Plan plan){}
+
     private static final boolean OTHER_RENDERER=ModList.get().isLoaded("entity_model_features")||ModList.get().isLoaded("entity_texture_features")||ModList.get().isLoaded("skinlayers3d");
     private static final class Entry {
         final int[] source;final String hash;final PlayerSkin.Model model;final ResourceLocation input;final AutoEyes.Plan plan;
@@ -60,6 +63,35 @@ public final class AutoSkinRuntime {
         }
         return flags;
     }
+    private static void invalidatePlans(){PLANS.clear();for(Entry e:ACTIVE.values())retire(e);ACTIVE.clear();}
+    private static String markKey(String hash,boolean slim){return "marks."+hash+"."+(slim?"slim":"wide");}
+    private static AutoEyes.Plan plan(int[] src,boolean slim,String hash){
+        return PLANS.computeIfAbsent(hash+"|"+slim,k->ManualEyes.apply(src,slim,AutoEyes.plan(src,slim),ManualEyes.parse(settings.getProperty(markKey(hash,slim)))));
+    }
+    public static Snapshot inspect(AbstractClientPlayer player){
+        Minecraft mc=Minecraft.getInstance();inspectRaw=true;
+        try{PlayerSkin skin=player.getSkin();int[] src=source(mc,skin.texture());if(src==null)return null;boolean slim=skin.model()==PlayerSkin.Model.SLIM;String h=hash(src);return new Snapshot(src.clone(),slim,h,plan(src,slim,h));}
+        finally{inspectRaw=false;}
+    }
+    public static boolean option(String key){return setting(key,true);}
+    private static boolean persist(String key,String value){
+        Minecraft mc=Minecraft.getInstance();Path path=mc.gameDirectory.toPath().resolve("config/reme_livingskin/auto.properties");
+        Properties next=new Properties();next.putAll(settings);next.setProperty(key,value);
+        try{Files.createDirectories(path.getParent());Path temp=Files.createTempFile(path.getParent(),"living-skin-",".tmp");
+            try{try(var out=Files.newOutputStream(temp)){next.store(out,"Living Skin local settings");}
+                try{Files.move(temp,path,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(temp,path,StandardCopyOption.REPLACE_EXISTING);}
+            }finally{Files.deleteIfExists(temp);}
+            settings=next;invalidatePlans();return true;
+        }catch(IOException e){LOG.warn("Living Skin configuration write failed",e);return false;}
+    }
+    public static boolean setOption(String key,boolean on){return persist(key,Boolean.toString(on));}
+    public static boolean addMark(Snapshot s,ManualEyes.Mark m){
+        String key=markKey(s.hash,s.slim);var marks=ManualEyes.parse(settings.getProperty(key));if(marks.size()>=24||ManualEyes.make(s.pixels,s.slim,m)==null)return false;marks.add(m);return persist(key,ManualEyes.encode(marks));
+    }
+    public static boolean undoMark(Snapshot s){
+        String key=markKey(s.hash,s.slim);var marks=ManualEyes.parse(settings.getProperty(key));if(marks.isEmpty())return false;marks.removeLast();return persist(key,ManualEyes.encode(marks));
+    }
+    public static boolean clearMarks(Snapshot s){return persist(markKey(s.hash,s.slim),"");}
     private static boolean setting(String key,boolean fallback){return Boolean.parseBoolean(settings.getProperty(key,Boolean.toString(fallback)));}
     private static boolean enabled(AbstractClientPlayer p,Minecraft mc){
         return setting("enabled",true)&&(p==mc.player||setting("remote",true))&&setting("player."+p.getUUID()+".enabled",true);
@@ -69,7 +101,7 @@ public final class AutoSkinRuntime {
         Path path=mc.gameDirectory.toPath().resolve("config/reme_livingskin/auto.properties");
         try{
             if(!Files.exists(path)){Files.createDirectories(path.getParent());Files.writeString(path,"# REME Living Skin automatic renderer\nenabled=true\nremote=true\n# player.<UUID>.enabled=false\n# skin.<fingerprint>.enabled=false\n",StandardOpenOption.CREATE_NEW);}
-            Properties next=new Properties();try(var in=Files.newInputStream(path)){next.load(in);}settings=next;
+            Properties next=new Properties();try(var in=Files.newInputStream(path)){next.load(in);}if(!next.equals(settings)){settings=next;invalidatePlans();}
         }catch(IOException ignored){}
     }
     private static int[] source(Minecraft mc,ResourceLocation id){
@@ -85,7 +117,7 @@ public final class AutoSkinRuntime {
     }
     public static PlayerSkin replace(AbstractClientPlayer player,PlayerSkin vanilla){
         Minecraft mc=Minecraft.getInstance();
-        if(OTHER_RENDERER||mc.level==null||player.level()!=mc.level||!RenderSystem.isOnRenderThread())return vanilla;
+        if(inspectRaw||OTHER_RENDERER||mc.level==null||player.level()!=mc.level||!RenderSystem.isOnRenderThread())return vanilla;
         // Existing explicit manual profiles have precedence (unless compatibility guard disables all).
         if(!enabled(player,mc))return vanilla;
         PlayerSkin manual=LocalSkinRuntime.replace(player,vanilla);
@@ -98,8 +130,7 @@ public final class AutoSkinRuntime {
                 if(e!=null){retire(e);ACTIVE.remove(uuid);}
                 String hash=hash(src);
                 if(!setting("skin."+hash+".enabled",true))return vanilla;
-                String key=hash+"|"+vanilla.model();
-                AutoEyes.Plan plan=PLANS.computeIfAbsent(key,k->AutoEyes.plan(src,vanilla.model()==PlayerSkin.Model.SLIM));
+                AutoEyes.Plan plan=plan(src,vanilla.model()==PlayerSkin.Model.SLIM,hash);
                 if(plan.eyes().isEmpty()||ACTIVE.size()>=MAX_ACTIVE||disabled(plan,hash,uuid)==(1L<<plan.eyes().size())-1)return vanilla;
                 int[] atlas=AutoEyes.upscale(src,SCALE);
                 NativeImage im=new NativeImage(SIDE,SIDE,false);write(im,atlas);
