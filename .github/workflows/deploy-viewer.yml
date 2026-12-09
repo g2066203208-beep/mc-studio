@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -58,6 +59,28 @@ jobs:
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
           cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/nbt-view.html
           printf '%s' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../minecraft-buildings/"><title>我的世界建筑蓝图库</title><a href="../minecraft-buildings/">进入建筑蓝图库</a></html>' > viewer/aero-world/builder.html
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Generate actual Java Living Skin animation frames
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/living-skin-src /tmp/living-skin-classes
+          for cls in SkinCore ContinuousEye AutoEyes ManualEyes SurfaceMotion; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/fa5fe7f17e1f590e9d8374ae28546431bd0e728c/mods/living-skin/src/main/java/dev/reme/livingskin/$cls.java" -o "/tmp/living-skin-src/$cls.java"
+          done
+          javac -d /tmp/living-skin-classes /tmp/living-skin-src/*.java viewer/living-skin/Generate.java
+          java -Xmx512m -cp /tmp/living-skin-classes Generate viewer/living-skin/data
+          node --check viewer/living-skin/viewer.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: living-skin-real-client-evidence
+          run-id: 48368665321
+          github-token: ${{ github.token }}
+          path: /tmp/living-skin-evidence
+      - name: Publish actual Minecraft screenshots
+        run: python3 viewer/living-skin/evidence.py /tmp/living-skin-evidence viewer/living-skin/evidence
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Preserve downloadable complete blueprint library and QA screenshots
@@ -124,3 +147,9 @@ jobs:
           python3 -c 'import hashlib,json; rows=json.load(open("/tmp/construction-catalog.json")); assert {r["id"] for r in rows}>={"residence","modern_convenience_store"}; store=next(r for r in rows if r["id"]=="modern_convenience_store"); assert hashlib.sha256(open("/tmp/store.nbt","rb").read()).hexdigest()==store["revision"]; print("LIVE_CONSTRUCTION_CATALOG",[(r["id"],r["count"]) for r in rows])'
           echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url UI_VERSION=${GITHUB_SHA:0:12}"
 
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/" -o /tmp/living-skin-live.html
+          grep -q 'Living Skin' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/skin-0.png" -o /tmp/skin-0.png
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/evidence/real-client.gif" -o /tmp/real-client.gif
+          file /tmp/skin-0.png /tmp/real-client.gif
+          echo "LIVING_SKIN_PUBLIC_HTTP_VERIFIED"

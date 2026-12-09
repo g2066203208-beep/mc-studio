@@ -1,0 +1,2 @@
+# Living Skin hosted viewer
+Original synthetic skins, actual Java animation frames from alpha.7 (fa5fe7f17e1f590e9d8374ae28546431bd0e728c), 60fps, standard six-part double-layer cuboid model. No uploaded third-party skins. Actual game screenshots from run 48368665321; no invented intermediate screenshots. Browser model is a separate visualizer, not live Minecraft. Pages uses existing MC Studio full deployment, not a replacement of other routes.
