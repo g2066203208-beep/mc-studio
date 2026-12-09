@@ -33,7 +33,7 @@ cleanup() {
     wait "$recording" || true
   fi
   if [[ -s artifacts/game.mp4 ]]; then
-    ffmpeg -hide_banner -loglevel error -y -i artifacts/game.mp4 -vf 'fps=10,scale=800:-1:flags=lanczos' -t 20 artifacts/game.gif || true
+    ffmpeg -hide_banner -loglevel error -y -i artifacts/game.mp4 -vf 'fps=10,scale=800:-1:flags=lanczos' artifacts/game.gif || true
   fi
   for pid in "$client" "$server" "$xvfb"; do
     [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true

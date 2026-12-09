@@ -65,35 +65,57 @@ def prepare():
         "item replace block 0 81 0 container.0 with minecraft:apple 16",
         "item replace block 0 81 0 container.26 with minecraft:iron_ingot 32",
         "time set noon",
-        "tp ChestTester 0.5 81 -1.5 facing 0.5 81.55 0.5",
+        "tp ChestTester 0.5 81 -1.5 0 30",
     ]:
         print(cmd, command(cmd))
     assert "minecraft:diamond" in chest(), chest()
 
 def interact():
-    time.sleep(3)
+    time.sleep(4)
     windows = subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
     x("windowfocus","--sync",windows[-1])
-    x("mousemove",640,360)
+    # Do not reposition a captured FPS cursor: it changes camera rotation.
+    print(command("tp ChestTester 0.5 81 -1.5 0 30"), flush=True)
+    time.sleep(3)
     snapshot("01-before")
     x("click",3)
-    time.sleep(2)
+    time.sleep(4)
     snapshot("02-open")
-    # Slot 13 is at the camera target. Try its centre; prove pickup by reading the server's inventory.
-    x("mousemove",640,360)
-    x("click",1)
-    time.sleep(1)
+    found = None
+    # Try the projected centre and nearby points. State checks, not a screenshot name, establish success.
+    for px,py in [(640,360),(640,350),(640,370),(640,340),(640,380)]:
+        x("mousemove",px,py)
+        time.sleep(0.6)
+        x("click",1)
+        time.sleep(1)
+        if "minecraft:diamond" not in chest():
+            found=(px,py)
+            break
     snapshot("03-picked-up")
-    assert "minecraft:diamond" not in chest(), "No server-observed pickup: "+chest()
-    x("click",1)
-    time.sleep(1)
-    assert "minecraft:diamond" in chest(), "No server-observed return: "+chest()
-    snapshot("04-returned")
+    if found:
+        x("mousemove",750,410)
+        time.sleep(2)
+        x("mousemove",540,330)
+        time.sleep(2)
+        snapshot("04-carried")
+        x("mousemove",*found)
+        x("click",1)
+        time.sleep(2)
+    returned = "minecraft:diamond" in chest()
+    snapshot("05-returned")
     x("key","Escape")
+    time.sleep(4)
+    snapshot("06-closed")
+    print(command("tp ChestTester 0.5 81 -1.5 0 30"),flush=True)
     time.sleep(2)
-    snapshot("05-closed")
-    print("PASS: actual server observed diamond pickup and return; captured five screenshots.")
-    print("Visual quality and all other slots still require review.")
+    x("click",3)
+    time.sleep(4)
+    snapshot("07-reopened")
+    x("key","Escape")
+    time.sleep(4)
+    print("pickup:",found,"return:",returned,flush=True)
+    assert found and returned, "Pickup or return was not confirmed: "+chest()
+    print("PASS: server-observed pickup and return; visual review still required.")
 
 if __name__ == "__main__":
     mode=sys.argv[1]
