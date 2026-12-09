@@ -38,6 +38,8 @@ public final class ChestClient {
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"jukebox"),view -> new JukeboxBehavior());
             for(String name:new String[]{"steamer","stockpot","teapot","millstone"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name),view -> new CookeryApplianceBehavior());
+            for(String name:new String[]{"pressing_tub","barrel"})
+                DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name),view -> new CookeryApplianceBehavior());
         });
     }
 }

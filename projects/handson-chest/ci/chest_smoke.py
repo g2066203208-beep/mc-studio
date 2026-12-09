@@ -817,13 +817,37 @@ def test_wok_recipe():
     snapshot("wok-served")
     print("PASS native wok: real oil, six ingredients, stir count, finished recipe and serving",flush=True)
 
+
+def test_stockpot_recipe():
+    sid,_=appliance_open("stockpot","kaleidoscope_cookery:stockpot[facing=north]",39,
+        ["minecraft:water_bucket","minecraft:bone 7","kaleidoscope_cookery:stockpot_lid","minecraft:bowl 8"])
+    appliance_put(sid,0)
+    assert block_number("Status")==1,block_nbt()
+    assert ref_count("minecraft:water_bucket")==0
+    snapshot("stockpot-water")
+    appliance_put(sid,1,"mouth",7)
+    assert count_item(block_nbt("Inputs"),"minecraft:bone")==7,block_nbt()
+    snapshot("stockpot-loaded")
+    appliance_put(sid,2,"lid")
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stockpot[has_lid=true]")
+    snapshot("stockpot-covered")
+    wait_for(lambda:block_number("Status")==3,150)
+    assert "pork_bone_soup" in block_nbt("Result"),block_nbt()
+    click_at(*node_at(sid,"lid"))
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stockpot[has_lid=false]")
+    snapshot("stockpot-cooked")
+    appliance_put(sid,3)
+    wait_for(lambda:ref_count("kaleidoscope_cookery:pork_bone_soup")>0,12)
+    snapshot("stockpot-served")
+    print("PASS native stockpot: soup base, seven bones, lid, real cooking and serving",flush=True)
+
 def appliance_reference():
     logpath=Path("artifacts/client.log")
     time.sleep(4)
     windows=subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
     x("windowfocus","--sync",windows[-1])
     results=[]
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe)]:
         try:
             ensure_world(logpath)
             command("gamemode creative ChestTester")

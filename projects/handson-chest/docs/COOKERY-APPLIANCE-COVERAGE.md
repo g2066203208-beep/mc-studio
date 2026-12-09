@@ -9,3 +9,6 @@ All four new scenes retain original native block renders and player inventory pa
 
 ## Dedicated appliance runtime proof
 Separate full-resolution workflow now plays actual native steamer (two slime balls to qingtuan, normal cooking ticks), teapot (water + barley tea bag, returned bucket and brewed-pot NBT) and wok (oil, pork, sugar, physical stirring and native stir count, bowl serving). No game-time skipping or injected result. These are test cases, not pass results. Stockpot and millstone still need dedicated tests. Native assets stay unchanged; custom physical animations are not yet accepted.
+
+## Tavern extension
+Added first-pass focus scenes and native handoff adapters for pressing tub and barrel. The tub's native fall-distance crushing remains a world action, not a fake click. The barrel validates top centre / middle / bottom centre before accessing its real block entity, retains original lid restrictions and fermentation, and never manufactures output. Tap and shaker not yet adapted; cellar storage remains separate. Also add full stockpot recipe proof with water, bones, original lid, normal cooking ticks and bowl output. New stations are provisional until actual client recipe and visual tests pass. The last unrelated default Build failure was Maven Central HTTP 429, not a demonstrated Java error.
