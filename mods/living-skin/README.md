@@ -29,3 +29,6 @@ EYES 必须提供 7 帧：neutral, left, right, up, down, half, closed。睡眠�
 
 ## Alpha.3 research core
 See NATIVE-SURFACE-CONTRACT.md. ContinuousEye is an explicit-patch CPU reference compositor with floating-point gaze, dilation, curved lid coverage and continuous blink timing. It is not wired to the existing Minecraft runtime. The current playable runtime still requires alpha.2 manual profiles. No automatic or multiplayer support is claimed.
+
+## Alpha.4 automatic experimental runtime
+No profile is required for the conservative supported eyes. Reads already-decoded vanilla skins; recognizes 18 exact pilot fingerprints (16 animations, 2 preserve controls), plus unoccluded mirrored two-pixel eyes only when local context agrees. Unknown layouts remain vanilla. Temporary 256x256 UV atlas, continuous eye poses, no new geometry. Local and remote players separately tracked; max 16 active textures, cleanup after 10 seconds and world changes. config/reme_livingskin/auto.properties enables global/remote/per-player/per-fingerprint switches; existing explicit local profiles take priority. EMF/ETF/3D Skin Layers installed => entire renderer bypassed for safety, not yet a region-level adapter. No in-game editor, automatic hair/cloth or verified multiplayer yet. No claim of full corpus semantic coverage. See ALPHA-04.md.
