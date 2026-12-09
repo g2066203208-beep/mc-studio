@@ -1,0 +1,89 @@
+name: Build Hands-On Viewer Fold JAR
+on:
+  push:
+    branches: [handson-viewer-fold]
+    paths:
+      - 'handson-viewer-fold/**'
+      - '.github/workflows/handson-viewer-fold.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build ${{ matrix.loader }} 1.20.1
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [forge, fabric]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Pocky-l/handson-vanilla
+          ref: c5151f2b3963eb3bf1f5d764a9d38a8a2b49e6c9
+          path: upstream/handson-vanilla
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Pocky-l/diegesis
+          ref: 3f44e7c7913d5e35c1edb8add94123f05b1f2129
+          path: upstream/diegesis
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Apply reviewed source patch
+        run: python3 handson-viewer-fold/patch.py upstream/handson-vanilla
+      - name: Build release JAR
+        working-directory: upstream/handson-vanilla
+        shell: bash
+        run: |
+          chmod +x gradlew
+          if [ "${{ matrix.loader }}" = forge ]; then
+            task=reobfJar
+          else
+            task=remapJar
+          fi
+          cat >> "${{ matrix.loader }}/build.gradle" <<EOF
+
+          tasks.register('viewerFoldArtifact', Copy) {
+              dependsOn tasks.named('$task')
+              from(tasks.named('$task').flatMap { it.archiveFile })
+              into rootProject.file('viewer-fold-dist')
+              rename { 'handson-vanilla-1.20.1-1.2.8-viewerfold-${{ matrix.loader }}.jar' }
+          }
+          EOF
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace :${{ matrix.loader }}:viewerFoldArtifact
+      - name: Verify patched release archive
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p dist
+          cp upstream/handson-vanilla/viewer-fold-dist/*.jar dist/
+          python3 - <<'PY'
+          import pathlib, zipfile
+          jars = list(pathlib.Path('dist').glob('*.jar'))
+          assert len(jars) == 1, jars
+          with zipfile.ZipFile(jars[0]) as z:
+              assert z.testzip() is None
+              names = set(z.namelist())
+              prefix = 'com/pockyl/handson_vanilla/'
+              for name in ['client/ViewerFold.class','client/EmiSidebar.class','mixin/StationInputMixin.class','compat/jei/VanillaJeiPlugin.class','compat/emi/VanillaEmiPlugin.class']:
+                  assert prefix + name in names, name
+              assert 'handson_vanilla.mixins.json' in names
+              assert ('META-INF/mods.toml' if '${{ matrix.loader }}' == 'forge' else 'fabric.mod.json') in names
+          print('Verified', jars[0], jars[0].stat().st_size, 'bytes')
+          PY
+          sha256sum dist/*.jar | tee dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hands-On-ViewerFold-1.20.1-${{ matrix.loader }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90
