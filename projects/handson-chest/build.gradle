@@ -16,3 +16,32 @@ neoForge {
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.withType(AbstractArchiveTask).configureEach { preserveFileTimestamps = false; reproducibleFileOrder = true }
+
+// Optional CI integration instance. Production mod does not require these addons.
+if (providers.gradleProperty('fullHandsOn').isPresent()) {
+    repositories {
+        maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+    }
+    dependencies {
+        runtimeOnly 'maven.modrinth:handson-vanilla:2HFE4ZnB'
+        runtimeOnly 'curse.maven:hands-on-delight-1790221:10047928'
+        runtimeOnly 'maven.modrinth:handson-furniture:5Or75QtD'
+        runtimeOnly 'curse.maven:hands-on-fishing-1845118:10068461'
+        runtimeOnly 'maven.modrinth:handson-letsdo:FHAp1Xdm'
+        runtimeOnly 'curse.maven:farmers-delight-398521:8765184'
+        runtimeOnly 'curse.maven:refurbished-furniture-897116:7473565'
+        runtimeOnly 'curse.maven:framework-549225:7530361'
+        runtimeOnly 'maven.modrinth:aquaculture:EVDXfAI9'
+        runtimeOnly 'maven.modrinth:architectury-api:xGfBrBzj'
+        runtimeOnly 'maven.modrinth:lets-do-foundation:eJNr3phb'
+        runtimeOnly 'maven.modrinth:lets-do-farm-charm:MHwqmUI6'
+        runtimeOnly 'maven.modrinth:lets-do-vinery:NmoLFrhq'
+        runtimeOnly 'maven.modrinth:lets-do-herbalbrews:kGYbyn9P'
+        runtimeOnly 'maven.modrinth:lets-do-candlelight-farmcharm-compat:VBjFCOjP'
+        runtimeOnly 'maven.modrinth:lets-do-bakery-farmcharm-compat:DCBD28KS'
+        runtimeOnly 'maven.modrinth:lets-do-brewery-farmcharm-compat:fPV9Ioh1'
+        runtimeOnly 'maven.modrinth:lets-do-meadow:7Vh0PDaP'
+        runtimeOnly 'maven.modrinth:lets-do-wok-bowl:15CAvApH'
+        runtimeOnly 'maven.modrinth:lets-do-addon-corn-expansion:PFmgoFck'
+    }
+}

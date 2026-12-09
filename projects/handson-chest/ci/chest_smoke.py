@@ -1,4 +1,5 @@
 """Black-box client smoke test. RCON observes real server state; X11 drives actual game input."""
+import os
 import re
 from collections import Counter
 import socket
@@ -167,6 +168,92 @@ def interact():
         data = (Path("artifacts") / log).read_text(errors="replace")
         assert not re.search(r"Scene model handson_chest:.*not loaded", data), "Missing model in "+log
     print("PASS: server-observed pickup and exact quantity return; both clients have loaded models. Observer rendering still requires visual review.")
+    test_chest_variants()
+    if os.environ.get("CHEST_TEST_SUITE") == "compat": test_addons()
+
+
+def stage(block, x_pos=0.5):
+    command("setblock 0 81 0 minecraft:air")
+    command("setblock 1 81 0 minecraft:air")
+    response=command("setblock 0 81 0 "+block)
+    assert "Unknown" not in response and "Invalid" not in response, response
+    command(f"tp ChestTester {x_pos} 81 -1.5 0 30")
+    command("tp ChestObserver 2.7 84 -2.8 facing 0.8 81.7 0.5")
+    time.sleep(2)
+
+def test_chest_variants():
+    for kind in ("chest","trapped_chest"):
+        block="minecraft:"+kind
+        for double in (False,True):
+            name=kind+("-double" if double else "-single")
+            stage(block+"[facing=north]")
+            if double:
+                command("setblock 0 81 0 "+block+"[facing=north,type=left]")
+                command("setblock 1 81 0 "+block+"[facing=north,type=right]")
+                command("setblock 0 81 0 "+block+"[facing=north,type=left]")
+                assert "Test passed" in command("execute if block 0 81 0 "+block+"[type=left]")
+                assert "Test passed" in command("execute if block 1 81 0 "+block+"[type=right]")
+                command("item replace block 1 81 0 container.13 with minecraft:emerald 5")
+            command("item replace block 0 81 0 container.13 with minecraft:diamond 7")
+            # Click both halves independently; each must initialize the canonical station's state.
+            for x_pos in ([0.5,1.5] if double else [0.5]):
+                command(f"tp ChestTester {x_pos} 81 -1.5 0 30")
+                time.sleep(2)
+                x("click",3)
+                time.sleep(3)
+                snapshot(name+"-open-"+str(x_pos))
+                snapshot("observer-"+name+"-"+str(x_pos),":98.0")
+                data=command("data get block 0 81 0 mcstudio_handson")
+                assert ("capacity: 54" if double else "capacity: 27") in data, data
+                x("key","Escape")
+                time.sleep(3)
+            assert "minecraft:diamond" in command("data get block 0 81 0 Items")
+            if double: assert "minecraft:emerald" in command("data get block 1 81 0 Items")
+            print("PASS: "+name+" opened canonical storage; unchanged contents. Visual verification required.",flush=True)
+
+def test_addons():
+    # Actual gameplay scenes, not a synthetic GUI. These are representative initial
+    # probes; the full station coverage must be expanded and verified independently.
+    cases=[
+        ("vanilla-crafting","minecraft:crafting_table","handson_vanilla"),
+        ("vanilla-furnace","minecraft:furnace[facing=north]","handson_vanilla"),
+        ("delight-cutting-board","farmersdelight:cutting_board","handson_delight"),
+        ("delight-cooking-pot","farmersdelight:cooking_pot","handson_delight"),
+        ("furniture-cooler","refurbished_furniture:white_cooler","handson_furniture"),
+        ("furniture-fridge","refurbished_furniture:light_fridge","handson_furniture"),
+        ("letsdo-mincer","farm_and_charm:mincer","handson_letsdo"),
+    ]
+    failures=[]
+    for name,block,namespace in cases:
+        try:
+            stage(block)
+            x("click",3)
+            time.sleep(3)
+            snapshot("compat-"+name)
+            log=(Path("artifacts")/"client.log").read_text(errors="replace")
+            if "Vanilla 36-slot panel applied to "+namespace+":" not in log:
+                raise AssertionError("No normalized scene observed for "+namespace)
+        except Exception as exc:
+            failures.append(name+": "+str(exc))
+        finally:
+            x("key","Escape")
+            time.sleep(2)
+    # Fishing's held-station trigger is different; record actual use of the rod.
+    try:
+        stage("minecraft:water")
+        command("item replace entity ChestTester hotbar.0 with minecraft:fishing_rod")
+        x("key","1")
+        x("click",3)
+        time.sleep(3)
+        snapshot("compat-fishing-rod")
+        log=(Path("artifacts")/"client.log").read_text(errors="replace")
+        assert "Vanilla 36-slot panel applied to handson_fishing:" in log, "Fishing station not observed"
+    except Exception as exc:
+        failures.append("fishing: "+str(exc))
+    finally:
+        x("key","Escape")
+    print("Compatibility probe failures:",failures,flush=True)
+    assert not failures, failures
 
 if __name__ == "__main__":
     mode=sys.argv[1]

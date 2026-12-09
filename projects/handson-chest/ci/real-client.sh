@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 mkdir -p artifacts run-server run-client run-observer
 printf 'eula=true\n' > run-server/eula.txt
+for dir in run-server run-client run-observer; do mkdir -p "$dir/config"; printf 'maxThreads = 1\n' > "$dir/config/fml.toml"; done
 cat > run-server/server.properties <<'EOF'
 server-ip=127.0.0.1
 online-mode=false
