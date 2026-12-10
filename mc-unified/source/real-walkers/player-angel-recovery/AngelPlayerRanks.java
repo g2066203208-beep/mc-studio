@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public final class AngelPlayerRanks {
     private static final String NAME="rw_angel_rank_v1";
     private static final Set<net.minecraft.server.network.ServerGamePacketListenerImpl> ANNOUNCED=Collections.newSetFromMap(new WeakHashMap<>());
-    private static final String FLIGHT_OWNED="rw_angel_flight_owned",EFFECTS_NEUTRAL="rw_angel_effects_neutral";
+    private static final String FLIGHT_OWNED="rw_angel_flight_owned";
     private static final boolean TRACE=Boolean.getBoolean("realwalkers.angel.traceSurvival");
     private AngelPlayerRanks(){}
     public static boolean angelForm(Player p){return !RobotBody.active(p)&&wings(p)>0;}
@@ -45,15 +45,6 @@ public final class AngelPlayerRanks {
         if(e.getEntity() instanceof ServerPlayer p&&wingFlight(effectiveWings(p))){
             e.setDamageMultiplier(0);
             if(TRACE)com.mojang.logging.LogUtils.getLogger().info("Angel paired-wing fall blocked: distance={}",e.getDistance());
-        }
-    }
-    private static void syncEffects(ServerPlayer p,boolean active){
-        if(active){
-            if(p.addTag(EFFECTS_NEUTRAL))for(var effect:p.getActiveEffects())
-                effect.getEffect().value().removeAttributeModifiers(p.getAttributes());
-        }else if(p.removeTag(EFFECTS_NEUTRAL)){
-            for(var effect:p.getActiveEffects())
-                effect.getEffect().value().addAttributeModifiers(p.getAttributes(),effect.getAmplifier());
         }
     }
     private static void syncFlight(ServerPlayer p,boolean active){
@@ -76,7 +67,6 @@ public final class AngelPlayerRanks {
         if(!(event.getEntity() instanceof ServerPlayer p))return;
         int count=effectiveWings(p);
         syncFlight(p,wingFlight(count));
-        syncEffects(p,count>0);
         if(count==0)return;
         if(count==1)glide(p);
         if(p.getHealth()<p.getMaxHealth()&&!p.isDeadOrDying())p.setHealth(p.getMaxHealth());
@@ -136,7 +126,6 @@ public final class AngelPlayerRanks {
                         score.getOrCreatePlayerScore(holder(player),objective).set(value);
                     }
                     syncFlight(player,wingFlight(effectiveWings(player)));
-                    syncEffects(player,angelForm(player));
                     for(ServerPlayer observer:c.getSource().getServer().getPlayerList().getPlayers())send(observer,player);
                     c.getSource().sendSuccess(()->Component.literal(value==0
                         ?"天使预览已退出，恢复所属阵营。":"天使形态 "+value+" 阶。"+(value>=2?"双击跳跃起飞，免疫摔伤。":"单翼只可滑翔，不能起飞。")),true);
