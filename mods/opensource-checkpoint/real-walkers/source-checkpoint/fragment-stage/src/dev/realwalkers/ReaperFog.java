@@ -43,6 +43,14 @@ final class ReaperFog {
                 }
             }
         }
+        // Fold across the front too. These are drifting smoke cells, not a cloth overlay;
+        // dense at the shoulders, gently open at the lower hem.
+        for(int side=-1;side<=1;side+=2)for(int row=0;row<(far?3:6);row++){
+            float u=far?row*1.7f:row, y=1+u*3.65f+.20f*sin(t+u*.79f+side),
+              x=side*(1.82f+.095f*u)+.33f*sin(t+side+u*.81f), z=-2.86f-.26f*u;
+            cube(f,p,x-1.92f,y-1.39f,z-.48f,x+1.92f,y+2.95f,z+.63f,
+                .033f,.029f,.062f,.93f-u*.078f,glow);
+        }
         p.popPose();
         if(m.head.visible){
             p.pushPose();m.head.translateAndRotate(p);
@@ -67,7 +75,7 @@ final class ReaperFog {
         var v=b.getBuffer(SOLID);
         p.pushPose();m.translateToHand(hand,p);p.translate(0,.585,-.16);
         p.mulPose(Axis.XP.rotation(-arm.xRot*.58f));p.mulPose(Axis.ZP.rotationDegrees(hand==HumanoidArm.RIGHT?-25:25));
-        if(hand==HumanoidArm.LEFT)p.scale(-1,1,1);
+        if(hand==HumanoidArm.RIGHT)p.scale(-1,1,1);
         cube(v,p,-.39f,-17.4f,-.39f,.39f,9.6f,.39f,.21f,.154f,.17f,1,light);
         cube(v,p,-.58f,-16.7f,-.49f,.58f,-13.9f,.49f,.49f,.42f,.50f,1,light);
         cube(v,p,-.58f,-2.5f,-.49f,.58f,-.12f,.49f,.40f,.34f,.44f,1,light);
