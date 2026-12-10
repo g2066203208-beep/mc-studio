@@ -5,7 +5,7 @@ N="$(cd "$(dirname "$0")/.." && pwd)"
 T="$N/runtime"; J="$T/toolchain/jdk/usr/lib/jvm/java-21-openjdk-amd64/bin"
 F="$N/instance/mods/real-walkers-halo-isolated-preview.jar"
 S="$N/source/real-walkers"
-SOURCE=("$S/shared-character/src/dev/realwalkers/SharedCharacterProfile.java" "$S/player-angel-recovery/AngelPlayerRanks.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/UndeadSix.java")
+SOURCE=("$S/shared-character/src/dev/realwalkers/SharedCharacterProfile.java" "$S/player-angel-recovery/AngelPlayerRanks.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/UndeadSix.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/IntactGhostModel.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/GhostTipProfile.java")
 TEST="$S/shared-character/tests/dev/realwalkers/SharedCharacterProfileTest.java"
 exec 9>"$T/current.lock"
 flock -n 9 || { echo 'Stop the running Minecraft client first' >&2; exit 1; }

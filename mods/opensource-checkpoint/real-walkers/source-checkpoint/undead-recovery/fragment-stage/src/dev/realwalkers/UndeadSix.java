@@ -54,16 +54,18 @@ final class UndeadSix {
             });
         }
         @Override protected RenderType getRenderType(Walker w,boolean visible,boolean translucent,boolean outline){
-            if(visible&&(w.undeadStage()==3||w.undeadStage()==4||w.undeadStage()==6))return RenderType.entityTranslucent(getTextureLocation(w));
+            if(visible&&w.undeadStage()==3)return RenderType.entityTranslucentCull(getTextureLocation(w));
+            if(visible&&(w.undeadStage()==4||w.undeadStage()==6))return RenderType.entityTranslucent(getTextureLocation(w));
             return super.getRenderType(w,visible,translucent,outline);
         }
         @Override public ResourceLocation getTextureLocation(Walker w){
+            if(w.undeadStage()==3)return slim?ALEX:STEVE;
             return tex("recovery_"+w.undeadStage()+(slim?"_slim":"_wide"));
         }
     }
     private static PlayerModel<Walker> renderModel(EntityRendererProvider.Context context,boolean slim,boolean broken){
         var root=context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER);
-        return broken ? new FragmentGhostModel(root,slim) : new PlayerModel<>(root,slim);
+        return broken ? new IntactGhostModel(root,slim) : new PlayerModel<>(root,slim);
     }
     private static boolean holding(Walker w,net.minecraft.world.item.Item item){return w.getMainHandItem().is(item)||w.getOffhandItem().is(item);}
     // The nightmare carries its grasp as armor, not as detached grab effects.
