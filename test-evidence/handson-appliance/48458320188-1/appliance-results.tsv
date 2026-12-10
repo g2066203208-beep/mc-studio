@@ -1,0 +1,22 @@
+station	status	detail
+steamer	PASS	native completed processing verified
+teapot	FAIL	AssertionError('ChestTester has the following entity data: [{count: 1, Slot: 0b, id: "minecraft:bucket"}, {count: 1, Slot: 10b, id: "kaleidoscope_cookery:barley_tea_bag"}]\n')
+wok	FAIL	RuntimeError('Timeout waiting for <lambda>')
+stockpot	PASS	native completed processing verified
+tavern-tap-valve	PASS	native completed processing verified
+tavern-shaker-full	PASS	native completed processing verified
+tavern-pressing-tub	PASS	native completed processing verified
+millstone	FAIL	RuntimeError('Timeout waiting for <lambda>')
+oil-pot	PASS	native completed processing verified
+enamel-basin	FAIL	AssertionError()
+stove	PASS	native completed processing verified
+tavern-barrel	FAIL	RuntimeError('Timeout waiting for <lambda>')
+kitchenware-racks	FAIL	AssertionError('ChestTester has the following entity data: [{count: 1, Slot: 8b, id: "minecraft:iron_shovel"}]\n')
+kitchen-shelf	FAIL	AssertionError("Unknown block type 'kaleidoscope_cookery:kitchen_shelf'\n...ck 0 81 0 kaleidoscope_cookery:kitchen_shelf[facing=north,part=single]<--[HERE]\n")
+shawarma-spit	FAIL	RuntimeError('Timeout waiting for <lambda>')
+trash-can	PASS	native completed processing verified
+glassware-holder	FAIL	RuntimeError('Timeout waiting for <lambda>')
+tilted-rack	FAIL	RuntimeError('Timeout waiting for <lambda>')
+circular-rack	FAIL	RuntimeError('Timeout waiting for <lambda>')
+bottle-holder	FAIL	RuntimeError('Timeout waiting for <lambda>')
+bar-cabinet	FAIL	RuntimeError('Timeout waiting for <lambda>')
