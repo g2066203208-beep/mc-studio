@@ -1,0 +1,125 @@
+{
+  "work_plane": 5,
+  "idle_visible": false,
+  "camera": {
+    "position": [
+      -9,
+      34,
+      -24
+    ],
+    "target": [
+      11,
+      5,
+      8
+    ],
+    "fov": 40,
+    "transition": 0.4,
+    "interactive_at": 0.85,
+    "orbit": {
+      "yaw": [
+        -70,
+        70
+      ],
+      "pitch": [
+        -20,
+        15
+      ],
+      "zoom": [
+        0.85,
+        1.6
+      ],
+      "speed": 180,
+      "step": 0.1,
+      "glide": 14
+    }
+  },
+  "interface": {
+    "hide_player": true,
+    "inventory_panel": false,
+    "counts_on_top": false,
+    "hover_outline": true,
+    "carry_lift": 3,
+    "outline_color": "#FFFFFFFF"
+  },
+  "inventory_drawer": {
+    "layout": "rows",
+    "side": "bottom",
+    "align": 0.5,
+    "style": "panel",
+    "always_open": true,
+    "compact": false,
+    "margin": 4,
+    "carry_size": 3.2
+  },
+  "nodes": [
+    {
+      "id": "mouth",
+      "pos": [
+        8,
+        4,
+        8
+      ],
+      "collider": {
+        "from": [
+          -4,
+          -0.5,
+          -4
+        ],
+        "to": [
+          4,
+          1,
+          4
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "lid_handle",
+      "pos": [
+        8,
+        6.5,
+        8
+      ],
+      "collider": {
+        "from": [
+          -1.2,
+          -0.6,
+          -1.2
+        ],
+        "to": [
+          1.2,
+          0.6,
+          1.2
+        ]
+      }
+    },
+    {
+      "id": "vessel_body",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "moving_lid",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/enamel_basin/lid",
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      },
+      "hidden": true,
+      "pickable": false
+    }
+  ]
+}
