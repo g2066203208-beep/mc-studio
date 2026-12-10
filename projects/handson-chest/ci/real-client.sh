@@ -54,6 +54,19 @@ cleanup() {
     [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true
   done
   printf '%s\n' "$result" > artifacts/test-exit-code.txt
+  # Appliance workflow uploads the raw evidence first and encodes on a separate
+  # runner. Other existing workflows retain their normal GIF contract.
+  if [[ "${MCSTUDIO_APPLIANCE_PROOF:-0}" != "1" ]]; then
+    for stream in game observer; do
+      [[ -s "artifacts/$stream.mp4" ]] || continue
+      if [[ "${MCSTUDIO_RECIPE_ONLY:-0}" == "1" ]]; then
+        timeout -k 5s 180s ffmpeg -hide_banner -loglevel error -y -filter_complex_threads 1 -i "artifacts/$stream.mp4" \
+          -filter_complex 'fps=12,split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle' "artifacts/$stream.gif" || rm -f "artifacts/$stream.gif"
+      else
+        timeout -k 5s 90s ffmpeg -hide_banner -loglevel error -y -i "artifacts/$stream.mp4" -vf 'fps=10,scale=800:-1:flags=lanczos' "artifacts/$stream.gif" || rm -f "artifacts/$stream.gif"
+      fi
+    done
+  fi
   exit "$result"
 }
 trap cleanup EXIT
