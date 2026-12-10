@@ -4,17 +4,21 @@ from pathlib import Path
 from collections import Counter
 
 input=Path(bpy.data.filepath); out=Path(sys.argv[-1])
-assert input.name=="Real-Walkers-Aquatic-Tier03-Offense.blend"
-index={"螳螂虾":0,"枪虾":1,"电鳗":2}
+if input.name=="Real-Walkers-Aquatic-Tier03-Offense.blend":
+    index={"螳螂虾":0,"枪虾":1,"电鳗":2}; tier=3
+elif input.name=="Real-Walkers-Aquatic-Tier04-Recovery.blend" and input.parent.name=="aquatic-t4-remake":
+    index={"海星":0,"美西螈":1,"灯塔水母":2}; tier=4
+else:
+    raise ValueError(f"Unexpected or superseded mesh source: {input}")
 roots=[o for o in bpy.data.objects if o.get("species") in index and o.get("model") in ("Steve","Alex")]
 roots.sort(key=lambda o:(index[o["species"]],o["model"]=="Alex"))
 assert len(roots)==6
-payload=bytearray(b"AQ03")
+payload=bytearray(f"AQ0{tier}".encode("ascii"))
 report={"original_blend":input.name,"sha256":hashlib.sha256(input.read_bytes()).hexdigest(),"models":[]}
 for root in roots:
     slim=root["model"]=="Alex"
     children=sorted((c for c in root.children if c.get("aquatic_accessory")),key=lambda c:c.name)
-    assert len(children)==(4,3,2)[index[root["species"]]]
+    assert children and (tier!=3 or len(children)==(4,3,2)[index[root["species"]]])
     parts=[]
     payload.extend(struct.pack(">BBB",index[root["species"]],slim,len(children)))
     for obj in children:
@@ -27,6 +31,11 @@ for root in roots:
         meanx=sum(x+.5 for x,y,z,c in voxels)/len(voxels)
         claw=any(tag in obj.name for tag in ("锤","钳"))
         bone=1 if "头罩" in obj.name else 2 if claw and meanx<0 else 3 if claw else 0
+        if tier==4:
+            # Head clips, gills, bell and hanging filaments follow the head.
+            # Root attachment comes from geometry for unknown part names.
+            meanz=sum(z+.5 for x,y,z,c in voxels)/len(voxels)
+            bone=int(meanz>=23 or any(tag in obj.name for tag in ("头","鳃","扣","伞","触须","口腕")))
         # Blender geometry is already a culled voxel shell. Verify it against
         # voxels and read its material index through the original color names.
         faces=[]

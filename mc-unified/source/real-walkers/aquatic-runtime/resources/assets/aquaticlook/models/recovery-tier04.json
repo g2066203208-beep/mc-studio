@@ -1,0 +1,210 @@
+{
+  "original_blend": "Real-Walkers-Aquatic-Tier04-Recovery.blend",
+  "sha256": "bc7e7fd10a14a3b90c37f5057901eb33f978cda0facc4021be115bcaa8c9026d",
+  "models": [
+    {
+      "species": "海星",
+      "model": "Steve",
+      "parts": [
+        {
+          "name": "海星｜偏侧小星扣（原脸露出）",
+          "voxels": 23,
+          "quads": 74,
+          "bone": 1,
+          "colors": {
+            "E98265": 10,
+            "B05351": 9,
+            "F4A483": 1,
+            "FFD2A1": 3
+          }
+        },
+        {
+          "name": "海星｜珊瑚色五腕软背饰",
+          "voxels": 334,
+          "quads": 448,
+          "bone": 0,
+          "colors": {
+            "873E49": 118,
+            "B05351": 44,
+            "E98265": 112,
+            "F4A483": 50,
+            "FFD2A1": 10
+          }
+        }
+      ]
+    },
+    {
+      "species": "海星",
+      "model": "Alex",
+      "parts": [
+        {
+          "name": "海星｜偏侧小星扣（原脸露出）.001",
+          "voxels": 23,
+          "quads": 74,
+          "bone": 1,
+          "colors": {
+            "E98265": 10,
+            "B05351": 9,
+            "F4A483": 1,
+            "FFD2A1": 3
+          }
+        },
+        {
+          "name": "海星｜珊瑚色五腕软背饰.001",
+          "voxels": 334,
+          "quads": 448,
+          "bone": 0,
+          "colors": {
+            "873E49": 118,
+            "B05351": 44,
+            "E98265": 112,
+            "F4A483": 50,
+            "FFD2A1": 10
+          }
+        }
+      ]
+    },
+    {
+      "species": "美西螈",
+      "model": "Steve",
+      "parts": [
+        {
+          "name": "美西螈｜六束分枝外鳃",
+          "voxels": 208,
+          "quads": 664,
+          "bone": 1,
+          "colors": {
+            "F8BED1": 28,
+            "E993B0": 132,
+            "BE638B": 36,
+            "965275": 12
+          }
+        },
+        {
+          "name": "美西螈｜细长浅粉尾鳍",
+          "voxels": 155,
+          "quads": 324,
+          "bone": 0,
+          "colors": {
+            "BE638B": 38,
+            "E993B0": 105,
+            "F8BED1": 12
+          }
+        },
+        {
+          "name": "美西螈｜轻薄蹼足与肩后小鳍",
+          "voxels": 28,
+          "quads": 104,
+          "bone": 0,
+          "colors": {
+            "BE638B": 12,
+            "F8BED1": 8,
+            "E993B0": 8
+          }
+        }
+      ]
+    },
+    {
+      "species": "美西螈",
+      "model": "Alex",
+      "parts": [
+        {
+          "name": "美西螈｜六束分枝外鳃.001",
+          "voxels": 208,
+          "quads": 664,
+          "bone": 1,
+          "colors": {
+            "F8BED1": 28,
+            "E993B0": 132,
+            "BE638B": 36,
+            "965275": 12
+          }
+        },
+        {
+          "name": "美西螈｜细长浅粉尾鳍.001",
+          "voxels": 155,
+          "quads": 324,
+          "bone": 0,
+          "colors": {
+            "BE638B": 38,
+            "E993B0": 105,
+            "F8BED1": 12
+          }
+        },
+        {
+          "name": "美西螈｜轻薄蹼足与肩后小鳍.001",
+          "voxels": 28,
+          "quads": 104,
+          "bone": 0,
+          "colors": {
+            "BE638B": 12,
+            "F8BED1": 8,
+            "E993B0": 8
+          }
+        }
+      ]
+    },
+    {
+      "species": "灯塔水母",
+      "model": "Steve",
+      "parts": [
+        {
+          "name": "灯塔水母｜九条一像素飘带",
+          "voxels": 166,
+          "quads": 658,
+          "bone": 1,
+          "colors": {
+            "899BD4": 45,
+            "6CBEC5": 36,
+            "8AD8D0": 37,
+            "CEEAF5": 48
+          }
+        },
+        {
+          "name": "灯塔水母｜露出原脸的像素伞盖",
+          "voxels": 296,
+          "quads": 598,
+          "bone": 1,
+          "colors": {
+            "899BD4": 120,
+            "6CBEC5": 41,
+            "46588C": 44,
+            "8AD8D0": 28,
+            "CEEAF5": 63
+          }
+        }
+      ]
+    },
+    {
+      "species": "灯塔水母",
+      "model": "Alex",
+      "parts": [
+        {
+          "name": "灯塔水母｜九条一像素飘带.001",
+          "voxels": 166,
+          "quads": 658,
+          "bone": 1,
+          "colors": {
+            "899BD4": 45,
+            "6CBEC5": 36,
+            "8AD8D0": 37,
+            "CEEAF5": 48
+          }
+        },
+        {
+          "name": "灯塔水母｜露出原脸的像素伞盖.001",
+          "voxels": 296,
+          "quads": 598,
+          "bone": 1,
+          "colors": {
+            "899BD4": 120,
+            "6CBEC5": 41,
+            "46588C": 44,
+            "8AD8D0": 28,
+            "CEEAF5": 63
+          }
+        }
+      ]
+    }
+  ]
+}

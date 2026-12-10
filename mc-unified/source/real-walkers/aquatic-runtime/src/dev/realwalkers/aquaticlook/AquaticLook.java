@@ -27,7 +27,7 @@ import com.mojang.logging.LogUtils;
 
 @Mod(value="aquaticlook", dist=Dist.CLIENT)
 public final class AquaticLook {
-    static final String[] KEYS={"mantis_shrimp","pistol_shrimp","eel"};
+    static final String[] KEYS={"mantis_shrimp","pistol_shrimp","eel","starfish","axolotl","jellyfish"};
     private static final Logger LOG=LogUtils.getLogger();
     private static final ResourceLocation WHITE=ResourceLocation.fromNamespaceAndPath("aquaticlook","textures/white.png");
     private static final RenderType MATERIAL=RenderType.entityCutout(WHITE);
@@ -36,13 +36,19 @@ public final class AquaticLook {
     private boolean firstDraw;
 
     public AquaticLook(IEventBus modBus) {
-        try (InputStream in=AquaticLook.class.getResourceAsStream("/assets/aquaticlook/models/original-tier03.bin")) {
-            if(in==null)throw new IOException("Missing source mesh");
-            meshes=decode(in);
-        } catch(IOException e) { throw new UncheckedIOException(e); }
-        LOG.info("Aquaticlook: loaded all six intact Tier 3 original accessory meshes");
+        meshes=new Part[KEYS.length][][];
+        loadTier(0,"original-tier03.bin",0x41513033);
+        loadTier(3,"recovery-tier04.bin",0x41513034);
+        LOG.info("Aquaticlook: loaded twelve Tier 3 original and Tier 4 recovery accessory meshes");
         modBus.addListener(this::layers);
         NeoForge.EVENT_BUS.addListener(this::commands);
+    }
+
+    private void loadTier(int offset,String resource,int magic) {
+        try (InputStream in=AquaticLook.class.getResourceAsStream("/assets/aquaticlook/models/"+resource)) {
+            if(in==null)throw new IOException("Missing source mesh: "+resource);
+            System.arraycopy(decode(in,magic),0,meshes,offset,3);
+        } catch(IOException e) { throw new UncheckedIOException(e); }
     }
 
     private void layers(EntityRenderersEvent.AddLayers event) {
@@ -55,7 +61,7 @@ public final class AquaticLook {
 
     private void commands(RegisterClientCommandsEvent event) {
         var root=Commands.literal("aquaticlook").executes(c->{
-            c.getSource().sendSuccess(()->Component.literal("/aquaticlook mantis_shrimp | pistol_shrimp | eel | off"),false);
+            c.getSource().sendSuccess(()->Component.literal("/aquaticlook mantis_shrimp | pistol_shrimp | eel | starfish | axolotl | jellyfish | off"),false);
             return 1;
         });
         for(int i=0;i<KEYS.length;i++) {
@@ -76,15 +82,15 @@ public final class AquaticLook {
         return 1;
     }
 
-    static Part[][][] decode(InputStream input) throws IOException {
+    static Part[][][] decode(InputStream input,int magic) throws IOException {
         var in=new DataInputStream(new BufferedInputStream(input));
-        if(in.readInt()!=0x41513033) throw new IOException("Invalid AQ03 magic");
+        if(in.readInt()!=magic) throw new IOException("Invalid accessory geometry signature");
         Part[][][] meshes=new Part[3][2][];
         for(int form=0;form<3;form++)for(int slim=0;slim<2;slim++) {
             if(in.readUnsignedByte()!=form || in.readUnsignedByte()!=slim)
                 throw new IOException("Unexpected form or body in geometry");
             int nop=in.readUnsignedByte();
-            if(nop!=(form==0?4:form==1?3:2))throw new IOException("Missing parts");
+            if(nop<1 || nop>24 || (magic==0x41513033 && nop!=(form==0?4:form==1?3:2)))throw new IOException("Missing parts");
             Part[] parts=new Part[nop];
             for(int j=0;j<nop;j++) {
                 int bone=in.readUnsignedByte(), n=in.readUnsignedShort();
@@ -134,7 +140,7 @@ public final class AquaticLook {
             }
             if(!firstDraw) {
                 firstDraw=true;
-                LOG.info("Aquaticlook: submitted original {} {} mesh ({} parts)",KEYS[selected],slim?"Alex":"Steve",parts.length);
+                LOG.info("Aquaticlook: submitted {} {} mesh ({} parts)",KEYS[selected],slim?"Alex":"Steve",parts.length);
             }
         }
     }
