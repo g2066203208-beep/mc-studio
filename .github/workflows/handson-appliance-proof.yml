@@ -4,6 +4,9 @@ on:
     branches: ['feature/handson-chest']
     paths: ['projects/handson-chest/**', '.github/workflows/handson-appliance-proof.yml']
   workflow_dispatch:
+concurrency:
+  group: handson-appliance-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

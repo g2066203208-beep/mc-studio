@@ -1446,14 +1446,27 @@ def test_tavern_shaker():
     assert "kaleidoscope_tavern:shaker_result" in result,"Original timed shaking produced no result: "+result
     assert "signature_cocktail" in result,"Expected native signature cocktail in valid timing window: "+result
     snapshot("tavern-shaker-mixed")
-    command("setblock 0 81 0 kaleidoscope_tavern:empty_glassware[facing=north]")
-    command("tp ChestTester 0.5 81 -1.5 0 35")
-    time.sleep(1)
-    x("click",3)
-    time.sleep(2)
-    assert "Test passed" not in command("execute if block 0 81 0 kaleidoscope_tavern:empty_glassware"),"Native pour did not fill glass"
-    assert "kaleidoscope_tavern:shaker_result" not in command("data get entity ChestTester SelectedItem"),"Result not consumed by native serving"
-    snapshot("tavern-shaker-served")
+    shaker_slot=int(m.group(1))
+    x("key","9" if shaker_slot!=8 else "8")
+    glass="handson_chest:tavern_cocktail_glass"
+    open_verified(glass,"kaleidoscope_tavern:empty_glassware[facing=north]",35)
+    click_at(*appliance_slot(glass,shaker_slot))
+    gx,gy=node_at(glass,"slot_0")
+    x("mousemove",gx,gy)
+    cap=subprocess.Popen(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","x11grab","-video_size","1280x720","-framerate","15","-i",":99.0","-t","4","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","artifacts/cocktail-pour-actual.mp4"])
+    try:
+        time.sleep(.65)
+        x("click",1)
+        time.sleep(1.8)
+        snapshot("tavern-shaker-served")
+    finally:cap.wait(timeout=12)
+    assert cap.returncode==0
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:signature_cocktail"),"Native pour did not produce signature cocktail"
+    click_at(*appliance_slot(glass,shaker_slot))
+    assert "kaleidoscope_tavern:shaker_result" not in player_inventory(),"Result not consumed by native serving"
+    click_at(*node_at(glass,"slot_0"))
+    assert ref_count("kaleidoscope_tavern:signature_cocktail")==1,player_inventory()
+    snapshot("tavern-cocktail-collected")
     print("PASS native shaker: ingredient storage, pickup, held shaking and glass serving",flush=True)
 
 
