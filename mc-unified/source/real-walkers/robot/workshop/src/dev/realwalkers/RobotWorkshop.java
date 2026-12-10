@@ -81,26 +81,12 @@ public final class RobotWorkshop {
     }
     @SubscribeEvent public static void register(RegisterCommandsEvent e){
         e.getDispatcher().register(Commands.literal("robotworkshop")
-            .then(Commands.literal("enter").executes(c->enter(c.getSource().getPlayerOrException())))
+            .executes(c->RobotAssembly.open(c.getSource().getPlayerOrException()))
             .then(Commands.literal("leave").executes(c->leave(c.getSource().getPlayerOrException()))));
     }
-    private static int enter(ServerPlayer p){
-        var target=p.server.getLevel(LEVEL);
-        if(target==null){p.sendSystemMessage(Component.literal("机器人装配维度未加载。"));return 0;}
-        Plots rooms=plots(p.serverLevel());
-        Plot plot=rooms.allocate(p.getUUID());
-        try{prepare(target,plot);}catch(IllegalStateException ex){p.sendSystemMessage(Component.literal(ex.getMessage()));return 0;}
-        if(!p.level().dimension().equals(LEVEL)){
-            CompoundTag ret=new CompoundTag();
-            ret.putString("dim",p.level().dimension().location().toString());
-            ret.putDouble("x",p.getX());ret.putDouble("y",p.getY());ret.putDouble("z",p.getZ());
-            ret.putFloat("yaw",p.getYRot());ret.putFloat("pitch",p.getXRot());
-            p.getPersistentData().put(BACK,ret);
-        }
-        var pos=plot.entry();
-        boolean ok=p.teleportTo(target,pos.getX()+.5,pos.getY(),pos.getZ()+.5,Set.of(),0,0);
-        if(ok)p.sendSystemMessage(Component.literal("你的专属机器人装配工坊 #"+plot.id()+"。可放真实方块。/robotworkshop leave 返回。"));
-        return ok?1:0;
+    static BlockPos assemblyOrigin(ServerPlayer owner){
+        Plot p=plots(owner.serverLevel()).allocate(owner.getUUID());
+        return new BlockPos(p.x(),120,p.z());
     }
     private static int leave(ServerPlayer p){
         if(!p.level().dimension().equals(LEVEL))return 0;
@@ -114,20 +100,6 @@ public final class RobotWorkshop {
         }else ok=p.teleportTo(destination,ret.getDouble("x"),ret.getDouble("y"),ret.getDouble("z"),Set.of(),ret.getFloat("yaw"),ret.getFloat("pitch"));
         if(ok){p.getPersistentData().remove(BACK);p.sendSystemMessage(Component.literal("已返回原世界。"));}
         return ok?1:0;
-    }
-    private static void prepare(ServerLevel level,Plot p){
-        if(!level.getBlockState(p.center()).isAir())return;
-        for(int x=-HALF;x<=HALF;x++)for(int z=-HALF;z<=HALF;z++){
-            var here=p.center().offset(x,0,z);
-            if(!level.getBlockState(here).isAir())throw new IllegalStateException("工坊位置已有方块，未覆盖。");
-        }
-        for(int x=-HALF;x<=HALF;x++)for(int z=-HALF;z<=HALF;z++){
-            var here=p.center().offset(x,0,z);
-            boolean rim=Math.abs(x)==HALF||Math.abs(z)==HALF;
-            Block material=rim?Blocks.DEEPSLATE_TILES:x%4==0||z%4==0?Blocks.SMOOTH_STONE:Blocks.POLISHED_ANDESITE;
-            if(x==0&&z==0)material=Blocks.SEA_LANTERN;
-            level.setBlock(here,material.defaultBlockState(),Block.UPDATE_CLIENTS);
-        }
     }
     @SubscribeEvent public static void onClone(PlayerEvent.Clone e){
         if(e.getOriginal().getPersistentData().contains(BACK))
