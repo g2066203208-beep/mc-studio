@@ -8,6 +8,11 @@ public final class HeavenReturnWindowTest {
             int value=HeavenReturnWindow.anchor(y,true);
             require(HeavenReturnWindow.wideAnchor(value)&&HeavenReturnWindow.height(value,true)==y,"anchor round-trip");
             require(!HeavenReturnWindow.wideAnchor(y),"legacy y not encoded");
+            for(int width:new int[]{2,4,6}){
+                int encoded=HeavenReturnWindow.encodeHeight(y,width);
+                require(HeavenReturnWindow.decodeWidth(encoded)==width,"wire width");
+                require(HeavenReturnWindow.decodeHeight(encoded,width)==y,"wire Y");
+            }
         }
         require(!HeavenReturnWindow.interior(-2,-2,4),"edge");
         require(HeavenReturnWindow.interior(-2,-1,4),"center below origin");

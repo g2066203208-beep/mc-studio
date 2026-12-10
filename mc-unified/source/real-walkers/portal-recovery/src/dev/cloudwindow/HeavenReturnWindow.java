@@ -4,6 +4,17 @@ package dev.cloudwindow;
 public final class HeavenReturnWindow {
     private static final int OFFSET=16_384;
     public static final int WIDE=4;
+    public static final int VIEWPORT=6;
+    private static final int VIEWPORT_OFFSET=32_768;
+    public static int encodeHeight(int y,int width) {
+        return width==VIEWPORT ? -VIEWPORT_OFFSET-y : anchor(y,width==WIDE);
+    }
+    public static int decodeWidth(int wireY) {
+        return Math.abs((long)wireY+VIEWPORT_OFFSET)<=4096 ? VIEWPORT : wideAnchor(wireY)?WIDE:2;
+    }
+    public static int decodeHeight(int wireY,int width) {
+        return width==VIEWPORT ? -VIEWPORT_OFFSET-wireY : height(wireY,width==WIDE);
+    }
     private HeavenReturnWindow() {}
     public static int anchor(int y, boolean wide) { return wide ? -OFFSET-y : y; }
     public static boolean wideAnchor(int wireY) { return wireY<=-OFFSET+4096 && wireY>=-OFFSET-4096; }

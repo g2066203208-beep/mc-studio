@@ -110,7 +110,7 @@ final class DetachedDestination implements AutoCloseable {
                      boolean var23 = var17.getSection(var20).hasOnlyAir();
                      var12.updateSectionStatus(var22, var23);
                      if (!var23 && (Math.abs(var21 - (anchorY >> 4)) <= 1
-                            ||highAltitudeReturn&&surfaceSection!=Integer.MIN_VALUE&&var21>=surfaceSection-(width>2?1:2))) {
+                            ||highAltitudeReturn&&surfaceSection!=Integer.MIN_VALUE&&var21>=surfaceSection-(width==HeavenReturnWindow.VIEWPORT?0:width>2?1:2))) {
                         this.pending.add(var22);
                      }
                   }

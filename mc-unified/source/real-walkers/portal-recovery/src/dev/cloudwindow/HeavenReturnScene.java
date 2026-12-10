@@ -30,11 +30,13 @@ public final class HeavenReturnScene {
     private static final TicketType<ChunkPos> RETURN_PREVIEW=TicketType.create(
         "realwalkers_heaven_return_preview",Comparator.comparingLong(ChunkPos::toLong),60);
     private static final boolean WIDE=Boolean.getBoolean("realwalkers.heaven.wideReturn");
-    private static final int WIDTH=WIDE?HeavenReturnWindow.WIDE:2;
+    private static final int WIDTH=WIDE?(Boolean.getBoolean("realwalkers.heaven.viewportReturn")?HeavenReturnWindow.VIEWPORT:HeavenReturnWindow.WIDE):2;
     private static final int COUNT=WIDTH*WIDTH;
     private static final Map<ServerPlayer,Stage> ACTIVE=new WeakHashMap<>();
     private static final int LEAD_TICKS=5;
-    private static final int REFRESH_TICKS=190;
+    // A fully covered viewport must not be discarded during a normal short wait.
+    // Keep this below the client's detached-stage deadline (20 seconds).
+    private static final int REFRESH_TICKS=WIDTH==HeavenReturnWindow.VIEWPORT?340:190;
     private static final int MAX_BYTES=900_000;
 
     private HeavenReturnScene(){}
@@ -94,7 +96,7 @@ public final class HeavenReturnScene {
                 PacketDistributor.sendToPlayer(player,new ScenePackets.Piece(s.token,target.dimension().location(),
                     dimType.get().location(),BiomeManager.obfuscateSeed(target.getSeed()),
                     target.getChunkSource().getGenerator() instanceof FlatLevelSource,
-                    HeavenReturnWindow.anchor(target.getMaxBuildHeight()+2,WIDE),cx,cz,ByteBufUtil.getBytes(buf)));
+                    HeavenReturnWindow.encodeHeight(target.getMaxBuildHeight()+2,WIDTH),cx,cz,ByteBufUtil.getBytes(buf)));
                 if(++s.next==COUNT)LOG.info("HEAVEN_WARM streamed {} actual Overworld chunks minChunk={},{} token={}",COUNT,s.cx,s.cz,s.token);
             }finally{buf.release();}
         }catch(RuntimeException | LinkageError error){
