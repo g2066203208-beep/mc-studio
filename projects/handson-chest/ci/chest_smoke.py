@@ -380,14 +380,30 @@ def test_jukebox():
     x("mousemove",px,py)
     time.sleep(1.4)
     snapshot("jukebox-vertical-preview")
-    x("click",1)
-    time.sleep(.35)
-    snapshot("jukebox-insertion-motion")
-    time.sleep(.4)
-    snapshot("jukebox-mid-insertion")
-    snapshot("observer-jukebox-mid-insertion",":98.0")
-    time.sleep(1)
-    snapshot("jukebox-inserted")
+    motion_log=Path("artifacts/client.log")
+    motion_offset=len(motion_log.read_text(errors="replace"))
+    # Begin recording before the click; process startup must not eat the animation.
+    capture=subprocess.Popen(["ffmpeg","-hide_banner","-loglevel","error","-y",
+        "-f","x11grab","-video_size","1280x720","-framerate","12","-i",":99.0",
+        "-t","5","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p",
+        "artifacts/jukebox-insertion-actual.mp4"])
+    try:
+        time.sleep(.8)
+        x("click",1)
+        time.sleep(2.4)
+        snapshot("jukebox-inserted")
+    finally:
+        capture.wait(timeout=15)
+    assert capture.returncode==0,"Jukebox motion capture failed"
+    # Extract consecutive actual framebuffer samples, not separately started grabs.
+    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y",
+        "-i","artifacts/jukebox-insertion-actual.mp4","-vf","fps=8",
+        "artifacts/jukebox-insertion-frame-%03d.png"],check=True)
+    motion=re.findall(r"MCSTUDIO_RECORD_MOTION insert (\d+) ([\d.]+) ([\d.]+)",motion_log.read_text(errors="replace")[motion_offset:])
+    assert len({band for band,_,_ in motion})>=4,("No continuous insertion animation",motion)
+    heights=[float(height) for _,height,_ in motion]
+    assert max(heights)-min(heights)>=8,("Record did not travel into slot",motion)
+    assert all(abs(float(yaw)-90)<.01 for _,_,yaw in motion),("Record not vertical",motion)
     assert "minecraft:music_disc_cat" in command("data get block 0 81 0 RecordItem"),"Disc not inserted"
     assert "Test passed" in command("execute if block 0 81 0 minecraft:jukebox[has_record=true]")
     time.sleep(3)
