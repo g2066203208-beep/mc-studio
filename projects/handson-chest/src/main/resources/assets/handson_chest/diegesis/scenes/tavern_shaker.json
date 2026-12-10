@@ -121,6 +121,24 @@
         ]
       },
       "tooltip": "Open / close lid"
+    },
+    {
+      "id": "open_body",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/shaker/open_body",
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      },
+      "pickable": false,
+      "hidden": true
     }
   ]
 }
