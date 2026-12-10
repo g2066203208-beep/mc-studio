@@ -9,7 +9,7 @@ def stock():
         STOCK.update(json.load(open(atlas)))
     return STOCK
 
-def player(k, key, material, omit_head=False):
+def player(k, key, material, omit_head=False, omit_legs=False):
     name='alex' if k.slim else 'steve'
     atlas=stock()[name]
     width=3 if k.slim else 4
@@ -22,7 +22,7 @@ def player(k, key, material, omit_head=False):
         ("左腿",(2,0,6),(4,4,12),(16,48),(0,48),.25),
     )
     for title,origin,size,base,outer,delta in cuboids:
-        if omit_head and title=="头":continue
+        if (omit_head and title=="头") or (omit_legs and title.endswith("腿")):continue
         uvbox(k,title,origin,size,base,0,atlas,material)
         uvbox(k,title+' · 原皮肤外层',origin,size,outer,delta,atlas,material)
 
