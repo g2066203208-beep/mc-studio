@@ -3,9 +3,9 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="aquaticorchestra"
-version="0.1.0"
+version="0.3.0"
 displayName="Real Walkers Aquatic Orchestra"
-description="Thirteen accepted, fully 3D instrument item assets for Real Walkers. Performance mechanics are separate."
+description="Thirteen accepted, fully 3D instrument item assets for Real Walkers. Automatic third-person playing silhouettes while held. No sound or note input."
 [[dependencies.aquaticorchestra]]
 modId="neoforge"
 type="required"
@@ -18,3 +18,6 @@ type="required"
 versionRange="[1.21.1,1.21.2)"
 ordering="NONE"
 side="BOTH"
+
+[[mixins]]
+config="aquaticorchestra-performance.client.mixins.json"
