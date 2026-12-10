@@ -29,7 +29,7 @@ public final class CookeryApplianceBehavior implements StationBehavior {
                 n.setTint(0x00FFFFFF);
                 n.setEnabled(settled);
                 n.setOutlineSeenOnly(true);
-                n.setOutlined(v.isFocused()&&settled&&n.isHovered()&&net.minecraft.client.Minecraft.getInstance().player!=null&&net.minecraft.client.Minecraft.getInstance().player.containerMenu.getCarried().isEmpty());
+                n.setOutlined(v.isFocused()&&settled&&n.isHovered()&&com.pockyl.diegesis.impl.client.focus.FocusInput.get().carried()==null);
             });
             v.node("open_body").ifPresent(n->n.setVisible(v.isInUse()&&(Math.abs(offset.x())>.05F||Math.abs(offset.y())>.05F)));
             v.node("mouth").ifPresent(n->n.setEnabled(open&&settled));
