@@ -16,7 +16,7 @@ const v=++textureVersion;$("model").style.visibility="hidden";const fallback=$("
 }
 function setMode(next,preferred=current){if(!rows.length)return;mode=next;ids=mode==="all"?eligible.slice():mode==="special"?eligible.filter(id=>rows[id].special):eligible.filter(id=>favorites.has(id));$("feedAll").setAttribute("aria-pressed",String(mode==="all"));$("feedSaved").setAttribute("aria-pressed",String(mode==="saved"));$("feedSpecial").setAttribute("aria-pressed",String(mode==="special"));show(Math.max(0,ids.indexOf(preferred)));}
 // A TikTok-style vertical card transition, over one shared full-screen WebGL canvas.
-// The full canvas receives both orbit gestures and stationary double taps.
+// Only the right rail changes skins; the canvas exclusively controls the 3D view.
 let moving=false;const surface=[$("model"),$("feedFallback")],reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function moveSurface(y){for(const el of surface)el.style.transform="translateY("+y+"px)";}
 function animateSurface(from,to,ms){if(reduced||!surface[0].animate){moveSurface(to);return Promise.resolve();}return Promise.all(surface.map(el=>{const a=el.animate([{transform:"translateY("+from+"px)"},{transform:"translateY("+to+"px)"}],{duration:ms,easing:"cubic-bezier(.2,.75,.25,1)",fill:"none"});return a.finished.catch(()=>{});})).then(()=>moveSurface(to));}
@@ -25,43 +25,18 @@ window.addEventListener("living-skin-feed-ready",e=>{if(current!==e.detail)retur
 $("feedUI").hidden=false;$("feedAll").onclick=()=>setMode("all");$("feedSaved").onclick=()=>setMode("saved");$("feedSpecial").onclick=()=>setMode("special");$("feedRetry").onclick=()=>location.reload();
 $("feedStar").onclick=()=>{if(current===null)return;const id=current,was=favorites.has(id);if(was)favorites.delete(id);else favorites.add(id);persist();toast((was?"已取消收藏":"已收藏 #"+id)+(storageOK?"":" · 存储不可用，请立即导出"));if(mode==="saved"&&was){ids=eligible.filter(id=>favorites.has(id));show(index);}else{updateStar();strip();}};
 $("feedUp").onclick=()=>step(-1);$("feedDown").onclick=()=>step(1);$("feedFront").onclick=()=>window.dispatchEvent(new CustomEvent("living-skin-feed-view",{detail:1}));$("feedBack").onclick=()=>window.dispatchEvent(new CustomEvent("living-skin-feed-view",{detail:-1}));
-// Double-tap classification on the actual 3D canvas, no transparent overlays.
-// OrbitControls still receives every pointer event; never prevent/stop propagation.
-// Any movement, long press, second active pointer, cancellation, or UI interaction
-// invalidates the tap sequence. Two stationary taps must start on the same half.
-const stage=$("preview"),activePointers=new Set();let tapCandidate=null,lastTap=null;
-const half=x=>x<stage.getBoundingClientRect().left+stage.clientWidth/2?-1:1;
-function resetTaps(){tapCandidate=null;lastTap=null;}
-stage.addEventListener("pointerdown",e=>{
- if(e.pointerType==="mouse"&&e.button!==0)return;
- activePointers.add(e.pointerId);
- if(moving||activePointers.size!==1||!e.isPrimary){resetTaps();return;}
- tapCandidate={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),half:half(e.clientX)};
-},true);
-stage.addEventListener("pointermove",e=>{if(tapCandidate?.id===e.pointerId&&Math.hypot(e.clientX-tapCandidate.x,e.clientY-tapCandidate.y)>10)resetTaps();},true);
-stage.addEventListener("pointerup",e=>{
- const a=tapCandidate;activePointers.delete(e.pointerId);tapCandidate=null;
- if(!a||a.id!==e.pointerId||activePointers.size||moving||performance.now()-a.t>240||Math.hypot(e.clientX-a.x,e.clientY-a.y)>10){lastTap=null;return;}
- const t=performance.now(),side=half(e.clientX);
- if(lastTap&&lastTap.half===side&&t-lastTap.t<=350&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=42){lastTap=null;step(side);}
- else lastTap={x:e.clientX,y:e.clientY,t,half:side};
-},true);
-stage.addEventListener("pointercancel",e=>{activePointers.delete(e.pointerId);resetTaps();},true);
-stage.addEventListener("lostpointercapture",e=>{if(activePointers.has(e.pointerId)){activePointers.delete(e.pointerId);resetTaps();}},true);
-$("feedUI").addEventListener("pointerdown",resetTaps,true);
-window.addEventListener("blur",()=>{activePointers.clear();resetTaps();});
+// No skin navigation listeners on the 3D canvas: only OrbitControls owns it.
 document.addEventListener("keydown",e=>{if(e.target.closest("input,textarea,button")||!$("feedPanel").hidden)return;if(e.key==="ArrowLeft"||e.key==="ArrowUp")step(-1);if(e.key==="ArrowRight"||e.key==="ArrowDown")step(1);});
 $("feedFullscreen").onclick=async()=>{
  try{if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast("当前浏览器不支持网页全屏，请使用添加到主屏幕");return;}await document.documentElement.requestFullscreen();if(screen.orientation?.lock)try{await screen.orientation.lock("portrait");}catch(e){}}
  catch(e){toast("当前浏览器无法进入系统全屏，仍可使用全屏网页");}
 };
 document.addEventListener("fullscreenchange",()=>{$("feedFullscreen").textContent=document.fullscreenElement?"退出全屏":"全屏";});
-// Right-thumb vertical swipe, separate from the orbit canvas. Double taps on the
-// canvas remain available. Pointer capture keeps the gesture on its start region.
+// Right-thumb vertical swipe and single-tap buttons, separate from the orbit canvas.
 const rail=$("feedSwipe");let railGesture=null,railWheel=0,ignoreRailClickUntil=0;
-rail.addEventListener("pointerdown",e=>{if(moving||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;resetTaps();railGesture={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),drag:0,target:e.target};});
-rail.addEventListener("pointermove",e=>{const g=railGesture;if(!g||g.id!==e.pointerId)return;const dy=e.clientY-g.y,dx=e.clientX-g.x;if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)){if(!rail.hasPointerCapture(e.pointerId))rail.setPointerCapture(e.pointerId);const d=dy<0?1:-1,gain=index+d<0||index+d>=ids.length?.16:.75;g.drag=Math.max(-innerHeight*.45,Math.min(innerHeight*.45,dy*gain));moveSurface(g.drag);}});
-rail.addEventListener("pointerup",e=>{const g=railGesture;if(!g||g.id!==e.pointerId)return;railGesture=null;const dy=e.clientY-g.y,dx=e.clientX-g.x,ms=performance.now()-g.t;if(Math.abs(dy)>10)ignoreRailClickUntil=performance.now()+350;if(Math.abs(dy)>Math.abs(dx)*1.15&&(Math.abs(dy)>=34||(Math.abs(dy)>=22&&ms<180))){step(dy<0?1:-1,g.drag);}else if(g.drag!==0){animateSurface(g.drag,0,120);}});
+rail.addEventListener("pointerdown",e=>{if(moving||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;ignoreRailClickUntil=0;railGesture={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),drag:0,target:e.target};});
+rail.addEventListener("pointermove",e=>{const g=railGesture;if(!g||g.id!==e.pointerId)return;const dy=e.clientY-g.y,dx=e.clientX-g.x;if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)){if(!rail.hasPointerCapture(e.pointerId))rail.setPointerCapture(e.pointerId);const d=dy<0?1:-1,gain=(index+d<0||index+d>=ids.length)?0.16:0.75;g.drag=Math.max(-innerHeight*.45,Math.min(innerHeight*.45,dy*gain));moveSurface(g.drag);}});
+rail.addEventListener("pointerup",e=>{const g=railGesture;if(!g||g.id!==e.pointerId)return;railGesture=null;const dy=e.clientY-g.y,dx=e.clientX-g.x,ms=performance.now()-g.t;if(Math.hypot(dy,dx)>10)ignoreRailClickUntil=performance.now()+350;if(Math.abs(dy)>Math.abs(dx)*1.15&&(Math.abs(dy)>=34||(Math.abs(dy)>=22&&ms<180))){step(dy<0?1:-1,g.drag);}else if(g.drag!==0){animateSurface(g.drag,0,120);}});
 rail.addEventListener("pointercancel",()=>{railGesture=null;moveSurface(0);});
 rail.addEventListener("lostpointercapture",()=>{if(railGesture){railGesture=null;moveSurface(0);}});
 rail.addEventListener("click",e=>{if(performance.now()<ignoreRailClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);

@@ -186,12 +186,12 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/skin/2984.png" -o /tmp/live-last-skin.png
           python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); assert open("/tmp/live-skin-manifest.tsv","rb").read()==z.read("manifest.tsv"); assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
           grep -q 'gallery.mjs?v=gallery2' /tmp/living-skin-live.html
-          grep -q 'feed.mjs?v=6' /tmp/living-skin-live.html
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=6" -o /tmp/live-feed.mjs
+          grep -q 'feed.mjs?v=7' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=7" -o /tmp/live-feed.mjs
           grep -q 'living-skin-favorites-corpus-v1.txt' /tmp/live-feed.mjs
-          grep -q 'Double-tap classification' /tmp/live-feed.mjs
+          grep -q 'No skin navigation listeners on the 3D canvas' /tmp/live-feed.mjs
           grep -q 'Right-thumb vertical swipe' /tmp/live-feed.mjs
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=6" -o /tmp/live-feed.css
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=7" -o /tmp/live-feed.css
           grep -q 'Full-bleed feed' /tmp/live-feed.css
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/animated-ready.tsv" -o /tmp/live-animated.tsv
           test "$(wc -l < /tmp/live-animated.tsv)" -gt 1
