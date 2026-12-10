@@ -75,11 +75,8 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
     void shadows(PoseStack p,MultiBufferSource bs,int light){
         var v=bs.getBuffer(SHADE);int bright=Math.max(light,0x00900090);
         p.pushPose();bones[1].translateAndRotate(p);torso.set(p.last().pose());p.popPose();
-        for(var q:mesh.shadows){
-            int m=q.material(),i=q.hand();
-            if(m==2&&lod!=0)continue;
-            if(m==3&&lod==2&&i!=1&&i!=2)continue;
-            if(m==6&&(lod==2||(q.link()&1)==0||(lod==1&&q.link()!=1&&q.link()!=7)))continue;
+        for(var q:mesh.shadows(lod)){
+            int m=q.material();
             int k=q.bone();var bone=bones[k];if(!bone.visible)continue;
             p.pushPose();bone.translateAndRotate(p);
             // The attached hand follows the same bone, even on a swing.

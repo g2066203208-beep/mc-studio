@@ -8,8 +8,27 @@ import java.util.List;
 final class NightmareMesh {
     record Batch(int bone,int material,int hand,int fragment,int link, int n, float[] quads){}
     static final NightmareMesh WIDE=load("steve"), SLIM=load("alex");
-    final List<Batch> skin, shadows;
-    private NightmareMesh(List<Batch> skin,List<Batch> shadows){this.skin=List.copyOf(skin);this.shadows=List.copyOf(shadows);}
+    final List<Batch> skin;
+    private final List<List<Batch>> shadowsByLod;
+    private NightmareMesh(List<Batch> skin,List<Batch> shadows){
+        this.skin=List.copyOf(skin);
+        var levels=new ArrayList<List<Batch>>(3);
+        for(int lod=0;lod<3;lod++){
+            var kept=new ArrayList<Batch>(shadows.size());
+            for(var batch:shadows)if(visibleAtLod(batch,lod))kept.add(batch);
+            levels.add(List.copyOf(kept));
+        }
+        shadowsByLod=List.copyOf(levels);
+    }
+    List<Batch> shadows(int lod){return shadowsByLod.get(lod);}
+    private static boolean visibleAtLod(Batch batch,int lod){
+        return switch(batch.material()){
+            case 2 -> lod==0;
+            case 3 -> lod!=2||batch.hand()==1||batch.hand()==2;
+            case 6 -> lod<2&&(batch.link()&1)!=0&&(lod==0||batch.link()==1||batch.link()==7);
+            default -> true;
+        };
+    }
     private static NightmareMesh load(String file){
         String path="/assets/realwalkers/models/nightmare/"+file+".rwm";
         var data=NightmareMesh.class.getResourceAsStream(path);
