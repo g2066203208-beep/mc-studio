@@ -162,7 +162,17 @@
           3.5
         ]
       },
-      "strokes": true
+      "strokes": true,
+      "visual": {
+        "model": "handson_chest:diegesis/wok/handle_outline",
+        "anchor": [
+          8,
+          2,
+          -1.5
+        ],
+        "tint": "#00FFFFFF"
+      },
+      "tooltip": "Toss pan"
     }
   ]
 }
