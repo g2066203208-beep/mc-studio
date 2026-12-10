@@ -55,7 +55,7 @@ public final class RobotAssemblyClient {
             g.fill(10,30,width-10,height-73,INSET);
             g.hLine(10,width-10,29,EDGE);g.hLine(10,width-10,height-73,EDGE);
             g.drawString(font,title,15,12,HEAD,false);
-            g.drawString(font,Component.literal("拖动旋转 · 滚轮缩放 · Esc 关闭"),width-160,12,0xFF9BABAA,false);
+            g.drawString(font,Component.literal("拖动旋转 · Tab 选格 · Esc 关闭"),width-160,12,0xFF9BABAA,false);
             float unit=Math.min((height-119)/12f,(width-38)/11f)*zoom;
             var p=g.pose();p.pushPose();
             p.translate(width*.5,height-96,143);p.scale(unit,-unit,unit);
@@ -103,7 +103,7 @@ public final class RobotAssemblyClient {
         }
         int inventory(double x,double y){
             int c=(int)(x-inventoryX()),r=(int)(y-inventoryY());
-            return c>=0&&r>=0&&c<162&&r<64?(r/16)*9+c/18:-1;
+            return x>=inventoryX()&&y>=inventoryY()&&c<162&&r<64?(r/16)*9+c/18:-1;
         }
         int pick(double x,double y){
             if(y<32||y>height-74)return -1;
@@ -139,6 +139,20 @@ public final class RobotAssemblyClient {
             zoom=Math.max(.55f,Math.min(1.35f,zoom+(float)dy*.10f));return true;}
         @Override public boolean keyPressed(int key,int scan,int mods){
             if(KEY.matches(key,scan)){onClose();return true;}
+            if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9){
+                int j=key-GLFW.GLFW_KEY_1;
+                if(minecraft.player.getInventory().getItem(j).getItem() instanceof BlockItem)ix=j;
+                return true;
+            }
+            if(key==GLFW.GLFW_KEY_TAB){
+                selected=Math.floorMod(selected+(hasShiftDown()?-1:1),projected.length);return true;
+            }
+            if(key==GLFW.GLFW_KEY_ENTER&&selected>=0&&ix>=0){
+                PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,ix));return true;
+            }
+            if(key==GLFW.GLFW_KEY_DELETE&&selected>=0){
+                PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-1));return true;
+            }
             return super.keyPressed(key,scan,mods);
         }
     }
