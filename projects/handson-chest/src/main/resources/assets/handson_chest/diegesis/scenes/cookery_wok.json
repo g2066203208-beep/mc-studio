@@ -123,6 +123,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "pan_support",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/wok/support",
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      },
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "pan_handle",
+      "pos": [
+        8,
+        2,
+        -1.5
+      ],
+      "collider": {
+        "from": [
+          -1.1,
+          -1,
+          -3.5
+        ],
+        "to": [
+          1.1,
+          1,
+          3.5
+        ]
+      },
+      "strokes": true
     }
   ]
 }
