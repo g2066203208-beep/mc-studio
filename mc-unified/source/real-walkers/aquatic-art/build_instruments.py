@@ -9,6 +9,7 @@ sys.path.insert(0,str(HERE))
 from vanilla_gear import player, voxels
 from charm_gear import _path
 
+LINE="--lineup" in sys.argv
 out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
 sc=bpy.context.scene
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
@@ -93,9 +94,14 @@ def stringed(k,kind):
     for dx in (-2,2):
         g[x+dx,-10,z+1]=deco
     if kind=="guitar":
+        for x in range(-4,5):
+            z=z0-3+(abs(x)//2)
+            g[x,-12,z]=deco
         for x,z in ((-1,z0),(0,z0),(-1,z0-1),(0,z0-1)):
             g[x,-12,z]="312C37"
     if kind=="electric":
+        for x,z in ((-5,12),(-6,13),(-6,14),(4,15),(5,16),(5,17)):
+            g[x,-12,z]="9FD9CC"
         for z in (z0,z0+2):
             box(g,(-3,-12,z),(2,-12,z),"ABC3C4")
         for x,z in ((4,z0-2),(3,z0-3)):g[x,-12,z]="EBD38C"
@@ -124,7 +130,7 @@ def drums(k):
                 if q>r*r+1:continue
                 for z in range(z0,z0+5):
                     if z in (z0,z0+4) or q>(r-1)**2:
-                        drum[x,y,z]="E2D1A7" if z==z0+4 and q<(r-1)**2 else "D89F7F" if z in (z0,z0+4) else ("976478" if (x+y)%4==0 else "744D70")
+                        drum[x,y,z]="E2D1A7" if z==z0+4 and q<(r-1)**2 else "D89F7F" if z in (z0,z0+4) else ("B3839C" if (x+z)%4==0 else "744D70")
         box(drum,(cx-1,cy-1,z0-1),(cx,cy,z0-1),"617E88")
         entity=voxels(k,f"召唤贝鼓 {i}",drum)
         entity["summoned_entity_preview"]=True
@@ -146,13 +152,29 @@ def flute(k):
     for x in (10,12,13):g[x,-9,27]="E7C59A"
     return voxels(k,"珊瑚横笛",g)
 
+def microphone(k):
+    handle,pearl,dark,sea,coral="3D817E","E2D8BF","385467","74B1B0","E5A5A7"
+    g={}
+    line(g,(-6,-10,20),(-3,-7,25),handle)
+    line(g,(-6,-11,20),(-3,-8,25),dark)
+    for x,y,z in ((-6,-10,20),(-5,-9,22),(-4,-8,23)):g[x,y,z]=coral
+    for z,w in ((24,1),(25,2),(26,2),(27,1),(28,1)):
+        for x in range(-3-w,-3+w+1):
+            for y in range(-9,-6):
+                if z in (24,28) and y==-9:continue
+                g[x,y,z]=pearl if y< -7 else (coral if x%2==0 else sea)
+    for z in (25,26,27):g[-3,-10,z]=dark
+    return voxels(k,"主唱·珍珠海螺麦克风",g)
+
 forms=[
     ("piano","随身贝壳电子琴",piano),("guitar","漂木民谣吉他",lambda k:stringed(k,"guitar")),
     ("electric","礁脊电吉他",lambda k:stringed(k,"electric")),("bass","深海贝斯",lambda k:stringed(k,"bass")),
     ("drums","鼓槌与召唤贝鼓",drums),("violin","珊瑚小提琴",lambda k:stringed(k,"violin")),
     ("cello","潮汐大提琴",lambda k:stringed(k,"cello")),("flute","珊瑚横笛",flute),
 ]
-BAND="--band" in sys.argv
+if LINE:
+    forms.insert(4,("vocal","主唱·海螺麦克风",microphone))
+BAND="--band" in sys.argv or LINE
 allsets=[]
 band_sets=[collection("Steve · 完整乐队"),collection("Alex · 完整乐队")] if BAND else []
 layout={
@@ -166,16 +188,17 @@ for i,(key,title,make) in enumerate(forms):
     for j,base in enumerate(("Steve","Alex")):
         group=collection(title if BAND else base,band_sets[j] if BAND else c)
         if BAND:
-            px,py,pz=layout[key];k=root(group,base+" · "+title,px,py+180*j);k.root.location.z=pz
+            px,py,pz=((i-4)*35,0,0) if LINE else layout[key]
+            k=root(group,base+" · "+title,px,py+180*j);k.root.location.z=pz
         else:k=root(group,base,(-19 if j==0 else 19),90*i)
         k.slim=(j==1)
-        k.root["role"]="lead" if key=="piano" else "clone"
+        k.root["role"]="lead" if key==("vocal" if LINE else "piano") else "clone"
         k.root["instrument"]=key
         player(k,key,material)
         # Posed stock arms, same pivots & geometry for the narrow/wide grips; these
         # are scale poses, not game-animation bind poses.
         side_angle={"piano":(32,32),"guitar":(38,58),"bass":(38,62),
-                    "drums":(48,44),"violin":(77,56),"flute":(78,82),"electric":(38,57),"cello":(58,64)}[key]
+                    "drums":(48,44),"violin":(77,56),"flute":(78,82),"electric":(38,57),"cello":(58,64),"vocal":(83,0)}[key]
         for o in k.root.children:
             if not (o.get('vanilla_skin') and "臂" in o.name):continue
             a=side_angle[0 if "右" in o.name else 1]
@@ -203,7 +226,29 @@ def aim(name,target,displacement,width):
     t=Vector(target);o.location=t+Vector(displacement)
     o.rotation_euler=(t-o.location).to_track_quat('-Z','Y').to_euler()
     return o
-if BAND:
+if LINE:
+    sc.render.resolution_x=3200
+    sc.render.resolution_y=530
+    for j,band in enumerate(band_sets):
+        stage=root(band,"连续海底检视台",0,180*j)
+        deck={}
+        for i in range(len(forms)):
+            x0=(i-4)*35
+            for x in range(x0-16,x0+17):
+                for y in range(-20,5):
+                    if abs(x-x0)>=15 and (y<=-18 or y>=3):continue
+                    deck[x,y,-2]="45747A" if (y in (-19,-18,4) or x in (x0-16,x0+16)) else (
+                      "203846" if (x//5+y//5)%2 else "233F4D")
+        voxels(stage,"九人同高度一字台·不导出",deck)
+    cams=[aim("Steve lineup" if j==0 else "Alex lineup",(0,180*j-6,15),(8,-185,46),318) for j in range(2)]
+    for i,c in enumerate(band_sets):c.hide_render=i!=0;c.hide_viewport=i!=0
+    sc.camera=cams[0]
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Aquatic-Band-Lineup.blend'),compress=True)
+    for i,tag in enumerate(("Steve","Alex")):
+        for j,c in enumerate(band_sets):c.hide_render=j!=i;c.hide_viewport=j!=i
+        sc.camera=cams[i];sc.render.filepath=str(out/(tag+".png"));bpy.ops.render.render(write_still=True)
+    print("AQUATIC_LINEUP_BUILT",len(forms)*2,"PLAYER MODELS")
+elif BAND:
     sc.render.resolution_x=1740;sc.render.resolution_y=905
     for j,band in enumerate(band_sets):
         base_stage=root(band,"舞台·不导出",0,180*j)
