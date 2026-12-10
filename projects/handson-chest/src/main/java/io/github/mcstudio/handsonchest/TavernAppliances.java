@@ -104,7 +104,14 @@ public final class TavernAppliances {
             boolean barrel=name.equals("barrel");
             try{
                 if(name.equals("tap")){
-                    if(action.equals("lid"))nativeInteract(ctx,p,false);
+                    if(action.equals("lid")){
+                        var before=ctx.level().getBlockState(ctx.pos());
+                        nativeInteract(ctx,p,false);
+                        var after=ctx.level().getBlockState(ctx.pos());
+                        if("1".equals(System.getenv("MCSTUDIO_UI_TEST")))
+                            LoggerFactory.getLogger("MCStudio/Tavern").info("MCSTUDIO_TAP_NATIVE {} {}",
+                                before.getValue(BlockStateProperties.OPEN),after.getValue(BlockStateProperties.OPEN));
+                    }
                     return;
                 }
                 if(name.equals("shaker")){
