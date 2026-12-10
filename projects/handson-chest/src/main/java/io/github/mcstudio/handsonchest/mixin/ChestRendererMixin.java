@@ -79,6 +79,8 @@ abstract class ChestRendererMixin {
             var offset=io.github.mcstudio.handsonchest.client.ShakerLidPose.sample(view);
             // Upstream renderer's X is world +X, its Y points down. The native lid is a child of root.
             lid.x+=offset.x();lid.y-=offset.y();
+            boolean previousSkip=root.skipDraw;
+            root.skipDraw=Math.abs(offset.x())>.05F||Math.abs(offset.y())>.05F;
             pose.pushPose();
             try{
                 pose.translate(.5,1.5,.5);
@@ -87,7 +89,7 @@ abstract class ChestRendererMixin {
                 root.render(pose,buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern","textures/block/mixology/shaker.png"))),
                     LevelRenderer.getLightColor(entity.getLevel(),entity.getBlockPos()),OverlayTexture.NO_OVERLAY);
-            }finally{pose.popPose();root.getAllParts().forEach(net.minecraft.client.model.geom.ModelPart::resetPose);}
+            }finally{pose.popPose();root.skipDraw=previousSkip;root.getAllParts().forEach(net.minecraft.client.model.geom.ModelPart::resetPose);}
             ci.cancel();
         }catch(ReflectiveOperationException|IllegalArgumentException ignored){/* Optional mod version mismatch: native renderer stays intact. */}
     }
