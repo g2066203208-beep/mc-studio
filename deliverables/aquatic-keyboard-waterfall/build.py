@@ -121,21 +121,20 @@ def make(wb):
   o.location=(x,y,z);o['midi']=m;o['natural']=not dark
   key[m]=(o,x,y,z,height)
  assert len(key)==(88 if wb else 25) and len(whites)==(52 if wb else 15)
- # Falling paths on a 160-degree canopy wrap around the performer.
- # Each track joins the genuine key only at the last part of the descent.
+ # All fish fall straight down their own waterfall lane. End is a
+ # separate half-ring catch height; MIDI still links each event to a key.
+ if not wb:
+  sc['decorative_only']=True
  def path(m,t):
-  base,x,y,z,h=key[m]; angle=math.radians(-80+160*(m-m0)/(m1-m0))
-  ax=(36 if wb else 21)*math.sin(angle)
-  ay=(-13 if wb else -10)+(24 if wb else 17)*math.cos(angle)
-  fade=max(0,min(1,(t-.69)/.31)); fade=fade*fade*(3-2*fade)
-  head_high=39.5 if wb else 36
-  return Vector((ax+(x-ax)*fade,ay+(y-ay)*fade,head_high+(z+h/2-head_high)*t))
+  angle=math.radians(-80+160*(m-m0)/(m1-m0))
+  ax=36*math.sin(angle)
+  ay=-13+24*math.cos(angle)
+  return Vector((ax,ay,43.0+(26.3-43.0)*t))
  events=([(52,[45,57,69]),(70,[63]),(88,[48,60,64,67,84]),(109,[79]),(126,[54,72,86]),
           (144,[50,62,65,69]),(163,[91]),(182,[48,64,67,72]),(204,[74]),(224,[48,60,64,67])]
-         if wb else [(52,[62]),(70,[64]),(88,[60,64,67]),(109,[69]),(126,[71]),
-         (144,[62,65,69]),(163,[79]),(182,[64,67,72]),(204,[74]),(224,[60,64,67])])
+         if wb else [])
  used=sorted({m for _,ns in events for m in ns})
- for m in key:
+ for m in key if wb else []:
   points=[path(m,t) for t in (0,.72,.82,.91,1)]
   for j,(a,b) in enumerate(zip(points,points[1:])):
    segment(guides,f'Lane {m:03} · segment {j+1}',a,b,.064 if m in used else .027,
@@ -149,10 +148,10 @@ def make(wb):
   return Vector(((37.4 if wb else 22.4)*math.sin(angle),
                  (-13 if wb else -10)+(25.6 if wb else 18.6)*math.cos(angle)+1.40,0))
  def crest(a):
-  return (38.3 if wb else 34.1) + round((1.25*math.sin(a*math.tau*2.6+.82)+
+  return (42.1 if wb else 34.1) + round((1.25*math.sin(a*math.tau*2.6+.82)+
       .57*math.sin(a*math.tau*5.1+1.82))/.34)*.34
  slices=88 if wb else 53
- for i in range(slices):
+ for i in range(slices if wb else 0):
   u=(i+.5)/slices
   envelope=math.sin(u*math.pi)**.55
   center=shore(u);zz=crest(u)
@@ -184,27 +183,27 @@ def make(wb):
  # The thin perforated slats preserve through-visibility in Workbench.
  regions=group(sc,'05 · Locked left/right catch spans')
  bounds=((48,60),(62,74)) if wb else ((60,71),(72,84))
- for side,(low,high),hue,dim in zip(('L','R'),bounds,('85DDCE','E9ACBA'),('549D9C','AA748B')):
+ for side,(low,high),hue,dim in (zip(('L','R'),bounds,('85DDCE','E9ACBA'),('549D9C','AA748B')) if wb else []):
   root=bpy.data.objects.new(f'{side} · locked catch range · MIDI {low}–{high}',None)
   regions.objects.link(root)
   root['first_pitch']=low;root['last_pitch']=high;root['mouse_hold']='left' if side=='L' else 'right'
   root['catch_band']=True
   root['note_rule']='incoming events only; chords share a timestamp'
   # Wider span includes accidentals without drawing anything on the keyboard controls.
-  for t in (.81,.865):
+  for t in (.91,1.0):
    points=[path(m,t)+Vector((0,-.43,0)) for m in range(low,high+1)]
    for k,(a,b) in enumerate(zip(points,points[1:])):
-    seg=segment(regions,f'{side} bracket rail',a,b,.22 if t==.865 else .13,hue)
+    seg=segment(regions,f'{side} bracket rail',a,b,.22 if t==1 else .13,hue)
     seg.parent=root
   for k,m in enumerate(range(low,high+1)):
-   a=path(m,.815)+Vector((0,-.43,0)); b=path(m,.862)+Vector((0,-.43,0))
+   a=path(m,.91)+Vector((0,-.43,0)); b=path(m,1.0)+Vector((0,-.43,0))
    seg=segment(regions,f'{side} open ribbon',a,b,.14 if k%2==0 else .082,dim)
    seg.parent=root
   for m in (low,high):
-   a=path(m,.795)+Vector((0,-.43,0)); b=path(m,.873)+Vector((0,-.43,0))
+   a=path(m,.89)+Vector((0,-.43,0)); b=path(m,1.02)+Vector((0,-.43,0))
    seg=segment(regions,f'{side} boundary',a,b,.24,hue); seg.parent=root
  # Long rails expose the curvature from any view, especially in the oblique orbit.
- for h,zoffset,width,color in [(0,.57,.24,'71AAAD'),(.11,.10,.11,'49818B'),(.70,0,.10,'416C77')]:
+ for h,zoffset,width,color in ([(0,.57,.24,'71AAAD'),(.11,.10,.11,'49818B'),(1,0,.10,'416C77')] if wb else []):
   arc=[path(m,h)+Vector((0,0,zoffset)) for m in key]
   for j,(a,b) in enumerate(zip(arc,arc[1:])):segment(guides,f'Canopy rail {h:.2f} / {j:02}',a,b,width,color)
 
@@ -258,7 +257,7 @@ def make(wb):
  for x in range(-30,31,5):
   for y in (-17,35):
    box(studio,'Stage brass tick',(x,y,-.02),(1.4,.25,.10),'567780')
- camera(sc,studio,(0,4,20.6) if wb else (0,-1,20.1),(26,-81,42) if wb else (19,-63,35),89 if wb else 62)
+ camera(sc,studio,(0,4,23.4) if wb else (0,-1,11.5),(26,-81,42) if wb else (19,-63,35),89 if wb else 43)
  sc.frame_start=1;sc.frame_end=230;sc.render.fps=24
  sc.render.engine='BLENDER_WORKBENCH'
  sh=sc.display.shading;sh.light='STUDIO';sh.studiolight_rotate_z=.2;sh.color_type='MATERIAL';sh.show_cavity=True;sh.cavity_type='BOTH';sh.show_shadows=True;sh.background_type='WORLD'
@@ -266,7 +265,7 @@ def make(wb):
  sc.view_settings.view_transform='Standard'
  sc.render.resolution_x=1160;sc.render.resolution_y=780;sc.render.resolution_percentage=100
  sc.render.image_settings.file_format='PNG'
- sc['design']='3D descending fish; simultaneous chords; Blender visualization only'
+ sc['design']='Straight vertical fish lanes → ring-height catches; Blender-only' if wb else 'Decorative prop only'
  sc['white_key_count']=len(whites); sc['black_key_count']=len(key)-len(whites)
  sc.frame_set(73)
  return sc

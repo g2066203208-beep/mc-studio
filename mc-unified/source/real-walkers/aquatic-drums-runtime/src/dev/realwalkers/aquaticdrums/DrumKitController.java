@@ -45,7 +45,8 @@ public final class DrumKitController {
     private static final String TAG="aquaticdrums.stage";
     private static final String HIT_PREFIX="aquaticdrums.hit.";
     private static final int FALL_TICKS=24, BOTTOM_TICKS=8;
-    private static final double GUIDE_HEIGHT=3.5;
+    private static final float KIT_SCALE=1.28f;
+    private static final double GUIDE_HEIGHT=3.5*KIT_SCALE;
     private static final List<String> LOOP=List.of("kick","hi_hat","snare","ride",
         "kick","high_tom","mid_tom","floor_tom","snare","crash");
     private static final int IDLE_LIFETIME_TICKS=20*90;
@@ -78,6 +79,7 @@ public final class DrumKitController {
         final Vec3 anchor;
         final List<UUID> entities=new ArrayList<>();
         final Map<String,Vec3> cuePositions=new HashMap<>();
+        final Map<String,Vec3> padPositions=new HashMap<>();
         UUID note;
         int cueTier=-1,cueAnim=-1;
         long start;
@@ -124,7 +126,8 @@ public final class DrumKitController {
 
     static Vec3 world(Vec3 anchor,double rotation,double x,double y,double z) {
         double c=Math.cos(rotation),s=Math.sin(rotation);
-        return anchor.add((x*c+z*s)/16.0,y/16.0,(-x*s+z*c)/16.0);
+        double unit=KIT_SCALE/16.0;
+        return anchor.add((x*c+z*s)*unit,y*unit,(-x*s+z*c)*unit);
     }
 
     static void toggle(ServerPlayer p) {
@@ -142,7 +145,10 @@ public final class DrumKitController {
         for(String key:keys) {
             Geometry geo=Layout.PIECES.get(key);
             AABB box=geo.volume(kit.anchor,rotation);
-            if(!level.hasChunkAt(BlockPos.containing(geo.worldCenter(kit.anchor,rotation)))
+            if(!level.hasChunkAt(BlockPos.containing(box.minX,box.minY,box.minZ))
+                || !level.hasChunkAt(BlockPos.containing(box.minX,box.minY,box.maxZ))
+                || !level.hasChunkAt(BlockPos.containing(box.maxX,box.minY,box.minZ))
+                || !level.hasChunkAt(BlockPos.containing(box.maxX,box.minY,box.maxZ))
                 || level.getBlockCollisions(p,box).iterator().hasNext()) {
                 p.displayClientMessage(Component.translatable("message.aquaticdrums.no_room"),true);
                 return;
@@ -183,7 +189,7 @@ public final class DrumKitController {
         if(display==null)return false;
         var transform=new CompoundTag();
         transform.put("translation",floats(0f,0f,0f));
-        transform.put("scale",floats(geo.scale,geo.scale,geo.scale));
+        transform.put("scale",floats(geo.scale*KIT_SCALE,geo.scale*KIT_SCALE,geo.scale*KIT_SCALE));
         transform.put("left_rotation",floats(0f,(float)Math.sin(rotation/2),0f,(float)Math.cos(rotation/2)));
         transform.put("right_rotation",floats(0f,0f,0f,1f));
         var nbt=new CompoundTag();
@@ -191,8 +197,8 @@ public final class DrumKitController {
         nbt.putString("billboard","fixed");
         nbt.putString("item_display","none");
         nbt.putFloat("view_range",.65f);
-        nbt.putFloat("width",3f);
-        nbt.putFloat("height",2f);
+        nbt.putFloat("width",3f*KIT_SCALE);
+        nbt.putFloat("height",2f*KIT_SCALE);
         display.load(nbt);
         if(!display.getSlot(0).set(AquaticDrums.model(key)))return false;
         display.setPos(geo.worldCenter(kit.anchor,rotation));
@@ -205,11 +211,13 @@ public final class DrumKitController {
         Interaction hit=EntityType.INTERACTION.create(level);
         if(hit==null)return false;
         var nbt=new CompoundTag();
-        nbt.putFloat("width",(float)(Math.min(geo.width,geo.depth)*1.02/16.0));
-        nbt.putFloat("height",key.equals("kick")?.36f:.17f);
+        nbt.putFloat("width",(float)(Math.min(geo.width,geo.depth)*1.02*KIT_SCALE/16.0));
+        nbt.putFloat("height",(key.equals("kick")?.36f:.17f)*KIT_SCALE);
         nbt.putBoolean("response",false);
         hit.load(nbt);
-        hit.setPos(geo.hitCenter(kit.anchor,rotation,key));
+        Vec3 center=geo.hitCenter(kit.anchor,rotation,key);
+        hit.setPos(center);
+        kit.padPositions.put(key,center);
         hit.addTag(TAG);hit.addTag(HIT_PREFIX+key);
         if(!level.addFreshEntity(hit))return false;
         kit.entities.add(hit.getUUID());
@@ -240,10 +248,10 @@ public final class DrumKitController {
     private static boolean spawnGuide(ServerLevel level,Kit kit,String key,Geometry geo,double rotation) {
         Display.BlockDisplay guide=EntityType.BLOCK_DISPLAY.create(level);
         if(guide==null)return false;
-        Vec3 pad=geo.hitCenter(kit.anchor,rotation,key).add(0,key.equals("kick")?.28:.21,0);
-        Vec3 rail=pad.add(Math.cos(rotation)*.14,0,-Math.sin(rotation)*.14);
-        kit.cuePositions.put(key,rail.add(.0225,0,.0225));
-        var data=visual(.025f,8.5f,.025f,"fixed");
+        Vec3 pad=geo.hitCenter(kit.anchor,rotation,key).add(0,(key.equals("kick")?.28:.21)*KIT_SCALE,0);
+        Vec3 rail=pad.add(Math.cos(rotation)*.14*KIT_SCALE,0,-Math.sin(rotation)*.14*KIT_SCALE);
+        kit.cuePositions.put(key,rail.add(.0125*KIT_SCALE,0,.0125*KIT_SCALE));
+        var data=visual(.025f*KIT_SCALE,8.5f*KIT_SCALE,.025f*KIT_SCALE,"fixed");
         var block=key.equals("kick")||key.equals("snare")?Blocks.CYAN_STAINED_GLASS
             :key.equals("hi_hat")||key.equals("crash")||key.equals("ride")?Blocks.YELLOW_STAINED_GLASS
             :Blocks.LIGHT_BLUE_STAINED_GLASS;
@@ -368,7 +376,7 @@ public final class DrumKitController {
     private static void strike(ServerPlayer p,Kit k,int channel,String piece,long t) {
         // Never more than one observable strike per channel in a single server tick.
         if(k.last[channel]==t)return;
-        Vec3 at=k.cuePositions.get(piece);
+        Vec3 at=k.padPositions.get(piece);
         if(at==null||p.position().distanceToSqr(at)>STRIKE_RANGE*STRIKE_RANGE)return;
         k.last[channel]=t;k.expires=t+IDLE_LIFETIME_TICKS;
         long elapsed=Math.max(0,t-k.start),cycle=cueCycle(elapsed);
