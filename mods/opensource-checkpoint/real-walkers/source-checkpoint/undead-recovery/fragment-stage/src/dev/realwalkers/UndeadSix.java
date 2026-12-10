@@ -16,6 +16,9 @@ import net.minecraft.resources.ResourceLocation;
 final class UndeadSix {
     private static EntityRendererProvider.Context world;
     private static Spectral wide,slim,fragmentWide,fragmentSlim;
+    private static PlayerModel<Walker> soulSteve,soulAlex;
+    private static final ResourceLocation STEVE=ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
+    private static final ResourceLocation ALEX=ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png");
     private static final ResourceLocation WHITE=tex("recovery_white");
     private static final RenderType MATERIAL=RenderType.entityCutoutNoCull(WHITE), SMOKE=RenderType.entityTranslucent(WHITE);
     private static final int[][] FACE={{0,1,3,2},{4,6,7,5},{0,4,5,1},{2,3,7,6},{0,2,6,4},{1,5,7,3}};
@@ -26,6 +29,7 @@ final class UndeadSix {
         if(world!=context){
             world=context; wide=new Spectral(context,false,false); slim=new Spectral(context,true,false);
             fragmentWide=new Spectral(context,false,true);fragmentSlim=new Spectral(context,true,true);
+            soulSteve=renderModel(context,false,false);soulAlex=renderModel(context,true,false);
         }
         boolean useSlim=UndeadLook.slim(w.getUUID());
         var r=stage==3?(useSlim?fragmentSlim:fragmentWide):(useSlim?slim:wide);
@@ -44,7 +48,7 @@ final class UndeadSix {
                     var m=getParentModel();
                     if(w.isInvisible())return;
                     if(w.undeadStage()==4)nightmareArmor(p,b,m,w,light,age);
-                    if(w.undeadStage()==5&&!holding(w,RestoredUndeadItems.CAGE.get()))cage(p,b,m,light,age);
+                    if(w.undeadStage()==5)tetheredSouls(p,b,m,w,light,age);
                     if(w.undeadStage()==6){shade(p,b,m,w,light,age,true);if(!holding(w,RestoredUndeadItems.SCYTHE.get()))scythe(p,b,m,light);}
                 }
             });
@@ -117,6 +121,41 @@ final class UndeadSix {
                 float y=-7.3f+(i%3)*1.3f;
                 cube(v,p,x-1.17f,y-1.5f,z-1.10f,x+1.17f,y+3.5f,z+1.10f,.07f,.70f,light);
             }
+            p.popPose();
+        }
+    }
+    // The soul cage itself is an independent held item. These are the two tethers on the coat.
+    private static void tetheredSouls(PoseStack p,MultiBufferSource b,PlayerModel<Walker> parent,Walker actor,int light,float age){
+        for(int i=0;i<2;i++){
+            boolean alex=i==1;
+            float side=alex?1:-1, t=age*.075f+actor.getId()*.37f+i*2.4f;
+            float x=side*(.49f+.083f*(float)Math.sin(t*1.18f));
+            float y=.03f+.13f*(float)Math.sin(t*.98f);
+            float z=.46f+.10f*(float)Math.cos(t*.89f);
+            p.pushPose();parent.body.translateAndRotate(p);
+            var links=b.getBuffer(MATERIAL);
+            // Short tapered arc keeps each chain on its own side, outside both arm sweeps.
+            for(int n=1;n<=7;n++){
+                float u=n/8f, v=1-u;
+                float px=(side*.17f*v+x*u)*16, py=(.23f*v+(y+.14f)*u+.10f*4*u*v)*16, pz=(.14f*v+z*u)*16;
+                float xs=(n%2==0?.34f:.19f), zs=(n%2==0?.19f:.34f);
+                cube(links,p,px-xs,py-.16f,pz-zs,px+xs,py+.16f,pz+zs,.32f,1,light);
+            }
+            var soul=alex?soulAlex:soulSteve;
+            soul.setAllVisible(true);
+            soul.head.yRot=.37f*(float)Math.sin(t*.84f+i);soul.head.xRot=.15f*(float)Math.cos(t*1.22f);
+            soul.hat.copyFrom(soul.head);
+            soul.rightArm.xRot=-.30f+.17f*(float)Math.sin(t*1.32f+.4f);
+            soul.leftArm.xRot=-.27f+.14f*(float)Math.cos(t*1.48f);
+            soul.rightArm.zRot=.14f;soul.leftArm.zRot=-.14f;
+            soul.rightLeg.xRot=.12f*(float)Math.sin(t*1.1f);soul.leftLeg.xRot=-soul.rightLeg.xRot;
+            soul.rightSleeve.copyFrom(soul.rightArm);soul.leftSleeve.copyFrom(soul.leftArm);
+            soul.rightPants.copyFrom(soul.rightLeg);soul.leftPants.copyFrom(soul.leftLeg);
+            p.translate(x,y,z);p.mulPose(com.mojang.math.Axis.YP.rotation(side*.33f+.24f*(float)Math.sin(t)));
+            p.mulPose(com.mojang.math.Axis.ZP.rotation(.095f*(float)Math.cos(t*1.05f)));
+            p.scale(.29f,.29f,.29f);
+            soul.renderToBuffer(p,b.getBuffer(RenderType.entityTranslucent(alex?ALEX:STEVE)),Math.max(light,0x00A000A0),
+                OverlayTexture.NO_OVERLAY,0xAAA0D9F2);
             p.popPose();
         }
     }
