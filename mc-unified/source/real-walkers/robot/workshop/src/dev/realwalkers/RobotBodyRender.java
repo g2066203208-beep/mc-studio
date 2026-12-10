@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -23,7 +25,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 public final class RobotBodyRender {
     private static final float PX=1f/16f;
     private static final List<Map<RobotBody.Shape,Mesh>> cache=List.of(new WeakHashMap<>(),new WeakHashMap<>());
-    private static Object atlasStamp,bedAtlas,wheelAtlas;
+    private static Object atlasStamp,bedAtlas,wheelAtlas,drillAtlas;
     private static final Map<BlockState,List<BakedQuad>> wheels=new IdentityHashMap<>();
     private static boolean wheel(BlockState s){
         return s.getBlock() instanceof com.simibubi.create.content.kinetics.waterwheel.WaterWheelBlock || s.getBlock() instanceof com.simibubi.create.content.kinetics.waterwheel.LargeWaterWheelBlock;
@@ -38,10 +40,59 @@ public final class RobotBodyRender {
         for(var side:Direction.values()){rng.setSeed(42);quads.addAll(m.getQuads(s,side,rng,ModelData.EMPTY,null));}
         return List.copyOf(quads);
     }
+    private static final ModelResourceLocation DRILL_HEAD=ModelResourceLocation.standalone(
+        ResourceLocation.fromNamespaceAndPath("create","block/mechanical_drill/head"));
+    private static List<BakedQuad> drillHead=List.of();
+    private static final boolean TRACE_DRILL=Boolean.getBoolean("realwalkers.robot.traceDrill");
+    private static final EnumSet<Direction> tracedDrill=EnumSet.noneOf(Direction.class);
+    private static boolean drill(BlockState state){
+        return state.getBlock() instanceof com.simibubi.create.content.kinetics.drill.DrillBlock;
+    }
+    private static void renderDrillHead(BlockState state,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
+        var models=Minecraft.getInstance().getModelManager();
+        var stamp=models.getMissingModel();
+        if(drillAtlas!=stamp){
+            drillAtlas=stamp;
+            var model=models.getModel(DRILL_HEAD);
+            if(model==stamp)drillHead=List.of();
+            else{
+                var rng=RandomSource.create(42);
+                var heads=new ArrayList<BakedQuad>(model.getQuads(null,null,rng,ModelData.EMPTY,null));
+                for(var side:Direction.values()){
+                    rng.setSeed(42);
+                    heads.addAll(model.getQuads(null,side,rng,ModelData.EMPTY,null));
+                }
+                drillHead=List.copyOf(heads);
+            }
+            tracedDrill.clear();
+        }
+        var face=state.getValue(com.simibubi.create.content.kinetics.drill.DrillBlock.FACING);
+        if(TRACE_DRILL&&tracedDrill.add(face))com.mojang.logging.LogUtils.getLogger()
+            .info("Robot Create drill head: facing={} sourceQuads={}",face,drillHead.size());
+        if(drillHead.isEmpty())return;
+        pose.pushPose();
+        pose.translate(.5,.5,.5);
+        // Create's partial points along +Z (south). Rotate about the block center.
+        switch(face){
+            case DOWN -> pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
+            case UP -> pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90));
+            case NORTH -> pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180));
+            case WEST -> pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-90));
+            case EAST -> pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90));
+            default -> {}
+        }
+        pose.translate(-.5,-.5,-.5);
+        var out=buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        for(var q:drillHead)out.putBulkData(pose.last(),q,1,1,1,1,light,overlay);
+        pose.popPose();
+    }
     private static ModelPart bedHead,bedFoot;
     static void renderCell(BlockState state,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
         var mc=Minecraft.getInstance();
-        if(wheel(state)){
+        if(drill(state)){
+            mc.getBlockRenderer().renderSingleBlock(state,pose,buffers,light,overlay);
+            renderDrillHead(state,pose,buffers,light,overlay);
+        }else if(wheel(state)){
             mc.getBlockRenderer().renderSingleBlock(state,pose,buffers,light,overlay);
             var stamp=mc.getModelManager().getMissingModel();
             if(wheelAtlas!=stamp){wheels.clear();wheelAtlas=stamp;}
@@ -190,7 +241,7 @@ public final class RobotBodyRender {
             minZ=Math.min(minZ,box.z()); maxZ=Math.max(maxZ,box.z()+box.depth());
             torso|=group(c)==1;
             head|=group(c)==0;
-            if(s.getRenderShape()==RenderShape.ENTITYBLOCK_ANIMATED||wheel(s)){
+            if(s.getRenderShape()==RenderShape.ENTITYBLOCK_ANIMATED||wheel(s)||drill(s)){
                 specials.get(group(c)).add(new Special(s,box));continue;
             }
             var m=renderer.getBlockModel(s);var out=groups.get(group(c));
