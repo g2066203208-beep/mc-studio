@@ -21,7 +21,7 @@ with zipfile.ZipFile(jar) as f: spec=json.loads(f.read(name))
 # Retire the brief "visual-only status" preview: effects keep vanilla behavior.
 obsolete={"AngelEffectExecutionMixin","AngelEffectAttributeMixin"}
 spec["mixins"]=[m for m in spec.get("mixins", []) if m not in obsolete]
-for group,mods in {"mixins":["RobotBlockCollisionMixin","RobotEmptyTargetMixin","RobotContainerValidityMixin","RobotWorkbenchValidityMixin","RobotItemCombinerValidityMixin","AngelGateSpeciesMixin","AngelGateTravelMixin"],"client":["RobotBodyRenderMixin","RobotRealCameraMixin","RobotFirstPersonRenderMixin","AngelIrisHandLightMixin","HeavenClientDuskMixin","HeavenIrisTimeMixin"]}.items():
+for group,mods in {"mixins":["RobotBlockCollisionMixin","RobotEmptyTargetMixin","RobotFoodMixin","RobotContainerValidityMixin","RobotWorkbenchValidityMixin","RobotItemCombinerValidityMixin","AngelGateSpeciesMixin","AngelGateTravelMixin"],"client":["RobotBodyRenderMixin","RobotRealCameraMixin","RobotFirstPersonRenderMixin","AngelIrisHandLightMixin","HeavenClientDuskMixin","HeavenIrisTimeMixin"]}.items():
     for m in mods:
         if m not in spec.setdefault(group,[]): spec[group].append(m)
 pathlib.Path(build,name).write_text(json.dumps(spec,indent=2)+"\n")
