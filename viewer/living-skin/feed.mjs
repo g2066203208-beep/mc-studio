@@ -56,6 +56,16 @@ $("feedFullscreen").onclick=async()=>{
  catch(e){toast("当前浏览器无法进入系统全屏，仍可使用全屏网页");}
 };
 document.addEventListener("fullscreenchange",()=>{$("feedFullscreen").textContent=document.fullscreenElement?"退出全屏":"全屏";});
+// Right-thumb vertical swipe, separate from the orbit canvas. Double taps on the
+// canvas remain available. Pointer capture keeps the gesture on its start region.
+const rail=$("feedSwipe");let railGesture=null,railWheel=0,ignoreRailClickUntil=0;
+rail.addEventListener("pointerdown",e=>{if(moving||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;resetTaps();railGesture={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),drag:0,target:e.target};});
+rail.addEventListener("pointermove",e=>{const g=railGesture;if(!g||g.id!==e.pointerId)return;const dy=e.clientY-g.y,dx=e.clientX-g.x;if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)){if(!rail.hasPointerCapture(e.pointerId))rail.setPointerCapture(e.pointerId);const d=dy<0?1:-1,gain=index+d<0||index+d>=ids.length?.16:.75;g.drag=Math.max(-innerHeight*.45,Math.min(innerHeight*.45,dy*gain));moveSurface(g.drag);}});
+rail.addEventListener("pointerup",e=>{const g=railGesture;if(!g||g.id!==e.pointerId)return;railGesture=null;const dy=e.clientY-g.y,dx=e.clientX-g.x,ms=performance.now()-g.t;if(Math.abs(dy)>10)ignoreRailClickUntil=performance.now()+350;if(Math.abs(dy)>Math.abs(dx)*1.15&&(Math.abs(dy)>=34||(Math.abs(dy)>=22&&ms<180))){step(dy<0?1:-1,g.drag);}else if(g.drag!==0){animateSurface(g.drag,0,120);}});
+rail.addEventListener("pointercancel",()=>{railGesture=null;moveSurface(0);});
+rail.addEventListener("lostpointercapture",()=>{if(railGesture){railGesture=null;moveSurface(0);}});
+rail.addEventListener("click",e=>{if(performance.now()<ignoreRailClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+rail.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)>10&&performance.now()-railWheel>350){railWheel=performance.now();step(Math.sign(e.deltaY));}},{passive:false});
 function exportText(){return eligible.filter(id=>favorites.has(id)).join(", ");}
 function panel(kind){$("feedPanel").hidden=false;$("feedExportArea").hidden=kind!=="export";$("feedJumpForm").hidden=kind!=="jump";$("feedPanelTitle").textContent=kind==="export"?"导出收藏编号":"跳转皮肤编号";$("feedPanelInfo").textContent=kind==="export"?"已收藏 "+eligible.filter(id=>favorites.has(id)).length+" 张已处理皮肤 · 保留原始编号。未处理的旧收藏暂不导出。":"输入已生成动画的原始编号，未处理编号不会进入浏览。";if(kind==="export")$("feedExportText").value=exportText();else $("feedJumpInput").value=current??0;}
 $("feedExport").onclick=$("feedExport2").onclick=()=>panel("export");$("feedJumpOpen").onclick=()=>panel("jump");$("feedClose").onclick=()=>$("feedPanel").hidden=true;$("feedPanel").onclick=e=>{if(e.target===$("feedPanel"))$("feedPanel").hidden=true;};

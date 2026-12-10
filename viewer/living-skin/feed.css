@@ -37,3 +37,14 @@ html.feed #feedBottom{height:var(--bottom)}
 html.feed #feedBottom .feed-actions button{min-height:38px;white-space:nowrap;padding:5px 6px;font-size:12px}
 @media(max-width:350px){html.feed #feedTop button{padding:5px 6px;font-size:11px}.feed-brand{font-size:12px}.feed-brand span{font-size:9px}html.feed #feedBottom .feed-actions button{font-size:11px;padding:4px 3px}}
 @media(orientation:landscape){#feedTapHint{top:calc(var(--top) + 4px)}}
+
+/* V6: right-thumb swipe rail. Full-bleed canvas remains underneath the overlay. */
+html.feed body{--swipe-height:clamp(122px,27dvh,242px)}
+html.feed #feedSwipe{display:flex;position:absolute;left:auto;right:calc(6px + env(safe-area-inset-right,0px));top:auto;bottom:calc(var(--bottom) + 8px);height:var(--swipe-height);width:64px;padding:3px;gap:2px;background:#10182045;border:1px solid #ffffff38;border-radius:28px;touch-action:none;pointer-events:auto;user-select:none}
+html.feed #feedSwipe button{min-height:35px;height:35px;padding:0;font-size:22px;line-height:1;background:transparent}
+html.feed #feedSwipe .swipe-grip{font-size:11px;gap:3px;min-height:40px;flex:1;text-align:center}
+html.feed #feedSwipe .swipe-grip span:first-child,html.feed #feedSwipe .swipe-grip span:last-child{font-size:15px}
+html.feed #feedSide{top:auto;bottom:calc(var(--bottom) + var(--swipe-height) + 16px);right:calc(6px + env(safe-area-inset-right,0px));width:64px;padding:0 5px;gap:5px}
+html.feed #feedSide button{min-height:43px;box-shadow:none}
+@media(max-height:650px){html.feed body{--swipe-height:clamp(105px,24dvh,150px)}html.feed #feedSwipe button{min-height:26px;height:26px;font-size:18px}html.feed #feedSide button{min-height:34px}html.feed #feedSide button span{font-size:19px}html.feed #feedSide button small{font-size:10px}}
+@media(max-height:470px){html.feed body{--swipe-height:100px}html.feed #feedSide{flex-direction:row;width:auto;right:calc(76px + env(safe-area-inset-right,0px));bottom:calc(var(--bottom) + 8px)}}
