@@ -79,12 +79,13 @@ public final class RobotBodyRender {
     }
     record Bounds(float x,float y,float z,float width,float height,float depth){}
     private record Special(BlockState state, Bounds bounds){}
-    private record Mesh(List<List<BakedQuad>> bones,List<List<Special>> specials){}
+    private record Mesh(List<List<BakedQuad>> bones,List<List<Special>> specials){
+        boolean occupied(int i){return !bones.get(i).isEmpty()||!specials.get(i).isEmpty();}
+    }
     private RobotBodyRender(){}
-    public static boolean draw(LivingEntity entity,HumanoidModel<?> source,PoseStack p,MultiBufferSource buffers,int light,int overlay) {
-        var body=RobotBody.shape(entity);
-        if(body==null)return false;
-        if(body.boxes().isEmpty())return true;
+    private static final boolean TRACE_POSE=Boolean.getBoolean("realwalkers.robot.tracePose");
+    private static int lastTraceTick=-1;
+    private static Mesh mesh(LivingEntity entity,RobotBody.Shape body){
         var mc=Minecraft.getInstance();
         var marker=mc.getModelManager().getMissingModel();
         if(marker!=atlasStamp){cache.forEach(Map::clear);atlasStamp=marker;}
@@ -92,30 +93,57 @@ public final class RobotBodyRender {
         var selected=cache.get(slim?1:0);
         var mesh=selected.get(body);
         if(mesh==null){mesh=bake(body,slim);selected.put(body,mesh);}
-        ModelPart[] joints={source.head,source.body,source.rightArm,source.leftArm,source.rightLeg,source.leftLeg};
-        for(int i=0;i<joints.length;i++){
-            var quads=mesh.bones.get(i);var specials=mesh.specials.get(i);if(quads.isEmpty()&&specials.isEmpty())continue;
-            ModelPart part=joints[i];var rest=part.getInitialPose();
+        return mesh;
+    }
+    public static boolean draw(LivingEntity entity,HumanoidModel<?> source,PoseStack p,MultiBufferSource buffers,int light,int overlay) {
+        var body=RobotBody.shape(entity);
+        if(body==null)return false;
+        if(body.boxes().isEmpty())return true;
+        var mesh=mesh(entity,body);
+        if(TRACE_POSE&&entity==Minecraft.getInstance().player&&entity.tickCount%4==0&&entity.tickCount!=lastTraceTick){
+            lastTraceTick=entity.tickCount;
+            com.mojang.logging.LogUtils.getLogger().info("Robot posed parts: tick={} arm={} {} leg={} {} occupiedArms={} {} occupiedLegs={} {}",
+                entity.tickCount,source.rightArm.xRot,source.leftArm.xRot,source.rightLeg.xRot,source.leftLeg.xRot,
+                mesh.occupied(2),mesh.occupied(3),mesh.occupied(4),mesh.occupied(5));
+        }
+        drawBone(mesh,0,source.head,p,buffers,light,overlay);
+        drawBone(mesh,1,source.body,p,buffers,light,overlay);
+        drawBone(mesh,2,source.rightArm,p,buffers,light,overlay);
+        drawBone(mesh,3,source.leftArm,p,buffers,light,overlay);
+        drawBone(mesh,4,source.rightLeg,p,buffers,light,overlay);
+        drawBone(mesh,5,source.leftLeg,p,buffers,light,overlay);
+        return true;
+    }
+    public static boolean drawFirstPersonArm(AbstractClientPlayer player,boolean right,ModelPart arm,
+            PoseStack pose,MultiBufferSource buffers,int light,int overlay){
+        var body=RobotBody.shape(player);
+        if(body==null)return false;
+        if(!body.boxes().isEmpty())drawBone(mesh(player,body),right?2:3,arm,pose,buffers,light,overlay);
+        return true;
+    }
+    private static void drawBone(Mesh mesh,int i,ModelPart part,PoseStack p,MultiBufferSource buffers,int light,int overlay){
+        var quads=mesh.bones.get(i);var specials=mesh.specials.get(i);
+        if(quads.isEmpty()&&specials.isEmpty())return;
+        var rest=part.getInitialPose();
+        p.pushPose();
+        // Mesh coordinates are in vanilla bind-pose space. Never shift the body
+        // according to the lowest equipped cell: empty legs stay empty.
+        part.translateAndRotate(p);
+        p.translate(-rest.x/16f,-rest.y/16f,-rest.z/16f);
+        var pose=p.last();
+        if(!quads.isEmpty()){
+            var v=buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+            for(BakedQuad q:quads)v.putBulkData(pose,q,1,1,1,1,light,overlay);
+        }
+        for(Special special:specials){
+            var box=special.bounds();
             p.pushPose();
-            p.translate(0,body.bottom()*3*PX,0);
-            part.translateAndRotate(p);
-            p.translate(-rest.x/16f,-rest.y/16f,-rest.z/16f);
-            var pose=p.last();
-            if(!quads.isEmpty()){
-                var v=buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
-                for(BakedQuad q:quads)v.putBulkData(pose,q,1,1,1,1,light,overlay);
-            }
-            for(Special special:specials){
-                var box=special.bounds();
-                p.pushPose();
-                p.translate(box.x(),box.y()+box.height(),box.z()+box.depth());
-                p.scale(box.width(),-box.height(),-box.depth());
-                renderCell(special.state(),p,buffers,light,overlay);
-                p.popPose();
-            }
+            p.translate(box.x(),box.y()+box.height(),box.z()+box.depth());
+            p.scale(box.width(),-box.height(),-box.depth());
+            renderCell(special.state(),p,buffers,light,overlay);
             p.popPose();
         }
-        return true;
+        p.popPose();
     }
     private static int group(RobotAssembly.Cell c){return switch(c.part()){
         case "头部"->0;case "躯干"->1;case "左臂"->2;case "右臂"->3;case "左腿"->4;default->5;
