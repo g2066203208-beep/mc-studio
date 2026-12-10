@@ -1,0 +1,1 @@
+Ghost redesign uses the original stock Steve and Alex 64×64 UVs, arm widths and both skin shells; split fragments retain their original UVs. Supply steve.png and alex.png from your installed Minecraft client beside stock_skin.py. Blender study only, no game changes or game asset uploads.
