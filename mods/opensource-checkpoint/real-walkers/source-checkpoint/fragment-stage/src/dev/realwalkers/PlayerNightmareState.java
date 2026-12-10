@@ -39,7 +39,7 @@ public final class PlayerNightmareState {
         observer.connection.send(new ClientboundSetScorePacket(holder(target).getScoreboardName(),KEY,rank(target),Optional.empty(),Optional.empty()));
     }
     @SubscribeEvent public static void cmd(RegisterCommandsEvent e){
-        form(e,"nightmareform",4);form(e,"ferrymanform",5);
+        form(e,"nightmareform",4);form(e,"ferrymanform",5);form(e,"reaperform",6);
     }
     private static void form(RegisterCommandsEvent e,String name,int rank){
         e.getDispatcher().register(Commands.literal(name).requires(s->s.hasPermission(2))

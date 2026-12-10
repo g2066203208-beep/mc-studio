@@ -93,14 +93,14 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
       {.51f,.22f,.78f,.93f},{.15f,.076f,.24f,.73f}};
     private void emit(NightmareMesh.Batch q,PoseStack stack,VertexConsumer v,int light,int overlay){
         var p=stack.last();var f=q.quads();int material=q.material();var c=COLOR[material];
-        float sway=handSway(q);
+        float sway=handSway(q); boolean headGrip=material==3&&q.bone()==0;
         for(int pos=0;pos<f.length;pos+=23)for(int i=pos+3;i<pos+23;i+=5)
-            v.addVertex(p,f[i],f[i+1]+sway,f[i+2])
+            v.addVertex(p,headGrip?f[i]*1.19f:f[i],headGrip?(f[i+1]+.22f)*1.11f-.22f+sway:f[i+1]+sway,headGrip?f[i+2]+.012f:f[i+2])
             .setColor(c[0],c[1],c[2],c[3]*(material==3?f[i+4]:1)).setUv(material<2?f[i+3]:.5f,material<2?f[i+4]:.5f)
             .setOverlay(overlay).setLight(light).setNormal(p,f[pos],f[pos+1],f[pos+2]);
     }
     private float handSway(NightmareMesh.Batch q){
-        return 0; // locked grip: no independent mesh drift
+        return q.material()==3&&!combat?.0045f*(float)Math.sin(clock*.145f+phase+q.hand()*.9f):0; // movement stays tight to the held part
     }
     private void emitLink(NightmareMesh.Batch q,PoseStack stack,VertexConsumer v,int light){
         var p=stack.last();joint.set(p.pose());var f=q.quads();var r=rest[q.bone()];

@@ -20,6 +20,7 @@ final class FerrymanLayer {
     private static final ResourceLocation STEVE=ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
     private static final ResourceLocation ALEX=ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png");
     private static final RenderType CHAIN=RenderType.entityCutoutNoCull(ResourceLocation.withDefaultNamespace("textures/block/chain.png"));
+    private static final RenderType WOVEN=RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/undead/ferryman_weave.png"));
     private static final RenderType METAL=RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/undead/recovery_white.png"));
     private static EntityModelSet owner;
     private static net.minecraft.world.item.ItemStack carriedCage;
@@ -73,7 +74,7 @@ final class FerrymanLayer {
     private static void attire(PoseStack p,MultiBufferSource b,PlayerModel<?> host,LivingEntity actor,int light,float age){
         boolean slim=actor instanceof net.minecraft.client.player.AbstractClientPlayer player
             ? player.getSkin().model()==net.minecraft.client.resources.PlayerSkin.Model.SLIM : UndeadLook.slim(actor.getUUID());
-        FerrymanSoftCloth.draw(p,b.getBuffer(METAL),host,light,age,actor.getId(),slim);
+        FerrymanSoftCloth.draw(p,b.getBuffer(WOVEN),host,light,age,actor.getId(),slim);
     }
     private static float sin(float f){return (float)Math.sin(f);}
     private static float cos(float f){return (float)Math.cos(f);}

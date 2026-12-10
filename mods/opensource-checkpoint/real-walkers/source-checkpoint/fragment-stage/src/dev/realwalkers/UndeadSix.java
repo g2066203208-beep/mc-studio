@@ -15,7 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 
 final class UndeadSix {
     private static EntityRendererProvider.Context world;
-    private static Spectral wide,slim,fragmentWide,fragmentSlim,nightmareWide,nightmareSlim;
+    private static Spectral wide,slim,fragmentWide,fragmentSlim,nightmareWide,nightmareSlim,reaperWide,reaperSlim;
     private static final ResourceLocation STEVE=ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
     private static final ResourceLocation ALEX=ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png");
     private static final ResourceLocation WHITE=tex("recovery_white");
@@ -29,11 +29,12 @@ final class UndeadSix {
             world=context; wide=new Spectral(context,false,false); slim=new Spectral(context,true,false);
             fragmentWide=new Spectral(context,false,true);fragmentSlim=new Spectral(context,true,true);
             nightmareWide=new Spectral(context,false,false,true);nightmareSlim=new Spectral(context,true,false,true);
+            reaperWide=new Spectral(context,false,false,false,true);reaperSlim=new Spectral(context,true,false,false,true);
         }
         boolean useSlim=UndeadLook.slim(w.getUUID());
-        var r=stage==3?(useSlim?fragmentSlim:fragmentWide):stage==4?(useSlim?nightmareSlim:nightmareWide):(useSlim?slim:wide);
+        var r=stage==3?(useSlim?fragmentSlim:fragmentWide):stage==4?(useSlim?nightmareSlim:nightmareWide):stage==6?(useSlim?reaperSlim:reaperWide):(useSlim?slim:wide);
         pose.pushPose();
-        if(stage==3||stage==5)pose.translate(0,(stage==3?.27:.17)+Math.sin((w.tickCount+partial)*.11+w.getId())*.034,0);
+        if(stage==3||stage==5||stage==6)pose.translate(0,(stage==3?.27:stage==6?.24:.17)+Math.sin((w.tickCount+partial)*.11+w.getId())*.034,0);
         r.render(w,yaw,partial,pose,bs,light);pose.popPose();return true;
     }
     private static final class Spectral extends MobRenderer<Walker,PlayerModel<Walker>> {
@@ -42,7 +43,10 @@ final class UndeadSix {
             this(context,slim,broken,false);
         }
         Spectral(EntityRendererProvider.Context context, boolean slim,boolean broken,boolean nightmare){
-            super(context,nightmare?new NightmareModel<Walker>(context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim):renderModel(context,slim,broken),.25f);
+            this(context,slim,broken,nightmare,false);
+        }
+        Spectral(EntityRendererProvider.Context context,boolean slim,boolean broken,boolean nightmare,boolean reaper){
+            super(context,reaper?new ReaperBody(context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim):nightmare?new NightmareModel<Walker>(context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim):renderModel(context,slim,broken),.25f);
             this.slim=slim;
             addLayer(new ItemInHandLayer<>(this,context.getItemInHandRenderer()));
             addLayer(new RenderLayer<Walker,PlayerModel<Walker>>(this){
@@ -51,7 +55,7 @@ final class UndeadSix {
                     if(w.isInvisible())return;
                     if(m instanceof NightmareModel<?> nightmareModel)nightmareModel.shadows(p,b,light);
                     if(w.undeadStage()==5)FerrymanLayer.render(p,b,m,w,light,age);
-                    if(w.undeadStage()==6){shade(p,b,m,w,light,age,true);if(!holding(w,RestoredUndeadItems.SCYTHE.get()))scythe(p,b,m,light);}
+                    if(w.undeadStage()==6)ReaperFog.render(p,b,m,w,light,age);
                 }
             });
         }
@@ -61,60 +65,18 @@ final class UndeadSix {
             return super.getRenderType(w,visible,translucent,outline);
         }
         @Override public ResourceLocation getTextureLocation(Walker w){
-            if(w.undeadStage()==3||w.undeadStage()==4||w.undeadStage()==5)return slim?ALEX:STEVE;
+            if(w.undeadStage()>=3&&w.undeadStage()<=6)return slim?ALEX:STEVE;
             return tex("recovery_"+w.undeadStage()+(slim?"_slim":"_wide"));
+        }
+    }
+    private static final class ReaperBody extends PlayerModel<Walker> {
+        ReaperBody(net.minecraft.client.model.geom.ModelPart root,boolean slim){super(root,slim);}
+        @Override public void renderToBuffer(PoseStack p,VertexConsumer v,int light,int overlay,int color){
+           super.renderToBuffer(p,v,light,overlay,0x824B4A60);
         }
     }
     private static PlayerModel<Walker> renderModel(EntityRendererProvider.Context context,boolean slim,boolean broken){
         var root=context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER);
         return broken ? new IntactGhostModel(root,slim) : new PlayerModel<>(root,slim);
-    }
-    private static boolean holding(Walker w,net.minecraft.world.item.Item item){return w.getMainHandItem().is(item)||w.getOffhandItem().is(item);}
-    private static void shade(PoseStack p,MultiBufferSource b,PlayerModel<Walker> m,Walker actor,int light,float age,boolean death){
-        var v=b.getBuffer(SMOKE);
-        p.pushPose();m.body.translateAndRotate(p);
-        float clock=age*.16f+actor.getId()*.27f;
-        int count=death?49:16;
-        for(int i=0;i<count;i++){
-            float h=(i%9)/8f;
-            float a=(float)(i*.731+Math.sin(clock+i)*.17);
-            float radius=(death?5.5f:4.22f)+h*h*(death?3.28f:1.5f);
-            float x=(float)Math.sin(a)*radius+.83f*(float)Math.sin(clock-h*1.1+i*.39);
-            float z=(float)Math.cos(a)*(radius*.69f)+h*h*(death?1.55f:0);
-            float y=h*(death?24:17)+(float)Math.sin(clock-i*.61)*.82f;
-            float w=(death?2.35f:1.57f)+(i%3)*.37f;
-            cube(v,p,x-w/2,y,z-w/2,x+w/2,y+w*(death?1.48f:1.1f),z+w/2,death?.075f:.15f,death?.66f:.34f,light);
-        }
-        p.popPose();
-        if(death){
-            p.pushPose();m.head.translateAndRotate(p);
-            for(int i=0;i<12;i++){
-                float a=.525f*i, x=(float)Math.sin(a)*4.1f,z=(float)Math.cos(a)*3.9f;
-                if(z<-.8f&&Math.abs(x)<3.8f)continue;
-                float y=-7.3f+(i%3)*1.3f;
-                cube(v,p,x-1.17f,y-1.5f,z-1.10f,x+1.17f,y+3.5f,z+1.10f,.07f,.70f,light);
-            }
-            p.popPose();
-        }
-    }
-    private static void scythe(PoseStack p,MultiBufferSource b,PlayerModel<Walker> m,int light){
-        var v=b.getBuffer(MATERIAL);
-        p.pushPose();m.rightArm.translateAndRotate(p);p.translate(-.067,.59,-.01);
-        p.mulPose(com.mojang.math.Axis.XP.rotation(-m.rightArm.xRot*.94f));
-        cube(v,p,-.36f,-17,-.31f,.36f,9,.31f,.26f,1,light);
-        cube(v,p,-.65f,-16.9f,-.44f,4.2f,-15.25f,.44f,.55f,1,light);
-        cube(v,p,3.8f,-16.5f,-.36f,7.95f,-14.82f,.34f,.55f,1,light);
-        cube(v,p,7.2f,-15.58f,-.34f,9.85f,-13.48f,.34f,.48f,1,light);
-        cube(v,p,9.52f,-14.28f,-.25f,10.68f,-12.3f,.25f,.49f,1,light);
-        p.popPose();
-    }
-    private static void cube(VertexConsumer v,PoseStack p,float x,float y,float z,float x1,float y1,float z1,float g,float alpha,int light){
-        var q=p.last();
-        for(int s=0;s<6;s++){
-            float k=g*(s==2?1.13f:s==3?.70f:s<2?.87f:1f);var n=N[s];
-            for(int i:FACE[s])v.addVertex(q,((i&4)==0?x:x1)/16,((i&2)==0?y:y1)/16,((i&1)==0?z:z1)/16)
-                .setColor(k*.91f,k*.95f,k,alpha).setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(light).setNormal(q,n[0],n[1],n[2]);
-        }
     }
 }

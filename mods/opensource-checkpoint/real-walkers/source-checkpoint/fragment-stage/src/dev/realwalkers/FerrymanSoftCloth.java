@@ -55,7 +55,7 @@ final class FerrymanSoftCloth {
     }
     private static void sleeve(VertexConsumer v,PoseStack p,int light,ModelPart arm,int side,boolean slim,float age){
         if(!arm.visible)return;float outer=side*(slim?2.34f:3.30f),inner=-side*.39f;
-        float wave=.23f*(float)Math.sin(age*.14f);
+        float wave=.19f*(float)Math.sin(age*.14f);
         p.pushPose();arm.translateAndRotate(p);
         // Open at the inner arm and loose on the outside; no shell in the underarm gap.
         for(int k=-1;k<=1;k+=2){
@@ -113,9 +113,9 @@ final class FerrymanSoftCloth {
         A.set(bx-ax,by-ay,bz-az);B.set(dx-ax,dy-ay,dz-az);A.cross(B,N);
         if(N.lengthSquared()<.000001f)return;N.normalize();
         var m=p.last();
-        vtx(v,m,ax,ay,az,c,light);vtx(v,m,bx,by,bz,c,light);vtx(v,m,cx,cy,cz,c,light);vtx(v,m,dx,dy,dz,c,light);
+        vtx(v,m,ax,ay,az,c,light,0,0);vtx(v,m,bx,by,bz,c,light,1,0);vtx(v,m,cx,cy,cz,c,light,1,1);vtx(v,m,dx,dy,dz,c,light,0,1);
     }
-    private static void vtx(VertexConsumer v,PoseStack.Pose p,float x,float y,float z,int c,int light){
-        v.addVertex(p,x/16,y/16,z/16).setColor(c).setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(p,N.x,N.y,N.z);
+    private static void vtx(VertexConsumer v,PoseStack.Pose p,float x,float y,float z,int c,int light,float u,float w){
+        v.addVertex(p,x/16,y/16,z/16).setColor(c).setUv(u,w).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(p,N.x,N.y,N.z);
     }
 }

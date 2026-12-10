@@ -24,6 +24,12 @@ public final class PlayerNightmareRender {
             FerrymanLayer.render(pose,buffers,vanilla,p,light,p.tickCount+partial);
             return true;
         }
+        if(form==6){
+            if(TOUCH)TouchLegs.ferryman(p,vanilla);
+            vanilla.renderToBuffer(pose,buffers.getBuffer(RenderType.entityTranslucentCull(p.getSkin().texture())),light,overlay,0x824B4A60);
+            ReaperFog.render(pose,buffers,vanilla,p,light,p.tickCount+partial);
+            return true;
+        }
         if(form!=4)return false;
         var current=Minecraft.getInstance().getEntityModels();
         if(owner!=current){owner=current;wide=null;slim=null;}
@@ -53,7 +59,15 @@ public final class PlayerNightmareRender {
             if(traben.entity_model_features.EMFAnimationApi.isModelAnimatedByEMF(model))return;
             var m=playerBones(model);
             strm.touchnmotion.footgrounding.compat.FootGrounding.recordAnimated(p.getUUID(),m);
+            var before=model.rightLeg.y;
+            var leftBefore=model.leftLeg.y;
+            long t=TRACE?System.nanoTime():0;
             strm.touchnmotion.footgrounding.compat.FootGrounding.apply(p.getUUID(),m);
+            if(TRACE&&lastTick!=p.tickCount&&p.tickCount%8==0){
+                lastTick=p.tickCount;
+                com.mojang.logging.LogUtils.getLogger().info("Real Walkers Touch cloth: tick={} right={} left={} applyMicros={} subtleOnly=true",
+                 p.tickCount,model.rightLeg.y-before,model.leftLeg.y-leftBefore,(System.nanoTime()-t)/1000);
+            }
             model.jacket.copyFrom(model.body);
             model.leftSleeve.copyFrom(model.leftArm);model.rightSleeve.copyFrom(model.rightArm);
             model.leftPants.copyFrom(model.leftLeg);model.rightPants.copyFrom(model.rightLeg);

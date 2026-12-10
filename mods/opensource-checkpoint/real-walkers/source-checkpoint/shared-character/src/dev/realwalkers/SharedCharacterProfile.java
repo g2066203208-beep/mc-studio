@@ -41,7 +41,7 @@ public final class SharedCharacterProfile {
         if(actor instanceof Walker npc)return npcAppearance(npc.angelWings(),npc.undeadStage());
         if(actor instanceof Player player){
             int form=PlayerNightmareState.rank(player);
-            if(form==4||form==5)return UNDEAD[form];
+            if(form>=4&&form<=6)return UNDEAD[form];
             int rank=AngelPlayerRanks.rawRank(player);
             return playerAppearance(rank,!valid(rank)&&Gate.angel(player));
         }
