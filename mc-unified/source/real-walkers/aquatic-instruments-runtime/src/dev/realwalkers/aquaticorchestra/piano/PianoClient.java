@@ -141,19 +141,20 @@ public final class PianoClient {
             boolean grand=s.kind()==0;
             // Full common 88-note surface; for the compact electronic instrument
             // this is a floating practice layer, not a larger held model.
-            cuboid(p,v,-.98,.84,.94,.98,.98,grand?1.82:1.24,0x214452);
-            cuboid(p,v,-.98,.96,grand?1.75:1.18,.98,1.04,grand?1.91:1.24,0x527f83);
+            if(grand){
+                for(var part:GrandCase.PARTS)
+                    faces(p,v,part.x(),part.y(),part.z(),part.X(),part.Y(),part.Z(),part.rgb(),part.faces());
+            }else{
+                cuboid(p,v,-.98,.84,.94,.98,.98,1.24,0x214452);
+                cuboid(p,v,-.98,.96,1.18,.98,1.04,1.24,0x527f83);
+            }
             for(var k:PianoKeys.KEYS){
                 var b=k.bounds();
                 boolean down=(k.midi()==struck&&m.level.getGameTime()-struckAt<5);
-                int c=k.black()?(down?0x66b0a5:k.midi()==hovered?0x53857e:0x293b4a):
-                    (down?0x82d6c7:k.midi()==hovered?0xcde9cf:0xf0e7d5);
+                int c=k.black()?(down?0x66b0a5:k.midi()==hovered?0x53857e:0x29384a):
+                    (down?0x82d6c7:k.midi()==hovered?0xcde9cf:(grand&&k.midi()%2==0?0xe6d7bb:0xf1e6cb));
                 double dy=down?.008:0;
                 cuboid(p,v,b.minX,b.minY-dy,b.minZ,b.maxX,b.maxY-dy,b.maxZ,c);
-            }
-            if(grand)for(int sign:new int[]{-1,1}){
-                double xx=sign*.87;
-                cuboid(p,v,xx-.055,0,1.06,xx+.055,.85,1.16,0x294a5e);
             }
         }
         buf.endBatch(RenderType.debugQuads());
