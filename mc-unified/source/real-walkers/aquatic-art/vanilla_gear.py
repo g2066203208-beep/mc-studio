@@ -95,97 +95,85 @@ def voxels(k,name,cells):
     return o
 
 def turtle(k):
-    c={}
-    # A long domed shell with clipped shoulders, asymmetric pigmentation,
-    # olive perimeter and separate polygonal (pixel-stair) scutes.
-    layers=[
-      (2,2,(4,5,5,6,6,7,7,7,7,7,7,7,6,6,5,4)),
-      (3,3,(5,6,6,7,7,7,8,8,8,8,7,7,7,6,5,4)),
-      (4,3,(4,5,6,6,7,7,7,8,8,7,7,7,6,6,5,4)),
-      (5,4,(4,5,5,6,6,7,7,7,7,7,7,6,6,5,4,3)),
-      (6,5,(0,3,4,5,5,6,6,6,6,6,5,5,4,3,0,0)),
-      (7,6,(0,0,3,3,4,5,5,5,5,5,4,4,3,0,0,0)),
-      (8,7,(0,0,0,2,3,4,4,5,5,4,4,3,2,0,0,0)),
-    ]
-    seeds=[(0,13),(0,17),(0,21),(0,24),(-4,15),(4,15),(-4,19),(4,19),(-4,23),(4,23)]
-    palettes=['9AB471','819E57','719950','9FAE70','567A3D','678D4A','7A9D56','88A85C','628845','78A052']
-    for y,_,rows in layers:
-      for j,radius in enumerate(rows):
-       if not radius:continue
-       z=j+10
-       for x in range(-radius,radius):
-        q=abs(x+.5)
-        if y<=4:
-          color=("304938" if y==2 else "68835A")
-          if y>=3 and (q>radius-1.5 or j in (0,15)):
-            color=("A39F66" if (abs(x)+j)%4 not in (0,1) else "777B50")
-        else:
-          ranked=sorted(((x+.5-u)**2*.95+(z+.5-v)**2,i) for i,(u,v) in enumerate(seeds))
-          diff=ranked[1][0]-ranked[0][0]
-          color="3F5E3F" if diff<2.14 else palettes[ranked[0][1]]
-          if diff>2.14 and (x*3+z*7+y)%13==0:color="ACC17A"
-        c[x,y,z]=color
-    voxels(k,"海龟｜隆起大背甲",c)
+    # High green shell shaped from the vanilla sea turtle palette. Fewer
+    # color bands, larger scutes, and one continuous ivory-olive lip.
+    c={}; rim={10:3,11:5,12:6,13:7,14:7,15:8,16:8,17:8,18:8,
+       19:8,20:8,21:8,22:7,23:7,24:6,25:5,26:3}
+    scales=[(0,12),(0,16),(0,21),(0,25),(-5,14),(5,14),(-5,19),(5,19),(-5,23),(5,23)]
+    palette=['388D3A','3FA442','388D3A','3FA442','256433','30723F','2B7138','388D3A','30723F','256433']
+    for z,r in rim.items():
+      for x in range(-r,r):
+        q=abs(x+.5)/r
+        for y in range(2,4):c[x,y,z]="365338" if y==2 else "828854"
+        domed=2+(0 if q>.82 else 1 if q>.62 else 2 if q>.35 else 3)
+        if z in (10,11,25,26):domed=max(2,domed-2)
+        if z in (12,24):domed=max(2,domed-1)
+        for h in range(domed):
+            y=4+h
+            ordered=sorted(((x+.5-a)**2*.88+(z+.5-b)**2,i) for i,(a,b) in enumerate(scales))
+            delta=ordered[1][0]-ordered[0][0]
+            color=palette[ordered[0][1]]
+            if q>.76 or z in (10,26):color="948B63"
+            elif delta<=2.5:color="1B5B31"
+            elif delta>11 and (abs(x)+z)%6==0:color="47BF4A"
+            c[x,y,z]=color
+    voxels(k,"海龟｜圆拱甲",c)
 
 def puffer(k):
-    for sign in (-1,1):
+    # A pair of short amber pectoral fins, built with four curved rays;
+    # the tips sit behind and beyond even the wide Steve sleeves.
+    for side in (-1,1):
       c={}
-      # Curved sweep, broad root → narrow tip, with a staggered pixel fringe.
-      for z,(inner,outer,y0) in {14:(7,8,3),15:(6,10,3),16:(5,11,2),17:(4,11,2),18:(4,10,2),19:(5,8,2),20:(6,7,3)}.items():
-       for x in range(inner,outer+1):
-         a=x if sign==1 else -1-x
-         color="DEA15D" if x<outer-1 else "ECCD90"
-         if z in (14,17,19) and x>=inner+1:color="F3D89B"
-         if x==inner:color="B87B53"
-         c[a,y0,z]=color
-         if x in (4,5,6):c[a,y0+1,z]="AE704B"
-      voxels(k,"河豚｜左胸鳍" if sign>0 else "河豚｜右胸鳍",c)
+      for row,(z,root,tip,y) in enumerate(((15,6,9,3),(16,5,11,3),(17,4,11,2),
+                   (18,4,10,2),(19,4,8,2),(20,5,7,3))):
+       for a in range(root,tip+1):
+        x=a if side>0 else -1-a
+        color="BF841B" if a<root+2 else "D2A44D"
+        if row in (1,3,5) and a>root:color="EECF9B"
+        if a==tip:color="FCE5BC"
+        c[x,y,z]=color
+        if a in (4,5):c[x,y+1,z]="B67826"
+      voxels(k,"河豚｜左胸鳍" if side>0 else "河豚｜右胸鳍",c)
     c={}
-    for z in range(14,23):
-     r=(2,3,4,4,4,4,4,3,2)[z-14]
-     for x in range(-r,r):
-      color=("C18452" if abs(x+.5)>r-1.4 else "E1AB64")
-      c[x,2,z]=color
-      if abs(x+.5)<r-.6 and z not in (14,22):c[x,3,z]=color
-    # Short two-pixel quills at the upper/mid back and flanks, not a waist belt.
-    for x,z in [(-3,16),(2,16),(-4,18),(3,18),(-3,21),(2,21),(-1,22),(0,19),(-1,17)]:
-      c[x,4,z]="906148";c[x,5,z]="EBC48F"
-      if (x+z)%2==0:c[x,4,z+1]="B37951"
-    voxels(k,"河豚｜背部和两侧短刺",c)
+    rim={14:2,15:3,16:4,17:5,18:5,19:5,20:4,21:3,22:2}
+    for z,r in rim.items():
+      for x in range(-r,r):
+        c[x,2,z]="B67826"
+        if abs(x+.5)<r-.5:c[x,3,z]="D8951A" if z>=20 else "D2A44D"
+        if abs(x+.5)<r-1.5 and 16<=z<=21:c[x,4,z]="BF841B"
+    # Only nine visible recessed barbs, with vanilla cream tips.
+    for x,z,y in [(-4,18,4),(3,18,4),(-3,20,5),(2,20,5),(-3,16,5),(2,16,5),(-1,18,5),(-1,21,5),(-1,15,4)]:
+        c[x,y,z]="B67826";c[x,y+1,z]="FCE5BC"
+    voxels(k,"河豚｜背甲和短刺",c)
     c={}
-    for y,zs in [(2,[12,13]),(3,[12,13]),(4,[12,13]),(5,[11,12,13,14]),(6,[10,11,12,13,14,15]),(7,[10,11,14,15])]:
+    for y,zs in [(2,[12,13]),(3,[12,13]),(4,[12,13]),(5,[11,12,13,14]),(6,[11,12,13,14]),(7,[11,14])]:
       for z in zs:
-       c[0,y,z]="F2D095" if y>=6 else "BE8155"
-       if y<=4:c[-1,y,z]="AE7549"
-    voxels(k,"河豚｜短鱼尾",c)
+          c[0,y,z]="D2A44D" if y<=5 else "EECF9B"
+          if y<=3:c[-1,y,z]="B67826"
+    voxels(k,"河豚｜小尾鳍",c)
 
 def squid(k):
+    # Low hood: 5 px above the base instead of 10. A single long mantle
+    # narrows behind the wearer; small lateral fins blend into the hood.
     c={}
-    # Long mantle swept back, an open face, a rear skirt and two fins joined
-    # to the helmet's side panels. Low brow; no point sticking straight up.
-    for z,r,front,back in [(28,4,3,5),(29,4,2,5),(30,4,1,6),(31,4,0,7),
-        (32,5,-4,7),(33,5,-4,7),(34,4,-3,8),(35,4,-2,8),(36,3,-1,9),
-        (37,3,0,9),(38,2,2,10),(39,1,4,10),(40,1,7,10)]:
-      for x in range(-r,r):
-       for y in range(front,back+1):
-        if z<32 and y<4 and abs(x+.5)<3.5:continue
-        if abs(x+.5)>=r-.5 and (y==front or y==back) and r>=4:continue
-        color="79445E"
-        if z>=35:color="A56B83"
-        if y<=front+1 and z>=32:color="B77A8D"
-        if y==back:color="8C5271"
-        if z in (28,29):color="543C59"
-        c[x,y,z]=color
-    for sign in (-1,1):
-      for z,extent,y0,y1 in [(28,4,3,4),(29,5,2,5),(30,6,1,5),
-          (31,7,0,5),(32,7,-1,5),(33,6,0,5),(34,5,1,5),(35,4,2,5)]:
-       for x in range(3,extent+1):
-        v=x if sign==1 else -1-x
-        for y in range(y0,y1+1):
-         if x==extent and y in (y0,y1):continue
-         color="B5768C" if x>=extent-1 or y==y0 else "8A4E6C"
-         if z==31 and y==y0+1:color="D398A1"
-         c[v,y,z]=color
-    voxels(k,"鱿鱼｜一体后掠头罩和两侧鳍",c)
+    for y,r,lo,hi in [(-4,3,32,33),(-3,4,32,34),(-2,4,31,35),(-1,4,31,36),
+         (0,5,30,36),(1,5,30,36),(2,5,29,36),(3,5,28,36),(4,5,28,36),(5,4,28,36),
+         (6,4,29,36),(7,4,29,36),(8,3,30,36),(9,3,31,36),(10,2,32,35),(11,1,33,35)]:
+      for z in range(lo,hi+1):
+        xrad=r-(1 if z==hi and r>=3 else 0)
+        for x in range(-xrad,xrad):
+          if y<4 and z<32 and -4<=x<4:continue
+          color="223B4D" if z<=30 else ("546D80" if z>=35 else "385265")
+          if abs(x+.5)>xrad-.65 and z in (31,32):color="406078"
+          c[x,y,z]=color
+    for side in (-1,1):
+      for y,inner,outer,z0,z1 in [(0,4,5,31,32),(1,4,6,31,32),(2,4,7,31,32),
+                 (3,4,7,31,32),(4,4,7,31,32),(5,4,6,31,33),(6,4,5,31,33),(7,3,5,32,33),(8,3,4,32,33)]:
+        for a in range(inner,outer+1):
+          x=a if side>0 else -1-a
+          for z in range(z0,z1+1):
+           if a==outer and z==z0 and y not in (3,4):continue
+           c[x,y,z]="708899" if a==outer and z==z1 else "406078"
+    voxels(k,"鱿鱼｜原版乌青色后掠尖帽",c)
 def gear(k,key):
     {"turtle":turtle,"puffer":puffer,"squid":squid}[key](k)
