@@ -52,11 +52,15 @@ public final class RobotAssemblyClient {
         RobotAssembly.View view;
         final Vector3f[] projected=new Vector3f[RobotAssembly.CELLS.length];
         int ix=-1,selected=-1,carried=-1;
-        boolean carriedMoved;
+        boolean carriedMoved,slim;
         CameraType previousCamera;
         float pointerX,pointerY;
         PlayerModel<AbstractClientPlayer> mannequin;
         final Vector3f[][] corners=new Vector3f[RobotAssembly.CELLS.length][8];
+        final float[][] volumes=new float[RobotAssembly.CELLS.length][6];
+        final org.joml.Matrix4f screenToAssembly=new org.joml.Matrix4f();
+        boolean frameReady;
+        private final Vector3f rayStart=new Vector3f(),rayEnd=new Vector3f();
         static final int[][] WIRES={{0,1},{1,3},{3,2},{2,0},{4,5},{5,7},{7,6},{6,4},{0,4},{1,5},{2,6},{3,7}};
         float yaw=0,pitch=6,zoom=1;
         boolean dragging=false;
@@ -66,7 +70,7 @@ public final class RobotAssemblyClient {
                 previousCamera=minecraft.options.getCameraType();
                 minecraft.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
             }
-            boolean slim=minecraft.player.getSkin().model()==PlayerSkin.Model.SLIM;
+            slim=minecraft.player.getSkin().model()==PlayerSkin.Model.SLIM;
             mannequin=new PlayerModel<>(minecraft.getEntityModels().bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim);
         }
         @Override public void removed(){
@@ -74,12 +78,12 @@ public final class RobotAssemblyClient {
         }
         @Override public boolean isPauseScreen(){return false;}
         void drawBody(GuiGraphics g){
-            var p=g.pose();p.pushPose();p.translate(.5,8,0);
+            var p=g.pose();p.pushPose();p.translate(.5,6,0);
             var vertex=g.bufferSource().getBuffer(RenderType.entityTranslucent(minecraft.player.getSkin().texture()));
             for(ModelPart part:new ModelPart[]{mannequin.head,mannequin.hat,mannequin.body,mannequin.jacket,
                 mannequin.leftArm,mannequin.rightArm,mannequin.leftSleeve,mannequin.rightSleeve,
                 mannequin.leftLeg,mannequin.rightLeg,mannequin.leftPants,mannequin.rightPants}){
-                p.pushPose();p.scale(4,part==mannequin.head||part==mannequin.hat?-4:-16f/3,4);
+                p.pushPose();p.scale(4,-4,-4);
                 part.render(p,vertex,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0x90FFFFFF);
                 p.popPose();
             }
@@ -103,19 +107,26 @@ public final class RobotAssemblyClient {
             var p=g.pose();p.pushPose();
             p.translate(width*.5,height-88,143);p.scale(unit,-unit,unit);
             p.mulPose(Axis.XP.rotationDegrees(pitch));p.mulPose(Axis.YP.rotationDegrees(yaw));
+            screenToAssembly.set(p.last().pose()).invert();frameReady=true;
             Lighting.setupFor3DItems();
             if(!RobotBody.active(minecraft.player))drawBody(g);
             for(int i=0;i<projected.length;i++){
                 var c=RobotAssembly.CELLS[i];
-                projected[i]=p.last().pose().transformPosition(new Vector3f(c.x(),c.y()+.5f,c.z()));
+                var box=RobotBodyRender.bounds(c,slim);
+                float w=box.width()*4,h=box.height()*4,d=box.depth()*4;
+                float x=.5f+box.x()*4,y=6-(box.y()+box.height())*4,z=-(box.z()+box.depth())*4;
+                var v=volumes[i];v[0]=x;v[1]=y;v[2]=z;v[3]=x+w;v[4]=y+h;v[5]=z+d;
+                if(projected[i]==null)projected[i]=new Vector3f();
+                p.last().pose().transformPosition(projected[i].set(x+w/2,y+h/2,z+d/2));
                 for(int k=0;k<8;k++){
-                    corners[i][k]=p.last().pose().transformPosition(new Vector3f(c.x()+((k&1)==0?-.49f:.49f),
-                        c.y()+((k&2)==0?.01f:.99f),c.z()+((k&4)==0?-.49f:.49f)));
+                    if(corners[i][k]==null)corners[i][k]=new Vector3f();
+                    p.last().pose().transformPosition(corners[i][k].set(x+((k&1)==0?.01f:w-.01f),
+                        y+((k&2)==0?.01f:h-.01f),z+((k&4)==0?.01f:d-.01f)));
                 }
                 var state=Block.stateById(view.blocks()[i]);
                 if(!state.isAir()){
-                    p.pushPose();p.translate(c.x()-.5,c.y(),c.z()-.5);
-                    minecraft.getBlockRenderer().renderSingleBlock(state,p,g.bufferSource(),LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);
+                    p.pushPose();p.translate(x,y,z);p.scale(w,h,d);
+                    RobotBodyRender.renderCell(state,p,g.bufferSource(),LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);
                     p.popPose();
                 }
             }
@@ -161,12 +172,23 @@ public final class RobotAssemblyClient {
             return x>=inventoryX()&&y>=inventoryY()&&c<162&&r<64?(r/16)*9+c/18:-1;
         }
         int pick(double x,double y){
-            if(y<32||y>height-74)return -1;
-            double d=12*12;int best=-1;
-            for(int i=0;i<projected.length;i++){
-                var q=projected[i];if(q==null)continue;
-                double v=(q.x-x)*(q.x-x)+(q.y-y)*(q.y-y);
-                if(v<d-.04||(Math.abs(v-d)<.04&&best>=0&&q.z>projected[best].z)){d=v;best=i;}
+            if(!frameReady||y<32||y>height-74)return -1;
+            var from=screenToAssembly.transformPosition(rayStart.set((float)x,(float)y,4096f));
+            var dir=screenToAssembly.transformPosition(rayEnd.set((float)x,(float)y,-4096f)).sub(from);
+            int best=-1;float nearest=1;
+            for(int i=0;i<volumes.length;i++){
+                var v=volumes[i];float enter=0,leave=nearest;
+                for(int axis=0;axis<3&&enter<=leave;axis++){
+                    float at=from.get(axis),speed=dir.get(axis);
+                    if(Math.abs(speed)<1e-6f){
+                        if(at<v[axis]||at>v[axis+3]){enter=1;leave=0;}
+                        continue;
+                    }
+                    float a=(v[axis]-at)/speed,b=(v[axis+3]-at)/speed;
+                    enter=Math.max(enter,Math.min(a,b));
+                    leave=Math.min(leave,Math.max(a,b));
+                }
+                if(enter<=leave&&enter<nearest){nearest=enter;best=i;}
             }
             return best;
         }
@@ -203,7 +225,7 @@ public final class RobotAssemblyClient {
         @Override public boolean mouseDragged(double x,double y,int b,double dx,double dy){
             if(b==0&&carried>=0){carriedMoved=true;return true;}
             if(!dragging&&b!=2)return false;
-            yaw+=(float)dx*.7f;pitch=Math.max(-65,Math.min(65,pitch+(float)dy*.55f));return true;
+            yaw+=(float)dx*.7f;pitch=Math.max(-89,Math.min(89,pitch+(float)dy*.55f));return true;
         }
         @Override public boolean mouseScrolled(double x,double y,double dx,double dy){
             zoom=Math.max(.55f,Math.min(1.35f,zoom+(float)dy*.10f));return true;}
