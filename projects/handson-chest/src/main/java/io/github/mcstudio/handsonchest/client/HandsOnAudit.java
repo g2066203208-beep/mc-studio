@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 public final class HandsOnAudit {
     private static final Logger LOG=LoggerFactory.getLogger("MCStudio/HandsOnAudit");
     private static boolean done;
+    private static int previousShakeTick=-1;
     private static long lastStirSample;
     private static String previousScreen="",previousHover="";
     private HandsOnAudit(){}
@@ -36,6 +37,10 @@ public final class HandsOnAudit {
             var state=station.state();
             LOG.info("MCSTUDIO_STIR {} {} {} {}",state.getControl("stirring"),state.getControl("spoon_x"),state.getControl("spoon_z"),state.getControl("progress"));
         }
+        if(mc.player.isUsingItem()&&BuiltInRegistries.ITEM.getKey(mc.player.getUseItem().getItem()).toString().equals("kaleidoscope_tavern:shaker")){
+            int ticks=mc.player.getTicksUsingItem();
+            if(ticks!=previousShakeTick){LOG.info("MCSTUDIO_SHAKER_TICKS {}",ticks);previousShakeTick=ticks;}
+        }else previousShakeTick=-1;
         if(done)return;
         done=true;
         for(StationType type:StationRegistry.all()){
