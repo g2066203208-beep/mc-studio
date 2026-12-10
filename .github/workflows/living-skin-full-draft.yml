@@ -4,6 +4,7 @@ on:
     branches: [living-skin/batch-006-staging]
     paths:
       - 'viewer/living-skin/auto-draft.py'
+      - 'viewer/living-skin/full-audit.py'
       - '.github/workflows/living-skin-full-draft.yml'
   workflow_dispatch:
 permissions:
@@ -47,6 +48,9 @@ jobs:
           python viewer/living-skin/auto-draft.py viewer/living-skin/data/corpus-v1 living-skin-qa living-skin-draft
           cat living-skin-draft/stats.json
           cp viewer/living-skin/reviewed-eyes.tsv living-skin-draft/staged-corrections.tsv
+      - name: Audit every patch and recheck non-destructive repairs
+        run: |
+          python viewer/living-skin/full-audit.py living-skin-draft living-skin-draft/audit --original viewer/living-skin/data/corpus-v1
       - uses: actions/upload-artifact@v4
         with:
           name: living-skin-all-2985-review

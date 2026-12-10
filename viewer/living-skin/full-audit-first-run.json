@@ -1,0 +1,55 @@
+{
+  "snapshot": "auto-draft-first-run 07b5072e4228ead841c59828991515ff1e7fd38b",
+  "source": 2985,
+  "patches": 9313,
+  "frames_per_patch": 240,
+  "frames_checked": 2235120,
+  "source_mismatches": 0,
+  "before": {
+    "with_visible_motion": 2893,
+    "production_no_flags": 200,
+    "loop_jump": 773,
+    "no_neutral_frame": 748,
+    "alpha_mismatch": 3,
+    "partly_occluded": 479,
+    "fully_occluded_patches_skin_count": 21,
+    "no_visible_motion": 19,
+    "missing_motion": 73,
+    "semantic_eye_review": 1932,
+    "eyes_unmarked": 767,
+    "no_front_head_eye": 681
+  },
+  "repairs": {
+    "loop_patches": 1592,
+    "loop_skins": 997,
+    "alpha_patches": 4,
+    "alpha_skin_ids": [
+      53,
+      2606
+    ],
+    "unique_corrected_skins": 999,
+    "unique_corrected_patches": 1596
+  },
+  "after": {
+    "with_visible_motion": 2893,
+    "production_no_flags": 201,
+    "loop_jump": 0,
+    "no_neutral_frame": 0,
+    "alpha_mismatch": 1,
+    "remaining_alpha_id": 80,
+    "partly_occluded": 479,
+    "fully_occluded_patches_skin_count": 21,
+    "no_visible_motion": 19,
+    "missing_motion": 73,
+    "semantic_eye_review": 1932,
+    "eyes_unmarked": 767,
+    "no_front_head_eye": 681,
+    "priority_counts": {
+      "0": 93,
+      "1": 748,
+      "2": 1943,
+      "3": 201
+    }
+  },
+  "note": "Actual local full-corpus audit and independent recheck of corrected overlay. Technical checks do not establish correct eye semantics or public publication. Original source PNGs and main branch remain unchanged."
+}
