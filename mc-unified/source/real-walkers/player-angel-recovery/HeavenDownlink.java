@@ -2,6 +2,7 @@ package dev.realwalkers;
 
 import angelgate.Gate;
 import dev.cloudwindow.HeavenReturnScene;
+import dev.cloudwindow.HeavenAperturePriority;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -56,6 +57,8 @@ public final class HeavenDownlink {
             }
             return;
         }
+        // An actual open aperture owns its eye-plane crossing before the broad floor fallback.
+        if(HeavenAperturePriority.preferPhysical(p)){HeavenAperturePriority.deferred();return;}
         // Give nearby falling items a few ticks to follow the last player out.
         var leavingChunk=p.chunkPosition();
         p.serverLevel().getChunkSource().addRegionTicket(NEARBY,leavingChunk,2,leavingChunk);

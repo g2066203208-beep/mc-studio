@@ -54,6 +54,7 @@ public final class HeavenReturnScene {
 
     public static void warm(ServerPlayer player,ServerLevel target){
         if(!ENABLED||player.isPassenger()||player.isRemoved())return;
+        if(HeavenAperturePriority.preferPhysical(player)){forget(player);return;}
         var world=player.serverLevel();
         long now=world.getGameTime();
         var velocity=player.getDeltaMovement();

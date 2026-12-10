@@ -19,10 +19,12 @@ trap 'rm -r "$O"' EXIT
 mkdir -p "$O/classes" "$O/tests"
 CP="$B:$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.txt")"
 mapfile -d '' sources < <(find "$S/src" -name '*.java' -print0 | sort -z)
+sources+=("$N/source/real-walkers/player-angel-recovery/HeavenDownlink.java")
 mapfile -d '' tests < <(find "$S/tests" -name '*.java' -print0 | sort -z)
 "$J/javac" -proc:none --release 21 -cp "$CP" -d "$O/classes" "${sources[@]}"
 "$J/javac" -proc:none --release 21 -cp "$O/classes:$CP" -d "$O/tests" "${tests[@]}"
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.HeavenReturnWindowTest
+"$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.HeavenAperturePriorityTest
 cp "$B" "$O/preview.jar"
 python3 - "$B" "$O/classes" <<'PYJSON'
 import json,sys,zipfile
@@ -30,7 +32,9 @@ from pathlib import Path
 with zipfile.ZipFile(sys.argv[1]) as base:
     config=json.loads(base.read("realwalkers.client.mixins.json"))
 assert config["package"]=="dev.realwalkers.mixin"
-for mixin in ("IrisPortalTimingMixin","SodiumPortalTimingMixin","IrisPortalReuseMixin"):
+common=config.setdefault("mixins",[])
+if "NativeCloudAperturePriorityMixin" not in common:common.append("NativeCloudAperturePriorityMixin")
+for mixin in ("IrisPortalTimingMixin","SodiumPortalTimingMixin","IrisPortalReuseMixin","IrisFrameTimingMixin"):
     if mixin not in config["client"]:config["client"].append(mixin)
 (Path(sys.argv[2])/"realwalkers.client.mixins.json").write_text(json.dumps(config,indent=2)+"\n")
 PYJSON

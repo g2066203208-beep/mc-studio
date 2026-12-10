@@ -9,7 +9,7 @@ public final class PortalSwitchTiming {
     private static final boolean TRACE=Boolean.getBoolean("nativecloud.portalSwitchTrace");
     private static final long CAP=8_000_000_000L;
     private static final Logger LOG=LoggerFactory.getLogger("native_cloud_switch");
-    public enum Phase { IRIS_DESTROY, IRIS_PREPARE, SODIUM_WORLD, FIRST_TARGET_STAGE, FIRST_PREBUILT_LAYERS }
+    public enum Phase { IRIS_DESTROY, IRIS_PREPARE, SODIUM_WORLD, IRIS_BEGIN_LEVEL, IRIS_SHADOWS, IRIS_TRANSLUCENT, IRIS_FINAL_LEVEL, IRIS_FINAL_GAME, FIRST_TARGET_STAGE, FIRST_PREBUILT_LAYERS }
     private static final long[] START=new long[Phase.values().length];
     private static final boolean[] DONE=new boolean[Phase.values().length];
     private static String target;
