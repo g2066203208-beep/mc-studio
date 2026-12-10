@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 public final class CookeryApplianceBehavior implements StationBehavior {
     private boolean lidInitialized,previousLid;
     private float lidProgress, lidClock=10;
-    private int lidBand=-1,teaBand=-1;
+    private int lidBand=-1,teaBand=-1,teaLidBand=-1;
     private net.minecraft.world.level.block.state.BlockState drawnBody;
     @Override public void onSceneReady(StationView v){lidInitialized=false;drawnBody=null;lidClock=10;lidBand=-1;}
     @Override public boolean holdsBlock(StationView v){return lidClock<.72F;}
@@ -57,6 +57,13 @@ public final class CookeryApplianceBehavior implements StationBehavior {
                 water=be.getClass().getMethod("getTeaFluidId").invoke(be).toString().equals("minecraft:water");
                 if(be.getClass().getMethod("getInput").invoke(be) instanceof ItemStack stack)input=stack;
             }}catch(ReflectiveOperationException ignored){}
+            if(v.isFocused()&&"1".equals(System.getenv("MCSTUDIO_UI_TEST"))){
+                int band=(int)(lid.phase()*16);
+                if(band!=teaLidBand){
+                    teaLidBand=band;
+                    org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info("MCSTUDIO_TEAPOT_LID {} {} {} {}",band,lid.y(),lid.z(),lid.handle());
+                }
+            }
             final boolean showWater=show&&water;
             final ItemStack leaf=input;
             v.node("tea_water").ifPresent(n->n.setVisible(showWater));

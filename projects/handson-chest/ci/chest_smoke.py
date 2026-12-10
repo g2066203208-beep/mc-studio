@@ -794,9 +794,22 @@ def test_teapot_recipe():
     x("mousemove",*node_at(sid,"teapot_lid"))
     time.sleep(.5)
     snapshot("teapot-lid-hover")
-    click_at(*node_at(sid,"teapot_lid"))
-    time.sleep(1.2)
-    snapshot("teapot-open-empty")
+    lid_log=Path("artifacts/client.log")
+    lid_offset=len(lid_log.read_text(errors="replace"))
+    cap=subprocess.Popen(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","x11grab","-video_size","1280x720","-framerate","15","-i",":99.0","-t","4","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","artifacts/teapot-lid-actual.mp4"])
+    try:
+        time.sleep(.65)
+        click_at(*node_at(sid,"teapot_lid"))
+        time.sleep(1.2)
+        snapshot("teapot-open-empty")
+    finally:
+        cap.wait(timeout=12)
+    assert cap.returncode==0,"Teapot lid capture failed"
+    motion=re.findall(r"MCSTUDIO_TEAPOT_LID (\d+) ([\d.Ee+-]+) ([\d.Ee+-]+) ([\d.Ee+-]+)",lid_log.read_text(errors="replace")[lid_offset:])
+    assert len(set(k for k,_,_,_ in motion))>=4,("Missing continuous lid movement",motion)
+    assert max(float(y) for _,y,_,_ in motion)>2,("Lid never cleared opening",motion)
+    assert min(float(z) for _,_,z,_ in motion)<-10,("Lid never left opening",motion)
+    assert max(float(a) for _,_,_,a in motion)>70,("Handle did not fold clear",motion)
     offset=len(Path("artifacts/client.log").read_text(errors="replace"))
     appliance_put(sid,0)
     assert ref_count("minecraft:water_bucket")==0,"Water not transferred"
