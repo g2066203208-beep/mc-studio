@@ -1,0 +1,1 @@
+Original Blender mesh and authored voxel cavity shapes for a first-tier undead visual study. This does not modify the Minecraft mod. Supply the Steve wide and Alex slim 64×64 skin PNGs from your own installed Minecraft client alongside the script as steve.png and alex.png, then run blender -b --python-exit-code 1 --python study.py. No Minecraft assets are committed here.
