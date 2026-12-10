@@ -62,6 +62,51 @@ abstract class ChestRendererMixin {
     }
 
     @Inject(method="render",at=@At("HEAD"),cancellable=true)
+    private void mcstudio$renderBarrel(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
+        if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_tavern:barrel"))return;
+        var view=DiegesisClient.station(entity.getBlockPos().above(2)).filter(v->v.type().id().getPath().equals("tavern_barrel")&&v.isInUse()).orElse(null);
+        if(view==null)return;
+        var renderer=((BlockEntityRenderDispatcher)(Object)this).getRenderer(entity);
+        if(renderer==null)return;
+        try{
+            var modelField=renderer.getClass().getDeclaredField("model");
+            if(!modelField.trySetAccessible())return;
+            Object model=modelField.get(renderer);
+            var rootField=model.getClass().getDeclaredField("root");
+            if(!rootField.trySetAccessible())return;
+            var root=(net.minecraft.client.model.geom.ModelPart)rootField.get(model);
+            var close=root.getChild("close");
+            var open=root.getChild("open");
+            var renderFluid=renderer.getClass().getDeclaredMethod("renderFluid",entity.getClass(),PoseStack.class,MultiBufferSource.class,int.class);
+            var renderItems=renderer.getClass().getDeclaredMethod("renderItems",entity.getClass(),PoseStack.class,MultiBufferSource.class,int.class,int.class,float.class);
+            if(!renderFluid.trySetAccessible()||!renderItems.trySetAccessible())return;
+            float angle=io.github.mcstudio.handsonchest.client.BarrelLidPose.angle(view);
+            float a=angle*net.minecraft.util.Mth.DEG_TO_RAD;
+            float cos=(float)Math.cos(a),sin=(float)Math.sin(a);
+            var old=close.storePose();boolean cv=close.visible,ov=open.visible;
+            close.visible=true;open.visible=false;
+            // Native closed lid is 16x2x16; rotate about its real north edge
+            // at local y=-32,z=1. Transform compensation preserves the hinge.
+            close.xRot=a;close.y=-32-(-32*cos-1*sin);close.z=1-(-32*sin+cos);
+            int light=LevelRenderer.getLightColor(entity.getLevel(),entity.getBlockPos());
+            pose.pushPose();
+            try{
+                pose.translate(.5,1.5,.5);
+                pose.mulPose(com.mojang.math.Axis.ZN.rotationDegrees(180));
+                var facing=entity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+                pose.mulPose(com.mojang.math.Axis.YN.rotationDegrees(180-facing.get2DDataValue()*90));
+                root.render(pose,buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern","textures/entity/brew/barrel.png"))),light,OverlayTexture.NO_OVERLAY);
+            }finally{pose.popPose();close.loadPose(old);close.visible=cv;open.visible=ov;}
+            ci.cancel();
+            if(angle>30){
+                renderFluid.invoke(renderer,entity,pose,buffers,light);
+                renderItems.invoke(renderer,entity,pose,buffers,light,OverlayTexture.NO_OVERLAY,partialTick);
+            }
+        }catch(ReflectiveOperationException|IllegalArgumentException e){/* Fall back to the native renderer on optional version mismatch. */}
+    }
+
+    @Inject(method="render",at=@At("HEAD"),cancellable=true)
     private void mcstudio$renderShaker(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
         if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_tavern:shaker"))return;
         var view=DiegesisClient.station(entity.getBlockPos()).filter(v->v.type().id().getPath().equals("tavern_shaker")&&v.isInUse()).orElse(null);

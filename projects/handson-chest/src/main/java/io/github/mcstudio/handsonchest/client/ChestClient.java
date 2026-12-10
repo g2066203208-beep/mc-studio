@@ -41,6 +41,9 @@ public final class ChestClient {
             DiegesisClient.registerModel(id);
             bus.addListener(ModelEvent.RegisterAdditional.class,e->e.register(ModelResourceLocation.standalone(id)));
         }
+        var barrelLid=ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/barrel/lid_outline");
+        DiegesisClient.registerModel(barrelLid);
+        bus.addListener(ModelEvent.RegisterAdditional.class,e->e.register(ModelResourceLocation.standalone(barrelLid)));
         bus.addListener(this::setup);
         if ("compat".equals(System.getenv("CHEST_TEST_SUITE")))
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HandsOnAudit::tick);

@@ -9,7 +9,7 @@
     ],
     "target": [
       8,
-      16,
+      15,
       8
     ],
     "fov": 48,
@@ -77,21 +77,30 @@
       "id": "lid",
       "pos": [
         8,
-        16,
-        20
+        15,
+        8
       ],
       "collider": {
         "from": [
-          -7,
+          -8,
           -1,
-          -3
+          -8
         ],
         "to": [
-          7,
-          2,
-          3
+          8,
+          1,
+          8
         ]
-      }
+      },
+      "visual": {
+        "model": "handson_chest:diegesis/barrel/lid_outline",
+        "anchor": [
+          8,
+          15,
+          8
+        ]
+      },
+      "tooltip": "Open / close barrel"
     }
   ]
 }
