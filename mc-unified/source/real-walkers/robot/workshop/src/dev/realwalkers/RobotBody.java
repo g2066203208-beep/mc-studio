@@ -3,6 +3,9 @@ package dev.realwalkers;
 import java.util.*;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -29,6 +32,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class RobotBody {
     static final String TAG="realwalkers_robot";
     static final double UNIT=.1875;
+    private static final TagKey<Block> FRAME_LIGHT=frameTag("light"), FRAME_MEDIUM=frameTag("medium"), FRAME_HEAVY=frameTag("heavy");
+    private static TagKey<Block> frameTag(String grade){
+        return TagKey.create(Registries.BLOCK,ResourceLocation.fromNamespaceAndPath("realwalkers","robot_frame_"+grade));
+    }
+    private static int structuralHp(BlockState state){
+        if(state.is(FRAME_HEAVY))return 4;
+        if(state.is(FRAME_MEDIUM))return 3;
+        return state.is(FRAME_LIGHT)?2:0;
+    }
     private static final ResourceLocation HP_ID=ResourceLocation.fromNamespaceAndPath("realwalkers","robot_chest_hp");
     private static final Map<Player,Shape> SERVER=new WeakHashMap<>();
     private static final Map<UUID,Shape> CLIENT=new HashMap<>();
@@ -43,15 +55,16 @@ public final class RobotBody {
     }
     public static boolean active(Entity e){return shape(e)!=null;}
     public static boolean empty(Entity e){var p=shape(e);return p!=null&&p.boxes.isEmpty();}
-    public record Shape(int[] states,List<AABB> boxes,int bottom,int top,int chest,double width){
+    public record Shape(int[] states,List<AABB> boxes,int bottom,int top,int frameHealth,double width){
         static Shape of(int[] ids) {
             int[] states=ids.clone();
-            int min=10,max=-1,chest=0;double ext=0;
+            int min=10,max=-1,frameHealth=0;double ext=0;
             for(int i=0;i<states.length;i++){
-                if(Block.stateById(states[i]).isAir())continue;
+                var state=Block.stateById(states[i]);
+                if(state.isAir())continue;
                 var c=RobotAssembly.CELLS[i];
                 min=Math.min(min,c.y());max=Math.max(max,c.y());
-                if(c.part().equals("躯干"))chest++;
+                if(c.part().equals("躯干"))frameHealth+=structuralHp(state);
                 ext=Math.max(ext,Math.max(Math.max(Math.abs(c.x()-1),Math.abs(c.x())),Math.max(Math.abs(c.z()-.5),Math.abs(c.z()+.5))));
             }
             if(max<0)return new Shape(states,List.of(),0,0,0,0);
@@ -71,10 +84,10 @@ public final class RobotBody {
                     }
                 }
             }
-            return new Shape(states,List.copyOf(boxes),min,max+1,chest,2*ext*UNIT);
+            return new Shape(states,List.copyOf(boxes),min,max+1,frameHealth,2*ext*UNIT);
         }
         double height(){return boxes.isEmpty()?0:(top-bottom)*UNIT;}
-        float hp(){return Math.max(1,chest*2);}
+        float hp(){return Math.max(1,frameHealth);}
     }
     record Sync(UUID player,boolean active,int[] cells) implements CustomPacketPayload {
         static final Type<Sync> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","robot_body"));
