@@ -9,7 +9,8 @@ flock -n 9 || { echo 'Stop Minecraft before updating the installed JAR'; exit 1;
 O="$(mktemp -d)"
 P="$U/instance/mods/.first-stage-wounds.tmp"
 trap 'rm -rf -- "$O"; rm -f -- "$P"' EXIT
-"$J/javac" --release 21 -d "$O" "$S/WoundLayout.java" "$S/WoundFixture.java"
+CP="$F:$(cat "$U/runtime/classpath"):$(paste -sd : "$U/runtime/build/moddev/clientLegacyClasspath.txt")"
+"$J/javac" --release 21 -proc:none -cp "$CP" -d "$O" "$S/WoundLayout.java" "$S/WoundFixture.java" "$S/ProceduralWounds.java"
 "$J/java" -cp "$O" dev.realwalkers.WoundFixture
 rm "$O/dev/realwalkers/WoundFixture.class"
 cp "$F" "$P"

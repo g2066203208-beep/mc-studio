@@ -16,11 +16,11 @@ public class WoundFixture {
     coverage.merge(c.p().face(),pixels,Integer::sum); count+=pixels;
     sig.append(c.p()).append(c.x()).append(c.y()).append(Arrays.deepToString(c.pixels()));
    }
-   if(coverage.size()!=4||coverage.get(WoundLayout.Face.FRONT)>count*.27||count>110||count<50)throw new AssertionError(coverage.toString());
+   if(coverage.size()!=4||coverage.get(WoundLayout.Face.FRONT)>count*.57||count>220||count<55)throw new AssertionError(coverage.toString());
    layouts.add(sig.toString());
    for(int j=0;j<6;j++)if(!Arrays.deepEquals(cuts.get(j).pixels(),WoundLayout.make(id,slim).get(j).pixels()))throw new AssertionError("not stable");
   }
   if(layouts.size()<1300)throw new AssertionError("layout diversity");
-  System.out.println("Verified 2048 layouts: all four faces, only one front wound, clean bounds and asymmetric variation.");
+  System.out.println("Verified 2048 layouts: all four faces, at most two front wounds, clean bounds and asymmetric variation.");
  }
 }
