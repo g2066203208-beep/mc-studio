@@ -126,11 +126,9 @@ public final class SaxClient {
             }
         }
         lastMask=now;
-        if(waiting||age%7==0){
-            waiting=false;
-            notice(m,SaxChart.LABELS[voice]+"萨克斯 §8|§r "+(chart? "跟谱 • "+hits+"/"+SaxChart.CUES.size()+" • 左/右/双按看纸签" : "自由 • 看向半音 "+freeNote(m)+" 后按左键")
-                +" §8|§r 滚轮换种 / 中键退出");
-        }
+        // All playback state is shown beside the physical keycaps. A vanilla
+        // action bar can overlap the three rows at large GUI scales.
+        if(waiting){waiting=false;notice(m,"");}
     }
     private static int freeNote(Minecraft m){
         float aim=Mth.wrapDegrees(m.player.getYRot()-yaw);
@@ -222,7 +220,7 @@ public final class SaxClient {
         {{13,14,15},{16,17,18},{19,20}}
     };
     private static double padX(int hand,int len,int idx){
-        return (hand==0?.54:-.54)+(len/2d-idx-.5)*.162;
+        return (hand==0?.62:-.62)+(len/2d-idx-.5)*.181;
     }
     private static double padY(int row){return 1.14-row*.115;}
     private static double bay(){return Z-.020;}
@@ -253,18 +251,20 @@ public final class SaxClient {
     private static void keyLabels(Minecraft m,PoseStack p,MultiBufferSource.BufferSource buf,int midi,boolean down){
         int bits=midi<0?0:SaxFingering.keys(voice,midi);
         for(int h=0;h<PAD_ROWS.length;h++){
-            nameAt(m,p,buf,h==0?"左手":"右手",h==0?.54:-.54,1.24,bay()-.041,.0085f,0xffd0eadf);
+            nameAt(m,p,buf,h==0?"左手":"右手",h==0?.62:-.62,1.24,bay()-.041,.0085f,0xffd0eadf);
             int[][] rows=PAD_ROWS[h];
             for(int r=0;r<rows.length;r++)for(int j=0;j<rows[r].length;j++){
                 int key=rows[r][j];if(key==9&&voice!=3)continue;
                 var e=SaxFingering.Key.values()[key];
                 boolean aim=bits>=0&&(bits&(1<<key))!=0,pressed=down&&aim;
                 nameAt(m,p,buf,e.label,padX(h,rows[r].length,j),padY(r)-(pressed?.017:0),
-                    bay()-(pressed?.007:.038),.0044f,0xff0c2430);
+                    bay()-(pressed?.007:.038),.0057f,0xff0c2430);
             }
         }
         if(midi>=0)nameAt(m,p,buf,"指法 "+SaxFingering.noteName(SaxFingering.written(voice,midi))+
             "  实响 "+SaxFingering.noteName(midi),0,.77,bay()-.041,.0066f,0xffd5ede4);
+        nameAt(m,p,buf,SaxChart.LABELS[voice]+"萨克斯  ·  "+(chart?hits+"/"+SaxChart.CUES.size()+"  ·  看鱼头纸签":"自由吹奏  ·  左键吹"),0,.69,bay()-.041,.0062f,0xffd5ede4);
+        nameAt(m,p,buf,"滚轮换种  /  中键退出",0,.60,bay()-.041,.0058f,0xffb4cdc8);
         buf.endBatch();
     }
     private static void badge(PoseStack p,VertexConsumer v,int index,double x,double y,double z,double w,double h){
