@@ -1,0 +1,376 @@
+{
+  "kick": {
+    "label": "底鼓",
+    "position_m": [
+      0.0,
+      -0.703125,
+      0.296875
+    ],
+    "rotation_x_degrees": 90,
+    "meshes": [
+      "lacquered stepped shell",
+      "batter and resonant heads",
+      "two hoops, tension rods and separate lugs"
+    ],
+    "reference_inches": [
+      22,
+      17
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      -0.234375
+    ]
+  },
+  "snare": {
+    "label": "军鼓",
+    "position_m": [
+      -0.28125,
+      -0.390625,
+      0.703125
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "lacquered stepped shell",
+      "batter and resonant heads",
+      "two hoops, tension rods and separate lugs",
+      "snare wires and lever"
+    ],
+    "reference_inches": [
+      14,
+      5.5
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      0.078125
+    ]
+  },
+  "high_tom": {
+    "label": "高架嗵鼓",
+    "position_m": [
+      -0.25,
+      -0.703125,
+      1.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "lacquered stepped shell",
+      "batter and resonant heads",
+      "two hoops, tension rods and separate lugs"
+    ],
+    "reference_inches": [
+      10,
+      7
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      0.09375
+    ]
+  },
+  "mid_tom": {
+    "label": "中架嗵鼓",
+    "position_m": [
+      0.25,
+      -0.734375,
+      0.96875
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "lacquered stepped shell",
+      "batter and resonant heads",
+      "two hoops, tension rods and separate lugs"
+    ],
+    "reference_inches": [
+      12,
+      8
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      0.109375
+    ]
+  },
+  "floor_tom": {
+    "label": "落地嗵鼓",
+    "position_m": [
+      0.546875,
+      -0.28125,
+      0.515625
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "lacquered stepped shell",
+      "batter and resonant heads",
+      "two hoops, tension rods and separate lugs",
+      "three floor legs and rubber ends"
+    ],
+    "reference_inches": [
+      16,
+      15
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      0.203125
+    ]
+  },
+  "hat_top": {
+    "label": "踩镲上片",
+    "position_m": [
+      -0.671875,
+      -0.125,
+      0.9375
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "stepped bronze disk and lathe bands",
+      "felt and wing nut"
+    ],
+    "reference_inches": [
+      14
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      0.06
+    ]
+  },
+  "hat_bottom": {
+    "label": "踩镲下片",
+    "position_m": [
+      -0.671875,
+      -0.125,
+      0.890625
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "stepped bronze disk and lathe bands",
+      "felt and wing nut"
+    ],
+    "reference_inches": [
+      14
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "crash": {
+    "label": "碎音镲",
+    "position_m": [
+      -0.671875,
+      -0.53125,
+      1.234375
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "stepped bronze disk and lathe bands",
+      "felt and wing nut"
+    ],
+    "reference_inches": [
+      16
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      0.06
+    ]
+  },
+  "ride": {
+    "label": "叮叮镲",
+    "position_m": [
+      0.84375,
+      -0.203125,
+      1.125
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "stepped bronze disk and lathe bands",
+      "felt and wing nut"
+    ],
+    "reference_inches": [
+      20
+    ],
+    "pixel_unit_m": 0.015625,
+    "hit_anchor_local_m": [
+      0,
+      0,
+      0.06
+    ]
+  },
+  "snare_stand": {
+    "label": "军鼓托架",
+    "position_m": [
+      -0.28125,
+      -0.390625,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "telescoping tubes, tripod and clutches"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "hat_stand": {
+    "label": "踩镲架",
+    "position_m": [
+      -0.671875,
+      -0.125,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "telescoping tubes, tripod and clutches"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "crash_stand": {
+    "label": "碎音镲支架",
+    "position_m": [
+      -0.671875,
+      -0.53125,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "telescoping tubes, tripod and clutches"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "ride_stand": {
+    "label": "叮叮镲支架",
+    "position_m": [
+      0.84375,
+      -0.203125,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "telescoping tubes, tripod and clutches"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "rack_left": {
+    "label": "高嗵鼓架",
+    "position_m": [
+      -0.25,
+      -0.703125,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "telescoping tubes, tripod and clutches"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "rack_right": {
+    "label": "中嗵鼓架",
+    "position_m": [
+      0.25,
+      -0.734375,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "telescoping tubes, tripod and clutches"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "kick_pedal": {
+    "label": "底鼓踏板",
+    "position_m": [
+      0.046875,
+      -0.453125,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "hinged footboard, linkage and heel"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "hat_pedal": {
+    "label": "踩镲踏板",
+    "position_m": [
+      -0.671875,
+      0.0,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "hinged footboard, linkage and heel"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "throne": {
+    "label": "鼓凳",
+    "position_m": [
+      0.0,
+      0.34375,
+      0.0
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "padded seat and adjustable base"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "stick_L": {
+    "label": "左鼓槌",
+    "position_m": [
+      -0.296875,
+      -0.15625,
+      1.046875
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "shaft and tapered wood bead"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "stick_R": {
+    "label": "右鼓槌",
+    "position_m": [
+      0.3125,
+      -0.15625,
+      1.046875
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "shaft and tapered wood bead"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "brush_L": {
+    "label": "左钢丝鼓刷",
+    "position_m": [
+      -0.15625,
+      0.34375,
+      0.5625
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "shaft and fanned wire bristles"
+    ],
+    "pixel_unit_m": 0.015625
+  },
+  "brush_R": {
+    "label": "右钢丝鼓刷",
+    "position_m": [
+      0.15625,
+      0.34375,
+      0.5625
+    ],
+    "rotation_x_degrees": 0,
+    "meshes": [
+      "shaft and fanned wire bristles"
+    ],
+    "pixel_unit_m": 0.015625
+  }
+}
