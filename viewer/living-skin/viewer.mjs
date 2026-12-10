@@ -51,7 +51,7 @@ function corpusFilter(load=true){
  if(!empty&&load!==false)selectCorpus();
 }
 async function readPNG(zip,path,w,h){
- if(!zip){const img=await loadImage("data/corpus-v1/"+path);if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("PNG 尺寸错误");return img;}
+ if(!zip){const img=await loadImage((new URLSearchParams(location.search).get("review")==="1"?"data/review-v3/":"data/corpus-v1/")+path);if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("PNG 尺寸错误");return img;}
  const entry=zip.file(path);if(!entry)throw Error("缺少 "+path);const bytes=await entry.async("uint8array");
  if(bytes.length<24||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error("PNG 格式错误");
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(v.getUint32(16)!==w||v.getUint32(20)!==h)throw Error("PNG 尺寸错误");
@@ -86,7 +86,7 @@ function showRows(rows){
 async function loadPublic(){
  const ticket=++loadSequence;
  $('corpusCount').textContent="正在读取公开目录…";
- try{const response=await fetch("data/corpus-v1/manifest.tsv?rev=production1");if(!response.ok)throw Error("HTTP "+response.status);
+ try{const response=await fetch((new URLSearchParams(location.search).get("review")==="1"?"data/review-v3/":"data/corpus-v1/")+"manifest.tsv?rev=v11");if(!response.ok)throw Error("HTTP "+response.status);
  const rows=parseCorpus(await response.text());
  if(rows.length!==2985||rows.filter(r=>r.regions.length).length<178||rows.reduce((n,r)=>n+r.regions.length,0)<367)throw Error("公开皮肤库完整性错误");
  if(ticket!==loadSequence)return;publicMode=true;corpusZip=null;showRows(rows);

@@ -164,8 +164,9 @@ public final class ExpandCorpus {
    BufferedImage im=ImageIO.read(root.resolve("skin/"+id+".png").toFile());int[] p=im.getRGB(0,0,64,64,null,0,64);
    var groups=detect(p,slim);var rs=groups.stream().flatMap(g->g.eyes.stream()).toList();String fingerprint=AutoEyes.fingerprint(p);
    String decision="pending";var override=reviewed.remove(id);
-   if(override!=null){
-    if(!override.fingerprint().equals(fingerprint)||override.slim()!=slim)throw new IllegalStateException("review fingerprint mismatch "+id);
+   if(override!=null&&!a[3].isEmpty()){old++;decision="existing-animation";}
+   else if(override!=null&&(!override.fingerprint().equals(fingerprint)||override.slim()!=slim)){invalidReviewed++;decision="review-fingerprint-mismatch";System.err.println("ANNOTATION_REJECTED "+id+" fingerprint/model mismatch");}
+   else if(override!=null){
     try{var approved=CorpusEyes.make(p,override);String regions=render(root,id,slim,approved);a[3]=regions;a[2]="reviewed:v2:"+id;manual++;decision="reviewed";}
     catch(IllegalArgumentException|IllegalStateException ex){invalidReviewed++;decision="review-required-invalid-manual";if(!a[3].isEmpty())throw ex;System.err.println("ANNOTATION_REJECTED "+id+" "+ex.getMessage());}
    }
