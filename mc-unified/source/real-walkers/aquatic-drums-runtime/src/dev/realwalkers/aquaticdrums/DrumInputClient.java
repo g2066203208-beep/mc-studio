@@ -28,7 +28,15 @@ public final class DrumInputClient {
     @SubscribeEvent public static void mouse(InputEvent.MouseButton.Pre e){
         var m=Minecraft.getInstance();
         int hand=e.getButton();
-        if(hand<0||hand>1||!ready(m))return;
+        if(hand<0||hand>1||m.player==null||m.screen!=null||!m.player.getMainHandItem().is(AquaticDrums.STICK.get()))return;
+        boolean air=m.hitResult!=null&&m.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS;
+        if(!DrumInput.clientKit){
+            if(e.getAction()==GLFW.GLFW_PRESS){
+                PacketDistributor.sendToServer(new DrumInput.Hand(hand,air?4:6,-1));
+                if(air)e.setCanceled(true);
+            }
+            return;
+        }
         e.setCanceled(true);
         if(keyboard[hand]>=0)return;
         if(e.getAction()==GLFW.GLFW_RELEASE){

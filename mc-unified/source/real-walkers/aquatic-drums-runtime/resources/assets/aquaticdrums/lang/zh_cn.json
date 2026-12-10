@@ -12,5 +12,6 @@
   "key.aquaticdrums.floor_tom": "落地嗵",
   "key.aquaticdrums.hi_hat": "踩镲",
   "key.aquaticdrums.crash": "碎音镲",
-  "key.aquaticdrums.ride": "叮叮镲"
+  "key.aquaticdrums.ride": "叮叮镲",
+  "message.aquaticdrums.count_in": "碰槌起拍 %s／4"
 }

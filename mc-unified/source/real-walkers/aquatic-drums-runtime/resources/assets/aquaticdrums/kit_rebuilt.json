@@ -1,0 +1,649 @@
+{
+  "source": "Aquatic-Drum-Kit-Individual-Parts.blend",
+  "source_sha256": "e31e8b771be7a9b40540315d16bb83f63393a381b042fb49d49380c4852ba3ae",
+  "pixel_m": 0.015625,
+  "pieces": {
+    "kick": {
+      "source_part": "kick",
+      "voxels": 9447,
+      "elements": 1030,
+      "center": [
+        0.0,
+        19.0,
+        45.0
+      ],
+      "size": [
+        41,
+        39,
+        31
+      ],
+      "scale": 0.7321428571428571,
+      "from": [
+        -20.5,
+        -0.5,
+        29.5
+      ],
+      "to": [
+        20.5,
+        38.5,
+        60.5
+      ],
+      "model": "rebuilt_kick",
+      "hit": [
+        -0.0,
+        19.0,
+        30.5
+      ],
+      "diameter": 34
+    },
+    "snare": {
+      "source_part": "snare",
+      "voxels": 2716,
+      "elements": 331,
+      "center": [
+        17.5,
+        44.5,
+        25.0
+      ],
+      "size": [
+        28,
+        12,
+        25
+      ],
+      "scale": 0.5,
+      "from": [
+        3.5,
+        38.5,
+        12.5
+      ],
+      "to": [
+        31.5,
+        50.5,
+        37.5
+      ],
+      "model": "rebuilt_snare",
+      "hit": [
+        18.0,
+        49.5,
+        25.0
+      ],
+      "diameter": 21
+    },
+    "high_tom": {
+      "source_part": "high_tom",
+      "voxels": 1926,
+      "elements": 299,
+      "center": [
+        16.0,
+        63.5,
+        45.0
+      ],
+      "size": [
+        21,
+        14,
+        19
+      ],
+      "scale": 0.375,
+      "from": [
+        5.5,
+        56.5,
+        35.5
+      ],
+      "to": [
+        26.5,
+        70.5,
+        54.5
+      ],
+      "model": "rebuilt_high_tom",
+      "hit": [
+        16.0,
+        69.5,
+        45.0
+      ],
+      "diameter": 14
+    },
+    "mid_tom": {
+      "source_part": "mid_tom",
+      "voxels": 2906,
+      "elements": 400,
+      "center": [
+        -16.0,
+        61.5,
+        47.0
+      ],
+      "size": [
+        25,
+        16,
+        25
+      ],
+      "scale": 0.4464285714285714,
+      "from": [
+        -28.5,
+        53.5,
+        34.5
+      ],
+      "to": [
+        -3.5,
+        69.5,
+        59.5
+      ],
+      "model": "rebuilt_mid_tom",
+      "hit": [
+        -16.0,
+        68.5,
+        47.0
+      ],
+      "diameter": 18
+    },
+    "floor_tom": {
+      "source_part": "floor_tom",
+      "voxels": 5750,
+      "elements": 796,
+      "center": [
+        -35.0,
+        23.5,
+        17.0
+      ],
+      "size": [
+        31,
+        46,
+        33
+      ],
+      "scale": 0.8214285714285714,
+      "from": [
+        -50.5,
+        0.5,
+        0.5
+      ],
+      "to": [
+        -19.5,
+        46.5,
+        33.5
+      ],
+      "model": "rebuilt_floor_tom",
+      "hit": [
+        -35.0,
+        45.5,
+        18.0
+      ],
+      "diameter": 24
+    },
+    "hi_hat": {
+      "source_part": "hat_top",
+      "voxels": 490,
+      "elements": 194,
+      "center": [
+        43.0,
+        62.0,
+        8.0
+      ],
+      "size": [
+        23,
+        7,
+        23
+      ],
+      "scale": 0.4107142857142857,
+      "from": [
+        31.5,
+        58.5,
+        -3.5
+      ],
+      "to": [
+        54.5,
+        65.5,
+        19.5
+      ],
+      "model": "rebuilt_hi_hat",
+      "hit": [
+        43.0,
+        60.5,
+        8.0
+      ],
+      "diameter": 23
+    },
+    "hat_bottom": {
+      "source_part": "hat_bottom",
+      "voxels": 498,
+      "elements": 164,
+      "center": [
+        43.0,
+        59.0,
+        8.0
+      ],
+      "size": [
+        23,
+        7,
+        23
+      ],
+      "scale": 0.4107142857142857,
+      "from": [
+        31.5,
+        55.5,
+        -3.5
+      ],
+      "to": [
+        54.5,
+        62.5,
+        19.5
+      ],
+      "model": "rebuilt_hat_bottom"
+    },
+    "crash": {
+      "source_part": "crash",
+      "voxels": 666,
+      "elements": 206,
+      "center": [
+        43.0,
+        81.0,
+        34.0
+      ],
+      "size": [
+        27,
+        7,
+        27
+      ],
+      "scale": 0.48214285714285715,
+      "from": [
+        29.5,
+        77.5,
+        20.5
+      ],
+      "to": [
+        56.5,
+        84.5,
+        47.5
+      ],
+      "model": "rebuilt_crash",
+      "hit": [
+        43.0,
+        79.5,
+        34.0
+      ],
+      "diameter": 26
+    },
+    "ride": {
+      "source_part": "ride",
+      "voxels": 1018,
+      "elements": 306,
+      "center": [
+        -54.0,
+        74.0,
+        13.0
+      ],
+      "size": [
+        33,
+        7,
+        33
+      ],
+      "scale": 0.5892857142857143,
+      "from": [
+        -70.5,
+        70.5,
+        -3.5
+      ],
+      "to": [
+        -37.5,
+        77.5,
+        29.5
+      ],
+      "model": "rebuilt_ride",
+      "hit": [
+        -54.0,
+        72.5,
+        13.0
+      ],
+      "diameter": 33
+    },
+    "snare_stand": {
+      "source_part": "snare_stand",
+      "voxels": 616,
+      "elements": 58,
+      "center": [
+        15.5,
+        20.5,
+        25.0
+      ],
+      "size": [
+        18,
+        42,
+        21
+      ],
+      "scale": 0.75,
+      "from": [
+        6.5,
+        -0.5,
+        14.5
+      ],
+      "to": [
+        24.5,
+        41.5,
+        35.5
+      ],
+      "model": "rebuilt_snare_stand"
+    },
+    "hat_stand": {
+      "source_part": "hat_stand",
+      "voxels": 759,
+      "elements": 52,
+      "center": [
+        40.5,
+        28.5,
+        8.0
+      ],
+      "size": [
+        20,
+        58,
+        23
+      ],
+      "scale": 1.0357142857142856,
+      "from": [
+        30.5,
+        -0.5,
+        -3.5
+      ],
+      "to": [
+        50.5,
+        57.5,
+        19.5
+      ],
+      "model": "rebuilt_hat_stand"
+    },
+    "crash_stand": {
+      "source_part": "crash_stand",
+      "voxels": 956,
+      "elements": 58,
+      "center": [
+        40.0,
+        39.0,
+        34.0
+      ],
+      "size": [
+        21,
+        79,
+        23
+      ],
+      "scale": 1.4107142857142858,
+      "from": [
+        29.5,
+        -0.5,
+        22.5
+      ],
+      "to": [
+        50.5,
+        78.5,
+        45.5
+      ],
+      "model": "rebuilt_crash_stand"
+    },
+    "ride_stand": {
+      "source_part": "ride_stand",
+      "voxels": 891,
+      "elements": 57,
+      "center": [
+        -57.0,
+        35.5,
+        13.0
+      ],
+      "size": [
+        21,
+        72,
+        23
+      ],
+      "scale": 1.2857142857142856,
+      "from": [
+        -67.5,
+        -0.5,
+        1.5
+      ],
+      "to": [
+        -46.5,
+        71.5,
+        24.5
+      ],
+      "model": "rebuilt_ride_stand"
+    },
+    "rack_left": {
+      "source_part": "rack_left",
+      "voxels": 745,
+      "elements": 40,
+      "center": [
+        14.0,
+        28.5,
+        45.0
+      ],
+      "size": [
+        15,
+        58,
+        17
+      ],
+      "scale": 1.0357142857142856,
+      "from": [
+        6.5,
+        -0.5,
+        36.5
+      ],
+      "to": [
+        21.5,
+        57.5,
+        53.5
+      ],
+      "model": "rebuilt_rack_left"
+    },
+    "rack_right": {
+      "source_part": "rack_right",
+      "voxels": 725,
+      "elements": 39,
+      "center": [
+        -18.0,
+        27.5,
+        47.0
+      ],
+      "size": [
+        15,
+        56,
+        17
+      ],
+      "scale": 1.0,
+      "from": [
+        -25.5,
+        -0.5,
+        38.5
+      ],
+      "to": [
+        -10.5,
+        55.5,
+        55.5
+      ],
+      "model": "rebuilt_rack_right"
+    },
+    "kick_pedal": {
+      "source_part": "kick_pedal",
+      "voxels": 341,
+      "elements": 21,
+      "center": [
+        -3.0,
+        11.0,
+        30.5
+      ],
+      "size": [
+        7,
+        21,
+        18
+      ],
+      "scale": 0.375,
+      "from": [
+        -6.5,
+        0.5,
+        21.5
+      ],
+      "to": [
+        0.5,
+        21.5,
+        39.5
+      ],
+      "model": "rebuilt_kick_pedal"
+    },
+    "hat_pedal": {
+      "source_part": "hat_pedal",
+      "voxels": 292,
+      "elements": 17,
+      "center": [
+        43.0,
+        4.5,
+        0.0
+      ],
+      "size": [
+        7,
+        8,
+        15
+      ],
+      "scale": 0.26785714285714285,
+      "from": [
+        39.5,
+        0.5,
+        -7.5
+      ],
+      "to": [
+        46.5,
+        8.5,
+        7.5
+      ],
+      "model": "rebuilt_hat_pedal"
+    },
+    "throne": {
+      "source_part": "throne",
+      "voxels": 1559,
+      "elements": 60,
+      "center": [
+        -0.5,
+        17.5,
+        -22.0
+      ],
+      "size": [
+        22,
+        34,
+        21
+      ],
+      "scale": 0.6071428571428572,
+      "from": [
+        -11.5,
+        0.5,
+        -32.5
+      ],
+      "to": [
+        10.5,
+        34.5,
+        -11.5
+      ],
+      "model": "rebuilt_throne"
+    },
+    "stick_l": {
+      "source_part": "stick_L",
+      "voxels": 44,
+      "elements": 13,
+      "center": [
+        -5.5,
+        0.0,
+        -11.5
+      ],
+      "size": [
+        12,
+        3,
+        24
+      ],
+      "scale": 0.42857142857142855,
+      "from": [
+        -11.5,
+        -1.5,
+        -23.5
+      ],
+      "to": [
+        0.5,
+        1.5,
+        0.5
+      ],
+      "model": "rebuilt_stick_l"
+    },
+    "stick": {
+      "source_part": "stick_R",
+      "voxels": 44,
+      "elements": 14,
+      "center": [
+        5.5,
+        0.0,
+        -11.5
+      ],
+      "size": [
+        12,
+        3,
+        24
+      ],
+      "scale": 0.42857142857142855,
+      "from": [
+        -0.5,
+        -1.5,
+        -23.5
+      ],
+      "to": [
+        11.5,
+        1.5,
+        0.5
+      ],
+      "model": "rebuilt_stick"
+    },
+    "brush_l": {
+      "source_part": "brush_L",
+      "voxels": 67,
+      "elements": 29,
+      "center": [
+        3.0,
+        36.0,
+        -34.0
+      ],
+      "size": [
+        15,
+        1,
+        25
+      ],
+      "scale": 0.4464285714285714,
+      "from": [
+        -4.5,
+        35.5,
+        -46.5
+      ],
+      "to": [
+        10.5,
+        36.5,
+        -21.5
+      ],
+      "model": "rebuilt_brush_l"
+    },
+    "brush_r": {
+      "source_part": "brush_R",
+      "voxels": 68,
+      "elements": 29,
+      "center": [
+        -3.5,
+        36.0,
+        -34.0
+      ],
+      "size": [
+        16,
+        1,
+        25
+      ],
+      "scale": 0.4464285714285714,
+      "from": [
+        -11.5,
+        35.5,
+        -46.5
+      ],
+      "to": [
+        4.5,
+        36.5,
+        -21.5
+      ],
+      "model": "rebuilt_brush_r"
+    }
+  }
+}

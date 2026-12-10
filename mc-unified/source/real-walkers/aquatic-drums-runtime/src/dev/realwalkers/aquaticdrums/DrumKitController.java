@@ -45,8 +45,8 @@ public final class DrumKitController {
     private static final String TAG="aquaticdrums.stage";
     private static final String HIT_PREFIX="aquaticdrums.hit.";
     private static final int FALL_TICKS=24, BOTTOM_TICKS=8;
-    private static final float KIT_SCALE=1.28f;
-    private static final double GUIDE_HEIGHT=3.5*KIT_SCALE;
+    private static final double KIT_VOXEL_M=1.0/64.0;
+    private static final double GUIDE_HEIGHT=4.48;
     private static final List<String> LOOP=List.of("kick","hi_hat","snare","ride",
         "kick","high_tom","mid_tom","floor_tom","snare","crash");
     private static final int IDLE_LIFETIME_TICKS=20*90;
@@ -55,17 +55,18 @@ public final class DrumKitController {
     private static final Map<UUID,Kit> ACTIVE=new HashMap<>();
     private static final Map<UUID,Target> TARGETS=new HashMap<>();
 
-    private record Geometry(double x,double y,double z,int width,int depth,int top,float scale,
-                            int fromX,int fromY,int fromZ,int toX,int toY,int toZ){
+    private record Geometry(double x,double y,double z,double diameter,float scale,
+                            double fromX,double fromY,double fromZ,double toX,double toY,double toZ,Vec3 hit){
         Vec3 worldCenter(Vec3 anchor,double rotation){return world(anchor,rotation,x,y,z);}
-        Vec3 hitCenter(Vec3 anchor,double rotation,String piece) {
-            double h=piece.equals("kick")?y-1.35:top-1.5;
-            return world(anchor,rotation,x,h,z);
+        Vec3 hitCenter(Vec3 anchor,double rotation) {
+            return world(anchor,rotation,hit.x,hit.y,hit.z);
         }
         AABB volume(Vec3 anchor,double rotation) {
-            Vec3 lo=world(anchor,rotation,fromX,fromY+.05,fromZ);
+            // Feet may end on a voxel centered at ground level. Test obstructions above the floor.
+            double bottom=Math.max(0,fromY);
+            Vec3 lo=world(anchor,rotation,fromX,bottom,fromZ);
             Vec3 hi=world(anchor,rotation,toX,toY,toZ);
-            Vec3 a=world(anchor,rotation,fromX,fromY+.05,toZ);
+            Vec3 a=world(anchor,rotation,fromX,bottom,toZ);
             Vec3 b=world(anchor,rotation,toX,toY,fromZ);
             return new AABB(Math.min(Math.min(a.x,b.x),Math.min(lo.x,hi.x)),lo.y,
                 Math.min(Math.min(a.z,b.z),Math.min(lo.z,hi.z)),
@@ -102,19 +103,20 @@ public final class DrumKitController {
     private static final class Layout {
         static final Map<String,Geometry> PIECES=read();
         static Map<String,Geometry> read(){
-            try(var stream=DrumKitController.class.getResourceAsStream("/assets/aquaticdrums/kit.json")){
+            try(var stream=DrumKitController.class.getResourceAsStream("/assets/aquaticdrums/kit_rebuilt.json")){
                 if(stream==null)throw new IllegalStateException("Drum kit geometry resource missing");
                 var data=new Gson().fromJson(new InputStreamReader(stream,StandardCharsets.UTF_8),JsonObject.class)
                     .getAsJsonObject("pieces");
                 Map<String,Geometry> map=new HashMap<>();
                 for(var e:data.entrySet()){
-                    var o=e.getValue().getAsJsonObject();var p=o.getAsJsonArray("center");var s=o.getAsJsonArray("size");
+                    var o=e.getValue().getAsJsonObject();var p=o.getAsJsonArray("center");
                     var lo=o.getAsJsonArray("from");var hi=o.getAsJsonArray("to");
+                    var hit=o.getAsJsonArray("hit");
                     map.put(e.getKey(),new Geometry(p.get(0).getAsDouble(),p.get(1).getAsDouble(),
-                        p.get(2).getAsDouble(),s.get(0).getAsInt(),s.get(2).getAsInt(),
-                        o.get("upper_face").getAsInt(),o.get("scale").getAsFloat(),
-                        lo.get(0).getAsInt(),lo.get(1).getAsInt(),lo.get(2).getAsInt(),
-                        hi.get(0).getAsInt(),hi.get(1).getAsInt(),hi.get(2).getAsInt()));
+                        p.get(2).getAsDouble(),hit==null?0:o.get("diameter").getAsDouble(),o.get("scale").getAsFloat(),
+                        lo.get(0).getAsDouble(),lo.get(1).getAsDouble(),lo.get(2).getAsDouble(),
+                        hi.get(0).getAsDouble(),hi.get(1).getAsDouble(),hi.get(2).getAsDouble(),
+                        hit==null?null:new Vec3(hit.get(0).getAsDouble(),hit.get(1).getAsDouble(),hit.get(2).getAsDouble())));
                 }
                 if(!map.keySet().containsAll(AquaticDrums.PAD_KEYS)
                     ||!map.keySet().containsAll(AquaticDrums.SUPPORT_KEYS))
@@ -126,7 +128,7 @@ public final class DrumKitController {
 
     static Vec3 world(Vec3 anchor,double rotation,double x,double y,double z) {
         double c=Math.cos(rotation),s=Math.sin(rotation);
-        double unit=KIT_SCALE/16.0;
+        double unit=KIT_VOXEL_M;
         return anchor.add((x*c+z*s)*unit,y*unit,(-x*s+z*c)*unit);
     }
 
@@ -137,9 +139,19 @@ public final class DrumKitController {
             p.displayClientMessage(Component.translatable("message.aquaticdrums.dismissed"),true);
             return;
         }
+        summon(p,null);
+    }
+
+    // Explicit relocation only, not player-follow. Prior entities survive a failed placement.
+    static void relocate(ServerPlayer p) {
+        if(p.isSpectator()||!p.isAlive()||!p.getMainHandItem().is(AquaticDrums.STICK.get()))return;
+        summon(p,ACTIVE.get(p.getUUID()));
+    }
+
+    private static void summon(ServerPlayer p,Kit previous) {
         ServerLevel level=p.serverLevel();
         Kit kit=new Kit(p);
-        double rotation=Math.PI-Math.toRadians(p.getYRot());
+        double rotation=-Math.toRadians(p.getYRot());
         List<String> keys=new ArrayList<>(AquaticDrums.PAD_KEYS);
         keys.addAll(AquaticDrums.SUPPORT_KEYS);
         for(String key:keys) {
@@ -171,6 +183,7 @@ public final class DrumKitController {
             p.displayClientMessage(Component.translatable("message.aquaticdrums.no_room"),true);
             return;
         }
+        if(previous!=null)clear(p.server,previous);
         kit.start=level.getGameTime();
         ACTIVE.put(kit.owner,kit);
         kit.pedal=p.isShiftKeyDown();
@@ -189,7 +202,7 @@ public final class DrumKitController {
         if(display==null)return false;
         var transform=new CompoundTag();
         transform.put("translation",floats(0f,0f,0f));
-        transform.put("scale",floats(geo.scale*KIT_SCALE,geo.scale*KIT_SCALE,geo.scale*KIT_SCALE));
+        transform.put("scale",floats(geo.scale,geo.scale,geo.scale));
         transform.put("left_rotation",floats(0f,(float)Math.sin(rotation/2),0f,(float)Math.cos(rotation/2)));
         transform.put("right_rotation",floats(0f,0f,0f,1f));
         var nbt=new CompoundTag();
@@ -197,8 +210,8 @@ public final class DrumKitController {
         nbt.putString("billboard","fixed");
         nbt.putString("item_display","none");
         nbt.putFloat("view_range",.65f);
-        nbt.putFloat("width",3f*KIT_SCALE);
-        nbt.putFloat("height",2f*KIT_SCALE);
+        nbt.putFloat("width",3f);
+        nbt.putFloat("height",2f);
         display.load(nbt);
         if(!display.getSlot(0).set(AquaticDrums.model(key)))return false;
         display.setPos(geo.worldCenter(kit.anchor,rotation));
@@ -211,12 +224,12 @@ public final class DrumKitController {
         Interaction hit=EntityType.INTERACTION.create(level);
         if(hit==null)return false;
         var nbt=new CompoundTag();
-        nbt.putFloat("width",(float)(Math.min(geo.width,geo.depth)*1.02*KIT_SCALE/16.0));
-        nbt.putFloat("height",(key.equals("kick")?.36f:.17f)*KIT_SCALE);
+        nbt.putFloat("width",(float)(geo.diameter*KIT_VOXEL_M));
+        nbt.putFloat("height",key.equals("kick")?.10f:.075f);
         nbt.putBoolean("response",false);
         hit.load(nbt);
-        Vec3 center=geo.hitCenter(kit.anchor,rotation,key);
-        hit.setPos(center);
+        Vec3 center=geo.hitCenter(kit.anchor,rotation);
+        hit.setPos(center.add(0,key.equals("kick")?-.05:-.0375,0));
         kit.padPositions.put(key,center);
         hit.addTag(TAG);hit.addTag(HIT_PREFIX+key);
         if(!level.addFreshEntity(hit))return false;
@@ -248,10 +261,11 @@ public final class DrumKitController {
     private static boolean spawnGuide(ServerLevel level,Kit kit,String key,Geometry geo,double rotation) {
         Display.BlockDisplay guide=EntityType.BLOCK_DISPLAY.create(level);
         if(guide==null)return false;
-        Vec3 pad=geo.hitCenter(kit.anchor,rotation,key).add(0,(key.equals("kick")?.28:.21)*KIT_SCALE,0);
-        Vec3 rail=pad.add(Math.cos(rotation)*.14*KIT_SCALE,0,-Math.sin(rotation)*.14*KIT_SCALE);
-        kit.cuePositions.put(key,rail.add(.0125*KIT_SCALE,0,.0125*KIT_SCALE));
-        var data=visual(.025f*KIT_SCALE,8.5f*KIT_SCALE,.025f*KIT_SCALE,"fixed");
+        Vec3 pad=geo.hitCenter(kit.anchor,rotation);
+        // Rails align to the center of the actual striking face. Lift only one modeled pixel.
+        Vec3 rail=pad.add(-.0125,KIT_VOXEL_M,-.0125);
+        kit.cuePositions.put(key,rail.add(.0125,0,.0125));
+        var data=visual(.025f,8.5f,.025f,"fixed");
         var block=key.equals("kick")||key.equals("snare")?Blocks.CYAN_STAINED_GLASS
             :key.equals("hi_hat")||key.equals("crash")||key.equals("ride")?Blocks.YELLOW_STAINED_GLASS
             :Blocks.LIGHT_BLUE_STAINED_GLASS;
@@ -319,6 +333,10 @@ public final class DrumKitController {
         if(entity.level().isClientSide && !entity.getTags().contains(TAG))return;
         // World interaction is consumed; only our explicit two-channel input can hit.
         event.setCanceled(true);
+    }
+    static boolean canCountInHere(ServerPlayer p){
+        Kit kit=ACTIVE.get(p.getUUID());
+        return kit==null||kit.dimension!=p.level().dimension()||p.position().distanceToSqr(kit.anchor)>4.0*4.0;
     }
     static void input(ServerPlayer p,DrumInput.Hand msg) {
         Kit k=ACTIVE.get(p.getUUID());
@@ -425,6 +443,7 @@ public final class DrumKitController {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer p) {
+            DrumSummonRhythm.reset(p.getUUID());
             Kit kit=ACTIVE.get(p.getUUID());
             if(kit!=null)clear(p.server,kit);
         }

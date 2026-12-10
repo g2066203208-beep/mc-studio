@@ -37,7 +37,12 @@ public final class DrumLiveQA {
    var ids=BuiltInRegistries.ITEM.keySet().stream().filter(k->k.getNamespace().equals("aquaticorchestra")).toList();
    LOG.info("DRUM_TEST orchestra_entries={} ids={}",ids.size(),ids);
   }
-  if(t==60){AquaticDrums.STICK.get().use(p.level(),p,net.minecraft.world.InteractionHand.MAIN_HAND);LOG.info("DRUM_TEST summoned via item-use");}
+  if(t==51||t==55||t==59||t==63){
+   p.lookAt(EntityAnchorArgument.Anchor.EYES,p.getEyePosition().add(0,10,0));
+   DrumSummonRhythm.handle(p,new DrumInput.Hand(1,4,-1));
+   if(t==59 && !DrumKitController.canCountInHere(p))throw new IllegalStateException("stage spawned before fourth tap");
+   if(t==63 && DrumKitController.canCountInHere(p))throw new IllegalStateException("stage not spawned on fourth tap");
+  }
   if(t==65){
    var sn=p.serverLevel().getEntitiesOfClass(Interaction.class,p.getBoundingBox().inflate(8),v->v.getTags().contains("aquaticdrums.hit.snare")).stream().findFirst().orElseThrow();
    p.lookAt(EntityAnchorArgument.Anchor.EYES,sn.getBoundingBox().getCenter());
@@ -50,10 +55,19 @@ public final class DrumLiveQA {
   if(t==68){p.setYRot(p.getYRot()+180);p.setXRot(-14);LOG.info("DRUM_TEST turned away");}
   if(t>=68&&t<=84&&t%3==2){DrumKitController.input(p,new DrumInput.Hand(0,2,-1));DrumKitController.input(p,new DrumInput.Hand(1,2,-1));}
   if(t==85){DrumKitController.input(p,new DrumInput.Hand(0,0,-1));DrumKitController.input(p,new DrumInput.Hand(1,0,-1));LOG.info("DRUM_TEST both released");}
-  if(t==90||t==178){p.lookAt(EntityAnchorArgument.Anchor.EYES,p.getEyePosition().add(0,10,0));DrumKitController.input(p,new DrumInput.Hand(0,4,-1));}
+  if(t==90||t==178||t==182||t==186||t==190){
+    p.lookAt(EntityAnchorArgument.Anchor.EYES,p.getEyePosition().add(0,10,0));
+    DrumSummonRhythm.handle(p,new DrumInput.Hand(0,4,-1)); }
   if(t==106){p.teleportTo(p.serverLevel(),192.5,245,191.5,Set.of(),0,0);}
   if(t==132){shot=true;}
-  if(t==315){LOG.info("DRUM_TEST COMPLETE");}
+  if(t==290)p.teleportTo(p.serverLevel(),198.5,245,193.5,Set.of(),0,-70);
+  if(t==296||t==300||t==304||t==308){
+    p.lookAt(EntityAnchorArgument.Anchor.EYES,p.getEyePosition().add(0,10,0));
+    DrumSummonRhythm.handle(p,new DrumInput.Hand(0,4,-1));
+    if(t==308&&DrumKitController.canCountInHere(p))throw new IllegalStateException("fresh stage not placed after leaving");
+  }
+  if(t==326){p.teleportTo(p.serverLevel(),198.5,245,191.0,Set.of(),0,0);shot=true;}
+  if(t==370){LOG.info("DRUM_TEST COMPLETE");}
  }
  @SubscribeEvent public static void client(ClientTickEvent.Post e){
   var mc=Minecraft.getInstance();

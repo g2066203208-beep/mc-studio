@@ -27,7 +27,7 @@ final class DrumInput {
     static void register(RegisterPayloadHandlersEvent e){
         var r=e.registrar("1");
         r.playToServer(Hand.TYPE,Hand.CODEC,(packet,ctx)->{
-            if(ctx.player() instanceof ServerPlayer p)ctx.enqueueWork(()->DrumKitController.input(p,packet));
+            if(ctx.player() instanceof ServerPlayer p)ctx.enqueueWork(()->DrumSummonRhythm.handle(p,packet));
         });
         r.playToClient(Stage.TYPE,Stage.CODEC,(packet,ctx)->ctx.enqueueWork(()->clientKit=packet.active()));
     }

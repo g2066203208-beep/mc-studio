@@ -23,7 +23,8 @@ public final class AquaticDrums {
     public static final String ID="aquaticdrums";
     static final List<String> PAD_KEYS=List.of("kick","snare","high_tom","mid_tom","floor_tom",
         "hi_hat","crash","ride");
-    static final List<String> SUPPORT_KEYS=List.of("hardware","pedals");
+    static final List<String> SUPPORT_KEYS=List.of("hat_bottom","snare_stand","hat_stand","crash_stand",
+        "ride_stand","rack_left","rack_right","kick_pedal","hat_pedal","throne","brush_l","brush_r");
     private static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
     private static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
     static final DeferredItem<DrumStick> STICK=ITEMS.register("stick",()->new DrumStick(new Item.Properties().stacksTo(1)));
@@ -35,8 +36,8 @@ public final class AquaticDrums {
         FishCue.register(ITEMS);
         for(String k:java.util.stream.Stream.concat(PAD_KEYS.stream(),java.util.stream.Stream.of("stick_clack","rim_wood")).toList())PAD_SOUNDS.put(k,SOUNDS.register(k,()->net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ID,k))));
-        for(String k:PAD_KEYS) MODELS.put(k,ITEMS.registerSimpleItem(k,new Item.Properties().stacksTo(1)));
-        for(String k:SUPPORT_KEYS) MODELS.put(k,ITEMS.registerSimpleItem(k,new Item.Properties().stacksTo(1)));
+        for(String k:PAD_KEYS) MODELS.put(k,ITEMS.registerSimpleItem("rebuilt_"+k,new Item.Properties().stacksTo(1)));
+        for(String k:SUPPORT_KEYS) MODELS.put(k,ITEMS.registerSimpleItem("rebuilt_"+k,new Item.Properties().stacksTo(1)));
         TABS.register("drums",()->CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.aquaticdrums.drums"))
             .icon(()->new ItemStack(STICK.get()))
@@ -53,8 +54,7 @@ public final class AquaticDrums {
             ItemStack stack=user.getItemInHand(hand);
             if(hand!=InteractionHand.MAIN_HAND||user.isSpectator())
                 return InteractionResultHolder.pass(stack);
-            if(!level.isClientSide && user instanceof ServerPlayer serverPlayer)
-                DrumKitController.toggle(serverPlayer);
+
             return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
         }
         @Override public boolean canAttackBlock(net.minecraft.world.level.block.state.BlockState state,Level level,
