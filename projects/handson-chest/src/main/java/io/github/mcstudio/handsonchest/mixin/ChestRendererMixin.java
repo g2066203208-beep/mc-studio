@@ -62,6 +62,37 @@ abstract class ChestRendererMixin {
     }
 
     @Inject(method="render",at=@At("HEAD"),cancellable=true)
+    private void mcstudio$renderShaker(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
+        if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_tavern:shaker"))return;
+        var view=DiegesisClient.station(entity.getBlockPos()).filter(v->v.type().id().getPath().equals("tavern_shaker")&&v.isInUse()).orElse(null);
+        if(view==null)return;
+        // Reuse the installed mod's actual baked entity model and texture.
+        var renderer=((BlockEntityRenderDispatcher)(Object)this).getRenderer(entity);
+        if(renderer==null)return;
+        try{
+            var field=renderer.getClass().getDeclaredField("model");
+            if(!field.trySetAccessible())return;
+            Object model=field.get(renderer);
+            if(!(model.getClass().getMethod("root").invoke(model) instanceof net.minecraft.client.model.geom.ModelPart root))return;
+            root.getAllParts().forEach(net.minecraft.client.model.geom.ModelPart::resetPose);
+            var lid=root.getChild("bone2");
+            var offset=io.github.mcstudio.handsonchest.client.ShakerLidPose.sample(view);
+            // Upstream renderer's X is world +X, its Y points down. The native lid is a child of root.
+            lid.x+=offset.x();lid.y-=offset.y();
+            pose.pushPose();
+            try{
+                pose.translate(.5,1.5,.5);
+                pose.mulPose(com.mojang.math.Axis.ZN.rotationDegrees(180));
+                pose.mulPose(com.mojang.math.Axis.YN.rotationDegrees(180));
+                root.render(pose,buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern","textures/block/mixology/shaker.png"))),
+                    LevelRenderer.getLightColor(entity.getLevel(),entity.getBlockPos()),OverlayTexture.NO_OVERLAY);
+            }finally{pose.popPose();root.getAllParts().forEach(net.minecraft.client.model.geom.ModelPart::resetPose);}
+            ci.cancel();
+        }catch(ReflectiveOperationException|IllegalArgumentException ignored){/* Optional mod version mismatch: native renderer stays intact. */}
+    }
+
+    @Inject(method="render",at=@At("HEAD"),cancellable=true)
     private void mcstudio$hideChest(BlockEntity entity, float partialTick, PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
         if (entity instanceof ChestBlockEntity && DiegesisClient.station(ChestStation.anchor(entity.getLevel(),entity.getBlockPos(),entity.getBlockState()))
                 .filter(view -> ChestStation.ours(view.type().id()) && view.isBlockHidden()).isPresent()) ci.cancel();
