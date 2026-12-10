@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="aquaticdrums"
+version="0.3.0"
+displayName="Aquatic Manual Drums"
+description="A transient 3D aquatic drum kit played with falling visual cues and individual manual strikes."
+[[dependencies.aquaticdrums]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.aquaticdrums]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"

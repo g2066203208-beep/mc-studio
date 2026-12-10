@@ -16,6 +16,8 @@ mkdir -p "$(dirname "$F")"
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
 test -f "$AUDIO/assets/aquaticorchestra/sounds.json"
 "$J/jar" --update --file "$O/mod.jar" -C "$AUDIO" assets
+python3 "$S/extend_performance_audio.py" "$AUDIO" "$O/staged-audio"
+"$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
 "$J/jar" tf "$F" | grep -Fx "aquaticorchestra-performance.client.mixins.json"
 echo "$F"

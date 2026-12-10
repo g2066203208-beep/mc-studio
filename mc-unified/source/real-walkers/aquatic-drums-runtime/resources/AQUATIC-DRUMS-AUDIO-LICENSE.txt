@@ -1,0 +1,6 @@
+Original recordings: Lars Muldjord; FreePats edition, https://github.com/freepats/muldjordkit
+Drum samples provided by DrumGizmo.org.
+Source: MuldjordKit, https://www.drumgizmo.org/wiki/doku.php?id=kits:muldjordkit
+Samples distributed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+Changes: selected individual hits, trimmed and encoded to Ogg for this game.

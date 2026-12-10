@@ -1,0 +1,440 @@
+package dev.realwalkers.aquaticdrums;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Display;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Interaction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+@EventBusSubscriber(modid=AquaticDrums.ID, bus=EventBusSubscriber.Bus.GAME)
+public final class DrumKitController {
+    private static final String TAG="aquaticdrums.stage";
+    private static final String HIT_PREFIX="aquaticdrums.hit.";
+    private static final int FALL_TICKS=24, BOTTOM_TICKS=8;
+    private static final double GUIDE_HEIGHT=3.5;
+    private static final List<String> LOOP=List.of("kick","hi_hat","snare","ride",
+        "kick","high_tom","mid_tom","floor_tom","snare","crash");
+    private static final int IDLE_LIFETIME_TICKS=20*90;
+    private static final double STRIKE_RANGE=3.5;
+    private static final boolean TRACE=Boolean.getBoolean("aquaticdrums.trace");
+    private static final Map<UUID,Kit> ACTIVE=new HashMap<>();
+    private static final Map<UUID,Target> TARGETS=new HashMap<>();
+
+    private record Geometry(double x,double y,double z,int width,int depth,int top,float scale,
+                            int fromX,int fromY,int fromZ,int toX,int toY,int toZ){
+        Vec3 worldCenter(Vec3 anchor,double rotation){return world(anchor,rotation,x,y,z);}
+        Vec3 hitCenter(Vec3 anchor,double rotation,String piece) {
+            double h=piece.equals("kick")?y-1.35:top-1.5;
+            return world(anchor,rotation,x,h,z);
+        }
+        AABB volume(Vec3 anchor,double rotation) {
+            Vec3 lo=world(anchor,rotation,fromX,fromY+.05,fromZ);
+            Vec3 hi=world(anchor,rotation,toX,toY,toZ);
+            Vec3 a=world(anchor,rotation,fromX,fromY+.05,toZ);
+            Vec3 b=world(anchor,rotation,toX,toY,fromZ);
+            return new AABB(Math.min(Math.min(a.x,b.x),Math.min(lo.x,hi.x)),lo.y,
+                Math.min(Math.min(a.z,b.z),Math.min(lo.z,hi.z)),
+                Math.max(Math.max(a.x,b.x),Math.max(lo.x,hi.x)),hi.y,
+                Math.max(Math.max(a.z,b.z),Math.max(lo.z,hi.z)));
+        }
+    }
+    private static final class Kit {
+        final UUID owner;
+        final ResourceKey<Level> dimension;
+        final Vec3 anchor;
+        final List<UUID> entities=new ArrayList<>();
+        final Map<String,Vec3> cuePositions=new HashMap<>();
+        UUID note;
+        int cueTier=-1,cueAnim=-1;
+        long start;
+        long matchedCycle=-1;
+        long expires;
+        final String[] locked=new String[2];
+        final boolean[] rim=new boolean[2];
+        final long[] lease=new long[2],next=new long[2];
+        final long[] last={Long.MIN_VALUE,Long.MIN_VALUE,Long.MIN_VALUE};
+        boolean pedal;
+        Kit(ServerPlayer p) {
+            owner=p.getUUID();dimension=p.level().dimension();anchor=p.position();
+            expires=p.level().getGameTime()+IDLE_LIFETIME_TICKS;
+        }
+    }
+    private record Target(UUID owner,String key){}
+    private DrumKitController(){}
+
+    // Lazy read: normal mod loading does not touch assets or world.
+    private static final class Layout {
+        static final Map<String,Geometry> PIECES=read();
+        static Map<String,Geometry> read(){
+            try(var stream=DrumKitController.class.getResourceAsStream("/assets/aquaticdrums/kit.json")){
+                if(stream==null)throw new IllegalStateException("Drum kit geometry resource missing");
+                var data=new Gson().fromJson(new InputStreamReader(stream,StandardCharsets.UTF_8),JsonObject.class)
+                    .getAsJsonObject("pieces");
+                Map<String,Geometry> map=new HashMap<>();
+                for(var e:data.entrySet()){
+                    var o=e.getValue().getAsJsonObject();var p=o.getAsJsonArray("center");var s=o.getAsJsonArray("size");
+                    var lo=o.getAsJsonArray("from");var hi=o.getAsJsonArray("to");
+                    map.put(e.getKey(),new Geometry(p.get(0).getAsDouble(),p.get(1).getAsDouble(),
+                        p.get(2).getAsDouble(),s.get(0).getAsInt(),s.get(2).getAsInt(),
+                        o.get("upper_face").getAsInt(),o.get("scale").getAsFloat(),
+                        lo.get(0).getAsInt(),lo.get(1).getAsInt(),lo.get(2).getAsInt(),
+                        hi.get(0).getAsInt(),hi.get(1).getAsInt(),hi.get(2).getAsInt()));
+                }
+                if(!map.keySet().containsAll(AquaticDrums.PAD_KEYS)
+                    ||!map.keySet().containsAll(AquaticDrums.SUPPORT_KEYS))
+                    throw new IllegalStateException("Incomplete drum kit");
+                return Map.copyOf(map);
+            }catch(Exception e){throw new IllegalStateException("Invalid drum kit geometry",e);}
+        }
+    }
+
+    static Vec3 world(Vec3 anchor,double rotation,double x,double y,double z) {
+        double c=Math.cos(rotation),s=Math.sin(rotation);
+        return anchor.add((x*c+z*s)/16.0,y/16.0,(-x*s+z*c)/16.0);
+    }
+
+    static void toggle(ServerPlayer p) {
+        Kit previous=ACTIVE.get(p.getUUID());
+        if(previous!=null) {
+            clear(p.server,previous);
+            p.displayClientMessage(Component.translatable("message.aquaticdrums.dismissed"),true);
+            return;
+        }
+        ServerLevel level=p.serverLevel();
+        Kit kit=new Kit(p);
+        double rotation=Math.PI-Math.toRadians(p.getYRot());
+        List<String> keys=new ArrayList<>(AquaticDrums.PAD_KEYS);
+        keys.addAll(AquaticDrums.SUPPORT_KEYS);
+        for(String key:keys) {
+            Geometry geo=Layout.PIECES.get(key);
+            AABB box=geo.volume(kit.anchor,rotation);
+            if(!level.hasChunkAt(BlockPos.containing(geo.worldCenter(kit.anchor,rotation)))
+                || level.getBlockCollisions(p,box).iterator().hasNext()) {
+                p.displayClientMessage(Component.translatable("message.aquaticdrums.no_room"),true);
+                return;
+            }
+        }
+        // No block changes, no game-mode changes. Ten non-block item displays
+        // plus eight selectable hits are one temporary kit keyed to its owner.
+        boolean ok=true;
+        for(String key:keys) {
+            Geometry geo=Layout.PIECES.get(key);
+            if(!spawnDisplay(level,kit,key,geo,rotation)) {ok=false;break;}
+            if(AquaticDrums.PAD_KEYS.contains(key)
+                && (!spawnHitbox(level,kit,key,geo,rotation) || !spawnGuide(level,kit,key,geo,rotation))) {
+                ok=false;break;
+            }
+        }
+        if(ok)ok=spawnNote(level,kit);
+        if(!ok) {
+            clear(p.server,kit);
+            p.displayClientMessage(Component.translatable("message.aquaticdrums.no_room"),true);
+            return;
+        }
+        kit.start=level.getGameTime();
+        ACTIVE.put(kit.owner,kit);
+        kit.pedal=p.isShiftKeyDown();
+        PacketDistributor.sendToPlayer(p,new DrumInput.Stage(true));
+        if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA summon entities={} targets=8",kit.entities.size());
+        p.displayClientMessage(Component.translatable("message.aquaticdrums.ready"),true);
+    }
+
+    private static ListTag floats(float... values) {
+        var result=new ListTag();
+        for(float v:values)result.add(FloatTag.valueOf(v));
+        return result;
+    }
+    private static boolean spawnDisplay(ServerLevel level,Kit kit,String key,Geometry geo,double rotation) {
+        Display.ItemDisplay display=EntityType.ITEM_DISPLAY.create(level);
+        if(display==null)return false;
+        var transform=new CompoundTag();
+        transform.put("translation",floats(0f,0f,0f));
+        transform.put("scale",floats(geo.scale,geo.scale,geo.scale));
+        transform.put("left_rotation",floats(0f,(float)Math.sin(rotation/2),0f,(float)Math.cos(rotation/2)));
+        transform.put("right_rotation",floats(0f,0f,0f,1f));
+        var nbt=new CompoundTag();
+        nbt.put("transformation",transform);
+        nbt.putString("billboard","fixed");
+        nbt.putString("item_display","none");
+        nbt.putFloat("view_range",.65f);
+        nbt.putFloat("width",3f);
+        nbt.putFloat("height",2f);
+        display.load(nbt);
+        if(!display.getSlot(0).set(AquaticDrums.model(key)))return false;
+        display.setPos(geo.worldCenter(kit.anchor,rotation));
+        display.addTag(TAG);
+        if(!level.addFreshEntity(display))return false;
+        kit.entities.add(display.getUUID());
+        return true;
+    }
+    private static boolean spawnHitbox(ServerLevel level,Kit kit,String key,Geometry geo,double rotation) {
+        Interaction hit=EntityType.INTERACTION.create(level);
+        if(hit==null)return false;
+        var nbt=new CompoundTag();
+        nbt.putFloat("width",(float)(Math.min(geo.width,geo.depth)*1.02/16.0));
+        nbt.putFloat("height",key.equals("kick")?.36f:.17f);
+        nbt.putBoolean("response",false);
+        hit.load(nbt);
+        hit.setPos(geo.hitCenter(kit.anchor,rotation,key));
+        hit.addTag(TAG);hit.addTag(HIT_PREFIX+key);
+        if(!level.addFreshEntity(hit))return false;
+        kit.entities.add(hit.getUUID());
+        TARGETS.put(hit.getUUID(),new Target(kit.owner,key));
+        return true;
+    }
+
+    // Each guide is one non-interactive vanilla display. It is slightly off center so
+    // aiming at the pad stays unobstructed. The note lands on the rail by its real hit pad.
+    private static CompoundTag visual(float sx,float sy,float sz,String billboard) {
+        var data=new CompoundTag();
+        var transform=new CompoundTag();
+        transform.put("scale",floats(sx,sy,sz));
+        transform.put("translation",floats(0,0,0));
+        transform.put("left_rotation",floats(0,0,0,1));
+        transform.put("right_rotation",floats(0,0,0,1));
+        data.put("transformation",transform);
+        data.putString("billboard",billboard);
+        data.putFloat("width",2f);
+        data.putFloat("height",2.5f);
+        data.putFloat("view_range",.4f);
+        var light=new CompoundTag();
+        light.putInt("block",15);light.putInt("sky",15);
+        data.put("brightness",light);
+        return data;
+    }
+
+    private static boolean spawnGuide(ServerLevel level,Kit kit,String key,Geometry geo,double rotation) {
+        Display.BlockDisplay guide=EntityType.BLOCK_DISPLAY.create(level);
+        if(guide==null)return false;
+        Vec3 pad=geo.hitCenter(kit.anchor,rotation,key).add(0,key.equals("kick")?.28:.21,0);
+        Vec3 rail=pad.add(Math.cos(rotation)*.14,0,-Math.sin(rotation)*.14);
+        kit.cuePositions.put(key,rail.add(.0225,0,.0225));
+        var data=visual(.025f,8.5f,.025f,"fixed");
+        var block=key.equals("kick")||key.equals("snare")?Blocks.CYAN_STAINED_GLASS
+            :key.equals("hi_hat")||key.equals("crash")||key.equals("ride")?Blocks.YELLOW_STAINED_GLASS
+            :Blocks.LIGHT_BLUE_STAINED_GLASS;
+        data.put("block_state",NbtUtils.writeBlockState(block.defaultBlockState()));
+        guide.load(data);
+        guide.setPos(rail);
+        guide.addTag(TAG);
+        if(!level.addFreshEntity(guide))return false;
+        kit.entities.add(guide.getUUID());
+        return true;
+    }
+
+    private static boolean spawnNote(ServerLevel level,Kit kit) {
+        Display.ItemDisplay note=EntityType.ITEM_DISPLAY.create(level);
+        if(note==null)return false;
+        var data=visual(1f,1f,1f,"vertical");
+        data.putInt("teleport_duration",2);
+        data.putString("item_display","none");
+        note.load(data);
+        note.setPos(kit.cuePositions.get(LOOP.getFirst()).add(0,GUIDE_HEIGHT,0));
+        note.addTag(TAG);
+        if(!level.addFreshEntity(note))return false;
+        kit.note=note.getUUID();
+        kit.entities.add(kit.note);
+        return true;
+    }
+
+    private static long cueCycle(long elapsed){return elapsed/(FALL_TICKS+BOTTOM_TICKS);}
+    private static int cueFrame(long elapsed){return (int)(elapsed%(FALL_TICKS+BOTTOM_TICKS));}
+    private static String cueKey(long cycle){return LOOP.get((int)(cycle%LOOP.size()));}
+
+    private static void updateCue(ServerPlayer p,Kit kit) {
+        if(!(p.serverLevel().getEntity(kit.note) instanceof Display.ItemDisplay note))return;
+        long elapsed=Math.max(0,p.level().getGameTime()-kit.start);
+        int frame=cueFrame(elapsed);
+        long cycle=cueCycle(elapsed);
+        int tier=(int)(cycle%7), anim=(int)(elapsed/3%8);
+        if(kit.cueTier!=tier){
+            float scale=FishCue.displayScale(tier);
+            var data=new CompoundTag();
+            data.put("scale",floats(scale,scale,scale));
+            data.put("translation",floats(0,0,0));
+            data.put("left_rotation",floats(0,0,0,1));
+            data.put("right_rotation",floats(0,0,0,1));
+            var state=note.saveWithoutId(new CompoundTag());
+            state.put("transformation",data);
+            note.load(state);
+            kit.cueTier=tier;kit.cueAnim=-1;
+            if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA fish tier={} cycle={}",tier,cycle);
+        }
+        if(kit.cueAnim!=anim){
+            note.getSlot(0).set(FishCue.stack(tier,anim));kit.cueAnim=anim;
+        }
+        if(frame%2!=0)return;
+        Vec3 base=kit.cuePositions.get(cueKey(cycle));
+        double y=GUIDE_HEIGHT*(1.0-Math.min(frame,FALL_TICKS)/(double)FALL_TICKS);
+        note.setPos(base.add(0,y+FishCue.tipOffset(tier),0));
+    }
+
+    @SubscribeEvent
+    public static void manualStrike(AttackEntityEvent event) {
+        Entity entity=event.getTarget();
+        boolean byStick=event.getEntity().getMainHandItem().is(AquaticDrums.STICK.get());
+        if(!entity.getTags().contains(TAG) && !byStick)return;
+        if(entity.level().isClientSide && !entity.getTags().contains(TAG))return;
+        // World interaction is consumed; only our explicit two-channel input can hit.
+        event.setCanceled(true);
+    }
+    static void input(ServerPlayer p,DrumInput.Hand msg) {
+        Kit k=ACTIVE.get(p.getUUID());
+        int hand=msg.channel();
+        if(k==null||hand<0||hand>2||p.isSpectator()||!p.isAlive()||
+            k.dimension!=p.level().dimension()||!p.getMainHandItem().is(AquaticDrums.STICK.get()))return;
+        long t=p.level().getGameTime();
+        if(msg.action()==4&&hand<2){
+            if(k.locked[0]!=null||k.locked[1]!=null||k.last[0]==t||k.last[1]==t||
+                p.pick(STRIKE_RANGE,0,false).getType()!=net.minecraft.world.phys.HitResult.Type.MISS)return;
+            Vec3 eye=p.getEyePosition(),end=eye.add(p.getLookAngle().scale(STRIKE_RANGE));
+            for(UUID id:k.entities){
+                Entity entity=p.serverLevel().getEntity(id);
+                if(TARGETS.containsKey(id)&&entity!=null&&entity.getBoundingBox().clip(eye,end).isPresent())return;
+            }
+            k.last[0]=k.last[1]=t;k.expires=t+IDLE_LIFETIME_TICKS;
+            p.serverLevel().playSound(null,p.getX(),p.getY(),p.getZ(),AquaticDrums.sound("stick_clack"),SoundSource.PLAYERS,.8f,1f);
+            p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,true);
+            p.swing(net.minecraft.world.InteractionHand.OFF_HAND,true);
+            if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA stick_clack tick={}",t);
+            return;
+        }
+        if(hand==2){if(msg.action()==3&&msg.target()==0)strike(p,k,2,"kick",t);return;}
+        if(msg.action()==3&&k.locked[hand]==null&&msg.target()>0&&msg.target()<AquaticDrums.PAD_KEYS.size()){
+            String piece=AquaticDrums.PAD_KEYS.get(msg.target());
+            for(UUID id:k.entities){
+                Target target=TARGETS.get(id);
+                var e=p.serverLevel().getEntity(id);
+                if(target==null||!target.key.equals(piece)||e==null||!p.hasLineOfSight(e)||
+                        e.distanceToSqr(p.getEyePosition())>STRIKE_RANGE*STRIKE_RANGE)continue;
+                k.locked[hand]=piece;k.rim[hand]=false;k.lease[hand]=t+10;k.next[hand]=t+6;
+                strike(p,k,hand,piece,t);break;
+            }
+            return;
+        }
+        if(msg.action()==0){k.locked[hand]=null;return;}
+        if(msg.action()==2){if(k.locked[hand]!=null)k.lease[hand]=t+10;return;}
+        if(msg.action()!=1||k.locked[hand]!=null)return;
+        Entity hit=p.serverLevel().getEntity(msg.target());
+        if(hit==null)return;
+        Target target=TARGETS.get(hit.getUUID());
+        if(target==null||!target.owner.equals(k.owner)||target.key.equals("kick")
+            ||hit.distanceToSqr(p.getEyePosition())>STRIKE_RANGE*STRIKE_RANGE||!p.hasLineOfSight(hit))return;
+        Vec3 eye=p.getEyePosition();
+        Vec3 ray=eye.add(p.getLookAngle().scale(STRIKE_RANGE));
+        var point=hit.getBoundingBox().inflate(.08).clip(eye,ray);
+        if(point.isEmpty())return;
+        var bounds=hit.getBoundingBox();
+        var q=point.get();
+        double radial=Math.hypot((q.x-hit.getX())/(bounds.getXsize()*.5),(q.z-hit.getZ())/(bounds.getZsize()*.5));
+        k.rim[hand]=(target.key.equals("snare")||target.key.endsWith("_tom"))&&radial>=.70;
+        k.locked[hand]=target.key;k.lease[hand]=t+10;k.next[hand]=t+6;
+        strike(p,k,hand,target.key,t);
+    }
+    private static void strike(ServerPlayer p,Kit k,int channel,String piece,long t) {
+        // Never more than one observable strike per channel in a single server tick.
+        if(k.last[channel]==t)return;
+        Vec3 at=k.cuePositions.get(piece);
+        if(at==null||p.position().distanceToSqr(at)>STRIKE_RANGE*STRIKE_RANGE)return;
+        k.last[channel]=t;k.expires=t+IDLE_LIFETIME_TICKS;
+        long elapsed=Math.max(0,t-k.start),cycle=cueCycle(elapsed);
+        if(cueFrame(elapsed)>=FALL_TICKS-2&&piece.equals(cueKey(cycle))&&k.matchedCycle!=cycle){
+            k.matchedCycle=cycle;
+            if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA matched cue piece={} cycle={}",piece,cycle);
+        }
+        boolean rim=channel<2&&k.rim[channel];
+        p.serverLevel().playSound(null,at.x,at.y,at.z,AquaticDrums.sound(rim?"rim_wood":piece),SoundSource.PLAYERS,
+            rim?.78f:.9f,rim&&piece.endsWith("_tom")?.84f:1f);
+        if(channel<2)p.swing(channel==0?net.minecraft.world.InteractionHand.MAIN_HAND:net.minecraft.world.InteractionHand.OFF_HAND,true);
+        if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA manual hit piece={} channel={} tick={} rim={}",piece,channel,t,rim);
+    }
+    private static void tickControls(ServerPlayer p,Kit k){
+        long t=p.level().getGameTime();
+        boolean pedal=p.isShiftKeyDown();
+        if(pedal&&!k.pedal)strike(p,k,2,"kick",t);
+        k.pedal=pedal;
+        for(int h=0;h<2;h++){
+            String piece=k.locked[h];
+            if(piece==null)continue;
+            if(t>k.lease[h]){k.locked[h]=null;continue;}
+            if(t>=k.next[h]){
+                // Camera motion is deliberately not consulted after the initial hit.
+                strike(p,k,h,piece,t);k.next[h]=t+4;
+            }
+        }
+    }
+    private static void clear(net.minecraft.server.MinecraftServer server,Kit kit) {
+        boolean removed=ACTIVE.remove(kit.owner,kit);
+        ServerPlayer player=server.getPlayerList().getPlayer(kit.owner);
+        if(removed&&player!=null)PacketDistributor.sendToPlayer(player,new DrumInput.Stage(false));
+        if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA cleanup known_entities={}",kit.entities.size());
+        ServerLevel world=server.getLevel(kit.dimension);
+        for(UUID id:kit.entities) {
+            TARGETS.remove(id);
+            Entity e=world==null?null:world.getEntity(id);
+            if(e!=null && e.getTags().contains(TAG))e.discard();
+        }
+    }
+    @SubscribeEvent
+    public static void removeStale(EntityJoinLevelEvent event) {
+        if(!event.getLevel().isClientSide && event.loadedFromDisk()
+            && event.getEntity().getTags().contains(TAG)) event.setCanceled(true);
+    }
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if(event.getEntity() instanceof ServerPlayer p) {
+            Kit kit=ACTIVE.get(p.getUUID());
+            if(kit!=null)clear(p.server,kit);
+        }
+    }
+    @SubscribeEvent
+    public static void cleanup(ServerTickEvent.Post event) {
+        var server=event.getServer();
+        if(ACTIVE.isEmpty())return;
+        for(Kit kit:List.copyOf(ACTIVE.values())){
+            ServerPlayer p=server.getPlayerList().getPlayer(kit.owner);
+            if(p==null||!p.isAlive()||p.level().dimension()!=kit.dimension
+                ||!p.getMainHandItem().is(AquaticDrums.STICK.get())||p.level().getGameTime()>kit.expires||p.position().distanceToSqr(kit.anchor)>16*16)
+                clear(server,kit);
+            else { updateCue(p,kit);tickControls(p,kit); }
+        }
+    }
+    @SubscribeEvent
+    public static void stop(ServerStoppingEvent event) {
+        for(Kit kit:List.copyOf(ACTIVE.values())) clear(event.getServer(),kit);
+    }
+}

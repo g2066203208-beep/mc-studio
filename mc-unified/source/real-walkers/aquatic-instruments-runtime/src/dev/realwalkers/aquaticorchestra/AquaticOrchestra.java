@@ -17,9 +17,9 @@ public final class AquaticOrchestra {
     public static final String ID="aquaticorchestra";
     private static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
     private static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
-    private static final Map<String,DeferredItem<Item>> INSTRUMENTS=new LinkedHashMap<>();
+    private static final Map<String,DeferredItem<InstrumentItem>> INSTRUMENTS=new LinkedHashMap<>();
     static {
-        ApprovedItems.ALL.forEach(name->INSTRUMENTS.put(name,ITEMS.registerSimpleItem(name,new Item.Properties().stacksTo(1))));
+        ApprovedItems.ALL.forEach(name->INSTRUMENTS.put(name,ITEMS.registerItem(name,InstrumentItem::new,new Item.Properties().stacksTo(1))));
         TABS.register("instruments",()->CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.aquaticorchestra.instruments"))
             .icon(()->new ItemStack(INSTRUMENTS.get("harp").get()))

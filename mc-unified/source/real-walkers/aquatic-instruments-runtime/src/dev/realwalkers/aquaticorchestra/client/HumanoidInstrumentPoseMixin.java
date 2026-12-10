@@ -2,6 +2,7 @@ package dev.realwalkers.aquaticorchestra.client;
 
 import com.mojang.logging.LogUtils;
 import dev.realwalkers.aquaticorchestra.ApprovedItems;
+import dev.realwalkers.aquaticorchestra.InstrumentItem;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
@@ -23,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Automatic holding poses; world-model silhouettes, not audio or note input. */
+/** World-model performance gestures activated by the synchronized instrument use state. */
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidInstrumentPoseMixin {
     @Shadow @Final public ModelPart rightArm;
@@ -45,17 +46,17 @@ public abstract class HumanoidInstrumentPoseMixin {
             return;
         }
         ItemStack main = entity.getMainHandItem(), off = entity.getOffhandItem();
-        ResourceLocation id = instrument(main);
+        ResourceLocation id = instrument(main, player);
         InteractionHand hand = InteractionHand.MAIN_HAND;
         if (id == null) {
-            id = instrument(off);
+            id = instrument(off, player);
             hand = InteractionHand.OFF_HAND;
         }
         if (id == null) { trace(player, null, null, ageInTicks); return; }
         boolean mirrored = (entity.getMainArm() == HumanoidArm.LEFT) ^ (hand == InteractionHand.OFF_HAND);
         boolean twoHandPose = (hand == InteractionHand.MAIN_HAND ? off : main).isEmpty();
         // The regular world-render age includes the render partial tick, so
-        // holding has an automatic smooth clock, without server use packets.
+        // the performance gesture uses a smooth client clock; server use gates it.
         float time = ageInTicks + entity.getId() * .73f;
         float weight = .92f;
 
@@ -65,7 +66,7 @@ public abstract class HumanoidInstrumentPoseMixin {
         // rotation, item rendering or original base material changes.
         float rx, ry, rz, lx, ly, lz;
         switch (id.getPath()) {
-            case "electric" -> {
+            case "guitar", "electric" -> {
                 rx = -.9f + .95f * sin(time, 5f);
                 ry = -7.6f;
                 rz = 18.9f + 2.3f * sin(time, 5f);
@@ -81,6 +82,20 @@ public abstract class HumanoidInstrumentPoseMixin {
                 lx = 11.65f + .8f * sin(time, 47f);
                 ly = -6.65f;
                 lz = 26.45f + .50f * sin(time, 47f);
+            }
+            case "violin" -> {
+                float bow=sin(time,20f);
+                rx=-2.55f+2.2f*bow; ry=-8.25f; rz=23.25f+.7f*bow;
+                lx=5.95f; ly=-8.8f; lz=24.4f+.26f*strike(time,8f);
+            }
+            case "cello" -> {
+                float bow=sin(time,29f);
+                rx=-1.45f+2.3f*bow; ry=-8.65f; rz=15.8f+.42f*bow;
+                lx=3.35f; ly=-6.9f; lz=20.55f+.27f*strike(time,12f);
+            }
+            case "handpan" -> {
+                rx=-4.15f+.65f*sin(time,22f); ry=-8f; rz=16.7f-1.1f*strike(time,13f);
+                lx=4.15f+.65f*sin(time+4f,26f); ly=-8f; lz=16.7f-1.1f*strike(time+6.5f,13f);
             }
             case "harp" -> {
                 float right = strike(time, 13f), left = strike(time + 6.5f, 13f);
@@ -165,8 +180,8 @@ public abstract class HumanoidInstrumentPoseMixin {
     @Unique private boolean aquaticorchestra$tracedMovement;
 
     @Unique
-    private static ResourceLocation instrument(ItemStack stack) {
-        if (stack.isEmpty()) return null;
+    private static ResourceLocation instrument(ItemStack stack, Player player) {
+        if (stack.isEmpty() || !InstrumentItem.isPlaying(stack,player)) return null;
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return "aquaticorchestra".equals(id.getNamespace()) && ApprovedItems.ALL.contains(id.getPath()) ? id : null;
     }

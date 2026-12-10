@@ -1,0 +1,52 @@
+{
+  "kick": {
+    "sounds": [
+      "aquaticdrums:kit/kick"
+    ]
+  },
+  "snare": {
+    "sounds": [
+      "aquaticdrums:kit/snare"
+    ]
+  },
+  "high_tom": {
+    "sounds": [
+      "aquaticdrums:kit/high_tom"
+    ]
+  },
+  "mid_tom": {
+    "sounds": [
+      "aquaticdrums:kit/mid_tom"
+    ]
+  },
+  "floor_tom": {
+    "sounds": [
+      "aquaticdrums:kit/floor_tom"
+    ]
+  },
+  "hi_hat": {
+    "sounds": [
+      "aquaticdrums:kit/hi_hat"
+    ]
+  },
+  "crash": {
+    "sounds": [
+      "aquaticdrums:kit/crash"
+    ]
+  },
+  "ride": {
+    "sounds": [
+      "aquaticdrums:kit/ride"
+    ]
+  },
+  "stick_clack": {
+    "sounds": [
+      "aquaticdrums:kit/stick_clack"
+    ]
+  },
+  "rim_wood": {
+    "sounds": [
+      "aquaticdrums:kit/rim_wood"
+    ]
+  }
+}

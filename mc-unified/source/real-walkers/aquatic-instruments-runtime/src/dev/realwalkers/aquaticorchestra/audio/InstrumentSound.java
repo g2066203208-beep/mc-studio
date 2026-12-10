@@ -2,6 +2,7 @@ package dev.realwalkers.aquaticorchestra.audio;
 
 import com.mojang.logging.LogUtils;
 import dev.realwalkers.aquaticorchestra.ApprovedItems;
+import dev.realwalkers.aquaticorchestra.InstrumentItem;
 import dev.realwalkers.aquaticorchestra.AquaticOrchestra;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -33,15 +34,15 @@ public final class InstrumentSound {
     private static ClientLevel level;
     private InstrumentSound() {}
 
-    private static String soundKey(ItemStack stack) {
-        if(stack.isEmpty())return null;
+    private static String soundKey(ItemStack stack, Player player) {
+        if(stack.isEmpty()||!InstrumentItem.isPlaying(stack,player))return null;
         var name=BuiltInRegistries.ITEM.getKey(stack.getItem());
         return AquaticOrchestra.ID.equals(name.getNamespace())&&ApprovedItems.ALL.contains(name.getPath())?name.getPath():null;
     }
     private static String soundKey(Player player) {
         if(!player.isAlive()||player.isRemoved()||player.isSpectator())return null;
-        String primary=soundKey(player.getMainHandItem());
-        return primary==null?soundKey(player.getOffhandItem()):primary;
+        String primary=soundKey(player.getMainHandItem(),player);
+        return primary==null?soundKey(player.getOffhandItem(),player):primary;
     }
     @SubscribeEvent
     public static void step(ClientTickEvent.Post event) {
