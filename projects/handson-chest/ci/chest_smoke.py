@@ -962,6 +962,33 @@ def test_stockpot_recipe():
     appliance_put(sid,1,"mouth",7)
     assert count_item(block_nbt("Inputs"),"minecraft:bone")==7,block_nbt()
     snapshot("stockpot-loaded")
+    import math
+    sx,sy=node_at(sid,"ladle")
+    x("mousemove",sx,sy)
+    time.sleep(.45)
+    snapshot("stockpot-ladle-outline")
+    log=Path("artifacts/client.log")
+    off=len(log.read_text(errors="replace"))
+    cap=subprocess.Popen(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","x11grab","-video_size","1280x720","-framerate","15","-i",":99.0","-t","5","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","artifacts/stockpot-stir-actual.mp4"])
+    try:
+        time.sleep(.6)
+        x("mousedown",1)
+        try:
+            cx,cy=node_at(sid,"mouth")
+            for i in range(60):
+                a=i*math.tau/20
+                x("mousemove",int(cx+22*math.cos(a)),int(cy+12*math.sin(a)))
+                time.sleep(.045)
+        finally:x("mouseup",1)
+        time.sleep(.45)
+    finally:cap.wait(timeout=15)
+    assert cap.returncode==0,"Stockpot stir capture failed"
+    samples=re.findall(r"MCSTUDIO_STOCKPOT_STIR ([\d.Ee+-]+) ([\d.Ee+-]+) ([\d.Ee+-]+)",log.read_text(errors="replace")[off:])
+    assert len(samples)>=4,("No actual stir motion",samples)
+    assert max(float(a) for a,_,_ in samples)-min(float(a) for a,_,_ in samples)>.5,("No spoon travel",samples)
+    assert max(abs(float(v)) for _,_,v in samples)>.05,("No liquid current",samples)
+    assert count_item(block_nbt("Inputs"),"minecraft:bone")==7,"Stirring changed real ingredients"
+    snapshot("stockpot-stir-release")
     appliance_put(sid,2,"lid")
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stockpot[has_lid=true]")
     snapshot("stockpot-covered")

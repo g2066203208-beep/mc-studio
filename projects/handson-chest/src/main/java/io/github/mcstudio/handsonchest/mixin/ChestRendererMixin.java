@@ -186,6 +186,7 @@ abstract class ChestRendererMixin {
         if(view==null)return;
         try{
             if(entity.getClass().getMethod("getSoupBaseId").invoke(entity).toString().equals("minecraft:water")
+                && ((Number)entity.getClass().getMethod("getStatus").invoke(entity)).intValue()>0
                 && net.neoforged.fml.ModList.get().isLoaded("handson_delight"))ci.cancel();
         }catch(ReflectiveOperationException ignored){}
     }

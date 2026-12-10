@@ -40,7 +40,7 @@ final class StockpotStir {
             if(be.getClass().getMethod("getResult").invoke(be) instanceof ItemStack r)max=Math.max(1,Math.min(9,r.getCount()));
             if(be.getClass().getMethod("getInputs").invoke(be) instanceof List<?> l)inputs=l;
         }}catch(ReflectiveOperationException ignored){}
-        boolean show=available&&water;
+        boolean show=available&&water&&status>0&&net.neoforged.fml.ModList.get().isLoaded("handson_delight");
         if(!show)held=false;
         float next=v.state().getControl("stir_serial");
         float tx=0,tz=0;
@@ -71,14 +71,16 @@ final class StockpotStir {
             n.setOutlined(show&&v.isFocused()&&(held||n.isHovered()));
         });
         int biome=BiomeColors.getAverageWaterColor(v.level(),v.pos());
-        final int color=(status==2?0xF0A67D45:0xA0000000|biome);
-        final float fraction=status==2?Math.max(.06F,Math.min(1,(float)servings/max)):1;
+        final int color=(status==3?0xF0A67D45:0xA0000000|biome);
+        final float fraction=status==3?Math.max(.06F,Math.min(1,(float)servings/max)):1;
         final boolean heated=hot;
         int count=0;for(Object o:inputs)if(o instanceof ItemStack a&&!a.isEmpty())count++;
         final boolean added=previousCount>=0&&count>previousCount;previousCount=count;
         rippleClock-=dt;
         final boolean ripple=motion>.015F&&rippleClock<=0;
-        if(ripple)rippleClock=.09F;
+        if(ripple){rippleClock=.09F;
+            if(v.isFocused()&&"1".equals(System.getenv("MCSTUDIO_UI_TEST")))org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info("MCSTUDIO_STOCKPOT_STIR {} {} {}",x,z,swirl);
+        }
         v.node("broth").ifPresent(n->{
             n.setVisible(show);
             if(!show)return;
