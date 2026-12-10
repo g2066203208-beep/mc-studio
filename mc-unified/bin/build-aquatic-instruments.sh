@@ -24,6 +24,7 @@ CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.t
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.HarpStringsCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SamplerGridCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.RecorderFingeringCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.FluteAimCheck
 mkdir -p "$(dirname "$F")"
 "$J/jar" --create --file "$O/mod.jar" -C "$O" dev -C "$S/resources" .
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
@@ -35,6 +36,10 @@ python3 "$S/stage_cello_bows.py" "$AUDIO" "$O/staged-audio"
 python3 "$S/stage_harp_notes.py" "$AUDIO" "$O/staged-audio"
 python3 "$S/stage_sampler_pads.py" "$AUDIO" "$O/staged-audio" "$S/src/dev/realwalkers/aquaticorchestra/SamplerGrid.java"
 python3 "$S/stage_recorder_notes.py" "$AUDIO" "$O/staged-audio"
+FLUTE_SOURCE="${AQUATIC_FLUTE_SOURCE:-$N/../deliverables/aquatic-audio-sources/iowa-flute-archive}"
+if [ -f "$FLUTE_SOURCE/source-audit.json" ]; then
+  python3 "$S/stage_flute_notes.py" "$FLUTE_SOURCE" "$O/staged-audio"
+fi
 PYTHONDONTWRITEBYTECODE=1 python3 "$S/guitar_charts/stage_notes.py" "$AUDIO" "$O/staged-audio"
 SAX_SOURCE="${AQUATIC_SAX_SOURCE:-$N/../deliverables/aquatic-audio-sources/mtg-solo-sax-probe}"
 if [ -f "$SAX_SOURCE/mtg-source-audit.json" ]; then
