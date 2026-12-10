@@ -165,11 +165,16 @@ if FIFTH:
     import charm_gear
     if not VANILLA or FIRST or SECOND or THIRD or FOURTH or ANIMATED or FACE_PRESERVED:
         raise ValueError("--tier5 requires --stock-atlas and no other tier or variant")
-TIERS=range(4,5) if FIFTH else range(3,4) if FOURTH else range(2,3) if THIRD else range(1,2) if SECOND else range(1 if FIRST else 6)
+SIXTH="--tier6" in sys.argv
+if SIXTH:
+    import colossus_gear
+    if not VANILLA or FIRST or SECOND or THIRD or FOURTH or FIFTH or ANIMATED or FACE_PRESERVED:
+        raise ValueError("--tier6 requires --stock-atlas and no other tier or variant")
+TIERS=range(5,6) if SIXTH else range(4,5) if FIFTH else range(3,4) if FOURTH else range(2,3) if THIRD else range(1,2) if SECOND else range(1 if FIRST else 6)
 if (not FIRST and len(modules)!=18 or FIRST and not all(x[0] in modules for x in ROSTER[:3])) and "--draft" not in sys.argv:raise RuntimeError("Waiting for species files: "+str(set(x[0] for x in ROSTER)-modules.keys()))
 
 cameras=col("Cameras and stage controls")
-design_root=col("AQUATIC • TIER ONE / SIX MODELS" if FIRST else "AQUATIC • TIER TWO / SIX MODELS" if SECOND else "AQUATIC • TIER THREE / SIX MODELS" if THIRD else "AQUATIC • TIER FOUR / SIX MODELS" if FOURTH else "AQUATIC • TIER FIVE / SIX MODELS" if FIFTH else "AQUATIC • 18 FORMS / 36 MODELS")
+design_root=col("AQUATIC • TIER ONE / SIX MODELS" if FIRST else "AQUATIC • TIER TWO / SIX MODELS" if SECOND else "AQUATIC • TIER THREE / SIX MODELS" if THIRD else "AQUATIC • TIER FOUR / SIX MODELS" if FOURTH else "AQUATIC • TIER FIVE / SIX MODELS" if FIFTH else "AQUATIC • TIER SIX / SIX MODELS" if SIXTH else "AQUATIC • 18 FORMS / 36 MODELS")
 titles=["DEFENSE","TRACKING","OFFENSE","RECOVERY","CHARM","COLOSSI"]
 counts=[]
 for tier in TIERS:
@@ -181,13 +186,14 @@ for tier in TIERS:
             objcol=col(tag,species)
             # Each tier is an independent display row arranged in front of its camera.
             y=tier*96
-            x=(j*2+which-2.5)*27 + (j-1)*4
+            x=(j*2+which-2.5)*(34 if SIXTH else 27) + (j-1)*4
             k=Kit(objcol,(x,y,0),f"{zh} | {tag}",bool(which),palette)
             k.root['species']=zh;k.root['model']='Alex' if which else 'Steve';k.root['tier']=tier+1;k.root['build']='Artwork only'
             if VANILLA:vanilla_gear.player(k,key,material,omit_head=ANIMATED and key=="squid",omit_legs=FIFTH and key=="mermaid")
             else:skin(k,key)
             before=k.count
-            if FIFTH:getattr(charm_gear,key)(k,vanilla_gear.voxels)
+            if SIXTH:getattr(colossus_gear,key)(k,vanilla_gear.voxels)
+            elif FIFTH:getattr(charm_gear,key)(k,vanilla_gear.voxels)
             elif FOURTH:getattr(recovery_gear,key)(k,vanilla_gear.voxels)
             elif THIRD:getattr(offense_gear,key)(k,vanilla_gear.voxels)
             elif SECOND:getattr(tracking_gear,key)(k,vanilla_gear.voxels)
@@ -209,8 +215,8 @@ def cam(name,target,offset,scale):
 views=[]
 for tier in TIERS:
     y=tier*96
-    views.append((cam("Tier %d • front three-quarter"%(tier+1),(0,y,16),(62,-264,66),184),"tier%02d-front"%(tier+1)))
-    views.append((cam("Tier %d • back three-quarter"%(tier+1),(0,y,16),(-88,264,78),186),"tier%02d-back"%(tier+1)))
+    views.append((cam("Tier %d • front three-quarter"%(tier+1),(0,y,16),(62,-264,66),226 if SIXTH else 184),"tier%02d-front"%(tier+1)))
+    views.append((cam("Tier %d • back three-quarter"%(tier+1),(0,y,16),(-88,264,78),229 if SIXTH else 186),"tier%02d-back"%(tier+1)))
 scene.camera=views[0][0]
 if ANIMATED:
     scene.frame_end=48;scene.render.fps=16
@@ -228,19 +234,19 @@ for scr in bpy.data.screens:
     for a in scr.areas:
         if a.type=='VIEW_3D':
             sp=a.spaces.active;sp.region_3d.view_perspective='CAMERA';sp.shading.color_type='MATERIAL'
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Face-Preserved.blend" if FACE_PRESERVED else "Real-Walkers-Aquatic-Tier02-Tracking.blend" if SECOND else "Real-Walkers-Aquatic-Tier03-Offense.blend" if THIRD else "Real-Walkers-Aquatic-Tier04-Recovery.blend" if FOURTH else "Real-Walkers-Aquatic-Tier05-Charm.blend" if FIFTH else "Real-Walkers-Aquatic-Tier01-Animated-Squid.blend" if ANIMATED else "Real-Walkers-Aquatic-Tier01-Refined.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Face-Preserved.blend" if FACE_PRESERVED else "Real-Walkers-Aquatic-Tier02-Tracking.blend" if SECOND else "Real-Walkers-Aquatic-Tier03-Offense.blend" if THIRD else "Real-Walkers-Aquatic-Tier04-Recovery.blend" if FOURTH else "Real-Walkers-Aquatic-Tier05-Charm.blend" if FIFTH else "Real-Walkers-Aquatic-Tier06-Colossi.blend" if SIXTH else "Real-Walkers-Aquatic-Tier01-Animated-Squid.blend" if ANIMATED else "Real-Walkers-Aquatic-Tier01-Refined.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
 (OUT/"manifest.json").write_text(json.dumps(counts,ensure_ascii=False,indent=2))
 if "--no-render" not in sys.argv:
-    if VANILLA and (FIRST or SECOND or THIRD or FOURTH or FIFTH) and "--tight" in sys.argv:
+    if VANILLA and (FIRST or SECOND or THIRD or FOURTH or FIFTH or SIXTH) and "--tight" in sys.argv:
         species=tuple(design_root.children[0].children)
         scene.render.resolution_x=730; scene.render.resolution_y=665
         for j,species_col in enumerate(species):
             for i,other in enumerate(species):other.hide_render=i!=j
-            x=(j-1)*58
+            x=(j-1)*(72 if SIXTH else 58)
             angles=(("front",(42,-170,50)),("back",(-77,168,54)))
-            if THIRD or FOURTH or FIFTH:angles+=(("side",(136,-104,24)),)
+            if THIRD or FOURTH or FIFTH or SIXTH:angles+=(("side",(136,-104,24)),)
             for key,offset in angles:
-                scene.camera=cam(key,(x,384 if FIFTH else 288 if FOURTH else 192 if THIRD else 96 if SECOND else 0,18),offset,72 if FIFTH else 69 if SECOND or THIRD or FOURTH else 66)
+                scene.camera=cam(key,(x,480 if SIXTH else 384 if FIFTH else 288 if FOURTH else 192 if THIRD else 96 if SECOND else 0,18),offset,78 if SIXTH else 72 if FIFTH else 69 if SECOND or THIRD or FOURTH else 66)
                 scene.render.filepath=str(OUT/f"{j}-{key}.png");bpy.ops.render.render(write_still=True)
         if ANIMATED:
             for i,other in enumerate(species):other.hide_render=i!=2
