@@ -22,6 +22,16 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
     }
     private final ModelPart[] bones,shells;
     private final NightmareMesh mesh;
+    private final java.util.function.Function<String,ModelPart> touchBones=this::touchBone;
+    private ModelPart touchBone(String key){
+        return switch(key){
+            case "head"->head; case "body"->body;
+            case "right_arm"->rightArm; case "left_arm"->leftArm;
+            case "right_leg"->rightLeg; case "left_leg"->leftLeg;
+            default->null;
+        };
+    }
+    java.util.function.Function<String,ModelPart> touchParts(){return touchBones;}
     private final float[][] rest;
     private int lod;
     private boolean combat;
@@ -86,7 +96,7 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
         float sway=handSway(q);
         for(int pos=0;pos<f.length;pos+=23)for(int i=pos+3;i<pos+23;i+=5)
             v.addVertex(p,f[i],f[i+1]+sway,f[i+2])
-            .setColor(c[0],c[1],c[2],c[3]).setUv(material<2?f[i+3]:.5f,material<2?f[i+4]:.5f)
+            .setColor(c[0],c[1],c[2],c[3]*(material==3?f[i+4]:1)).setUv(material<2?f[i+3]:.5f,material<2?f[i+4]:.5f)
             .setOverlay(overlay).setLight(light).setNormal(p,f[pos],f[pos+1],f[pos+2]);
     }
     private float handSway(NightmareMesh.Batch q){

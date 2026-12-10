@@ -12,7 +12,7 @@ flock -n 9 || { echo 'Stop the running Minecraft client first' >&2; exit 1; }
 O="$(mktemp -d)"
 P="$N/instance/mods/.npc-update.tmp"
 trap 'rm -rf -- "$O"; rm -f -- "$P"' EXIT
-CP="$(find "$T/.gradle-home/caches/modules-2/files-2.1/io.github.llamalad7" -name "mixinextras-neoforge*.jar" -print -quit):$F:$(find "$N/instance/mods" -maxdepth 1 -name 'better_mob_combat_reimagined*.jar' -print -quit):$(cat "$T/classpath"):$(paste -sd ':' "$T/build/moddev/clientLegacyClasspath.txt")"
+CP="$(find "$N/instance/mods" -maxdepth 1 -name 'touch_n_motion*.jar' -print -quit):$(find "$N/instance/mods" -maxdepth 1 -name 'entity_model_features*.jar' -print -quit):$(find "$T/.gradle-home/caches/modules-2/files-2.1/io.github.llamalad7" -name "mixinextras-neoforge*.jar" -print -quit):$F:$(find "$N/instance/mods" -maxdepth 1 -name 'better_mob_combat_reimagined*.jar' -print -quit):$(cat "$T/classpath"):$(paste -sd ':' "$T/build/moddev/clientLegacyClasspath.txt")"
 "$J/javac" --release 21 -proc:none -cp "$CP" -d "$O" "${SOURCE[@]}" "$TEST"
 "$J/java" -cp "$O:$CP" dev.realwalkers.SharedCharacterProfileTest
 rm "$O/dev/realwalkers/SharedCharacterProfileTest.class"

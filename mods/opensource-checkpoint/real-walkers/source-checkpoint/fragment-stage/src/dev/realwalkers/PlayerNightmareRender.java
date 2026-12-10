@@ -12,6 +12,7 @@ import net.minecraft.client.resources.PlayerSkin;
 
 /** Replace only the already-posed skin draw, never replace PlayerRenderer or its item/armor layers. */
 public final class PlayerNightmareRender {
+    private static final boolean TOUCH=net.neoforged.fml.ModList.get().isLoaded("touch_n_motion");
     private static EntityModelSet owner;
     private static NightmareModel<AbstractClientPlayer> wide,slim;
     public static boolean draw(AbstractClientPlayer p,PlayerModel<?> vanilla,PoseStack pose,MultiBufferSource buffers,int light,int overlay,float partial){
@@ -24,8 +25,27 @@ public final class PlayerNightmareRender {
         var dest=thin?slim:wide;
         dest.sample(p,p.walkAnimation.speed(partial),p.tickCount+partial);
         dest.readFinalPose(vanilla);
+        if(TOUCH)TouchLegs.apply(p,vanilla,dest);
         dest.renderToBuffer(pose,buffers.getBuffer(RenderType.entityTranslucentCull(skin.texture())),light,overlay,-1);
         dest.shadows(pose,buffers,light);
         return true;
+    }
+    private static final class TouchLegs {
+        private static final boolean TRACE=Boolean.getBoolean("realwalkers.traceNightmareMotion");
+        private static int lastTick=Integer.MIN_VALUE;
+        static void apply(AbstractClientPlayer p,PlayerModel<?> source,NightmareModel<?> dst){
+            // EMF already applies Touch's offsets to its animated models. For a plain/custom
+            // replacement skipped by EMF, consume the stored per-player solver output once.
+            if(traben.entity_model_features.EMFAnimationApi.isModelAnimatedByEMF(source))return;
+            var parts=dst.touchParts();
+            strm.touchnmotion.footgrounding.compat.FootGrounding.recordAnimated(p.getUUID(),parts);
+            float beforeX=dst.rightLeg.xRot,beforeY=dst.rightLeg.y;
+            strm.touchnmotion.footgrounding.compat.FootGrounding.apply(p.getUUID(),parts);
+            if(TRACE&&p.tickCount!=lastTick&&p.tickCount%10==0){
+                lastTick=p.tickCount;
+                com.mojang.logging.LogUtils.getLogger().info("Nightmare Touch: tick={} rightLegYDelta={} rightLegXRotDelta={}",
+                  p.tickCount,dst.rightLeg.y-beforeY,dst.rightLeg.xRot-beforeX);
+            }
+        }
     }
 }

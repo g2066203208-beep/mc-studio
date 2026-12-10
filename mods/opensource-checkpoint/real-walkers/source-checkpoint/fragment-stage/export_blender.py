@@ -53,7 +53,11 @@ for j,n in enumerate(('Steve','Alex')):
             key=bone,material,role,fracture,chain
             dst=batches.setdefault(key,[])
             normal=norm((N@normal).normalized())
-            dst.append((*normal,*(v for p,t in zip(points,uv) for v in (*coord((M@p)-piv[bone]),t[0],1-t[1]))))
+            fade_tip=o.name.startswith(('tapered fingertip','thumb tip'))
+            tip_height=max((v.co.z for v in o.data.vertices),default=.16)
+            def alpha(p):
+                return max(.025,1-.975*max(0,min(1,p.z/tip_height))) if fade_tip and tip_height>0 else 1.
+            dst.append((*normal,*(v for p,t in zip(points,uv) for v in (*coord((M@p)-piv[bone]),t[0],alpha(p) if material==3 else 1-t[1]))))
     for o in bpy.data.objects:
         if o.type!='MESH':continue
         hit=re.fullmatch(re.escape(n)+r' · (Head|Core|Right arm|Left arm|Right leg|Left leg) / (\d+) / (skin|outer)',o.name)
