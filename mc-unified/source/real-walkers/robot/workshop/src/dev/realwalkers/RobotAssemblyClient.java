@@ -4,6 +4,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.math.Axis;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -44,37 +51,82 @@ public final class RobotAssemblyClient {
         private static final int HEAD=0xFFF1E8D2,INSET=0xEF132126,EDGE=0xFF5C8078,AMBER=0xFFF1B56C;
         RobotAssembly.View view;
         final Vector3f[] projected=new Vector3f[RobotAssembly.CELLS.length];
-        int ix=-1,selected=-1;
-        float yaw=-32,pitch=18,zoom=1;
+        int ix=-1,selected=-1,carried=-1;
+        boolean carriedMoved;
+        CameraType previousCamera;
+        float pointerX,pointerY;
+        PlayerModel<AbstractClientPlayer> mannequin;
+        final Vector3f[][] corners=new Vector3f[RobotAssembly.CELLS.length][8];
+        static final int[][] WIRES={{0,1},{1,3},{3,2},{2,0},{4,5},{5,7},{7,6},{6,4},{0,4},{1,5},{2,6},{3,7}};
+        float yaw=0,pitch=6,zoom=1;
         boolean dragging=false;
         Editor(RobotAssembly.View v){super(Component.literal("机器躯体装配"));view=v;}
+        @Override protected void init(){
+            if(previousCamera==null){
+                previousCamera=minecraft.options.getCameraType();
+                minecraft.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            }
+            boolean slim=minecraft.player.getSkin().model()==PlayerSkin.Model.SLIM;
+            mannequin=new PlayerModel<>(minecraft.getEntityModels().bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim);
+        }
+        @Override public void removed(){
+            if(previousCamera!=null)minecraft.options.setCameraType(previousCamera);
+        }
         @Override public boolean isPauseScreen(){return false;}
+        void drawBody(GuiGraphics g){
+            var p=g.pose();p.pushPose();p.translate(.5,8,0);
+            var vertex=g.bufferSource().getBuffer(RenderType.entityTranslucent(minecraft.player.getSkin().texture()));
+            for(ModelPart part:new ModelPart[]{mannequin.head,mannequin.hat,mannequin.body,mannequin.jacket,
+                mannequin.leftArm,mannequin.rightArm,mannequin.leftSleeve,mannequin.rightSleeve,
+                mannequin.leftLeg,mannequin.rightLeg,mannequin.leftPants,mannequin.rightPants}){
+                p.pushPose();p.scale(4,part==mannequin.head||part==mannequin.hat?-4:-16f/3,4);
+                part.render(p,vertex,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0x90FFFFFF);
+                p.popPose();
+            }
+            g.flush();p.popPose();
+        }
+        static void line(GuiGraphics g,Vector3f a,Vector3f b,int color){
+            float d=(float)Math.hypot(b.x-a.x,b.y-a.y);
+            var p=g.pose();p.pushPose();p.translate(a.x,a.y,0);
+            p.mulPose(Axis.ZP.rotation((float)Math.atan2(b.y-a.y,b.x-a.x)));
+            g.fill(0,0,Math.max(1,Math.round(d)),1,color);
+            p.popPose();
+        }
         int inventoryX(){return width/2-81;} int inventoryY(){return height-69;}
         @Override public void render(GuiGraphics g,int mx,int my,float pt){
-            g.fill(0,0,width,height,0xE50C161A);
-            g.fill(10,30,width-10,height-73,INSET);
+            g.fill(0,0,width,height,0x99101A20);
+            g.fill(10,30,width-10,height-73,0x55162429);
             g.hLine(10,width-10,29,EDGE);g.hLine(10,width-10,height-73,EDGE);
             g.drawString(font,title,15,12,HEAD,false);
-            g.drawString(font,Component.literal("拖动旋转 · Tab 选格 · Esc 关闭"),width-160,12,0xFF9BABAA,false);
-            float unit=Math.min((height-119)/12f,(width-38)/11f)*zoom;
+            g.drawString(font,Component.literal("拖动转身 · F 正面 · B 背面 · Esc 关闭"),width-190,12,0xFFCDD7D7,false);
+            float unit=Math.min((height-108)/11.5f,(width-38)/10f)*zoom;
             var p=g.pose();p.pushPose();
-            p.translate(width*.5,height-96,143);p.scale(unit,-unit,unit);
+            p.translate(width*.5,height-88,143);p.scale(unit,-unit,unit);
             p.mulPose(Axis.XP.rotationDegrees(pitch));p.mulPose(Axis.YP.rotationDegrees(yaw));
             Lighting.setupFor3DItems();
+            drawBody(g);
             for(int i=0;i<projected.length;i++){
                 var c=RobotAssembly.CELLS[i];
                 projected[i]=p.last().pose().transformPosition(new Vector3f(c.x(),c.y()+.5f,c.z()));
+                for(int k=0;k<8;k++){
+                    corners[i][k]=p.last().pose().transformPosition(new Vector3f(c.x()+((k&1)==0?-.49f:.49f),
+                        c.y()+((k&2)==0?.01f:.99f),c.z()+((k&4)==0?-.49f:.49f)));
+                }
                 var state=Block.stateById(view.blocks()[i]);
-                boolean ghost=state.isAir();
-                if(ghost)state=Blocks.LIGHT_GRAY_STAINED_GLASS.defaultBlockState();
-                p.pushPose();
-                p.translate(c.x()-.5,c.y(),c.z()-.5);
-                if(ghost){p.translate(.06,.06,.06);p.scale(.88f,.88f,.88f);}
-                minecraft.getBlockRenderer().renderSingleBlock(state,p,g.bufferSource(),LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);
-                p.popPose();
+                if(!state.isAir()){
+                    p.pushPose();p.translate(c.x()-.5,c.y(),c.z()-.5);
+                    minecraft.getBlockRenderer().renderSingleBlock(state,p,g.bufferSource(),LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);
+                    p.popPose();
+                }
             }
             g.flush();p.popPose();Lighting.setupFor3DItems();
             int hover=pick(mx,my);
+            p.pushPose();p.translate(0,0,344);
+            for(int i=0;i<corners.length;i++){
+                int color=i==hover||i==selected?AMBER:0x74F3F7F7;
+                for(int[] edge:WIRES)line(g,corners[i][edge[0]],corners[i][edge[1]],color);
+            }
+            p.popPose();
             if(hover>=0||selected>=0){
                 int cell=hover>=0?hover:selected;
                 var c=RobotAssembly.CELLS[cell];
@@ -86,7 +138,7 @@ public final class RobotAssemblyClient {
                 p.popPose();
             }
             p.pushPose();p.translate(0,0,360);
-            g.drawString(font,Component.literal(ix<0?"先选背包方块，再点模型格":"左键安装 · 右键拆下"),ix<0?inventoryX()-44:inventoryX()-32,inventoryY()-10,HEAD,false);
+            g.drawString(font,Component.literal(ix<0?"把背包里的方块拖到身体白框":"拖到白框安装 · 右键拆下"),ix<0?inventoryX()-44:inventoryX()-32,inventoryY()-10,HEAD,false);
             for(int i=0;i<36;i++){
                 int x=inventoryX()+18*(i%9),y=inventoryY()+16*(i/9);
                 g.fill(x,y,x+17,y+15,i==ix?0xFF725235:0xFF1D2B30);
@@ -96,7 +148,10 @@ public final class RobotAssemblyClient {
             }
             p.popPose();
             int inv=inventory(mx,my);
-            if(inv>=0){
+            if(carried>=0&&carriedMoved){
+                ItemStack held=minecraft.player.getInventory().getItem(carried);
+                p.pushPose();p.translate(0,0,400);g.renderItem(held,mx-8,my-8);p.popPose();
+            }else if(inv>=0){
                 ItemStack held=minecraft.player.getInventory().getItem(inv);
                 if(!held.isEmpty())g.renderTooltip(font,held,mx,my);
             }
@@ -119,7 +174,7 @@ public final class RobotAssemblyClient {
             int inv=inventory(x,y);
             if(inv>=0&&b==0){
                 var stack=minecraft.player.getInventory().getItem(inv);
-                if(!stack.isEmpty()&&stack.getItem() instanceof BlockItem)ix=inv;
+                if(!stack.isEmpty()&&stack.getItem() instanceof BlockItem){ix=inv;carried=inv;carriedMoved=false;}
                 return true;
             }
             if(b==2){dragging=true;return true;}
@@ -130,8 +185,18 @@ public final class RobotAssemblyClient {
             if(b==1||b==0&&ix>=0)PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,b==1?-1:ix));
             return true;
         }
-        @Override public boolean mouseReleased(double x,double y,int b){dragging=false;return true;}
+        @Override public boolean mouseReleased(double x,double y,int b){
+            if(b==0&&carried>=0){
+                int cell=pick(x,y);
+                if(cell>=0&&carriedMoved){
+                    selected=cell;PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,carried));
+                }
+                carried=-1;carriedMoved=false;
+            }
+            dragging=false;return true;
+        }
         @Override public boolean mouseDragged(double x,double y,int b,double dx,double dy){
+            if(b==0&&carried>=0){carriedMoved=true;return true;}
             if(!dragging&&b!=2)return false;
             yaw+=(float)dx*.7f;pitch=Math.max(-65,Math.min(65,pitch+(float)dy*.55f));return true;
         }
@@ -139,6 +204,8 @@ public final class RobotAssemblyClient {
             zoom=Math.max(.55f,Math.min(1.35f,zoom+(float)dy*.10f));return true;}
         @Override public boolean keyPressed(int key,int scan,int mods){
             if(KEY.matches(key,scan)){onClose();return true;}
+            if(key==GLFW.GLFW_KEY_F){yaw=0;pitch=6;return true;}
+            if(key==GLFW.GLFW_KEY_B){yaw=180;pitch=6;return true;}
             if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9){
                 int j=key-GLFW.GLFW_KEY_1;
                 if(minecraft.player.getInventory().getItem(j).getItem() instanceof BlockItem)ix=j;
