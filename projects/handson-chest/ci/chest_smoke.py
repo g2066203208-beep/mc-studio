@@ -1069,6 +1069,103 @@ def test_tavern_barrel():
     snapshot("barrel-locked")
     print("PASS native barrel: placed 27 parts, open/close, four buckets, ingredient, fermentation start and locked lid; maturation separate",flush=True)
 
+def test_kitchenware_racks():
+    sid="handson_chest:cookery_kitchenware_racks"
+    command("clear ChestTester")
+    x("key","9")
+    open_verified(sid,"kaleidoscope_cookery:kitchenware_racks[facing=north]",22)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:iron_shovel")
+    command("item replace entity ChestTester inventory.1 with minecraft:iron_pickaxe")
+    time.sleep(.8)
+    appliance_put(sid,0,"left")
+    appliance_put(sid,1,"right")
+    assert "minecraft:iron_shovel" in block_nbt("LeftItem"),block_nbt()
+    assert "minecraft:iron_pickaxe" in block_nbt("RightItem"),block_nbt()
+    x("mousemove",*node_at(sid,"left"))
+    time.sleep(.5)
+    snapshot("rack-tool-outline")
+    click_at(*node_at(sid,"left"))
+    click_at(*node_at(sid,"right"))
+    assert ref_count("minecraft:iron_shovel")==1 and ref_count("minecraft:iron_pickaxe")==1,player_inventory()
+    assert "minecraft:iron_" not in block_nbt(),block_nbt()
+    snapshot("rack-tools-returned")
+    print("PASS native independent rack tool positions and return",flush=True)
+
+def test_kitchen_shelf():
+    sid="handson_chest:cookery_kitchen_shelf"
+    command("clear ChestTester")
+    x("key","9")
+    open_verified(sid,"kaleidoscope_cookery:kitchen_shelf[facing=north,part=single]",25)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:apple 4")
+    time.sleep(.8)
+    appliance_put(sid,0,"shelf_top",4)
+    assert count_item(block_nbt("Inventory"),"minecraft:apple")==4,block_nbt()
+    snapshot("shelf-loaded")
+    click_at(*node_at(sid,"shelf_bottom"))
+    assert count_item(block_nbt("Inventory"),"minecraft:apple")==3,block_nbt()
+    command("setblock 1 81 0 minecraft:redstone_block")
+    wait_for(lambda:count_item(block_nbt("Inventory"),"minecraft:apple")==2,8)
+    snapshot("shelf-redstone-dispense")
+    command("setblock 1 81 0 minecraft:air")
+    print("PASS native shelf deposits, single retrieval and redstone dispense",flush=True)
+
+def test_shawarma_spit():
+    sid="handson_chest:cookery_shawarma_spit"
+    command("clear ChestTester")
+    x("key","9")
+    stage("minecraft:air")
+    command("setblock 0 81 0 kaleidoscope_cookery:shawarma_spit[facing=north,half=lower]")
+    command("setblock 0 82 0 kaleidoscope_cookery:shawarma_spit[facing=north,half=upper]")
+    command("tp ChestTester 0.5 81 -2.5 facing 0.5 81.5 0.5")
+    time.sleep(1)
+    off=len(Path("artifacts/client.log").read_text(errors="replace"))
+    x("click",3)
+    wait_for(lambda:"MCSTUDIO_FOCUS "+sid+" true" in Path("artifacts/client.log").read_text(errors="replace")[off:],15)
+    time.sleep(1)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:beef 3")
+    command("item replace entity ChestTester inventory.1 with minecraft:porkchop 2")
+    time.sleep(.8)
+    appliance_put(sid,0,"lower")
+    appliance_put(sid,1,"upper")
+    assert count_item(block_nbt("CookingItem"),"minecraft:beef")==3,block_nbt()
+    assert count_item(command("data get block 0 82 0 CookingItem"),"minecraft:porkchop")==2
+    before=block_number("CookTime")
+    time.sleep(1.5)
+    assert block_number("CookTime")==before,"Unpowered spit cooked"
+    snapshot("shawarma-unpowered")
+    command("setblock 1 81 0 minecraft:redstone_block")
+    wait_for(lambda:block_number("CookTime")<before,8)
+    snapshot("shawarma-rotating")
+    wait_for(lambda:block_number("CookTime")==0,90)
+    wait_for(lambda:count_item(command("data get block 0 82 0 CookingItem"),"minecraft:porkchop")==0,90)
+    click_at(*node_at(sid,"lower"))
+    click_at(*node_at(sid,"upper"))
+    assert ref_count("minecraft:cooked_beef")==3 and ref_count("minecraft:cooked_porkchop")==2,player_inventory()
+    snapshot("shawarma-served")
+    command("setblock 1 81 0 minecraft:air")
+    command("setblock 0 82 0 minecraft:air")
+    print("PASS native two-tier spit, power gate, cooking and retrieval",flush=True)
+
+def test_trash_can():
+    sid="handson_chest:cookery_trash_can"
+    command("clear ChestTester")
+    x("key","9")
+    open_verified(sid,"kaleidoscope_cookery:trash_can[facing=north]",32)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:cobblestone 3")
+    time.sleep(.8)
+    appliance_put(sid,0,"discard")
+    assert count_item(block_nbt("Storage"),"minecraft:cobblestone")==3,block_nbt()
+    snapshot("trash-deposited")
+    click_at(*node_at(sid,"recover"))
+    assert ref_count("minecraft:cobblestone")==3,player_inventory()
+    assert count_item(block_nbt("Storage"),"minecraft:cobblestone")==0,block_nbt()
+    snapshot("trash-recovered")
+    print("PASS native trash deposit and recovery",flush=True)
+
 def test_stove():
     sid="handson_chest:cookery_stove"
     command("clear ChestTester")
@@ -1351,7 +1448,7 @@ def appliance_reference():
     results=[]
     timeline=[]
     recording_epoch=float(os.environ.get("MCSTUDIO_CAPTURE_EPOCH",time.time()))
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin),("stove",test_stove),("tavern-barrel",test_tavern_barrel)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin),("stove",test_stove),("tavern-barrel",test_tavern_barrel),("kitchenware-racks",test_kitchenware_racks),("kitchen-shelf",test_kitchen_shelf),("shawarma-spit",test_shawarma_spit),("trash-can",test_trash_can)]:
         station_start=max(0,time.time()-recording_epoch)
         try:
             ensure_world(logpath)
