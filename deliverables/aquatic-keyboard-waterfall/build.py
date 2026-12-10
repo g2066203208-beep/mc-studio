@@ -140,6 +140,46 @@ def make(wb):
   for j,(a,b) in enumerate(zip(points,points[1:])):
    segment(guides,f'Lane {m:03} · segment {j+1}',a,b,.064 if m in used else .027,
            '527682' if m in used else '2A4956')
+ # Physical marine canopy behind the waterfall, including a stepped
+ # cyan foam crest. The thin slat gaps preserve viewthrough in Workbench.
+ surf=group(sc,'05 · Marine half-ring · midnight surf and foam')
+ darks=('1B3249','20394F','203C54','1C384E')
+ def shore(a):
+  angle=math.radians(-80+160*a)
+  return Vector(((37.4 if wb else 22.4)*math.sin(angle),
+                 (-13 if wb else -10)+(25.6 if wb else 18.6)*math.cos(angle)+1.40,0))
+ def crest(a):
+  return (38.3 if wb else 34.1) + round((1.25*math.sin(a*math.tau*2.6+.82)+
+      .57*math.sin(a*math.tau*5.1+1.82))/.34)*.34
+ slices=88 if wb else 53
+ for i in range(slices):
+  u=(i+.5)/slices
+  envelope=math.sin(u*math.pi)**.55
+  center=shore(u);zz=crest(u)
+  q=(8.3+1.05*math.sin(i*.36) if wb else 6.6+.82*math.sin(i*.39))*envelope
+  # Seven tiers: narrow/sparse strips at the edges, near-black widest body.
+  # Open geometry softens the outline in Workbench as well as in the game-style renderer.
+  for j,coverage in enumerate((.18,.41,.63,.81,.76,.58,.22)):
+   if (j==0 and i%3==0) or (j==6 and i%4==0) or (i%5==0 and j==1):continue
+   d=coverage*min(1,envelope*1.5)/slices*.49
+   A,B=shore(u-d),shore(u+d)
+   lo=zz-q+q*j/7;hi=lo+q/7*(.72 if j in (0,6) else .96)
+   depth=.10
+   v=[(A.x,A.y,lo),(B.x,B.y,lo),(B.x,B.y,hi),(A.x,A.y,hi),
+      (A.x,A.y+depth,lo),(B.x,B.y+depth,lo),(B.x,B.y+depth,hi),(A.x,A.y+depth,hi)]
+   m=bpy.data.meshes.new(f'Surf panel {i+1:03}/{j}')
+   m.from_pydata(v,[],[(0,3,2,1),(4,5,6,7),(0,4,7,3),(1,2,6,5),(0,1,5,4),(3,7,6,2)])
+   color=('182B3E' if j in (0,6) else darks[(i//5+i//19)%4])
+   m.materials.append(mat(color));m.update()
+   o=bpy.data.objects.new(m.name,m);surf.objects.link(o);o['porosity']=1-coverage
+  if envelope>.62 and i%19 in (3,4,5,8,9,10,11,15,17):
+   A,B=shore(u-.27/slices),shore(u+.27/slices)
+   c='8BCAD2' if i%8 not in (1,2,3) else 'B5DDDA'
+   segment(surf,f'Sea foam {i:02}',A+Vector((0,-.12,zz-.08)),B+Vector((0,-.12,zz-.08)),.15,c)
+  if envelope>.39 and i%23 in (3,7,11,19):
+   z=zz-1.06-(i%4)*.14
+   A,B=shore(u-.18/slices),shore(u+.18/slices)
+   segment(surf,f'Spray fleck {i:02}',A+Vector((0,-.16,z)),B+Vector((0,-.16,z)),.105,'518391')
  # Two retained regions are actual 3D open ribbons, not screen widgets.
  # The thin perforated slats preserve through-visibility in Workbench.
  regions=group(sc,'05 · Locked left/right catch spans')
