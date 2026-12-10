@@ -8,15 +8,17 @@ F="${1:-$T/build/real-walkers-aquatic-orchestra-0.3.0.jar}"
 O="$(mktemp -d)"
 trap 'rm -rf -- "$O"' EXIT
 CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.txt")"
-"$J/javac" --release 21 -proc:none -cp "$CP" -d "$O" "$S/src/dev/realwalkers/aquaticorchestra/"*.java "$S/src/dev/realwalkers/aquaticorchestra/client/"*.java "$S/src/dev/realwalkers/aquaticorchestra/audio/"*.java
+"$J/javac" --release 21 -proc:none -cp "$CP" -d "$O" "$S/src/dev/realwalkers/aquaticorchestra/"*.java "$S/src/dev/realwalkers/aquaticorchestra/client/"*.java "$S/src/dev/realwalkers/aquaticorchestra/audio/"*.java "$S/src/dev/realwalkers/aquaticorchestra/piano/"*.java "$S/src/dev/realwalkers/aquaticorchestra/guitar/"*.java
 "$J/javac" --release 21 -proc:none -cp "$O:$CP" -d "$O/tests" "$S/tests/dev/realwalkers/aquaticorchestra/"*.java
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.ModelParseCheck "$S/resources/assets/aquaticorchestra"
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.PianoChartCheck
 mkdir -p "$(dirname "$F")"
 "$J/jar" --create --file "$O/mod.jar" -C "$O" dev -C "$S/resources" .
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
 test -f "$AUDIO/assets/aquaticorchestra/sounds.json"
 "$J/jar" --update --file "$O/mod.jar" -C "$AUDIO" assets
 python3 "$S/extend_performance_audio.py" "$AUDIO" "$O/staged-audio"
+PYTHONDONTWRITEBYTECODE=1 python3 "$S/guitar_charts/stage_notes.py" "$AUDIO" "$O/staged-audio"
 "$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
 "$J/jar" tf "$F" | grep -Fx "aquaticorchestra-performance.client.mixins.json"

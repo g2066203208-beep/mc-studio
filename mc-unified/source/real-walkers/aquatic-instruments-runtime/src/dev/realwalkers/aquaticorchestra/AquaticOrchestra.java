@@ -30,5 +30,7 @@ public final class AquaticOrchestra {
     public AquaticOrchestra(IEventBus bus) {
         ITEMS.register(bus);
         TABS.register(bus);
+        bus.addListener(dev.realwalkers.aquaticorchestra.piano.PianoPackets::register);
+        bus.addListener(dev.realwalkers.aquaticorchestra.guitar.GuitarPackets::register);
     }
 }

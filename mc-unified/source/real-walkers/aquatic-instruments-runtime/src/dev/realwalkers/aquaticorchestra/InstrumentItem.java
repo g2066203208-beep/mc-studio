@@ -10,6 +10,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerPlayer;
+import dev.realwalkers.aquaticorchestra.piano.PianoSession;
 
 public final class InstrumentItem extends Item {
     private static final String PERFORMER = "aquaticorchestra_performer";
@@ -41,6 +43,19 @@ public final class InstrumentItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         var stack=player.getItemInHand(hand);
         if (player.isSpectator()) return InteractionResultHolder.pass(stack);
+        int keyboard=PianoSession.kind(stack);
+        if (keyboard>=0) {
+            if (player instanceof ServerPlayer p) PianoSession.start(p,stack,keyboard);
+            player.getCooldowns().addCooldown(this,15);
+            return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
+        }
+        int guitar=dev.realwalkers.aquaticorchestra.guitar.GuitarSession.kind(stack);
+        if (guitar>=0) {
+            if (player instanceof ServerPlayer p)
+                dev.realwalkers.aquaticorchestra.guitar.GuitarSession.start(p,stack,guitar);
+            player.getCooldowns().addCooldown(this,15);
+            return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
+        }
         // Vanilla inventory sync replicates the same explicit start/stop to observers.
         if (!level.isClientSide()) {
             if (isPlaying(stack,player)) clear(stack);
