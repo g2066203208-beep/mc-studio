@@ -752,6 +752,15 @@ def block_number(field):
     if not m:raise AssertionError("Missing native field: "+field+" "+block_nbt())
     return int(m.group(1))
 
+def verify_vessel_motion(log_offset,block):
+    log=Path("artifacts/client.log").read_text(errors="replace")[log_offset:]
+    matches=re.findall(r"MCSTUDIO_VESSEL_LID "+re.escape(block)+r" ([\d.Ee+-]+) ([\d.Ee+-]+) ([\d.Ee+-]+)",log)
+    assert len(matches)>=3,("Missing continuous vessel lid motion",block,matches)
+    xs=[float(x) for _,x,_ in matches]
+    ys=[float(y) for _,_,y in matches]
+    assert max(xs)-min(xs)>8,("Lid did not travel laterally",block,matches)
+    assert max(ys)>1,("Lid did not lift off vessel",block,matches)
+
 def test_steamer_recipe():
     sid,_=appliance_open("steamer","kaleidoscope_cookery:steamer[half=true,has_lid=false]",36,["minecraft:slime_ball 2"])
     appliance_put(sid,0)
@@ -764,8 +773,15 @@ def test_steamer_recipe():
     # Native recipe is normally 1200 ticks; no time or NBT overrides.
     wait_for(lambda:count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==2,150)
     snapshot("steamer-cooked")
+    motion_start=len(Path("artifacts/client.log").read_text(errors="replace"))
+    x("mousemove",*node_at(sid,"lid_handle"))
+    time.sleep(.4)
+    snapshot("steamer-lid-outline")
     click_at(*node_at(sid,"lid_handle"))
+    time.sleep(.9)
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:steamer[has_lid=false]"),"Steamer lid did not open"
+    verify_vessel_motion(motion_start,"kaleidoscope_cookery:steamer")
+    snapshot("steamer-lid-removed")
     click_at(*node_at(sid,"mouth"))
     wait_for(lambda:ref_count("kaleidoscope_cookery:qingtuan")==2,10)
     assert count_item(block_nbt("Items"),"kaleidoscope_cookery:qingtuan")==0
@@ -903,8 +919,14 @@ def test_stockpot_recipe():
     snapshot("stockpot-covered")
     wait_for(lambda:block_number("Status")==3,150)
     assert "pork_bone_soup" in block_nbt("Result"),block_nbt()
+    motion_start=len(Path("artifacts/client.log").read_text(errors="replace"))
+    x("mousemove",*node_at(sid,"lid_handle"))
+    time.sleep(.4)
+    snapshot("stockpot-lid-outline")
     click_at(*node_at(sid,"lid_handle"))
+    time.sleep(.9)
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stockpot[has_lid=false]"),"Stockpot lid did not reopen"
+    verify_vessel_motion(motion_start,"kaleidoscope_cookery:stockpot")
     snapshot("stockpot-cooked")
     appliance_put(sid,3)
     wait_for(lambda:ref_count("kaleidoscope_cookery:pork_bone_soup")>0,12)
