@@ -1,0 +1,1 @@
+Current direction supersedes the separated fragment concepts. Keep the original player body together, add ghost translucency and only subtract small connected voxels from the hand and boot tips. Use local stock Steve and Alex PNGs as in STOCK_SKIN.md. No Minecraft integration yet.
