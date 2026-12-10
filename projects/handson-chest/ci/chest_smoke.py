@@ -934,6 +934,66 @@ def test_stockpot_recipe():
     print("PASS native stockpot: soup base, seven bones, lid, real cooking and serving",flush=True)
 
 
+def test_tavern_barrel():
+    sid="handson_chest:tavern_barrel"
+    command("clear ChestTester")
+    stage("minecraft:air")
+    command("item replace entity ChestTester hotbar.0 with kaleidoscope_tavern:barrel")
+    x("key","1")
+    command("tp ChestTester 0.5 81 -2.5 facing 0.5 80.95 0.5")
+    time.sleep(1)
+    x("click",3)
+    wait_for(lambda:"Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:barrel[layer=floor,index=4]"),8)
+    for y,layer in enumerate(("floor","wall","ceiling"),81):
+        for z in range(-1,2):
+            for px in range(-1,2):
+                index=(z+1)*3+px+1
+                assert "Test passed" in command(f"execute if block {px} {y} {z} kaleidoscope_tavern:barrel[layer={layer},index={index}]"),(px,y,z,index)
+    command("clear ChestTester")
+    x("key","9")
+    command("tp ChestTester 0.5 84.2 0.5 0 90")
+    time.sleep(1.3)
+    log=Path("artifacts/client.log")
+    off=len(log.read_text(errors="replace"))
+    x("click",3)
+    wait_for(lambda:"MCSTUDIO_FOCUS "+sid+" true" in log.read_text(errors="replace")[off:],15)
+    time.sleep(1)
+    snapshot("barrel-open-initial")
+    def is_open():
+        return bool(re.search(r"data: 1b",block_nbt("open")))
+    assert is_open(),block_nbt()
+    click_at(*node_at(sid,"lid"))
+    time.sleep(1)
+    assert not is_open(),block_nbt()
+    snapshot("barrel-closed-empty")
+    click_at(*node_at(sid,"lid"))
+    time.sleep(1)
+    assert is_open(),block_nbt()
+    command("gamemode survival ChestTester")
+    for i in range(4):command(f"item replace entity ChestTester inventory.{i} with minecraft:water_bucket")
+    command("item replace entity ChestTester inventory.4 with minecraft:wheat")
+    time.sleep(1)
+    for i in range(4):
+        appliance_put(sid,i)
+    fluid=block_nbt("fluid")
+    assert "minecraft:water" in fluid and "4000" in fluid,fluid
+    appliance_put(sid,4)
+    assert "minecraft:wheat" in block_nbt("ingredient"),block_nbt()
+    snapshot("barrel-loaded")
+    x("mousemove",*node_at(sid,"lid"))
+    time.sleep(.5)
+    snapshot("barrel-lid-outline")
+    click_at(*node_at(sid,"lid"))
+    time.sleep(1)
+    assert not is_open(),block_nbt()
+    wait_for(lambda:block_number("brew_level")>=1,20)
+    assert "kaleidoscope_tavern:whiskey" in block_nbt("output"),block_nbt()
+    snapshot("barrel-fermenting")
+    click_at(*node_at(sid,"lid"))
+    assert not is_open(),"Native fermentation lock was bypassed"
+    snapshot("barrel-locked")
+    print("PASS native barrel: placed 27 parts, open/close, four buckets, ingredient, fermentation start and locked lid; maturation separate",flush=True)
+
 def test_stove():
     sid="handson_chest:cookery_stove"
     command("clear ChestTester")
@@ -1216,7 +1276,7 @@ def appliance_reference():
     results=[]
     timeline=[]
     recording_epoch=float(os.environ.get("MCSTUDIO_CAPTURE_EPOCH",time.time()))
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin),("stove",test_stove)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin),("stove",test_stove),("tavern-barrel",test_tavern_barrel)]:
         station_start=max(0,time.time()-recording_epoch)
         try:
             ensure_world(logpath)
