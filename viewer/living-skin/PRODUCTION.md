@@ -11,3 +11,6 @@ Add a fingerprint-bound full annotation to reviewed-eyes.tsv to generate approve
 complex animations; format matches CorpusEyes. Never fill in fictitious marks.
 This is not evidence of human visual approval or a game-side mod release.
 The current archive contains 2,985 originals, not 3,000.
+
+## Next reviewed skin
+#0050: body-front animal face. Eye rectangles (23,22,1,2) and (26,22,1,2); sampled local fur lid colors (24,22) and (25,22). Nose and mouth unchanged. Exact fingerprint match and generated-frame verification are required before publication. Visual full-model acceptance is still pending.

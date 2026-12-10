@@ -129,7 +129,7 @@ public final class ExpandCorpus {
   selfTest();
   Path root=Path.of("viewer/living-skin/data/corpus-v1"),qa=Path.of("living-skin-qa"),internal=qa.resolve("candidate-previews");Files.createDirectories(internal);
   var baseline=Files.readAllLines(root.resolve("manifest.tsv"));
-  var out=new StringBuilder(baseline.getFirst()+"\n"),report=new StringBuilder("id\tstatus\tfingerprint\tmodel\tcandidate_groups\tall_eye_rectangles\tdecision\n");
+  var out=new StringBuilder(baseline.getFirst()+"\n");var report=new StringBuilder("id\tstatus\tfingerprint\tmodel\tcandidate_groups\tall_eye_rectangles\tdecision\n");
   var reviewed=new HashMap<Integer,CorpusEyes.Row>();
   for(String line:Files.readAllLines(Path.of("viewer/living-skin/reviewed-eyes.tsv"))){if(line.isBlank()||line.startsWith("#"))continue;var r=CorpusEyes.parse(line);if(!r.status().equals("animate")||reviewed.putIfAbsent(r.index(),r)!=null)throw new IllegalArgumentException("review row "+r.index());}
   int old=0,added=0,manual=0,complex=0,candidates=0;
