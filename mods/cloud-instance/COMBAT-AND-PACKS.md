@@ -1,0 +1,1 @@
+在唯一 NeoForge 实例中使用 Better Combat 2.4.0、Better Mob Combat Reimagined 1.1.22、Simply Swords 1.70.2 和必需依赖，按 COMBAT-LOCK.json 获取第三方 JAR，不随源码再分发。按用户指示移除 FA Player，保留 Fresh Animations 与 FA Details。NPC 对接的反射 API 已核对；不能只凭模组加载列表判定动作联动完成。\n

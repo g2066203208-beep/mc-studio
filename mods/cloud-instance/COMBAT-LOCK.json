@@ -1,0 +1,74 @@
+[
+  {
+    "file": "bettercombat-neoforge-2.4.0+1.21.1.jar",
+    "version": "2.4.0+1.21.1-neoforge",
+    "sha512": "db24730a42ae7e2dd546ee031d2f5e0dd6f9896418417a529fa21a44121761ebb29c8b8299db8f20500f7497f7b60a7d793b66c93abf37a8ea0aa3edafd80eb6",
+    "url": "https://cdn.modrinth.com/data/5sy6g3kz/versions/VhIOvcXP/bettercombat-neoforge-2.4.0%2B1.21.1.jar",
+    "version_id": "VhIOvcXP",
+    "project_id": "5sy6g3kz"
+  },
+  {
+    "file": "simplyswords-neoforge-1.70.2-1.21.1.jar",
+    "version": "1.70.2-1.21.1",
+    "sha512": "9a231c0068318e7f62e3d5dfd81660b3f8efdcae9bcf83cfc3637c897fed29aac1941ef8007e8b29f0badfdce0c8047cfb73cd1ea486f25c69197384adfc8dcd",
+    "url": "https://cdn.modrinth.com/data/bK3Ubu9p/versions/nS0Yahr5/simplyswords-neoforge-1.70.2-1.21.1.jar",
+    "version_id": "nS0Yahr5",
+    "project_id": "bK3Ubu9p"
+  },
+  {
+    "file": "better_mob_combat_reimagined-1.1.22.jar",
+    "version": "1.1.22",
+    "sha512": "d4a3c9ac69a5b69ea86da2f39465927daa05917c8c35ae60f4459527bd9fb2481d0ba70e3dbc2d349d8031b0d42a8e2520a9ae0148ba37f4037a05735f5accc2",
+    "url": "https://cdn.modrinth.com/data/ZMyutZkx/versions/K621pNoE/better_mob_combat_reimagined-1.1.22.jar",
+    "version_id": "K621pNoE",
+    "project_id": "ZMyutZkx"
+  },
+  {
+    "file": "architectury-13.0.12-neoforge.jar",
+    "version": "13.0.12+neoforge",
+    "sha512": "286127f99708d1e2723e1dcc9104ebcab258f04db92040fc2394e5b7faf36d731ef3b84e592d94ec0d0f7f899eca84f806b1e012223da4894d4d8af5030ffe0f",
+    "url": "https://cdn.modrinth.com/data/lhGA9TYQ/versions/xGfBrBzj/architectury-13.0.12-neoforge.jar",
+    "version_id": "xGfBrBzj",
+    "project_id": "lhGA9TYQ"
+  },
+  {
+    "file": "cloth-config-15.0.140-neoforge.jar",
+    "version": "15.0.140+neoforge",
+    "sha512": "aaf9b010955b8cd294e5a92f069985b18729fd5e2cf22d351f1dff9680f15488688803ec41e77e941cbde130ceb535014ca4c868047d80ab69c2d508e216654d",
+    "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/izKINKFg/cloth-config-15.0.140-neoforge.jar",
+    "version_id": "izKINKFg",
+    "project_id": "9s6osm5g"
+  },
+  {
+    "file": "SimplyTooltips-neoforge-0.1.5.jar",
+    "version": "0.1.5",
+    "sha512": "7be6beb5f72c03b7c9f44568c11577f2ba50aec8d16af34d860294718cd2ab550691a8e82756d96c6f0bdd1111e2de8aa68db970c5762be659ad4aec69940ebd",
+    "url": "https://cdn.modrinth.com/data/6avVoBVB/versions/Zb6dytvm/SimplyTooltips-neoforge-0.1.5.jar",
+    "version_id": "Zb6dytvm",
+    "project_id": "6avVoBVB"
+  },
+  {
+    "file": "fzzy_config-0.7.7+fix1+1.21+neoforge.jar",
+    "version": "0.7.7+fix1+1.21+neoforge",
+    "sha512": "7ea074ac2bee3471a213ed6e55d3beafded16631ea517ecbc6711324f6af82b697c9d391aaadcefff67eda13d5dcc2bfb5011373c73a7015761060b6d89cf15c",
+    "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/jRuOkBAG/fzzy_config-0.7.7%2Bfix1%2B1.21%2Bneoforge.jar",
+    "version_id": "jRuOkBAG",
+    "project_id": "hYykXjDp"
+  },
+  {
+    "file": "player-animation-lib-forge-2.0.4+1.21.1.jar",
+    "version": "2.0.4+1.21.1-forge",
+    "sha512": "fc00450fb6c95ec1779021bdc726122dacb5915c6baddaacc981cd221b01b8db35f2a0dfde5d6fa6766d877266dc82f58854f571ea53cc5c4d468b80e1548a5f",
+    "url": "https://cdn.modrinth.com/data/gedNE4y2/versions/HJZB6bmA/player-animation-lib-forge-2.0.4%2B1.21.1.jar",
+    "version_id": "HJZB6bmA",
+    "project_id": "gedNE4y2"
+  },
+  {
+    "file": "kotlinforforge-5.13.0-all.jar",
+    "version": "5.13.0",
+    "sha512": "64a26f73e3299ad09b350d3421e3f97a5ccd158d1936fb50fc57f3c88bf6fd33814568bf43a0886f79ada4be65d65d232d9e20a901833150ec5b89a01c46d459",
+    "url": "https://cdn.modrinth.com/data/ordsPcFz/versions/9ZlVvei8/kotlinforforge-5.13.0-all.jar",
+    "version_id": "9ZlVvei8",
+    "project_id": "ordsPcFz"
+  }
+]
