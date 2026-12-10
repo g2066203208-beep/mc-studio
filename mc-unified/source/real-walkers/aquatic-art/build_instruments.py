@@ -152,11 +152,25 @@ forms=[
     ("drums","鼓槌与召唤贝鼓",drums),("violin","珊瑚小提琴",lambda k:stringed(k,"violin")),
     ("cello","潮汐大提琴",lambda k:stringed(k,"cello")),("flute","珊瑚横笛",flute),
 ]
+BAND="--band" in sys.argv
 allsets=[]
+band_sets=[collection("Steve · 完整乐队"),collection("Alex · 完整乐队")] if BAND else []
+layout={
+ "piano":(0,-25,0),"guitar":(-25,-15,0),"electric":(26,-16,0),
+ "bass":(-47,9,2),"drums":(0,23,5),"violin":(-24,11,3),
+ "cello":(48,11,2),"flute":(26,12,3),
+}
 for i,(key,title,make) in enumerate(forms):
-    c=collection(title);allsets.append(c)
+    if not BAND:
+        c=collection(title);allsets.append(c)
     for j,base in enumerate(("Steve","Alex")):
-        group=collection(base,c);k=root(group,base,(-19 if j==0 else 19),90*i);k.slim=(j==1)
+        group=collection(title if BAND else base,band_sets[j] if BAND else c)
+        if BAND:
+            px,py,pz=layout[key];k=root(group,base+" · "+title,px,py+180*j);k.root.location.z=pz
+        else:k=root(group,base,(-19 if j==0 else 19),90*i)
+        k.slim=(j==1)
+        k.root["role"]="lead" if key=="piano" else "clone"
+        k.root["instrument"]=key
         player(k,key,material)
         # Posed stock arms, same pivots & geometry for the narrow/wide grips; these
         # are scale poses, not game-animation bind poses.
@@ -170,8 +184,18 @@ for i,(key,title,make) in enumerate(forms):
             o.data.transform(mat)
         item=make(k);item["instrument_id"]=key;item["scale_reference"]=base
         item["prototype_only"]=True
-        stage={(x,y,-1):'243D52' for x in range(-15,16) for y in range(-24,5)}
-        voxels(k,"展示台·不导出",stage)
+        if not BAND:
+            stage={(x,y,-1):'243D52' for x in range(-15,16) for y in range(-24,5)}
+            voxels(k,"展示台·不导出",stage)
+        elif pz:
+            riser={}
+            for x in range(-17,18):
+                for y in range(-20,6):
+                    if abs(x)>14 and (y<-17 or y>3):continue
+                    for z in range(-pz-1,0):
+                        if z==-1 or abs(x)>=16 or y in (-20,5):
+                            riser[x,y,z]="2B515B" if z==-1 else "203547"
+            voxels(k,"乐队站台·不导出",riser)
 
 def aim(name,target,displacement,width):
     d=bpy.data.cameras.new(name);d.type="ORTHO";d.ortho_scale=width
@@ -179,11 +203,34 @@ def aim(name,target,displacement,width):
     t=Vector(target);o.location=t+Vector(displacement)
     o.rotation_euler=(t-o.location).to_track_quat('-Z','Y').to_euler()
     return o
-cams=[aim(key,(0,90*i-7,15),(37,-145,50),88) for i,(key,title,make) in enumerate(forms)]
-for i,c in enumerate(allsets):c.hide_render=i!=0;c.hide_viewport=i!=0
-sc.camera=cams[0]
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Aquatic-Instrument-Workshop.blend'),compress=True)
-for i,(key,title,make) in enumerate(forms):
-    for j,c in enumerate(allsets):c.hide_render=j!=i
-    sc.camera=cams[i];sc.render.filepath=str(out/(key+'.png'));bpy.ops.render.render(write_still=True)
-print("AQUATIC_INSTRUMENTS_BUILT",len(forms))
+if BAND:
+    sc.render.resolution_x=1740;sc.render.resolution_y=905
+    for j,band in enumerate(band_sets):
+        base_stage=root(band,"舞台·不导出",0,180*j)
+        deck={}
+        for x in range(-71,72):
+            for y in range(-48,38):
+                rx=abs(x)
+                if rx>=66 and (y<=-44 or y>=33):continue
+                rim=rx>=68 or y in (-47,-46,35,36)
+                deck[x,y,-2]="42717A" if rim else ("203C4B" if (x//7+y//7)%2 else "243F4E")
+                if y==-48 and x%7 in (0,1,2):deck[x,y,-1]="C7B06F"
+                if y==37 and x%8 in (0,1):deck[x,y,-1]="539AA2"
+        voxels(base_stage,"蓝绿潮汐舞台",deck)
+    cams=[aim("Steve band" if j==0 else "Alex band",(0,180*j-3,12),(27,-160,111),150) for j in range(2)]
+    for i,c in enumerate(band_sets):c.hide_render=i!=0;c.hide_viewport=i!=0
+    sc.camera=cams[0]
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Aquatic-Full-Band-Steve-Alex.blend'),compress=True)
+    for i,tag in enumerate(("Steve","Alex")):
+        for j,c in enumerate(band_sets):c.hide_render=j!=i;c.hide_viewport=j!=i
+        sc.camera=cams[i];sc.render.filepath=str(out/(tag+".png"));bpy.ops.render.render(write_still=True)
+    print("AQUATIC_BAND_BUILT",len(forms)*len(band_sets),"PLAYER MODELS")
+else:
+    cams=[aim(key,(0,90*i-7,15),(37,-145,50),88) for i,(key,title,make) in enumerate(forms)]
+    for i,c in enumerate(allsets):c.hide_render=i!=0;c.hide_viewport=i!=0
+    sc.camera=cams[0]
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Aquatic-Instrument-Workshop.blend'),compress=True)
+    for i,(key,title,make) in enumerate(forms):
+        for j,c in enumerate(allsets):c.hide_render=j!=i
+        sc.camera=cams[i];sc.render.filepath=str(out/(key+'.png'));bpy.ops.render.render(write_still=True)
+    print("AQUATIC_INSTRUMENTS_BUILT",len(forms))
