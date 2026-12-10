@@ -22,12 +22,14 @@ public final class ChestClient {
             if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_tavern"))
                 for(String part:new String[]{"body","knob"})event.register(ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/tavern_tap/"+part)));
             event.register(ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/shaker/lid_outline")));
+            if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_tavern"))event.register(ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/shaker/open_body")));
         });
         for (String part : PARTS) DiegesisClient.registerModel(model(part));
         DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/jukebox/body"));
         if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_tavern"))
             for(String part:new String[]{"body","knob"})DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/tavern_tap/"+part));
         DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/shaker/lid_outline"));
+        if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_tavern"))DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/shaker/open_body"));
         bus.addListener(this::setup);
         if ("compat".equals(System.getenv("CHEST_TEST_SUITE")))
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HandsOnAudit::tick);
