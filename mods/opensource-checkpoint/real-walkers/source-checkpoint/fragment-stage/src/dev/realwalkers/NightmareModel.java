@@ -78,18 +78,18 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
         for(var q:mesh.shadows){
             int m=q.material(),i=q.hand();
             if(m==2&&lod!=0)continue;
-            if(m==3&&lod==2&&i!=1&&i!=2&&i!=5)continue;
+            if(m==3&&lod==2&&i!=1&&i!=2)continue;
             if(m==6&&(lod==2||(q.link()&1)==0||(lod==1&&q.link()!=1&&q.link()!=7)))continue;
             int k=q.bone();var bone=bones[k];if(!bone.visible)continue;
             p.pushPose();bone.translateAndRotate(p);
-            if((m==3||m==6)&&combat&&(k==2||k==3))p.translate(k==2?-.026:.026,0,.12);
+            // The attached hand follows the same bone, even on a swing.
             if(m==6)emitLink(q,p,v,bright);
             else emit(q,p,v,bright,OverlayTexture.NO_OVERLAY);
             p.popPose();
         }
     }
     private static final float[][] COLOR={{.91f,.87f,1,.83f},{.98f,.92f,1,.61f},
-      {.36f,.15f,.54f,.63f},{.19f,.102f,.29f,.78f},{.047f,.029f,.072f,.99f},
+      {.36f,.15f,.54f,.63f},{.13f,.069f,.20f,.89f},{.047f,.029f,.072f,.99f},
       {.51f,.22f,.78f,.93f},{.15f,.076f,.24f,.73f}};
     private void emit(NightmareMesh.Batch q,PoseStack stack,VertexConsumer v,int light,int overlay){
         var p=stack.last();var f=q.quads();int material=q.material();var c=COLOR[material];
@@ -100,7 +100,7 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
             .setOverlay(overlay).setLight(light).setNormal(p,f[pos],f[pos+1],f[pos+2]);
     }
     private float handSway(NightmareMesh.Batch q){
-        return q.material()==3&&!combat?.009f*(float)Math.sin(clock*.13f+phase+q.hand()*.86f):0;
+        return 0; // locked grip: no independent mesh drift
     }
     private void emitLink(NightmareMesh.Batch q,PoseStack stack,VertexConsumer v,int light){
         var p=stack.last();joint.set(p.pose());var f=q.quads();var r=rest[q.bone()];
