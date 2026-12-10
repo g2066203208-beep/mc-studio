@@ -12,9 +12,8 @@ import javax.imageio.ImageIO;
 /** The approved pearl grand item mesh, adapted in size only to its playable keyboard. */
 final class GrandCase {
     record Part(double x,double y,double z,double X,double Y,double Z,int rgb,int faces) {}
-    static final List<Part> PARTS=load();
-
     private static final List<String> SIDES=List.of("north","south","west","east","up","down");
+    static final List<Part> PARTS=load();
     private static List<Part> load(){
         final String root="/assets/aquaticorchestra/";
         try(var model=GrandCase.class.getResourceAsStream(root+"models/item/grand.json");

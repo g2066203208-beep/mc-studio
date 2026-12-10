@@ -22,4 +22,5 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$S/guitar_charts/stage_notes.py" "$AUDIO" "$O
 "$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
 "$J/jar" tf "$F" | grep -Fx "aquaticorchestra-performance.client.mixins.json"
+"$J/java" -cp "$O/tests:$F:$CP" dev.realwalkers.aquaticorchestra.piano.GrandCaseCheck
 echo "$F"
