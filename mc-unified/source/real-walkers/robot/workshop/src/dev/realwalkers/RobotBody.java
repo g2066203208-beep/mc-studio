@@ -32,6 +32,9 @@ public final class RobotBody {
     private static final ResourceLocation HP_ID=ResourceLocation.fromNamespaceAndPath("realwalkers","robot_chest_hp");
     private static final Map<Player,Shape> SERVER=new WeakHashMap<>();
     private static final Map<UUID,Shape> CLIENT=new HashMap<>();
+    // Experimental per-cell physics is opt-in. The lightweight default preserves
+    // vanilla movement, stepping, and player bounds for occupied robot bodies.
+    private static final boolean VOXEL_COLLISION=Boolean.getBoolean("realwalkers.robot.voxelCollision");
     private RobotBody(){}
     public static Shape shape(Entity e){
         if(!(e instanceof Player p))return null;
@@ -108,7 +111,7 @@ public final class RobotBody {
         if(p.getTags().contains(TAG)){var data=RobotAssembly.readBody(p);if(data!=null)apply(p,data);}
     }
     @SubscribeEvent public static void sizes(EntityEvent.Size e){
-        var s=shape(e.getEntity());if(s==null)return;
+        var s=shape(e.getEntity());if(s==null||(!VOXEL_COLLISION&&!s.boxes.isEmpty()))return;
         float h=(float)s.height();
         e.setNewSize(EntityDimensions.scalable((float)s.width,h).withEyeHeight(Math.max(0,h-.09f)));
     }
@@ -142,7 +145,7 @@ public final class RobotBody {
     /** Sweep each occupied merged volume against actual world blocks. Empty modules are not shapes. */
     public static Vec3 move(Entity e,Vec3 input) {
         Shape s=shape(e);
-        if(s==null)return null;
+        if(s==null||(!VOXEL_COLLISION&&!s.boxes.isEmpty()))return null;
         if(s.boxes.isEmpty()||input.lengthSqr()<1e-12)return input;
         AABB[] boxes=new AABB[s.boxes.size()];
         int yaw=Math.floorMod(Math.round(e.getYRot()/90f),4);
