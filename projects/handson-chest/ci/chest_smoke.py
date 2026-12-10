@@ -934,6 +934,53 @@ def test_stockpot_recipe():
     print("PASS native stockpot: soup base, seven bones, lid, real cooking and serving",flush=True)
 
 
+def test_oil_pot():
+    sid="handson_chest:cookery_oil_pot"
+    command("clear ChestTester")
+    open_verified(sid,"kaleidoscope_cookery:oil_pot[facing=north,has_oil=false]",35)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with kaleidoscope_cookery:oil 16")
+    time.sleep(.8)
+    appliance_put(sid,0)
+    assert block_number("OilCount")==16,block_nbt()
+    snapshot("oil-pot-filled")
+    click_at(*node_at(sid,"mouth"))
+    click_at(*appliance_slot(sid,0))
+    assert block_number("OilCount")==0,block_nbt()
+    assert ref_count("kaleidoscope_cookery:oil")==16,player_inventory()
+    snapshot("oil-pot-returned")
+    print("PASS oil pot native capability: sixteen oil in and sixteen out",flush=True)
+
+def test_enamel_basin():
+    sid="handson_chest:cookery_enamel_basin"
+    command("clear ChestTester")
+    open_verified(sid,"kaleidoscope_cookery:enamel_basin[has_lid=true,oil_count=0]",39)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with kaleidoscope_cookery:oil 8")
+    command("item replace entity ChestTester inventory.1 with kaleidoscope_cookery:iron_kitchen_shovel")
+    time.sleep(.8)
+    x("mousemove",*node_at(sid,"lid_handle"))
+    time.sleep(.5)
+    snapshot("basin-lid-outline")
+    offset=len(Path("artifacts/client.log").read_text(errors="replace"))
+    click_at(*node_at(sid,"lid_handle"))
+    time.sleep(1)
+    verify_vessel_motion(offset,"kaleidoscope_cookery:enamel_basin")
+    appliance_put(sid,0)
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:enamel_basin[has_lid=false,oil_count=8]")
+    snapshot("basin-oil-filled")
+    appliance_put(sid,1)
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:enamel_basin[oil_count=7]")
+    snapshot("basin-shovel-scoop")
+    click_at(*node_at(sid,"mouth"))
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:enamel_basin[oil_count=8]")
+    click_at(*appliance_slot(sid,1))
+    click_at(*node_at(sid,"lid_handle"))
+    time.sleep(1)
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:enamel_basin[has_lid=true,oil_count=8]")
+    snapshot("basin-closed")
+    print("PASS enamel basin: actual lid, oil loading, scoop, return and close",flush=True)
+
 def test_millstone_recipe():
     sid="handson_chest:cookery_millstone"
     command("clear ChestTester")
@@ -1148,7 +1195,7 @@ def appliance_reference():
     results=[]
     timeline=[]
     recording_epoch=float(os.environ.get("MCSTUDIO_CAPTURE_EPOCH",time.time()))
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin)]:
         station_start=max(0,time.time()-recording_epoch)
         try:
             ensure_world(logpath)
