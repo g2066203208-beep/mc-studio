@@ -16,4 +16,6 @@
 ## 构建与来源
 用 `mc-unified/bin/build-aquatic.sh` 构建（不会改动正在用的模组包），关闭游戏后将生成的 JAR 放到 Real Walkers 所在的 `mods` 目录。开发构建适用于现有 Minecraft 1.21.1 + NeoForge 21.1.268。
 
-`export_original.py` 从确认稿 `deliverables/aquatic-t3/Real-Walkers-Aquatic-Tier03-Offense.blend` 及四阶修订稿 `deliverables/aquatic-t4-remake/Real-Walkers-Aquatic-Tier04-Recovery.blend` 导出。二进制旁边的 JSON 记录原稿哈希、颜色与网格统计。导出的是实际 Blender 一像素配件网格、材料颜色和原四边面；没有导出或替换 Steve/Alex 底模、脸或皮肤。头罩跟头部，钳和短锤跟各自手臂，外鳃和挂在头上的饰品随头转，其余跟躯干。
+`export_original.py` 从确认稿 `deliverables/aquatic-t3/Real-Walkers-Aquatic-Tier03-Offense.blend` 及四阶修订稿 `deliverables/aquatic-t4-remake/Real-Walkers-Aquatic-Tier04-Recovery.blend`、六阶修订稿 `deliverables/aquatic-t6-spot/Real-Walkers-Aquatic-Tier06-Colossi.blend` 导出。二进制旁边的 JSON 记录原稿哈希、颜色与网格统计。导出的是实际 Blender 一像素配件网格、材料颜色和原四边面；没有导出或替换 Steve/Alex 底模、脸或皮肤。头罩跟头部，钳和短锤跟各自手臂，外鳃和挂在头上的饰品随头转，其余跟躯干。
+
+六阶网格只在第三人称世界角色层绘制，不进入第一人称手部和视野。实测时在同一位置用 F5 来回切换，并用 off 检查恢复。

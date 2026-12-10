@@ -40,7 +40,7 @@ for root in roots:
             bone=int(meanz>=23 or any(tag in obj.name for tag in ("头","鳃","扣","伞","触须","口腕")))
         if tier==6:
             meanz=sum(z+.5 for x,y,z,c in voxels)/len(voxels)
-            bone=int(meanz>=25 or any(tag in obj.name for tag in ("头罩","头盔","额冠","头饰","额头")))
+            bone=int(not any(tag in obj.name for tag in ("背","尾","胸鳍","触腕")) and (meanz>=25 or any(tag in obj.name for tag in ("头罩","头盔","额冠","头饰","额头"))))
         # Blender geometry is already a culled voxel shell. Verify it against
         # voxels and read its material index through the original color names.
         faces=[]
