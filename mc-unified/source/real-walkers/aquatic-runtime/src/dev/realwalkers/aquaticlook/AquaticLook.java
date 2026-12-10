@@ -1,0 +1,141 @@
+package dev.realwalkers.aquaticlook;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import java.io.*;
+import org.slf4j.Logger;
+import com.mojang.logging.LogUtils;
+
+@Mod(value="aquaticlook", dist=Dist.CLIENT)
+public final class AquaticLook {
+    static final String[] KEYS={"mantis_shrimp","pistol_shrimp","eel"};
+    private static final Logger LOG=LogUtils.getLogger();
+    private static final ResourceLocation WHITE=ResourceLocation.fromNamespaceAndPath("aquaticlook","textures/white.png");
+    private static final RenderType MATERIAL=RenderType.entityCutout(WHITE);
+    private final Part[][][] meshes;
+    private int selected = -1;
+    private boolean firstDraw;
+
+    public AquaticLook(IEventBus modBus) {
+        try (InputStream in=AquaticLook.class.getResourceAsStream("/assets/aquaticlook/models/original-tier03.bin")) {
+            if(in==null)throw new IOException("Missing source mesh");
+            meshes=decode(in);
+        } catch(IOException e) { throw new UncheckedIOException(e); }
+        LOG.info("Aquaticlook: loaded all six intact Tier 3 original accessory meshes");
+        modBus.addListener(this::layers);
+        NeoForge.EVENT_BUS.addListener(this::commands);
+    }
+
+    private void layers(EntityRenderersEvent.AddLayers event) {
+        int attached=0;
+        for (PlayerSkin.Model model : event.getSkins()) {
+            if (event.getSkin(model) instanceof PlayerRenderer r) { r.addLayer(new LookLayer(r)); attached++; }
+        }
+        LOG.info("Aquaticlook: installed accessory layer on {} vanilla skin renderers",attached);
+    }
+
+    private void commands(RegisterClientCommandsEvent event) {
+        var root=Commands.literal("aquaticlook").executes(c->{
+            c.getSource().sendSuccess(()->Component.literal("/aquaticlook mantis_shrimp | pistol_shrimp | eel | off"),false);
+            return 1;
+        });
+        for(int i=0;i<KEYS.length;i++) {
+            final int look=i;
+            root.then(Commands.literal(KEYS[i]).executes(c->select(c.getSource(),look)));
+        }
+        root.then(Commands.literal("off").executes(c->select(c.getSource(),-1)));
+        event.getDispatcher().register(root);
+        LOG.info("Aquaticlook: client command /aquaticlook registered");
+    }
+
+    private int select(net.minecraft.commands.CommandSourceStack source,int look) {
+        selected=look;
+        firstDraw=false;
+        final String name=look < 0 ? "off" : KEYS[look];
+        source.sendSuccess(()->Component.literal("Aquatic look: "+name),false);
+        LOG.info("Aquaticlook: selected {}",name);
+        return 1;
+    }
+
+    static Part[][][] decode(InputStream input) throws IOException {
+        var in=new DataInputStream(new BufferedInputStream(input));
+        if(in.readInt()!=0x41513033) throw new IOException("Invalid AQ03 magic");
+        Part[][][] meshes=new Part[3][2][];
+        for(int form=0;form<3;form++)for(int slim=0;slim<2;slim++) {
+            if(in.readUnsignedByte()!=form || in.readUnsignedByte()!=slim)
+                throw new IOException("Unexpected form or body in geometry");
+            int nop=in.readUnsignedByte();
+            if(nop!=(form==0?4:form==1?3:2))throw new IOException("Missing parts");
+            Part[] parts=new Part[nop];
+            for(int j=0;j<nop;j++) {
+                int bone=in.readUnsignedByte(), n=in.readUnsignedShort();
+                if(bone>3 || n<1 || n>5000)throw new IOException("Invalid original geometry count");
+                int[] color=new int[n];
+                byte[] normal=new byte[3*n];
+                short[] quad=new short[12*n];
+                for(int i=0;i<n;i++) {
+                    color[i]=in.readInt();
+                    in.readFully(normal,i*3,3);
+                    for(int k=0;k<12;k++) quad[12*i+k]=in.readShort();
+                }
+                parts[j]=new Part(bone,color,normal,quad);
+            }
+            meshes[form][slim]=parts;
+        }
+        if(in.read()!=-1)throw new IOException("Extra original geometry");
+        return meshes;
+    }
+
+    record Part(int bone,int[] color,byte[] normal,short[] quads) {}
+
+    private final class LookLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+        LookLayer(PlayerRenderer renderer) { super(renderer); }
+        @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                    float limbSwing,float limbSwingAmount,float tick,float age,float netYaw,float pitch) {
+            if(selected<0 || player!=Minecraft.getInstance().player || player.isInvisible() || player.isSpectator())return;
+            var model=getParentModel();
+            boolean slim=player.getSkin().model()==PlayerSkin.Model.SLIM;
+            VertexConsumer consumer=buffers.getBuffer(MATERIAL);
+            Part[] parts=meshes[selected][slim?1:0];
+            for(Part part : parts) {
+                ModelPart bone=switch(part.bone){case 1->model.head;case 2->model.rightArm;case 3->model.leftArm;default->model.body;};
+                if(!bone.visible) continue;
+                pose.pushPose();
+                bone.translateAndRotate(pose);
+                var p=pose.last();
+                for(int face=0;face<part.color.length;face++) {
+                    int f=12*face,n=3*face;
+                    for(int i=f;i<f+12;i+=3) {
+                        consumer.addVertex(p,part.quads[i]/256f,part.quads[i+1]/256f,part.quads[i+2]/256f)
+                            .setColor(part.color[face]).setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY)
+                            .setLight(light).setNormal(p,part.normal[n],part.normal[n+1],part.normal[n+2]);
+                    }
+                }
+                pose.popPose();
+            }
+            if(!firstDraw) {
+                firstDraw=true;
+                LOG.info("Aquaticlook: submitted original {} {} mesh ({} parts)",KEYS[selected],slim?"Alex":"Steve",parts.length);
+            }
+        }
+    }
+}
