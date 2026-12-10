@@ -7,9 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Embedded approved fish; no aquaticdrums classes or resources at runtime. */
-final class PianoFish {
-    record Box(float x,float y,float z,float X,float Y,float Z,int color,int mask) {}
-    static final List<List<List<Box>>> MESHES=load();
+public final class PianoFish {
+    public record Box(float x,float y,float z,float X,float Y,float Z,int color,int mask) {}
+    public static final List<List<List<Box>>> MESHES=load();
     private static List<List<List<Box>>> load() {
         var rows=new ArrayList<List<List<Box>>>();
         try(var raw=PianoFish.class.getResourceAsStream("/assets/aquaticorchestra/piano/fish-voxels.json")){

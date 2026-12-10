@@ -37,6 +37,7 @@ public final class InstrumentSound {
     private static String soundKey(ItemStack stack, Player player) {
         if(stack.isEmpty()||!InstrumentItem.isPlaying(stack,player))return null;
         var name=BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if(name.getPath().equals("saxophone"))return null;
         return AquaticOrchestra.ID.equals(name.getNamespace())&&ApprovedItems.ALL.contains(name.getPath())?name.getPath():null;
     }
     private static String soundKey(Player player) {

@@ -43,6 +43,11 @@ public final class InstrumentItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         var stack=player.getItemInHand(hand);
         if (player.isSpectator()) return InteractionResultHolder.pass(stack);
+        // The saxophone has an explicit local input-driven practice surface,
+        // never fall back to its old prerecorded automatic performance.
+        var itemId=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(this);
+        if(itemId.equals(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(AquaticOrchestra.ID,"saxophone")))
+            return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
         int keyboard=PianoSession.kind(stack);
         if (keyboard>=0) {
             if (player instanceof ServerPlayer p) PianoSession.start(p,stack,keyboard);

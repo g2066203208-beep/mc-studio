@@ -13,6 +13,7 @@ CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.t
 "$J/javac" --release 21 -proc:none -cp "$O:$CP" -d "$O/tests" "$S/tests/dev/realwalkers/aquaticorchestra/"*.java
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.ModelParseCheck "$S/resources/assets/aquaticorchestra"
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.PianoChartCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SaxChartCheck
 mkdir -p "$(dirname "$F")"
 "$J/jar" --create --file "$O/mod.jar" -C "$O" dev -C "$S/resources" .
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
@@ -20,6 +21,10 @@ test -f "$AUDIO/assets/aquaticorchestra/sounds.json"
 "$J/jar" --update --file "$O/mod.jar" -C "$AUDIO" assets
 python3 "$S/extend_performance_audio.py" "$AUDIO" "$O/staged-audio"
 PYTHONDONTWRITEBYTECODE=1 python3 "$S/guitar_charts/stage_notes.py" "$AUDIO" "$O/staged-audio"
+SAX_SOURCE="${AQUATIC_SAX_SOURCE:-$N/../deliverables/aquatic-audio-sources/mtg-solo-sax-probe}"
+if [ -f "$SAX_SOURCE/mtg-source-audit.json" ]; then
+  python3 "$S/stage_sax_notes.py" "$SAX_SOURCE" "$O/staged-audio"
+fi
 "$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
 "$J/jar" tf "$F" | grep -Fx "aquaticorchestra-performance.client.mixins.json"
