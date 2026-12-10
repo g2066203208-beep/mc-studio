@@ -31,7 +31,7 @@ public final class ThereminClient {
     private static final ResourceLocation ITEM=id("theremin"), TONE=id("theremin.field");
     private static final boolean TRACE=Boolean.getBoolean("aquaticorchestra.thereminTrace");
     private static final ThereminField.Lesson PRACTICE=new ThereminField.Lesson();
-    private static final double X_PITCH=-.75, X_VOLUME=.72, Z=2.79, ORBIT_Y=1.62;
+    private static final double X_PITCH=-.75, X_VOLUME=.72, Z=2.79, ORBIT_Y=1.27;
     private static boolean active,free,armed;
     private static float yaw,pitch;
     private static Object level,stack;
@@ -107,16 +107,16 @@ public final class ThereminClient {
         // A real horizontal X/Z orbit. Radius, not azimuth, selects the note.
         boolean goal=!free&&!PRACTICE.finished();
         double own=ThereminField.radius(semitones);
-        ring(p,v,X_PITCH,ORBIT_Y,own,tone==null?0x658f9a:0x54ddeb);
+        ring(p,v,X_PITCH,ORBIT_Y,own,tone==null?0x479dae:0x54ddeb);
         double angle=time*.085;
         if(goal){
             double target=ThereminField.radius(ThereminField.LESSON[PRACTICE.step]);
-            ring(p,v,X_PITCH,ORBIT_Y+.018,target,PRACTICE.caught?0x76e9ad:0xd4ad75);
+            ring(p,v,X_PITCH,ORBIT_Y+.018,target,PRACTICE.caught?0x76e9ad:0xf5bc6d);
             double x=X_PITCH+target*Math.cos(angle),z=Z+target*Math.sin(angle);
             p.pushPose();p.translate(x,ORBIT_Y+.046,z);p.mulPose(Axis.YP.rotationDegrees((float)(-angle*180/Math.PI+90)));
             var frames=PianoFish.MESHES.get(3);
             for(var f:frames.get(Math.floorMod((int)(time*.62),frames.size())))
-                box(p,v,f.color(),(f.y()-.5)*.33,f.x()*.24,f.z()*.08,(f.Y()-.5)*.33,f.X()*.24,f.Z()*.08);
+                box(p,v,f.color(),(f.y()-.5)*.40,f.x()*.24,f.z()*.08,(f.Y()-.5)*.40,f.X()*.24,f.Z()*.08);
             p.popPose();
         }
         // Near-side hand mark remains stable instead of forcing a chase around the pole.
@@ -137,7 +137,7 @@ public final class ThereminClient {
     }
     private static void ring(PoseStack p,VertexConsumer v,double cx,double y,double r,int c){
         for(int i=0;i<40;i++){
-            double a=i*Math.PI/20,b=(i+1)*Math.PI/20,r2=r+.011;
+            double a=i*Math.PI/20,b=(i+1)*Math.PI/20,r2=r+.021;
             quad(p,v,c,cx+r*Math.cos(a),y,Z+r*Math.sin(a),cx+r2*Math.cos(a),y,Z+r2*Math.sin(a),
                 cx+r2*Math.cos(b),y,Z+r2*Math.sin(b),cx+r*Math.cos(b),y,Z+r*Math.sin(b));
             quad(p,v,c,cx+r*Math.cos(b),y,Z+r*Math.sin(b),cx+r2*Math.cos(b),y,Z+r2*Math.sin(b),
