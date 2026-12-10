@@ -91,15 +91,19 @@ public final class RobotBody {
     }
     static void clearClient(){CLIENT.clear();}
     static void apply(ServerPlayer p,int[] states){
+        var previous=SERVER.get(p);
+        boolean lostLastPart=false;
         var attr=p.getAttribute(Attributes.MAX_HEALTH);
         if(attr!=null)attr.removeModifier(HP_ID);
         if(p.getTags().contains(TAG)){
             Shape s=Shape.of(states);SERVER.put(p,s);
+            lostLastPart=previous!=null&&!previous.boxes.isEmpty()&&s.boxes.isEmpty();
             if(attr!=null)attr.addOrUpdateTransientModifier(new AttributeModifier(HP_ID,
                 s.hp()-attr.getValue(),AttributeModifier.Operation.ADD_VALUE));
         }else SERVER.remove(p);
         p.refreshDimensions();if(p.getHealth()>p.getMaxHealth())p.setHealth(p.getMaxHealth());
         send(p,null);
+        if(lostLastPart&&p.isAlive()&&!p.isCreative()&&!p.isSpectator())p.kill();
     }
     private static void send(ServerPlayer subject,ServerPlayer target){
         Shape s=SERVER.get(subject);
