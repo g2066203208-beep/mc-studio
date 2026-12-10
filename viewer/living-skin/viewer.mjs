@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const $=id=>document.getElementById(id);
+const feedMode=document.documentElement.classList.contains("feed");
 const canvas=$('model'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x263643);
 const camera=new THREE.PerspectiveCamera(34,1,.1,300);
 const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.target.set(0,16,0);controls.minDistance=10;controls.maxDistance=120;
-camera.position.set(28,23,65);controls.update();
+camera.position.set(28,23,65);controls.update();if(feedMode){camera.position.set(0,18,70);controls.update();controls.enablePan=false;}
 scene.add(new THREE.HemisphereLight(0xffffff,0x6c8495,2.1));
 const floor=new THREE.GridHelper(64,16,0x627a85,0x3b525f);scene.add(floor);
 const root=new THREE.Group();scene.add(root);
@@ -42,12 +43,12 @@ function parseCorpus(text){
   if(rows.length>10000)throw Error("皮肤数量超过上限");
  }if(!rows.length)throw Error("空皮肤包");return rows;
 }
-function corpusFilter(){
+function corpusFilter(load=true){
  const kind=$('corpusFilter').value,sel=$('corpusSkin'),before=sel.value;sel.replaceChildren();
  for(const r of corpusRows){if(kind==="animated"&&!r.regions.length||kind==="reviewed"&&!r.status.startsWith("corpus:animate")||kind==="deferred"&&r.regions.length)continue;const opt=new Option("#"+String(r.id).padStart(4,"0")+" · "+(r.slim?"Alex":"Steve")+" · "+(r.regions.length?"动态":"原样"),String(r.id));sel.add(opt);}
  if([...sel.options].some(o=>o.value===before))sel.value=before;
  const empty=!sel.options.length;sel.disabled=empty;$('prevSkin').disabled=empty;$('nextSkin').disabled=empty;
- if(!empty)selectCorpus();
+ if(!empty&&load!==false)selectCorpus();
 }
 async function readPNG(zip,path,w,h){
  if(!zip){const img=await loadImage("data/corpus-v1/"+path);if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("PNG 尺寸错误");return img;}
@@ -58,12 +59,13 @@ async function readPNG(zip,path,w,h){
 }
 async function selectCorpus(){
  const row=corpusRows[+$('corpusSkin').value];if(!row||(!corpusZip&&!publicMode))return;
- const v=++version;localMode=true;localReady=false;localRow=row;original=null;sheet=null;localPatches=[];lastDraw=-1;
+ const v=++version;if(feedMode){ctx.clearRect(0,0,256,256);tex.needsUpdate=true;}localMode=true;localReady=false;localRow=row;original=null;sheet=null;localPatches=[];lastDraw=-1;
  model(row.slim);$('status').textContent="加载皮肤 #"+row.id+"…";
  try{const o=await readPNG(corpusZip,"skin/"+row.id+".png",64,64);const parts=await Promise.all(row.regions.map(async ([x,y,w,h],j)=>({x:x*4,y:y*4,w:w*4,h:h*4,img:await readPNG(corpusZip,"patch/"+row.id+"/"+j+".png",w*4*15,h*4*16)})));
  if(v!==version)return;original=o;localPatches=parts;localReady=true;frame=0;lastDraw=-1;
  $('status').textContent="#"+row.id+" · "+(row.regions.length?"真实 Java 动画":"保留原始皮肤");
  $('corpusJump').value=row.id;
+ if(publicMode&&feedMode)window.dispatchEvent(new CustomEvent('living-skin-feed-ready',{detail:row.id}));
  $('corpusInfo').textContent=row.status+" · "+row.regions.length+" 个动画区域"+(row.status.startsWith("heuristic:")?"（自动候选）":row.status.startsWith("corpus:animate")?"（人工标注候选）":"");
  }catch(e){if(v===version)$('status').textContent="本地皮肤读取失败："+e.message;}
 }
@@ -79,7 +81,7 @@ async function installCorpus(data,publicPack=false){
 function showRows(rows){
  corpusRows=rows;
  $('corpusCount').textContent=rows.length+" 张 · "+rows.filter(r=>r.regions.length).length+" 张有动画";
- $('corpusFilter').value="all";$('corpusFilter').disabled=false;$('corpusJump').disabled=false;$('corpusJump').max=rows.length-1;$('jumpSkin').disabled=false;corpusFilter();
+ $('corpusFilter').value="all";$('corpusFilter').disabled=false;$('corpusJump').disabled=false;$('corpusJump').max=rows.length-1;$('jumpSkin').disabled=false;corpusFilter(!feedMode||!publicMode);
 }
 async function loadPublic(){
  const ticket=++loadSequence;
@@ -88,10 +90,13 @@ async function loadPublic(){
  const rows=parseCorpus(await response.text());
  if(rows.length!==2985||rows.filter(r=>r.regions.length).length!==178||rows.reduce((n,r)=>n+r.regions.length,0)!==367)throw Error("公开皮肤库完整性错误");
  if(ticket!==loadSequence)return;publicMode=true;corpusZip=null;showRows(rows);
- const requested=new URLSearchParams(location.search).get("skin");if(requested!==null&&/^\d+$/.test(requested)&&+requested<rows.length){$('corpusSkin').value=String(+requested);selectCorpus();}
+ const requested=new URLSearchParams(location.search).get("skin");if(feedMode){chooseFeed(Number.isInteger(window.__feedWanted)?window.__feedWanted:0);}else if(requested!==null&&/^\d+$/.test(requested)&&+requested<rows.length){$('corpusSkin').value=String(+requested);selectCorpus();}
  }catch(e){if(ticket!==loadSequence)return;$('corpusCount').textContent="公开皮肤库读取失败："+e.message+"，请重试。";$('status').textContent="皮肤库加载失败，请重试";}
 }
 $('publicCorpus').onclick=loadPublic;
+function chooseFeed(n){if(!publicMode||!Number.isInteger(n)||n<0||n>=corpusRows.length)return;if($('corpusFilter').value!=="all"){$('corpusFilter').value="all";corpusFilter(false);}if(localRow?.id===n&&localMode&&ready()){window.dispatchEvent(new CustomEvent("living-skin-feed-ready",{detail:n}));return;} $('corpusSkin').value=String(n);selectCorpus();}
+window.addEventListener("living-skin-feed-select",e=>chooseFeed(e.detail));
+window.addEventListener("living-skin-feed-view",e=>{if(feedMode)view(e.detail===-1?-1:1,16,70);});
 window.addEventListener("living-skin-gallery-select",e=>{const n=e.detail;if(!Number.isInteger(n)||n<0||n>=2985)return;if(!publicMode||corpusRows.length!==2985){const url=new URL(location.href);url.searchParams.delete("demo");url.searchParams.set("skin",n);url.hash="preview";location.href=url.href;return;} $('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();$('preview').scrollIntoView({block:"start",behavior:"smooth"});});
 window.__livingSkinGalleryReady=true;
 $('jumpSkin').onclick=()=>{const n=Number($('corpusJump').value);if(!Number.isInteger(n)||n<0||n>=corpusRows.length)return;$('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();};
@@ -132,4 +137,4 @@ function loop(now){requestAnimationFrame(loop);let dt=Math.min(.1,(now-last)/100
 if(new URLSearchParams(location.search).get('demo')==='1')select();else loadPublic();requestAnimationFrame(loop);
 
 // Read-only QA witness: actual mesh and animation state, no fake rendering flags.
-window.__livingSkinQA=()=>({meshes:root.children.length,outer:outerMeshes.filter(m=>m.visible).length,loaded:ready(),local:localMode,corpusSize:corpusRows.length,corpusId:localRow?.id??null,patches:localPatches.length,frame:lastDraw,skin:$('skin').selectedIndex,rendered:renderer.info.render.triangles,aspect:camera.aspect});
+window.__livingSkinQA=()=>({meshes:root.children.length,outer:outerMeshes.filter(m=>m.visible).length,loaded:ready(),local:localMode,corpusSize:corpusRows.length,corpusId:localRow?.id??null,patches:localPatches.length,frame:lastDraw,skin:$('skin').selectedIndex,rendered:renderer.info.render.triangles,aspect:camera.aspect,camera:camera.position.toArray()});
