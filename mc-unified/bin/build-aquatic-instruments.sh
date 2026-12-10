@@ -17,6 +17,7 @@ CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.t
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SaxFingeringCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SaxManualInputCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TrumpetFingeringCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.ThereminFieldCheck
 mkdir -p "$(dirname "$F")"
 "$J/jar" --create --file "$O/mod.jar" -C "$O" dev -C "$S/resources" .
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
@@ -32,6 +33,7 @@ TRUMPET_SOURCE="${AQUATIC_TRUMPET_SOURCE:-$N/../deliverables/aquatic-audio-sourc
 if [ -f "$TRUMPET_SOURCE/verified.json" ]; then
   python3 "$S/stage_trumpet_notes.py" "$TRUMPET_SOURCE" "$O/staged-audio"
 fi
+python3 "$S/stage_theremin_tone.py" "$O/staged-audio"
 "$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
 "$J/jar" tf "$F" | grep -Fx "aquaticorchestra-performance.client.mixins.json"
