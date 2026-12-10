@@ -39,6 +39,31 @@ public final class AngelHaloLight {
     private static ClientLevel world;
     private static Bridge bridge;
     private static boolean checked;
+    private static Method irisInstance,irisUsesShader;
+    private static boolean irisChecked,shaderActive;
+    private static int lastShaderCheck=Integer.MIN_VALUE;
+    public static boolean localTorchFallback(){
+        var p=Minecraft.getInstance().player;
+        return enabled&&p!=null&&!p.isInvisible()&&AngelPlayerRanks.angelForm(p)&&shaderInUse();
+    }
+    private static boolean shaderInUse(){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return false;
+        if(!irisChecked){
+            irisChecked=true;
+            try{
+                var iris=Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                irisInstance=iris.getMethod("getInstance");irisUsesShader=iris.getMethod("isShaderPackInUse");
+            }catch(ReflectiveOperationException|LinkageError ignored){}
+        }
+        if(irisUsesShader==null)return false;
+        if(lastShaderCheck==Integer.MIN_VALUE||p.tickCount<lastShaderCheck||p.tickCount-lastShaderCheck>=8){
+            lastShaderCheck=p.tickCount;
+            try{shaderActive=(boolean)irisUsesShader.invoke(irisInstance.invoke(null));}
+            catch(ReflectiveOperationException|LinkageError ignored){shaderActive=false;}
+        }
+        return shaderActive;
+    }
     private static int frame;
     private record Bridge(java.lang.reflect.Constructor<?> point,Method renderer,Method rendererLights,Method add,
                           Method color,Method radius,Method brightness,Method position,Method dirty,Method valid,Method free){}
@@ -117,7 +142,7 @@ public final class AngelHaloLight {
         active.values().removeIf(light->{if(frame-light.seen<=3)return false;free(light);return true;});
         // The local halo still casts light when the body is hidden in first person.
         var player=mc.player;
-        if(player!=null&&!player.isInvisible()&&AngelPlayerRanks.angelForm(player))
+        if(player!=null&&!player.isInvisible()&&AngelPlayerRanks.angelForm(player)&&!shaderInUse())
             touch(player,event.getPartialTick().getGameTimeDeltaPartialTick(false));
     }
     @SubscribeEvent public static void cleanup(net.neoforged.neoforge.client.event.ClientTickEvent.Post event){
