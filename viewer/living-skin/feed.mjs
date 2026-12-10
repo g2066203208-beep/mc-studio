@@ -15,15 +15,26 @@ $("feedId").textContent="#"+String(current).padStart(4,"0");$("feedType").textCo
 const v=++textureVersion;$("model").style.visibility="hidden";const fallback=$("feedFallback");fallback.getContext("2d").clearRect(0,0,16,32);fallback.hidden=false;paint(fallback,row,()=>v===textureVersion);window.dispatchEvent(new CustomEvent("living-skin-feed-select",{detail:current}));if(mode==="all")try{localStorage.setItem(progressKey,String(current));}catch(e){}
 }
 function setMode(next,preferred=current){if(!rows.length)return;mode=next;ids=mode==="all"?rows.map(r=>r.id):[...favorites].sort((a,b)=>a-b);$("feedAll").setAttribute("aria-pressed",String(mode==="all"));$("feedSaved").setAttribute("aria-pressed",String(mode==="saved"));show(Math.max(0,ids.indexOf(preferred)));}
-function step(d){if(ids.length&&index+d>=0&&index+d<ids.length)show(index+d);}
+// A TikTok-style vertical card transition, over one shared full-screen WebGL canvas.
+// Pointer capture belongs only to the transparent edge hit zones. The central
+// canvas stays exclusively under OrbitControls, including multi-touch pinch.
+let moving=false;const surface=[$("model"),$("feedFallback")],reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function moveSurface(y){for(const el of surface)el.style.transform="translateY("+y+"px)";}
+function animateSurface(from,to,ms){if(reduced||!surface[0].animate){moveSurface(to);return Promise.resolve();}return Promise.all(surface.map(el=>{const a=el.animate([{transform:"translateY("+from+"px)"},{transform:"translateY("+to+"px)"}],{duration:ms,easing:"cubic-bezier(.2,.75,.25,1)",fill:"none"});return a.finished.catch(()=>{});})).then(()=>moveSurface(to));}
+async function step(d,drag=0){if(moving)return;if(!ids.length||index+d<0||index+d>=ids.length){moveSurface(0);return;}moving=true;const distance=Math.max(120,innerHeight*.72);try{await animateSurface(drag,-d*distance,125);show(index+d);moveSurface(d*distance);await animateSurface(d*distance,0,190);}finally{moveSurface(0);moving=false;}}
 window.addEventListener("living-skin-feed-ready",e=>{if(current!==e.detail)return;$("model").style.visibility="visible";$("feedFallback").hidden=true;});
 $("feedUI").hidden=false;$("feedAll").onclick=()=>setMode("all");$("feedSaved").onclick=()=>setMode("saved");
 $("feedStar").onclick=()=>{if(current===null)return;const id=current,was=favorites.has(id);if(was)favorites.delete(id);else favorites.add(id);persist();toast((was?"已取消收藏":"已收藏 #"+id)+(storageOK?"":" · 存储不可用，请立即导出"));if(mode==="saved"&&was){ids=[...favorites].sort((a,b)=>a-b);show(index);}else{updateStar();strip();}};
 $("feedUp").onclick=()=>step(-1);$("feedDown").onclick=()=>step(1);$("feedFront").onclick=()=>window.dispatchEvent(new CustomEvent("living-skin-feed-view",{detail:1}));$("feedBack").onclick=()=>window.dispatchEvent(new CustomEvent("living-skin-feed-view",{detail:-1}));
-// ONLY the left swipe rail owns navigation gestures. OrbitControls owns the center canvas.
-// No body/document touch listeners: no gesture cancellation across the three zones.
-let gesture=null;const rail=$("feedSwipe");rail.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.target.closest("button"))return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY};rail.setPointerCapture(e.pointerId);});rail.addEventListener("pointerup",e=>{if(!gesture||gesture.id!==e.pointerId)return;const dy=e.clientY-gesture.y,dx=e.clientX-gesture.x;if(Math.abs(dy)>36&&Math.abs(dy)>Math.abs(dx))step(dy<0?1:-1);gesture=null;});rail.addEventListener("pointercancel",()=>gesture=null);
-let wheelTime=0;rail.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)>15&&performance.now()-wheelTime>260){wheelTime=performance.now();step(Math.sign(e.deltaY));}},{passive:false});
+// Transparent left/right screen-edge hot zones, never a separate visible panel.
+let gesture=null,wheelTime=0;
+for(const rail of [$("feedSwipe"),$("feedSide")]){
+ rail.addEventListener("pointerdown",e=>{if(moving||!e.isPrimary||e.target.closest("button"))return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,drag:0};rail.setPointerCapture(e.pointerId);});
+ rail.addEventListener("pointermove",e=>{if(!gesture||gesture.id!==e.pointerId)return;const dy=e.clientY-gesture.y,dx=e.clientX-gesture.x;if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){gesture.drag=Math.max(-innerHeight*.38,Math.min(innerHeight*.38,dy*.58));moveSurface(gesture.drag);}});
+ rail.addEventListener("pointerup",e=>{if(!gesture||gesture.id!==e.pointerId)return;const dy=e.clientY-gesture.y,dx=e.clientX-gesture.x,drag=gesture.drag;gesture=null;if(Math.abs(dy)>36&&Math.abs(dy)>Math.abs(dx))step(dy<0?1:-1,drag);else moveSurface(0);});
+ rail.addEventListener("pointercancel",()=>{gesture=null;moveSurface(0);});
+ rail.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)>15&&performance.now()-wheelTime>350){wheelTime=performance.now();step(Math.sign(e.deltaY));}},{passive:false});
+}
 function exportText(){return [...favorites].sort((a,b)=>a-b).join(", ");}
 function panel(kind){$("feedPanel").hidden=false;$("feedExportArea").hidden=kind!=="export";$("feedJumpForm").hidden=kind!=="jump";$("feedPanelTitle").textContent=kind==="export"?"导出收藏编号":"跳转皮肤编号";$("feedPanelInfo").textContent=kind==="export"?"已收藏 "+favorites.size+" 张 · 原始库 corpus-v1 · 编号从 0 开始。收藏保存在本浏览器，导出后可发给开发者。":"输入 0–2984 中任意原始皮肤编号。";if(kind==="export")$("feedExportText").value=exportText();else $("feedJumpInput").value=current??0;}
 $("feedExport").onclick=$("feedExport2").onclick=()=>panel("export");$("feedJumpOpen").onclick=()=>panel("jump");$("feedClose").onclick=()=>$("feedPanel").hidden=true;$("feedPanel").onclick=e=>{if(e.target===$("feedPanel"))$("feedPanel").hidden=true;};

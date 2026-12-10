@@ -7,7 +7,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x263643);
 const camera=new THREE.PerspectiveCamera(34,1,.1,300);
 const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.target.set(0,16,0);controls.minDistance=10;controls.maxDistance=120;
-camera.position.set(28,23,65);controls.update();if(feedMode){camera.position.set(0,18,70);controls.update();controls.enablePan=false;}
+camera.position.set(28,23,65);controls.update();if(feedMode){controls.target.set(0,12,0);camera.position.set(0,14,68);controls.update();controls.enablePan=false;}
 scene.add(new THREE.HemisphereLight(0xffffff,0x6c8495,2.1));
 const floor=new THREE.GridHelper(64,16,0x627a85,0x3b525f);scene.add(floor);
 const root=new THREE.Group();scene.add(root);
@@ -96,7 +96,7 @@ async function loadPublic(){
 $('publicCorpus').onclick=loadPublic;
 function chooseFeed(n){if(!publicMode||!Number.isInteger(n)||n<0||n>=corpusRows.length)return;if($('corpusFilter').value!=="all"){$('corpusFilter').value="all";corpusFilter(false);}if(localRow?.id===n&&localMode&&ready()){window.dispatchEvent(new CustomEvent("living-skin-feed-ready",{detail:n}));return;} $('corpusSkin').value=String(n);selectCorpus();}
 window.addEventListener("living-skin-feed-select",e=>chooseFeed(e.detail));
-window.addEventListener("living-skin-feed-view",e=>{if(feedMode)view(e.detail===-1?-1:1,16,70);});
+window.addEventListener("living-skin-feed-view",e=>{if(feedMode)view(e.detail===-1?-1:1,12,68);});
 window.addEventListener("living-skin-gallery-select",e=>{const n=e.detail;if(!Number.isInteger(n)||n<0||n>=2985)return;if(!publicMode||corpusRows.length!==2985){const url=new URL(location.href);url.searchParams.delete("demo");url.searchParams.set("skin",n);url.hash="preview";location.href=url.href;return;} $('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();$('preview').scrollIntoView({block:"start",behavior:"smooth"});});
 window.__livingSkinGalleryReady=true;
 $('jumpSkin').onclick=()=>{const n=Number($('corpusJump').value);if(!Number.isInteger(n)||n<0||n>=corpusRows.length)return;$('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();};
