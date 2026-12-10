@@ -37,8 +37,9 @@
     "hide_player": true,
     "inventory_panel": false,
     "counts_on_top": false,
-    "hover_outline": false,
-    "carry_lift": 3
+    "hover_outline": true,
+    "carry_lift": 3,
+    "outline_color": "#FFFFFFFF"
   },
   "inventory_drawer": {
     "layout": "rows",
