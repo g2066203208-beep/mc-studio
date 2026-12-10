@@ -3,6 +3,44 @@ from charm_gear import _path
 
 def _mirror(a,side): return a if side>0 else -1-a
 
+def _bite_hood(cells, main, shade, trim, eye, big=False):
+    # Fully wrapped nape, temples and crown. X roughly +/-4, Y=-4 is the
+    # player face: no cube in its 8×8 projected opening. The snout hangs
+    # ahead of the brow, never at eye height.
+    for y in range(-4,7):
+        for z in range(25,34):
+            if y<4 and z< (29 if y<=-2 else 27):continue
+            for x in range(-6,6):
+                edge=abs(x+.5)
+                if edge<=4 and y<4 and z<32:continue
+                if edge>5 and (z<30 or y in (-4,6)):continue
+                if y==6 and (edge>4 or z in (25,33)):continue
+                cells.setdefault((x,y,z),trim if (y==-4 and z<32) else shade if z<=28 or y==6 else main)
+    for y,r,hi in ((-7,3,33),(-6,4,34),(-5,5,35),(-4,5,35)):
+        for x in range(-r,r):
+            for z in range(32,hi+1):
+                cells[x,y,z]=trim if z==32 and y<=-5 else main
+    # Each eye has a dark center and glint. The visible eye pads are
+    # mounted around the front corners, outside the original face rectangle.
+    for side in (-1,1):
+        for a,y,z,c in ((5,-5,32,trim),(5,-5,33,eye),(5,-4,33,eye),
+                       (5,-4,34,trim),(5,-3,33,trim),(6,-4,33,eye),(6,-5,34,"F7E8D0")):
+            zz=z+1 if big else z
+            cells[_mirror(a,side),y,zz]=c
+
+
+def _back(k,voxels,name,main,shadow,high,profile):
+    shape={}
+    for z,r,depth in profile:
+        for x in range(-r,r):
+            dist=abs(x+.5)
+            for y in range(2,depth+(0 if dist>=r-1 else 1)):
+                if name.startswith("虎鲸") and x in (-1,0) and y==2 and z>=17:continue
+                shape[x,y,z]=(shadow if y==2 or dist>=r-1
+                    else high if y==depth and (z%4==0 or dist<1.5) else main)
+    voxels(k,name,shape)
+
+
 def _cetacean_tail(put, orca=False):
     taper={}
     navy,back,light,bottom=("171E2D","263346","F1EDEF","8894A8") if orca else ("285064","4E7D8C","94C3CA","82ABBA")
@@ -43,7 +81,10 @@ def whale(k,voxels):
             hood[x,y,30]="345B71";hood[x,y,29]="82AFBA"
     for x,z in ((-2,36),(-1,36),(0,36),(1,36),(0,37),(0,38),(1,37)):
         hood[x,2,z]="9BD7DE" if z>=37 else "416F82"
-    voxels(k,"大鲸｜宽圆鲸冠和小喷气孔",hood)
+    _bite_hood(hood,"4E7D8C","345B71","A9CCD0","142B39")
+    voxels(k,"大鲸｜开脸全包鲸头",hood)
+    _back(k,voxels,"大鲸｜宽厚整背","457486","345B71","6CA5AE",
+          [(z,3 if z<15 or z==24 else 5,4 if z<15 else 6) for z in range(12,25)])
     _cetacean_tail(lambda g:voxels(k,"大鲸｜宽横尾鳍",g))
 
 def octopus(k,voxels):
@@ -59,7 +100,14 @@ def octopus(k,voxels):
             for z in range(27,33):
                 if y==0 and z<30:continue
                 cap[_mirror(4,side),y,z]=dark if z<=28 else base
-    voxels(k,"大章鱼｜圆拱外套膜头罩",cap)
+    _bite_hood(cap,rose,dark,pale,"3D254E",True)
+    # Octopus eyes read as a horizontal pupil on each side of the mantle.
+    for side in (-1,1):
+        for y in (-5,-4,-3):
+            cap[_mirror(6,side),y,34]="3D254E"
+    voxels(k,"大章鱼｜开脸全包外套膜",cap)
+    _back(k,voxels,"大章鱼｜外套膜整背","965872","553D61","CA8D9F",
+          [(z,3 if z in (12,24) else 4,4 if z<16 else 5) for z in range(12,25)])
     # Exactly four extra arms, sculpted as individually editable connected volumes.
     for side in (-1,1):
         for hi,route in enumerate((
@@ -100,5 +148,8 @@ def orca(k,voxels):
             for y in range(0,5):
                 contrast[_mirror(a,side),y,32]=ink
                 if y>=2:contrast[_mirror(a,side),y,33]=slate
-    voxels(k,"虎鲸｜黑白冠与侧斑",contrast)
+    _bite_hood(contrast,ink,slate,white,"202433")
+    voxels(k,"虎鲸｜开脸全包黑白头罩",contrast)
+    _back(k,voxels,"虎鲸｜连背黑白护层",ink,"2C374B","677483",
+          [(z,3 if z<14 or z==24 else 4,3 if z>=17 else 4) for z in range(12,25)])
     _cetacean_tail(lambda g:voxels(k,"虎鲸｜黑白双叶横尾",g),True)
