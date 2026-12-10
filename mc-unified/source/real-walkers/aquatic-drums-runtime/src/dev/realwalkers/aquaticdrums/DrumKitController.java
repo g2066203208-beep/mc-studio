@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
@@ -81,6 +83,10 @@ public final class DrumKitController {
         final List<UUID> entities=new ArrayList<>();
         final Map<String,Vec3> cuePositions=new HashMap<>();
         final Map<String,Vec3> padPositions=new HashMap<>();
+        final Map<String,UUID> pieces=new HashMap<>();
+        final Map<String,Pulse> pulses=new HashMap<>();
+        final Vec3[] contacts=new Vec3[2];
+        double rotation;
         UUID note;
         int cueTier=-1,cueAnim=-1;
         long start;
@@ -97,6 +103,7 @@ public final class DrumKitController {
         }
     }
     private record Target(UUID owner,String key){}
+    private record Pulse(long start,DrumImpact response){}
     private DrumKitController(){}
 
     // Lazy read: normal mod loading does not touch assets or world.
@@ -152,6 +159,7 @@ public final class DrumKitController {
         ServerLevel level=p.serverLevel();
         Kit kit=new Kit(p);
         double rotation=-Math.toRadians(p.getYRot());
+        kit.rotation=rotation;
         List<String> keys=new ArrayList<>(AquaticDrums.PAD_KEYS);
         keys.addAll(AquaticDrums.SUPPORT_KEYS);
         for(String key:keys) {
@@ -218,6 +226,7 @@ public final class DrumKitController {
         display.addTag(TAG);
         if(!level.addFreshEntity(display))return false;
         kit.entities.add(display.getUUID());
+        kit.pieces.put(key,display.getUUID());
         return true;
     }
     private static boolean spawnHitbox(ServerLevel level,Kit kit,String key,Geometry geo,double rotation) {
@@ -367,6 +376,7 @@ public final class DrumKitController {
                 var e=p.serverLevel().getEntity(id);
                 if(target==null||!target.key.equals(piece)||e==null||!p.hasLineOfSight(e)||
                         e.distanceToSqr(p.getEyePosition())>STRIKE_RANGE*STRIKE_RANGE)continue;
+                k.contacts[hand]=null;
                 k.locked[hand]=piece;k.rim[hand]=false;k.lease[hand]=t+10;k.next[hand]=t+6;
                 strike(p,k,hand,piece,t);break;
             }
@@ -385,8 +395,21 @@ public final class DrumKitController {
         var point=hit.getBoundingBox().inflate(.08).clip(eye,ray);
         if(point.isEmpty())return;
         var bounds=hit.getBoundingBox();
-        var q=point.get();
+        Vec3 q=point.get(), surface=k.padPositions.get(target.key);
+        Vec3 aim=p.getLookAngle();
+        if(surface!=null&&Math.abs(aim.y)>.001){
+            double dist=(surface.y-eye.y)/aim.y;
+            if(dist>=0&&dist<=STRIKE_RANGE){
+                Vec3 onHead=eye.add(aim.scale(dist));
+                // Use where the stick reaches the playing surface, not the expanded box's near wall.
+                var radius=bounds.getXsize()*.5;
+                double dx=onHead.x-surface.x,dz=onHead.z-surface.z,extent=Math.hypot(dx,dz);
+                q=extent<=radius||extent<1e-8?onHead:
+                    surface.add(dx*radius/extent,0,dz*radius/extent);
+            }
+        }
         double radial=Math.hypot((q.x-hit.getX())/(bounds.getXsize()*.5),(q.z-hit.getZ())/(bounds.getZsize()*.5));
+        k.contacts[hand]=q;
         k.rim[hand]=(target.key.equals("snare")||target.key.endsWith("_tom"))&&radial>=.70;
         k.locked[hand]=target.key;k.lease[hand]=t+10;k.next[hand]=t+6;
         strike(p,k,hand,target.key,t);
@@ -397,6 +420,7 @@ public final class DrumKitController {
         Vec3 at=k.padPositions.get(piece);
         if(at==null||p.position().distanceToSqr(at)>STRIKE_RANGE*STRIKE_RANGE)return;
         k.last[channel]=t;k.expires=t+IDLE_LIFETIME_TICKS;
+        addImpact(k,piece,at,channel<2?k.contacts[channel]:null,t);
         long elapsed=Math.max(0,t-k.start),cycle=cueCycle(elapsed);
         if(cueFrame(elapsed)>=FALL_TICKS-2&&piece.equals(cueKey(cycle))&&k.matchedCycle!=cycle){
             k.matchedCycle=cycle;
@@ -408,6 +432,69 @@ public final class DrumKitController {
         if(channel<2)p.swing(channel==0?net.minecraft.world.InteractionHand.MAIN_HAND:net.minecraft.world.InteractionHand.OFF_HAND,true);
         if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA manual hit piece={} channel={} tick={} rim={}",piece,channel,t,rim);
     }
+    private static void addImpact(Kit kit,String piece,Vec3 center,Vec3 contact,long now) {
+        Vec3 delta=contact==null?Vec3.ZERO:contact.subtract(center);
+        double c=Math.cos(kit.rotation),s=Math.sin(kit.rotation);
+        Geometry geo=Layout.PIECES.get(piece);
+        DrumImpact response=DrumImpact.at(piece,delta.x*c-delta.z*s,delta.x*s+delta.z*c,
+            geo.diameter*KIT_VOXEL_M*.5);
+        kit.pulses.put(piece,new Pulse(now,response));
+        if(piece.equals("kick"))kit.pulses.put("kick_pedal",new Pulse(now,response));
+    }
+
+    private static void tickImpacts(ServerLevel level,Kit kit,long now) {
+        if(kit.pulses.isEmpty())return;
+        var it=kit.pulses.entrySet().iterator();
+        while(it.hasNext()) {
+            var entry=it.next();
+            String key=entry.getKey();
+            Pulse pulse=entry.getValue();
+            int age=(int)(now-pulse.start);
+            if(age%2!=0&&age<DrumImpact.DURATION)continue;
+            Entity e=level.getEntity(kit.pieces.get(key));
+            if(e instanceof Display.ItemDisplay display)
+                animateDisplay(display,Layout.PIECES.get(key),kit.rotation,key,pulse.response.sample(key,age));
+            if(age>=DrumImpact.DURATION)it.remove();
+        }
+    }
+
+    private static void animateDisplay(Display.ItemDisplay display,Geometry g,double yaw,String key,DrumImpact.Sample sample) {
+        Quaternionf stage=new Quaternionf().rotateY((float)yaw);
+        Quaternionf bend=new Quaternionf();
+        if(sample.angle()!=0) bend.rotateAxis(sample.angle(),sample.axisX(),0,sample.axisZ());
+        float scale=g.scale;
+        float sy=scale,sz=scale;
+        boolean kick=key.equals("kick");
+        if(kick)sz*=1-sample.compression();else sy*=1-sample.compression();
+        Vector3f shift=new Vector3f();
+        if(sample.angle()!=0) {
+            Vector3f pivot;
+            if(key.equals("kick_pedal"))pivot=new Vector3f(0,
+                (float)((g.fromY-g.y)*KIT_VOXEL_M),(float)((g.fromZ-g.z)*KIT_VOXEL_M));
+            else pivot=new Vector3f((float)((g.hit.x-g.x)*KIT_VOXEL_M),
+                (float)((g.hit.y-g.y)*KIT_VOXEL_M),(float)((g.hit.z-g.z)*KIT_VOXEL_M));
+            shift.set(pivot).sub(bend.transform(new Vector3f(pivot)));
+        } else if(sample.compression()!=0) {
+            // Compress toward the shell's far edge, or its base, not about mid-air.
+            if(kick)shift.z=(float)((g.toZ-g.z)*KIT_VOXEL_M*sample.compression());
+            else shift.y=(float)((g.fromY-g.y)*KIT_VOXEL_M*sample.compression());
+        }
+        stage.transform(shift);
+        Quaternionf turn=stage.mul(bend);
+        var data=new CompoundTag();
+        data.put("scale",floats(scale,sy,sz));
+        data.put("translation",floats(shift.x,shift.y,shift.z));
+        data.put("left_rotation",floats(turn.x,turn.y,turn.z,turn.w));
+        data.put("right_rotation",floats(0,0,0,1));
+        // Vanilla Display's synced transformation interpolates over two ticks.
+        // Positions and Interaction entities do not move; only struck pieces are touched.
+        var state=display.saveWithoutId(new CompoundTag());
+        state.put("transformation",data);
+        state.putInt("start_interpolation",0);
+        state.putInt("interpolation_duration",2);
+        display.load(state);
+    }
+
     private static void tickControls(ServerPlayer p,Kit k){
         long t=p.level().getGameTime();
         boolean pedal=p.isShiftKeyDown();
@@ -457,7 +544,7 @@ public final class DrumKitController {
             if(p==null||!p.isAlive()||p.level().dimension()!=kit.dimension
                 ||!p.getMainHandItem().is(AquaticDrums.STICK.get())||p.level().getGameTime()>kit.expires||p.position().distanceToSqr(kit.anchor)>16*16)
                 clear(server,kit);
-            else { updateCue(p,kit);tickControls(p,kit); }
+            else { updateCue(p,kit);tickControls(p,kit);tickImpacts(p.serverLevel(),kit,p.level().getGameTime()); }
         }
     }
     @SubscribeEvent
