@@ -1,41 +1,78 @@
 package dev.realwalkers;
-import java.util.*;
+
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.UUID;
+
 final class WoundLayout {
- record Part(int u,int v,int ou,int ov,int w,int h){}
+ enum Face { RIGHT, FRONT, LEFT, BACK }
+ record Part(int u,int v,int ou,int ov,int w,int h,Face face){}
  record Cut(Part p,int x,int y,int w,int h,int[][] pixels){}
- static List<Cut> make(UUID id,boolean slim) {
-  var rng=new SplittableRandom(id.getMostSignificantBits()^Long.rotateLeft(id.getLeastSignificantBits(),33)^0x27f7d01b5bca7d71L);
-  int arm=slim?3:4;
-  var head=new Part(8,8,40,8,8,8);var chest=new Part(20,20,20,36,8,12);
-  var ra=new Part(44,20,44,36,arm,12);var la=new Part(36,52,52,52,arm,12);
-  var rl=new Part(4,20,4,36,4,12);var ll=new Part(20,52,4,52,4,12);
-  int side=rng.nextInt(2), headW=rng.nextInt(3,5);
-  int rightLeg=rng.nextBoolean()?rng.nextInt(1,4):rng.nextInt(6,8);
-  int leftLeg=rightLeg<=3?rng.nextInt(6,8):rng.nextInt(1,4);
-  int rightArm=rng.nextBoolean()?rng.nextInt(2,4):rng.nextInt(5,7);
-  int leftArm=rightArm<=3?rng.nextInt(5,7):rng.nextInt(2,4);
-  return List.of(
-   cut(head,side==0?0:8-headW,rng.nextInt(0,3),headW,rng.nextInt(4,6),rng),
-   cut(chest,side==0?rng.nextInt(2,4):rng.nextInt(0,2),rng.nextInt(1,5),rng.nextInt(4,6),rng.nextInt(6,8),rng),
-   cut(ra,0,rightArm,arm,rng.nextInt(5,7),rng),
-   cut(la,0,leftArm,arm,rng.nextInt(5,7),rng),
-   cut(rl,rng.nextInt(0,2),rightLeg,3,rightLeg<=3?rng.nextInt(5,7):rng.nextInt(4,6),rng),
-   cut(ll,rng.nextInt(0,2),leftLeg,3,leftLeg<=3?rng.nextInt(5,7):rng.nextInt(4,6),rng));
- }
- private static Cut cut(Part p,int x,int y,int w,int h,SplittableRandom r){
-  x=Math.clamp(x,0,p.w-w);y=Math.clamp(y,0,p.h-h);
-  final int[][] a=new int[h][w];
-  double bend=r.nextDouble(-.30,.30);
-  for(int j=0;j<h;j++)for(int i=0;i<w;i++){
-   double xx=(2.0*i/(w-1)-1)-bend*(j/(double)(h-1)-.5); double zz=2.0*j/(h-1)-1;
-   double d=xx*xx*.63+zz*zz*.67+r.nextDouble(-.16,.15);
-   if(d>1.20)continue;
-   a[j][i]=d>.64?(r.nextBoolean()?1:2):3;
+ private record Box(int u,int v,int ou,int ov,int width,int depth,int height) {
+  Part side(Face f) {
+   int offset=switch(f){case RIGHT->0;case FRONT->depth;case LEFT->depth+width;case BACK->2*depth+width;};
+   int span=f==Face.LEFT||f==Face.RIGHT?depth:width;
+   return new Part(u+offset,v+depth,ou+offset,ov+depth,span,height,f);
   }
-  int boneX=w/2, boneY=1+r.nextInt(Math.max(1,h-3));
-  a[boneY][boneX]=5;a[Math.min(h-2,boneY+1)][boneX]=4;
-  if(w>=4)a[boneY][boneX-1]=4;
-  if(h>=6) a[Math.max(1,boneY-2)][boneX]=4;
+ }
+
+ static List<Cut> make(UUID id,boolean slim) {
+  var r=new SplittableRandom(id.getMostSignificantBits()^Long.rotateLeft(id.getLeastSignificantBits(),33)^0x27f7d01b5bca7d71L);
+  var head=new Box(0,0,32,0,8,8,8);
+  var torso=new Box(16,16,16,32,8,4,12);
+  var ra=new Box(40,16,40,32,slim?3:4,4,12);
+  var la=new Box(32,48,48,48,slim?3:4,4,12);
+  var rl=new Box(0,16,0,32,4,4,12);
+  var ll=new Box(16,48,0,48,4,4,12);
+  boolean mirror=r.nextBoolean();
+  Face outside=mirror?Face.LEFT:Face.RIGHT, across=mirror?Face.RIGHT:Face.LEFT;
+
+  // One readable mark from the front, the main tear on the ribs, with smaller
+  // marks broken up around the two sides and behind. Opposite limbs sit at different heights.
+  Part h=head.side(Face.FRONT);
+  Part t=torso.side(outside);
+  Part a=(mirror?la:ra).side(outside);
+  Part b=(mirror?ra:la).side(r.nextBoolean()?across:Face.BACK);
+  boolean backLeg=r.nextBoolean();
+  Part l1=(mirror?rl:ll).side(backLeg?Face.BACK:across);
+  Part l2=(mirror?ll:rl).side(backLeg?across:Face.BACK);
+  return List.of(
+   cut(h, mirror?1:5,r.nextInt(1,4),3,4,r),
+   cut(t,r.nextInt(2),r.nextInt(3,6),3,6,r),
+   cut(a,r.nextInt(2),r.nextInt(1,4),3,4,r),
+   cut(b,r.nextInt(2),r.nextInt(6,8),2,4,r),
+   cut(l1,r.nextInt(2),r.nextInt(2,5),3,5,r),
+   cut(l2,r.nextInt(2),r.nextInt(7,9),2,3,r));
+ }
+
+ private static Cut cut(Part p,int x,int y,int w,int h,SplittableRandom r){
+  x=Math.clamp(x,0,p.w-w); y=Math.clamp(y,0,p.h-h);
+  int[][] a=new int[h][w];
+  int lean=r.nextBoolean()?1:-1;
+  // Rows build a connected, tapered tear with one change of direction.
+  // No rectangle outlines, evenly spaced speckles, or full-width forearm bands.
+  for(int j=0;j<h;j++){
+   boolean tip=j==0||j==h-1;
+   int shift=j<=h/2?lean:-lean;
+   int c=w==2?(shift>0?1:0):(tip?(shift>0?2:0):1);
+   if(tip && w==3)c=shift>0?2:0;
+   if(j==1||j==h-2)c=w/2;
+   a[j][c]=tip?1:3;
+   if(!tip){
+    int next=Math.clamp(c+(j%2==0?lean:-lean),0,w-1);
+    if(next==c)next=(c+1)%w;
+    a[j][next]=r.nextBoolean()?1:2;
+    // Neighbouring rows meet at an edge; avoid disconnected corner pixels.
+    if(j==1||j==h-2){
+     int end=j==1?(w==3?(lean>0?2:0):(lean>0?1:0)):(w==3?(lean<0?2:0):(lean<0?1:0));
+     a[j][end]=2;
+    }
+   }
+  }
+  final int b=Math.min(h-2,1+r.nextInt(2));
+  a[b][w/2]=5;
+  if(b+1<h-1)a[b+1][w/2]=4;
+  else if(b-1>0)a[b-1][w/2]=4;
   return new Cut(p,x,y,w,h,a);
  }
 }
