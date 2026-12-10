@@ -30,6 +30,12 @@ public final class ChestClient {
             for(String part:new String[]{"body","knob"})DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/tavern_tap/"+part));
         DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/shaker/lid_outline"));
         if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_tavern"))DiegesisClient.registerModel(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/shaker/open_body"));
+        for(String name:new String[]{"handle_outline","support"}){
+            if(name.equals("support")&&!net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_cookery"))continue;
+            var id=ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/wok/"+name);
+            DiegesisClient.registerModel(id);
+            bus.addListener(ModelEvent.RegisterAdditional.class,e->e.register(ModelResourceLocation.standalone(id)));
+        }
         bus.addListener(this::setup);
         if ("compat".equals(System.getenv("CHEST_TEST_SUITE")))
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HandsOnAudit::tick);
