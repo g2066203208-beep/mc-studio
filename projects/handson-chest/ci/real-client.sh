@@ -81,5 +81,6 @@ python3 ci/chest_smoke.py wait-observer
 python3 ci/chest_smoke.py prepare
 ffmpeg -hide_banner -loglevel warning -y -f x11grab -video_size 1280x720 -framerate 20 -i :98.0 -c:v libx264 -preset ultrafast -pix_fmt yuv420p artifacts/observer.mp4 >artifacts/observer-ffmpeg.log 2>&1 & recording_observer=$!
 # Record the real X11 framebuffer, not an independent reconstruction.
+export MCSTUDIO_CAPTURE_EPOCH=$(date +%s.%N)
 ffmpeg -hide_banner -loglevel warning -y -f x11grab -video_size 1280x720 -framerate 20 -i :99.0 -c:v libx264 -preset ultrafast -pix_fmt yuv420p artifacts/game.mp4 >artifacts/ffmpeg.log 2>&1 & recording=$!
 python3 ci/chest_smoke.py interact | tee artifacts/checks.txt
