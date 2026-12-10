@@ -149,6 +149,15 @@ def orca(k,voxels):
                 contrast[_mirror(a,side),y,32]=ink
                 if y>=2:contrast[_mirror(a,side),y,33]=slate
     _bite_hood(contrast,ink,slate,white,"202433")
+    # The white marks are behind (not instead of) the little dark eyes.
+    # Paint the outermost shell voxels so the attached cheeks cannot hide them.
+    for side in (-1,1):
+        x=_mirror(5,side)
+        for y,lo,hi in ((-3,32,32),(-2,31,33),(-1,31,34),(0,31,34),
+                        (1,31,34),(2,32,34),(3,32,34),(4,33,33)):
+            for z in range(lo,hi+1):
+                contrast[x,y,z]=soft if z==lo and y!=-3 else white
+
     voxels(k,"虎鲸｜开脸全包黑白头罩",contrast)
     _back(k,voxels,"虎鲸｜连背黑白护层",ink,"2C374B","677483",
           [(z,3 if z<14 or z==24 else 4,3 if z>=17 else 4) for z in range(12,25)])
