@@ -23,3 +23,19 @@ recorder, grand preview assets and the original theremin cue documented in
 Third-party audio source and credit files are carried in the game resource
 folder, and the public source checkpoint tracks reproducible code rather than
 checking raw audio libraries or private logs into Git.
+
+## Runtime acceptance and performance scope
+Single-client NeoForge 1.21.1 in the unified instance: grand, alto sax (off-hand),
+and portable electronic keys each emitted one start, followed moving Dev with
+an active sound-engine source, then stopped when unequipped. The null output
+device ran the actual stream engine, but this does not certify spatial acoustics
+on two live clients. QA restored the original master setting; the installed
+instance intentionally retains its original zero master volume.
+The installed SHA-256 is
+`d57bd49e524a8d856ab18314b518e3bffa1d77936e1645c83e4c62bbfa4b0f2d`.
+Jar size: 10,883,028 B. Verified active performance cues are 44.1 kHz mono.
+Vanilla Channel queues four nominal one-second buffers. At eight 16-bit mono
+voices this is 2,822,400 B (about 2.69 MiB) of nominal queued PCM, not a
+whole-game working-set measurement. Decoder overhead, transition allocations,
+and multiplayer frame time are unmeasured. Keeping up to eight voices is a
+policy limit, not evidence that eight live performers were already tested.
