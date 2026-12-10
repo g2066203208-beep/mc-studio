@@ -22,3 +22,5 @@ html.feed #feedBottom{background:linear-gradient(0deg,#101820f5 15%,#101820ba 70
 #feedBottom .feed-actions button{min-height:33px;background:#ffffff14;border:1px solid #ffffff26;font-size:12px;border-radius:18px}#feedBottom .feed-actions a{padding:5px}
 @media(max-height:500px){html.feed body{--top:calc(44px + env(safe-area-inset-top,0px));--bottom:calc(110px + env(safe-area-inset-bottom,0px))}html.feed #feedSide{padding-bottom:4px;gap:3px}html.feed #feedSide button{min-height:30px}html.feed #feedSwipe button{min-height:30px}#feedStrip button canvas{height:22px;width:11px}}
 @media(prefers-reduced-motion:reduce){html.feed #model,html.feed #feedFallback{will-change:auto}}
+
+@media(max-width:400px){html.feed #feedTop{gap:4px;padding-left:7px;padding-right:7px}#feedTop button{font-size:12px;padding:6px 8px}.feed-brand{font-size:13px}.feed-brand span{font-size:10px}}

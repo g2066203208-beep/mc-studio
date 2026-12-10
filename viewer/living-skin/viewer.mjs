@@ -90,11 +90,11 @@ async function loadPublic(){
  const rows=parseCorpus(await response.text());
  if(rows.length!==2985||rows.filter(r=>r.regions.length).length!==178||rows.reduce((n,r)=>n+r.regions.length,0)!==367)throw Error("公开皮肤库完整性错误");
  if(ticket!==loadSequence)return;publicMode=true;corpusZip=null;showRows(rows);
- const requested=new URLSearchParams(location.search).get("skin");if(feedMode){chooseFeed(Number.isInteger(window.__feedWanted)?window.__feedWanted:0);}else if(requested!==null&&/^\d+$/.test(requested)&&+requested<rows.length){$('corpusSkin').value=String(+requested);selectCorpus();}
+ const requested=new URLSearchParams(location.search).get("skin");if(feedMode){if(Number.isInteger(window.__feedWanted))chooseFeed(window.__feedWanted);}else if(requested!==null&&/^\d+$/.test(requested)&&+requested<rows.length){$('corpusSkin').value=String(+requested);selectCorpus();}
  }catch(e){if(ticket!==loadSequence)return;$('corpusCount').textContent="公开皮肤库读取失败："+e.message+"，请重试。";$('status').textContent="皮肤库加载失败，请重试";}
 }
 $('publicCorpus').onclick=loadPublic;
-function chooseFeed(n){if(!publicMode||!Number.isInteger(n)||n<0||n>=corpusRows.length)return;if($('corpusFilter').value!=="all"){$('corpusFilter').value="all";corpusFilter(false);}if(localRow?.id===n&&localMode&&ready()){window.dispatchEvent(new CustomEvent("living-skin-feed-ready",{detail:n}));return;} $('corpusSkin').value=String(n);selectCorpus();}
+function chooseFeed(n){if(!publicMode||!Number.isInteger(n)||n<0||n>=corpusRows.length||!corpusRows[n].regions.length)return;if($('corpusFilter').value!=="all"){$('corpusFilter').value="all";corpusFilter(false);}if(localRow?.id===n&&localMode&&ready()){window.dispatchEvent(new CustomEvent("living-skin-feed-ready",{detail:n}));return;} $('corpusSkin').value=String(n);selectCorpus();}
 window.addEventListener("living-skin-feed-select",e=>chooseFeed(e.detail));
 window.addEventListener("living-skin-feed-view",e=>{if(feedMode)view(e.detail===-1?-1:1,12,68);});
 window.addEventListener("living-skin-gallery-select",e=>{const n=e.detail;if(!Number.isInteger(n)||n<0||n>=2985)return;if(!publicMode||corpusRows.length!==2985){const url=new URL(location.href);url.searchParams.delete("demo");url.searchParams.set("skin",n);url.hash="preview";location.href=url.href;return;} $('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();$('preview').scrollIntoView({block:"start",behavior:"smooth"});});

@@ -90,6 +90,8 @@ jobs:
         run: python3 viewer/living-skin/evidence.py /tmp/living-skin-evidence viewer/living-skin/evidence
       - name: Assemble and verify all 2985 authorized public skins
         run: python3 viewer/living-skin/publish-corpus.py
+      - name: Verify real motion of every eye patch and prepare internal review sheets
+        run: java viewer/living-skin/AnimationGate.java
       - name: Verify Living Skin browser animation and all six 3D avatars
         run: |
           set -euo pipefail
@@ -176,7 +178,7 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/evidence/real-client.gif" -o /tmp/real-client.gif
           file /tmp/skin-0.png /tmp/real-client.gif
           grep -q 'id="corpusFile"' /tmp/living-skin-live.html
-          curl -fsSL --retry 5 --retry-all-errors 'https://g2066203208-beep.github.io/mc-studio/living-skin/viewer.mjs?v=alpha10-feed3' -o /tmp/live-skin-viewer.mjs
+          curl -fsSL --retry 5 --retry-all-errors 'https://g2066203208-beep.github.io/mc-studio/living-skin/viewer.mjs?v=alpha10-feed4' -o /tmp/live-skin-viewer.mjs
           grep -q 'LS-CORPUS-1' /tmp/live-skin-viewer.mjs
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-alpha10.zip" -o /tmp/public-skin-corpus.zip
           echo "cb6e196cbf224b15a27f7de004ad82bcbe1e820fdae66e56ebf3a488c509d424  /tmp/public-skin-corpus.zip" | sha256sum -c -
@@ -184,9 +186,11 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/skin/2984.png" -o /tmp/live-last-skin.png
           python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); assert open("/tmp/live-skin-manifest.tsv","rb").read()==z.read("manifest.tsv"); assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
           grep -q 'gallery.mjs?v=gallery2' /tmp/living-skin-live.html
-          grep -q 'feed.mjs?v=3' /tmp/living-skin-live.html
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=3" -o /tmp/live-feed.mjs
+          grep -q 'feed.mjs?v=4' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=4" -o /tmp/live-feed.mjs
           grep -q 'living-skin-favorites-corpus-v1.txt' /tmp/live-feed.mjs
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=3" -o /tmp/live-feed.css
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=4" -o /tmp/live-feed.css
           grep -q 'Full-bleed feed' /tmp/live-feed.css
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/animated-ready.tsv" -o /tmp/live-animated.tsv
+          test "$(wc -l < /tmp/live-animated.tsv)" -gt 1
           echo "LIVING_SKIN_PUBLIC_HTTP_VERIFIED"
