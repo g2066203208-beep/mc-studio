@@ -1,0 +1,5 @@
+# Seraph wing fold study
+
+Unapproved Blender geometry/rig prototype only. Not Minecraft code or a game build. Shape direction: slender upper pair, largest middle pair, smallest lower pair. Outer hinges solve a separately authored 3D direction relative to the inner joint, rather than accumulating Euler angles. References: [pigeon skeletal motion](https://rs.figshare.com/articles/media/Video_of_non-planar_wing_morphing_from_How_pigeons_couple_three-dimensional_elbow_and_wrist_motion_to_morph_their_wings/5297371) and [landing video](https://pixtastock.com/footage/140003783). No external assets are packaged.
+
+Blender 4.3: create `/tmp/angel-fold-study`, run `blender -b --python model.py`, then open the output with `--python-exit-code 1 --python validate.py`. Verified six independent two-segment wings, middle > upper > lower surface area, wings clear the floor in all 66 frames, and every outer endpoint moves inward and rearward. Aesthetic approval, self-intersection, and in-game integration are not claimed.

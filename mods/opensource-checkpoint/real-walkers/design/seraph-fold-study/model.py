@@ -1,0 +1,145 @@
+import bpy, math
+from mathutils import Vector
+from pathlib import Path
+out=Path('/tmp/angel-fold-study')
+bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+s=bpy.context.scene
+s.render.engine='BLENDER_WORKBENCH'
+s.render.resolution_x=1200;s.render.resolution_y=940;s.render.resolution_percentage=100
+sh=s.display.shading
+sh.light='STUDIO';sh.studio_light='paint.sl';sh.studiolight_rotate_z=.4;sh.color_type='MATERIAL';sh.background_type='WORLD'
+sh.show_shadows=False;sh.show_cavity=True;sh.cavity_type='BOTH'
+sh.cavity_ridge_factor=.72;sh.cavity_valley_factor=.92;sh.curvature_ridge_factor=.59
+sh.curvature_valley_factor=.46;sh.show_specular_highlight=False
+s.world.color=(.086,.108,.136)
+s.view_settings.view_transform='Standard'
+def mat(name,rgb):
+ m=bpy.data.materials.new(name);m.diffuse_color=(*rgb,1);return m
+snow=mat('白羽｜主羽',(0.87,.90,.93)); edge=mat('霜白｜翼缘',(.96,.955,.91))
+ice=mat('冷灰｜叠羽阴影',(.54,.66,.75)); shade=mat('灰蓝｜底羽',(.36,.49,.60)); gold=mat('淡金｜光环',(.95,.76,.39))
+skin=mat('中性模型｜皮肤',(.6,.49,.45));hair=mat('中性模型｜头发',(.19,.225,.28))
+coat=mat('中性模型｜衣料',(.16,.235,.30)); trim=mat('中性模型｜领口',(.28,.37,.44))
+st=mat('背景',(.092,.121,.159))
+def cube(name,loc,dim,material,parent=None):
+ bpy.ops.mesh.primitive_cube_add(size=1)
+ o=bpy.context.object;o.name=name;o.parent=parent;o.location=loc;o.dimensions=dim;o.data.materials.append(material);return o
+g=.092
+def sn(x):return round(x/g)*g
+def empty(name,p,parent=None):
+ o=bpy.data.objects.new(name,None);s.collection.objects.link(o);o.parent=parent;o.location=p;o.empty_display_type='PLAIN_AXES';o.empty_display_size=.22;return o
+# Neutral 2-block-height block humanoid, enlarged for review.
+body=empty('00｜角色尺度',(0,0,0))
+for n,l,d,m in [('头',(0,0,3.68),(.74,.7,.74),skin),('头发',(0,.06,3.96),(.755,.72,.19),hair),('背发',(0,.325,3.74),(.74,.12,.35),hair),('胸',(0,0,2.92),(.79,.46,.79),coat),('领',(0,-.23,3.27),(.79,.034,.095),trim)]:cube(n,l,d,m,body)
+for k in [-1,1]:
+ cube('手臂',(k*.55,0,2.88),(.265,.36,.77),coat,body)
+ cube('手',(k*.55,-.01,2.43),(.267,.35,.21),skin,body)
+ cube('腿',(k*.205,0,2.01),(.37,.40,.94),hair,body)
+ cube('鞋',(k*.205,-.055,1.54),(.38,.50,.18),coat,body)
+for k in [-1,1]:cube('眼',(k*.157,-.354,3.69),(.094,.01,.052),hair,body)
+# Exactly square cross-sections and stepped edges. Remove interior faces between contiguous voxels.
+def mesh_vox(name,cells,parent):
+ verts=[]; faces=[]; mi=[]
+ dirs=[(1,0,0),(0,1,0),(0,0,1),(-1,0,0),(0,-1,0),(0,0,-1)]
+ corners=[((1,0,0),(1,1,0),(1,1,1),(1,0,1)),((0,1,0),(0,1,1),(1,1,1),(1,1,0)),((0,0,1),(1,0,1),(1,1,1),(0,1,1)),((0,0,0),(0,0,1),(0,1,1),(0,1,0)),((0,0,0),(1,0,0),(1,0,1),(0,0,1)),((0,0,0),(0,1,0),(1,1,0),(1,0,0))]
+ idx={}
+ for p,m in sorted(cells.items()):
+  for i,d in enumerate(dirs):
+   if tuple(p[j]+d[j] for j in range(3)) in cells:continue
+   f=[]
+   for c in corners[i]:
+    v=tuple(p[j]+c[j] for j in range(3))
+    if v not in idx:idx[v]=len(verts);verts.append(tuple(a*g for a in v))
+    f.append(idx[v])
+   faces.append(f);mi.append(m if i in (0,1,2,4) else min(m+1,3))
+ me=bpy.data.meshes.new(name);me.from_pydata(verts,[],faces);me.update()
+ o=bpy.data.objects.new(name,me);s.collection.objects.link(o);o.parent=parent
+ for m in [edge,snow,ice,shade]:me.materials.append(m)
+ for p,m in zip(me.polygons,mi):p.material_index=m
+ return o
+# Two real hinged segments per wing; each surface is a flat voxel slab.
+# Every sample column contains one compact silhouette; no perforated or embossed surface.
+def wing_panel(label, side, hinge, inner, length, width):
+ cells={}
+ for u in range(-2 if not inner else -1,length+1):
+  f=max(0,u/length)
+  leading=round(width*(.27+.13*math.sin(math.pi*f)-.22*f))
+  if inner:
+   trailing=-round(width*(.42+.30*math.sin(math.pi*(.18+.66*f))))
+  else:
+   taper=min(1,(1.03-f)*3.2+.09)
+   trailing=-round(width*(.62+.16*math.sin(f*math.pi))*taper)
+   if (u in (length//3+1, (2*length)//3+1) and f<.86):
+    trailing+=1
+   if f>.74: leading=round(leading*taper)
+  for v in range(trailing,leading+1):
+   for t in range(-1,1):
+    x=u if side>0 else -u-1
+    # Soft material blocks, not variable height or little holes.
+    tone=0 if v>=leading-1 else (2 if v==trailing and u>2 else 1)
+    cells[(x,t,v)]=tone
+ o=mesh_vox(label,cells,hinge)
+ return o
+# A direction vector plus a feather-normal defines each segment in body coordinates.
+# Solve the outer bone in the root's local coordinate space, not by adding Euler angles.
+from mathutils import Matrix
+def orientation(d, n, side):
+ x=Vector(d); x.x*=side
+ x.normalize()
+ # x is the anatomical outwards ray; mirror it for local X on the left.
+ x*=side
+ h=Vector(n); h.x*=side
+ y=(h-h.dot(x)*x).normalized()
+ z=x.cross(y).normalized()
+ return Matrix((x,y,z)).transposed().to_quaternion()
+def place(root,wrist,key,rootdir,outerdir,n1,n2,side):
+ first=orientation(rootdir,n1,side); second=orientation(outerdir,n2,side)
+ root.rotation_mode='QUATERNION'; wrist.rotation_mode='QUATERNION'
+ root.rotation_quaternion=first
+ wrist.rotation_quaternion=first.inverted()@second
+ root.keyframe_insert(data_path='rotation_quaternion',frame=key)
+ wrist.keyframe_insert(data_path='rotation_quaternion',frame=key)
+# Upper wings have the longest, thinnest tip. Middle wings have the greatest area.
+P=[
+ (12,18,4.4,3.34,.35, (.82,.25,.51),(.96,.15,.27),(.72,.61,.32),(-.34,.68,-.66)),
+ (14,16,8.6,2.99,.46, (.97,.11,-.07),(.97,.17,-.23),(.74,.63,.10),(-.44,.64,-.62)),
+ (8,8,4.7,2.62,.43, (.83,.20,-.49),(.76,.24,-.60),(.62,.62,-.20),(-.29,.62,-.54)),
+]
+for i,(a,b,w,z,y,openroot,openouter,foldroot,foldouter) in enumerate(P):
+ for side in (-1,1):
+  n=['上','中','下'][i]+('左' if side<0 else '右')
+  root=empty(n+'｜翼根',(.22*side,y,z))
+  wrist=empty(n+'｜翼腕',(a*g*side,0,0),root)
+  wing_panel(n+'内翼',side,root,True,a,w)
+  wing_panel(n+'外翼',side,wrist,False,b,w*.96)
+  for f,alpha in [(1,0),(12,0),(21,.58),(30,1),(39,1),(49,.36),(60,0),(66,0)]:
+   blend=lambda p,q,k: tuple(x+(y-x)*k for x,y in zip(p,q))
+   # Inner segment opens before the tip. The top and middle tips fold back across the spar.
+   outeralpha=alpha**1.26 if f<39 else alpha**.80
+   place(root,wrist,f,blend(foldroot,openroot,alpha),
+       blend(foldouter,openouter,outeralpha),
+       blend((.31,.76,.45),(0,1,.22),alpha),
+       blend((.35,.20,.91),(0,1,.17),outeralpha),side)
+for x in range(-7,8):
+ for y in range(-7,8):
+  if 39<=x*x+y*y<=51:cube('光环',(x*g,y*g,4.49),(g,g,g*.55),gold)
+# Actual grounded pose. The feet stay on this plane in all review frames.
+cube('站姿地面',(0,0,1.366),(200,200,.165),st)
+def cam(n,pos,tar,scale):
+ bpy.ops.object.camera_add(location=pos);c=bpy.context.object;c.name=n
+ c.rotation_euler=(Vector(tar)-c.location).to_track_quat('-Z','Y').to_euler()
+ c.data.type='ORTHO';c.data.ortho_scale=scale
+ return c
+front=cam('正面站姿',(0,-13,5.7),(0,.28,3.12),5.6)
+quarter=cam('侧后 · 清晰翼腕',(6.8,10.2,6.1),(0,.58,3.19),6.5)
+rear=cam('背面展开',(0,14,6.2),(0,.4,3.15),6.3)
+s.frame_start=1;s.frame_end=66;s.render.fps=24
+for n,f in [('站姿',1),('展开开始',12),('展开',30),('收翼',48)]:
+ s.timeline_markers.new(n,frame=f)
+s.camera=quarter;s.frame_set(1)
+for screen in bpy.data.screens:
+ for area in screen.areas:
+  if area.type=='VIEW_3D':
+   area.spaces.active.region_3d.view_perspective='CAMERA'
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'方块六翼-仿生折翼研究.blend'),compress=True)
+for f,c,name in [(1,front,'stand_front'),(1,quarter,'stand_quarter'),(30,rear,'state_open')]:
+ s.frame_set(f);s.camera=c;s.render.filepath=str(out/(name+'.png'));bpy.ops.render.render(write_still=True)
