@@ -1,0 +1,16 @@
+{
+  "itemGroup.aquaticdrums.drums": "Aquatic Manual Drums",
+  "item.aquaticdrums.stick": "Coral Drumstick",
+  "message.aquaticdrums.ready": "Left-click the indicated pad when the note lands; right-click in air to dismiss.",
+  "message.aquaticdrums.dismissed": "Drum kit dismissed.",
+  "message.aquaticdrums.no_room": "Not enough room ahead for the drum kit.",
+  "key.categories.aquaticdrums": "Tide Drum Kit",
+  "key.aquaticdrums.kick": "Kick pedal",
+  "key.aquaticdrums.snare": "Snare",
+  "key.aquaticdrums.high_tom": "High tom",
+  "key.aquaticdrums.mid_tom": "Middle tom",
+  "key.aquaticdrums.floor_tom": "Floor tom",
+  "key.aquaticdrums.hi_hat": "Hi-hat",
+  "key.aquaticdrums.crash": "Crash cymbal",
+  "key.aquaticdrums.ride": "Ride cymbal"
+}

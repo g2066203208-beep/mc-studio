@@ -25,7 +25,7 @@ public final class DrumLiveQA {
  static class varLog {void info(String s,Object...a){com.mojang.logging.LogUtils.getLogger().info(s,a);}}
  @SubscribeEvent public static void server(PlayerTickEvent.Post e){
   if(!Boolean.getBoolean("aquaticdrums.liveQA")||!(e.getEntity() instanceof ServerPlayer p)
-     ||!p.server.isSingleplayer()||!p.server.getWorldPath(LevelResource.ROOT).getFileName().toString().equals("AquaticDrumQA"))return;
+     ||!p.server.isSingleplayer()||!p.server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString().equals("AquaticDrumQA"))return;
   int t=++i;
   if(t==45){
    var w=p.server.overworld();

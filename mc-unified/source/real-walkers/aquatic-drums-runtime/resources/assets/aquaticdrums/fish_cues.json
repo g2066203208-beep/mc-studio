@@ -1,0 +1,114 @@
+[
+  {
+    "tier": 0,
+    "species": "皇带鱼",
+    "length": 256,
+    "span": 256,
+    "frameElements": [
+      79,
+      81,
+      86,
+      78,
+      76,
+      81,
+      86,
+      76
+    ]
+  },
+  {
+    "tier": 1,
+    "species": "剑鱼",
+    "length": 128,
+    "span": 128,
+    "frameElements": [
+      49,
+      54,
+      53,
+      52,
+      49,
+      56,
+      53,
+      52
+    ]
+  },
+  {
+    "tier": 2,
+    "species": "金枪鱼",
+    "length": 64,
+    "span": 64,
+    "frameElements": [
+      52,
+      52,
+      50,
+      56,
+      52,
+      53,
+      50,
+      55
+    ]
+  },
+  {
+    "tier": 3,
+    "species": "小丑鱼",
+    "length": 32,
+    "span": 32,
+    "frameElements": [
+      42,
+      41,
+      43,
+      43,
+      42,
+      41,
+      43,
+      43
+    ]
+  },
+  {
+    "tier": 4,
+    "species": "小河豚",
+    "length": 16,
+    "span": 16,
+    "frameElements": [
+      35,
+      34,
+      33,
+      33,
+      34,
+      34,
+      34,
+      34
+    ]
+  },
+  {
+    "tier": 5,
+    "species": "银鱼",
+    "length": 8,
+    "span": 8,
+    "frameElements": [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+    ]
+  },
+  {
+    "tier": 6,
+    "species": "小虾",
+    "length": 4,
+    "span": 12,
+    "frameElements": [
+      13,
+      13,
+      13,
+      13,
+      13,
+      12,
+      12,
+      12
+    ]
+  }
+]

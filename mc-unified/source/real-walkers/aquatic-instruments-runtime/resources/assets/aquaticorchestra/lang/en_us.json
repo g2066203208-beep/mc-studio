@@ -12,5 +12,9 @@
   "item.aquaticorchestra.grand": "Mother-of-Pearl Grand Piano",
   "item.aquaticorchestra.piano": "Seashell Keytar",
   "item.aquaticorchestra.sampler": "Sea-Glass Sampler",
-  "item.aquaticorchestra.theremin": "Conch Theremin"
+  "item.aquaticorchestra.theremin": "Conch Theremin",
+  "item.aquaticorchestra.guitar": "Driftwood Acoustic Guitar",
+  "item.aquaticorchestra.violin": "Coral Violin",
+  "item.aquaticorchestra.cello": "Tidal Cello",
+  "item.aquaticorchestra.handpan": "Sea-Glass Handpan"
 }

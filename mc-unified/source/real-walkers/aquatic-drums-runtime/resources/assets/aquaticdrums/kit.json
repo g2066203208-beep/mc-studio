@@ -1,0 +1,303 @@
+{
+  "source": "Aquatic-Orchestra-18.blend",
+  "source_sha256": "63ccf8622d346dbd19a12912752cc1ad138c33f295fd8607b329701c9d026175",
+  "pieces": {
+    "kick": {
+      "source_part": "召唤贝鼓 · 底鼓",
+      "voxels": 363,
+      "elements": 46,
+      "center": [
+        0.5,
+        8.5,
+        -11.5
+      ],
+      "size": [
+        11,
+        11,
+        7
+      ],
+      "scale": 0.7857142857142857,
+      "upper_face": 14,
+      "from": [
+        -5,
+        3,
+        -15
+      ],
+      "to": [
+        6,
+        14,
+        -8
+      ]
+    },
+    "snare": {
+      "source_part": "召唤贝鼓 · 军鼓",
+      "voxels": 98,
+      "elements": 38,
+      "center": [
+        -6.5,
+        12.5,
+        -11.5
+      ],
+      "size": [
+        7,
+        3,
+        7
+      ],
+      "scale": 0.5,
+      "upper_face": 14,
+      "from": [
+        -10,
+        11,
+        -15
+      ],
+      "to": [
+        -3,
+        14,
+        -8
+      ]
+    },
+    "high_tom": {
+      "source_part": "召唤贝鼓 · 高架嗵",
+      "voxels": 122,
+      "elements": 44,
+      "center": [
+        3.5,
+        17.0,
+        -14.5
+      ],
+      "size": [
+        7,
+        4,
+        7
+      ],
+      "scale": 0.5,
+      "upper_face": 19,
+      "from": [
+        0,
+        15,
+        -18
+      ],
+      "to": [
+        7,
+        19,
+        -11
+      ]
+    },
+    "mid_tom": {
+      "source_part": "召唤贝鼓 · 中架嗵",
+      "voxels": 74,
+      "elements": 31,
+      "center": [
+        -2.5,
+        16.0,
+        -15.5
+      ],
+      "size": [
+        5,
+        4,
+        5
+      ],
+      "scale": 0.35714285714285715,
+      "upper_face": 18,
+      "from": [
+        -5,
+        14,
+        -18
+      ],
+      "to": [
+        0,
+        18,
+        -13
+      ]
+    },
+    "floor_tom": {
+      "source_part": "召唤贝鼓 · 落地嗵",
+      "voxels": 146,
+      "elements": 44,
+      "center": [
+        8.5,
+        10.5,
+        -8.5
+      ],
+      "size": [
+        7,
+        5,
+        7
+      ],
+      "scale": 0.5,
+      "upper_face": 13,
+      "from": [
+        5,
+        8,
+        -12
+      ],
+      "to": [
+        12,
+        13,
+        -5
+      ]
+    },
+    "hi_hat": {
+      "source_part": "召唤贝鼓 · 踩镲",
+      "voxels": 74,
+      "elements": 30,
+      "center": [
+        -8.5,
+        16.0,
+        -8.5
+      ],
+      "size": [
+        7,
+        2,
+        7
+      ],
+      "scale": 0.5,
+      "upper_face": 17,
+      "from": [
+        -12,
+        15,
+        -12
+      ],
+      "to": [
+        -5,
+        17,
+        -5
+      ]
+    },
+    "crash": {
+      "source_part": "召唤贝鼓 · 碎音镲",
+      "voxels": 74,
+      "elements": 30,
+      "center": [
+        10.5,
+        19.0,
+        -9.5
+      ],
+      "size": [
+        7,
+        2,
+        7
+      ],
+      "scale": 0.5,
+      "upper_face": 20,
+      "from": [
+        7,
+        18,
+        -13
+      ],
+      "to": [
+        14,
+        20,
+        -6
+      ]
+    },
+    "ride": {
+      "source_part": "召唤贝鼓 · 叮叮镲",
+      "voxels": 74,
+      "elements": 30,
+      "center": [
+        11.5,
+        16.0,
+        -14.5
+      ],
+      "size": [
+        7,
+        2,
+        7
+      ],
+      "scale": 0.5,
+      "upper_face": 17,
+      "from": [
+        8,
+        15,
+        -18
+      ],
+      "to": [
+        15,
+        17,
+        -11
+      ]
+    },
+    "hardware": {
+      "source_part": "召唤贝鼓组｜独立鼓架与镲架",
+      "voxels": 169,
+      "elements": 93,
+      "center": [
+        1.5,
+        9.0,
+        -11.0
+      ],
+      "size": [
+        25,
+        18,
+        10
+      ],
+      "scale": 1.7857142857142856,
+      "upper_face": 18,
+      "from": [
+        -11,
+        0,
+        -16
+      ],
+      "to": [
+        14,
+        18,
+        -6
+      ]
+    },
+    "pedals": {
+      "source_part": "底鼓踏板与踩镲踏板",
+      "voxels": 41,
+      "elements": 8,
+      "center": [
+        -3.0,
+        5.5,
+        -6.0
+      ],
+      "size": [
+        10,
+        7,
+        8
+      ],
+      "scale": 0.7142857142857143,
+      "upper_face": 9,
+      "from": [
+        -8,
+        2,
+        -10
+      ],
+      "to": [
+        2,
+        9,
+        -2
+      ]
+    },
+    "stick": {
+      "source_part": "手持双鼓槌",
+      "voxels": 17,
+      "elements": 7,
+      "center": [
+        -5.5,
+        19.0,
+        -10.5
+      ],
+      "size": [
+        1,
+        10,
+        7
+      ],
+      "scale": 0.7142857142857143,
+      "upper_face": 24,
+      "from": [
+        -6,
+        14,
+        -14
+      ],
+      "to": [
+        -5,
+        24,
+        -7
+      ]
+    }
+  }
+}
