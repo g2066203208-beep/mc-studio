@@ -51,6 +51,7 @@ public final class NativeStations {
         CookeryAppliances.register();
         CookeryOilStations.register();
         CookeryStoveStation.register();
+        CookeryUtilityStations.register();
         TavernAppliances.register();
         registerOptional("fruit_basket",Set.of("kaleidoscope_cookery:fruit_basket"),FRUIT,false);
         registerOptional("cellar_cabinet",Set.of("kaleidoscope_tavern:cellar_cabinet"),CELLAR,false);

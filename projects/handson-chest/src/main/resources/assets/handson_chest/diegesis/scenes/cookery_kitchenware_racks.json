@@ -1,0 +1,98 @@
+{
+  "work_plane": 8,
+  "idle_visible": false,
+  "camera": {
+    "position": [
+      8,
+      17,
+      -23
+    ],
+    "target": [
+      8,
+      8,
+      13
+    ],
+    "fov": 35,
+    "transition": 0.4,
+    "interactive_at": 0.85,
+    "orbit": {
+      "yaw": [
+        -70,
+        70
+      ],
+      "pitch": [
+        -20,
+        15
+      ],
+      "zoom": [
+        0.85,
+        1.6
+      ],
+      "speed": 180,
+      "step": 0.1,
+      "glide": 14
+    }
+  },
+  "interface": {
+    "hide_player": true,
+    "inventory_panel": false,
+    "counts_on_top": false,
+    "hover_outline": true,
+    "carry_lift": 3,
+    "outline_color": "#FFFFFFFF"
+  },
+  "inventory_drawer": {
+    "layout": "rows",
+    "side": "bottom",
+    "align": 0.5,
+    "style": "panel",
+    "always_open": true,
+    "compact": false,
+    "margin": 4,
+    "carry_size": 3.2
+  },
+  "nodes": [
+    {
+      "id": "left",
+      "pos": [
+        11.2,
+        7,
+        12.8
+      ],
+      "collider": {
+        "from": [
+          -3,
+          -5,
+          -2
+        ],
+        "to": [
+          3,
+          5,
+          2
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "right",
+      "pos": [
+        4.8,
+        7,
+        12.8
+      ],
+      "collider": {
+        "from": [
+          -3,
+          -5,
+          -2
+        ],
+        "to": [
+          3,
+          5,
+          2
+        ]
+      },
+      "takes_items": true
+    }
+  ]
+}
