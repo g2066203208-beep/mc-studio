@@ -26,6 +26,9 @@ public final class RobotAssembly {
         BlockPos world(BlockPos center){return center.offset(x,y,z);}
     }
     static final Cell[] CELLS;
+    // Assembly still edits the body; activating installed blocks is paused.
+    static final boolean BODY_USE_ENABLED=false;
+    static final int USE_INSTALLED_BLOCK=-64;
     static {
         var cells=new ArrayList<Cell>();
         for(int x=0;x<2;x++)for(int y=8;y<10;y++)for(int z=0;z<2;z++)cells.add(new Cell(x,y,z,"头部"));
@@ -147,7 +150,7 @@ public final class RobotAssembly {
         return state;
     }
     private static int receive(ServerPlayer p,Edit e){
-        if(p.isSpectator())return 0;
+        if(p.isSpectator()||(!BODY_USE_ENABLED&&e.inventory==USE_INSTALLED_BLOCK))return 0;
         long now=p.serverLevel().getGameTime();
         Long prior=last.get(p);
         if(prior!=null&&prior==now)return 0;
@@ -168,7 +171,7 @@ public final class RobotAssembly {
             var side=chosen==null?net.minecraft.core.Direction.NORTH:chosen;
             var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(spot),side,spot,false);
             var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
-            if(e.inventory==-64){
+            if(e.inventory==USE_INSTALLED_BLOCK){
                 if(old.getBlock() instanceof net.minecraft.world.level.block.BedBlock){
                     p.sendSystemMessage(Component.literal("床的睡觉和复活点联动还未启用。"));
                     return 0;
