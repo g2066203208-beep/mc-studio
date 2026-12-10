@@ -12,8 +12,10 @@ types=[
  ('item','item',.72,.34,318.02,128.54,'Item:{id:"minecraft:amethyst_shard",count:5},Age:99s,PickupDelay:32767s,NoGravity:1b'),
  ('arrow','arrow',.28,.34,318.47,128.20,'NoGravity:1b,damage:3.75d,pickup:2b,crit:1b'),
  ('fall','falling_block',.5,.5,318.27,129.25,'BlockState:{Name:"minecraft:red_sand"},DropItem:0b,Time:1,CancelDrop:1b'),
- ('rabbit','rabbit',.69,.68,317.87,129.17,'NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Health:2.5f,RabbitType:4,DeathLootTable:"minecraft:empty",Rotation:[35f,0f]'),
+ ('rabbit','rabbit',.63,.66,318.05,128.73,'NoGravity:1b,PersistenceRequired:1b,Health:2.5f,RabbitType:4,DeathLootTable:"minecraft:empty",Rotation:[35f,0f]'),
 ]
+if '--live-rabbit-only' in sys.argv:
+    types=[types[-1]]
 dims={'up':('minecraft:overworld','angel_cloud_gate:heaven'),'down':('angel_cloud_gate:heaven','minecraft:overworld')}
 tick=['execute unless data storage gateqa:state armed run return 0']
 for cycle,(src,dst) in dims.items():
