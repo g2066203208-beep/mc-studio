@@ -9,7 +9,8 @@ sys.path.insert(0,str(HERE))
 from vanilla_gear import player, voxels
 from charm_gear import _path
 
-LINE="--lineup" in sys.argv
+MIX="--mixed" in sys.argv
+LINE="--lineup" in sys.argv or MIX
 out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
 sc=bpy.context.scene
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
@@ -67,56 +68,72 @@ def piano(k):
 
 def stringed(k,kind):
     g={}
-    data={
-        "guitar":("775040","AD7754","EAD2A0","493C36",6,3,13),
-        "electric":("164955","277A84","88D3CA","283A4D",6,3,16),
-        "bass":("443D62","685882","CDB6A9","382D52",5,4,18),
-        "violin":("854D40","C8795D","E0B481","57362F",4,3,9),
-        "cello":("4F3851","86597D","EDD1AF","4B344F",6,3,15),
+    # Distinct profiles; the playable part of each silhouette remains visible.
+    recipes={
+      "guitar": ("9F694B","65463F","E6C69C","C58860",10,(2,4,5,6,6,6,5,5,4,4,4,5,4),10,2,.74),
+      "electric": ("206F79","174858","C0E3DA","58B4B6",11,(1,3,4,5,6,6,5,4,4,5,6,5),14,0,.58),
+      "bass": ("433460","25283F","C4B5E2","7766AB",9,(2,4,5,5,5,4,4,3,3,4,5,4),18,1,.45),
+      "violin": ("C37F6D","714656","F5D7B2","E1A68A",18,(2,3,4,4,3,2,2,3,4,3),7,0,.72),
+      "cello": ("A06478","422D4A","EBD1BB","D796A1",6,(2,4,5,6,6,6,6,5,4,4,4,5,5,5,4,3),13,0,.10),
     }
-    rim,face,deco,neck,w,h,L=data[kind]
-    z0=20 if kind=="violin" else 14
-    widths={"electric":(3,5,6,6,5,3,4,6),"cello":(3,5,6,6,5,4,4,5,5,4)}.get(kind,(w-2,w-1,w,w,w-1,w-2,w-2,w-1))
-    for zz,half in enumerate(widths):
-        zz+=z0-4
-        for x in range(-half,half):
-            for y in range(-11,-8):
-                g[x,y,zz]=rim if abs(x+.5)>half-1 or y>-11 else face
-                if (x+zz)%5==0 and y==-11 and abs(x+.5)<=half-1:g[x,y,zz]=deco
-    curve=.24 if kind=="cello" else .47
-    for i in range(L):
-        x=math.floor(i*curve)
-        z=z0+2+math.floor(i*.66)
-        box(g,(x-1,-10,z),(x+1,-9,z),neck)
-        g[x,-11,z]=deco if i%3==0 else face
-    x=math.floor((L-1)*curve); z=z0+2+math.floor((L-1)*.66)
-    box(g,(x-1,-10,z),(x+2,-9,z+2),rim)
-    for dx in (-2,2):
-        g[x+dx,-10,z+1]=deco
+    face,edge,pearl,highlight,z0,widths,nlen,step,slant=recipes[kind]
+    front=-11
+    for j,half in enumerate(widths):
+        z=z0+j
+        cx=0
+        if kind=="electric":cx=-1 if j<4 else (1 if j>=9 else 0)
+        if kind=="violin":cx=-1+j//5
+        for x in range(cx-half,cx+half+1):
+            if kind=="electric":
+                if j>=9 and x in (cx+1,cx+2):continue  # sharp split horn
+                if j<2 and x<cx:continue
+            skin=abs(x-cx)==half or j in (0,len(widths)-1)
+            g[x,front,z]=edge if skin else (highlight if ((x+2*j)%8==0 and x<cx-1) else face)
+            if not skin:g[x,front+1,z]=face
+            if abs(x-cx)<half-1:g[x,front+2,z]=edge
+            if x==cx-half+1 and (j<5 or j>9):g[x,front,z]=pearl
+    start_z=z0+len(widths)-2
+    for j in range(nlen):
+        x=math.floor(j*slant);z=start_z+j
+        if kind in ("guitar","electric","bass","violin"):
+            z=start_z+math.floor(j*.62)
+        box(g,(x-1,front,z),(x+1,front+1,z),edge)
+        if j%3==0:
+            for xx in (x-1,x,x+1):g[xx,front,z]=highlight
+        g[x,front-1,z]=pearl
+    top_x=math.floor((nlen-1)*slant)
+    top_z=start_z+(nlen-1 if kind=="cello" else math.floor((nlen-1)*.62))
+    box(g,(top_x-1,front,top_z),(top_x+2,front+1,top_z+2),edge)
+    for x,z in ((top_x-2,top_z),(top_x+3,top_z),(top_x-2,top_z+2),(top_x+3,top_z+2)):
+        g[x,front+1,z]=pearl
+    centre=z0+(6 if kind=="cello" else 4)
     if kind=="guitar":
-        for x in range(-4,5):
-            z=z0-3+(abs(x)//2)
-            g[x,-12,z]=deco
-        for x,z in ((-1,z0),(0,z0),(-1,z0-1),(0,z0-1)):
-            g[x,-12,z]="312C37"
-    if kind=="electric":
-        for x,z in ((-5,12),(-6,13),(-6,14),(4,15),(5,16),(5,17)):
-            g[x,-12,z]="9FD9CC"
-        for z in (z0,z0+2):
-            box(g,(-3,-12,z),(2,-12,z),"ABC3C4")
-        for x,z in ((4,z0-2),(3,z0-3)):g[x,-12,z]="EBD38C"
-    if kind=="cello":
-        # Bass-sized strapped body, no floor pin; visible belt point.
-        box(g,(-3,-10,8),(2,-9,10),"65466C")
-        for x,z in ((-4,13),(-3,14),(3,13),(2,14)):g[x,-12,z]="3B2C49"
-    slots=(-1,1) if kind=="bass" else (-2,0,2)
-    for x in slots:
-        for z in range(z0-2,z0+3):g[x,-12,z]=deco
+        for x in range(-2,3):
+            for z in range(centre-2,centre+3):
+                q=x*x+(z-centre)**2
+                if q<=2:g[x,front,z]="29253D"
+                elif q<=5:g[x,front,z]=pearl
+    if kind in ("electric","bass"):
+        for z in (centre,centre+2):
+            for x in range(-3,4):g[x,front-1,z]="91ADD0" if kind=="bass" else "A3E5DF"
+        for x,z in ((4,centre-2),(3,centre-3)):
+            g[x,front-1,z]=pearl
     if kind in ("violin","cello"):
-        # One independent bow, distinguishable from the curved instrument body.
-        for z in range(13,30):
-            g[8,-12,z]=deco;g[9,-12,z]=neck
-        box(g,(7,-12,12),(9,-11,14),neck)
+        for side in (-1,1):
+            for x,z in ((2,0),(3,1),(3,2),(2,3)):
+                g[side*x,front,centre+z]=edge
+        # Bow runs diagonally over the strings, visibly distinct from the neck.
+        if kind=="cello":
+            line(g,(-9,front-2,9),(10,front-2,19),pearl)
+            line(g,(-9,front-1,9),(10,front-1,19),edge)
+            box(g,(-10,front-2,8),(-8,front-1,10),edge)
+        else:
+            line(g,(-7,front-2,17),(9,front-2,23),pearl)
+            line(g,(-7,front-1,17),(9,front-1,23),edge)
+    if kind!="guitar":
+        for x in (-1,1):
+            for z in range(z0+2,start_z):g[x,front-1,z]=pearl
+    for x in range(-2,3):g[x,front-1,z0+2]=highlight
     return voxels(k,kind,g)
 
 def drums(k):
@@ -176,7 +193,7 @@ if LINE:
     forms.insert(4,("vocal","主唱·海螺麦克风",microphone))
 BAND="--band" in sys.argv or LINE
 allsets=[]
-band_sets=[collection("Steve · 完整乐队"),collection("Alex · 完整乐队")] if BAND else []
+band_sets=([collection("Steve & Alex · 各人一件")] if MIX else [collection("Steve · 完整乐队"),collection("Alex · 完整乐队")]) if BAND else []
 layout={
  "piano":(0,-25,0),"guitar":(-25,-15,0),"electric":(26,-16,0),
  "bass":(-47,9,2),"drums":(0,23,5),"violin":(-24,11,3),
@@ -186,10 +203,11 @@ for i,(key,title,make) in enumerate(forms):
     if not BAND:
         c=collection(title);allsets.append(c)
     for j,base in enumerate(("Steve","Alex")):
-        group=collection(title if BAND else base,band_sets[j] if BAND else c)
+        if MIX and j!=i%2:continue
+        group=collection(title if BAND else base,band_sets[0 if MIX else j] if BAND else c)
         if BAND:
-            px,py,pz=((i-4)*35,0,0) if LINE else layout[key]
-            k=root(group,base+" · "+title,px,py+180*j);k.root.location.z=pz
+            px,py,pz=((i-4)*36,0,0) if LINE else layout[key]
+            k=root(group,base+" · "+title,px,py+(0 if MIX else 180*j));k.root.location.z=pz
         else:k=root(group,base,(-19 if j==0 else 19),90*i)
         k.slim=(j==1)
         k.root["role"]="lead" if key==("vocal" if LINE else "piano") else "clone"
@@ -228,26 +246,26 @@ def aim(name,target,displacement,width):
     return o
 if LINE:
     sc.render.resolution_x=3200
-    sc.render.resolution_y=530
+    sc.render.resolution_y=575
     for j,band in enumerate(band_sets):
         stage=root(band,"连续海底检视台",0,180*j)
         deck={}
         for i in range(len(forms)):
-            x0=(i-4)*35
+            x0=(i-4)*36
             for x in range(x0-16,x0+17):
                 for y in range(-20,5):
                     if abs(x-x0)>=15 and (y<=-18 or y>=3):continue
                     deck[x,y,-2]="45747A" if (y in (-19,-18,4) or x in (x0-16,x0+16)) else (
                       "203846" if (x//5+y//5)%2 else "233F4D")
         voxels(stage,"九人同高度一字台·不导出",deck)
-    cams=[aim("Steve lineup" if j==0 else "Alex lineup",(0,180*j-6,15),(8,-185,46),318) for j in range(2)]
+    cams=[aim("Steve lineup" if j==0 else "Alex lineup",(0,180*j-6,15),(2,-185,34),330) for j in range(len(band_sets))]
     for i,c in enumerate(band_sets):c.hide_render=i!=0;c.hide_viewport=i!=0
     sc.camera=cams[0]
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Aquatic-Band-Lineup.blend'),compress=True)
-    for i,tag in enumerate(("Steve","Alex")):
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/('Aquatic-Mixed-Band.blend' if MIX else 'Aquatic-Band-Lineup.blend')),compress=True)
+    for i,tag in enumerate(("Mixed",) if MIX else ("Steve","Alex")):
         for j,c in enumerate(band_sets):c.hide_render=j!=i;c.hide_viewport=j!=i
         sc.camera=cams[i];sc.render.filepath=str(out/(tag+".png"));bpy.ops.render.render(write_still=True)
-    print("AQUATIC_LINEUP_BUILT",len(forms)*2,"PLAYER MODELS")
+    print("AQUATIC_LINEUP_BUILT",len(forms)*len(band_sets),"PLAYER MODELS")
 elif BAND:
     sc.render.resolution_x=1740;sc.render.resolution_y=905
     for j,band in enumerate(band_sets):
@@ -266,7 +284,7 @@ elif BAND:
     for i,c in enumerate(band_sets):c.hide_render=i!=0;c.hide_viewport=i!=0
     sc.camera=cams[0]
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'Aquatic-Full-Band-Steve-Alex.blend'),compress=True)
-    for i,tag in enumerate(("Steve","Alex")):
+    for i,tag in enumerate(("Mixed",) if MIX else ("Steve","Alex")):
         for j,c in enumerate(band_sets):c.hide_render=j!=i;c.hide_viewport=j!=i
         sc.camera=cams[i];sc.render.filepath=str(out/(tag+".png"));bpy.ops.render.render(write_still=True)
     print("AQUATIC_BAND_BUILT",len(forms)*len(band_sets),"PLAYER MODELS")

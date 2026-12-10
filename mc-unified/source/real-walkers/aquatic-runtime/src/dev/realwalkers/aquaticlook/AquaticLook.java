@@ -17,17 +17,22 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import java.io.*;
+import java.util.ArrayDeque;
+import java.util.IdentityHashMap;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
 @Mod(value="aquaticlook", dist=Dist.CLIENT)
 public final class AquaticLook {
-    static final String[] KEYS={"mantis_shrimp","pistol_shrimp","eel","starfish","axolotl","jellyfish","whale","octopus","orca"};
+    static final String[] KEYS={"mantis_shrimp","pistol_shrimp","eel","starfish","axolotl","jellyfish","whale","octopus","orca","turtle","puffer","squid","dolphin","shark","crocodile","mermaid","angler","guardian"};
+    private static final int MERMAID=15;
     private static final Logger LOG=LogUtils.getLogger();
     private static final ResourceLocation WHITE=ResourceLocation.fromNamespaceAndPath("aquaticlook","textures/white.png");
     private static final RenderType MATERIAL=RenderType.entityCutout(WHITE);
@@ -35,15 +40,22 @@ public final class AquaticLook {
     private int selected = -1;
     private boolean firstDraw;
     private boolean lastColossusFirstPerson;
+    private boolean checkRestoredLegs;
+    private final IdentityHashMap<PlayerModel<AbstractClientPlayer>, ArrayDeque<LegVisibility>> legScopes = new IdentityHashMap<>();
 
     public AquaticLook(IEventBus modBus) {
         meshes=new Part[KEYS.length][][];
         loadTier(0,"original-tier03.bin",0x41513033);
         loadTier(3,"recovery-tier04.bin",0x41513034);
         loadTier(6,"colossi-tier06.bin",0x41513036);
-        LOG.info("Aquaticlook: loaded 18 Tier 3 original, Tier 4 recovery and Tier 6 colossus accessory meshes");
+        loadTier(9,"approved-tier01.bin",0x41513031);
+        loadTier(12,"approved-tier02.bin",0x41513032);
+        loadTier(15,"approved-tier05.bin",0x41513035);
+        LOG.info("Aquaticlook: loaded all 36 approved accessory meshes, six tiers");
         modBus.addListener(this::layers);
         NeoForge.EVENT_BUS.addListener(this::commands);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::beforePlayer);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, this::afterPlayer);
     }
 
     private void loadTier(int offset,String resource,int magic) {
@@ -61,9 +73,41 @@ public final class AquaticLook {
         LOG.info("Aquaticlook: installed accessory layer on {} vanilla skin renderers",attached);
     }
 
+    private void beforePlayer(RenderPlayerEvent.Pre event) {
+        if(event.getEntity()!=Minecraft.getInstance().player || event.getEntity().isSpectator() || event.isCanceled())return;
+        var model=event.getRenderer().getModel();
+        if(checkRestoredLegs && selected!=MERMAID) {
+            checkRestoredLegs=false;
+            LOG.info("Aquaticlook: baseline after mermaid leftLeg={} rightLeg={} leftPants={} rightPants={}",
+                model.leftLeg.visible,model.rightLeg.visible,model.leftPants.visible,model.rightPants.visible);
+        }
+        if(selected!=MERMAID)return;
+        legScopes.computeIfAbsent(model,m->new ArrayDeque<>()).push(new LegVisibility(
+            model.leftLeg.visible,model.rightLeg.visible,model.leftPants.visible,model.rightPants.visible));
+        model.leftLeg.visible=false;
+        model.rightLeg.visible=false;
+        model.leftPants.visible=false;
+        model.rightPants.visible=false;
+    }
+
+    private void afterPlayer(RenderPlayerEvent.Post event) {
+        if(event.getEntity()!=Minecraft.getInstance().player)return;
+        var model=event.getRenderer().getModel();
+        var stack=legScopes.get(model);
+        if(stack==null || stack.isEmpty())return;
+        var previous=stack.pop();
+        model.leftLeg.visible=previous.leftLeg;
+        model.rightLeg.visible=previous.rightLeg;
+        model.leftPants.visible=previous.leftPants;
+        model.rightPants.visible=previous.rightPants;
+        if(stack.isEmpty())legScopes.remove(model);
+    }
+
+    private record LegVisibility(boolean leftLeg, boolean rightLeg, boolean leftPants, boolean rightPants) {}
+
     private void commands(RegisterClientCommandsEvent event) {
         var root=Commands.literal("aquaticlook").executes(c->{
-            c.getSource().sendSuccess(()->Component.literal("/aquaticlook mantis_shrimp | pistol_shrimp | eel | starfish | axolotl | jellyfish | whale | octopus | orca | off"),false);
+            c.getSource().sendSuccess(()->Component.literal("/aquaticlook mantis_shrimp | pistol_shrimp | eel | starfish | axolotl | jellyfish | whale | octopus | orca | turtle | puffer | squid | dolphin | shark | crocodile | mermaid | angler | guardian | off"),false);
             return 1;
         });
         for(int i=0;i<KEYS.length;i++) {
@@ -76,6 +120,7 @@ public final class AquaticLook {
     }
 
     private int select(net.minecraft.commands.CommandSourceStack source,int look) {
+        if(selected==MERMAID && look!=MERMAID)checkRestoredLegs=true;
         selected=look;
         firstDraw=false;
         lastColossusFirstPerson=false;
@@ -124,7 +169,7 @@ public final class AquaticLook {
             // Colossus headgear is world/player geometry, not a first-person
             // overlay. Explicitly exclude it even if a camera mod dispatches
             // the local player renderer in first-person.
-            if(selected>=6 && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+            if(selected>=6 && selected<=8 && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
                 if(!lastColossusFirstPerson) {
                     LOG.info("Aquaticlook: suppressed {} colossus mesh in first-person",KEYS[selected]);
                     lastColossusFirstPerson=true;
@@ -154,6 +199,8 @@ public final class AquaticLook {
             }
             if(!firstDraw) {
                 firstDraw=true;
+                if(selected==MERMAID) LOG.info("Aquaticlook: mermaid base leftLeg={} rightLeg={} leftPants={} rightPants={}; head={} body={}",
+                    model.leftLeg.visible,model.rightLeg.visible,model.leftPants.visible,model.rightPants.visible,model.head.visible,model.body.visible);
                 LOG.info("Aquaticlook: submitted {} {} mesh ({} parts)",KEYS[selected],slim?"Alex":"Steve",parts.length);
             }
         }

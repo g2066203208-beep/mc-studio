@@ -1,0 +1,200 @@
+{
+  "original_blend": "Real-Walkers-Aquatic-Tier02-Tracking.blend",
+  "sha256": "8b18c4a0b0b8ba91c2900a9d2963d9887fa6b59f6dea1a5e8ad6a755e63dd1ec",
+  "models": [
+    {
+      "species": "海豚",
+      "model": "Steve",
+      "parts": [
+        {
+          "name": "海豚｜两侧声呐小鳍",
+          "voxels": 12,
+          "quads": 48,
+          "bone": 1,
+          "colors": {
+            "94DCDD": 4,
+            "61AEC2": 6,
+            "417F9C": 2
+          }
+        },
+        {
+          "name": "海豚｜弧形横尾",
+          "voxels": 54,
+          "quads": 138,
+          "bone": 0,
+          "colors": {
+            "94DCDD": 6,
+            "61AEC2": 28,
+            "417F9C": 20
+          }
+        },
+        {
+          "name": "海豚｜流线背鳍",
+          "voxels": 64,
+          "quads": 124,
+          "bone": 0,
+          "colors": {
+            "478DA5": 52,
+            "7BD2D5": 12
+          }
+        }
+      ]
+    },
+    {
+      "species": "海豚",
+      "model": "Alex",
+      "parts": [
+        {
+          "name": "海豚｜两侧声呐小鳍.001",
+          "voxels": 12,
+          "quads": 48,
+          "bone": 1,
+          "colors": {
+            "94DCDD": 4,
+            "61AEC2": 6,
+            "417F9C": 2
+          }
+        },
+        {
+          "name": "海豚｜弧形横尾.001",
+          "voxels": 54,
+          "quads": 138,
+          "bone": 0,
+          "colors": {
+            "94DCDD": 6,
+            "61AEC2": 28,
+            "417F9C": 20
+          }
+        },
+        {
+          "name": "海豚｜流线背鳍.001",
+          "voxels": 64,
+          "quads": 124,
+          "bone": 0,
+          "colors": {
+            "478DA5": 52,
+            "7BD2D5": 12
+          }
+        }
+      ]
+    },
+    {
+      "species": "鲨鱼",
+      "model": "Steve",
+      "parts": [
+        {
+          "name": "鲨鱼｜深蓝背鳍",
+          "voxels": 72,
+          "quads": 140,
+          "bone": 0,
+          "colors": {
+            "3C596E": 60,
+            "617D93": 12
+          }
+        },
+        {
+          "name": "鲨鱼｜独立后腰大尾（保留双腿）",
+          "voxels": 326,
+          "quads": 496,
+          "bone": 0,
+          "colors": {
+            "BBCBD3": 44,
+            "43657B": 224,
+            "6C8DA1": 58
+          }
+        }
+      ]
+    },
+    {
+      "species": "鲨鱼",
+      "model": "Alex",
+      "parts": [
+        {
+          "name": "鲨鱼｜深蓝背鳍.001",
+          "voxels": 72,
+          "quads": 140,
+          "bone": 0,
+          "colors": {
+            "3C596E": 60,
+            "617D93": 12
+          }
+        },
+        {
+          "name": "鲨鱼｜独立后腰大尾（保留双腿）.001",
+          "voxels": 326,
+          "quads": 496,
+          "bone": 0,
+          "colors": {
+            "BBCBD3": 44,
+            "43657B": 224,
+            "6C8DA1": 58
+          }
+        }
+      ]
+    },
+    {
+      "species": "鳄鱼",
+      "model": "Steve",
+      "parts": [
+        {
+          "name": "鳄鱼｜短眉脊（保留原脸）",
+          "voxels": 12,
+          "quads": 48,
+          "bone": 1,
+          "colors": {
+            "587B50": 4,
+            "77995E": 4,
+            "94AA60": 2,
+            "98AE61": 2
+          }
+        },
+        {
+          "name": "鳄鱼｜阶梯背鳞和圆尾",
+          "voxels": 220,
+          "quads": 378,
+          "bone": 0,
+          "colors": {
+            "BCA265": 50,
+            "4D744D": 98,
+            "77995E": 48,
+            "95AA63": 8,
+            "5B8150": 8,
+            "91A66B": 8
+          }
+        }
+      ]
+    },
+    {
+      "species": "鳄鱼",
+      "model": "Alex",
+      "parts": [
+        {
+          "name": "鳄鱼｜短眉脊（保留原脸）.001",
+          "voxels": 12,
+          "quads": 48,
+          "bone": 1,
+          "colors": {
+            "587B50": 4,
+            "77995E": 4,
+            "94AA60": 2,
+            "98AE61": 2
+          }
+        },
+        {
+          "name": "鳄鱼｜阶梯背鳞和圆尾.001",
+          "voxels": 220,
+          "quads": 378,
+          "bone": 0,
+          "colors": {
+            "BCA265": 50,
+            "4D744D": 98,
+            "77995E": 48,
+            "95AA63": 8,
+            "5B8150": 8,
+            "91A66B": 8
+          }
+        }
+      ]
+    }
+  ]
+}
