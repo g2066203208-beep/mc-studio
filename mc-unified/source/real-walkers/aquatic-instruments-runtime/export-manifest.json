@@ -1,0 +1,328 @@
+{
+  "source": "Aquatic-Orchestra-18.blend",
+  "source_sha256": "917ade18cea63f08395ef5083f6ce55aa9edc1c6db0606e33c080a1e9d48deb0",
+  "items": {
+    "electric": {
+      "source_parts": [
+        "electric"
+      ],
+      "voxels": 398,
+      "box_count": 83,
+      "render_boxes": 83,
+      "render_faces": 301,
+      "palette_swatches": 5,
+      "bounds": [
+        [
+          -6,
+          11,
+          -12
+        ],
+        [
+          8,
+          37,
+          -8
+        ]
+      ],
+      "equal_axis_scale": 0.5384615384615384,
+      "overlapping_colored_cells": 0
+    },
+    "bass": {
+      "source_parts": [
+        "bass"
+      ],
+      "voxels": 412,
+      "box_count": 78,
+      "render_boxes": 77,
+      "render_faces": 268,
+      "palette_swatches": 5,
+      "bounds": [
+        [
+          -5,
+          9,
+          -12
+        ],
+        [
+          6,
+          39,
+          -8
+        ]
+      ],
+      "equal_axis_scale": 0.4666666666666667,
+      "overlapping_colored_cells": 0
+    },
+    "harp": {
+      "source_parts": [
+        "乐器｜潮汐竖琴"
+      ],
+      "voxels": 334,
+      "box_count": 86,
+      "render_boxes": 85,
+      "render_faces": 260,
+      "palette_swatches": 6,
+      "bounds": [
+        [
+          -7,
+          8,
+          -8
+        ],
+        [
+          7,
+          25,
+          -4
+        ]
+      ],
+      "equal_axis_scale": 0.8235294117647058,
+      "overlapping_colored_cells": 0
+    },
+    "flute": {
+      "source_parts": [
+        "珊瑚横笛"
+      ],
+      "voxels": 120,
+      "box_count": 21,
+      "render_boxes": 21,
+      "render_faces": 88,
+      "palette_swatches": 6,
+      "bounds": [
+        [
+          -3,
+          23,
+          -9
+        ],
+        [
+          15,
+          28,
+          -6
+        ]
+      ],
+      "equal_axis_scale": 0.7777777777777778,
+      "overlapping_colored_cells": 0
+    },
+    "recorder": {
+      "source_parts": [
+        "竖笛｜贝白风口、内凹指孔和海青箍"
+      ],
+      "voxels": 87,
+      "box_count": 53,
+      "render_boxes": 53,
+      "render_faces": 190,
+      "palette_swatches": 5,
+      "bounds": [
+        [
+          -1,
+          10,
+          -12
+        ],
+        [
+          4,
+          27,
+          -3
+        ]
+      ],
+      "equal_axis_scale": 0.8235294117647058,
+      "overlapping_colored_cells": 0
+    },
+    "trumpet": {
+      "source_parts": [
+        "小号｜三活塞、回管与开口铜喇叭"
+      ],
+      "voxels": 220,
+      "box_count": 75,
+      "render_boxes": 75,
+      "render_faces": 275,
+      "palette_swatches": 6,
+      "bounds": [
+        [
+          -4,
+          21,
+          -20
+        ],
+        [
+          5,
+          30,
+          -3
+        ]
+      ],
+      "equal_axis_scale": 0.8235294117647058,
+      "overlapping_colored_cells": 0
+    },
+    "trombone": {
+      "source_parts": [
+        "长号｜独立长滑管、握杆和双导轨"
+      ],
+      "voxels": 246,
+      "box_count": 89,
+      "render_boxes": 89,
+      "render_faces": 347,
+      "palette_swatches": 7,
+      "bounds": [
+        [
+          -3,
+          20,
+          -27
+        ],
+        [
+          8,
+          30,
+          -3
+        ]
+      ],
+      "equal_axis_scale": 0.5833333333333334,
+      "overlapping_colored_cells": 0
+    },
+    "horn": {
+      "source_parts": [
+        "圆号｜三层盘管、转阀和侧向大喇叭"
+      ],
+      "voxels": 380,
+      "box_count": 154,
+      "render_boxes": 154,
+      "render_faces": 619,
+      "palette_swatches": 5,
+      "bounds": [
+        [
+          -7,
+          12,
+          -15
+        ],
+        [
+          11,
+          28,
+          -3
+        ]
+      ],
+      "equal_axis_scale": 0.7777777777777778,
+      "overlapping_colored_cells": 0
+    },
+    "saxophone": {
+      "source_parts": [
+        "中音萨克斯｜单簧弯脖、J形弯管与珠键"
+      ],
+      "voxels": 218,
+      "box_count": 88,
+      "render_boxes": 88,
+      "render_faces": 303,
+      "palette_swatches": 7,
+      "bounds": [
+        [
+          0,
+          11,
+          -15
+        ],
+        [
+          12,
+          28,
+          -3
+        ]
+      ],
+      "equal_axis_scale": 0.8235294117647058,
+      "overlapping_colored_cells": 0
+    },
+    "grand": {
+      "source_parts": [
+        "召唤珠母三角钢琴 · 漆蓝琴身与琴脚",
+        "珠母三角钢琴 · 三连踏瓣",
+        "珠母三角钢琴 · 开盖与撑杆",
+        "珠母三角钢琴 · 琴弦音板",
+        "珠母三角钢琴 · 键盘"
+      ],
+      "voxels": 4225,
+      "box_count": 461,
+      "render_boxes": 419,
+      "render_faces": 1125,
+      "palette_swatches": 14,
+      "bounds": [
+        [
+          -16,
+          0,
+          -39
+        ],
+        [
+          16,
+          31,
+          -5
+        ]
+      ],
+      "equal_axis_scale": 0.4117647058823529,
+      "overlapping_colored_cells": 48
+    },
+    "piano": {
+      "source_parts": [
+        "随身贝壳电子琴"
+      ],
+      "voxels": 588,
+      "box_count": 76,
+      "render_boxes": 76,
+      "render_faces": 252,
+      "palette_swatches": 9,
+      "bounds": [
+        [
+          -16,
+          11,
+          -11
+        ],
+        [
+          13,
+          18,
+          -4
+        ]
+      ],
+      "equal_axis_scale": 0.4827586206896552,
+      "overlapping_colored_cells": 0
+    },
+    "sampler": {
+      "source_parts": [
+        "便携海玻璃采样台 · 贝壳边框",
+        "便携采样台 · 十六块触发垫",
+        "便携采样台 · 独立色谱灯",
+        "便携采样台 · 珠母肩带"
+      ],
+      "voxels": 307,
+      "box_count": 65,
+      "render_boxes": 64,
+      "render_faces": 259,
+      "palette_swatches": 16,
+      "bounds": [
+        [
+          -6,
+          12,
+          -14
+        ],
+        [
+          7,
+          24,
+          3
+        ]
+      ],
+      "equal_axis_scale": 0.8235294117647058,
+      "overlapping_colored_cells": 10
+    },
+    "theremin": {
+      "source_parts": [
+        "海螺特雷门琴 · 控制箱和琴架",
+        "特雷门琴 · 水平音量环",
+        "特雷门琴 · 琴箱潮纹指示灯",
+        "特雷门琴 · 竖直音高杆"
+      ],
+      "voxels": 577,
+      "box_count": 58,
+      "render_boxes": 58,
+      "render_faces": 224,
+      "palette_swatches": 6,
+      "bounds": [
+        [
+          -15,
+          0,
+          -14
+        ],
+        [
+          11,
+          27,
+          -7
+        ]
+      ],
+      "equal_axis_scale": 0.5185185185185185,
+      "overlapping_colored_cells": 2
+    }
+  }
+}

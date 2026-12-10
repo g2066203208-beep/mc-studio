@@ -1,0 +1,15 @@
+{
+  "electric": ["礁脊电吉他", "Reefcrest Electric Guitar", "string"],
+  "bass": ["深海贝斯", "Deep-Sea Bass", "string"],
+  "harp": ["潮汐竖琴", "Tidal Harp", "string"],
+  "flute": ["珊瑚横笛", "Coral Transverse Flute", "wind"],
+  "recorder": ["贝白竖笛", "Pearl Recorder", "wind"],
+  "trumpet": ["珊瑚铜小号", "Coral Brass Trumpet", "wind"],
+  "trombone": ["潮痕长号", "Tideline Trombone", "wind"],
+  "horn": ["盘潮圆号", "Coiled Tide Horn", "wind"],
+  "saxophone": ["中音萨克斯", "Alto Saxophone", "wind"],
+  "grand": ["珠母三角钢琴", "Mother-of-Pearl Grand Piano", "stand"],
+  "piano": ["随身贝壳电子琴", "Seashell Keytar", "keys"],
+  "sampler": ["海玻璃采样打击垫", "Sea-Glass Sampler", "keys"],
+  "theremin": ["海螺特雷门琴", "Conch Theremin", "stand"]
+}
