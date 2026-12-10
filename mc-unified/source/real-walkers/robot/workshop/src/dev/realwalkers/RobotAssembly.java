@@ -83,8 +83,11 @@ public final class RobotAssembly {
                 var stack=p.getInventory().getItem(e.inventory);
                 if(!stack.isEmpty()&&stack.getItem() instanceof BlockItem bi
                     && stack.getComponentsPatch().isEmpty() && !bi.getBlock().defaultBlockState().isAir()){
-                    if(back.setBlock(spot,bi.getBlock().defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE)
-                        && !p.getAbilities().instabuild)stack.shrink(1);
+                    boolean placed=back.setBlock(spot,bi.getBlock().defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
+                    if(placed){
+                        if(!p.getAbilities().instabuild)stack.shrink(1);
+                        com.mojang.logging.LogUtils.getLogger().info("Robot assembly saved block cell={} position={} block={}",e.cell,spot,BuiltInRegistries.BLOCK.getKey(bi.getBlock()));
+                    }
                 }
             }
             p.inventoryMenu.broadcastChanges();
