@@ -43,13 +43,13 @@ public final class CookeryApplianceBehavior implements StationBehavior {
             v.node("take").ifPresent(n->n.setEnabled(!open&&settled));
             return;
         }
-        if(!block.equals("kaleidoscope_cookery:steamer")&&!block.equals("kaleidoscope_cookery:stockpot"))return;
+        if(!block.equals("kaleidoscope_cookery:steamer")&&!block.equals("kaleidoscope_cookery:stockpot")&&!block.equals("kaleidoscope_cookery:enamel_basin"))return;
         boolean closed=false,half=true;
         for(var property:state.getProperties())if(property instanceof BooleanProperty b){
             if(b.getName().equals("has_lid"))closed=state.getValue(b);
             if(b.getName().equals("half"))half=state.getValue(b);
         }
-        final boolean lid=closed, bamboo=block.endsWith(":steamer");
+        final boolean lid=closed, bamboo=block.endsWith(":steamer"), basin=block.endsWith(":enamel_basin");
         if(!lidInitialized){lidInitialized=true;previousLid=lid;lidProgress=lid?0:1;}
         if(previousLid!=lid){previousLid=lid;lidClock=0;lidBand=-1;}
         lidClock+=Math.max(0,dt);
@@ -58,10 +58,10 @@ public final class CookeryApplianceBehavior implements StationBehavior {
         final float phase=lidProgress;
         final boolean settled=lid?phase<=.001F:phase>=.999F;
         final float dy=bamboo&&!half?8:0;
-        final float dx=17*smooth((phase-.20F)/.52F);
+        final float dx=(basin?12:17)*smooth((phase-.20F)/.52F);
         // Lift before clearing the rim, then lower at the side. Stockpot's
         // actual lid belongs to the player when open, so its visual disappears there.
-        final float lift=4*smooth(phase/.20F)-(bamboo?11+dy:4)*smooth((phase-.72F)/.28F);
+        final float lift=4*smooth(phase/.20F)-(bamboo?11+dy:basin?9:4)*smooth((phase-.72F)/.28F);
         var body=state;
         for(var p:state.getProperties())if(p instanceof BooleanProperty b&&b.getName().equals("has_lid"))body=body.setValue(b,false);
         if(body.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING))
@@ -71,14 +71,14 @@ public final class CookeryApplianceBehavior implements StationBehavior {
             if(drawnBody!=canonical){n.setVisual(com.pockyl.diegesis.api.scene.Visual.ofBlock(canonical));drawnBody=canonical;}
             n.setVisible(v.isBlockHidden());
         });
-        final boolean handleAvailable=v.isBlockHidden()&&settled&&(lid||bamboo);
+        final boolean handleAvailable=v.isBlockHidden()&&settled&&(lid||bamboo||basin);
         v.node("mouth").ifPresent(n->n.setEnabled(!lid&&settled));
         v.node("take").ifPresent(n->n.setEnabled(!lid&&settled));
         v.node("lid").ifPresent(n->n.setEnabled(!lid&&settled));
         v.node("lid_handle").ifPresent(n->{n.moveTo(dx,dy+lift,0,0);n.setEnabled(handleAvailable);});
         v.node("moving_lid").ifPresent(n->{
             n.moveTo(dx,dy+lift,0,0);
-            n.setVisible(v.isBlockHidden()&&(bamboo||lid||phase<.999F));
+            n.setVisible(v.isBlockHidden()&&(bamboo||basin||lid||phase<.999F));
             n.setOutlineSeenOnly(true);
             n.setOutlined(handleAvailable&&v.isFocused()&&com.pockyl.diegesis.impl.client.focus.FocusInput.get().carried()==null
                 &&v.node("lid_handle").map(NodeView::isHovered).orElse(false));
