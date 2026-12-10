@@ -4,6 +4,9 @@ import java.util.*;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -18,10 +21,12 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 
 /** Reuse final poses; cache each bone's baked quad batch when equipment changes. */
 public final class RobotBodyRender {
-    private static final double UNIT=RobotBody.UNIT;
-    private static final Map<RobotBody.Shape,Mesh> cache=new WeakHashMap<>();
+    private static final float PX=1f/16f;
+    private static final List<Map<RobotBody.Shape,Mesh>> cache=List.of(new WeakHashMap<>(),new WeakHashMap<>());
     private static Object atlasStamp;
-    private record Mesh(List<List<BakedQuad>> bones){}
+    private record Bounds(float x,float y,float z,float width,float height,float depth){}
+    private record Special(BlockState state, Bounds bounds){}
+    private record Mesh(List<List<BakedQuad>> bones,List<List<Special>> specials){}
     private RobotBodyRender(){}
     public static boolean draw(LivingEntity entity,HumanoidModel<?> source,PoseStack p,MultiBufferSource buffers,int light,int overlay) {
         var body=RobotBody.shape(entity);
@@ -29,19 +34,32 @@ public final class RobotBodyRender {
         if(body.boxes().isEmpty())return true;
         var mc=Minecraft.getInstance();
         var marker=mc.getModelManager().getMissingModel();
-        if(marker!=atlasStamp){cache.clear();atlasStamp=marker;}
-        var mesh=cache.computeIfAbsent(body,RobotBodyRender::bake);
+        if(marker!=atlasStamp){cache.forEach(Map::clear);atlasStamp=marker;}
+        boolean slim=entity instanceof AbstractClientPlayer player && player.getSkin().model()==PlayerSkin.Model.SLIM;
+        var selected=cache.get(slim?1:0);
+        var mesh=selected.get(body);
+        if(mesh==null){mesh=bake(body,slim);selected.put(body,mesh);}
         ModelPart[] joints={source.head,source.body,source.rightArm,source.leftArm,source.rightLeg,source.leftLeg};
-        var v=buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
         for(int i=0;i<joints.length;i++){
-            var quads=mesh.bones.get(i);if(quads.isEmpty())continue;
+            var quads=mesh.bones.get(i);var specials=mesh.specials.get(i);if(quads.isEmpty()&&specials.isEmpty())continue;
             ModelPart part=joints[i];var rest=part.getInitialPose();
             p.pushPose();
-            p.translate(0,body.bottom()*UNIT,0);
+            p.translate(0,body.bottom()*3*PX,0);
             part.translateAndRotate(p);
             p.translate(-rest.x/16f,-rest.y/16f,-rest.z/16f);
             var pose=p.last();
-            for(BakedQuad q:quads)v.putBulkData(pose,q,1,1,1,1,light,overlay);
+            if(!quads.isEmpty()){
+                var v=buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+                for(BakedQuad q:quads)v.putBulkData(pose,q,1,1,1,1,light,overlay);
+            }
+            for(Special special:specials){
+                var box=special.bounds();
+                p.pushPose();
+                p.translate(box.x(),box.y()+box.height(),box.z()+box.depth());
+                p.scale(box.width(),-box.height(),-box.depth());
+                mc.getBlockRenderer().renderSingleBlock(special.state(),p,buffers,light,overlay);
+                p.popPose();
+            }
             p.popPose();
         }
         return true;
@@ -50,10 +68,24 @@ public final class RobotBodyRender {
         case "头部"->0;case "躯干"->1;case "左臂"->2;case "右臂"->3;case "左腿"->4;default->5;
     };}
     private static String pos(int x,int y,int z){return x+":"+y+":"+z;}
-    private static Mesh bake(RobotBody.Shape b){
+    private static Bounds bounds(RobotAssembly.Cell c,boolean slim){
+        // Reuse persisted cell IDs; partition the authentic vanilla visual bounds.
+        // Head: 8x8x8. Body: 8x12x4. Arms: 4x12x4 or 3x12x4. Legs: 4x12x4.
+        float width=4,height=3,x=(c.x()-1)*4,y=24-(c.y()+1)*3,z=-2;
+        switch(group(c)){
+            case 0 -> { y=(9-c.y())*4-8; height=4; z=-4*c.z(); }
+            case 2 -> { if(slim){ x=-7;width=3; } }
+            case 3 -> { if(slim)width=3; }
+            case 4 -> x+=.1f;
+            case 5 -> x-=.1f;
+        }
+        return new Bounds(x*PX,y*PX,z*PX,width*PX,height*PX,4*PX);
+    }
+    private static Mesh bake(RobotBody.Shape b,boolean slim){
         Map<String,BlockState> occupied=new HashMap<>();
         List<List<BakedQuad>> groups=new ArrayList<>();
-        for(int i=0;i<6;i++)groups.add(new ArrayList<>());
+        List<List<Special>> specials=new ArrayList<>();
+        for(int i=0;i<6;i++){groups.add(new ArrayList<>());specials.add(new ArrayList<>());}
         var cells=RobotAssembly.CELLS;
         for(int i=0;i<cells.length;i++){
             var c=cells[i];var s=Block.stateById(b.states()[i]);
@@ -64,34 +96,41 @@ public final class RobotBodyRender {
         for(int i=0;i<cells.length;i++){
             var c=cells[i];var s=Block.stateById(b.states()[i]);
             if(s.isAir())continue;
+            var box=bounds(c,slim);
+            if(s.getRenderShape()==RenderShape.ENTITYBLOCK_ANIMATED){
+                specials.get(group(c)).add(new Special(s,box));continue;
+            }
             var m=renderer.getBlockModel(s);var out=groups.get(group(c));
-            var x=(c.x()-1)*UNIT;var y=1.501-(c.y()+1)*UNIT;var z=(c.z()-.5)*UNIT;
             for(Direction d:Direction.values()){
                 // Never cull against a differently animated part. Opaque cube faces on
                 // the same bone may be omitted; non-cubes and translucent blocks remain.
-                int nearX=c.x()+d.getStepX(),nearY=c.y()-d.getStepY(),nearZ=c.z()+d.getStepZ();
+                int nearX=c.x()+d.getStepX(),nearY=c.y()+d.getStepY(),nearZ=c.z()+d.getStepZ();
                 var adjacent=occupied.get(pos(nearX,nearY,nearZ));
                 boolean covered=false;
                 if(adjacent!=null&&s.getBlock()==adjacent.getBlock()
                     && s.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE,net.minecraft.core.BlockPos.ZERO)){
                     for(var n:cells)if(n.x()==nearX&&n.y()==nearY&&n.z()==nearZ){covered=group(c)==group(n);break;}
                 }
-                if(!covered){rng.setSeed(42);transform(out,m.getQuads(s,d,rng,ModelData.EMPTY,null),x,y,z);}
+                if(!covered){rng.setSeed(42);transform(out,m.getQuads(s,d,rng,ModelData.EMPTY,null),box);}
             }
-            rng.setSeed(42);transform(out,m.getQuads(s,null,rng,ModelData.EMPTY,null),x,y,z);
+            rng.setSeed(42);transform(out,m.getQuads(s,null,rng,ModelData.EMPTY,null),box);
         }
-        return new Mesh(groups);
+        return new Mesh(groups,specials);
     }
-    private static void transform(List<BakedQuad> to,List<BakedQuad> from,double x,double y,double z){
+    private static void transform(List<BakedQuad> to,List<BakedQuad> from,Bounds b){
         for(var q:from){
             int[] v=q.getVertices().clone();int size=v.length/4;
             for(int i=0;i<4;i++){
                 int j=i*size;
-                v[j]=Float.floatToRawIntBits((float)(x+Float.intBitsToFloat(v[j])*UNIT));
-                v[j+1]=Float.floatToRawIntBits((float)(y+Float.intBitsToFloat(v[j+1])*UNIT));
-                v[j+2]=Float.floatToRawIntBits((float)(z+Float.intBitsToFloat(v[j+2])*UNIT));
+                v[j]=Float.floatToRawIntBits(b.x()+Float.intBitsToFloat(v[j])*b.width());
+                v[j+1]=Float.floatToRawIntBits(b.y()+(1-Float.intBitsToFloat(v[j+1]))*b.height());
+                v[j+2]=Float.floatToRawIntBits(b.z()+(1-Float.intBitsToFloat(v[j+2]))*b.depth());
+                if(size>7){
+                    int n=v[j+7];v[j+7]=(n&0xff0000ff)|((-(byte)(n>>>8)&255)<<8)|((-(byte)(n>>>16)&255)<<16);
+                }
             }
-            to.add(new BakedQuad(v,q.getTintIndex(),q.getDirection(),q.getSprite(),q.isShade()));
+            var d=q.getDirection();
+            to.add(new BakedQuad(v,q.getTintIndex(),d.getAxis()==Direction.Axis.X?d:d.getOpposite(),q.getSprite(),q.isShade()));
         }
     }
 }
