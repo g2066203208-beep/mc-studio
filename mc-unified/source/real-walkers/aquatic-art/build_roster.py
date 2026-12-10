@@ -34,7 +34,7 @@ scene=bpy.context.scene
 scene.unit_settings.system="NONE"
 scene.render.engine='BLENDER_WORKBENCH'
 settings=scene.display.shading
-settings.type='SOLID'; settings.light='STUDIO';settings.studio_light='studio.sl'
+settings.type='SOLID'; settings.light='STUDIO';settings.studio_light='paint.sl'
 settings.color_type='MATERIAL';settings.show_shadows=True
 settings.show_cavity=True;settings.cavity_type='BOTH'
 settings.cavity_ridge_factor=1.25;settings.cavity_valley_factor=1.05
@@ -137,6 +137,8 @@ for fname in ("tier12","tier34","tier56"):
     try:modules.update(importlib.import_module(fname).BUILD)
     except ModuleNotFoundError as e:
         if e.name!=fname:raise
+VANILLA="--stock-atlas" in sys.argv
+if VANILLA:import vanilla_gear
 FIRST="--tier1" in sys.argv
 if (not FIRST and len(modules)!=18 or FIRST and not all(x[0] in modules for x in ROSTER[:3])) and "--draft" not in sys.argv:raise RuntimeError("Waiting for species files: "+str(set(x[0] for x in ROSTER)-modules.keys()))
 
@@ -156,9 +158,11 @@ for tier in range(1 if FIRST else 6):
             x=(j*2+which-2.5)*27 + (j-1)*4
             k=Kit(objcol,(x,y,0),f"{zh} | {tag}",bool(which),palette)
             k.root['species']=zh;k.root['model']='Alex' if which else 'Steve';k.root['tier']=tier+1;k.root['build']='Artwork only'
-            skin(k,key)
+            if VANILLA:vanilla_gear.player(k,key,material)
+            else:skin(k,key)
             before=k.count
-            if key in modules:modules[key](k)
+            if VANILLA:vanilla_gear.gear(k,key)
+            elif key in modules:modules[key](k)
             counts.append({"tier":tier+1,"species":zh,"key":key,"model":"Alex" if k.slim else "Steve","parts":k.count,"special_parts":k.count-before})
             k.box("Display plinth",(0,0,-1.3),(21,18,2.4),"152B42")
             k.box("Plinth lip",(0,-.2,-.27),(21.2,18.4,.45),palette[1])
@@ -172,8 +176,8 @@ def cam(name,target,offset,scale):
 views=[]
 for tier in range(1 if FIRST else 6):
     y=tier*96
-    views.append((cam("Tier %d • front three-quarter"%(tier+1),(0,y,16),(25,-264,75),184),"tier%02d-front"%(tier+1)))
-    views.append((cam("Tier %d • back three-quarter"%(tier+1),(0,y,16),(-41,264,83),186),"tier%02d-back"%(tier+1)))
+    views.append((cam("Tier %d • front three-quarter"%(tier+1),(0,y,16),(62,-264,66),184),"tier%02d-front"%(tier+1)))
+    views.append((cam("Tier %d • back three-quarter"%(tier+1),(0,y,16),(-88,264,78),186),"tier%02d-back"%(tier+1)))
 scene.camera=views[0][0]
 # Keep only each rank visible for its proof render; collections remain available in the master.
 def visible(idx):
@@ -185,7 +189,7 @@ for scr in bpy.data.screens:
     for a in scr.areas:
         if a.type=='VIEW_3D':
             sp=a.spaces.active;sp.region_3d.view_perspective='CAMERA';sp.shading.color_type='MATERIAL'
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Original-Skins.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
 (OUT/"manifest.json").write_text(json.dumps(counts,ensure_ascii=False,indent=2))
 if "--no-render" not in sys.argv:
     for i,(camera,name) in enumerate(views):
