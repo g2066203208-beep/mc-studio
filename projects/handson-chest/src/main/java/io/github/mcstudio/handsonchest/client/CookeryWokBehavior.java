@@ -109,6 +109,8 @@ public final class CookeryWokBehavior implements StationBehavior {
             .withAnchor(new org.joml.Vector3f(12,12,8))
             .withItemDisplay(net.minecraft.world.item.ItemDisplayContext.NONE));}
         n.setVisible(true);
+        n.setOutlineSeenOnly(true);
+        n.setOutlined(v.isFocused()&&(held||v.node("shovel").map(NodeView::isHovered).orElse(false)));
         float next=v.state().getControl("stir_serial");
         if(ready&&next!=serial&&tossAge>=.85F)age=0;
         serial=next;ready=true;
