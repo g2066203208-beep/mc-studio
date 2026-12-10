@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Transfers a short-lived 2×2 patch of the real Overworld before a Heaven fall.
+ * Transfers a short-lived bounded patch of the real Overworld before a Heaven fall.
  * No pane, Preview, team check, or authority to teleport. Lack of a scene never
  * stops HeavenDownlink from returning the player.
  */
@@ -29,6 +29,9 @@ public final class HeavenReturnScene {
     private static final boolean ENABLED=Boolean.getBoolean("realwalkers.heaven.prewarmReturn");
     private static final TicketType<ChunkPos> RETURN_PREVIEW=TicketType.create(
         "realwalkers_heaven_return_preview",Comparator.comparingLong(ChunkPos::toLong),60);
+    private static final boolean WIDE=Boolean.getBoolean("realwalkers.heaven.wideReturn");
+    private static final int WIDTH=WIDE?HeavenReturnWindow.WIDE:2;
+    private static final int COUNT=WIDTH*WIDTH;
     private static final Map<ServerPlayer,Stage> ACTIVE=new WeakHashMap<>();
     private static final int LEAD_TICKS=5;
     private static final int REFRESH_TICKS=190;
@@ -42,7 +45,7 @@ public final class HeavenReturnScene {
         int next;
         boolean failed;
         Stage(int x,int z,long now){cx=x;cz=z;created=now;}
-        boolean contains(int x,int z){return x>=cx&&x<=cx+1&&z>=cz&&z<=cz+1;}
+        boolean contains(int x,int z){return HeavenReturnWindow.contains(cx,x,WIDTH)&&HeavenReturnWindow.contains(cz,z,WIDTH);}
     }
 
     public static void forget(ServerPlayer player){ACTIVE.remove(player);}
@@ -58,20 +61,21 @@ public final class HeavenReturnScene {
         boolean matches=s!=null&&s.contains(x>>4,z>>4)&&
             s.contains(player.getBlockX()>>4,player.getBlockZ()>>4);
         if(s==null||!matches&&now-s.created>=18||now-s.created>=REFRESH_TICKS){
-            s=new Stage((x-8)>>4,(z-8)>>4,now);ACTIVE.put(player,s);
+            s=new Stage((x-8*(WIDTH-1))>>4,(z-8*(WIDTH-1))>>4,now);ACTIVE.put(player,s);
             LOG.info("HEAVEN_WARM staged token={} Overworld patch minChunk={},{} from {}",s.token,s.cx,s.cz,world.dimension().location());
         }
-        if(s.failed||s.next>=4)return;
+        if(s.failed||s.next>=COUNT)return;
         var dimType=target.dimensionTypeRegistration().unwrapKey();
         if(dimType.isEmpty()){s.failed=true;return;}
         if((now-s.created)%16==0){
-            ChunkPos anchor1=new ChunkPos(s.cx,s.cz);
-            ChunkPos anchor2=new ChunkPos(s.cx+1,s.cz+1);
-            target.getChunkSource().addRegionTicket(RETURN_PREVIEW,anchor1,1,anchor1);
-            target.getChunkSource().addRegionTicket(RETURN_PREVIEW,anchor2,1,anchor2);
+            for(int dx=0;dx<WIDTH;dx+=2)for(int dz=0;dz<WIDTH;dz+=2){
+                ChunkPos a=new ChunkPos(s.cx+dx,s.cz+dz), b=new ChunkPos(s.cx+dx+1,s.cz+dz+1);
+                target.getChunkSource().addRegionTicket(RETURN_PREVIEW,a,1,a);
+                target.getChunkSource().addRegionTicket(RETURN_PREVIEW,b,1,b);
+            }
         }
         // Stream at most one full chunk per player per tick; do not synchronously generate.
-        int cx=s.cx+(s.next&1),cz=s.cz+(s.next>>1);
+        int cx=s.cx+s.next%WIDTH,cz=s.cz+s.next/WIDTH;
         var chunk=target.getChunkSource().getChunkNow(cx,cz);
         if(chunk==null)return;
         try{
@@ -83,8 +87,8 @@ public final class HeavenReturnScene {
                 PacketDistributor.sendToPlayer(player,new ScenePackets.Piece(s.token,target.dimension().location(),
                     dimType.get().location(),BiomeManager.obfuscateSeed(target.getSeed()),
                     target.getChunkSource().getGenerator() instanceof FlatLevelSource,
-                    target.getMaxBuildHeight()+2,cx,cz,ByteBufUtil.getBytes(buf)));
-                if(++s.next==4)LOG.info("HEAVEN_WARM streamed four actual Overworld chunks minChunk={},{} token={}",s.cx,s.cz,s.token);
+                    HeavenReturnWindow.anchor(target.getMaxBuildHeight()+2,WIDE),cx,cz,ByteBufUtil.getBytes(buf)));
+                if(++s.next==COUNT)LOG.info("HEAVEN_WARM streamed {} actual Overworld chunks minChunk={},{} token={}",COUNT,s.cx,s.cz,s.token);
             }finally{buf.release();}
         }catch(RuntimeException | LinkageError error){
             s.failed=true;LOG.warn("HEAVEN_WARM cancelled this preview without affecting actual return",error);

@@ -58,7 +58,7 @@ final class DetachedDestination implements AutoCloseable {
    private final int viewDistance;
    private boolean closed;
 
-   DetachedDestination(Minecraft var1, ScenePackets.Piece var2, Collection<ClientboundLevelChunkWithLightPacket> var3) {
+   DetachedDestination(Minecraft var1, ScenePackets.Piece var2, Collection<ClientboundLevelChunkWithLightPacket> var3,int width,int anchorY) {
       ClientPacketListener var4 = var1.getConnection();
       ClientLevel var5 = var1.level;
       if (var4 != null && var5 != null) {
@@ -78,12 +78,12 @@ final class DetachedDestination implements AutoCloseable {
          try {
             this.level = new ClientLevel(var4, var10, var6, var8, this.viewDistance, 3, var1::getProfiler, this.renderer, false, var2.biomeSeed());
             ClientChunkCache var11 = this.level.getChunkSource();
-            var11.updateViewCenter(var2.cx(), var2.cz());
+            var11.updateViewCenter(var2.cx()+(width-1)/2, var2.cz()+(width-1)/2);
             LevelLightEngine var12 = var11.getLightEngine();
             BlockPos var13 = null;
             boolean highAltitudeReturn=Boolean.getBoolean("realwalkers.heaven.prewarmReturn")
                && var2.dimension().equals(net.minecraft.world.level.Level.OVERWORLD.location())
-               && var2.anchorY()>=this.level.getMaxBuildHeight();
+               && anchorY>=this.level.getMaxBuildHeight();
 
             for (ClientboundLevelChunkWithLightPacket var15 : var3) {
                ClientboundLevelChunkPacketData var16 = var15.getChunkData();
@@ -109,8 +109,8 @@ final class DetachedDestination implements AutoCloseable {
                      SectionPos var22 = SectionPos.of(var18, var21);
                      boolean var23 = var17.getSection(var20).hasOnlyAir();
                      var12.updateSectionStatus(var22, var23);
-                     if (!var23 && (Math.abs(var21 - (var2.anchorY() >> 4)) <= 1
-                            ||highAltitudeReturn&&surfaceSection!=Integer.MIN_VALUE&&var21>=surfaceSection-2)) {
+                     if (!var23 && (Math.abs(var21 - (anchorY >> 4)) <= 1
+                            ||highAltitudeReturn&&surfaceSection!=Integer.MIN_VALUE&&var21>=surfaceSection-(width>2?1:2))) {
                         this.pending.add(var22);
                      }
                   }
@@ -130,7 +130,7 @@ final class DetachedDestination implements AutoCloseable {
                   this.installed, this.level.dimension().location(), var5.dimension().location(), var13 == null ? "none" : this.level.getBlockState(var13)
                }
             );
-            if (this.installed == 4 && var1.level == var5) {
+            if (this.installed == width*width && var1.level == var5) {
                var12.runLightUpdates();
             } else {
                throw new IllegalStateException("Destination isolation or chunk count failed");
