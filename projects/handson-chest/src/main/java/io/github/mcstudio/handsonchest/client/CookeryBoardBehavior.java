@@ -44,6 +44,8 @@ public final class CookeryBoardBehavior implements StationBehavior {
         if(knife.isEmpty()){tool.setVisible(false);model=null;return;}
         if(model!=knife.getItem()){model=knife.getItem();tool.setVisual(Visual.ofItem(model).withAnchor(new org.joml.Vector3f(8,8,8)));}
         tool.setVisible(true);
+        tool.setOutlineSeenOnly(true);
+        tool.setOutlined(view.isFocused()&&view.node("knife").map(NodeView::isHovered).orElse(false));
         float tx=13,tz=8,targetGrip=0;
         if(view.isFocused()){
             var cursor=view.cursorOn(2.5F);
