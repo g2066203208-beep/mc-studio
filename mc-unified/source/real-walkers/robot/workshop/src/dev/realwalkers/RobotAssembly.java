@@ -36,6 +36,16 @@ public final class RobotAssembly {
     }
     private static final WeakHashMap<ServerPlayer,Long> last=new WeakHashMap<>();
     static volatile View delivered;
+    private record Remote(net.minecraft.server.level.ServerLevel level,BlockPos spot,Block block,
+        net.minecraft.world.inventory.AbstractContainerMenu menu){}
+    private static final WeakHashMap<ServerPlayer,Remote> remote=new WeakHashMap<>();
+    public static boolean permitsMenu(net.minecraft.world.entity.player.Player actor,
+            net.minecraft.world.level.Level level,BlockPos spot,Block expected){
+        if(!(actor instanceof ServerPlayer p))return false;
+        Remote r=remote.get(p);
+        return r!=null&&r.menu==p.containerMenu&&r.level==level&&r.spot.equals(spot)
+            &&r.block==expected&&level.getBlockState(spot).is(expected);
+    }
     private RobotAssembly(){}
     record Edit(int cell,int inventory) implements CustomPacketPayload {
         static final Type<Edit> TYPE=new Type<>(id("robot_edit"));
@@ -56,8 +66,22 @@ public final class RobotAssembly {
         var r=e.registrar("1");
         r.playToServer(Edit.TYPE,Edit.CODEC,(p,c)->{if(c.player() instanceof ServerPlayer s)c.enqueueWork(()->receive(s,p));});
         r.playToClient(View.TYPE,View.CODEC,(p,c)->c.enqueueWork(()->delivered=p));
+        r.playToClient(RobotBody.Sync.TYPE,RobotBody.Sync.CODEC,(p,c)->{
+            c.enqueueWork(()->RobotBody.acceptClient(c.player(),p));
+        });
     }
+    static boolean wrench(ItemStack s){
+        return !s.isEmpty() && ResourceLocation.fromNamespaceAndPath("create","wrench").equals(BuiltInRegistries.ITEM.getKey(s.getItem()));
+    }
+    static boolean pickableItem(ItemStack s){return !s.isEmpty()&&(s.getItem() instanceof BlockItem||wrench(s));}
     static int open(ServerPlayer p){return receive(p,new Edit(-1,-1));}
+    static int[] readBody(ServerPlayer p){
+        var back=p.server.getLevel(RobotWorkshop.LEVEL);
+        if(back==null)return null;
+        var origin=RobotWorkshop.assemblyOrigin(p);int[] state=new int[CELLS.length];
+        for(int i=0;i<CELLS.length;i++)state[i]=Block.getId(back.getBlockState(CELLS[i].world(origin)));
+        return state;
+    }
     private static int receive(ServerPlayer p,Edit e){
         if(p.isSpectator())return 0;
         long now=p.serverLevel().getGameTime();
@@ -70,7 +94,41 @@ public final class RobotAssembly {
         if(e.cell>=0&&e.cell<CELLS.length){
             BlockPos spot=CELLS[e.cell].world(origin);
             var old=back.getBlockState(spot);
-            if(e.inventory==-1&&!old.isAir()){
+            var atEntity=back.getBlockEntity(spot);
+            int inv=e.inventory<=-2&&e.inventory>=-37?-2-e.inventory:e.inventory;
+            var selected=inv>=0&&inv<36?p.getInventory().getItem(inv):ItemStack.EMPTY;
+            var side=net.minecraft.core.Direction.NORTH;
+            var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(spot),side,spot,false);
+            var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
+            if(e.inventory==-64){
+                if(old.getBlock() instanceof net.minecraft.world.level.block.BedBlock){
+                    p.sendSystemMessage(Component.literal("床的睡觉和复活点联动还未启用。"));
+                    return 0;
+                }
+                var menu=old.getMenuProvider(back,spot);
+                if(menu==null&&atEntity instanceof net.minecraft.world.MenuProvider provider)menu=provider;
+                if(menu!=null){
+                    if(p.openMenu(menu).isPresent())remote.put(p,new Remote(back,spot,old.getBlock(),p.containerMenu));
+                    return 1;
+                }
+                if(old.getBlock() instanceof net.minecraft.world.level.block.LeverBlock
+                        ||old.getBlock() instanceof net.minecraft.world.level.block.ButtonBlock){
+                    old.useWithoutItem(back,p,hit);
+                }else p.sendSystemMessage(Component.literal("这个方块的专用交互尚未接入。"));
+            }else if(!old.isAir()&&wrench(selected)
+                    &&old.getBlock() instanceof com.simibubi.create.content.equipment.wrench.IWrenchable w){
+                var context=new net.minecraft.world.item.context.UseOnContext(back,p,hand,selected,hit);
+                if(e.inventory<=-2){
+                    // Calling an encased block's original method unwraps it rather than deleting the shaft.
+                    if(!(atEntity instanceof net.minecraft.world.Container c)||c.isEmpty())w.onSneakWrenched(old,context);
+                }else w.onWrenched(old,context);
+            }else if(!old.isAir()&&e.inventory>=0&&selected.getItem() instanceof BlockItem bi
+                && old.getBlock() instanceof com.simibubi.create.content.decoration.encasing.EncasableBlock enc
+                && BuiltInRegistries.BLOCK.getKey(bi.getBlock()).getPath().endsWith("_casing")){
+                enc.tryEncase(old,back,spot,selected,p,hand,hit);
+            }else if(atEntity instanceof net.minecraft.world.Container c&&!c.isEmpty()){
+                p.sendSystemMessage(Component.literal("先把箱子或容器清空，再拆换。"));
+            }else if(e.inventory==-1&&!old.isAir()){
                 ItemStack refund=new ItemStack(old.getBlock().asItem());
                 if(!refund.isEmpty()){
                     if(p.getInventory().getFreeSlot()<0&&!p.getAbilities().instabuild&&p.getInventory().getSlotWithRemainingSpace(refund)<0){
@@ -102,6 +160,7 @@ public final class RobotAssembly {
         int[] state=new int[CELLS.length];
         for(int i=0;i<CELLS.length;i++)state[i]=Block.getId(back.getBlockState(CELLS[i].world(origin)));
         PacketDistributor.sendToPlayer(p,new View(e.cell<0,state));
+        if(p.getTags().contains(RobotBody.TAG))RobotBody.apply(p,state);
         return 1;
     }
     public static void main(String[] args){
