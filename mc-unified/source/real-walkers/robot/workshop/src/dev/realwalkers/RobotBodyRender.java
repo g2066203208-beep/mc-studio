@@ -23,11 +23,40 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 public final class RobotBodyRender {
     private static final float PX=1f/16f;
     private static final List<Map<RobotBody.Shape,Mesh>> cache=List.of(new WeakHashMap<>(),new WeakHashMap<>());
-    private static Object atlasStamp,bedAtlas;
+    private static Object atlasStamp,bedAtlas,wheelAtlas;
+    private static final Map<BlockState,List<BakedQuad>> wheels=new IdentityHashMap<>();
+    private static boolean wheel(BlockState s){
+        return s.getBlock() instanceof com.simibubi.create.content.kinetics.waterwheel.WaterWheelBlock || s.getBlock() instanceof com.simibubi.create.content.kinetics.waterwheel.LargeWaterWheelBlock;
+    }
+    private static List<BakedQuad> bakeWheel(BlockState s){
+        boolean large=s.getBlock() instanceof com.simibubi.create.content.kinetics.waterwheel.LargeWaterWheelBlock;
+        var key=new com.simibubi.create.content.kinetics.waterwheel.WaterWheelRenderer.ModelKey(
+            large,s,net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
+        var m=com.simibubi.create.content.kinetics.waterwheel.WaterWheelRenderer.generateModel(key);
+        var rng=RandomSource.create(42);
+        var quads=new ArrayList<BakedQuad>(m.getQuads(s,null,rng,ModelData.EMPTY,null));
+        for(var side:Direction.values()){rng.setSeed(42);quads.addAll(m.getQuads(s,side,rng,ModelData.EMPTY,null));}
+        return List.copyOf(quads);
+    }
     private static ModelPart bedHead,bedFoot;
     static void renderCell(BlockState state,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
         var mc=Minecraft.getInstance();
-        if(state.getBlock() instanceof net.minecraft.world.level.block.BedBlock bed){
+        if(wheel(state)){
+            mc.getBlockRenderer().renderSingleBlock(state,pose,buffers,light,overlay);
+            var stamp=mc.getModelManager().getMissingModel();
+            if(wheelAtlas!=stamp){wheels.clear();wheelAtlas=stamp;}
+            var face=state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING);
+            pose.pushPose();pose.translate(.5,.5,.5);
+            if(face.getAxis().isHorizontal()){
+                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-face.toYRot()+180));
+                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
+            }else if(face==Direction.DOWN)pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(180));
+            pose.translate(-.5,-.5,-.5);
+            var out=buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+            for(var q:wheels.computeIfAbsent(state,RobotBodyRender::bakeWheel))
+                out.putBulkData(pose.last(),q,1,1,1,1,light,overlay);
+            pose.popPose();
+        }else if(state.getBlock() instanceof net.minecraft.world.level.block.BedBlock bed){
             var stamp=mc.getModelManager().getMissingModel();
             if(bedAtlas!=stamp){
                 bedHead=mc.getEntityModels().bakeLayer(net.minecraft.client.model.geom.ModelLayers.BED_HEAD);
@@ -121,7 +150,7 @@ public final class RobotBodyRender {
             var c=cells[i];var s=Block.stateById(b.states()[i]);
             if(s.isAir())continue;
             var box=bounds(c,slim);
-            if(s.getRenderShape()==RenderShape.ENTITYBLOCK_ANIMATED){
+            if(s.getRenderShape()==RenderShape.ENTITYBLOCK_ANIMATED||wheel(s)){
                 specials.get(group(c)).add(new Special(s,box));continue;
             }
             var m=renderer.getBlockModel(s);var out=groups.get(group(c));
