@@ -29,7 +29,7 @@ silver.data=mesh
 palette=[(8,16,.045),(18,8,.035),(27,6,.030),(38,10,.050),(49,7,.045)]
 col=bpy.data.collections.new('06 · Real voxel fish notes')
 s.collection.children.link(col)
-# Keep the wave rig. Camera right is -X, so increasing world X moves left in view.
+# Keep the wave rig. Project positions through the player camera to verify screen direction.
 for ob in list(s.objects):
     if ob.name.startswith('Note '): bpy.data.objects.remove(ob,do_unlink=True)
 tide=bpy.data.objects['Ocean-surface tide · tiny drift']
@@ -63,7 +63,7 @@ for l,(fish,(shift,period,amp)) in enumerate(zip(imported.objects,palette)):
     a=[.87,.52,.72,.38,.94][l]
     b=[.50,.20,.35,.03,.57][l]
     for frame in list(range(1,97,2))+[96]:
-        t=b+(a-b)*(frame-1)/95
+        t=a+(b-a)*(frame-1)/95
         fish.location=rail(t,l)+Vector((0,1.05,.62+amp*math.sin((frame+shift)*.24)))
         fish.rotation_euler.z=.09*math.sin((frame+shift)*.28)
         for prop in ('location','rotation_euler'):fish.keyframe_insert(prop,frame=frame)
@@ -74,6 +74,11 @@ for f in bpy.data.actions:
     for fc in f.fcurves:
         if fc.data_path in ('location','rotation_euler','value'):
             for k in fc.keyframe_points:k.interpolation='LINEAR'
+from bpy_extras.object_utils import world_to_camera_view as project
+s.frame_set(1); start=[project(s,s.camera,f.matrix_world.translation).x for f in imported.objects]
+s.frame_set(93); end=[project(s,s.camera,f.matrix_world.translation).x for f in imported.objects]
+assert all(0<b<a<1 for a,b in zip(start,end)), (start,end)
+assert project(s,s.camera,imported.objects[0].matrix_world@Vector((1,0,0))).x < project(s,s.camera,imported.objects[0].matrix_world.translation).x
 s.frame_set(49);s['prototype']='Five 3D guitar lanes with voxel fish. Blender only.'
 bpy.context.preferences.filepaths.save_version=0
 s.render.filepath=str(out/'Guitar-3D-Fish.png')
