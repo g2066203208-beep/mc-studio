@@ -19,6 +19,7 @@ public final class PlayerNightmareRender {
         if(p instanceof WalkerPlayerView||p.isInvisible()||p.isSpectator())return false;
         int form=PlayerNightmareState.rank(p);
         if(form==5){
+            if(TOUCH)TouchLegs.ferryman(p,vanilla);
             vanilla.renderToBuffer(pose,buffers.getBuffer(RenderType.entityTranslucentCull(p.getSkin().texture())),light,overlay,0xC6C9DCE3);
             FerrymanLayer.render(pose,buffers,vanilla,p,light,p.tickCount+partial);
             return true;
@@ -40,6 +41,23 @@ public final class PlayerNightmareRender {
     private static final class TouchLegs {
         private static final boolean TRACE=Boolean.getBoolean("realwalkers.traceNightmareMotion");
         private static int lastTick=Integer.MIN_VALUE;
+        private static java.util.function.Function<String,net.minecraft.client.model.geom.ModelPart> playerBones(PlayerModel<?> source){
+            return key->switch(key){
+                case "head"->source.head;case "body"->source.body;
+                case "left_arm"->source.leftArm;case "right_arm"->source.rightArm;
+                case "left_leg"->source.leftLeg;case "right_leg"->source.rightLeg;
+                default->null;
+            };
+        }
+        static void ferryman(AbstractClientPlayer p,PlayerModel<?> model){
+            if(traben.entity_model_features.EMFAnimationApi.isModelAnimatedByEMF(model))return;
+            var m=playerBones(model);
+            strm.touchnmotion.footgrounding.compat.FootGrounding.recordAnimated(p.getUUID(),m);
+            strm.touchnmotion.footgrounding.compat.FootGrounding.apply(p.getUUID(),m);
+            model.jacket.copyFrom(model.body);
+            model.leftSleeve.copyFrom(model.leftArm);model.rightSleeve.copyFrom(model.rightArm);
+            model.leftPants.copyFrom(model.leftLeg);model.rightPants.copyFrom(model.rightLeg);
+        }
         static void apply(AbstractClientPlayer p,PlayerModel<?> source,NightmareModel<?> dst){
             // EMF already applies Touch's offsets to its animated models. For a plain/custom
             // replacement skipped by EMF, consume the stored per-player solver output once.
