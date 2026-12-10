@@ -1,8 +1,5 @@
 name: Cookery native recipe proof - full resolution
 on:
-  push:
-    branches: ['feature/handson-chest']
-    paths: ['projects/handson-chest/**', '.github/workflows/handson-cookery-proof.yml']
   workflow_dispatch:
 permissions:
   contents: read

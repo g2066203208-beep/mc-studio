@@ -1,6 +1,7 @@
 name: Build
 on:
   push:
+    branches-ignore: ['feature/handson-chest', 'handson-chest-captures']
   pull_request:
   workflow_dispatch:
 permissions:

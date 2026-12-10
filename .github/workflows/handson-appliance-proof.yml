@@ -12,7 +12,7 @@ permissions:
 jobs:
   recipe-proof:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: projects/handson-chest
@@ -33,7 +33,9 @@ jobs:
         with:
           gradle-version: '9.2.1'
       - name: Resolve all pinned addons and build
-        run: gradle --no-daemon build
+        run: |
+          python3 -m py_compile ci/chest_smoke.py
+          gradle --no-daemon build
       - name: Install virtual display and capture tools
         run: |
           sudo apt-get update

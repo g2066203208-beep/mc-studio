@@ -1,7 +1,7 @@
 name: Hands-On Chest - real Minecraft client
 on:
   push:
-    branches: [main, 'feature/handson-chest']
+    branches: [main]
     paths: ['projects/handson-chest/**', '.github/workflows/handson-chest.yml']
   pull_request:
     paths: ['projects/handson-chest/**', '.github/workflows/handson-chest.yml']

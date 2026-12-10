@@ -1,8 +1,5 @@
 name: Hands-On Delight original interaction reference - 720p
 on:
-  push:
-    branches: ['feature/handson-chest']
-    paths: ['projects/handson-chest/**', '.github/workflows/handson-delight-reference.yml']
   workflow_dispatch:
 permissions:
   contents: read

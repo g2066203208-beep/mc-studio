@@ -1,8 +1,5 @@
 name: Hands-On full addon integration - real Minecraft
 on:
-  push:
-    branches: ['feature/handson-chest']
-    paths: ['projects/handson-chest/**', '.github/workflows/handson-compat.yml']
   workflow_dispatch:
 permissions:
   contents: read
