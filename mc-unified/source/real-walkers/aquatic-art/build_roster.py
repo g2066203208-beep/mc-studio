@@ -150,11 +150,16 @@ SECOND="--tier2" in sys.argv
 if SECOND:
     import tracking_gear
     if not VANILLA or FIRST: raise ValueError("--tier2 requires stock players and excludes --tier1")
-TIERS=range(1,2) if SECOND else range(1 if FIRST else 6)
+THIRD="--tier3" in sys.argv
+if THIRD:
+    import offense_gear
+    if not VANILLA or FIRST or SECOND or ANIMATED or FACE_PRESERVED:
+        raise ValueError("--tier3 requires --stock-atlas and no other tier or variant")
+TIERS=range(2,3) if THIRD else range(1,2) if SECOND else range(1 if FIRST else 6)
 if (not FIRST and len(modules)!=18 or FIRST and not all(x[0] in modules for x in ROSTER[:3])) and "--draft" not in sys.argv:raise RuntimeError("Waiting for species files: "+str(set(x[0] for x in ROSTER)-modules.keys()))
 
 cameras=col("Cameras and stage controls")
-design_root=col("AQUATIC • TIER ONE / SIX MODELS" if FIRST else "AQUATIC • TIER TWO / SIX MODELS" if SECOND else "AQUATIC • 18 FORMS / 36 MODELS")
+design_root=col("AQUATIC • TIER ONE / SIX MODELS" if FIRST else "AQUATIC • TIER TWO / SIX MODELS" if SECOND else "AQUATIC • TIER THREE / SIX MODELS" if THIRD else "AQUATIC • 18 FORMS / 36 MODELS")
 titles=["DEFENSE","TRACKING","OFFENSE","RECOVERY","CHARM","COLOSSI"]
 counts=[]
 for tier in TIERS:
@@ -172,7 +177,8 @@ for tier in TIERS:
             if VANILLA:vanilla_gear.player(k,key,material,omit_head=ANIMATED and key=="squid")
             else:skin(k,key)
             before=k.count
-            if SECOND:getattr(tracking_gear,key)(k,vanilla_gear.voxels)
+            if THIRD:getattr(offense_gear,key)(k,vanilla_gear.voxels)
+            elif SECOND:getattr(tracking_gear,key)(k,vanilla_gear.voxels)
             elif FACE_PRESERVED and key in ("squid","puffer"):getattr(face_preserved,key)(k,vanilla_gear.voxels)
             elif ANIMATED and key=="squid":squid_animated.gear(k,vanilla_gear.voxels)
             elif ANIMATED and key=="puffer":puffer_rework.gear(k,vanilla_gear.voxels)
@@ -210,17 +216,19 @@ for scr in bpy.data.screens:
     for a in scr.areas:
         if a.type=='VIEW_3D':
             sp=a.spaces.active;sp.region_3d.view_perspective='CAMERA';sp.shading.color_type='MATERIAL'
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Face-Preserved.blend" if FACE_PRESERVED else "Real-Walkers-Aquatic-Tier02-Tracking.blend" if SECOND else "Real-Walkers-Aquatic-Tier01-Animated-Squid.blend" if ANIMATED else "Real-Walkers-Aquatic-Tier01-Refined.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Face-Preserved.blend" if FACE_PRESERVED else "Real-Walkers-Aquatic-Tier02-Tracking.blend" if SECOND else "Real-Walkers-Aquatic-Tier03-Offense.blend" if THIRD else "Real-Walkers-Aquatic-Tier01-Animated-Squid.blend" if ANIMATED else "Real-Walkers-Aquatic-Tier01-Refined.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
 (OUT/"manifest.json").write_text(json.dumps(counts,ensure_ascii=False,indent=2))
 if "--no-render" not in sys.argv:
-    if VANILLA and (FIRST or SECOND) and "--tight" in sys.argv:
+    if VANILLA and (FIRST or SECOND or THIRD) and "--tight" in sys.argv:
         species=tuple(design_root.children[0].children)
         scene.render.resolution_x=730; scene.render.resolution_y=665
         for j,species_col in enumerate(species):
             for i,other in enumerate(species):other.hide_render=i!=j
             x=(j-1)*58
-            for key,offset in (("front",(42,-170,50)),("back",(-77,168,54))):
-                scene.camera=cam(key,(x,96 if SECOND else 0,18),offset,69 if SECOND else 66)
+            angles=(("front",(42,-170,50)),("back",(-77,168,54)))
+            if THIRD:angles+=(("side",(136,-104,24)),)
+            for key,offset in angles:
+                scene.camera=cam(key,(x,192 if THIRD else 96 if SECOND else 0,18),offset,69 if SECOND or THIRD else 66)
                 scene.render.filepath=str(OUT/f"{j}-{key}.png");bpy.ops.render.render(write_still=True)
         if ANIMATED:
             for i,other in enumerate(species):other.hide_render=i!=2
