@@ -50,7 +50,7 @@ public final class RobotAssembly {
     record Edit(int cell,int inventory) implements CustomPacketPayload {
         static final Type<Edit> TYPE=new Type<>(id("robot_edit"));
         static final StreamCodec<RegistryFriendlyByteBuf,Edit> CODEC=StreamCodec.of(
-            (b,p)->{b.writeByte(p.cell);b.writeByte(p.inventory);},b->new Edit(b.readByte(),b.readByte()));
+            (b,p)->{b.writeByte(p.cell);b.writeByte(p.inventory);},b->{int cell=b.readUnsignedByte();return new Edit(cell==255?-1:cell,b.readByte());});
         public Type<Edit> type(){return TYPE;}
     }
     record View(boolean open,int[] blocks) implements CustomPacketPayload {
@@ -128,6 +128,24 @@ public final class RobotAssembly {
         com.mojang.logging.LogUtils.getLogger().info("Robot bed removed source={} paired={}",source,peer);
         return true;
     }
+    // High cell bits optionally encode the clicked face; -1 still opens the screen.
+    static int facingCell(int cell,net.minecraft.core.Direction face){
+        return face==null?cell:cell+CELLS.length*(face.get3DDataValue()+1);
+    }
+    private static net.minecraft.world.level.block.state.BlockState oriented(
+            net.minecraft.world.level.block.state.BlockState state,net.minecraft.core.Direction face,
+            net.minecraft.core.Direction fallback){
+        var horizontal=face.getAxis().isHorizontal()?face:fallback;
+        var f=net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+        var hf=net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        var a=net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+        var ha=net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_AXIS;
+        if(state.hasProperty(f)&&f.getPossibleValues().contains(face))return state.setValue(f,face);
+        if(state.hasProperty(hf))return state.setValue(hf,horizontal);
+        if(state.hasProperty(a))return state.setValue(a,face.getAxis());
+        if(state.hasProperty(ha))return state.setValue(ha,horizontal.getAxis());
+        return state;
+    }
     private static int receive(ServerPlayer p,Edit e){
         if(p.isSpectator())return 0;
         long now=p.serverLevel().getGameTime();
@@ -137,13 +155,17 @@ public final class RobotAssembly {
         var back=p.server.getLevel(RobotWorkshop.LEVEL);
         if(back==null){p.sendSystemMessage(Component.literal("后台装配维度尚未加载。"));return 0;}
         BlockPos origin=RobotWorkshop.assemblyOrigin(p);
+        int faceSlot=e.cell<0?0:e.cell/CELLS.length;
+        if(faceSlot>6)return 0;
+        var chosen=faceSlot==0?null:net.minecraft.core.Direction.from3DDataValue(faceSlot-1);
+        if(e.cell>=0)e=new Edit(e.cell%CELLS.length,e.inventory);
         if(e.cell>=0&&e.cell<CELLS.length){
             BlockPos spot=CELLS[e.cell].world(origin);
             var old=back.getBlockState(spot);
             var atEntity=back.getBlockEntity(spot);
             int inv=e.inventory<=-2&&e.inventory>=-37?-2-e.inventory:e.inventory;
             var selected=inv>=0&&inv<36?p.getInventory().getItem(inv):ItemStack.EMPTY;
-            var side=net.minecraft.core.Direction.NORTH;
+            var side=chosen==null?net.minecraft.core.Direction.NORTH:chosen;
             var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(spot),side,spot,false);
             var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
             if(e.inventory==-64){
@@ -161,6 +183,9 @@ public final class RobotAssembly {
                         ||old.getBlock() instanceof net.minecraft.world.level.block.ButtonBlock){
                     old.useWithoutItem(back,p,hit);
                 }else p.sendSystemMessage(Component.literal("这个方块的专用交互尚未接入。"));
+            }else if(e.inventory==-65&&!old.isAir()&&!(old.getBlock() instanceof net.minecraft.world.level.block.BedBlock)){
+                var rotated=chosen==null?old.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90):oriented(old,side,p.getDirection());
+                if(rotated!=old)back.setBlock(spot,rotated,ASSEMBLY_FLAGS);
             }else if(!old.isAir()&&wrench(selected)
                     &&old.getBlock() instanceof com.simibubi.create.content.equipment.wrench.IWrenchable w){
                 var context=new net.minecraft.world.item.context.UseOnContext(back,p,hand,selected,hit);
@@ -195,11 +220,13 @@ public final class RobotAssembly {
                 if(!stack.isEmpty()&&stack.getItem() instanceof BlockItem bi
                     && stack.getComponentsPatch().isEmpty() && !bi.getBlock().defaultBlockState().isAir()){
                     ItemStack refund=new ItemStack(old.getBlock().asItem());
+                    var next=chosen==null?bi.getBlock().defaultBlockState():oriented(bi.getBlock().defaultBlockState(),side,p.getDirection());
                     boolean changing=old.getBlock()!=bi.getBlock();
+                    if(!changing&&next!=old)back.setBlock(spot,next,ASSEMBLY_FLAGS);
                     boolean canRefund=old.isAir()||!refund.isEmpty()&&(p.getAbilities().instabuild
                         ||stack.getCount()==1||p.getInventory().getFreeSlot()>=0||p.getInventory().getSlotWithRemainingSpace(refund)>=0);
                     if(!canRefund)p.sendSystemMessage(Component.literal("背包没有空间放拆下来的方块。"));
-                    else if(changing&&back.setBlock(spot,bi.getBlock().defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE)){
+                    else if(changing&&back.setBlock(spot,next,ASSEMBLY_FLAGS)){
                         if(!p.getAbilities().instabuild){
                             stack.shrink(1);
                             if(!refund.isEmpty()&&!p.getInventory().add(refund))p.drop(refund,false);
