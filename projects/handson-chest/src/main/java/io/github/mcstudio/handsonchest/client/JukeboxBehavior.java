@@ -16,9 +16,10 @@ import org.joml.Vector3f;
 public final class JukeboxBehavior implements StationBehavior {
     private Item previous,animated,model;
     private boolean initialized,inserting;
+    private int auditBand=-1;
     private float age=10,spin,preview;
     private static final float DURATION=1.35F;
-    @Override public void onSceneReady(StationView v){initialized=false;age=10;model=null;preview=0;}
+    @Override public void onSceneReady(StationView v){initialized=false;age=10;model=null;preview=0;animated=null;previous=null;auditBand=-1;}
     @Override public boolean holdsBlock(StationView v){return age<DURATION;}
     @Override public void frame(StationView v,float dt){
         var turn=v.node("record_turn").orElse(null);
@@ -29,7 +30,7 @@ public final class JukeboxBehavior implements StationBehavior {
         ItemStack record=v.state().getItem(SlotRef.of("items",0));
         Item next=record.isEmpty()?null:record.getItem();
         if(initialized&&next!=previous){
-            inserting=next!=null;animated=inserting?next:previous;age=0;
+            inserting=next!=null;animated=inserting?next:previous;age=0;auditBand=-1;
         }
         initialized=true;previous=next;
         age+=dt;
@@ -55,8 +56,18 @@ public final class JukeboxBehavior implements StationBehavior {
         float lift=Mth.clamp((t-.20F)/.80F,0,1);
         lift=lift*lift*(3-2*lift);
         float angle=90;
-        turn.moveTo(0,6.4F-14.0F*lift,0,0);
+        float offset=6.4F-14.0F*lift;
+        turn.moveTo(0,offset,0,0);
         turn.rotateTo(0,angle,0,0);
+        // Log distinct rendered progress bands only during actual CI animation.
+        if(anim&&v.isFocused()&&"1".equals(System.getenv("MCSTUDIO_UI_TEST"))){
+            int band=Math.min(9,(int)(age/DURATION*10));
+            if(band!=auditBand){
+                auditBand=band;
+                org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info(
+                    "MCSTUDIO_RECORD_MOTION {} {} {} {}",inserting?"insert":"eject",band,16+offset,angle);
+            }
+        }
         spin=(spin+dt*(next!=null?120:0))%360;
         node.rotateTo(0,0,anim||offered?0:spin,0);
     }
