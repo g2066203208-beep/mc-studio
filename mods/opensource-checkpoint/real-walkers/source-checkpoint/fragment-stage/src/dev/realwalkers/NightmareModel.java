@@ -98,6 +98,7 @@ final class NightmareModel extends PlayerModel<Walker> {
                         scan:while(J<size[c]){for(int k=i;k<I;k++)if(mask[k][J]!=value)break scan;J++;}
                         for(int k=i;k<I;k++)Arrays.fill(mask[k],j,J,0);
                         boolean cap=value>=3;int group=(value-1)%2;
+                        if(cap&&axis!=1&&b>=2)continue;
                         for(int lyr=0;lyr<(cap?1:2);lyr++){
                             float[] p=new float[12],uv=new float[8];float margin=lyr==0?0:b==0?.50f:.25f;
                             int u=q[5+2*lyr],v=q[6+2*lyr];
@@ -121,7 +122,8 @@ final class NightmareModel extends PlayerModel<Walker> {
     private float shiftY(int part,int group){
         if(part==0)return -.18f;
         if(part==1)return group==0?-1.1f:1.5f;
-        return group==0?-.16f:part>=4?.38f:.68f;
+        if(part>=4)return group==0?-.46f:0; // lower fragment preserves stock foot height
+        return group==0?-.16f:.68f;
     }
     private float shiftX(int part,int group){
         if(part<2||group==0)return 0;
@@ -130,7 +132,7 @@ final class NightmareModel extends PlayerModel<Walker> {
     @Override public void renderToBuffer(PoseStack p,VertexConsumer v,int light,int overlay,int tint){
         if(active==null)return;
         for(int i=0;i<6;i++)for(int lyr=0;lyr<2;lyr++){
-            var part=lyr==0?bones[i]:shells[i];if(!part.visible)continue;
+            var part=bones[i];if(!part.visible||(lyr!=0&&!shells[i].visible))continue;
             p.pushPose();part.translateAndRotate(p);
             draw(active.surface[i][lyr],i,p,v,light,overlay,lyr==0?.83f:.64f,false);
             p.popPose();
@@ -171,8 +173,8 @@ final class NightmareModel extends PlayerModel<Walker> {
         int id=PART[j],s=SIDE[j];boolean clear=combat&&id>=2&&id<=3;
         float gap=clear?1.50f:.66f;
         float wiggle=(float)Math.sin(clock*.15+j*1.30)*(.10f+.11f*amount);
-        float x=(id==1?s*3.3f:s*(1.65f+gap))+(id>=2?s*wiggle:0);
-        float z=id==0?3.9f:(id==1?1.7f:2.22f+gap+(clear?1.15f:0));
+        float x=(id==1?s*3.3f:s*((id<4?2.14f:1.56f)+gap))+(id>=2?s*wiggle:0);
+        float z=id==0?3.9f:(id==1?1.7f:(clear?3.3f:1.25f)+gap);
         Vector3f end=anchor(p,bones[id],x,CY[j],z,endpoint);
         float ex=end.x,ey=end.y,ez=end.z;
         int links=far?2:4;
