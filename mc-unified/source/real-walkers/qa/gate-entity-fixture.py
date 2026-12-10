@@ -17,7 +17,8 @@ types=[
 dims={'up':('minecraft:overworld','angel_cloud_gate:heaven'),'down':('angel_cloud_gate:heaven','minecraft:overworld')}
 tick=['execute unless data storage gateqa:state armed run return 0']
 for cycle,(src,dst) in dims.items():
-    put(cycle,[f'execute in {src} run function gateqa:{cycle}_spawn'])
+    sy,dy=(319,128) if cycle=='up' else (127,319)
+    put(cycle,[f'execute in {src} positioned 0.5 {sy} 0.5 run function gateqa:{cycle}_spawn'])
     commands=[f'data modify storage gateqa:state {cycle} set value {{}}',
               'data modify storage gateqa:state armed set value 1b']
     for i,(kind,ent,x,z,hup,hdown,rest) in enumerate(types):
@@ -31,21 +32,36 @@ for cycle,(src,dst) in dims.items():
            f'summon minecraft:{ent} {x} {y} {z} {{UUID:[I;{uid}],Tags:["dot_gate_entity_qa","{name}"],Motion:[0.0d,{v}d,0.0d],{rest}}}',
            f'data modify storage gateqa:state {cycle}.before_{kind} set from entity @e[tag={name},limit=1]',
         ])
-        tick.append(f'execute in {dst} as @e[tag={name},tag=!gateqa_seen] run function gateqa:{cycle}_{kind}')
+        tick.append(f'execute in {dst} positioned 0.5 {dy} 0.5 as @e[tag={name},tag=!gateqa_seen,distance=..8] run function gateqa:{cycle}_{kind}')
         put(cycle+'_'+kind,[
             f'data modify storage gateqa:state {cycle}.{kind} append from entity @s',
             f'data modify storage gateqa:state {cycle}.source_has_{kind} set value 0b',
-            f'execute in {src} if entity @e[tag={name}] run data modify storage gateqa:state {cycle}.source_has_{kind} set value 1b',
+            f'execute in {src} positioned 0.5 {sy} 0.5 if entity @e[tag={name},distance=..8] run data modify storage gateqa:state {cycle}.source_has_{kind} set value 1b',
             'tag @s add gateqa_seen',
             'data merge entity @s {Motion:[0.0d,0.0d,0.0d],NoGravity:1b}',
         ])
     if cycle=='up':
         commands+=['summon minecraft:item 1.50 318.20 0.5 {Tags:["dot_gate_entity_qa","gateqa_up_control"],NoGravity:1b,PickupDelay:32767s,Motion:[0.0d,0.42d,0.0d],Item:{id:"minecraft:stick",count:1}}']
-        tick+=['execute in angel_cloud_gate:heaven if entity @e[tag=gateqa_up_control] run data modify storage gateqa:state control_crossed set value 1b']
+        tick+=['execute in angel_cloud_gate:heaven positioned 0.5 128 0.5 if entity @e[tag=gateqa_up_control,distance=..8] run data modify storage gateqa:state control_crossed set value 1b']
     put(cycle+'_spawn',commands)
 put('tick',tick)
 put('cleanup',[
     'execute in minecraft:overworld run kill @e[tag=dot_gate_entity_qa]',
     'execute in angel_cloud_gate:heaven run kill @e[tag=dot_gate_entity_qa]',
     'data remove storage gateqa:state armed',
+])
+
+put('prepare',[
+    'execute in minecraft:overworld run forceload add 0 0',
+    'execute in angel_cloud_gate:heaven run forceload add 0 0',
+    'execute in angel_cloud_gate:heaven if block 0 127 0 air run setblock 0 127 0 angel_cloud_gate:cloud_pane',
+    'execute in minecraft:overworld if block 0 319 0 air run setblock 0 319 0 angel_cloud_gate:cloud_pane',
+])
+put('resetworld',[
+    'function gateqa:cleanup',
+    'execute in angel_cloud_gate:heaven if block 0 127 0 angel_cloud_gate:cloud_pane run setblock 0 127 0 air',
+    'execute in minecraft:overworld if block 0 319 0 angel_cloud_gate:cloud_pane run setblock 0 319 0 air',
+    'execute in minecraft:overworld if block 0 317 0 minecraft:red_sand run setblock 0 317 0 air',
+    'execute in angel_cloud_gate:heaven run forceload remove 0 0',
+    'execute in minecraft:overworld run forceload remove 0 0',
 ])
