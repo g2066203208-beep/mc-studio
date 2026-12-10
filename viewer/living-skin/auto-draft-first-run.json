@@ -1,0 +1,20 @@
+{
+  "source": 2985,
+  "states": {
+    "production-asset": 210,
+    "surface-only-cloth": 625,
+    "candidate-eye": 1353,
+    "surface-only-head": 142,
+    "fallback-eye": 579,
+    "production-alpha-review": 3,
+    "no-motion-needs-manual": 73
+  },
+  "animated": 2912,
+  "patches": 9313,
+  "production_assets": 210,
+  "source_artifacts": [
+    16353239710,
+    16355256720
+  ],
+  "note": "Actual local full-corpus pass; no automatic promotion to public site; earlier 177 staged corrections excluded from this snapshot pending independent validation."
+}

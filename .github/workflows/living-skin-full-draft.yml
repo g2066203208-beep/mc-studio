@@ -1,0 +1,53 @@
+name: Living Skin Full Draft Review
+on:
+  push:
+    branches: [living-skin/batch-006-staging]
+    paths:
+      - 'viewer/living-skin/auto-draft.py'
+      - '.github/workflows/living-skin-full-draft.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: living-skin-full-draft
+  cancel-in-progress: false
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare immutable original corpus and previously validated rules
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ls-src /tmp/ls-classes /tmp/ls-res/assets/reme_livingskin/corpus
+          for cls in SkinCore ContinuousEye AutoEyes ManualEyes SurfaceMotion CorpusEyes; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/b6b9c0559430da2c5eb201820f8207ee3eb55348/mods/living-skin/src/main/java/dev/reme/livingskin/$cls.java" -o "/tmp/ls-src/$cls.java"
+          done
+          for name in batches.txt batch-001.tsv batch-002.tsv batch-003.tsv; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/b6b9c0559430da2c5eb201820f8207ee3eb55348/mods/living-skin/src/main/resources/assets/reme_livingskin/corpus/$name" -o "/tmp/ls-res/assets/reme_livingskin/corpus/$name"
+          done
+          # Separate known production snapshot from 177 not-yet-verified staged annotations.
+          cp viewer/living-skin/reviewed-eyes.tsv /tmp/staged-reviewed-eyes.tsv
+          curl -fsSL --retry 3 'https://raw.githubusercontent.com/g2066203208-beep/mc-studio/c2e9b74c4fea31837e79b1a6110c26fc36b7af08/viewer/living-skin/reviewed-eyes.tsv' -o viewer/living-skin/reviewed-eyes.tsv
+          javac -d /tmp/ls-classes /tmp/ls-src/*.java viewer/living-skin/ExpandCorpus.java
+          python viewer/living-skin/publish-corpus.py
+          java -Xmx1g -cp /tmp/ls-res:/tmp/ls-classes ExpandCorpus
+          java viewer/living-skin/AnimationGate.java
+          cp /tmp/staged-reviewed-eyes.tsv viewer/living-skin/reviewed-eyes.tsv
+      - name: Generate full independent draft and verify every generated sheet
+        run: |
+          python -m pip install numpy pillow
+          python viewer/living-skin/auto-draft.py viewer/living-skin/data/corpus-v1 living-skin-qa living-skin-draft
+          cat living-skin-draft/stats.json
+          cp viewer/living-skin/reviewed-eyes.tsv living-skin-draft/staged-corrections.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: living-skin-all-2985-review
+          path: living-skin-draft/
