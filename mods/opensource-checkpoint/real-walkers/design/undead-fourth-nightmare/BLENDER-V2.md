@@ -1,0 +1,1 @@
+Stage four Blender-only preview, not installed in Minecraft. Place your own vanilla 64x64 steve.png and alex.png next to the script, then run `blender -b -t 6 --python nightmare_v2.py`. Run `python cracks.py` to verify profile repeatability and connectivity. No stock textures are redistributed here. Replace DEMO_IDS in the scene generator to preview alternate player seeds.
