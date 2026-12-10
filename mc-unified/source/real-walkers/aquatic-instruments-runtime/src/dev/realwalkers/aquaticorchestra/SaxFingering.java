@@ -21,6 +21,10 @@ final class SaxFingering {
         return midi+TRANSPOSE[voice];
     }
     static int keys(int voice,int midi){return writtenKeys(written(voice,midi));}
+    static int concertForKeys(int voice,int fingers){
+        for(int n=SaxChart.lo(voice);n<=SaxChart.hi(voice);n++)if(keys(voice,n)==fingers)return n;
+        return -1;
+    }
     static String noteName(int midi){
         return new String[]{"C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"}[Math.floorMod(midi,12)]+(Math.floorDiv(midi,12)-1);
     }

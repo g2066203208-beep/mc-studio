@@ -5,6 +5,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.realwalkers.aquaticorchestra.piano.PianoFish;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.gui.Font;
@@ -31,8 +33,9 @@ public final class SaxClient {
     private static final ResourceLocation TAGS=id("performance/cue-tags.png");
     private static final double LEAD=39, TRAVEL=.054, Z=2.38, RULER=.060;
     private static final boolean TRACE=Boolean.getBoolean("aquaticorchestra.saxTrace");
-    private static boolean playing,chart=true,waiting,released,spent;
-    private static int voice=1,hits,cue=-1,lastMask,soundMask;
+    private static boolean playing,manual,chart=true,waiting,released,spent;
+    private static int voice=1,hits,cue=-1,lastMask,soundMask,soundMidi=-1;
+    private static final SaxManualInput FINGERS=new SaxManualInput();
     private static long start;
     private static float yaw,pitch,hitYaw,hitPitch;
     private static Object level;
@@ -42,6 +45,12 @@ public final class SaxClient {
     static boolean held(ItemStack item){
         return BuiltInRegistries.ITEM.getKey(item.getItem()).equals(id("saxophone"));
     }
+    static boolean manualInputActive(){
+        var m=Minecraft.getInstance();
+        return playing&&manual&&m.level!=null&&m.level==level&&m.player!=null&&m.screen==null&&m.isWindowActive()
+                &&m.player.isAlive()&&!m.player.isSpectator()&&instrument==m.player.getMainHandItem();
+    }
+    static boolean manualFingerAvailable(int i){return i!=SaxFingering.Key.LOW_A.ordinal()||voice==3;}
     private static boolean available(Minecraft m) {
         return m.getSoundManager().getSoundEvent(id(SaxChart.sample(1,true,60)))!=null;
     }
@@ -56,10 +65,13 @@ public final class SaxClient {
             e.setCanceled(true);
             if(!available(m)){notice(m,"萨克斯音源未安装");return;}
             level=m.level;instrument=m.player.getMainHandItem();
-            playing=true;chart=!m.player.isShiftKeyDown();waiting=true;released=false;spent=false;lastMask=0;
+            playing=true;manual=Screen.hasAltDown();chart=!manual&&!Screen.hasShiftDown();
+            SaxKeyBindings.clear();FINGERS.reset();
+            if(manual)KeyMapping.releaseAll();
+            waiting=true;released=false;spent=false;lastMask=0;
             hits=0;cue=-1; start=m.level.getGameTime();
             yaw=m.player.getYRot();pitch=m.player.getXRot();
-            if(TRACE)System.out.println("AQUA_SAX open chart="+chart);
+            if(TRACE)System.out.println("AQUA_SAX open chart="+chart+" manual="+manual);
         }
     }
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent e){
@@ -67,6 +79,7 @@ public final class SaxClient {
         if(!playing||m.screen!=null||e.getScrollDeltaY()==0)return;
         e.setCanceled(true);voice=SaxChart.wrap(voice+(e.getScrollDeltaY()>0?1:-1));
         stopAudio(m);spent=true;cue=-1;
+        if(manual){SaxKeyBindings.clear();FINGERS.reset();released=false;}
         if(TRACE)System.out.println("AQUA_SAX bank "+SaxChart.VOICES[voice]);
     }
     private static int mask(Minecraft m){
@@ -78,14 +91,15 @@ public final class SaxClient {
         if(m.player!=null)m.player.displayClientMessage(Component.literal(text),true);
     }
     private static void close(Minecraft m){
-        stopAudio(m);playing=false;level=null;instrument=null;cue=-1;
+        stopAudio(m);playing=false;manual=false;level=null;instrument=null;cue=-1;
+        SaxKeyBindings.clear();FINGERS.reset();
         if(TRACE)System.out.println("AQUA_SAX close hits="+hits);
     }
     private static void stopAudio(Minecraft m){
-        if(audio!=null){m.getSoundManager().stop(audio);audio=null;if(TRACE)System.out.println("AQUA_SAX release");}
+        if(audio!=null){m.getSoundManager().stop(audio);audio=null;soundMidi=-1;if(TRACE)System.out.println("AQUA_SAX release");}
     }
     private static void play(Minecraft m,int midi,boolean soft,int buttons){
-        soundMask=buttons;
+        soundMask=buttons;soundMidi=midi;
         audio=new Voice(m,SaxChart.sample(voice,soft,midi));m.getSoundManager().play(audio);
         hitYaw=m.player.getYRot();hitPitch=m.player.getXRot();
         if(TRACE)System.out.println("AQUA_SAX pitch="+midi+" bank="+SaxChart.VOICES[voice]+" soft="+soft);
@@ -95,7 +109,11 @@ public final class SaxClient {
         var m=Minecraft.getInstance();
         if(m.level==null||m.level!=level||m.player==null||!m.player.isAlive()||
            m.player.isSpectator()||instrument!=m.player.getMainHandItem()){close(m);return;}
-        if(m.screen!=null){stopAudio(m);spent=true;return;}
+        if(m.screen!=null||!m.isWindowActive()){
+            stopAudio(m);spent=true;
+            if(manual){SaxKeyBindings.clear();FINGERS.reset();released=false;}
+            return;
+        }
         long age=m.level.getGameTime()-start;
         if(chart&&age>463){notice(m,"萨克斯 • "+hits+"/"+SaxChart.CUES.size());close(m);return;}
         int now=mask(m);
@@ -103,7 +121,16 @@ public final class SaxClient {
         boolean press=now!=0 && now!=lastMask;
         if(now==0)spent=false;
         int target= -1;
-        if(chart){
+        if(manual){
+            int fingerBits=SaxKeyBindings.fingers();
+            int midi=FINGERS.select(voice,fingerBits);
+            // Starting note must match the keys actually down now, not the
+            // debounce state from the previous note while fingers relocate.
+            if((now&1)==0||midi<0){stopAudio(m);}
+            else if(soundMidi!=midi&&SaxFingering.keys(voice,midi)==fingerBits){
+                stopAudio(m);play(m,midi,(now&2)!=0,now);
+            }
+        }else if(chart){
             for(int i=0;i<SaxChart.CUES.size();i++){
                 SaxChart.Cue c=SaxChart.CUES.get(i);
                 if(age>=c.at()-2&&age<=c.at()+3){target=i;break;}
@@ -178,7 +205,7 @@ public final class SaxClient {
                     box(p,v,b.color(),b1,y+b.x()*.215,Z+b.z()*.095,b2,y+b.X()*.215,Z+b.Z()*.095);
                 }
             }
-        }else{
+        }else if(!manual){
             int shown=freeNote(m);
             int lo=SaxChart.lo(voice),hi=SaxChart.hi(voice);
             for(int midi=lo;midi<=hi;midi++){
@@ -190,9 +217,10 @@ public final class SaxClient {
             }
         }
         // Shadow and amber key faces are independent 3D caps, below the fish lanes.
-        int boardNote=chart?nextNote(age):freeNote(m);
+        int boardNote=manual?SaxFingering.concertForKeys(voice,SaxKeyBindings.fingers()):chart?nextNote(age):freeNote(m);
         if(audio!=null){
             if(chart&&cue>=0)boardNote=SaxChart.CUES.get(cue).midi();
+            else if(manual)boardNote=soundMidi;
             else if(!chart)boardNote=freeNote(m);
         }
         keyPads(p,v,boardNote,audio!=null);
@@ -232,10 +260,10 @@ public final class SaxClient {
                 int key=rows[r][j];if(key==9&&voice!=3)continue;
                 double x=padX(h,rows[r].length,j),y=padY(r),z=bay();
                 boolean aim=bits>=0&&(bits&(1<<key))!=0;
-                boolean pressed=aim&&down;
+                boolean pressed=manual?(SaxKeyBindings.fingers()&(1<<key))!=0:aim&&down;
                 // When active, the cap travels into its socket. No pressed state on hints.
                 double depth=pressed?z-.005:z-.036, py=pressed?y-.017:y;
-                int shell=aim?(pressed?0xd6a55c:0xa3d9cb):0x506977;
+                int shell=pressed?0xd6a55c:aim?0xa3d9cb:0x506977;
                 box(p,v,0x1b3c49,x-.076,y-.047,z,x+.076,y+.046,z+.038);
                 box(p,v,shell,x-.064,py-.027,depth,x+.064,py+.034,z);
             }
@@ -256,14 +284,15 @@ public final class SaxClient {
             for(int r=0;r<rows.length;r++)for(int j=0;j<rows[r].length;j++){
                 int key=rows[r][j];if(key==9&&voice!=3)continue;
                 var e=SaxFingering.Key.values()[key];
-                boolean aim=bits>=0&&(bits&(1<<key))!=0,pressed=down&&aim;
-                nameAt(m,p,buf,e.label,padX(h,rows[r].length,j),padY(r)-(pressed?.017:0),
-                    bay()-(pressed?.007:.038),.0057f,0xff0c2430);
+                boolean aim=bits>=0&&(bits&(1<<key))!=0,pressed=manual?(SaxKeyBindings.fingers()&(1<<key))!=0:down&&aim;
+                nameAt(m,p,buf,manual?e.label+" "+SaxKeyBindings.display(key):e.label,padX(h,rows[r].length,j),padY(r)-(pressed?.017:0),
+                    bay()-(pressed?.007:.038),manual?.0041f:.0057f,0xff0c2430);
             }
         }
         if(midi>=0)nameAt(m,p,buf,"指法 "+SaxFingering.noteName(SaxFingering.written(voice,midi))+
             "  实响 "+SaxFingering.noteName(midi),0,.77,bay()-.041,.0066f,0xffd5ede4);
-        nameAt(m,p,buf,SaxChart.LABELS[voice]+"萨克斯  ·  "+(chart?hits+"/"+SaxChart.CUES.size()+"  ·  看鱼头纸签":"自由吹奏  ·  左键吹"),0,.69,bay()-.041,.0062f,0xffd5ede4);
+        nameAt(m,p,buf,SaxChart.LABELS[voice]+"萨克斯  ·  "+(manual?"手动指法 · 左键吹 / 双键轻吹":chart?hits+"/"+SaxChart.CUES.size()+"  ·  看鱼头纸签":"自由吹奏  ·  左键吹"),0,.69,bay()-.041,.0062f,0xffd5ede4);
+        if(manual&&midi<0)nameAt(m,p,buf,"此组合不发音",0,.77,bay()-.041,.0066f,0xffd5ede4);
         nameAt(m,p,buf,"滚轮换种  /  中键退出",0,.60,bay()-.041,.0058f,0xffb4cdc8);
         buf.endBatch();
     }
