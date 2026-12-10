@@ -18,7 +18,7 @@ import json,sys,zipfile,pathlib
 jar,build=sys.argv[1:]
 name="realwalkers.client.mixins.json"
 with zipfile.ZipFile(jar) as f: spec=json.loads(f.read(name))
-for group,mods in {"mixins":["RobotBlockCollisionMixin","RobotEmptyTargetMixin","RobotContainerValidityMixin","RobotWorkbenchValidityMixin"],"client":["RobotBodyRenderMixin"]}.items():
+for group,mods in {"mixins":["RobotBlockCollisionMixin","RobotEmptyTargetMixin","RobotContainerValidityMixin","RobotWorkbenchValidityMixin"],"client":["RobotBodyRenderMixin","RobotRealCameraMixin"]}.items():
     for m in mods:
         if m not in spec.setdefault(group,[]): spec[group].append(m)
 pathlib.Path(build,name).write_text(json.dumps(spec,indent=2)+"\n")
