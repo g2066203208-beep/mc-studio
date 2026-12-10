@@ -79,7 +79,8 @@ public final class RobotBodyRender {
     }
     record Bounds(float x,float y,float z,float width,float height,float depth){}
     private record Special(BlockState state, Bounds bounds){}
-    private record Mesh(List<List<BakedQuad>> bones,List<List<Special>> specials){
+    private record Mesh(List<List<BakedQuad>> bones,List<List<Special>> specials,
+                        float groundedOffset, float xOffset, float zOffset){
         boolean occupied(int i){return !bones.get(i).isEmpty()||!specials.get(i).isEmpty();}
     }
     private RobotBodyRender(){}
@@ -106,12 +107,15 @@ public final class RobotBodyRender {
                 entity.tickCount,source.rightArm.xRot,source.leftArm.xRot,source.rightLeg.xRot,source.leftLeg.xRot,
                 mesh.occupied(2),mesh.occupied(3),mesh.occupied(4),mesh.occupied(5));
         }
+        p.pushPose();
+        p.translate(mesh.xOffset(),mesh.groundedOffset(),mesh.zOffset());
         drawBone(mesh,0,source.head,p,buffers,light,overlay);
         drawBone(mesh,1,source.body,p,buffers,light,overlay);
         drawBone(mesh,2,source.rightArm,p,buffers,light,overlay);
         drawBone(mesh,3,source.leftArm,p,buffers,light,overlay);
         drawBone(mesh,4,source.rightLeg,p,buffers,light,overlay);
         drawBone(mesh,5,source.leftLeg,p,buffers,light,overlay);
+        p.popPose();
         return true;
     }
     public static boolean drawFirstPersonArm(AbstractClientPlayer player,boolean right,ModelPart arm,
@@ -126,8 +130,8 @@ public final class RobotBodyRender {
         if(quads.isEmpty()&&specials.isEmpty())return;
         var rest=part.getInitialPose();
         p.pushPose();
-        // Mesh coordinates are in vanilla bind-pose space. Never shift the body
-        // according to the lowest equipped cell: empty legs stay empty.
+        // Keep final animated part transforms; the outer root positions the
+        // actual assembly and leaves the source animation untouched.
         part.translateAndRotate(p);
         p.translate(-rest.x/16f,-rest.y/16f,-rest.z/16f);
         var pose=p.last();
@@ -172,12 +176,20 @@ public final class RobotBodyRender {
             var c=cells[i];var s=Block.stateById(b.states()[i]);
             if(!s.isAir())occupied.put(pos(c.x(),c.y(),c.z()),s);
         }
+        float bottom=-Float.MAX_VALUE, minX=Float.MAX_VALUE, minZ=Float.MAX_VALUE;
+        float maxX=-Float.MAX_VALUE, maxZ=-Float.MAX_VALUE;
+        boolean torso=false, head=false;
         var renderer=Minecraft.getInstance().getBlockRenderer();
         var rng=RandomSource.create(0);
         for(int i=0;i<cells.length;i++){
             var c=cells[i];var s=Block.stateById(b.states()[i]);
             if(s.isAir())continue;
             var box=bounds(c,slim);
+            bottom=Math.max(bottom,box.y()+box.height());
+            minX=Math.min(minX,box.x()); maxX=Math.max(maxX,box.x()+box.width());
+            minZ=Math.min(minZ,box.z()); maxZ=Math.max(maxZ,box.z()+box.depth());
+            torso|=group(c)==1;
+            head|=group(c)==0;
             if(s.getRenderShape()==RenderShape.ENTITYBLOCK_ANIMATED||wheel(s)){
                 specials.get(group(c)).add(new Special(s,box));continue;
             }
@@ -196,7 +208,13 @@ public final class RobotBodyRender {
             }
             rng.setSeed(42);transform(out,m.getQuads(s,null,rng,ModelData.EMPTY,null),box);
         }
-        return new Mesh(groups,specials);
+        // Vanilla model-space +Y points down; 24 pixels is the full model's
+        // foot plane. Occupied-only layouts move down without shrinking.
+        if(occupied.isEmpty())return new Mesh(groups,specials,0,0,0);
+        // Preserve the vanilla root whenever the assembly has a head/torso.
+        // Otherwise rotate the remaining parts around their own center.
+        return new Mesh(groups,specials,24*PX-bottom,
+            torso||head?0:-(minX+maxX)*.5f, torso||head?0:-(minZ+maxZ)*.5f);
     }
     private static void transform(List<BakedQuad> to,List<BakedQuad> from,Bounds b){
         for(var q:from){
