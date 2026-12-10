@@ -57,8 +57,12 @@ final class DetachedDestination implements AutoCloseable {
    private int installed;
    private final int viewDistance;
    private boolean closed;
+   private final boolean reuseCompileBuffers;
+   private SectionBufferBuilderPack compileBuffers;
+   private int packAllocations, compiledSections;
 
    DetachedDestination(Minecraft var1, ScenePackets.Piece var2, Collection<ClientboundLevelChunkWithLightPacket> var3,int width,int anchorY) {
+      this.reuseCompileBuffers=width==HeavenReturnWindow.VIEWPORT;
       ClientPacketListener var4 = var1.getConnection();
       ClientLevel var5 = var1.level;
       if (var4 != null && var5 != null) {
@@ -149,62 +153,73 @@ final class DetachedDestination implements AutoCloseable {
    }
    int preparedViewDistance(){return viewDistance;}
 
+   private SectionBufferBuilderPack newCompileBuffers() {
+      packAllocations++;
+      return new SectionBufferBuilderPack();
+   }
+
+   private void closeCompileBuffers() {
+      if(compileBuffers!=null){compileBuffers.close();compileBuffers=null;}
+   }
+
    void prepareNextMesh() {
-      if (!this.pending.isEmpty() && !this.failed) {
-         SectionPos var1 = this.pending.removeFirst();
-         RenderChunkRegion var2 = this.regions.createRegion(this.level, var1);
-         if (var2 != null) {
-            try {
-               SectionBufferBuilderPack var3 = new SectionBufferBuilderPack();
-
-               try {
-                  Results var4 = this.compiler.compile(var1, var2, VertexSorting.DISTANCE_TO_ORIGIN, var3);
-
-                  try {
-                     Iterator<Entry<RenderType,MeshData>> var5 = var4.renderedLayers.entrySet().iterator();
-
-                     while (var5.hasNext()) {
-                        Entry<RenderType,MeshData> var6 = var5.next();
-                        RenderType var7 = (RenderType)var6.getKey();
-                        MeshData var8 = (MeshData)var6.getValue();
-                        VertexBuffer var9 = new VertexBuffer(Usage.STATIC);
-                        var5.remove();
-
-                        try {
-                           var9.bind();
-                           var9.upload(var8);
-                           this.gpuMeshes.add(new DetachedDestination.Compiled(var1, var7, var9));
-                        } catch (RuntimeException var26) {
-                           var9.close();
-                           throw var26;
-                        } finally {
-                           VertexBuffer.unbind();
-                        }
-                     }
-                  } finally {
-                     var4.release();
-                  }
-
-                  if (this.pending.isEmpty()) {
-                     LOG.info("NATIVE_DETACHED uploaded {} genuine 3D layer meshes for {}", this.gpuMeshes.size(), this.level.dimension().location());
-                  }
-               } catch (Throwable var29) {
-                  try {
-                     var3.close();
-                  } catch (Throwable var25) {
-                     var29.addSuppressed(var25);
-                  }
-
-                  throw var29;
+      if(this.pending.isEmpty()||this.failed||this.closed)return;
+      SectionPos section=this.pending.removeFirst();
+      try {
+         RenderChunkRegion region=this.regions.createRegion(this.level,section);
+         if(region!=null) {
+            if(reuseCompileBuffers){
+               if(compileBuffers==null)compileBuffers=newCompileBuffers();
+               // Upload consumes the MeshData on the render thread. Results.release
+               // closes all unsubmitted meshes before the builders can be reused.
+               compileSection(section,region,compileBuffers);
+               compileBuffers.clearAll();
+            }else{
+               try(SectionBufferBuilderPack scoped=newCompileBuffers()){
+                  compileSection(section,region,scoped);
                }
+            }
+            compiledSections++;
+         }
+         if(this.pending.isEmpty()) {
+            closeCompileBuffers();
+            LOG.info("NATIVE_DETACHED uploaded {} genuine 3D layer meshes for {}",gpuMeshes.size(),level.dimension().location());
+            if(reuseCompileBuffers)LOG.info("NATIVE_DETACHED compile packs={} sections={}",packAllocations,compiledSections);
+         }
+      } catch (LinkageError | RuntimeException failure) {
+         this.failed=true;
+         try { closeCompileBuffers(); } catch (RuntimeException closeFailure) { failure.addSuppressed(closeFailure); }
+         LOG.warn("Detached destination 3-D mesh preparation failed",failure);
+      }
+   }
 
-               var3.close();
-            } catch (LinkageError | RuntimeException var30) {
-               this.failed = true;
-               LOG.warn("Detached destination 3-D mesh preparation failed", var30);
+   private void compileSection(SectionPos section,RenderChunkRegion region,SectionBufferBuilderPack buffers) {
+      Results result=compiler.compile(section,region,VertexSorting.DISTANCE_TO_ORIGIN,buffers);
+      try {
+         Iterator<Entry<RenderType,MeshData>> it=result.renderedLayers.entrySet().iterator();
+         while(it.hasNext()){
+            Entry<RenderType,MeshData> next=it.next();
+            RenderType layer=next.getKey();
+            MeshData mesh=next.getValue();
+            // Keep ownership in Results if allocating the VertexBuffer fails.
+            VertexBuffer gpu=new VertexBuffer(Usage.STATIC);
+            it.remove();
+            boolean delegated=false;
+            try {
+               gpu.bind();
+               // VertexBuffer.upload owns and closes the MeshData, including on exception.
+               delegated=true;
+               gpu.upload(mesh);
+               gpuMeshes.add(new Compiled(section,layer,gpu));
+            } catch(RuntimeException | LinkageError failure) {
+               gpu.close();
+               throw failure;
+            } finally {
+               if(!delegated)mesh.close();
+               VertexBuffer.unbind();
             }
          }
-      }
+      } finally {result.release();}
    }
 
    boolean modelReady() {
@@ -261,6 +276,7 @@ final class DetachedDestination implements AutoCloseable {
    public void close() {
       if(this.closed)return;
       this.closed=true;
+      closeCompileBuffers();
       for (DetachedDestination.Compiled var2 : this.gpuMeshes) {
          var2.geometry().close();
       }
