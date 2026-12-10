@@ -54,6 +54,8 @@ public final class TavernTapBehavior implements StationBehavior {
         var knob=v.node("knob").orElse(null);
         if(knob==null)return;
         knob.setVisible(hidden);
+        knob.setOutlineSeenOnly(true);
+        knob.setOutlined(hidden&&v.isFocused()&&(dragging||v.node("lid").map(NodeView::isHovered).orElse(false)));
         boolean state=open(v);
         if(!initialized){angle=state?45:0;initialized=true;}
         float target=dragging?(startedOpen?45*(1-preview):45*preview):(state?45:0);
