@@ -79,13 +79,20 @@ public final class RobotAssembly {
                         if(!p.getAbilities().instabuild&&!p.getInventory().add(refund))p.drop(refund,false);
                     }
                 }
-            }else if(old.isAir()&&e.inventory>=0&&e.inventory<36){
+            }else if(e.inventory>=0&&e.inventory<36){
                 var stack=p.getInventory().getItem(e.inventory);
                 if(!stack.isEmpty()&&stack.getItem() instanceof BlockItem bi
                     && stack.getComponentsPatch().isEmpty() && !bi.getBlock().defaultBlockState().isAir()){
-                    boolean placed=back.setBlock(spot,bi.getBlock().defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
-                    if(placed){
-                        if(!p.getAbilities().instabuild)stack.shrink(1);
+                    ItemStack refund=new ItemStack(old.getBlock().asItem());
+                    boolean changing=old.getBlock()!=bi.getBlock();
+                    boolean canRefund=old.isAir()||!refund.isEmpty()&&(p.getAbilities().instabuild
+                        ||stack.getCount()==1||p.getInventory().getFreeSlot()>=0||p.getInventory().getSlotWithRemainingSpace(refund)>=0);
+                    if(!canRefund)p.sendSystemMessage(Component.literal("背包没有空间放拆下来的方块。"));
+                    else if(changing&&back.setBlock(spot,bi.getBlock().defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE)){
+                        if(!p.getAbilities().instabuild){
+                            stack.shrink(1);
+                            if(!refund.isEmpty()&&!p.getInventory().add(refund))p.drop(refund,false);
+                        }
                         com.mojang.logging.LogUtils.getLogger().info("Robot assembly saved block cell={} position={} block={}",e.cell,spot,BuiltInRegistries.BLOCK.getKey(bi.getBlock()));
                     }
                 }
