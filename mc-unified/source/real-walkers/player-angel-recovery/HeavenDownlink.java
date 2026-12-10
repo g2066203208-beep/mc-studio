@@ -1,6 +1,7 @@
 package dev.realwalkers;
 
 import angelgate.Gate;
+import dev.cloudwindow.HeavenReturnScene;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +20,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class HeavenDownlink {
     private static final double RETURN_Y=Gate.HEAVEN_FLOOR-1d;
     private static final double WARM_DISTANCE=12d;
+    private static final double SCENE_DISTANCE=27d;
     private static final TicketType<ChunkPos> NEARBY=TicketType.create(
         "realwalkers_heaven_return",java.util.Comparator.comparingLong(ChunkPos::toLong),36);
     private HeavenDownlink(){}
@@ -42,12 +44,13 @@ public final class HeavenDownlink {
         if(!(event.getEntity() instanceof ServerPlayer p)||!p.isAlive()||p.isPassenger()
             ||!p.serverLevel().dimension().equals(Gate.HEAVEN))return;
         double y=p.getY();
-        if(y>RETURN_Y+WARM_DISTANCE)return;
+        if(y>RETURN_Y+SCENE_DISTANCE){HeavenReturnScene.forget(p);return;}
         var target=p.server.getLevel(Level.OVERWORLD);
         if(target==null)return;
         var motion=p.getDeltaMovement();
         if(y>=RETURN_Y){
-            if(motion.y<0&&Math.floorMod(p.tickCount+p.getId(),8)==0){
+            HeavenReturnScene.warm(p,target);
+            if(y<=RETURN_Y+WARM_DISTANCE&&motion.y<0&&Math.floorMod(p.tickCount+p.getId(),8)==0){
                 var chunk=p.chunkPosition();
                 target.getChunkSource().addRegionTicket(NEARBY,chunk,2,chunk);
             }
@@ -58,6 +61,7 @@ public final class HeavenDownlink {
         p.serverLevel().getChunkSource().addRegionTicket(NEARBY,leavingChunk,2,leavingChunk);
         double x=p.getX(),z=p.getZ(),arrival=target.getMaxBuildHeight()+2d;
         p.teleportTo(target,x,arrival,z,p.getYRot(),p.getXRot());
+        HeavenReturnScene.forget(p);
         p.setDeltaMovement(motion);
         p.hurtMarked=true;
         p.fallDistance=0;
