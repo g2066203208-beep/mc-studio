@@ -59,3 +59,10 @@ html.feed #feedSwipe button:active:not(:disabled){background:#9fd6cd;color:#1421
 html.feed #feedSwipe .swipe-grip{min-height:44px;gap:2px}
 @media(max-height:650px){html.feed body{--swipe-height:166px}html.feed #feedSwipe button{min-height:48px;height:48px}}
 @media(max-height:470px){html.feed body{--swipe-height:150px}html.feed #feedSide{right:calc(84px + env(safe-area-inset-right,0px))}}
+
+/* V10: mouse wheel browses the complete filmstrip, touch still pans naturally. */
+#feedStrip{position:relative;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#91d7c277 transparent}
+#feedStrip::-webkit-scrollbar{display:block;height:6px}
+#feedStrip::-webkit-scrollbar-thumb{background:#91d7c277;border-radius:6px}
+#feedStrip button{flex-shrink:0}
+@media(pointer:fine) and (min-width:780px){html.feed body{--bottom:182px}#feedStrip{gap:8px;padding:4px 2px}#feedStrip button{flex-basis:74px;font-size:12px}#feedStrip button canvas{height:54px;width:27px}#feedHint{font-size:12px}#feedStrip button:hover{background:#375267}}

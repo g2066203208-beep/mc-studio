@@ -188,12 +188,13 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/skin/2984.png" -o /tmp/live-last-skin.png
           python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); old=z.read("manifest.tsv").decode().splitlines(); new=open("/tmp/live-skin-manifest.tsv").read().splitlines(); assert len(old)==len(new)==2986; assert all(a.split("\t")[:2]==b.split("\t")[:2] for a,b in zip(old,new)); assert all(a==b for a,b in zip(old[1:],new[1:]) if a.split("\t")[3]); assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
           grep -q 'gallery.mjs?v=gallery3' /tmp/living-skin-live.html
-          grep -q 'feed.mjs?v=9' /tmp/living-skin-live.html
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=9" -o /tmp/live-feed.mjs
+          grep -q 'feed.mjs?v=10' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=10" -o /tmp/live-feed.mjs
           grep -q 'living-skin-favorites-corpus-v1.txt' /tmp/live-feed.mjs
           grep -q 'No skin navigation listeners on the 3D canvas' /tmp/live-feed.mjs
           grep -q 'Right-thumb vertical swipe' /tmp/live-feed.mjs
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=7" -o /tmp/live-feed.css
+          grep -q 'Full verified list' /tmp/live-feed.mjs
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=10" -o /tmp/live-feed.css
           grep -q 'Full-bleed feed' /tmp/live-feed.css
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/animated-ready.tsv" -o /tmp/live-animated.tsv
           test "$(wc -l < /tmp/live-animated.tsv)" -ge 179
