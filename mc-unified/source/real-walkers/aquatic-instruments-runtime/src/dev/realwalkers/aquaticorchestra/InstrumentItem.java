@@ -46,7 +46,7 @@ public final class InstrumentItem extends Item {
         // The saxophone has an explicit local input-driven practice surface,
         // never fall back to its old prerecorded automatic performance.
         var itemId=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(this);
-        if(itemId.equals(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(AquaticOrchestra.ID,"saxophone")))
+        if(itemId.getNamespace().equals(AquaticOrchestra.ID)&&(itemId.getPath().equals("saxophone")||itemId.getPath().equals("trumpet")))
             return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
         int keyboard=PianoSession.kind(stack);
         if (keyboard>=0) {

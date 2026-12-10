@@ -14,6 +14,7 @@ CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.t
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.ModelParseCheck "$S/resources/assets/aquaticorchestra"
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.PianoChartCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SaxChartCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TrumpetFingeringCheck
 mkdir -p "$(dirname "$F")"
 "$J/jar" --create --file "$O/mod.jar" -C "$O" dev -C "$S/resources" .
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
@@ -24,6 +25,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$S/guitar_charts/stage_notes.py" "$AUDIO" "$O
 SAX_SOURCE="${AQUATIC_SAX_SOURCE:-$N/../deliverables/aquatic-audio-sources/mtg-solo-sax-probe}"
 if [ -f "$SAX_SOURCE/mtg-source-audit.json" ]; then
   python3 "$S/stage_sax_notes.py" "$SAX_SOURCE" "$O/staged-audio"
+fi
+TRUMPET_SOURCE="${AQUATIC_TRUMPET_SOURCE:-$N/../deliverables/aquatic-audio-sources/iowa-trumpet-full}"
+if [ -f "$TRUMPET_SOURCE/verified.json" ]; then
+  python3 "$S/stage_trumpet_notes.py" "$TRUMPET_SOURCE" "$O/staged-audio"
 fi
 "$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
