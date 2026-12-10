@@ -84,6 +84,7 @@ public final class SceneClient {
             var8.adopted = true;
             PortalFrameTelemetry.adopted(var8.dimension.toString());
             PortalSwitchTiming.arm(var8.dimension.toString());
+            PortalIrisReuse.arm(var8.source.dimension().location().toString(),var8.dimension.toString());
             armPreparedArrival(var8);
             LOG.info("NATIVE_SCENE reused detached world during authoritative transition to {} radius={}", var8.dimension,liveRadius);
             return var10;
@@ -215,6 +216,7 @@ public final class SceneClient {
       REMOTE.clear();
       PortalFrameTelemetry.reset();
       PortalSwitchTiming.clear();
+      PortalIrisReuse.clear();
       arrival = null;
       releaseCarry();
    }

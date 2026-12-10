@@ -30,7 +30,7 @@ from pathlib import Path
 with zipfile.ZipFile(sys.argv[1]) as base:
     config=json.loads(base.read("realwalkers.client.mixins.json"))
 assert config["package"]=="dev.realwalkers.mixin"
-for mixin in ("IrisPortalTimingMixin","SodiumPortalTimingMixin"):
+for mixin in ("IrisPortalTimingMixin","SodiumPortalTimingMixin","IrisPortalReuseMixin"):
     if mixin not in config["client"]:config["client"].append(mixin)
 (Path(sys.argv[2])/"realwalkers.client.mixins.json").write_text(json.dumps(config,indent=2)+"\n")
 PYJSON
