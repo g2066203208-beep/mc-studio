@@ -117,6 +117,25 @@ public final class ExpandCorpus {
   }
   return String.join(";",descriptors);
  }
+ // Exact whole-atlas duplicates and identical visible head variants may reuse the
+ // actual source Java patch sheets, never a fabricated generic blink.
+ record Template(int id,String status,String regions){}
+ static String headKey(int[] p,boolean slim){
+  try{var md=java.security.MessageDigest.getInstance("SHA-256");md.update((byte)(slim?1:0));
+   for(int y=0;y<16;y++)for(int x=0;x<64;x++){int c=at(p,x,y);md.update((byte)(c>>>24));md.update((byte)(c>>>16));md.update((byte)(c>>>8));md.update((byte)c);}
+   return java.util.HexFormat.of().formatHex(md.digest());
+  }catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
+ }
+ static boolean frontOnly(String regions){
+  if(regions.isEmpty())return false;for(String s:regions.split(";")){
+   int[] a=Arrays.stream(s.split(",")).mapToInt(Integer::parseInt).toArray();
+   if(a[1]<8||a[1]+a[3]>16||a[0]%32<8||a[0]%32+a[2]>16)return false;
+  }return true;
+ }
+ static void transfer(Path root,int id,Template t)throws IOException{
+  Path folder=root.resolve("patch/"+id);Files.createDirectories(folder);
+  for(int j=0;j<t.regions.split(";").length;j++)Files.copy(root.resolve("patch/"+t.id+"/"+j+".png"),folder.resolve(j+".png"),StandardCopyOption.REPLACE_EXISTING);
+ }
  static void selfTest(){
   int[] p=new int[4096];Arrays.fill(p,0xffb88763);for(int y=0;y<16;y++)for(int x=32;x<64;x++)p[y*64+x]=0;
   // A real paired iris pattern at non-pilot coordinates.
@@ -132,15 +151,30 @@ public final class ExpandCorpus {
   var out=new StringBuilder(baseline.getFirst()+"\n");var report=new StringBuilder("id\tstatus\tfingerprint\tmodel\tcandidate_groups\tall_eye_rectangles\tdecision\n");
   var reviewed=new HashMap<Integer,CorpusEyes.Row>();
   for(String line:Files.readAllLines(Path.of("viewer/living-skin/reviewed-eyes.tsv"))){if(line.isBlank()||line.startsWith("#"))continue;var r=CorpusEyes.parse(line);if(!r.status().equals("animate")||reviewed.putIfAbsent(r.index(),r)!=null)throw new IllegalArgumentException("review row "+r.index());}
-  int old=0,added=0,manual=0,complex=0,candidates=0;
+  var fullTemplates=new HashMap<String,Template>();var headTemplates=new HashMap<String,Template>();
+  for(int i=1;i<baseline.size();i++){
+   String[] a=baseline.get(i).split("\t",-1);if(a[3].isEmpty())continue;
+   int id=Integer.parseInt(a[0]);boolean slim=a[1].equals("slim");int[] pixels=ImageIO.read(root.resolve("skin/"+id+".png").toFile()).getRGB(0,0,64,64,null,0,64);
+   var t=new Template(id,a[2],a[3]);fullTemplates.putIfAbsent(AutoEyes.fingerprint(pixels)+":"+slim,t);
+   if(frontOnly(a[3])&&(a[2].startsWith("corpus:animate")||a[2].startsWith("exact:")))headTemplates.putIfAbsent(headKey(pixels,slim),t);
+  }
+  int old=0,added=0,manual=0,complex=0,candidates=0,transferred=0,invalidReviewed=0;
   for(int i=1;i<baseline.size();i++){
    String[] a=baseline.get(i).split("\t",-1);int id=Integer.parseInt(a[0]);boolean slim=a[1].equals("slim");
    BufferedImage im=ImageIO.read(root.resolve("skin/"+id+".png").toFile());int[] p=im.getRGB(0,0,64,64,null,0,64);
    var groups=detect(p,slim);var rs=groups.stream().flatMap(g->g.eyes.stream()).toList();String fingerprint=AutoEyes.fingerprint(p);
    String decision="pending";var override=reviewed.remove(id);
-   if(override!=null){if(!override.fingerprint().equals(fingerprint)||override.slim()!=slim)throw new IllegalStateException("review fingerprint mismatch "+id);var approved=CorpusEyes.make(p,override);a[3]=render(root,id,slim,approved);a[2]="reviewed:v2:"+id;manual++;decision="reviewed";}
+   if(override!=null){
+    if(!override.fingerprint().equals(fingerprint)||override.slim()!=slim)throw new IllegalStateException("review fingerprint mismatch "+id);
+    try{var approved=CorpusEyes.make(p,override);String regions=render(root,id,slim,approved);a[3]=regions;a[2]="reviewed:v2:"+id;manual++;decision="reviewed";}
+    catch(IllegalArgumentException|IllegalStateException ex){invalidReviewed++;decision="review-required-invalid-manual";if(!a[3].isEmpty())throw ex;System.err.println("ANNOTATION_REJECTED "+id+" "+ex.getMessage());}
+   }
    else if(!a[3].isEmpty()){old++;decision="existing-animation";}
-   else if(a[2].equals("unresolved")&&groups.size()==1&&groups.getFirst().classic){var generated=plan(id,p,slim,rs);if(!generated.eyes().isEmpty()){a[3]=render(root,id,slim,generated);a[2]="auto:v2:"+id;added++;decision="auto-generated-classic";}}
+   else if(a[2].equals("unresolved")&&fullTemplates.containsKey(fingerprint+":"+slim)){
+    var t=fullTemplates.get(fingerprint+":"+slim);transfer(root,id,t);a[3]=t.regions;a[2]="transfer:exact:"+t.id;transferred++;decision="exact-atlas-transfer";
+   }else if(a[2].equals("unresolved")&&headTemplates.containsKey(headKey(p,slim))&&groups.size()==1&&groups.getFirst().classic){
+    var t=headTemplates.get(headKey(p,slim));transfer(root,id,t);a[3]=t.regions;a[2]="transfer:head:"+t.id;transferred++;decision="exact-head-transfer";
+   }else if(a[2].equals("unresolved")&&groups.size()==1&&groups.getFirst().classic){try{var generated=plan(id,p,slim,rs);if(!generated.eyes().isEmpty()){a[3]=render(root,id,slim,generated);a[2]="auto:v2:"+id;added++;decision="auto-generated-classic";}}catch(IllegalArgumentException|IllegalStateException ex){decision="review-required-invalid-auto";}}
    else if(!groups.isEmpty()){candidates++;if(groups.size()>1||groups.stream().anyMatch(g->!g.face.part().equals("head")))complex++;decision="internal-review";
      // Build actual Java motion for non-overlapping candidate sets internally.
      if(rs.size()<=24){try{var candidate=plan(id,p,slim,rs);if(!candidate.eyes().isEmpty())render(internal,id,slim,candidate);}catch(IllegalArgumentException|IllegalStateException ex){decision="review-required-invalid-candidate";}}
@@ -151,7 +185,7 @@ public final class ExpandCorpus {
   if(!reviewed.isEmpty()||old+manual<178)throw new IllegalStateException("baseline lost or unknown review IDs");
   Files.writeString(root.resolve("manifest.tsv"),out);
   Files.writeString(qa.resolve("eye-production-review.tsv"),report);
-  Files.writeString(root.resolve("production.json"),"{\"source\":2985,\"retained\":"+old+",\"auto_generated\":"+added+",\"manually_reviewed\":"+manual+",\"internal_candidates\":"+candidates+",\"complex_candidates\":"+complex+"}\n");
-  System.out.println("CORPUS_EXPANSION retained="+old+" auto_generated="+added+" reviewed="+manual+" internal_candidates="+candidates+" complex="+complex);
+  Files.writeString(root.resolve("production.json"),"{\"source\":2985,\"retained\":"+old+",\"auto_generated\":"+added+",\"manually_reviewed\":"+manual+",\"transferred\":"+transferred+",\"rejected_annotations\":"+invalidReviewed+",\"internal_candidates\":"+candidates+",\"complex_candidates\":"+complex+"}\n");
+  System.out.println("CORPUS_EXPANSION retained="+old+" auto_generated="+added+" reviewed="+manual+" transferred="+transferred+" rejected_annotations="+invalidReviewed+" internal_candidates="+candidates+" complex="+complex);
  }
 }

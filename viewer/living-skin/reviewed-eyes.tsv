@@ -1,3 +1,7 @@
 # id	fingerprint	model	animate	regions (whole-skin verified marks only)
 # 0050: torso animal face, two dark 1x2 eyes, reviewed from original atlas contact sheet; preserve nose/mouth.
 50	7e6dc18b1c6041db57abe08ff9aebe5bf4d2e853d07bab433083564392f1b94f	slim	animate	23,22,1,2,24,22:;26,22,1,2,25,22:
+# 0005: white body-front face; retain third edge/mouth mark and arm detail.
+5	7c5d91a00cfb661b7293e62b34ac25463c6fbc59b6ee835a6a00ae4afc1be072	slim	animate	21,26,1,1,21,25:;24,26,1,1,24,25:
+# 0109: single turquoise mechanical eye, retain chest lighting and metal casing.
+109	8bce9a98b82b69511313a2d6727f06e767ae855ec686084e79bad899eaeff80e	slim	animate	12,13,3,2,12,11:

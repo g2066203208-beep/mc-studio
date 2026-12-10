@@ -1,0 +1,49 @@
+name: Living Skin Fast Production Audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'viewer/living-skin/ExpandCorpus.java'
+      - 'viewer/living-skin/reviewed-eyes.tsv'
+      - 'viewer/living-skin/AnimationGate.java'
+      - '.github/workflows/living-skin-production.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: living-skin-production-audit
+  cancel-in-progress: true
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify source corpus and build actual animation engine
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ls-src /tmp/ls-classes /tmp/ls-res/assets/reme_livingskin/corpus
+          for cls in SkinCore ContinuousEye AutoEyes ManualEyes SurfaceMotion CorpusEyes; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/b6b9c0559430da2c5eb201820f8207ee3eb55348/mods/living-skin/src/main/java/dev/reme/livingskin/$cls.java" -o "/tmp/ls-src/$cls.java"
+          done
+          for name in batches.txt batch-001.tsv batch-002.tsv batch-003.tsv; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/b6b9c0559430da2c5eb201820f8207ee3eb55348/mods/living-skin/src/main/resources/assets/reme_livingskin/corpus/$name" -o "/tmp/ls-res/assets/reme_livingskin/corpus/$name"
+          done
+          javac -d /tmp/ls-classes /tmp/ls-src/*.java viewer/living-skin/ExpandCorpus.java
+          python3 viewer/living-skin/publish-corpus.py
+      - name: Produce all possible new animations from 2985 original skins
+        run: |
+          java -Xmx1g -cp /tmp/ls-res:/tmp/ls-classes ExpandCorpus
+          java viewer/living-skin/AnimationGate.java
+          cat viewer/living-skin/data/corpus-v1/production.json
+          wc -l viewer/living-skin/data/corpus-v1/animated-ready.tsv
+          cp viewer/living-skin/data/corpus-v1/{production.json,animated-ready.tsv,manifest.tsv} living-skin-qa/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-skin-production-audit
+          path: living-skin-qa/
+          if-no-files-found: warn

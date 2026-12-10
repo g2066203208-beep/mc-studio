@@ -14,3 +14,6 @@ The current archive contains 2,985 originals, not 3,000.
 
 ## Next reviewed skin
 #0050: body-front animal face. Eye rectangles (23,22,1,2) and (26,22,1,2); sampled local fur lid colors (24,22) and (25,22). Nose and mouth unchanged. Exact fingerprint match and generated-frame verification are required before publication. Visual full-model acceptance is still pending.
+
+## Batch expansion v3
+Exact atlas duplicates may reuse the original rendered patches. Exact head variants may reuse reviewed front-only patches only when the full head UV including overlay is byte-identical and the detector identifies a unique classic group. All other special candidates remain internal. Rejected new manual marks are logged and excluded, not allowed to abort the entire corpus build. Added proposed manual marks for #0005 and #0109. These are not counted as completed before generation and validation.
