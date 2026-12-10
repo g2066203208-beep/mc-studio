@@ -31,11 +31,13 @@ public final class CookeryAppliances {
                 case "teapot"->"addTeaFluid";
                 default->"onPutItem";
             };
-            Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name))
+            var builder=Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":"+name)).toList())
                 .orientation(StationType.Orientation.BLOCK).schema(SCHEMA)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&supports(p.level().getBlockEntity(pos),method,name))
-                .logic(ctx->new Logic(name)).leaveWhenHurt().register();
+                .logic(ctx->new Logic(name)).leaveWhenHurt();
+            if(name.equals("steamer")||name.equals("stockpot"))builder.hidesBlock();
+            builder.register();
         }
     }
     private static boolean supports(BlockEntity be,String method,String name){
