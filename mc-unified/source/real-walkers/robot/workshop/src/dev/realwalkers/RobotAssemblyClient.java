@@ -212,11 +212,11 @@ public final class RobotAssemblyClient {
             if(cell<0)return false;
             selected=cell;
             boolean tool=ix>=0&&RobotAssembly.wrench(minecraft.player.getInventory().getItem(ix));
-            if(tool&&(b==0||b==1))PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,b==0?-2-ix:ix));
+            if(tool&&b==0)PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,-2-ix));
             else if(b==0&&ix>=0)PacketDistributor.sendToServer(new RobotAssembly.Edit(RobotAssembly.facingCell(cell,pointedFace),ix));
-            else if(b==1){
-                PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,hasShiftDown()?-1:-64));
-            }
+            else if(b==1&&hasShiftDown())PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,-1));
+            else if(b==1&&RobotAssembly.BODY_USE_ENABLED)
+                PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,RobotAssembly.USE_INSTALLED_BLOCK));
             return true;
         }
         @Override public boolean mouseReleased(double x,double y,int b){
@@ -254,7 +254,7 @@ public final class RobotAssemblyClient {
             if(key==GLFW.GLFW_KEY_R&&selected>=0){
                 PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-65));return true;
             }
-            if(key==GLFW.GLFW_KEY_U&&selected>=0){PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-64));return true;}
+            if(key==GLFW.GLFW_KEY_U&&selected>=0&&RobotAssembly.BODY_USE_ENABLED){PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,RobotAssembly.USE_INSTALLED_BLOCK));return true;}
             if(key==GLFW.GLFW_KEY_DELETE&&selected>=0){
                 PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-1));return true;
             }
