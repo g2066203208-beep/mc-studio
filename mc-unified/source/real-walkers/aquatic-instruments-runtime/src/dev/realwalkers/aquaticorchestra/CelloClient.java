@@ -8,6 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -17,6 +18,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -119,7 +121,13 @@ public final class CelloClient {
         float dt=e.getPartialTick().getGameTimeDeltaPartialTick(false);
         var body=m.player.getPosition(dt);var eye=e.getCamera().getPosition();
         var p=new PoseStack();p.translate(body.x-eye.x,body.y-eye.y,body.z-eye.z);p.mulPose(Axis.YP.rotationDegrees(-yaw));
-        var bs=m.renderBuffers().bufferSource();var v=bs.getBuffer(RenderType.debugQuads());
+        var bs=m.renderBuffers().bufferSource();
+        p.pushPose();p.translate(-1.47,(y(0)+y(3))*.5-.11,Z+.14);p.mulPose(Axis.YP.rotationDegrees(-27));
+        p.scale(.94f,1.24f,.94f);
+        m.getItemRenderer().renderStatic(m.player.getMainHandItem(),ItemDisplayContext.NONE,
+            0x00e000e0,OverlayTexture.NO_OVERLAY,p,bs,m.level,0);
+        p.popPose();bs.endBatch();
+        var v=bs.getBuffer(RenderType.debugQuads());
         int target=free||goal>=GUIDE.length?-1:GUIDE[goal];
         for(int i=0;i<4;i++){
             double a=y(i);

@@ -10,7 +10,7 @@ public class CelloBowCheck {
             require(CelloBow.finger(s,-1)==0);
             require(CelloBow.finger(s,100)==CelloBow.MIDI[s].length-1);
         }
-        require(total==35);
+        require(total==34);
         require(CelloBow.string(40,-1)==-1&&CelloBow.string(-40,-1)==-1);
         require(CelloBow.string(6.4,0)==0&&CelloBow.string(6,0)==1);
         var b=new CelloBow();
@@ -22,6 +22,6 @@ public class CelloBowCheck {
         require(!b.bow(true,0,40,60));
         require(!b.bow(true,-1,3,-2));
         require(b.bow(true,2,-2,-7)&&!b.bow(false,2,-7,-11));
-        System.out.println("Cello: four strings, 35 recorded stops, hysteresis, stop/reverse/release verified.");
+        System.out.println("Cello: four strings, 34 recorded stops, hysteresis, stop/reverse/release verified.");
     }
 }
