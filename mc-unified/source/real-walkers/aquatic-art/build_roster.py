@@ -139,6 +139,8 @@ for fname in ("tier12","tier34","tier56"):
         if e.name!=fname:raise
 VANILLA="--stock-atlas" in sys.argv
 if VANILLA:import vanilla_gear
+ANIMATED="--squid-animated" in sys.argv
+if ANIMATED:import squid_animated,puffer_rework
 FIRST="--tier1" in sys.argv
 if (not FIRST and len(modules)!=18 or FIRST and not all(x[0] in modules for x in ROSTER[:3])) and "--draft" not in sys.argv:raise RuntimeError("Waiting for species files: "+str(set(x[0] for x in ROSTER)-modules.keys()))
 
@@ -158,10 +160,12 @@ for tier in range(1 if FIRST else 6):
             x=(j*2+which-2.5)*27 + (j-1)*4
             k=Kit(objcol,(x,y,0),f"{zh} | {tag}",bool(which),palette)
             k.root['species']=zh;k.root['model']='Alex' if which else 'Steve';k.root['tier']=tier+1;k.root['build']='Artwork only'
-            if VANILLA:vanilla_gear.player(k,key,material)
+            if VANILLA:vanilla_gear.player(k,key,material,omit_head=ANIMATED and key=="squid")
             else:skin(k,key)
             before=k.count
-            if VANILLA:vanilla_gear.gear(k,key)
+            if ANIMATED and key=="squid":squid_animated.gear(k,vanilla_gear.voxels)
+            elif ANIMATED and key=="puffer":puffer_rework.gear(k,vanilla_gear.voxels)
+            elif VANILLA:vanilla_gear.gear(k,key)
             elif key in modules:modules[key](k)
             counts.append({"tier":tier+1,"species":zh,"key":key,"model":"Alex" if k.slim else "Steve","parts":k.count,"special_parts":k.count-before})
             k.box("Display plinth",(0,0,-1.3),(21,18,2.4),"152B42")
@@ -179,6 +183,12 @@ for tier in range(1 if FIRST else 6):
     views.append((cam("Tier %d • front three-quarter"%(tier+1),(0,y,16),(62,-264,66),184),"tier%02d-front"%(tier+1)))
     views.append((cam("Tier %d • back three-quarter"%(tier+1),(0,y,16),(-88,264,78),186),"tier%02d-back"%(tier+1)))
 scene.camera=views[0][0]
+if ANIMATED:
+    scene.frame_end=48;scene.render.fps=16
+    scene.timeline_markers.new("Squid swimming loop",frame=1)
+    scene.timeline_markers.new("Cycle ends",frame=49)
+    movie_cam=cam("Squid animation • Steve + Alex",(58,0,25),(35,-150,38),54)
+    scene.frame_set(1)
 # Keep only each rank visible for its proof render; collections remain available in the master.
 def visible(idx):
     for k,t in enumerate(design_root.children):t.hide_render=(k!=idx);t.hide_viewport=(k!=idx)
@@ -189,7 +199,7 @@ for scr in bpy.data.screens:
     for a in scr.areas:
         if a.type=='VIEW_3D':
             sp=a.spaces.active;sp.region_3d.view_perspective='CAMERA';sp.shading.color_type='MATERIAL'
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Refined.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Animated-Squid.blend" if ANIMATED else "Real-Walkers-Aquatic-Tier01-Refined.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
 (OUT/"manifest.json").write_text(json.dumps(counts,ensure_ascii=False,indent=2))
 if "--no-render" not in sys.argv:
     if VANILLA and FIRST and "--tight" in sys.argv:
@@ -201,6 +211,12 @@ if "--no-render" not in sys.argv:
             for key,offset in (("front",(42,-170,50)),("back",(-77,168,54))):
                 scene.camera=cam(key,(x,0,18),offset,66)
                 scene.render.filepath=str(OUT/f"{j}-{key}.png");bpy.ops.render.render(write_still=True)
+        if ANIMATED:
+            for i,other in enumerate(species):other.hide_render=i!=2
+            scene.camera=movie_cam
+            scene.render.resolution_x=768;scene.render.resolution_y=568;scene.frame_step=2
+            scene.render.filepath=str(OUT/"swim-")
+            bpy.ops.render.render(animation=True)
     else:
         for i,(camera,name) in enumerate(views):
             visible(i//2);scene.camera=camera;scene.render.filepath=str(OUT/(name+".png"));bpy.ops.render.render(write_still=True)
