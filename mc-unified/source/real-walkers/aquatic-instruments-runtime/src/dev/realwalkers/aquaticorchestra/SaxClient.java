@@ -6,6 +6,8 @@ import com.mojang.math.Axis;
 import dev.realwalkers.aquaticorchestra.piano.PianoFish;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -189,7 +191,15 @@ public final class SaxClient {
                 p.popPose();
             }
         }
+        // Shadow and amber key faces are independent 3D caps, below the fish lanes.
+        int boardNote=chart?nextNote(age):freeNote(m);
+        if(audio!=null){
+            if(chart&&cue>=0)boardNote=SaxChart.CUES.get(cue).midi();
+            else if(!chart)boardNote=freeNote(m);
+        }
+        keyPads(p,v,boardNote,audio!=null);
         buf.endBatch(RenderType.debugQuads());
+        keyLabels(m,p,buf,boardNote,audio!=null);
         if(!chart)return;
         RenderType badgeMat=RenderType.text(TAGS);
         var tex=buf.getBuffer(badgeMat);
@@ -202,6 +212,60 @@ public final class SaxClient {
             badge(p,tex,n.badge(),x,y-.079,Z-.015,.172,.125);
         }
         buf.endBatch(badgeMat);
+    }
+    private static int nextNote(double age){
+        for(var n:SaxChart.CUES)if(n.at()+2>=age)return n.midi();
+        return -1;
+    }
+    private static final int[][][] PAD_ROWS={
+        {{0,1,2,3},{5,6,7,8,9},{4,10,11,12,21}},
+        {{13,14,15},{16,17,18},{19,20}}
+    };
+    private static double padX(int hand,int len,int idx){
+        return (hand==0?.54:-.54)+(len/2d-idx-.5)*.162;
+    }
+    private static double padY(int row){return 1.14-row*.115;}
+    private static double bay(){return Z-.020;}
+    private static void keyPads(PoseStack p,VertexConsumer v,int midi,boolean down){
+        int bits=midi<0?0:SaxFingering.keys(voice,midi);
+        for(int h=0;h<PAD_ROWS.length;h++){
+            int[][] rows=PAD_ROWS[h];
+            for(int r=0;r<rows.length;r++)for(int j=0;j<rows[r].length;j++){
+                int key=rows[r][j];if(key==9&&voice!=3)continue;
+                double x=padX(h,rows[r].length,j),y=padY(r),z=bay();
+                boolean aim=bits>=0&&(bits&(1<<key))!=0;
+                boolean pressed=aim&&down;
+                // When active, the cap travels into its socket. No pressed state on hints.
+                double depth=pressed?z-.005:z-.036, py=pressed?y-.017:y;
+                int shell=aim?(pressed?0xd6a55c:0xa3d9cb):0x506977;
+                box(p,v,0x1b3c49,x-.076,y-.047,z,x+.076,y+.046,z+.038);
+                box(p,v,shell,x-.064,py-.027,depth,x+.064,py+.034,z);
+            }
+        }
+    }
+    private static void nameAt(Minecraft m,PoseStack p,MultiBufferSource.BufferSource buf,
+            String name,double x,double y,double z,float unit,int col){
+        p.pushPose();p.translate(x,y,z);p.scale(-unit,-unit,unit);
+        m.font.drawInBatch(name,-m.font.width(name)/2f,-3,col,false,p.last().pose(),buf,
+                Font.DisplayMode.NORMAL,0,15728880);
+        p.popPose();
+    }
+    private static void keyLabels(Minecraft m,PoseStack p,MultiBufferSource.BufferSource buf,int midi,boolean down){
+        int bits=midi<0?0:SaxFingering.keys(voice,midi);
+        for(int h=0;h<PAD_ROWS.length;h++){
+            nameAt(m,p,buf,h==0?"左手":"右手",h==0?.54:-.54,1.24,bay()-.041,.0085f,0xffd0eadf);
+            int[][] rows=PAD_ROWS[h];
+            for(int r=0;r<rows.length;r++)for(int j=0;j<rows[r].length;j++){
+                int key=rows[r][j];if(key==9&&voice!=3)continue;
+                var e=SaxFingering.Key.values()[key];
+                boolean aim=bits>=0&&(bits&(1<<key))!=0,pressed=down&&aim;
+                nameAt(m,p,buf,e.label,padX(h,rows[r].length,j),padY(r)-(pressed?.017:0),
+                    bay()-(pressed?.007:.038),.0044f,0xff0c2430);
+            }
+        }
+        if(midi>=0)nameAt(m,p,buf,"指法 "+SaxFingering.noteName(SaxFingering.written(voice,midi))+
+            "  实响 "+SaxFingering.noteName(midi),0,.77,bay()-.041,.0066f,0xffd5ede4);
+        buf.endBatch();
     }
     private static void badge(PoseStack p,VertexConsumer v,int index,double x,double y,double z,double w,double h){
         float u=index%3/3f,t=index/3/3f,u1=u+1/3f,t1=t+1/3f;
