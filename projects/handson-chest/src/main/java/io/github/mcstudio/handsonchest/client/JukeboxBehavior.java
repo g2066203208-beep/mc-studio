@@ -44,6 +44,8 @@ public final class JukeboxBehavior implements StationBehavior {
         Item showing=anim?animated:offered?carried.stack().getItem():next;
         boolean visible=showing!=null&&v.isBlockHidden()&&(anim||offered||next!=null);
         node.setVisible(visible);
+        node.setOutlineSeenOnly(true);
+        node.setOutlined(visible&&v.isFocused()&&!anim&&next!=null&&v.node("record").map(NodeView::isHovered).orElse(false));
         if(v.isFocused())v.setCarriedHidden(offered||anim&&!inserting);
         if(!visible)return;
         if(model!=showing){
