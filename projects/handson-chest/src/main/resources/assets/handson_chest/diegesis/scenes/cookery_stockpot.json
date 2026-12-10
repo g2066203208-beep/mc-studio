@@ -113,6 +113,34 @@
           1.5
         ]
       }
+    },
+    {
+      "id": "vessel_body",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "moving_lid",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/stockpot/lid",
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      },
+      "hidden": true,
+      "pickable": false
     }
   ]
 }
