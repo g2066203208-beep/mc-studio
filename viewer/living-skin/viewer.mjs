@@ -31,7 +31,7 @@ function model(slim){
  outerMeshes.forEach(m=>m.visible=$('outer').checked);
 }
 let sheet=null,original=null,playing=true,frame=0,last=performance.now(),lastDraw=-1,version=0;
-let loadSequence=0,corpusZip=null,corpusRows=[],localMode=false,localReady=false,localPatches=[],localRow=null;
+let loadSequence=0,publicMode=false,corpusZip=null,corpusRows=[],localMode=false,localReady=false,localPatches=[],localRow=null;
 function ready(){return !!original&&(localMode?localReady:!!sheet);}
 function parseCorpus(text){
  const lines=text.split(/\r?\n/);if(lines.shift()!=="LS-CORPUS-1\t60\t240\t15\t4")throw Error("不支持的预览包格式");
@@ -50,13 +50,14 @@ function corpusFilter(){
  if(!empty)selectCorpus();
 }
 async function readPNG(zip,path,w,h){
+ if(!zip){const img=await loadImage("data/corpus-v1/"+path);if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("PNG 尺寸错误");return img;}
  const entry=zip.file(path);if(!entry)throw Error("缺少 "+path);const bytes=await entry.async("uint8array");
  if(bytes.length<24||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error("PNG 格式错误");
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(v.getUint32(16)!==w||v.getUint32(20)!==h)throw Error("PNG 尺寸错误");
  const url=URL.createObjectURL(new Blob([bytes],{type:"image/png"}));try{return await loadImage(url);}finally{URL.revokeObjectURL(url);}
 }
 async function selectCorpus(){
- const row=corpusRows[+$('corpusSkin').value];if(!row||!corpusZip)return;
+ const row=corpusRows[+$('corpusSkin').value];if(!row||(!corpusZip&&!publicMode))return;
  const v=++version;localMode=true;localReady=false;localRow=row;original=null;sheet=null;localPatches=[];lastDraw=-1;
  model(row.slim);$('status').textContent="加载皮肤 #"+row.id+"…";
  try{const o=await readPNG(corpusZip,"skin/"+row.id+".png",64,64);const parts=await Promise.all(row.regions.map(async ([x,y,w,h],j)=>({x:x*4,y:y*4,w:w*4,h:h*4,img:await readPNG(corpusZip,"patch/"+row.id+"/"+j+".png",w*4*15,h*4*16)})));
@@ -73,15 +74,26 @@ async function installCorpus(data,publicPack=false){
  const rows=parseCorpus(await m.async("string"));
  if(publicPack&&(rows.length!==2985||rows.filter(r=>r.regions.length).length!==178||rows.reduce((n,r)=>n+r.regions.length,0)!==367))throw Error("公开皮肤库完整性错误");
  if(ticket!==loadSequence)return;
- corpusZip=zip;corpusRows=rows;
+ publicMode=false;corpusZip=zip;showRows(rows);
+}
+function showRows(rows){
+ corpusRows=rows;
  $('corpusCount').textContent=rows.length+" 张 · "+rows.filter(r=>r.regions.length).length+" 张有动画";
  $('corpusFilter').value="all";$('corpusFilter').disabled=false;$('corpusJump').disabled=false;$('corpusJump').max=rows.length-1;$('jumpSkin').disabled=false;corpusFilter();
 }
 async function loadPublic(){
- try{const response=await fetch("data/corpus-alpha10.zip");if(!response.ok)throw Error("HTTP "+response.status);await installCorpus(await response.arrayBuffer(),true);}
- catch(e){$('corpusCount').textContent="公开皮肤库读取失败："+e.message;select();}
+ const ticket=++loadSequence;
+ $('corpusCount').textContent="正在读取公开目录…";
+ try{const response=await fetch("data/corpus-v1/manifest.tsv");if(!response.ok)throw Error("HTTP "+response.status);
+ const rows=parseCorpus(await response.text());
+ if(rows.length!==2985||rows.filter(r=>r.regions.length).length!==178||rows.reduce((n,r)=>n+r.regions.length,0)!==367)throw Error("公开皮肤库完整性错误");
+ if(ticket!==loadSequence)return;publicMode=true;corpusZip=null;showRows(rows);
+ const requested=new URLSearchParams(location.search).get("skin");if(requested!==null&&/^\d+$/.test(requested)&&+requested<rows.length){$('corpusSkin').value=String(+requested);selectCorpus();}
+ }catch(e){if(ticket!==loadSequence)return;$('corpusCount').textContent="公开皮肤库读取失败："+e.message+"，请重试。";$('status').textContent="皮肤库加载失败，请重试";}
 }
 $('publicCorpus').onclick=loadPublic;
+window.addEventListener("living-skin-gallery-select",e=>{const n=e.detail;if(!Number.isInteger(n)||n<0||n>=2985)return;if(!publicMode||corpusRows.length!==2985){const url=new URL(location.href);url.searchParams.delete("demo");url.searchParams.set("skin",n);url.hash="preview";location.href=url.href;return;} $('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();$('preview').scrollIntoView({block:"start",behavior:"smooth"});});
+window.__livingSkinGalleryReady=true;
 $('jumpSkin').onclick=()=>{const n=Number($('corpusJump').value);if(!Number.isInteger(n)||n<0||n>=corpusRows.length)return;$('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();};
 $('corpusJump').onkeydown=e=>{if(e.key==="Enter")$('jumpSkin').click();};
 $('corpusFile').onchange=async()=>{const f=$('corpusFile').files[0];if(!f)return;try{

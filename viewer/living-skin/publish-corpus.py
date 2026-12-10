@@ -28,4 +28,10 @@ with zipfile.ZipFile(out) as z:
                 check_png(f"patch/{i}/{j}.png",w*4*15,h*4*16);patches+=1
     assert names==expected_names and len(z.namelist())==len(expected_names)
     assert (animated,patches)==(178,367)
+    # Publish individually verified files so mobile browsers never download the whole ZIP.
+    folder=out.parent/"corpus-v1"
+    for name in sorted(expected_names):
+        target=folder/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(z.read(name))
 print("PUBLIC_CORPUS_ARCHIVE_PASS",len(lines),animated,patches,expected)

@@ -24,7 +24,12 @@ try{
  await p.goto('http://127.0.0.1:8766/living-skin/');
  await p.waitForFunction(()=>window.__livingSkinQA?.().loaded&&window.__livingSkinQA().corpusSize===2985&&window.__livingSkinQA().corpusId===0);
  assert.equal(await p.locator('#corpusSkin option').count(),2985);
- await p.locator('#play').click();
+ await p.waitForFunction(()=>document.querySelectorAll('#galleryGrid .skin-card').length===48);
+ await p.waitForFunction(()=>{const c=document.querySelector('#galleryGrid canvas');return c&&c.getContext('2d').getImageData(0,0,16,32).data.some(n=>n!==0);});
+ await p.locator('#galleryNext').click();assert.equal(await p.locator('#galleryGrid .skin-card').first().getAttribute('data-skin-id'),'48');
+ await p.locator('#gallerySearch').fill('2984');await p.locator('#galleryGrid .skin-card').click();await p.waitForFunction(()=>window.__livingSkinQA().loaded&&window.__livingSkinQA().corpusId===2984);
+ await p.locator('#gallerySearch').fill('0');await p.locator('#galleryGrid .skin-card').click();await p.waitForFunction(()=>window.__livingSkinQA().loaded&&window.__livingSkinQA().corpusId===0);
+ await p.locator('#gallerySearch').fill('');await p.locator('#play').click();
  const publicFrames=new Set();for(let t=0;t<240;t+=15){await p.locator('#time').fill(String(t));await p.waitForFunction(n=>window.__livingSkinQA().frame===n,t);publicFrames.add(await get());}
  assert.ok(publicFrames.size>3,'public Java patch changes');
  await p.locator('#corpusFilter').selectOption('animated');assert.equal(await p.locator('#corpusSkin option').count(),178);
