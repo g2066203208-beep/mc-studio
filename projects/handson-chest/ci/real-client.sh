@@ -31,35 +31,30 @@ pauseOnLostFocus:false
 EOF
 cp run-client/options.txt run-observer/options.txt
 server= client= observer= recording= recording_observer= xvfb= xvfb_observer=
+stop_recording() {
+  local pid="$1"
+  [[ -n "$pid" ]] || return 0
+  kill -INT "$pid" 2>/dev/null || true
+  for attempt in {1..20}; do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep .25
+  done
+  if kill -0 "$pid" 2>/dev/null; then kill -TERM "$pid" 2>/dev/null || true; fi
+  wait "$pid" || true
+}
 cleanup() {
-  if [[ -n "$recording" ]]; then
-    kill -INT "$recording" 2>/dev/null || true
-    wait "$recording" || true
-  fi
-  if [[ -n "$recording_observer" ]]; then
-    kill -INT "$recording_observer" 2>/dev/null || true
-    wait "$recording_observer" || true
-  fi
-  # Recipe proof uses native 720p resolution and a frame-adaptive palette; no temporal edits.
-  if [[ "${MCSTUDIO_RECIPE_ONLY:-0}" == "1" ]]; then
-    for stream in game observer; do
-      if [[ -s "artifacts/$stream.mp4" ]]; then
-        ffmpeg -hide_banner -loglevel error -y -filter_complex_threads 1 -i "artifacts/$stream.mp4" \
-          -filter_complex 'fps=12,split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle' \
-          "artifacts/$stream.gif" || true
-      fi
-    done
-  else
-  if [[ -s artifacts/observer.mp4 ]]; then
-    ffmpeg -hide_banner -loglevel error -y -i artifacts/observer.mp4 -vf 'fps=10,scale=800:-1:flags=lanczos' artifacts/observer.gif || true
-  fi
-  if [[ -s artifacts/game.mp4 ]]; then
-    ffmpeg -hide_banner -loglevel error -y -i artifacts/game.mp4 -vf 'fps=10,scale=800:-1:flags=lanczos' artifacts/game.gif || true
-  fi
-  fi
+  local result=$?
+  trap - EXIT
+  set +e
+  stop_recording "$recording"
+  stop_recording "$recording_observer"
+  # Release game renderers before encoding; on failure preserve the raw MP4,
+  # screenshots, logs and TSV rather than blocking artifact upload.
   for pid in "$client" "$observer" "$server" "$xvfb" "$xvfb_observer"; do
     [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true
   done
+  printf '%s\n' "$result" > artifacts/test-exit-code.txt
+  exit "$result"
 }
 trap cleanup EXIT
 Xvfb :99 -screen 0 1280x720x24 -ac >artifacts/xvfb.log 2>&1 & xvfb=$!
