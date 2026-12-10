@@ -1,5 +1,5 @@
 {
-  "work_plane": 11,
+  "work_plane": 7,
   "idle_visible": false,
   "camera": {
     "position": [
@@ -9,10 +9,10 @@
     ],
     "target": [
       8,
-      11,
+      8,
       8
     ],
-    "fov": 40,
+    "fov": 36,
     "transition": 0.4,
     "interactive_at": 0.85,
     "orbit": {
@@ -139,6 +139,199 @@
           8
         ]
       },
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "broth",
+      "pickable": false,
+      "tank": {
+        "tank": "broth",
+        "inner": {
+          "from": [
+            4,
+            2,
+            4
+          ],
+          "to": [
+            12,
+            5.7,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "id": "ladle",
+      "pos": [
+        8,
+        3,
+        8
+      ],
+      "strokes": true,
+      "visual": {
+        "model": "handson_delight:diegesis/pot/ladle",
+        "anchor": [
+          8,
+          3,
+          8
+        ]
+      },
+      "collider": {
+        "from": [
+          1.7,
+          7,
+          -1.5
+        ],
+        "to": [
+          6.5,
+          12.5,
+          1.5
+        ]
+      },
+      "hidden": true
+    },
+    {
+      "id": "soup_item_0",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_1",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_2",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_3",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_4",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_5",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_6",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_7",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "soup_item_8",
+      "pos": [
+        8,
+        5.4,
+        8
+      ],
+      "scale": 0.18,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
       "hidden": true,
       "pickable": false
     }

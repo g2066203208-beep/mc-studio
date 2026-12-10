@@ -23,6 +23,11 @@ import org.slf4j.LoggerFactory;
 public final class CookeryAppliances {
     private static final String NS="kaleidoscope_cookery";
     private static final StationSchema SCHEMA=StationSchema.builder().build();
+    private static final StationSchema STOCKPOT=StationSchema.builder()
+        .tank("broth",com.pockyl.diegesis.api.state.TankSpec.of(100))
+        .control("stir_serial",ControlSpec.stepped(0,100000,100000,0).locked())
+        .control("stir_x",ControlSpec.range(-1,1,0).locked())
+        .control("stir_z",ControlSpec.range(-1,1,0).locked()).build();
     private static final StationSchema TEAPOT=StationSchema.builder().control("lid_open",ControlSpec.stepped(0,1,1,0).locked()).control("transfer_serial",ControlSpec.stepped(0,100000,100000,0).locked()).control("transfer_kind",ControlSpec.stepped(0,3,3,0).locked()).build();
     private CookeryAppliances(){}
     static void register(){
@@ -35,7 +40,7 @@ public final class CookeryAppliances {
             };
             var builder=Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":"+name)).toList())
-                .orientation(StationType.Orientation.BLOCK).schema(name.equals("teapot")?TEAPOT:SCHEMA)
+                .orientation(StationType.Orientation.BLOCK).schema(name.equals("teapot")?TEAPOT:name.equals("stockpot")?STOCKPOT:SCHEMA)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&supports(p.level().getBlockEntity(pos),method,name))
                 .logic(ctx->new Logic(name)).leaveWhenHurt();
             if(name.equals("steamer")||name.equals("stockpot"))builder.hidesBlock();
@@ -62,7 +67,7 @@ public final class CookeryAppliances {
     private static final class Logic implements StationLogic{
         private final String name;
         private long last=-1000,lastTransfer=-1000;
-        private int transferSerial;
+        private int transferSerial,stirSerial;
         Logic(String name){this.name=name;}
         @Override public void onCustomAction(StationContext ctx,Player p,String action,CompoundTag data){
             if(ctx.isClientSide()||!ctx.users().contains(p)||ctx.level().getGameTime()-last<4)return;
@@ -75,6 +80,14 @@ public final class CookeryAppliances {
             boolean lid=lidProperty!=null&&state.getValue(lidProperty);
             try{
                 if(name.equals("teapot")&&l.getGameTime()-lastTransfer<24)return;
+                if(action.equals("stir")&&name.equals("stockpot")&&!lid){
+                    float x=data.getFloat("x"),z=data.getFloat("z");
+                    if(!Float.isFinite(x)||!Float.isFinite(z)||x*x+z*z>1.05F)return;
+                    ctx.state().setControl("stir_x",x);
+                    ctx.state().setControl("stir_z",z);
+                    ctx.state().setControl("stir_serial",++stirSerial%100001);
+                    return; // visual stirring, never falsify native recipe progress
+                }
                 if(action.equals("lid")){
                     if(name.equals("teapot")){
                         if(p.inventoryMenu.getCarried().isEmpty())ctx.state().setControl("lid_open",ctx.state().getControl("lid_open")>.5F?0:1);

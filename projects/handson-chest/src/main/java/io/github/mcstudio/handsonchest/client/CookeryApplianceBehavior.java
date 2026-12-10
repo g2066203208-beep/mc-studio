@@ -8,11 +8,12 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 /** Actual world block and its upstream renderer are left intact. No artificial
  * food models cover the original contents. The actions use physical work areas. */
 public final class CookeryApplianceBehavior implements StationBehavior {
+    private final StockpotStir stockpotStir=new StockpotStir();
     private boolean lidInitialized,previousLid;
     private float lidProgress, lidClock=10;
     private int lidBand=-1,teaBand=-1,teaLidBand=-1;
     private net.minecraft.world.level.block.state.BlockState drawnBody;
-    @Override public void onSceneReady(StationView v){lidInitialized=false;drawnBody=null;lidClock=10;lidBand=-1;}
+    @Override public void onSceneReady(StationView v){stockpotStir.reset();lidInitialized=false;drawnBody=null;lidClock=10;lidBand=-1;}
     @Override public boolean holdsBlock(StationView v){return lidClock<.72F;}
     private static float smooth(float t){t=net.minecraft.util.Mth.clamp(t,0,1);return t*t*(3-2*t);}
     @Override public boolean onItemClick(StationView v,String node,ItemStack stack,int button,boolean shift){
@@ -150,6 +151,7 @@ public final class CookeryApplianceBehavior implements StationBehavior {
             if(drawnBody!=canonical){n.setVisual(com.pockyl.diegesis.api.scene.Visual.ofBlock(canonical));drawnBody=canonical;}
             n.setVisible(v.isBlockHidden());
         });
+        if(block.endsWith(":stockpot"))stockpotStir.frame(v,dt,v.isBlockHidden()&&!lid&&settled);
         final boolean handleAvailable=v.isBlockHidden()&&settled&&(lid||bamboo||basin);
         v.node("mouth").ifPresent(n->n.setEnabled(!lid&&settled));
         v.node("take").ifPresent(n->n.setEnabled(!lid&&settled));
@@ -168,6 +170,7 @@ public final class CookeryApplianceBehavior implements StationBehavior {
         }
     }
     @Override public void onEvent(StationView v,SceneEvent event){
+        if(v.type().id().getPath().equals("cookery_stockpot"))stockpotStir.event(v,event);
         if(event instanceof SceneEvent.Click c){
             String action=switch(c.node()){
                 case "lid","lid_handle","shaker_lid","teapot_lid"->"lid";

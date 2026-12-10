@@ -180,6 +180,16 @@ abstract class ChestRendererMixin {
     }
 
     @Inject(method="render",at=@At("HEAD"),cancellable=true)
+    private void mcstudio$stockpotWater(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
+        if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_cookery:stockpot"))return;
+        var view=DiegesisClient.station(entity.getBlockPos()).filter(v->v.type().id().getPath().equals("cookery_stockpot")&&v.isBlockHidden()).orElse(null);
+        if(view==null)return;
+        try{
+            if(entity.getClass().getMethod("getSoupBaseId").invoke(entity).toString().equals("minecraft:water")
+                && net.neoforged.fml.ModList.get().isLoaded("handson_delight"))ci.cancel();
+        }catch(ReflectiveOperationException ignored){}
+    }
+    @Inject(method="render",at=@At("HEAD"),cancellable=true)
     private void mcstudio$hideChest(BlockEntity entity, float partialTick, PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
         if (entity instanceof ChestBlockEntity && DiegesisClient.station(ChestStation.anchor(entity.getLevel(),entity.getBlockPos(),entity.getBlockState()))
                 .filter(view -> ChestStation.ours(view.type().id()) && view.isBlockHidden()).isPresent()) ci.cancel();
