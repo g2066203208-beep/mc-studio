@@ -934,6 +934,27 @@ def test_stockpot_recipe():
     print("PASS native stockpot: soup base, seven bones, lid, real cooking and serving",flush=True)
 
 
+def test_stove():
+    sid="handson_chest:cookery_stove"
+    command("clear ChestTester")
+    x("key","9")
+    open_verified(sid,"kaleidoscope_cookery:stove[facing=north,lit=false]",35)
+    command("gamemode survival ChestTester")
+    command("item replace entity ChestTester inventory.0 with minecraft:fire_charge 2")
+    command("item replace entity ChestTester inventory.1 with minecraft:iron_shovel")
+    time.sleep(1)
+    appliance_put(sid,0)
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stove[lit=true]")
+    click_at(*appliance_slot(sid,0))
+    assert ref_count("minecraft:fire_charge")==1,player_inventory()
+    snapshot("stove-lit")
+    appliance_put(sid,1)
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:stove[lit=false]")
+    click_at(*appliance_slot(sid,1))
+    assert "damage: 1" in player_inventory() or '"minecraft:damage": 1' in player_inventory(),player_inventory()
+    snapshot("stove-extinguished")
+    print("PASS native stove ignition, charge consumption, shovel extinguish and durability",flush=True)
+
 def test_oil_pot():
     sid="handson_chest:cookery_oil_pot"
     command("clear ChestTester")
@@ -1195,7 +1216,7 @@ def appliance_reference():
     results=[]
     timeline=[]
     recording_epoch=float(os.environ.get("MCSTUDIO_CAPTURE_EPOCH",time.time()))
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin),("stove",test_stove)]:
         station_start=max(0,time.time()-recording_epoch)
         try:
             ensure_world(logpath)
