@@ -791,10 +791,32 @@ def test_steamer_recipe():
 def test_teapot_recipe():
     sid,_=appliance_open("teapot","kaleidoscope_cookery:teapot[facing=north]",39,
         ["minecraft:water_bucket","kaleidoscope_cookery:barley_tea_bag"])
+    offset=len(Path("artifacts/client.log").read_text(errors="replace"))
     appliance_put(sid,0)
     assert ref_count("minecraft:water_bucket")==0,"Water not transferred"
     assert ref_count("minecraft:bucket")==1,"Empty bucket not returned"
+    time.sleep(1.3)
+    samples=re.findall(r"MCSTUDIO_TEA_TRANSFER 1 (\d+) ([\d.Ee+-]+)",Path("artifacts/client.log").read_text(errors="replace")[offset:])
+    assert len(set(b for b,_ in samples))>=3 and max(float(a) for _,a in samples)>.5,("No rendered bucket motion",samples)
     snapshot("teapot-filled")
+    # A real empty bucket drains the native water before brewing; refill normally.
+    command("item replace entity ChestTester inventory.2 with minecraft:bucket")
+    time.sleep(.8)
+    offset=len(Path("artifacts/client.log").read_text(errors="replace"))
+    appliance_put(sid,2)
+    time.sleep(1.3)
+    assert ref_count("minecraft:water_bucket")==1,player_inventory()
+    samples=re.findall(r"MCSTUDIO_TEA_TRANSFER 2 (\d+) ([\d.Ee+-]+)",Path("artifacts/client.log").read_text(errors="replace")[offset:])
+    assert len(set(b for b,_ in samples))>=3 and max(float(a) for _,a in samples)>.5,("No rendered drain motion",samples)
+    snapshot("teapot-drained")
+    # Locate the actual returned bucket, which upstream places in a free hotbar slot.
+    # Use an explicit inventory transfer for the next test setup, never alter block NBT.
+    command("clear ChestTester minecraft:water_bucket 1")
+    command("item replace entity ChestTester inventory.0 with minecraft:water_bucket")
+    time.sleep(.8)
+    appliance_put(sid,0)
+    time.sleep(1.3)
+    assert ref_count("minecraft:water_bucket")==0,player_inventory()
     appliance_put(sid,1)
     assert "barley_tea_bag" in block_nbt("Input"),block_nbt()
     assert ref_count("kaleidoscope_cookery:barley_tea_bag")==0

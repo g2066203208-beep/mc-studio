@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 public final class CookeryApplianceBehavior implements StationBehavior {
     private boolean lidInitialized,previousLid;
     private float lidProgress, lidClock=10;
-    private int lidBand=-1;
+    private int lidBand=-1,teaBand=-1;
     private net.minecraft.world.level.block.state.BlockState drawnBody;
     @Override public void onSceneReady(StationView v){lidInitialized=false;drawnBody=null;lidClock=10;lidBand=-1;}
     @Override public boolean holdsBlock(StationView v){return lidClock<.72F;}
@@ -28,6 +28,11 @@ public final class CookeryApplianceBehavior implements StationBehavior {
         String block=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         if(block.equals("kaleidoscope_cookery:teapot")){
             var m=TeapotTransferPose.sample(v);
+            if(m.phase()>=1)teaBand=-1;
+            else if(v.isFocused()&&"1".equals(System.getenv("MCSTUDIO_UI_TEST"))){
+                int band=(int)(m.phase()*10);
+                if(band!=teaBand){teaBand=band;org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info("MCSTUDIO_TEA_TRANSFER {} {} {}",m.kind(),band,m.arc());}
+            }
             v.node("mouth").ifPresent(n->n.setEnabled(m.phase()>=1));
             v.node("take").ifPresent(n->n.setEnabled(m.phase()>=1));
             v.node("transfer_bucket").ifPresent(n->{
