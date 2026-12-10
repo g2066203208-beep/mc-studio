@@ -13,7 +13,7 @@ python3 mc-unified/source/real-walkers/robot/workshop/coverage/inventory.py \
 
 ### 实际已观察
 
-此前脚钻实机记录：机体钻头朝下，断动力时石头未破；接 Create 原生 Creative Motor（-16 RPM）时钻破接触的脚下石头。此单例不代表六向实机、移动、压力超载、权限、多钻头或其他方块通过。此次只核验资产和清单，不再启动游戏或动存档。表内所有其他 642 项功能待验（钻头仍为部分通过）。
+此前脚钻实机记录：机体钻头朝下，断动力时石头未破；接 Create 原生 Creative Motor（-16 RPM）时钻破接触的脚下石头。此单例不代表六向实机、移动、压力超载、权限、多钻头或其他方块通过。此次只核验资产和清单，不再启动游戏或动存档。初次清点中除钻头之外的 642 个方块未做独立验收；后续东向证据见下。
 
 | 优先 | 分类 | 候选数 | 验收台架 |
 |---|---|---:|---|
@@ -29,3 +29,18 @@ python3 mc-unified/source/real-walkers/robot/workshop/coverage/inventory.py \
 | — | 未分类 | 0 | 分类只是验收路由；更新 JAR 时任何未匹配项留在 CSV 中，不能跳过 |
 
 共用回归：原版装卸/转向保留，不恢复对身体内方块的通用右键交互；专用控制另立测试。效果服端判定，脱离/卸载不残留；每类实现、实测与证据分开记，模块通过后单独保存。不要把方块能显示或编译通过记成可运行。
+
+### 当前测试实例的机械扩展资源清单
+
+```bash
+python3 mc-unified/source/real-walkers/robot/workshop/coverage/addon_inventory.py \
+  mc-unified/instance/mods > /tmp/create-addon-robot-coverage.csv
+```
+
+另有 **392 个**去重扩展候选 ID：Create Connected 109、Create Diesel Generators 65、Power Grid 77；Aeronautics 组合包内的 Aeronautics 43、Offroad 3、Simulated 95。每项均有封装后的 blockstate 与英文键证据。Sable 本身未在扫描范围的命名空间提供这两类候选，它是需要单独验证的机体物理基础，而非据此判为不相关。扩展的动力源、传动和物理行为需和基础版分开验收，不以安装成功或基础版通过类推。
+
+### 2026-12-10 第二项实机：右臂向东，原版动力通过原版轴
+
+`RobotDrillHorizontalQA.java` 是只应注入 QA 构建的固定台架。复制现有 HaloQA 存档到同一实例下的 RobotHorizontalQA（变量检查和 JVM 属性防止它在普通世界运行），以 `-Drealwalkers.robot.drill=true -Drealwalkers.robot.drillHorizontalQA=true -Drealwalkers.robot.drillTrace=true` 启动。取原来不用的机体槽：右臂机钻、右侧躯干轴、左侧躯干原生 Creative Motor；三者在实体的工作间内连续相接，不用给钻头直接造转速。
+
+**通过：** 断动力时石头不动且轴 0 RPM；给动力后马达、轴、钻头均为 16 RPM，正东侧接触石块破碎，紧邻上方对照石块不变，服务器 `FINAL passed=true`。该测试是静止、朝向为东的特定机体台架，既不是安装 UI 测试，也不覆盖转身/行走、不同负荷或扩展件。临时存档已移除，原模组 JAR 已恢复。原始日志保留在测试实例，不随本仓库公开。

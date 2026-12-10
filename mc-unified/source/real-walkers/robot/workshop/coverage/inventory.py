@@ -71,7 +71,7 @@ def inspect(jar, javap=None):
             yield (f'create:{block}', translated.get(block, ''), category(block),
                    'both' if block in states and block in translated else 'state-only' if block in states else 'language-only',
                    len(packaged), len(refs), ('present' if block in bytecode else 'not-literal') if javap else 'not-inspected',
-                   'partial: downward native-power stone test only' if block == 'mechanical_drill' else 'pending')
+                   'partial: native power drills down and stationary east; see CHECKPOINT.md' if block == 'mechanical_drill' else 'pending')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
