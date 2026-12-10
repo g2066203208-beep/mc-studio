@@ -21,9 +21,17 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout viewer
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore last successful generated non-skin site when unchanged
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/reuse-pages-site.sh
       - name: Validate interactive 3D viewer JavaScript
         run: |
           python3 - <<'PY'
@@ -39,10 +47,13 @@ jobs:
         with:
           node-version: '22'
       - name: Install Chinese screenshot fonts
+        if: steps.reuse.outputs.reused != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
       - name: Prepare all original mod assets and test same-origin 3D
+        if: steps.reuse.outputs.reused != 'true'
         run: bash scripts/prepare-blueprint-site.sh
       - name: Publish clean Minecraft blueprints route
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           mkdir -p viewer/minecraft-buildings
           cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
@@ -106,6 +117,9 @@ jobs:
         run: java -Xmx1g -cp /tmp/living-skin-res:/tmp/living-skin-classes ExpandCorpus
       - name: Verify real motion of every eye patch and prepare internal review sheets
         run: java viewer/living-skin/AnimationGate.java
+      - name: Install browser test dependency if site assets were reused
+        if: steps.reuse.outputs.reused == 'true'
+        run: npm install --no-save --no-package-lock playwright-core
       - name: Verify Living Skin browser animation and all six 3D avatars
         run: |
           set -euo pipefail
@@ -123,6 +137,7 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Preserve downloadable complete blueprint library and QA screenshots
+        if: steps.reuse.outputs.reused != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: minecraft-buildings-tested-site
@@ -137,6 +152,7 @@ jobs:
           path: ./viewer
   deploy:
     needs: build
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -145,10 +161,6 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
-  verify-live:
-    needs: deploy
-    runs-on: ubuntu-latest
-    steps:
       - name: Check public site and real NBT response
         run: |
           set -euo pipefail

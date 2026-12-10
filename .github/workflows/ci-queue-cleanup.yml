@@ -1,0 +1,22 @@
+name: CI queue safe deduplication
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/actions-queue-cleanup.py', '.github/workflows/ci-queue-cleanup.yml']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: ci-queue-safe-deduplication
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cancel only obsolete queued work (never running or Pages)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/actions-queue-cleanup.py --apply

@@ -1,13 +1,7 @@
 name: Living Skin Fast Production Audit
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'viewer/living-skin/ExpandCorpus.java'
-      - 'viewer/living-skin/reviewed-eyes.tsv'
-      - 'viewer/living-skin/AnimationGate.java'
-      - '.github/workflows/living-skin-production.yml'
   workflow_dispatch:
+    # Main Pages build already performs the production gate. Run independently only on request.
 permissions:
   contents: read
 concurrency:

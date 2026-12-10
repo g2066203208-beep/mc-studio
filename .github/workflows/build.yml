@@ -1,8 +1,13 @@
 name: Build
 on:
   push:
+    paths: ['mod/**', 'scripts/build.sh', '.github/workflows/build.yml']
   pull_request:
+    paths: ['mod/**', 'scripts/build.sh', '.github/workflows/build.yml']
   workflow_dispatch:
+concurrency:
+  group: core-mod-build-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
