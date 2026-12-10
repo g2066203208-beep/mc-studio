@@ -856,7 +856,27 @@ def test_teapot_recipe():
     assert "barley_tea" in player_inventory(),player_inventory()
     assert "Test passed" in command("execute if block 0 81 0 minecraft:air")
     snapshot("teapot-collected")
-    print("PASS native teapot: water, bag, brewing, result NBT retained in collected pot",flush=True)
+    # Use the exact brewed teapot from this test, not fabricated item NBT.
+    pot_slot=next((i for i in range(9) if "Test passed" in command(f"execute if items entity ChestTester hotbar.{i} kaleidoscope_cookery:teapot")),None)
+    assert pot_slot is not None,player_inventory()
+    x("key","9" if pot_slot!=8 else "8")
+    cup_sid="handson_chest:cookery_teacup"
+    open_verified(cup_sid,"kaleidoscope_cookery:empty_cup[facing=north,cup_count=2]",42)
+    snapshot("tea-empty-cups")
+    click_at(*appliance_slot(cup_sid,pot_slot))
+    click_at(*node_at(cup_sid,"slot_0"))
+    wait_for(lambda:"Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:barley_tea[cup_count=2,tea_count=1]"),10)
+    time.sleep(1.3)
+    snapshot("tea-first-pour")
+    click_at(*node_at(cup_sid,"slot_0"))
+    wait_for(lambda:"Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:barley_tea[cup_count=2,tea_count=2]"),10)
+    time.sleep(1.3)
+    snapshot("tea-two-cups-filled")
+    click_at(*appliance_slot(cup_sid,pot_slot))
+    click_at(*node_at(cup_sid,"slot_0"))
+    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:barley_tea[cup_count=1,tea_count=1]")
+    snapshot("tea-served")
+    print("PASS native teapot: brew, collect original pot, pour two real tea cups and serve",flush=True)
 
 def test_wok_recipe():
     import math
@@ -1166,6 +1186,43 @@ def test_trash_can():
     snapshot("trash-recovered")
     print("PASS native trash deposit and recovery",flush=True)
 
+def test_serving_storage(name,item,slots,field="items"):
+    sid="handson_chest:tavern_"+name
+    command("clear ChestTester")
+    x("key","9")
+    pitch=12 if name=="glassware_holder" else 39
+    open_verified(sid,"kaleidoscope_tavern:"+name+"[facing=north]",pitch)
+    command("gamemode survival ChestTester")
+    # Each slot receives its own stack, so the cursor is empty after each insert.
+    for i in range(slots):
+        command(f"item replace entity ChestTester inventory.{i} with {item}")
+    time.sleep(.8)
+    for i in range(slots):
+        appliance_put(sid,i,"slot_"+str(i))
+    assert count_item(block_nbt(field) if field else block_nbt(),item)==slots,block_nbt()
+    snapshot(name+"-loaded")
+    x("mousemove",*node_at(sid,"slot_0"))
+    time.sleep(.5)
+    snapshot(name+"-outline")
+    for i in range(slots):
+        click_at(*node_at(sid,"slot_"+str(i)))
+        click_at(*appliance_slot(sid,i))
+    assert ref_count(item)==slots,player_inventory()
+    assert count_item(block_nbt(field) if field else block_nbt(),item)==0,block_nbt()
+    snapshot(name+"-empty")
+    print("PASS native "+name+" independent slots and exact inventory conservation",flush=True)
+
+def test_glassware_holder():
+    test_serving_storage("glassware_holder","kaleidoscope_tavern:empty_glassware",4)
+def test_tilted_rack():
+    test_serving_storage("tilted_rack","kaleidoscope_tavern:wine",3)
+def test_circular_rack():
+    test_serving_storage("circular_rack","kaleidoscope_tavern:wine",6)
+def test_bottle_holder():
+    test_serving_storage("holder","kaleidoscope_tavern:wine",1)
+def test_bar_cabinet():
+    test_serving_storage("bar_cabinet","kaleidoscope_tavern:wine",2,"")
+
 def test_stove():
     sid="handson_chest:cookery_stove"
     command("clear ChestTester")
@@ -1448,7 +1505,7 @@ def appliance_reference():
     results=[]
     timeline=[]
     recording_epoch=float(os.environ.get("MCSTUDIO_CAPTURE_EPOCH",time.time()))
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin),("stove",test_stove),("tavern-barrel",test_tavern_barrel),("kitchenware-racks",test_kitchenware_racks),("kitchen-shelf",test_kitchen_shelf),("shawarma-spit",test_shawarma_spit),("trash-can",test_trash_can)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe),("oil-pot",test_oil_pot),("enamel-basin",test_enamel_basin),("stove",test_stove),("tavern-barrel",test_tavern_barrel),("kitchenware-racks",test_kitchenware_racks),("kitchen-shelf",test_kitchen_shelf),("shawarma-spit",test_shawarma_spit),("trash-can",test_trash_can),("glassware-holder",test_glassware_holder),("tilted-rack",test_tilted_rack),("circular-rack",test_circular_rack),("bottle-holder",test_bottle_holder),("bar-cabinet",test_bar_cabinet)]:
         station_start=max(0,time.time()-recording_epoch)
         try:
             ensure_world(logpath)
