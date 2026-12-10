@@ -2,6 +2,7 @@ package io.github.mcstudio.handsonchest;
 
 import com.pockyl.diegesis.api.Diegesis;
 import com.pockyl.diegesis.api.state.StationSchema;
+import com.pockyl.diegesis.api.state.ControlSpec;
 import com.pockyl.diegesis.api.station.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -22,6 +23,7 @@ import org.slf4j.LoggerFactory;
 public final class CookeryAppliances {
     private static final String NS="kaleidoscope_cookery";
     private static final StationSchema SCHEMA=StationSchema.builder().build();
+    private static final StationSchema TEAPOT=StationSchema.builder().control("transfer_serial",ControlSpec.stepped(0,100000,100000,0).locked()).control("transfer_kind",ControlSpec.stepped(0,3,3,0).locked()).build();
     private CookeryAppliances(){}
     static void register(){
         for(String name:List.of("steamer","stockpot","teapot","millstone")){
@@ -33,7 +35,7 @@ public final class CookeryAppliances {
             };
             var builder=Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":"+name)).toList())
-                .orientation(StationType.Orientation.BLOCK).schema(SCHEMA)
+                .orientation(StationType.Orientation.BLOCK).schema(name.equals("teapot")?TEAPOT:SCHEMA)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&supports(p.level().getBlockEntity(pos),method,name))
                 .logic(ctx->new Logic(name)).leaveWhenHurt();
             if(name.equals("steamer")||name.equals("stockpot"))builder.hidesBlock();
@@ -59,7 +61,8 @@ public final class CookeryAppliances {
     }
     private static final class Logic implements StationLogic{
         private final String name;
-        private long last=-1000;
+        private long last=-1000,lastTransfer=-1000;
+        private int transferSerial;
         Logic(String name){this.name=name;}
         @Override public void onCustomAction(StationContext ctx,Player p,String action,CompoundTag data){
             if(ctx.isClientSide()||!ctx.users().contains(p)||ctx.level().getGameTime()-last<4)return;
@@ -101,6 +104,12 @@ public final class CookeryAppliances {
                 if(from< -1||from>=36)return;
                 ItemStack held=from<0?p.inventoryMenu.getCarried():p.getInventory().getItem(from);
                 if(held.isEmpty())return;
+                int transferKind=0;
+                if(name.equals("teapot")){
+                    if(l.getGameTime()-lastTransfer<24)return;
+                    if(held.is(net.minecraft.world.item.Items.WATER_BUCKET))transferKind=1;
+                    else if(held.is(net.minecraft.world.item.Items.BUCKET))transferKind=2;
+                }
                 boolean changed=switch(name){
                     case "steamer" -> !lid&&call(be,"placeFood",l,p,held);
                     case "stockpot" -> !lid&&(call(be,"onLitClick",l,p,held)||call(be,"addSoupBase",l,p,held)
@@ -118,6 +127,11 @@ public final class CookeryAppliances {
                     default -> false;
                 };
                 if(changed){
+                    if(transferKind!=0){
+                        ctx.state().setControl("transfer_kind",transferKind);
+                        ctx.state().setControl("transfer_serial",++transferSerial%100001);
+                        lastTransfer=l.getGameTime();
+                    }
                     ItemStack kept=held.isEmpty()?ItemStack.EMPTY:held;
                     if(from<0)p.inventoryMenu.setCarried(kept);
                     else if(p.getInventory().getItem(from)==held||p.getInventory().getItem(from).isEmpty())p.getInventory().setItem(from,kept);

@@ -26,6 +26,20 @@ public final class CookeryApplianceBehavior implements StationBehavior {
     @Override public void frame(StationView v,float dt){
         var state=v.level().getBlockState(v.pos());
         String block=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        if(block.equals("kaleidoscope_cookery:teapot")){
+            var m=TeapotTransferPose.sample(v);
+            v.node("mouth").ifPresent(n->n.setEnabled(m.phase()>=1));
+            v.node("take").ifPresent(n->n.setEnabled(m.phase()>=1));
+            v.node("transfer_bucket").ifPresent(n->{
+                boolean moving=m.kind()!=0&&m.phase()<1;
+                n.setVisible(moving);
+                if(!moving)return;
+                n.setVisual(com.pockyl.diegesis.api.scene.Visual.ofItem(m.kind()==1&&m.phase()<.5F?net.minecraft.world.item.Items.WATER_BUCKET:net.minecraft.world.item.Items.BUCKET));
+                n.moveTo(m.kind()==1?4*(1-m.arc()):-10,m.kind()==1?2*m.arc():-12,0,0);
+                n.rotateTo(0,0,m.kind()==1?75*m.arc():0,0);
+            });
+            return;
+        }
         if(block.equals("kaleidoscope_tavern:barrel")){
             float angle=BarrelLidPose.angle(v);
             float rad=angle*net.minecraft.util.Mth.DEG_TO_RAD;

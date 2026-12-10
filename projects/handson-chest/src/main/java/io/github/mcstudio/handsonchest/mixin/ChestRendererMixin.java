@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ChestRendererMixin {
     @Unique private final WeakHashMap<BlockEntity,double[]> mcstudio$panMotion=new WeakHashMap<>();
     @Unique private BlockEntity mcstudio$pushedPan;
+    @Unique private BlockEntity mcstudio$pushedTea;
     @Inject(method="render",at=@At("HEAD"))
     private void mcstudio$renderWok(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
         if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_cookery:pot"))return;
@@ -56,9 +57,28 @@ abstract class ChestRendererMixin {
             if(motion[2]!=band){motion[2]=band;org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info("MCSTUDIO_WOK_RENDER {} {} {}",(int)serial,lift,tilt);}
         }
     }
+    @Inject(method="render",at=@At("HEAD"))
+    private void mcstudio$pourTea(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
+        if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_cookery:teapot"))return;
+        var v=DiegesisClient.station(entity.getBlockPos()).filter(w->w.type().id().getPath().equals("cookery_teapot")&&w.isInUse()).orElse(null);
+        if(v==null)return;
+        var sample=io.github.mcstudio.handsonchest.client.TeapotTransferPose.sample(v);
+        if(sample.kind()!=2||sample.phase()>=1)return;
+        // Only move the free-standing pot; never lift an attached chain or stand.
+        var state=entity.getBlockState();
+        for(var property:state.getProperties())if(property instanceof net.minecraft.world.level.block.state.properties.IntegerProperty i&&i.getName().equals("variant")&&state.getValue(i)!=0)return;
+        var facing=state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        var spout=facing.getClockWise();
+        pose.pushPose();mcstudio$pushedTea=entity;
+        pose.translate(.5,.28F*sample.arc(),.5);
+        pose.mulPose(new Quaternionf().rotationAxis(-.86F*sample.arc(),-spout.getStepZ(),0,spout.getStepX()));
+        pose.translate(-.5,0,-.5);
+    }
+
     @Inject(method="render",at=@At("RETURN"))
     private void mcstudio$restoreWok(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
         if(mcstudio$pushedPan==entity){pose.popPose();mcstudio$pushedPan=null;}
+        if(mcstudio$pushedTea==entity){pose.popPose();mcstudio$pushedTea=null;}
     }
 
     @Inject(method="render",at=@At("HEAD"),cancellable=true)

@@ -9,10 +9,10 @@
     ],
     "target": [
       8,
-      9,
+      10,
       8
     ],
-    "fov": 40,
+    "fov": 44,
     "transition": 0.4,
     "interactive_at": 0.85,
     "orbit": {
@@ -93,6 +93,17 @@
         ]
       },
       "tooltip": "handson_chest.cookery.take"
+    },
+    {
+      "id": "transfer_bucket",
+      "pos": [
+        8,
+        17,
+        8
+      ],
+      "scale": 0.65,
+      "pickable": false,
+      "hidden": true
     }
   ]
 }
