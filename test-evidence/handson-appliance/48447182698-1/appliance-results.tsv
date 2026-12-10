@@ -1,0 +1,8 @@
+station	status	detail
+steamer	PASS	native completed processing verified
+teapot	PASS	native completed processing verified
+wok	FAIL	RuntimeError('Timeout waiting for <lambda>')
+stockpot	PASS	native completed processing verified
+tavern-tap-valve	PASS	native completed processing verified
+tavern-shaker-full	FAIL	AssertionError('0, 81, 0 has the following block data: {result: {}, Storage: {Size: 3, Items: []}, x: 0, y: 81, z: 0, id: "kaleidoscope_tavern:shaker"}\n')
+tavern-pressing-tub	PASS	native completed processing verified
