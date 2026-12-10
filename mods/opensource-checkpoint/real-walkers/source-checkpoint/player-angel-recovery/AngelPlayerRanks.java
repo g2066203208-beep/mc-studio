@@ -1,6 +1,5 @@
 package dev.realwalkers;
 
-import angelgate.Gate;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import java.util.Collections;
 import java.util.Optional;
@@ -29,9 +28,9 @@ public final class AngelPlayerRanks {
     private static final Set<net.minecraft.server.network.ServerGamePacketListenerImpl> ANNOUNCED=Collections.newSetFromMap(new WeakHashMap<>());
     private AngelPlayerRanks(){}
     public static int wings(Player player){
-        int raw=rank(player,objective(player.getScoreboard(),false));
-        return raw>=1&&raw<=6?raw:Gate.angel(player)?2:0;
+        return SharedCharacterProfile.read(player).angelWings();
     }
+    static int rawRank(Player p){return rank(p,objective(p.getScoreboard(),false));}
     private static ScoreHolder holder(Player p){return ScoreHolder.forNameOnly(p.getUUID().toString());}
     private static int rank(Player p,Objective objective){
         if(objective==null)return 0;

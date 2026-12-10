@@ -25,7 +25,7 @@ final class UndeadSix {
     private static final int[][] N={{-1,0,0},{1,0,0},{0,-1,0},{0,1,0},{0,0,-1},{0,0,1}};
     private static ResourceLocation tex(String name){return ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/undead/"+name+".png");}
     static boolean render(EntityRendererProvider.Context context,Walker w,float yaw,float partial, PoseStack pose,MultiBufferSource bs,int light){
-        int stage=w.undeadStage(); if(stage<3||stage>6)return false;
+        int stage=SharedCharacterProfile.read(w).undeadStage(); if(stage<3||stage>6)return false;
         if(world!=context){
             world=context; wide=new Spectral(context,false,false); slim=new Spectral(context,true,false);
             fragmentWide=new Spectral(context,false,true);fragmentSlim=new Spectral(context,true,true);
