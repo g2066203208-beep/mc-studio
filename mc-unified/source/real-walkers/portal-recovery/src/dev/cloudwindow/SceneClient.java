@@ -83,6 +83,7 @@ public final class SceneClient {
             var10.setServerSimulationDistance(var4);
             var8.adopted = true;
             PortalFrameTelemetry.adopted(var8.dimension.toString());
+            PortalSwitchTiming.arm(var8.dimension.toString());
             armPreparedArrival(var8);
             LOG.info("NATIVE_SCENE reused detached world during authoritative transition to {} radius={}", var8.dimension,liveRadius);
             return var10;
@@ -213,6 +214,7 @@ public final class SceneClient {
       stage = null;
       REMOTE.clear();
       PortalFrameTelemetry.reset();
+      PortalSwitchTiming.clear();
       arrival = null;
       releaseCarry();
    }
@@ -306,6 +308,7 @@ public final class SceneClient {
       if(prepared==null)return;
       Minecraft mc=Minecraft.getInstance();
       if(mc.level!=prepared.scene.level||mc.player==null||mc.player.level()!=mc.level)return;
+      PortalSwitchTiming.mark(PortalSwitchTiming.Phase.FIRST_TARGET_STAGE);
       Vec3 eye=event.getCamera().getPosition();
       int cx=(int)Math.floor(eye.x)>>4,cz=(int)Math.floor(eye.z)>>4;
       if(!HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)
@@ -347,7 +350,10 @@ public final class SceneClient {
             prepared.mergeFrames++;
          }else submitted=prepared.scene.drawSubmittedLayers(event,0,0,0);
          prepared.lease.submittedDestinationLayers(submitted);
-         if(submitted>0)PortalFrameTelemetry.submitted();
+         if(submitted>0){
+            PortalFrameTelemetry.submitted();
+            PortalSwitchTiming.mark(PortalSwitchTiming.Phase.FIRST_PREBUILT_LAYERS);
+         }
          if(submitted>0&&!prepared.reportedFirstDraw){
             prepared.reportedFirstDraw=true;
             LOG.info("NATIVE_SCENE submitted {} prebuilt destination layers on first eligible render for {}",submitted,
