@@ -2,6 +2,7 @@ package io.github.mcstudio.handsonchest;
 
 import com.pockyl.diegesis.api.Diegesis;
 import com.pockyl.diegesis.api.state.StationSchema;
+import com.pockyl.diegesis.api.state.ControlSpec;
 import com.pockyl.diegesis.api.station.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,6 +35,7 @@ import java.util.List;
 public final class TavernAppliances {
     private static final String NS="kaleidoscope_tavern";
     private static final StationSchema SCHEMA=StationSchema.builder().build();
+    private static final StationSchema SHAKER=StationSchema.builder().control("lid_open",ControlSpec.stepped(0,1,1,0).locked()).build();
     private static final TagKey<Item> COCKTAIL=TagKey.create(Registries.ITEM,ResourceLocation.fromNamespaceAndPath(NS,"cocktail_ingredient"));
     private TavernAppliances(){}
     static void register(){
@@ -41,7 +43,7 @@ public final class TavernAppliances {
             var builder=Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":"+name)).toList())
                 .when(s->!name.equals("barrel")||top(s))
-                .orientation(StationType.Orientation.BLOCK).schema(SCHEMA)
+                .orientation(StationType.Orientation.BLOCK).schema(name.equals("shaker")?SHAKER:SCHEMA)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&resolve(p.level(),pos,state,name)!=null)
                 .logic(ctx->new Logic(name)).leaveWhenHurt();
             if(name.equals("tap"))builder.hidesBlock();
@@ -115,13 +117,19 @@ public final class TavernAppliances {
                     return;
                 }
                 if(name.equals("shaker")){
+                    if(action.equals("lid")){
+                        if(!p.inventoryMenu.getCarried().isEmpty())return;
+                        ctx.state().setControl("lid_open",ctx.state().getControl("lid_open")>.5F?0:1);
+                        return;
+                    }
                     if(action.equals("take")){
+                        if(ctx.state().getControl("lid_open")>.5F)return;
                         // Original pickup uses the real main hand. Never replace
                         // a selected item with a fake empty stack.
                         if(p.getMainHandItem().isEmpty()&&p.inventoryMenu.getCarried().isEmpty())nativeInteract(ctx,p,true);
                     }else if(action.equals("use")){
                         ItemStack stack=p.inventoryMenu.getCarried();
-                        if(!stack.isEmpty()&&stack.is(COCKTAIL)&&Boolean.TRUE.equals(be.getClass().getMethod("addIngredient",ItemStack.class,LivingEntity.class).invoke(be,stack,p))){
+                        if(ctx.state().getControl("lid_open")>.5F&&!stack.isEmpty()&&stack.is(COCKTAIL)&&Boolean.TRUE.equals(be.getClass().getMethod("addIngredient",ItemStack.class,LivingEntity.class).invoke(be,stack,p))){
                             p.inventoryMenu.setCarried(stack.isEmpty()?ItemStack.EMPTY:stack);
                             p.getInventory().setChanged();
                         }
