@@ -1,0 +1,182 @@
+{
+  "work_plane": 3,
+  "idle_visible": false,
+  "camera": {
+    "position": [
+      8,
+      36,
+      -24
+    ],
+    "target": [
+      8,
+      5,
+      8
+    ],
+    "fov": 39,
+    "transition": 0.4,
+    "interactive_at": 0.85,
+    "orbit": {
+      "yaw": [
+        -70,
+        70
+      ],
+      "pitch": [
+        -20,
+        15
+      ],
+      "zoom": [
+        0.85,
+        1.6
+      ],
+      "speed": 180,
+      "step": 0.1,
+      "glide": 14
+    }
+  },
+  "interface": {
+    "hide_player": true,
+    "inventory_panel": false,
+    "counts_on_top": false,
+    "hover_outline": true,
+    "carry_lift": 3,
+    "outline_color": "#FFFFFFFF"
+  },
+  "inventory_drawer": {
+    "layout": "rows",
+    "side": "bottom",
+    "align": 0.5,
+    "style": "panel",
+    "always_open": true,
+    "compact": false,
+    "margin": 4,
+    "carry_size": 3.2
+  },
+  "nodes": [
+    {
+      "id": "slot_0",
+      "pos": [
+        8.000000000000002,
+        3,
+        3
+      ],
+      "collider": {
+        "from": [
+          -2,
+          -3,
+          -2
+        ],
+        "to": [
+          2,
+          3,
+          2
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "slot_1",
+      "pos": [
+        12.330127018922193,
+        3,
+        5.5
+      ],
+      "collider": {
+        "from": [
+          -2,
+          -3,
+          -2
+        ],
+        "to": [
+          2,
+          3,
+          2
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "slot_2",
+      "pos": [
+        12.330127018922195,
+        3,
+        10.5
+      ],
+      "collider": {
+        "from": [
+          -2,
+          -3,
+          -2
+        ],
+        "to": [
+          2,
+          3,
+          2
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "slot_3",
+      "pos": [
+        8,
+        3,
+        13
+      ],
+      "collider": {
+        "from": [
+          -2,
+          -3,
+          -2
+        ],
+        "to": [
+          2,
+          3,
+          2
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "slot_4",
+      "pos": [
+        3.6698729810778064,
+        3,
+        10.5
+      ],
+      "collider": {
+        "from": [
+          -2,
+          -3,
+          -2
+        ],
+        "to": [
+          2,
+          3,
+          2
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "slot_5",
+      "pos": [
+        3.6698729810778064,
+        3,
+        5.5
+      ],
+      "collider": {
+        "from": [
+          -2,
+          -3,
+          -2
+        ],
+        "to": [
+          2,
+          3,
+          2
+        ]
+      },
+      "takes_items": true
+    }
+  ]
+}

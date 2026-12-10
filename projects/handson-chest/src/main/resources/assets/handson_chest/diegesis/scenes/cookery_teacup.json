@@ -1,0 +1,108 @@
+{
+  "work_plane": 2,
+  "idle_visible": false,
+  "camera": {
+    "position": [
+      8,
+      27,
+      -23
+    ],
+    "target": [
+      8,
+      3,
+      8
+    ],
+    "fov": 37,
+    "transition": 0.4,
+    "interactive_at": 0.85,
+    "orbit": {
+      "yaw": [
+        -70,
+        70
+      ],
+      "pitch": [
+        -20,
+        15
+      ],
+      "zoom": [
+        0.85,
+        1.6
+      ],
+      "speed": 180,
+      "step": 0.1,
+      "glide": 14
+    }
+  },
+  "interface": {
+    "hide_player": true,
+    "inventory_panel": false,
+    "counts_on_top": false,
+    "hover_outline": true,
+    "carry_lift": 3,
+    "outline_color": "#FFFFFFFF"
+  },
+  "inventory_drawer": {
+    "layout": "rows",
+    "side": "bottom",
+    "align": 0.5,
+    "style": "panel",
+    "always_open": true,
+    "compact": false,
+    "margin": 4,
+    "carry_size": 3.2
+  },
+  "nodes": [
+    {
+      "id": "slot_0",
+      "pos": [
+        8,
+        2,
+        8
+      ],
+      "collider": {
+        "from": [
+          -7,
+          -1.5,
+          -7
+        ],
+        "to": [
+          7,
+          1.5,
+          7
+        ]
+      },
+      "takes_items": true
+    },
+    {
+      "id": "pouring_pot",
+      "pos": [
+        8,
+        11,
+        8
+      ],
+      "scale": 0.8,
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "pouring_stream",
+      "pos": [
+        8,
+        2,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/teapot/stream_in",
+        "anchor": [
+          8,
+          6,
+          8
+        ],
+        "tint": "#C0AD8546",
+        "translucent": true
+      },
+      "pickable": false,
+      "hidden": true
+    }
+  ]
+}
