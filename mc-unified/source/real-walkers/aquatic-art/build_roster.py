@@ -189,7 +189,7 @@ for scr in bpy.data.screens:
     for a in scr.areas:
         if a.type=='VIEW_3D':
             sp=a.spaces.active;sp.region_3d.view_perspective='CAMERA';sp.shading.color_type='MATERIAL'
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Pixel-Redesign.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Refined.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
 (OUT/"manifest.json").write_text(json.dumps(counts,ensure_ascii=False,indent=2))
 if "--no-render" not in sys.argv:
     if VANILLA and FIRST and "--tight" in sys.argv:
