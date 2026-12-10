@@ -960,6 +960,14 @@ def test_tavern_shaker():
     for i in range(3):
         command(f'item replace entity ChestTester inventory.{i} with minecraft:potion[minecraft:potion_contents={{potion:"minecraft:water"}}]')
     time.sleep(1)
+    # Closed cap is a real separately targeted part, not a decorative hotspot.
+    hx,hy=node_at(sid,"shaker_lid")
+    x("mousemove",hx,hy)
+    time.sleep(.5)
+    snapshot("tavern-shaker-lid-hover")
+    x("click",1)
+    time.sleep(1.1)
+    snapshot("tavern-shaker-lid-open")
     for i in range(3):
         appliance_put(sid,i)
         snapshot("tavern-shaker-input-"+str(i+1))
@@ -967,6 +975,10 @@ def test_tavern_shaker():
     assert len(re.findall(r'id:\s*"minecraft:potion"',state))==3,state
     assert len(re.findall(r'id:\s*"minecraft:potion"',player_inventory()))==0,"Potion still in player inventory"
     assert ref_count("minecraft:glass_bottle")==3,"Three empty bottles must be returned"
+    # The lid now lies beside the cup; use its moved collider to close it.
+    click_at(*node_at(sid,"shaker_lid"))
+    time.sleep(1.1)
+    snapshot("tavern-shaker-lid-closed")
     click_at(*node_at(sid,"take"))
     wait_for(lambda:"kaleidoscope_tavern:shaker" in player_inventory(),10)
     assert "Test passed" in command("execute if block 0 81 0 minecraft:air"),"Shaker did not become a held item"
