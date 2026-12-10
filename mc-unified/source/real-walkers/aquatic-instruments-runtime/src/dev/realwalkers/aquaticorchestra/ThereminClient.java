@@ -147,7 +147,7 @@ public final class ThereminClient {
     private static void quad(PoseStack p,VertexConsumer v,int c,double... xyz){
         for(int i=0;i<12;i+=3)v.addVertex(p.last(),(float)xyz[i],(float)xyz[i+1],(float)xyz[i+2]).setColor(c>>>16&255,c>>>8&255,c&255,255);
     }
-    private static void box(PoseStack p,VertexConsumer v,int c,double x,double y,double z,double X,double Y,double Z){
+    static void box(PoseStack p,VertexConsumer v,int c,double x,double y,double z,double X,double Y,double Z){
         quad(p,v,c,x,y,z,x,Y,z,X,Y,z,X,y,z);quad(p,v,c,X,y,Z,X,Y,Z,x,Y,Z,x,y,Z);
         quad(p,v,c,x,y,Z,x,Y,Z,x,Y,z,x,y,z);quad(p,v,c,X,y,z,X,Y,z,X,Y,Z,X,y,Z);
         quad(p,v,c,x,Y,z,x,Y,Z,X,Y,Z,X,Y,z);quad(p,v,c,x,y,Z,x,y,z,X,y,z,X,y,Z);

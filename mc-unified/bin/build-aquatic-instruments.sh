@@ -18,6 +18,7 @@ CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.t
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SaxManualInputCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TrumpetFingeringCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.ThereminFieldCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TromboneSlideCheck
 mkdir -p "$(dirname "$F")"
 "$J/jar" --create --file "$O/mod.jar" -C "$O" dev -C "$S/resources" .
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
@@ -34,6 +35,10 @@ if [ -f "$TRUMPET_SOURCE/verified.json" ]; then
   python3 "$S/stage_trumpet_notes.py" "$TRUMPET_SOURCE" "$O/staged-audio"
 fi
 python3 "$S/stage_theremin_tone.py" "$O/staged-audio"
+TROMBONE_SOURCE="${AQUATIC_TROMBONE_SOURCE:-$N/../deliverables/aquatic-audio-sources/iowa-tenor-trombone-ff}"
+if [ -f "$TROMBONE_SOURCE/verified.json" ]; then
+  python3 "$S/stage_trombone_notes.py" "$TROMBONE_SOURCE" "$O/staged-audio"
+fi
 "$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
 "$J/jar" tf "$F" | grep -Fx "aquaticorchestra-performance.client.mixins.json"
