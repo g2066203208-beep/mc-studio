@@ -24,19 +24,18 @@ def mantis_shrimp(k,voxels):
     shell=hood("52967A","326F67","7AB8A0","254E59")
     for side in (-1,1):
         x=lambda n:n if side>0 else -1-n
-        for a,y,z,c in ((2,-2,34,"5B9D84"),(3,-3,34,"387D71"),(3,-3,35,"4B9A89"),
-                        (4,-3,35,"4B9A89"),(4,-4,35,"77AB8B"),(4,-4,36,"5A9A83"),
-                        (5,-4,36,"66A78A"),(5,-5,36,"81B58B"),(5,-5,37,"81B58B"),
-                        (6,-5,37,"A4C294"),(6,-6,37,"A4C294")):
+        for a,y,z,c in ((3,-3,34,"387D71"),(3,-3,35,"4B9A89"),(4,-3,35,"4B9A89"),
+                        (2,-2,35,"81B58B"),(2,-3,35,"A4C294"),(1,-4,35,"DFC97F")):
             shell[x(a),y,z]=c
-        for a in range(5,8):
-            for z in range(37,40):
-                if a==7 and z==39:continue
-                shell[x(a),-6,z]="C08255" if z==37 else "D8AB69"
-                shell[x(a),-7,z]="F3D392" if a==5 or z==39 else "D6A66A"
-        shell[x(6),-8,38]="273344"
-        shell[x(6),-8,39]="537883"
-        shell[x(5),-8,39]="F5EACC"
+        # Blocky stalk eyes. The 3×3 gold rim surrounds a dark blue-green pupil.
+        for a in range(3,6):
+            for z in range(35,38):
+                if a==5 and z==37:continue
+                shell[x(a),-4,z]="C08255" if z==35 else "D8AB69"
+                shell[x(a),-5,z]="F3D392" if (a==3 or z==37) else "D6A66A"
+        shell[x(4),-6,36]="273344"
+        shell[x(4),-6,37]="537883"
+        shell[x(3),-6,37]="F5EACC"
     voxels(k,"螳螂虾｜翡翠全头罩与双凸眼",shell)
     tail={}
     for y,half,lo,hi in ((2,2,12,15),(3,2,12,15),(4,2,11,14),
@@ -49,20 +48,12 @@ def mantis_shrimp(k,voxels):
     voxels(k,"螳螂虾｜分节扇尾",tail)
     for s,side in ((-1,"右"),(1,"左")):
         fist={}
-        shift=-1 if k.slim else 0
-        # Stand-off segmented plates follow shoulder → elbow → wrist → club.
-        for z,lo,hi,f,b in [(21,7,8,0,2),(20,7,9,0,2),(19,7,9,0,2),
-                            (18,7,8,-1,2),(17,7,8,-1,2),(16,7,9,-2,1),
-                            (15,7,9,-2,1),(14,6,9,-3,1),(13,6,9,-4,1),
-                            (12,6,9,-5,0),(11,6,9,-5,-1),(10,7,8,-4,-2)]:
-            for a in range(lo,hi+1):
-                for y in range(f,b+1):
-                    if a==lo and 15<=z<=21 and y==-1 and z%2:continue
-                    x=a+shift if s>0 else -1-(a+shift)
-                    fist[x,y,z]=("F4BF75" if z>=12 else "B46D51") if y<=-4 else (
-                        "87B99B" if a==hi and z in (20,18,16,14) else
-                        "539782" if a==hi else "315F60")
-        voxels(k,"螳螂虾｜"+side+"前臂节甲与锤肢",fist)
+        for z,across,front,back in [(11,(6,8),-3,1),(12,(5,9),-4,1),(13,(5,9),-4,2),(14,(5,8),-3,2),(15,(6,8),-2,1)]:
+            for a in range(across[0],across[1]+1):
+                for y in range(front,back+1):
+                    x=a if s>0 else -1-a
+                    fist[x,y,z]=("E9AA60" if z==13 else "C77851") if y<=-3 else "4A8E79" if a==across[1] else "325E61"
+        voxels(k,"螳螂虾｜"+side+"短锤",fist)
 
 def pistol_shrimp(k,voxels):
     shell=hood("BC7263","925356","D99580","704154",False)
@@ -83,41 +74,17 @@ def pistol_shrimp(k,voxels):
     voxels(k,"枪虾｜小钳",small)
 
 def eel(k,voxels):
-    spine={}
-    # Smooth collar sweep framing the player head, without changing the face.
-    for y in range(-2,5):
-        for x in (-5,4):
-            for z in range(27+(y<0),31):
-                if y==-2 and z!=29:continue
-                spine[x,y,z]="BFA75B" if z==28 else "254C50" if z==30 else "3D6C64"
-    for x in range(-4,4):
-        for y in (4,5):
-            for z in range(25,30):
-                if y==5 and abs(x+.5)>2.5:continue
-                spine[x,y,z]="264B4D" if z>26 else "56796A"
-    voxels(k,"电鳗｜橄榄色头鳃（露原脸）",spine)
-    body={}
-    # One continuous dark back taper and a long S-shaped tail with amber fin edge.
-    for z in range(14,25):
-        w=1 if z>=23 else 2 if z>=20 else 3
-        for x in range(-w,w):
-            for y in range(2,5 if 15<=z<=21 else 4):
-                body[x,y,z]="3D6C64" if y>=3 else "254C50"
-    for y,c,w,lo,hi in [(3,0,3,12,16),(4,0,3,12,16),(5,-1,3,11,15),(6,-2,2,11,15),
-       (7,-3,2,10,14),(8,-4,2,10,14),(9,-6,2,10,14),(10,-8,2,10,13),(11,-9,2,10,13),
-       (12,-10,2,10,13),(13,-11,2,10,12),(14,-11,2,11,13),(15,-11,2,11,13),
-       (16,-10,2,11,14),(17,-10,1,12,14),(18,-9,1,12,15),(19,-8,1,13,15),
-       (20,-7,1,14,15),(21,-6,1,14,16),(22,-5,1,15,16),(23,-4,1,15,15)]:
+    tail={}
+    for y,c,w,lo,hi in [(2,0,2,12,15),(3,0,2,12,15),(4,-1,2,11,14),(5,-2,2,10,13),
+        (6,-3,1,10,12),(7,-4,1,9,11),(8,-5,1,9,11),(9,-6,1,8,10),(10,-6,1,8,10),
+        (11,-5,1,8,9),(12,-4,1,8,9),(13,-3,1,9,10),(14,-2,1,9,9)]:
         for x in range(c-w,c+w):
             for z in range(lo,hi+1):
-                body[x,y,z]="356963" if z>=hi-1 else "213B47"
-            if abs(x+.5-c)<=1 or y>=8:
-                body[x,y,lo-1]="F4D78C" if y%4 in (1,2) else "CCA674"
-    voxels(k,"电鳗｜贯通鱼背与长弯尾",body)
-    stripes={}
+                tail[x,y,z]="DFC778" if z==hi else "51476D" if z>lo else "756392"
+    voxels(k,"电鳗｜长弯尾和金色电纹",tail)
+    fins={}
     for s in (-1,1):
-        for x,y,z,c in ((4,0,21,"3D6C64"),(4,0,20,"BD9D62"),
-                        (4,0,19,"ECD28D"),(4,1,18,"679885"),(4,1,17,"345D56"),
-                        (4,2,16,"345D56"),(4,-1,19,"D9B876")):
-            stripes[x if s>0 else -1-x,y,z]=c
-    voxels(k,"电鳗｜侧身金线",stripes)
+        for x,y,z,c in ((4,-1,29,"8677A6"),(4,0,29,"736895"),(4,0,30,"DBCA80"),
+                        (5,1,30,"AC91BD"),(5,1,31,"EED48A"),(6,2,31,"766995"),(6,2,32,"E4C987")):
+            fins[x if s>0 else -1-x,y,z]=c
+    voxels(k,"电鳗｜两侧细长电鳍",fins)
