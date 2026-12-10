@@ -1,22 +1,22 @@
-name: CI queue safe deduplication
+name: CI emergency stop all outstanding Actions
 on:
   push:
     branches: [main]
-    paths: ['scripts/actions-queue-cleanup.py', '.github/workflows/ci-queue-cleanup.yml']
+    paths: ['scripts/actions-emergency-stop.py', '.github/workflows/ci-queue-cleanup.yml']
   workflow_dispatch:
 permissions:
   actions: write
   contents: read
 concurrency:
   group: ci-queue-safe-deduplication
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
-  cleanup:
+  emergency-stop:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Cancel only obsolete queued work (never running or Pages)
+      - name: Cancel every outstanding run as of this request, including running jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/actions-queue-cleanup.py --apply
+        run: python3 scripts/actions-emergency-stop.py
