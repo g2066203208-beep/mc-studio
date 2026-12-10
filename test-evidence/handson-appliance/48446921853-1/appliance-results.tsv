@@ -1,0 +1,8 @@
+station	status	detail
+steamer	PASS	native completed processing verified
+teapot	PASS	native completed processing verified
+wok	FAIL	RuntimeError('Timeout waiting for <lambda>')
+stockpot	PASS	native completed processing verified
+tavern-tap-valve	PASS	native completed processing verified
+tavern-shaker-full	PASS	native completed processing verified
+tavern-pressing-tub	PASS	native completed processing verified
