@@ -49,7 +49,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
             float var22 = actorMotion.get(var8, var20);
             var actor = actorMotion.overlay;
             boolean jumping = !var4.onGround() && !var4.isInWater() && !var4.isPassenger() && !var20;
-            float strike = Math.max(var4.swinging ? .65f : 0, var4.getAttackAnim(var7));
+            float strike = WingCombatSignal.strength(var4,var7);
             actor.update(var8, var6, var4.isCrouching(), strike, jumping, var4.yBodyRot);
             float idlePhase = WingIdle.phase(var8, var4.getId());
             float var15 = (var8 / 20.0F + (float)Math.floorMod(var4.getId(), 19) * 0.041F) % 0.91F;
