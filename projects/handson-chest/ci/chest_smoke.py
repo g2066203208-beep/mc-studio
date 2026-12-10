@@ -892,7 +892,10 @@ def test_tavern_tap():
     time.sleep(2)
     snapshot("tavern-tap-closed")
     px,py=node_at(sid,"lid")
+    server_log=Path("artifacts/server.log")
+    offset=len(server_log.read_text(errors="replace"))
     x("mousemove",px,py)
+    time.sleep(.35)
     x("mousedown",1)
     try:
         for step in range(1,16):
@@ -900,13 +903,18 @@ def test_tavern_tap():
             time.sleep(.045)
             if step==8:snapshot("tavern-tap-half-turn")
     finally:x("mouseup",1)
-    time.sleep(.8)
-    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:tap[open=true]"),"Native tap did not open"
-    snapshot("tavern-tap-open")
-    click_at(*node_at(sid,"lid"))
-    assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:tap[open=false]"),"Native tap did not close"
+    # The real empty tap opens for only six ticks. The native action trace
+    # records both authoritative block states synchronously, before auto-close.
+    wait_for(lambda:"MCSTUDIO_TAP_NATIVE false true" in server_log.read_text(errors="replace")[offset:],5)
+    wait_for(lambda:"Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:tap[open=false]"),5)
     snapshot("tavern-tap-reclosed")
-    print("PASS native tap valve state; connected dispensing remains a separate test",flush=True)
+    offset=len(server_log.read_text(errors="replace"))
+    click_at(*node_at(sid,"lid"))
+    wait_for(lambda:"MCSTUDIO_TAP_NATIVE false true" in server_log.read_text(errors="replace")[offset:],5)
+    wait_for(lambda:"Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:tap[open=false]"),5)
+    assert server_log.read_text(errors="replace")[offset:].count("MCSTUDIO_TAP_NATIVE")==1,"Duplicate tap action"
+    snapshot("tavern-tap-click-reclosed")
+    print("PASS native tap: drag and click, actual open transition and upstream automatic closure; connected dispensing still separate",flush=True)
 
 def test_tavern_shaker():
     sid="handson_chest:tavern_shaker"
@@ -938,16 +946,27 @@ def test_tavern_shaker():
     x("key",str(int(m.group(1))+1))
     command("tp ChestTester 0.5 81 -1.5 0 -30")
     time.sleep(1)
+    shake_log=Path("artifacts/client.log")
+    offset=len(shake_log.read_text(errors="replace"))
     x("mousedown",3)
     try:
-        for n in range(9):
-            time.sleep(.5)
-            if n in (2,5,8):snapshot("tavern-shaker-shaking-"+str(n))
+        deadline=time.monotonic()+15
+        ticks=-1
+        # Upstream accepts 69..88 ticks for a signature cocktail. Target its
+        # centre, not wall-clock seconds or blocking screenshot subprocesses.
+        while time.monotonic()<deadline:
+            samples=re.findall(r"MCSTUDIO_SHAKER_TICKS (\d+)",shake_log.read_text(errors="replace")[offset:])
+            if samples:
+                ticks=int(samples[-1])
+                if ticks>=77:break
+            time.sleep(.025)
+        assert 77<=ticks<89,("Missed observed shaker tick window",ticks)
+        print("Shaker release at observed client use tick",ticks,flush=True)
     finally:x("mouseup",3)
     time.sleep(.8)
     result=command('data get entity ChestTester SelectedItem')
     assert "kaleidoscope_tavern:shaker_result" in result,"Original timed shaking produced no result: "+result
-    assert "mystery_cocktail" not in result,"Shaking missed the native timing window: "+result
+    assert "signature_cocktail" in result,"Expected native signature cocktail in valid timing window: "+result
     snapshot("tavern-shaker-mixed")
     command("setblock 0 81 0 kaleidoscope_tavern:empty_glassware[facing=north]")
     command("tp ChestTester 0.5 81 -1.5 0 35")
