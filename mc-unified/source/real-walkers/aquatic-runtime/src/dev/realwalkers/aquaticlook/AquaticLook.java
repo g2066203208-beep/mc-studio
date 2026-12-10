@@ -27,19 +27,21 @@ import com.mojang.logging.LogUtils;
 
 @Mod(value="aquaticlook", dist=Dist.CLIENT)
 public final class AquaticLook {
-    static final String[] KEYS={"mantis_shrimp","pistol_shrimp","eel","starfish","axolotl","jellyfish"};
+    static final String[] KEYS={"mantis_shrimp","pistol_shrimp","eel","starfish","axolotl","jellyfish","whale","octopus","orca"};
     private static final Logger LOG=LogUtils.getLogger();
     private static final ResourceLocation WHITE=ResourceLocation.fromNamespaceAndPath("aquaticlook","textures/white.png");
     private static final RenderType MATERIAL=RenderType.entityCutout(WHITE);
     private final Part[][][] meshes;
     private int selected = -1;
     private boolean firstDraw;
+    private boolean lastColossusFirstPerson;
 
     public AquaticLook(IEventBus modBus) {
         meshes=new Part[KEYS.length][][];
         loadTier(0,"original-tier03.bin",0x41513033);
         loadTier(3,"recovery-tier04.bin",0x41513034);
-        LOG.info("Aquaticlook: loaded twelve Tier 3 original and Tier 4 recovery accessory meshes");
+        loadTier(6,"colossi-tier06.bin",0x41513036);
+        LOG.info("Aquaticlook: loaded 18 Tier 3 original, Tier 4 recovery and Tier 6 colossus accessory meshes");
         modBus.addListener(this::layers);
         NeoForge.EVENT_BUS.addListener(this::commands);
     }
@@ -61,7 +63,7 @@ public final class AquaticLook {
 
     private void commands(RegisterClientCommandsEvent event) {
         var root=Commands.literal("aquaticlook").executes(c->{
-            c.getSource().sendSuccess(()->Component.literal("/aquaticlook mantis_shrimp | pistol_shrimp | eel | starfish | axolotl | jellyfish | off"),false);
+            c.getSource().sendSuccess(()->Component.literal("/aquaticlook mantis_shrimp | pistol_shrimp | eel | starfish | axolotl | jellyfish | whale | octopus | orca | off"),false);
             return 1;
         });
         for(int i=0;i<KEYS.length;i++) {
@@ -76,6 +78,7 @@ public final class AquaticLook {
     private int select(net.minecraft.commands.CommandSourceStack source,int look) {
         selected=look;
         firstDraw=false;
+        lastColossusFirstPerson=false;
         final String name=look < 0 ? "off" : KEYS[look];
         source.sendSuccess(()->Component.literal("Aquatic look: "+name),false);
         LOG.info("Aquaticlook: selected {}",name);
@@ -118,6 +121,17 @@ public final class AquaticLook {
         @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
                     float limbSwing,float limbSwingAmount,float tick,float age,float netYaw,float pitch) {
             if(selected<0 || player!=Minecraft.getInstance().player || player.isInvisible() || player.isSpectator())return;
+            // Colossus headgear is world/player geometry, not a first-person
+            // overlay. Explicitly exclude it even if a camera mod dispatches
+            // the local player renderer in first-person.
+            if(selected>=6 && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+                if(!lastColossusFirstPerson) {
+                    LOG.info("Aquaticlook: suppressed {} colossus mesh in first-person",KEYS[selected]);
+                    lastColossusFirstPerson=true;
+                }
+                return;
+            }
+            lastColossusFirstPerson=false;
             var model=getParentModel();
             boolean slim=player.getSkin().model()==PlayerSkin.Model.SLIM;
             VertexConsumer consumer=buffers.getBuffer(MATERIAL);

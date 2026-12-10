@@ -3,9 +3,9 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="aquaticlook"
-version="0.2.0"
+version="0.3.0"
 displayName="Real Walkers Aquatic Appearance"
-description="Client-only lookbook containing the accepted original tier-3 and updated tier-4 Aquatic meshes."
+description="Client-only lookbook containing the accepted tier-3, tier-4 and tier-6 Aquatic meshes."
 displayTest="IGNORE_ALL_VERSION"
 [[dependencies.aquaticlook]]
 modId="realwalkers"

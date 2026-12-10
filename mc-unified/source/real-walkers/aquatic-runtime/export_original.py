@@ -8,6 +8,8 @@ if input.name=="Real-Walkers-Aquatic-Tier03-Offense.blend":
     index={"螳螂虾":0,"枪虾":1,"电鳗":2}; tier=3
 elif input.name=="Real-Walkers-Aquatic-Tier04-Recovery.blend" and input.parent.name=="aquatic-t4-remake":
     index={"海星":0,"美西螈":1,"灯塔水母":2}; tier=4
+elif input.name=="Real-Walkers-Aquatic-Tier06-Colossi.blend" and input.parent.name=="aquatic-t6-spot":
+    index={"大鲸":0,"大章鱼":1,"虎鲸":2}; tier=6
 else:
     raise ValueError(f"Unexpected or superseded mesh source: {input}")
 roots=[o for o in bpy.data.objects if o.get("species") in index and o.get("model") in ("Steve","Alex")]
@@ -36,6 +38,9 @@ for root in roots:
             # Root attachment comes from geometry for unknown part names.
             meanz=sum(z+.5 for x,y,z,c in voxels)/len(voxels)
             bone=int(meanz>=23 or any(tag in obj.name for tag in ("头","鳃","扣","伞","触须","口腕")))
+        if tier==6:
+            meanz=sum(z+.5 for x,y,z,c in voxels)/len(voxels)
+            bone=int(meanz>=25 or any(tag in obj.name for tag in ("头罩","头盔","额冠","头饰","额头")))
         # Blender geometry is already a culled voxel shell. Verify it against
         # voxels and read its material index through the original color names.
         faces=[]
