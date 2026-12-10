@@ -8,6 +8,13 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 /** Actual world block and its upstream renderer are left intact. No artificial
  * food models cover the original contents. The actions use physical work areas. */
 public final class CookeryApplianceBehavior implements StationBehavior {
+    private boolean lidInitialized,previousLid;
+    private float lidProgress, lidClock=10;
+    private int lidBand=-1;
+    private net.minecraft.world.level.block.state.BlockState drawnBody;
+    @Override public void onSceneReady(StationView v){lidInitialized=false;drawnBody=null;lidClock=10;lidBand=-1;}
+    @Override public boolean holdsBlock(StationView v){return lidClock<.72F;}
+    private static float smooth(float t){t=net.minecraft.util.Mth.clamp(t,0,1);return t*t*(3-2*t);}
     @Override public boolean onItemClick(StationView v,String node,ItemStack stack,int button,boolean shift){
         if(v.type().id().getPath().equals("tavern_shaker")){
             if(!"mouth".equals(node)||v.state().getControl("lid_open")<.5F)return false;
@@ -42,12 +49,44 @@ public final class CookeryApplianceBehavior implements StationBehavior {
             if(b.getName().equals("has_lid"))closed=state.getValue(b);
             if(b.getName().equals("half"))half=state.getValue(b);
         }
-        final boolean lid=closed;
-        v.node("mouth").ifPresent(n->n.setEnabled(!lid));
-        v.node("take").ifPresent(n->n.setEnabled(!lid));
-        v.node("lid").ifPresent(n->n.setEnabled(!lid));
-        final float dy=block.endsWith(":steamer")&&!half?8:0;
-        v.node("lid_handle").ifPresent(n->{n.moveTo(0,dy,0,0);n.setEnabled(lid);});
+        final boolean lid=closed, bamboo=block.endsWith(":steamer");
+        if(!lidInitialized){lidInitialized=true;previousLid=lid;lidProgress=lid?0:1;}
+        if(previousLid!=lid){previousLid=lid;lidClock=0;lidBand=-1;}
+        lidClock+=Math.max(0,dt);
+        float delta=Math.min(.08F,Math.max(0,dt))/.65F;
+        lidProgress=net.minecraft.util.Mth.clamp(lidProgress+(lid?-delta:delta),0,1);
+        final float phase=lidProgress;
+        final boolean settled=lid?phase<=.001F:phase>=.999F;
+        final float dy=bamboo&&!half?8:0;
+        final float dx=17*smooth((phase-.20F)/.52F);
+        // Lift before clearing the rim, then lower at the side. Stockpot's
+        // actual lid belongs to the player when open, so its visual disappears there.
+        final float lift=4*smooth(phase/.20F)-(bamboo?11+dy:4)*smooth((phase-.72F)/.28F);
+        var body=state;
+        for(var p:state.getProperties())if(p instanceof BooleanProperty b&&b.getName().equals("has_lid"))body=body.setValue(b,false);
+        if(body.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING))
+            body=body.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,net.minecraft.core.Direction.NORTH);
+        final var canonical=body;
+        v.node("vessel_body").ifPresent(n->{
+            if(drawnBody!=canonical){n.setVisual(com.pockyl.diegesis.api.scene.Visual.ofBlock(canonical));drawnBody=canonical;}
+            n.setVisible(v.isBlockHidden());
+        });
+        final boolean handleAvailable=v.isBlockHidden()&&settled&&(lid||bamboo);
+        v.node("mouth").ifPresent(n->n.setEnabled(!lid&&settled));
+        v.node("take").ifPresent(n->n.setEnabled(!lid&&settled));
+        v.node("lid").ifPresent(n->n.setEnabled(!lid&&settled));
+        v.node("lid_handle").ifPresent(n->{n.moveTo(dx,dy+lift,0,0);n.setEnabled(handleAvailable);});
+        v.node("moving_lid").ifPresent(n->{
+            n.moveTo(dx,dy+lift,0,0);
+            n.setVisible(v.isBlockHidden()&&(bamboo||lid||phase<.999F));
+            n.setOutlineSeenOnly(true);
+            n.setOutlined(handleAvailable&&v.isFocused()&&com.pockyl.diegesis.impl.client.focus.FocusInput.get().carried()==null
+                &&v.node("lid_handle").map(NodeView::isHovered).orElse(false));
+        });
+        if(lidClock<.72F&&"1".equals(System.getenv("MCSTUDIO_UI_TEST"))&&v.isFocused()){
+            int band=(int)(lidClock*12);
+            if(band!=lidBand){lidBand=band;org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info("MCSTUDIO_VESSEL_LID {} {} {} {}",block,phase,dx,lift);}
+        }
     }
     @Override public void onEvent(StationView v,SceneEvent event){
         if(event instanceof SceneEvent.Click c){
