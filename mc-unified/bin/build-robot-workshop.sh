@@ -18,7 +18,10 @@ import json,sys,zipfile,pathlib
 jar,build=sys.argv[1:]
 name="realwalkers.client.mixins.json"
 with zipfile.ZipFile(jar) as f: spec=json.loads(f.read(name))
-for group,mods in {"mixins":["RobotBlockCollisionMixin","RobotEmptyTargetMixin","RobotContainerValidityMixin","RobotWorkbenchValidityMixin","RobotItemCombinerValidityMixin","AngelEffectExecutionMixin","AngelEffectAttributeMixin"],"client":["RobotBodyRenderMixin","RobotRealCameraMixin","RobotFirstPersonRenderMixin"]}.items():
+# Retire the brief "visual-only status" preview: effects keep vanilla behavior.
+obsolete={"AngelEffectExecutionMixin","AngelEffectAttributeMixin"}
+spec["mixins"]=[m for m in spec.get("mixins", []) if m not in obsolete]
+for group,mods in {"mixins":["RobotBlockCollisionMixin","RobotEmptyTargetMixin","RobotContainerValidityMixin","RobotWorkbenchValidityMixin","RobotItemCombinerValidityMixin"],"client":["RobotBodyRenderMixin","RobotRealCameraMixin","RobotFirstPersonRenderMixin"]}.items():
     for m in mods:
         if m not in spec.setdefault(group,[]): spec[group].append(m)
 pathlib.Path(build,name).write_text(json.dumps(spec,indent=2)+"\n")
