@@ -797,6 +797,19 @@ def test_wok_recipe():
     snapshot("wok-loaded")
     px,py=node_at(sid,"stir_area")
     x("mousemove",px,py)
+    time.sleep(.45)
+    idle_before=(block_number("Status"),block_number("StirFryCount"))
+    x("mousedown",1)
+    try:
+        time.sleep(.85)
+        snapshot("wok-stationary-hold")
+    finally:
+        x("mouseup",1)
+    time.sleep(.55)
+    idle_after=(block_number("Status"),block_number("StirFryCount"))
+    assert idle_before==idle_after,("Stationary mouse incorrectly advanced native wok",idle_before,idle_after)
+    snapshot("wok-stationary-release")
+    print("PASS wok stationary hold/release did not advance native stir state",flush=True)
     x("mousedown",1)
     accepted=[]
     started=time.monotonic()
