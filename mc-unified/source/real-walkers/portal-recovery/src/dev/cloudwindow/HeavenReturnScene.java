@@ -60,7 +60,14 @@ public final class HeavenReturnScene {
         Stage s=ACTIVE.get(player);
         boolean matches=s!=null&&s.contains(x>>4,z>>4)&&
             s.contains(player.getBlockX()>>4,player.getBlockZ()>>4);
-        if(s==null||!matches&&now-s.created>=18||now-s.created>=REFRESH_TICKS){
+        boolean center=matches&&HeavenReturnWindow.interior(s.cx,x>>4,WIDTH)
+            &&HeavenReturnWindow.interior(s.cz,z>>4,WIDTH);
+        // Wide prewarm may already cover only an edge after fast movement. Re-center
+        // while stable, but do not invalidate a streamed usable scene on the last ticks of a fall.
+        boolean descent=velocity.y<-.18&&player.getY()<=angelgate.Gate.HEAVEN_FLOOR+10;
+        if(s==null||(WIDE
+            ? HeavenReturnWindow.replace(now-s.created,matches,center,descent,s.next>=COUNT,REFRESH_TICKS)
+            : !matches&&now-s.created>=18||now-s.created>=REFRESH_TICKS)){
             s=new Stage((x-8*(WIDTH-1))>>4,(z-8*(WIDTH-1))>>4,now);ACTIVE.put(player,s);
             LOG.info("HEAVEN_WARM staged token={} Overworld patch minChunk={},{} from {}",s.token,s.cx,s.cz,world.dimension().location());
         }
