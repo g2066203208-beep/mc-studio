@@ -13,7 +13,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import org.joml.Vector3f;
 
-final class NightmareModel extends PlayerModel<Walker> {
+final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> extends PlayerModel<T> {
     private static final ResourceLocation WHITE=ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/undead/recovery_white.png");
     private static final RenderType SHADE=RenderType.entityTranslucentCull(WHITE);
     private static final int MAX_CACHED=32;
@@ -49,8 +49,11 @@ final class NightmareModel extends PlayerModel<Walker> {
           {arm,12,4,slim?-2:-3,-2,40,16,40,32},{arm,12,4,-1,-2,32,48,48,48},
           {4,12,4,-2,0,0,16,0,32},{4,12,4,-2,0,16,48,0,48}};
     }
-    @Override public void setupAnim(Walker actor,float phase,float speed,float age,float yaw,float pitch){
+    @Override public void setupAnim(T actor,float phase,float speed,float age,float yaw,float pitch){
         super.setupAnim(actor,phase,speed,age,yaw,pitch);
+        sample(actor,speed,age);
+    }
+    void sample(T actor,float speed,float age){
         active=cache.computeIfAbsent(actor.getUUID(),this::bake);
         if(cache.size()>MAX_CACHED)cache.pollFirstEntry();
         combat=WingCombatSignal.strength(actor,Math.clamp(age-actor.tickCount,0,1))>.05f
@@ -58,6 +61,17 @@ final class NightmareModel extends PlayerModel<Walker> {
         var camera=Minecraft.getInstance().cameraEntity;
         far=camera!=null&&camera.distanceToSqr(actor)>18*18;
         clock=age;amount=Math.clamp(speed,0,1);
+    }
+    void readFinalPose(PlayerModel<?> vanilla){
+        head.copyFrom(vanilla.head);body.copyFrom(vanilla.body);
+        rightArm.copyFrom(vanilla.rightArm);leftArm.copyFrom(vanilla.leftArm);
+        rightLeg.copyFrom(vanilla.rightLeg);leftLeg.copyFrom(vanilla.leftLeg);
+        head.visible=vanilla.head.visible;body.visible=vanilla.body.visible;
+        rightArm.visible=vanilla.rightArm.visible;leftArm.visible=vanilla.leftArm.visible;
+        rightLeg.visible=vanilla.rightLeg.visible;leftLeg.visible=vanilla.leftLeg.visible;
+        hat.visible=vanilla.hat.visible;jacket.visible=vanilla.jacket.visible;
+        rightSleeve.visible=vanilla.rightSleeve.visible;leftSleeve.visible=vanilla.leftSleeve.visible;
+        rightPants.visible=vanilla.rightPants.visible;leftPants.visible=vanilla.leftPants.visible;
     }
     private static int band(int x,int z,int w,int d,double slope,double depth,int step,int shift,boolean split){
         if(!split)return 99;
@@ -120,14 +134,18 @@ final class NightmareModel extends PlayerModel<Walker> {
         return new Mesh(face,caps);
     }
     private float shiftY(int part,int group){
-        if(part==0)return -.18f;
-        if(part==1)return group==0?-1.1f:1.5f;
-        if(part>=4)return group==0?-.46f:0; // lower fragment preserves stock foot height
-        return group==0?-.16f:.68f;
+        if(part==0)return -.9f;
+        if(part==1)return group==0?-1.95f:1.95f;
+        if(part>=4)return group==0?-1.45f:0; // lower fragment preserves stock foot height
+        return group==0?-.64f:-.08f;
     }
     private float shiftX(int part,int group){
-        if(part<2||group==0)return 0;
-        return (part%2==0?-1:1)*(combat&&part<4?.13f:.58f);
+        if(part==0)return .12f;
+        if(part==1)return group==0?-.53f:.49f;
+        float sign=part%2==0?-1:1;
+        if(part>=4)return group==0?sign*.46f:0;
+        if(group==1)return 0; // the holding hand stays aligned with the weapon pivot
+        return sign*(combat?.72f:1.58f);
     }
     @Override public void renderToBuffer(PoseStack p,VertexConsumer v,int light,int overlay,int tint){
         if(active==null)return;

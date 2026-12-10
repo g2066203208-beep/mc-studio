@@ -44,14 +44,14 @@ final class UndeadSix {
             this(context,slim,broken,false);
         }
         Spectral(EntityRendererProvider.Context context, boolean slim,boolean broken,boolean nightmare){
-            super(context,nightmare?new NightmareModel(context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim):renderModel(context,slim,broken),.25f);
+            super(context,nightmare?new NightmareModel<Walker>(context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim):renderModel(context,slim,broken),.25f);
             this.slim=slim;
             addLayer(new ItemInHandLayer<>(this,context.getItemInHandRenderer()));
             addLayer(new RenderLayer<Walker,PlayerModel<Walker>>(this){
                 @Override public void render(PoseStack p,MultiBufferSource b,int light,Walker w,float s,float a,float pt,float age,float y,float pitch){
                     var m=getParentModel();
                     if(w.isInvisible())return;
-                    if(m instanceof NightmareModel nightmareModel)nightmareModel.shadows(p,b,light);
+                    if(m instanceof NightmareModel<?> nightmareModel)nightmareModel.shadows(p,b,light);
                     if(w.undeadStage()==5)tetheredSouls(p,b,m,w,light,age);
                     if(w.undeadStage()==6){shade(p,b,m,w,light,age,true);if(!holding(w,RestoredUndeadItems.SCYTHE.get()))scythe(p,b,m,light);}
                 }

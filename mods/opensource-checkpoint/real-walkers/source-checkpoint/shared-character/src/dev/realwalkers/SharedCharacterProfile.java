@@ -40,6 +40,7 @@ public final class SharedCharacterProfile {
     public static State read(LivingEntity actor) {
         if(actor instanceof Walker npc)return npcAppearance(npc.angelWings(),npc.undeadStage());
         if(actor instanceof Player player){
+            if(PlayerNightmareState.active(player))return UNDEAD[4];
             int rank=AngelPlayerRanks.rawRank(player);
             return playerAppearance(rank,!valid(rank)&&Gate.angel(player));
         }
