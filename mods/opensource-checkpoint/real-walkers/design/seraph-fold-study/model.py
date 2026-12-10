@@ -100,9 +100,9 @@ def place(root,wrist,key,rootdir,outerdir,n1,n2,side):
  wrist.keyframe_insert(data_path='rotation_quaternion',frame=key)
 # Upper wings have the longest, thinnest tip. Middle wings have the greatest area.
 P=[
- (12,18,4.4,3.34,.35, (.82,.25,.51),(.96,.15,.27),(.72,.61,.32),(-.34,.68,-.66)),
- (14,16,8.6,2.99,.46, (.97,.11,-.07),(.97,.17,-.23),(.74,.63,.10),(-.44,.64,-.62)),
- (8,8,4.7,2.62,.43, (.83,.20,-.49),(.76,.24,-.60),(.62,.62,-.20),(-.29,.62,-.54)),
+ (12,18,4.4,3.34,.35, (.82,.25,.51),(.96,.15,.27),(.82,.23,.30),(-.48,.26,-.80)),
+ (14,16,8.6,2.99,.46, (.97,.11,-.07),(.97,.17,-.23),(.83,.24,-.06),(-.68,.25,-.48)),
+ (8,8,4.7,2.62,.43, (.83,.20,-.49),(.76,.24,-.60),(.66,.26,-.15),(-.62,.19,-.54)),
 ]
 for i,(a,b,w,z,y,openroot,openouter,foldroot,foldouter) in enumerate(P):
  for side in (-1,1):
@@ -117,8 +117,8 @@ for i,(a,b,w,z,y,openroot,openouter,foldroot,foldouter) in enumerate(P):
    outeralpha=alpha**1.26 if f<39 else alpha**.80
    place(root,wrist,f,blend(foldroot,openroot,alpha),
        blend(foldouter,openouter,outeralpha),
-       blend((.31,.76,.45),(0,1,.22),alpha),
-       blend((.35,.20,.91),(0,1,.17),outeralpha),side)
+       blend((.13,.94,.25),(0,1,.22),alpha),
+       blend((.10,.91,.24),(0,1,.17),outeralpha),side)
 for x in range(-7,8):
  for y in range(-7,8):
   if 39<=x*x+y*y<=51:cube('光环',(x*g,y*g,4.49),(g,g,g*.55),gold)
@@ -130,7 +130,7 @@ def cam(n,pos,tar,scale):
  c.data.type='ORTHO';c.data.ortho_scale=scale
  return c
 front=cam('正面站姿',(0,-13,5.7),(0,.28,3.12),5.6)
-quarter=cam('侧后 · 清晰翼腕',(6.8,10.2,6.1),(0,.58,3.19),6.5)
+quarter=cam('侧后 · 清晰翼腕',(8.0,8.5,5.55),(0,.58,3.19),6.5)
 rear=cam('背面展开',(0,14,6.2),(0,.4,3.15),6.3)
 s.frame_start=1;s.frame_end=66;s.render.fps=24
 for n,f in [('站姿',1),('展开开始',12),('展开',30),('收翼',48)]:
@@ -140,6 +140,11 @@ for screen in bpy.data.screens:
  for area in screen.areas:
   if area.type=='VIEW_3D':
    area.spaces.active.region_3d.view_perspective='CAMERA'
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'方块六翼-仿生折翼研究.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'天使六翼-贴背折翼.blend'),compress=True)
 for f,c,name in [(1,front,'stand_front'),(1,quarter,'stand_quarter'),(30,rear,'state_open')]:
  s.frame_set(f);s.camera=c;s.render.filepath=str(out/(name+'.png'));bpy.ops.render.render(write_still=True)
+s.camera=quarter
+s.render.resolution_x=960;s.render.resolution_y=720
+s.render.image_settings.file_format='PNG';s.render.filepath=str(out/'frames'/'f')
+s.frame_step=2
+bpy.ops.render.render(animation=True)
