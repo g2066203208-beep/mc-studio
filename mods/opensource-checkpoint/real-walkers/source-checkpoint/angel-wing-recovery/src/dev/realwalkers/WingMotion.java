@@ -21,23 +21,24 @@ final class WingMotion {
     static float side(int wing){return wing==0||wing==3||wing==4?-1:1;}
     private float still(float flight){return (1-flight)*(1-stride)*(1-crouch)*(1-strike)*(1-airborne);}
     float sweep(float time,float gait,float flight,int wing,boolean root) {
-        float s=side(wing), pair=wing/2, phase=time-pair*.28f;
-        float step=(float)Math.sin(gait*.6662f+(s<0?0:Math.PI)-pair*.1f);
-        float flap=(float)Math.sin(time*1.9f-pair*.30f);
+        float s=side(wing), lag=root?0:.60f, phase=time-(wing/2)*.34f-lag;
+        float beat=(float)Math.sin(gait*1.18f-lag+(s<0?0:Math.PI));
         float ground=1-flight;
-        // The entire feather surface turns from the shoulder, never feather by feather.
-        return s*(ground*(.28f+.045f*pair + .055f*still(flight)*(float)Math.sin(phase)
-                + .048f*stride*step + .17f*crouch + .13f*strike - .13f*airborne)
-                + flight*(.035f + .24f*flap))
-                + turn*.085f*(1-.45f*flight);
+        return s*(.112f*still(flight)*(float)Math.sin(phase)
+                + ground*(stride*(root?.175f:.102f)*beat
+                + crouch*(root?.100f:.065f)*(float)Math.sin(phase*.74f)
+                + airborne*(root?.22f:.15f) - strike*(root?.18f:.1f)))
+                + turn*(root?.105f:.146f)*(1-.5f*flight);
     }
     float lift(float time,float gait,float flight,int wing,boolean root) {
-        float s=side(wing), pair=wing/2, phase=time-pair*.28f;
-        float step=(float)Math.cos(gait*.6662f+(s<0?0:Math.PI)-pair*.1f);
-        float flap=(float)Math.cos(time*1.9f-pair*.30f);
-        return s*((1-flight)*(-.17f + .035f*still(flight)*(float)Math.cos(phase)
-                + .032f*stride*step - .065f*crouch + .09f*airborne + .06f*strike)
-                + flight*(.055f + .18f*flap))-turn*.045f;
+        float s=side(wing), lag=root?0:.63f, phase=time-(wing/2)*.34f-lag;
+        float beat=(float)Math.cos(gait*1.18f-lag+(s<0?0:Math.PI));
+        return s*(.064f*still(flight)*(float)Math.cos(phase-.31f)
+                +(1-flight)*(stride*(root?.125f:.085f)*beat
+                - crouch*(root?.127f:.074f)
+                + airborne*(root?.156f:.132f)
+                + strike*(root?.112f:.048f)))
+                - turn*(root?.064f:.087f);
     }
     /** Positive model-space Z is behind the vanilla torso. Keep shoulders away from arm arcs. */
     float backClearance(float flight) {return .09f+.06f*stride+.07f*crouch+.16f*strike+.055f*airborne+.06f*flight;}

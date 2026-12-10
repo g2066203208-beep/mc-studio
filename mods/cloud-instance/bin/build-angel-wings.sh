@@ -13,7 +13,7 @@ trap 'rm -rf -- "$O"; rm -f -- "$P"' EXIT
 CP="$(find "$M" -maxdepth 1 -name '*.jar' -type f | sort | paste -sd :):$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.txt")"
 "$J/javac" --release 21 -proc:none -cp "$CP" -d "$O" "$S/src/dev/realwalkers/"*.java "$S/tests/dev/realwalkers/"*.java
 mkdir -p "$O/assets/realwalkers/models"
-python3 "$S/tools/build-feather-mesh.py" "$O/assets/realwalkers/models/angel_wings.bin.gz"
+cp "$S/resources/assets/realwalkers/models/angel_wings.bin.gz" "$O/assets/realwalkers/models/angel_wings.bin.gz"
 for test in WingIdleTest WingMotionTest; do
   "$J/java" -cp "$O:$CP" "dev.realwalkers.$test"
   rm -- "$O/dev/realwalkers/$test.class"

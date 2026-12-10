@@ -28,6 +28,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
    );
    private final Map<E, AngelWingsLayer.Motion> motion = new WeakHashMap<>();
    private final Quaternionf q = new Quaternionf();
+   private final Quaternionf scratch = new Quaternionf();
 
    AngelWingsLayer(RenderLayerParent<E, M> var1) {
       super(var1);
@@ -39,7 +40,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
          : (var4 instanceof Walker var13 ? var13.angelWings() : (var4 instanceof AbstractClientPlayer var12 ? AngelPlayerRanks.wings(var12) : 0));
       if (var11 != 0 && !var4.isInvisible() && !var4.isSpectator()) {
          var1.pushPose();
-         var1.translate(0, -.18, 0); // (3 pixels) additional head clearance for every rank
+         var1.translate(0, -.18, 0);
          IsolatedHaloAnchor.draw(var11, var8, var1, var2);
          var1.popPose();
          AngelWingsLayer.Bone[] var19 = AngelWingsLayer.Geometry.BONES;
@@ -54,18 +55,32 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
             float strike = WingCombatSignal.strength(var4,var7);
             actor.update(var8, var6, var4.isCrouching(), strike, jumping, var4.yBodyRot);
             float idlePhase = WingIdle.phase(var8, var4.getId());
+            float var15 = (var8 / 20.0F + (float)Math.floorMod(var4.getId(), 19) * 0.041F) % 0.91F;
             VertexConsumer var16 = var2.getBuffer(MATERIAL);
             var1.pushPose();
             ((HumanoidModel)this.getParentModel()).body.translateAndRotate(var1);
             // Offset behind the chest/arm sweep before the local rig is flipped.
             var1.translate(0.0, 0.0, actor.backClearance(var22));
+            IsolatedHaloAnchor.wingPose(var1, var4, var5, var6, var22);
             var1.translate(0.0, 1.5, -0.055);
             var1.scale(0.75F, -0.75F, -0.75F);
 
             for (int var17 = 0; var17 < var19.length; var17++) {
                AngelWingsLayer.Bone var18 = var19[var17];
                if (var18.parent < 0 && var18.wing >= 0 && var18.wing < var11) {
-                  this.draw(var17, var19, var1, var16, var3, var22, actor, idlePhase, var5, var18.wing);
+                  this.draw(var17, var19, var1, var16, var3, var22, var15, actor, idlePhase, var5, var18.wing);
+               }
+            }
+
+            var1.popPose();
+            var1.pushPose();
+            ((HumanoidModel)this.getParentModel()).head.translateAndRotate(var1);
+            var1.translate(0.0, 1.5, 0.0);
+            var1.scale(0.75F, -0.75F, -0.75F);
+
+            for (int var23 = 0; var23 < var19.length; var23++) {
+               if (var19[var23].wing < 0) {
+                  ;
                }
             }
 
@@ -74,14 +89,21 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
       }
    }
 
-   private void draw(int var1, AngelWingsLayer.Bone[] var2, PoseStack var3, VertexConsumer var4, int var5, float var6, WingMotion actor, float idlePhase, float gait, int wing) {
+   private void draw(int var1, AngelWingsLayer.Bone[] var2, PoseStack var3, VertexConsumer var4, int var5, float var6, float var7, WingMotion actor, float idlePhase, float gait, int wing) {
       AngelWingsLayer.Bone var8 = var2[var1];
       var3.pushPose();
       boolean root=var8.parent<0;
       var3.translate(var8.x + (root ? WingMotion.side(wing)*actor.outwardClearance() : 0), var8.y, var8.z);
-      this.q.identity().rotateY(actor.sweep(idlePhase,gait,var6,wing,root))
-         .rotateZ(actor.lift(idlePhase,gait,var6,wing,root));
-      var3.mulPose(this.q);
+      if (var8.fold.length != 0) {
+         sample(var8.fold, 1.24F, this.q);
+         if (var6 > 0.0F) {
+            sample(var8.beat, var7, this.scratch);
+            this.q.slerp(this.scratch, var6);
+         }
+
+         this.q.rotateY(actor.sweep(idlePhase,gait,var6,wing,root)).rotateZ(actor.lift(idlePhase,gait,var6,wing,root));
+         var3.mulPose(this.q);
+      }
 
       Pose var9 = var3.last();
 
@@ -98,11 +120,31 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
 
       for (int var15 = 0; var15 < var2.length; var15++) {
          if (var2[var15].parent == var1) {
-            this.draw(var15, var2, var3, var4, var5, var6, actor, idlePhase, gait, wing);
+            this.draw(var15, var2, var3, var4, var5, var6, var7, actor, idlePhase, gait, wing);
          }
       }
 
       var3.popPose();
+   }
+
+   private static void sample(AngelWingsLayer.Key[] var0, float var1, Quaternionf var2) {
+      if (var1 <= var0[0].t) {
+         var2.set(var0[0].q);
+      } else {
+         int var3 = 1;
+
+         while (var3 < var0.length && var1 > var0[var3].t) {
+            var3++;
+         }
+
+         if (var3 == var0.length) {
+            var2.set(var0[var3 - 1].q);
+         } else {
+            AngelWingsLayer.Key var4 = var0[var3 - 1];
+            AngelWingsLayer.Key var5 = var0[var3];
+            var2.set(var4.q).slerp(var5.q, (var1 - var4.t) / (var5.t - var4.t));
+         }
+      }
    }
 
    private static AngelWingsLayer.Key[] keys(DataInputStream var0) throws IOException {
@@ -161,7 +203,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
                   var3 += var12.length;
                }
 
-               LogUtils.getLogger().info("ANGEL_WINGS continuous mesh loaded {} nodes {} quads", var2.length, var3);
+               LogUtils.getLogger().info("ANGEL_WINGS V5 loaded {} nodes {} quads", var2.length, var3);
                var25 = var2;
             }
          }
