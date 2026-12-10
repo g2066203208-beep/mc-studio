@@ -55,7 +55,7 @@ for part,label in names:
     assert all(abs(x-y)<1e-6 for x,y in zip(b-a,(W*unit,D*unit,H*unit)))
     pos=pivot.location.copy()
     g0=group(joined,label+" · 标准转轴",pos+Vector((X0,0,0)))
-    exp=Vector(((.11 if part.startswith("left") else -.11) if part.endswith("arm") else (.042 if part.startswith("left") else -.042) if part.endswith("leg") else 0,0,.16 if part=="head" else .06 if part=="body" else .025 if part.endswith("arm") else .055))
+    exp=Vector(((.11 if part.startswith("left") else -.11) if part.endswith("arm") else (.042 if part.startswith("left") else -.042) if part.endswith("leg") else 0,0,.40 if part=="head" else .25 if part=="body" else .025 if part.endswith("arm") else .055))
     g1=group(exploded,label+" · 标准转轴",pos+exp+Vector((X1,0,0)))
     for iz in range(nz):
         for ix in range(nx):
@@ -71,7 +71,7 @@ for part,label in names:
 assert sum(o.type=="MESH" for o in joined.objects)==24
 assert sum(o.type=="MESH" for o in exploded.objects)==24
 for offset in (X0,X1):
-    cube("网格底板",(offset,0,-.043),(1.625,1.12,.081),refs,slate,.014)
+    cube("网格底板",(offset,0,-.043),(1.625,1.34,.081),refs,slate,.014)
     for i in range(-12,13):
         cube("x 格线",(offset+i*unit,0,-.0018),(.0032 if i%4==0 else .0015,1.0,.0015),refs,major if i%4==0 else grid)
     for i in range(-8,9):
@@ -97,7 +97,7 @@ lamp("Fill",(4,-2,4),450,4,(.71,.86,1))
 lamp("Rim",(1.3,4,5),750,3,(.70,.84,1))
 c=bpy.data.cameras.new("Assembly and exploded");c.type="ORTHO";c.ortho_scale=4.18
 o=bpy.data.objects.new("Assembly and exploded",c);refs.objects.link(o)
-o.location=(2.0,-9,3.3);look(o,(0,-.06,1.06));s.camera=o
+o.location=(2.0,-9,3.3);look(o,(0,-.06,1.19));s.camera=o
 s.render.engine="CYCLES";s.cycles.samples=17;s.cycles.use_denoising=False
 s.render.threads_mode="FIXED";s.render.threads=6
 s.render.resolution_x=1160;s.render.resolution_y=850;s.render.resolution_percentage=100
