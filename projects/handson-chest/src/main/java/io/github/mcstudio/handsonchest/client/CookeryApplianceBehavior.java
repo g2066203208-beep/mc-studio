@@ -64,9 +64,12 @@ public final class CookeryApplianceBehavior implements StationBehavior {
                     org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info("MCSTUDIO_TEAPOT_LID {} {} {} {}",band,lid.y(),lid.z(),lid.handle());
                 }
             }
-            final boolean showWater=show&&water;
+            // Grow the surface from the bottom during the confirmed fill; do not
+            // instantly display a full vessel before the visible stream arrives.
+            final float fill=m.kind()==1&&m.phase()<1?smooth((m.phase()-.25F)/.48F):1;
+            final boolean showWater=show&&water&&fill>.02F;
             final ItemStack leaf=input;
-            v.node("tea_water").ifPresent(n->n.setVisible(showWater));
+            v.node("tea_water").ifPresent(n->{n.setVisible(showWater);n.moveTo(0,-3.35F*(1-fill),0,0);});
             v.node("tea_leaf").ifPresent(n->{
                 n.setVisible(show&&!leaf.isEmpty());
                 if(show&&!leaf.isEmpty())n.setVisual(com.pockyl.diegesis.api.scene.Visual.ofItem(leaf.getItem()));
@@ -74,12 +77,15 @@ public final class CookeryApplianceBehavior implements StationBehavior {
             });
             v.node("mouth").ifPresent(n->n.setEnabled(settled&&m.phase()>=1));
             v.node("take").ifPresent(n->n.setEnabled(!open&&settled&&m.phase()>=1));
+            final boolean flow=m.phase()>.27F&&m.phase()<.72F;
+            v.node("tea_stream_in").ifPresent(n->n.setVisible(flow&&m.kind()==1&&show));
+            v.node("tea_stream_out").ifPresent(n->n.setVisible(flow&&m.kind()==2&&!show));
             v.node("transfer_bucket").ifPresent(n->{
                 boolean moving=m.kind()!=0&&m.phase()<1;
                 n.setVisible(moving);
                 if(!moving)return;
                 n.setVisual(com.pockyl.diegesis.api.scene.Visual.ofItem(m.kind()==1&&m.phase()<.5F?net.minecraft.world.item.Items.WATER_BUCKET:net.minecraft.world.item.Items.BUCKET));
-                n.moveTo(m.kind()==1?4*(1-m.arc()):-10,m.kind()==1?2*m.arc():-12,0,0);
+                n.moveTo(m.kind()==1?4*(1-m.arc()):9.5F,m.kind()==1?2*m.arc():-14,0,0);
                 n.rotateTo(0,0,m.kind()==1?75*m.arc():0,0);
             });
             return;

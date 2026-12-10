@@ -190,6 +190,46 @@
       "scale": 0.25,
       "pickable": false,
       "hidden": true
+    },
+    {
+      "id": "tea_stream_in",
+      "pos": [
+        8,
+        6,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/teapot/stream_in",
+        "anchor": [
+          8,
+          6,
+          8
+        ],
+        "translucent": true,
+        "tint": "#B077B8FF"
+      },
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "tea_stream_out",
+      "pos": [
+        16,
+        2,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/teapot/stream_out",
+        "anchor": [
+          16,
+          2,
+          8
+        ],
+        "translucent": true,
+        "tint": "#B077B8FF"
+      },
+      "pickable": false,
+      "hidden": true
     }
   ]
 }

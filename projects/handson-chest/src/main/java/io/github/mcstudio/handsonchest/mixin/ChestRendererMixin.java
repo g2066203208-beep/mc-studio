@@ -89,7 +89,7 @@ abstract class ChestRendererMixin {
         var facing=state.getValue(BlockStateProperties.HORIZONTAL_FACING);
         var spout=facing.getClockWise();
         pose.pushPose();mcstudio$pushedTea=entity;
-        pose.translate(.5,.28F*sample.arc(),.5);
+        pose.translate(.5,.65F*sample.arc(),.5);
         pose.mulPose(new Quaternionf().rotationAxis(-.86F*sample.arc(),-spout.getStepZ(),0,spout.getStepX()));
         pose.translate(-.5,0,-.5);
     }

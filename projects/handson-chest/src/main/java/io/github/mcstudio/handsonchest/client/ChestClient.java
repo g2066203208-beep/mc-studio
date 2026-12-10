@@ -44,7 +44,7 @@ public final class ChestClient {
         var barrelLid=ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/barrel/lid_outline");
         DiegesisClient.registerModel(barrelLid);
         bus.addListener(ModelEvent.RegisterAdditional.class,e->e.register(ModelResourceLocation.standalone(barrelLid)));
-        if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_cookery"))for(String name:new String[]{"open_body","lid","handle","water"}){
+        if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_cookery"))for(String name:new String[]{"open_body","lid","handle","water","stream_in","stream_out"}){
             var id=ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/teapot/"+name);
             DiegesisClient.registerModel(id);
             bus.addListener(ModelEvent.RegisterAdditional.class,e->e.register(ModelResourceLocation.standalone(id)));
