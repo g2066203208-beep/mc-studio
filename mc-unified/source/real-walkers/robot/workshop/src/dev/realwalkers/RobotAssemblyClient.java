@@ -38,7 +38,7 @@ public final class RobotAssemblyClient {
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(KEY);}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         var m=Minecraft.getInstance();
-        if(m.player==null){RobotAssembly.delivered=null;return;}
+        if(m.player==null){RobotAssembly.delivered=null;RobotBody.clearClient();return;}
         if(m.screen==null){while(KEY.consumeClick())PacketDistributor.sendToServer(new RobotAssembly.Edit(-1,-1));}
         var v=RobotAssembly.delivered;
         if(v!=null){
@@ -104,7 +104,7 @@ public final class RobotAssemblyClient {
             p.translate(width*.5,height-88,143);p.scale(unit,-unit,unit);
             p.mulPose(Axis.XP.rotationDegrees(pitch));p.mulPose(Axis.YP.rotationDegrees(yaw));
             Lighting.setupFor3DItems();
-            drawBody(g);
+            if(!RobotBody.active(minecraft.player))drawBody(g);
             for(int i=0;i<projected.length;i++){
                 var c=RobotAssembly.CELLS[i];
                 projected[i]=p.last().pose().transformPosition(new Vector3f(c.x(),c.y()+.5f,c.z()));
@@ -138,7 +138,7 @@ public final class RobotAssemblyClient {
                 p.popPose();
             }
             p.pushPose();p.translate(0,0,360);
-            g.drawString(font,Component.literal(ix<0?"把背包里的方块拖到身体白框":"拖到白框安装 · 右键拆下"),ix<0?inventoryX()-44:inventoryX()-32,inventoryY()-10,HEAD,false);
+            g.drawString(font,Component.literal(ix<0?"把背包里的方块拖到身体白框":"拖放方块 · 右键使用 · Shift+右键拆"),ix<0?inventoryX()-44:inventoryX()-32,inventoryY()-10,HEAD,false);
             for(int i=0;i<36;i++){
                 int x=inventoryX()+18*(i%9),y=inventoryY()+16*(i/9);
                 g.fill(x,y,x+17,y+15,i==ix?0xFF725235:0xFF1D2B30);
@@ -174,7 +174,7 @@ public final class RobotAssemblyClient {
             int inv=inventory(x,y);
             if(inv>=0&&b==0){
                 var stack=minecraft.player.getInventory().getItem(inv);
-                if(!stack.isEmpty()&&stack.getItem() instanceof BlockItem){ix=inv;carried=inv;carriedMoved=false;}
+                if(!stack.isEmpty()&&RobotAssembly.pickableItem(stack)){ix=inv;carried=inv;carriedMoved=false;}
                 return true;
             }
             if(b==2){dragging=true;return true;}
@@ -182,13 +182,18 @@ public final class RobotAssemblyClient {
             if(cell<0&&b==0){dragging=true;return true;}
             if(cell<0)return false;
             selected=cell;
-            if(b==1||b==0&&ix>=0)PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,b==1?-1:ix));
+            boolean tool=ix>=0&&RobotAssembly.wrench(minecraft.player.getInventory().getItem(ix));
+            if(tool&&(b==0||b==1))PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,b==0?-2-ix:ix));
+            else if(b==0&&ix>=0)PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,ix));
+            else if(b==1){
+                PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,hasShiftDown()?-1:-64));
+            }
             return true;
         }
         @Override public boolean mouseReleased(double x,double y,int b){
             if(b==0&&carried>=0){
                 int cell=pick(x,y);
-                if(cell>=0&&carriedMoved){
+                if(cell>=0&&carriedMoved&&!RobotAssembly.wrench(minecraft.player.getInventory().getItem(carried))){
                     selected=cell;PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,carried));
                 }
                 carried=-1;carriedMoved=false;
@@ -208,7 +213,7 @@ public final class RobotAssemblyClient {
             if(key==GLFW.GLFW_KEY_B){yaw=180;pitch=6;return true;}
             if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9){
                 int j=key-GLFW.GLFW_KEY_1;
-                if(minecraft.player.getInventory().getItem(j).getItem() instanceof BlockItem)ix=j;
+                if(RobotAssembly.pickableItem(minecraft.player.getInventory().getItem(j)))ix=j;
                 return true;
             }
             if(key==GLFW.GLFW_KEY_TAB){
@@ -217,6 +222,7 @@ public final class RobotAssemblyClient {
             if(key==GLFW.GLFW_KEY_ENTER&&selected>=0&&ix>=0){
                 PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,ix));return true;
             }
+            if(key==GLFW.GLFW_KEY_U&&selected>=0){PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-64));return true;}
             if(key==GLFW.GLFW_KEY_DELETE&&selected>=0){
                 PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-1));return true;
             }
