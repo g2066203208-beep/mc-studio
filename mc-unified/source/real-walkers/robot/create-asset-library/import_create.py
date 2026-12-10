@@ -304,8 +304,8 @@ for i,(k,title) in enumerate(notes):
     factor=min(.92,1.50/max(b-a))
     n.scale=(factor,)*3;n.location=(x-factor*(a.x+b.x)/2,y-factor*(a.y+b.y)/2+.10,.035-factor*a.z)
     slab(x,y);label(title,x,y-.72,.125)
-label("CREATE  /  TRANSMISSION LIBRARY",0,2.15,.21)
-label("SOURCE MODELS  +  ORIGINAL TEXTURES    /    6.0.10",0,1.85,.108)
+label("CREATE  /  TRANSMISSION LIBRARY",0,2.74,.21)
+label("SOURCE MODELS  +  ORIGINAL TEXTURES    /    6.0.10",0,2.47,.108)
 def look(o,where):o.rotation_euler=(Vector(where)-o.location).to_track_quat("-Z","Y").to_euler()
 for name,xyz,p,size,color in [("Key",(-4,-4,8),1100,8,(1,.91,.76)),("Cool fill",(4,2,6),850,6,(.65,.83,1))]:
     ld=bpy.data.lights.new(name,"AREA");ld.energy=p;ld.shape="DISK";ld.size=size;ld.color=color
