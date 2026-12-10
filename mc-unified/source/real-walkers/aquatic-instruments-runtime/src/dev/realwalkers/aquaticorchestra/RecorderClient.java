@@ -53,7 +53,7 @@ public final class RecorderClient {
             if(a!=GLFW.GLFW_PRESS)return;
             if(b==1 && Screen.hasShiftDown()){close(m);return;}
             if(b==1){
-                int h=pointed(m);
+                int h=focus;
                 if(h>=0){
                     code=RecorderFingering.toggle(code,h);dwell=0;changeWait=3;
                     if(TRACE)System.out.printf("AQUA_REC hole=%d state=%d code=%d%n",h,RecorderFingering.state(code,h),code);
@@ -92,7 +92,7 @@ public final class RecorderClient {
         if(m.screen!=null||!m.isWindowActive()){release(m);armed=false;dwell=0;return;}
         int h=pointed(m);if(h!=focus){
             focus=h;
-            if(TRACE)System.out.println("AQUA_REC aim="+h);
+            if(TRACE)System.out.printf(java.util.Locale.ROOT,"AQUA_REC aim=%d delta=%.3f%n",h,Mth.wrapDegrees(m.player.getYRot()-yaw));
         }
         boolean gate=GLFW.glfwGetMouseButton(m.getWindow().getWindow(),0)==GLFW.GLFW_PRESS;
         if(!armed){armed=!gate;return;}
