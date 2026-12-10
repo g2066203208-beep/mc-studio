@@ -44,50 +44,31 @@ def harp(k, voxels):
     return voxels(k,'乐器｜潮汐竖琴',c)
 
 
-def handpan(k, voxels):
-    c={}
-    deep='264047'
-    copper='527776'
-    edge='477478'
-    dark='305156'
-    skin='628A83'
-    lit='85AAA0'
-    center='C4AD76'
-    gleam='A4C3AD'
-    # Rounded stamped metal, played horizontally. The front edge is lowered
-    # in pixel steps, so the seven tone dishes read at the normal player angle.
-    top={}
+def handpan(k,voxels):
+    # Compact hammered glass/bronze instrument, not another drum. Brass rim
+    # and recessed sea-glass tone plates contrast against a low dark saucer.
+    g={}
     for x in range(-7,7):
-        for y in range(-12,-2):
-            u=(x+.5)/7
-            v=(y+7.5)/5
-            r=u*u+v*v
-            if r>1: continue
-            z=14+(y>=-9)+(y>=-6)+(r<.56)+(r<.19)
-            top[x,y]=z
-            base=11+(y>=-7)+(r>.61)
-            for h in range(base,z+1):
-                outside=r>.73
-                c[x,y,h]=(edge if outside else skin) if h==z else (
-                    lit if h==base+1 and outside else deep if h==base else copper)
-    dish_centers=((-4,-10),(0,-10),(3,-9),(4,-7),(2,-5),(-2,-5),(-5,-7))
-    for i,(x,y) in enumerate(dish_centers):
+        for y in range(-13,0):
+            rr=((x+.5)/7)**2+((y+6.5)/6.4)**2
+            if rr>1.02:continue
+            g[x,y,12]="184954"
+            g[x,y,13]="C2A978" if rr>=.67 else "2B6170"
+            if rr<.72:g[x,y,14]="478596"
+            if rr<.45:g[x,y,15]="6AAAB2"
+    for x,y in ((-4,-8),(-2,-10),(1,-10),(4,-8),(4,-5),(1,-3),(-2,-3),(-4,-5)):
         for dx,dy in ((0,0),(-1,0),(1,0),(0,-1),(0,1)):
             a,b=x+dx,y+dy
-            if (a,b) not in top:continue
-            z=top[a,b]
+            if (a,b,14) not in g:continue
             if dx==dy==0:
-                # A lower central dimple, surrounded by the individual ring.
-                del c[a,b,z]
-                c[a,b,z-1]=center if i%2==0 else copper
-            else:
-                c[a,b,z]=lit if (dx==-1 or dy==1) else dark
-    # The central raised ding is distinct from the stamped peripheral dishes.
-    for a,b in ((0,-7),(-1,-7),(1,-7),(0,-6),(0,-8)):
-        z=top[a,b]
-        c[a,b,z]=copper
-        c[a,b,z+1]=center if a==0 and b==-7 else gleam
-    return voxels(k,'乐器｜铜绿手碟',c)
+                g.pop((a,b,15),None);g[a,b,14]="277484"
+            else:g[a,b,15]="9BD1CC" if dx<=0 else "64ACA9"
+    for x,y in ((0,-7),(-1,-7),(0,-6),(-1,-6)):
+        g[x,y,16]="EDD7A0" if x==0 else "CBBC87"
+    o=voxels(k,"海玻璃手碟 · 音坑与中央音舌",g)
+    o["left_hand_goal"]=(-4,-8,16)
+    o["right_hand_goal"]=(4,-8,16)
+    return o
 
 
 BUILD={'harp':harp,'handpan':handpan}

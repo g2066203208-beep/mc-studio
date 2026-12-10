@@ -99,7 +99,7 @@ def stringed(k,kind):
         box(g,(x-1,front,z),(x+1,front+1,z),edge)
         if j%3==0:
             for xx in (x-1,x,x+1):g[xx,front,z]=highlight
-        g[x,front-1,z]=pearl
+        if kind not in ("guitar","violin","cello"):g[x,front-1,z]=pearl
     top_x=0
     top_z=start_z+nlen-1
     box(g,(top_x-1,front,top_z),(top_x+2,front+1,top_z+2),edge)
@@ -129,7 +129,7 @@ def stringed(k,kind):
         else:
             line(g,(-7,front-2,17),(9,front-2,23),pearl)
             line(g,(-7,front-1,17),(9,front-1,23),edge)
-    if kind!="guitar":
+    if kind in ("electric","bass"):
         for x in (-1,1):
             for z in range(z0+2,start_z):g[x,front-1,z]=pearl
     for x in range(-2,3):g[x,front-1,z0+2]=highlight
@@ -159,6 +159,16 @@ def stringed(k,kind):
         item.matrix_basis=Matrix.Translation(shift)@item.matrix_basis
         item["fret_grip"]=tuple(f);item["strum_grip"]=tuple(r)
         item["straight_neck"]=True
+    if kind in ("guitar","violin","cello"):
+        # Two clear one-voxel strings. Each is its own named object and inherits
+        # the exact rigid transform of the instrument, including in the grip pose.
+        length_begin=z0+2
+        length_end=top_z
+        for idx,x in enumerate((-1,1),1):
+            cells={(x,front-1,z):("F2DCB5" if idx==1 else "F3CFA1") for z in range(length_begin,length_end)}
+            part=voxels(k,f"{kind}｜独立弦 {idx}",cells)
+            part.parent=item;part.matrix_parent_inverse=Matrix.Identity(4)
+            part["visible_string_number"]=idx
     return item
 
 def drums(k):
@@ -201,6 +211,22 @@ def drums(k):
     line(pedals,(0,-8,2),(0,-10,8),"BFA0A0")
     box(pedals,(-8,-5,2),(-6,-3,2),"D2AE88")
     entity("底鼓踏板与踩镲踏板",pedals)
+    # Support outlines are separate from the heads. The feet and posts are
+    # visual summoned stands, not blocks placed in the world.
+    stands={}
+    metal,bright,foot="55717D","9CB9B9","334456"
+    for px,py,height in ((-7,-12,11),(8,-9,8),(-9,-9,15),(10,-10,18),(11,-15,15)):
+        for z in range(1,height):
+            stands[px,py,z]=bright if z%5==0 else metal
+        for xx,yy in ((px-2,py-1),(px+2,py-1),(px,py+2)):
+            line(stands,(px,py,3),(xx,yy,1),metal)
+            stands[xx,yy,0]=foot
+    for (px,py,height),(ax,ay,az) in (((3,-15,15),(3,-12,9)),((-3,-16,14),(-2,-13,9))):
+        line(stands,(ax,ay,az),(px,py,height-1),bright)
+    line(stands,(-4,-12,4),(-5,-13,1),metal)
+    line(stands,(4,-12,4),(5,-13,1),metal)
+    support=voxels(k,"召唤贝鼓组｜独立鼓架与镲架",stands)
+    support["not_a_block"]=True;support["hardware_preview"]=True
     g={}
     for side in (-1,1):
         x=side*6
@@ -349,6 +375,18 @@ if LINE:
     for i,tag in enumerate(("Orchestra",) if ORCHESTRA else ("Mixed",) if MIX else ("Steve","Alex")):
         for j,c in enumerate(band_sets):c.hide_render=j!=i;c.hide_viewport=j!=i
         sc.camera=cams[i];sc.render.filepath=str(out/(tag+".png"));bpy.ops.render.render(write_still=True)
+    if ORCHESTRA:
+        sc.render.resolution_x=840;sc.render.resolution_y=690
+        for key in ("guitar","violin","cello","drums","handpan"):
+            index=next(i for i,(k,_,_) in enumerate(forms) if k==key)
+            actor=next(o for o in bpy.data.objects if o.get("instrument")==key and o.get("role"))
+            group=actor.users_collection[0]
+            for c in band_sets[0].children:c.hide_render=c!=group
+            stage=next((o for o in band_sets[0].objects if o.name.startswith("连续海底")),None)
+            if stage:
+                for child in stage.children:child.hide_render=True
+            cam=aim(key,(actor.location.x,-6,18),(27,-125,52 if key=="drums" else 39),43)
+            sc.camera=cam;sc.render.filepath=str(out/(key+"-detail.png"));bpy.ops.render.render(write_still=True)
     print("AQUATIC_LINEUP_BUILT",len(forms)*len(band_sets),"PLAYER MODELS")
 elif BAND:
     sc.render.resolution_x=1740;sc.render.resolution_y=905
