@@ -36,7 +36,7 @@ public final class ChestClient {
             DiegesisClient.registerModel(id);
             bus.addListener(ModelEvent.RegisterAdditional.class,e->e.register(ModelResourceLocation.standalone(id)));
         }
-        if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_cookery"))for(String name:new String[]{"steamer","stockpot"}){
+        if(net.neoforged.fml.ModList.get().isLoaded("kaleidoscope_cookery"))for(String name:new String[]{"steamer","stockpot","enamel_basin"}){
             var id=ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"diegesis/"+name+"/lid");
             DiegesisClient.registerModel(id);
             bus.addListener(ModelEvent.RegisterAdditional.class,e->e.register(ModelResourceLocation.standalone(id)));
@@ -55,7 +55,7 @@ public final class ChestClient {
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_board"),view -> new CookeryBoardBehavior());
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_wok"),view -> new CookeryWokBehavior());
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"jukebox"),view -> new JukeboxBehavior());
-            for(String name:new String[]{"steamer","stockpot","teapot","millstone"})
+            for(String name:new String[]{"steamer","stockpot","teapot","millstone","enamel_basin","oil_pot"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name),view -> new CookeryApplianceBehavior());
             for(String name:new String[]{"pressing_tub","barrel","shaker"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name),view -> new CookeryApplianceBehavior());
