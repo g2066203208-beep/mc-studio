@@ -826,6 +826,41 @@ def test_wok_recipe():
     assert idle_before==idle_after,("Stationary mouse incorrectly advanced native wok",idle_before,idle_after)
     snapshot("wok-stationary-release")
     print("PASS wok stationary hold/release did not advance native stir state",flush=True)
+    # Separate physical handle gesture: the pan itself must move, not just its food.
+    server_log=Path("artifacts/server.log")
+    client_log=Path("artifacts/client.log")
+    server_offset=len(server_log.read_text(errors="replace"))
+    client_offset=len(client_log.read_text(errors="replace"))
+    hx,hy=node_at(sid,"pan_handle")
+    capture=subprocess.Popen(["ffmpeg","-hide_banner","-loglevel","error","-y",
+        "-f","x11grab","-video_size","1280x720","-framerate","12","-i",":99.0",
+        "-t","4","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p",
+        "artifacts/wok-toss-actual.mp4"])
+    try:
+        x("mousemove",hx,hy)
+        time.sleep(.65)
+        x("mousedown",1)
+        try:
+            for step in range(1,13):
+                x("mousemove",hx,hy-step*4)
+                time.sleep(.035)
+        finally:x("mouseup",1)
+        wait_for(lambda:"MCSTUDIO_WOK_TOSS " in server_log.read_text(errors="replace")[server_offset:],5)
+        time.sleep(.95)
+    finally:
+        capture.wait(timeout=15)
+    assert capture.returncode==0,"Pan toss capture failed"
+    samples=re.findall(r"MCSTUDIO_WOK_RENDER (\d+) ([\d.Ee+-]+) ([\d.Ee+-]+)",client_log.read_text(errors="replace")[client_offset:])
+    assert len(samples)>=3,("No continuous native pan render motion",samples)
+    assert max(float(lift) for _,lift,_ in samples)>.16,("Pan body did not leave stove",samples)
+    assert max(abs(float(tilt)) for _,_,tilt in samples)>.15,("Pan body did not tilt",samples)
+    assert block_number("Status")==1,("Toss did not start real cooking",block_nbt())
+    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-i","artifacts/wok-toss-actual.mp4",
+        "-vf","fps=8","artifacts/wok-toss-frame-%03d.png"],check=True)
+    print("PASS wok handle toss: native recipe started and actual pan render lifted/tilted",flush=True)
+    px,py=node_at(sid,"stir_area")
+    x("mousemove",px,py)
+    time.sleep(.35)
     x("mousedown",1)
     accepted=[]
     started=time.monotonic()
