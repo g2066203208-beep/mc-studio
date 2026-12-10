@@ -4,4 +4,8 @@
 # 0005: white body-front face; retain third edge/mouth mark and arm detail.
 5	7c5d91a00cfb661b7293e62b34ac25463c6fbc59b6ee835a6a00ae4afc1be072	slim	animate	21,26,1,1,21,25:;24,26,1,1,24,25:
 # 0109: single turquoise mechanical eye, retain chest lighting and metal casing.
-109	8bce9a98b82b69511313a2d6727f06e767ae855ec686084e79bad899eaeff80e	slim	animate	12,13,3,2,12,11:
+109	8bce9a98b82b69511313a2d6727f06e767ae855ec686084e79bad899eaeff80e	slim	animate	13,13,2,2,13,12:1/0,3/2
+# 0078: visible front lower eye pixels and two back-head creeper eyes. Preserve hair, upper lashes and mouth.
+78	d42a0934dca4346149c3b97da63a7c1973bafe974be5bfc793816c504390eec4	slim	animate	9,13,2,1,11,13:;13,13,2,1,12,13:;25,11,2,2,25,10:;29,11,2,2,29,10:
+# 0083: asymmetric blue/purple irises under the opaque upper lash overlay. Leave black outline and head accessory untouched.
+83	0b84920b723df578050d4f08dcebe2009f0fb5af1b3f007f32741fa98c291161	slim	animate	9,13,2,2,11,13:1/0,3/2;13,13,2,2,12,13:0/1,2/3
