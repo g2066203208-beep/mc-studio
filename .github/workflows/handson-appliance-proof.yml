@@ -74,6 +74,58 @@ jobs:
                 "/tmp/capture/artifacts/$stream.gif" || rm -f "/tmp/capture/artifacts/$stream.gif"
             fi
           done
+          cd /tmp/capture/artifacts
+          encode_clip() {
+            local src="$1" dest="$2" start="$3" duration="$4"
+            timeout -k 5s 120s ffmpeg -hide_banner -loglevel error -y -filter_complex_threads 1 -ss "$start" -t "$duration" -i "$src" \
+              -filter_complex 'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle' \
+              "$dest" || rm -f "$dest"
+          }
+          shopt -s nullglob
+          for src in *-actual.mp4; do
+            encode_clip "$src" "${src%.mp4}.gif" 0 15
+          done
+          if test -s appliance-timeline.tsv && test -s game.mp4; then
+            while IFS=
+        env:
+          TEST_RESULT: ${{ needs.recipe-proof.result }}
+        run: |
+          set -euo pipefail
+          if ! test -d /tmp/capture/artifacts; then
+            echo "::error::No integration evidence uploaded."
+            exit 1
+          fi
+          dir="test-evidence/handson-appliance/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$dir"
+          # Git cannot accept individual files above 100MB. Keep those in the original Actions artifact.
+          shopt -s nullglob
+          for gif in /tmp/capture/artifacts/*.gif; do
+            if test "$(stat -c %s "$gif")" -lt 95000000; then cp "$gif" "$dir/"; fi
+          done
+          for png in /tmp/capture/artifacts/*.png; do cp "$png" "$dir/"; done
+          for tsv in /tmp/capture/artifacts/*.tsv; do cp "$tsv" "$dir/"; done
+          printf 'Source: %s\nRun: %s\nResult: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$TEST_RESULT" > "$dir/status.txt"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$dir"
+          git commit -m "Archive full Hands-On suite real-client GIFs: $GITHUB_RUN_ID ($TEST_RESULT)"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:handson-chest-captures; then exit 0; fi
+            git pull --rebase origin handson-chest-captures
+          done
+          exit 1
+\t' read -r name start end status; do
+              [[ "$name" == station ]] && continue
+              duration=$(awk -v a="$start" -v b="$end" 'BEGIN {print b-a}')
+              if awk -v d="$duration" 'BEGIN {exit !(d<=32)}'; then
+                encode_clip game.mp4 "$name-full.gif" "$start" "$duration"
+              else
+                encode_clip game.mp4 "$name-start.gif" "$start" 18
+                tailstart=$(awk -v a="$start" -v b="$end" 'BEGIN {print (b-16>a?b-16:a)}')
+                encode_clip game.mp4 "$name-end.gif" "$tailstart" 16
+              fi
+            done < appliance-timeline.tsv
+          fi
       - name: Archive actual videos as GIFs
         env:
           TEST_RESULT: ${{ needs.recipe-proof.result }}
