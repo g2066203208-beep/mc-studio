@@ -82,6 +82,52 @@ public final class RobotAssembly {
         for(int i=0;i<CELLS.length;i++)state[i]=Block.getId(back.getBlockState(CELLS[i].world(origin)));
         return state;
     }
+    private static final int ASSEMBLY_FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
+    private static boolean samePart(Cell anchor,BlockPos origin,BlockPos target){
+        for(Cell c:CELLS)if(c.part().equals(anchor.part())&&c.world(origin).equals(target))return true;
+        return false;
+    }
+    private static void installBed(ServerPlayer p,net.minecraft.server.level.ServerLevel level,BlockPos origin,
+            Cell cell,BlockPos foot,net.minecraft.world.level.block.BedBlock bed,ItemStack item){
+        if(!level.getBlockState(foot).isAir()){
+            p.sendSystemMessage(Component.literal("先腾出床尾和床头的格子。"));return;
+        }
+        var f=p.getDirection();
+        for(var dir:new net.minecraft.core.Direction[]{f,f.getClockWise(),f.getCounterClockWise(),f.getOpposite()}){
+            var head=foot.relative(dir);
+            if(!samePart(cell,origin,head)||!level.getBlockState(head).isAir())continue;
+            var state=bed.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING,dir);
+            var part=net.minecraft.world.level.block.BedBlock.PART;
+            var hp=net.minecraft.world.level.block.state.properties.BedPart.HEAD;
+            var fp=net.minecraft.world.level.block.state.properties.BedPart.FOOT;
+            if(!level.setBlock(foot,state.setValue(part,fp),ASSEMBLY_FLAGS))return;
+            if(!level.setBlock(head,state.setValue(part,hp),ASSEMBLY_FLAGS)){
+                level.setBlock(foot,Blocks.AIR.defaultBlockState(),ASSEMBLY_FLAGS);return;
+            }
+            if(!p.getAbilities().instabuild)item.shrink(1);
+            com.mojang.logging.LogUtils.getLogger().info("Robot bed installed foot={} head={}",foot,head);
+            return;
+        }
+        p.sendSystemMessage(Component.literal("床需要同一部位的两格水平相邻空位。"));
+    }
+    private static boolean removeBedPair(net.minecraft.server.level.ServerLevel level,BlockPos origin,Cell cell,
+            BlockPos source,net.minecraft.world.level.block.state.BlockState state){
+        var part=net.minecraft.world.level.block.BedBlock.PART;
+        var facing=net.minecraft.world.level.block.BedBlock.FACING;
+        var dir=state.getValue(facing);
+        var peer=source.relative(state.getValue(part)==net.minecraft.world.level.block.state.properties.BedPart.FOOT?dir:dir.getOpposite());
+        if(!level.setBlock(source,Blocks.AIR.defaultBlockState(),ASSEMBLY_FLAGS))return false;
+        if(samePart(cell,origin,peer)){
+            var other=level.getBlockState(peer);
+            if(other.is(state.getBlock())&&other.getValue(facing)==dir&&other.getValue(part)!=state.getValue(part)){
+                if(!level.setBlock(peer,Blocks.AIR.defaultBlockState(),ASSEMBLY_FLAGS)){
+                    level.setBlock(source,state,ASSEMBLY_FLAGS);return false;
+                }
+            }
+        }
+        com.mojang.logging.LogUtils.getLogger().info("Robot bed removed source={} paired={}",source,peer);
+        return true;
+    }
     private static int receive(ServerPlayer p,Edit e){
         if(p.isSpectator())return 0;
         long now=p.serverLevel().getGameTime();
@@ -133,10 +179,17 @@ public final class RobotAssembly {
                 if(!refund.isEmpty()){
                     if(p.getInventory().getFreeSlot()<0&&!p.getAbilities().instabuild&&p.getInventory().getSlotWithRemainingSpace(refund)<0){
                         p.sendSystemMessage(Component.literal("背包满了，方块没拆。"));
-                    }else if(back.setBlock(spot,Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE)){
+                    }else if(old.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                            ? removeBedPair(back,origin,CELLS[e.cell],spot,old)
+                            : back.setBlock(spot,Blocks.AIR.defaultBlockState(),ASSEMBLY_FLAGS)){
                         if(!p.getAbilities().instabuild&&!p.getInventory().add(refund))p.drop(refund,false);
                     }
                 }
+            }else if(e.inventory>=0&&selected.getItem() instanceof BlockItem bi
+                    && bi.getBlock() instanceof net.minecraft.world.level.block.BedBlock bed && selected.getComponentsPatch().isEmpty()){
+                installBed(p,back,origin,CELLS[e.cell],spot,bed,selected);
+            }else if(e.inventory>=0&&old.getBlock() instanceof net.minecraft.world.level.block.BedBlock){
+                p.sendSystemMessage(Component.literal("先拆下整张床，再放其他方块。"));
             }else if(e.inventory>=0&&e.inventory<36){
                 var stack=p.getInventory().getItem(e.inventory);
                 if(!stack.isEmpty()&&stack.getItem() instanceof BlockItem bi
