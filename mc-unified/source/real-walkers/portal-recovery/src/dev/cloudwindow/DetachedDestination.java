@@ -217,10 +217,15 @@ final class DetachedDestination implements AutoCloseable {
    }
 
    int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz){
+      return drawSubmittedLayers(event,dx,dy,dz,section->true);
+   }
+
+   int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,java.util.function.Predicate<SectionPos> needsCarry){
       if(!modelReady())return 0;
       Vec3 camera=event.getCamera().getPosition();
       int submitted=0;
       for(Compiled mesh:gpuMeshes){
+         if(!needsCarry.test(mesh.section()))continue;
          var layer=mesh.layer();
          layer.setupRenderState();
          try{

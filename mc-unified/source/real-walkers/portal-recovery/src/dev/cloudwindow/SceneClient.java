@@ -310,20 +310,42 @@ public final class SceneClient {
       int cx=(int)Math.floor(eye.x)>>4,cz=(int)Math.floor(eye.z)>>4;
       if(!HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)
          ||!HeavenReturnWindow.contains(prepared.paneCz,cz,prepared.width)
-         ||Math.abs(eye.y-prepared.anchorY)>8)return;
+         ||Math.abs(eye.y-prepared.anchorY)>(prepared.width>2?96:8))return;
       long now=System.nanoTime();
       if(prepared.lease.expired(now)){ releaseCarry(); return; }
       prepared.lease.arrivedFrame(now);
       // A compiled player AIR section alone cannot prove the destination terrain drew.
       // While vanilla is still asking to paint its loading screen, submit the actual
       // detached geometry and only release early on confirmed live rendering later.
-      if(!(mc.screen instanceof ReceivingLevelScreen) && mc.levelRenderer.countRenderedSections()>0
+      boolean loading=mc.screen instanceof ReceivingLevelScreen;
+      boolean wide=prepared.width>2;
+      if(!wide&&!loading&&mc.levelRenderer.countRenderedSections()>0
          && mc.levelRenderer.isSectionCompiled(mc.player.blockPosition())){
          releaseCarry();
          return;
       }
       try{
-         int submitted=prepared.scene.drawSubmittedLayers(event,0,0,0);
+         int submitted;
+         if(wide&&prepared.reportedFirstDraw&&!loading){
+            // Merge by destination section, not the player's (often empty) section.
+            // Do not overlay the same section after the live renderer has compiled it.
+            var checks=new java.util.HashMap<net.minecraft.core.SectionPos,Boolean>();
+            var visible=new int[1];
+            submitted=prepared.scene.drawSubmittedLayers(event,0,0,0,section->checks.computeIfAbsent(section,ss->{
+               var from=ss.origin();
+               var to=from.offset(16,16,16);
+               if(event.getFrustum()!=null&&!event.getFrustum().isVisible(new net.minecraft.world.phys.AABB(from.getX(),from.getY(),from.getZ(),to.getX(),to.getY(),to.getZ())))return false;
+               visible[0]++;
+               return !mc.levelRenderer.isSectionCompiled(from);
+            }));
+            if(submitted==0&&visible[0]>0){
+               if(++prepared.liveStableFrames>=3){
+                  LOG.info("NATIVE_SCENE wide carry settled after {} frames",prepared.mergeFrames);
+                  releaseCarry();return;
+               }
+            }else prepared.liveStableFrames=0;
+            prepared.mergeFrames++;
+         }else submitted=prepared.scene.drawSubmittedLayers(event,0,0,0);
          prepared.lease.submittedDestinationLayers(submitted);
          if(submitted>0)PortalFrameTelemetry.submitted();
          if(submitted>0&&!prepared.reportedFirstDraw){
@@ -370,8 +392,9 @@ public final class SceneClient {
       final int paneCz;
       final int width;
       final long armedAt = System.nanoTime();
-      final RenderHandoffLease lease=new RenderHandoffLease(armedAt);
+      final RenderHandoffLease lease;
       boolean reportedFirstDraw;
+      int liveStableFrames,mergeFrames;
 
       Carry(DetachedDestination var1, int var2, int var3, int var4,int width) {
          this.scene = var1;
@@ -379,6 +402,7 @@ public final class SceneClient {
          this.paneCx = var3;
          this.paneCz = var4;
          this.width=width;
+         this.lease=new RenderHandoffLease(armedAt,width>2?2_000_000_000L:RenderHandoffLease.DRAW_CAP_NS);
       }
    }
 
