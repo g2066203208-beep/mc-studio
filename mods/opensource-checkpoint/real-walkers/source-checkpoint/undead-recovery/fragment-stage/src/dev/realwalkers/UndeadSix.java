@@ -43,7 +43,7 @@ final class UndeadSix {
                 @Override public void render(PoseStack p,MultiBufferSource b,int light,Walker w,float s,float a,float pt,float age,float y,float pitch){
                     var m=getParentModel();
                     if(w.isInvisible())return;
-                    if(w.undeadStage()==4)shade(p,b,m,w,light,age,false);
+                    if(w.undeadStage()==4)nightmareArmor(p,b,m,w,light,age);
                     if(w.undeadStage()==5&&!holding(w,RestoredUndeadItems.CAGE.get()))cage(p,b,m,light,age);
                     if(w.undeadStage()==6){shade(p,b,m,w,light,age,true);if(!holding(w,RestoredUndeadItems.SCYTHE.get()))scythe(p,b,m,light);}
                 }
@@ -62,6 +62,37 @@ final class UndeadSix {
         return broken ? new FragmentGhostModel(root,slim) : new PlayerModel<>(root,slim);
     }
     private static boolean holding(Walker w,net.minecraft.world.item.Item item){return w.getMainHandItem().is(item)||w.getOffhandItem().is(item);}
+    // The nightmare carries its grasp as armor, not as detached grab effects.
+    // One pixel is one modelling unit; keep ornaments clear of the player's face and arm joints.
+    private static void nightmareArmor(PoseStack p,MultiBufferSource b,PlayerModel<Walker> m,Walker actor,int light,float age){
+        var v=b.getBuffer(MATERIAL);
+        float breathe=.13f*(float)Math.sin(age*.075f+actor.getId()*.39f);
+        p.pushPose();m.body.translateAndRotate(p);
+        // Palm behind the ribs; the two lower fingertips turn forward and lock over the waist.
+        cube(v,p,-4,1,2.03f,4,10,3.05f,.10f,1,light);
+        for(int side:new int[]{-1,1}){
+            p.pushPose();p.scale(side,1,1);
+            cube(v,p,2,2,-2.36f,4,5,-1.96f,.135f,1,light);
+            cube(v,p,2,5,-2.92f,4,8,-1.96f,.113f,1,light);
+            cube(v,p,0,7,-3.04f,3,8,-1.96f,.128f,1,light);
+            cube(v,p,1,9,-2.90f,4,10,-1.96f,.092f,1,light);
+            p.popPose();
+        }
+        p.popPose();
+        p.pushPose();m.head.translateAndRotate(p);
+        p.translate(0,breathe/16,0);
+        // Back of the hand is a slim occipital plate; curled fingers read as a crown.
+        cube(v,p,-4,-7,4.03f,4,-1,5.02f,.12f,1,light);
+        cube(v,p,-4,-8.75f,1.4f,4,-7.96f,5.02f,.105f,1,light);
+        for(int side:new int[]{-1,1}){
+            p.pushPose();p.scale(side,1,1);
+            cube(v,p,4.03f,-7,0,5.0f,-3,4,.098f,1,light);
+            cube(v,p,3,-8.73f,0,5,-7.96f,2,.146f,1,light);
+            cube(v,p,2,-9.65f,0,3,-7.96f,1,.135f,1,light);
+            p.popPose();
+        }
+        p.popPose();
+    }
     private static void shade(PoseStack p,MultiBufferSource b,PlayerModel<Walker> m,Walker actor,int light,float age,boolean death){
         var v=b.getBuffer(SMOKE);
         p.pushPose();m.body.translateAndRotate(p);
