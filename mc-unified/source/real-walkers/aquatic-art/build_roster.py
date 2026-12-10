@@ -189,9 +189,19 @@ for scr in bpy.data.screens:
     for a in scr.areas:
         if a.type=='VIEW_3D':
             sp=a.spaces.active;sp.region_3d.view_perspective='CAMERA';sp.shading.color_type='MATERIAL'
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Pixel-Gear.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/("Real-Walkers-Aquatic-Tier01-Pixel-Redesign.blend" if VANILLA else "Real-Walkers-Aquatic-Tier01.blend" if FIRST else "Real-Walkers-Aquatic-36.blend")),compress=True)
 (OUT/"manifest.json").write_text(json.dumps(counts,ensure_ascii=False,indent=2))
 if "--no-render" not in sys.argv:
-    for i,(camera,name) in enumerate(views):
-        visible(i//2);scene.camera=camera;scene.render.filepath=str(OUT/(name+".png"));bpy.ops.render.render(write_still=True)
+    if VANILLA and FIRST and "--tight" in sys.argv:
+        species=tuple(design_root.children[0].children)
+        scene.render.resolution_x=730; scene.render.resolution_y=665
+        for j,species_col in enumerate(species):
+            for i,other in enumerate(species):other.hide_render=i!=j
+            x=(j-1)*58
+            for key,offset in (("front",(42,-170,50)),("back",(-77,168,54))):
+                scene.camera=cam(key,(x,0,18),offset,66)
+                scene.render.filepath=str(OUT/f"{j}-{key}.png");bpy.ops.render.render(write_still=True)
+    else:
+        for i,(camera,name) in enumerate(views):
+            visible(i//2);scene.camera=camera;scene.render.filepath=str(OUT/(name+".png"));bpy.ops.render.render(write_still=True)
 print("AQUATIC BUILT",len(counts),"MODELS",sum(x["special_parts"] for x in counts),"SPECIES PARTS")
