@@ -45,13 +45,19 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
             boolean var20 = var4.isFallFlying()
                || var4 instanceof AbstractClientPlayer var21 && var21.getAbilities().flying
                || (var4 instanceof Walker || var4 instanceof WalkerPlayerView) && !var4.onGround() && !var4.isInWater();
-            float var22 = this.motion.computeIfAbsent((E)var4, var0 -> new AngelWingsLayer.Motion()).get(var8, var20);
-            float idle = WingIdle.weight(var4.onGround() && !var4.isInWater() && !var4.isCrouching() && !var20, var6, var22);
+            AngelWingsLayer.Motion actorMotion = this.motion.computeIfAbsent(var4, ignored -> new AngelWingsLayer.Motion());
+            float var22 = actorMotion.get(var8, var20);
+            var actor = actorMotion.overlay;
+            boolean jumping = !var4.onGround() && !var4.isInWater() && !var4.isPassenger() && !var20;
+            float strike = Math.max(var4.swinging ? .65f : 0, var4.getAttackAnim(var7));
+            actor.update(var8, var6, var4.isCrouching(), strike, jumping, var4.yBodyRot);
             float idlePhase = WingIdle.phase(var8, var4.getId());
             float var15 = (var8 / 20.0F + (float)Math.floorMod(var4.getId(), 19) * 0.041F) % 0.91F;
             VertexConsumer var16 = var2.getBuffer(MATERIAL);
             var1.pushPose();
             ((HumanoidModel)this.getParentModel()).body.translateAndRotate(var1);
+            // Offset behind the chest/arm sweep before the local rig is flipped.
+            var1.translate(0.0, 0.0, actor.backClearance(var22));
             IsolatedHaloAnchor.wingPose(var1, var4, var5, var6, var22);
             var1.translate(0.0, 1.5, -0.055);
             var1.scale(0.75F, -0.75F, -0.75F);
@@ -59,7 +65,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
             for (int var17 = 0; var17 < var19.length; var17++) {
                AngelWingsLayer.Bone var18 = var19[var17];
                if (var18.parent < 0 && var18.wing >= 0 && var18.wing < var11) {
-                  this.draw(var17, var19, var1, var16, var3, var22, var15, idle, idlePhase, var18.wing);
+                  this.draw(var17, var19, var1, var16, var3, var22, var15, actor, idlePhase, var5, var18.wing);
                }
             }
 
@@ -80,10 +86,11 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
       }
    }
 
-   private void draw(int var1, AngelWingsLayer.Bone[] var2, PoseStack var3, VertexConsumer var4, int var5, float var6, float var7, float idle, float idlePhase, int wing) {
+   private void draw(int var1, AngelWingsLayer.Bone[] var2, PoseStack var3, VertexConsumer var4, int var5, float var6, float var7, WingMotion actor, float idlePhase, float gait, int wing) {
       AngelWingsLayer.Bone var8 = var2[var1];
       var3.pushPose();
-      var3.translate(var8.x, var8.y, var8.z);
+      boolean root=var8.parent<0;
+      var3.translate(var8.x + (root ? WingMotion.side(wing)*actor.outwardClearance() : 0), var8.y, var8.z);
       if (var8.fold.length != 0) {
          sample(var8.fold, 1.24F, this.q);
          if (var6 > 0.0F) {
@@ -91,10 +98,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
             this.q.slerp(this.scratch, var6);
          }
 
-         if (idle > 0.0F) {
-            boolean root = var8.parent < 0;
-            this.q.rotateY(WingIdle.sweep(idlePhase, idle, wing, root)).rotateZ(WingIdle.lift(idlePhase, idle, wing, root));
-         }
+         this.q.rotateY(actor.sweep(idlePhase,gait,var6,wing,root)).rotateZ(actor.lift(idlePhase,gait,var6,wing,root));
          var3.mulPose(this.q);
       }
 
@@ -113,7 +117,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
 
       for (int var15 = 0; var15 < var2.length; var15++) {
          if (var2[var15].parent == var1) {
-            this.draw(var15, var2, var3, var4, var5, var6, var7, idle, idlePhase, wing);
+            this.draw(var15, var2, var3, var4, var5, var6, var7, actor, idlePhase, gait, wing);
          }
       }
 
@@ -224,6 +228,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
    }
 
    private static final class Motion {
+      final WingMotion overlay = new WingMotion();
       float from;
       float last;
       float blend;
