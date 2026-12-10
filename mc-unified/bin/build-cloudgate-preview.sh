@@ -33,7 +33,8 @@ with zipfile.ZipFile(sys.argv[1]) as base:
     config=json.loads(base.read("realwalkers.client.mixins.json"))
 assert config["package"]=="dev.realwalkers.mixin"
 common=config.setdefault("mixins",[])
-if "NativeCloudAperturePriorityMixin" not in common:common.append("NativeCloudAperturePriorityMixin")
+for mixin in ("NativeCloudAperturePriorityMixin","NativeCloudTransportTraceMixin"):
+    if mixin not in common:common.append(mixin)
 for mixin in ("IrisPortalTimingMixin","SodiumPortalTimingMixin","IrisPortalReuseMixin","IrisFrameTimingMixin"):
     if mixin not in config["client"]:config["client"].append(mixin)
 (Path(sys.argv[2])/"realwalkers.client.mixins.json").write_text(json.dumps(config,indent=2)+"\n")
