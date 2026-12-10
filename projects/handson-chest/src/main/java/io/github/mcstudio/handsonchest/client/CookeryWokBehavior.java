@@ -28,13 +28,30 @@ public final class CookeryWokBehavior implements StationBehavior {
         }
         if(!(e instanceof SceneEvent.Stroke s)||!"stir_area".equals(s.node()))return;
         switch(s.phase()){
-            case START -> {held=true;travel=0;prevX=s.point().x();prevZ=s.point().z();}
+            case START -> {
+                held=!v.state().getItem(SlotRef.of("shovel")).isEmpty();
+                travel=0;
+                float dx=s.point().x()-8,dz=s.point().z()-8;
+                float scale=Math.min(1,5/Math.max(.001F,(float)Math.hypot(dx,dz)));
+                prevX=8+dx*scale;prevZ=8+dz*scale;
+            }
             case MOVE -> {
+                if(!held)return;
+                // Measure the same bounded work-plane path as the visible utensil.
                 float px=s.point().x(),pz=s.point().z();
-                travel+=(float)Math.hypot(px-prevX,pz-prevZ);prevX=px;prevZ=pz;
+                float dx=px-8,dz=pz-8;
+                float scale=Math.min(1,5/Math.max(.001F,(float)Math.hypot(dx,dz)));
+                px=8+dx*scale;pz=8+dz*scale;
+                float distance=(float)Math.hypot(px-prevX,pz-prevZ);
+                if(distance<.12F)return;
+                travel+=distance;prevX=px;prevZ=pz;
                 if(travel>=3.5F&&clock-lastSent>=.26F){send(v,px,pz);travel=0;}
             }
-            case END -> {if(clock-lastSent>=.26F&&travel<3.5F)send(v,s.point().x(),s.point().z());held=false;}
+            case END -> {
+                // A click, stationary hold or release is not a stirring stroke.
+                // Do not send a second action after a previously accepted move.
+                held=false;travel=0;
+            }
             default -> {}
         }
     }
@@ -44,12 +61,12 @@ public final class CookeryWokBehavior implements StationBehavior {
         data.putFloat("x",Mth.clamp((px-8)/5,-1,1));data.putFloat("z",Mth.clamp((pz-8)/5,-1,1));
         lastSent=clock;v.sendAction("stir",data);
     }
-    @Override public void onClose(StationView v){held=false;}
+    @Override public void onClose(StationView v){held=false;travel=0;}
     @Override public void frame(StationView v,float dt){
         dt=Mth.clamp(dt,0,.08F);clock+=dt;
         var n=v.node("shovel_motion").orElse(null);if(n==null)return;
         ItemStack tool=v.state().getItem(SlotRef.of("shovel"));
-        if(tool.isEmpty()){n.setVisible(false);model=null;return;}
+        if(tool.isEmpty()){n.setVisible(false);model=null;held=false;travel=0;ready=false;return;}
         if(model!=tool.getItem()){model=tool.getItem();n.setVisual(Visual.ofItem(model));}
         n.setVisible(true);
         float next=v.state().getControl("stir_serial");
