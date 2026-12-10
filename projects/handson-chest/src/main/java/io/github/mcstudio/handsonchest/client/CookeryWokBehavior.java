@@ -13,7 +13,9 @@ import net.minecraft.world.item.ItemStack;
  * Cookery renderer animates the real ingredients from its native stir seed. */
 public final class CookeryWokBehavior implements StationBehavior {
     private static final float BLADE_RADIUS=3.1F;
-    private boolean held,ready;
+    private boolean held,ready,tossHeld;
+    private float tossX,tossZ,tossDistance,tossSerial,tossAge=10;
+    private boolean tossInitialized;
     private float grip;
     private float x=18,z=8,age=10,serial,clock,lastSent=-10,prevX,prevZ,travel;
     private Item model;
@@ -28,7 +30,28 @@ public final class CookeryWokBehavior implements StationBehavior {
         if(e instanceof SceneEvent.Click click && ("mouth".equals(click.node())||"stir_area".equals(click.node()))&&click.button()==1){
             v.sendAction("back",new CompoundTag());return;
         }
-        if(!(e instanceof SceneEvent.Stroke s)||!"stir_area".equals(s.node()))return;
+        if(!(e instanceof SceneEvent.Stroke s))return;
+        if("pan_handle".equals(s.node())&&s.button()==0){
+            switch(s.phase()){
+                case START -> {
+                    tossHeld=!v.state().getItem(SlotRef.of("shovel")).isEmpty()&&tossAge>.85F;
+                    tossX=s.point().x();tossZ=s.point().z();tossDistance=0;
+                }
+                case MOVE -> {
+                    if(tossHeld)tossDistance=Math.max(tossDistance,(float)Math.hypot(s.point().x()-tossX,s.point().z()-tossZ));
+                }
+                case END -> {
+                    if(tossHeld&&tossDistance>=1.25F){
+                        CompoundTag data=new CompoundTag();data.putFloat("x",0);data.putFloat("z",-1);
+                        v.sendAction("toss",data);
+                    }
+                    tossHeld=false;tossDistance=0;
+                }
+                default -> {}
+            }
+            return;
+        }
+        if(!"stir_area".equals(s.node())||tossHeld||tossAge<.85F)return;
         switch(s.phase()){
             case START -> {
                 held=!v.state().getItem(SlotRef.of("shovel")).isEmpty();
@@ -63,10 +86,19 @@ public final class CookeryWokBehavior implements StationBehavior {
         data.putFloat("x",Mth.clamp((px-8)/5,-1,1));data.putFloat("z",Mth.clamp((pz-8)/5,-1,1));
         lastSent=clock;v.sendAction("stir",data);
     }
-    @Override public void onSceneReady(StationView v){held=false;ready=false;model=null;travel=0;grip=0;x=18;z=8;age=10;clock=0;lastSent=-10;}
-    @Override public void onClose(StationView v){held=false;travel=0;}
+    @Override public void onSceneReady(StationView v){held=false;ready=false;model=null;travel=0;grip=0;x=18;z=8;age=10;clock=0;lastSent=-10;tossHeld=false;tossAge=10;tossInitialized=false;}
+    @Override public void onClose(StationView v){held=false;travel=0;tossHeld=false;}
+    @Override public boolean holdsBlock(StationView v){return tossAge<.85F;}
     @Override public void frame(StationView v,float dt){
         dt=Mth.clamp(dt,0,.08F);clock+=dt;
+        float nextToss=v.state().getControl("toss_serial");
+        if(tossInitialized&&nextToss!=tossSerial){tossAge=0;held=false;travel=0;}
+        tossInitialized=true;tossSerial=nextToss;tossAge+=dt;
+        var block=v.level().getBlockState(v.pos());
+        boolean supported=false;
+        for(var property:block.getProperties())if(property instanceof net.minecraft.world.level.block.state.properties.BooleanProperty b&&b.getName().equals("has_base"))supported=block.getValue(b);
+        final boolean showSupport=supported&&v.isBlockHidden();
+        v.node("pan_support").ifPresent(n->n.setVisible(showSupport));
         var n=v.node("shovel_motion").orElse(null);
         var pivot=v.node("shovel_pivot").orElse(null);
         var pitch=v.node("shovel_pitch").orElse(null);
@@ -78,7 +110,7 @@ public final class CookeryWokBehavior implements StationBehavior {
             .withItemDisplay(net.minecraft.world.item.ItemDisplayContext.NONE));}
         n.setVisible(true);
         float next=v.state().getControl("stir_serial");
-        if(ready&&next!=serial)age=0;
+        if(ready&&next!=serial&&tossAge>=.85F)age=0;
         serial=next;ready=true;
         float tx=18,tz=8;
         if(held&&v.isFocused()){
@@ -99,7 +131,7 @@ public final class CookeryWokBehavior implements StationBehavior {
         // Anchor the blade instead of the item's centre; local XY sprite has its
         // blade upper-right, handle lower-left. Rotate in nested nodes so the
         // handle rises toward the operator (-Z) and never becomes the working tip.
-        boolean working=held||age<.38F;
+        boolean working=(held||age<.38F)&&tossAge>=.85F;
         grip=Mth.lerp(follow,grip,working?1:0);
         float height=Mth.lerp(grip,.8F,3.0F)-.55F*dip*grip;
         // Lift across the near rim when travelling between rest and work.
