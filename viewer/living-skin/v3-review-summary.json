@@ -1,0 +1,71 @@
+{
+  "source": 2985,
+  "visible_motion": 2952,
+  "patches": 9372,
+  "states": {
+    "candidate-eye": 1353,
+    "surface-only-cloth": 609,
+    "fallback-eye": 579,
+    "production-asset": 210,
+    "surface-only-head": 139,
+    "visible-surface-draft": 37,
+    "no-motion-needs-manual": 33,
+    "eye-blink-reviewed-draft": 23,
+    "production-alpha-review": 2
+  },
+  "priority_repairs": {
+    "eye-blink-reviewed-draft": 23,
+    "visible-surface-draft": 37,
+    "unresolved": 33
+  },
+  "occlusion_repairs": {
+    "masked_patches": 486,
+    "occlusion_repaired_skins": 481,
+    "removed_fully_hidden_patches": 6,
+    "priority_merged": 60
+  },
+  "unique_corrected_skins": 541,
+  "flags": {
+    "eyes_unmarked": 748,
+    "no_front_head_eye": 681,
+    "semantic_eye_review": 1932,
+    "prior_alpha_review": 2,
+    "missing_motion": 33
+  },
+  "remaining_no_motion": [
+    472,
+    816,
+    991,
+    1188,
+    1350,
+    1690,
+    1728,
+    1773,
+    1814,
+    1817,
+    1893,
+    1938,
+    1982,
+    2004,
+    2030,
+    2033,
+    2108,
+    2193,
+    2204,
+    2217,
+    2236,
+    2274,
+    2348,
+    2372,
+    2660,
+    2691,
+    2697,
+    2770,
+    2771,
+    2786,
+    2826,
+    2852,
+    2863
+  ],
+  "note": "Actual local merge of 60 priority repairs and masking of hidden texels, followed by full technical audit of every skin. 37 visible-surface drafts are not eye animations. 23 reviewed blink drafts still require visual motion review. Two historical alpha-review flags remain as labels; no actual alpha mismatch in recheck. Public site and main branch not changed. Complete generated v3 ZIP supplied separately."
+}
