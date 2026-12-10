@@ -106,8 +106,9 @@ for i in range(60):
  box('Pixel sea foam',(x,10.27+rng.uniform(0,.44),z),(rng.uniform(.027,.079),.04,.025),foam)
 source=out.parent/'aquatic-seven-rhythm/Seven-Ocean-Notes.blend'
 with bpy.data.libraries.load(str(source),link=False) as (avail,load):
- load.objects=[next(n for n in avail.objects if n.startswith(a+' · ')) for a in ('小丑鱼','小丑鱼')]
-for i,f in enumerate(load.objects):
+ load.objects=[next(n for n in avail.objects if n.startswith(a+' · ')) for a in ('小丑鱼',)]
+template=load.objects[0]
+for i,f in enumerate((template.copy(),template.copy())):
  s.collection.objects.link(f);f.name=('LH','RH')[i]+' fingering cue · voxel fish'
  f.data=f.data.copy()
  f.animation_data_clear()
