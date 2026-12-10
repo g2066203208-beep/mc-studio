@@ -28,6 +28,7 @@ public final class CookeryWok {
     private static final StationSchema SCHEMA=StationSchema.builder()
         .slots("shovel",1,SlotRules.DEFAULT.maxStack(1).accepts(CookeryWok::isShovel))
         .control("stir_serial",ControlSpec.stepped(0,100000,100000,0).locked())
+        .control("toss_serial",ControlSpec.stepped(0,100000,100000,0).locked())
         .control("stir_x",ControlSpec.range(-1,1,0).locked())
         .control("stir_z",ControlSpec.range(-1,1,0).locked()).build();
     private static boolean isShovel(ItemStack s){
@@ -39,7 +40,7 @@ public final class CookeryWok {
             .filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":pot")).toList())
             .orientation(StationType.Orientation.BLOCK).schema(SCHEMA)
             .openWhen((p,pos,state)->!p.isShiftKeyDown()&&Api.of(p.level().getBlockEntity(pos))!=null)
-            .logic(ctx->new Logic()).leaveWhenHurt().register();
+            .logic(ctx->new Logic()).hidesBlock().leaveWhenHurt().register();
     }
     private record Api(Method heat,Method oil,Method add,Method remove,Method stir,Method serve,Method status,Method refresh){
         static Api of(BlockEntity be){
@@ -59,7 +60,8 @@ public final class CookeryWok {
     private static final class Logic implements StationLogic {
         private final SlotRef SHOVEL=SlotRef.of("shovel");
         private long lastStir=-1000;
-        private int serial;
+        private int serial,tossSerial;
+        private long lastToss=-1000;
         @Override public void onCustomAction(StationContext ctx,Player p,String action,CompoundTag data){
             if(ctx.isClientSide()||!ctx.users().contains(p))return;
             var be=ctx.blockEntity();var api=Api.of(be);
@@ -69,7 +71,9 @@ public final class CookeryWok {
                 boolean heat=Boolean.TRUE.equals(api.heat().invoke(be,ctx.level()));
                 var state=ctx.level().getBlockState(be.getBlockPos());
                 boolean oil=NativeProperties.value(state,"has_oil");
-                if("stir".equals(action)){
+                if("stir".equals(action)||"toss".equals(action)){
+                    boolean toss="toss".equals(action);
+                    if(toss&&ctx.level().getGameTime()-lastToss<18)return;
                     ItemStack tool=ctx.state().getItem(SHOVEL);
                     float x=data.getFloat("x"),z=data.getFloat("z");
                     if(!Float.isFinite(x)||!Float.isFinite(z)||!heat||!oil||status>1||
@@ -82,6 +86,8 @@ public final class CookeryWok {
                     ctx.state().setControl("stir_x",Math.max(-1,Math.min(1,x)));
                     ctx.state().setControl("stir_z",Math.max(-1,Math.min(1,z)));
                     ctx.state().setControl("stir_serial",++serial%100001);
+                    if(toss){lastToss=ctx.level().getGameTime();ctx.state().setControl("toss_serial",++tossSerial%100001);
+                        if("1".equals(System.getenv("MCSTUDIO_UI_TEST")))LoggerFactory.getLogger("MCStudio/Cookery").info("MCSTUDIO_WOK_TOSS {}",tossSerial);}
                     api.refresh().invoke(be);
                     return;
                 }
