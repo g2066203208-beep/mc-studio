@@ -99,6 +99,16 @@ public final class CookeryWokBehavior implements StationBehavior {
         for(var property:block.getProperties())if(property instanceof net.minecraft.world.level.block.state.properties.BooleanProperty b&&b.getName().equals("has_base"))supported=block.getValue(b);
         final boolean showSupport=supported&&v.isBlockHidden();
         v.node("pan_support").ifPresent(n->n.setVisible(showSupport));
+        boolean canToss=v.isBlockHidden()&&tossAge>=.85F&&!v.state().getItem(SlotRef.of("shovel")).isEmpty();
+        boolean hasOil=false;
+        for(var property:block.getProperties())if(property instanceof net.minecraft.world.level.block.state.properties.BooleanProperty b&&b.getName().equals("has_oil"))hasOil=block.getValue(b);
+        final boolean usable=canToss&&hasOil;
+        v.node("pan_handle").ifPresent(n->{
+            n.setTint(0x00FFFFFF);
+            n.setEnabled(usable);
+            n.setOutlineSeenOnly(false);
+            n.setOutlined(v.isFocused()&&usable&&(tossHeld||n.isHovered())&&com.pockyl.diegesis.impl.client.focus.FocusInput.get().carried()==null);
+        });
         var n=v.node("shovel_motion").orElse(null);
         var pivot=v.node("shovel_pivot").orElse(null);
         var pitch=v.node("shovel_pitch").orElse(null);
