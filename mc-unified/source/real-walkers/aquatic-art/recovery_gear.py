@@ -20,50 +20,49 @@ def _line(dst,a,b,c):
         dst[p]=c
 
 
-def _crest(dst,y,cz,rows,colors):
-    """Width/offset rows preserve the five-arm star as a pixel silhouette."""
-    rose, salmon, sand, red=colors
-    mask={(x,cz+i) for i,(a,b) in enumerate(rows) for x in range(a,b+1)}
-    for x,z in sorted(mask):
-        edge=any((x+dx,z+dz) not in mask for dx,dz in ((-1,0),(1,0),(0,1),(0,-1)))
-        dst[x,y,z]=red if not edge and (x+z)%6==0 else rose if edge else salmon
-    light_y=y-1 if y<0 else y+1
-    for x,dz in ((0,5),(0,6),(0,8),(-3,6),(3,6),(-2,3),(2,3)):
-        if (x,cz+dz) in mask:
-            dst[x,light_y,cz+dz]=sand
+def _star_mask(cx,cz,r,angle,inner=.55):
+    # Alternating broad troughs and rounded arm tips, fitted to the pixel grid.
+    pts=[(cx+cos(angle+i*tau/10)*r*(inner if i%2 else 1),
+          cz+sin(angle+i*tau/10)*r*(inner if i%2 else 1)) for i in range(10)]
+    out=set()
+    for x in range(floor(cx-r),floor(cx+r)+1):
+        for z in range(floor(cz-r),floor(cz+r)+1):
+            xx,zz=x+.5,z+.5
+            inside=False
+            for (px,pz),(qx,qz) in zip(pts,pts[1:]+pts[:1]):
+                if (pz>zz)!=(qz>zz) and xx<(qx-px)*(zz-pz)/(qz-pz)+px:inside=not inside
+            if inside:out.add((x,z))
+    return out
 
 
 def starfish(k,voxels):
-    rose,salmon,sand,red="A14F59","DD856E","FFBE85","B65A56"
-    torso={}
-    _crest(torso,-3,13,[(-4,-3),(-4,-2),(-3,-1),(-3,0),(-4,3),(-4,3),
-      (-3,2),(-2,1),(-2,1),(-1,0),(-1,0)],(rose,salmon,sand,red))
-    # Render the two lower arms and center ridge in one contiguous badge.
-    for i,(a,b) in enumerate(((2,3),(1,3),(0,2),(0,2))):
-        for x in range(a,b+1): torso[x,-3,14+i]=rose if i<2 else salmon
-    rows=((-5,-4),(-5,-3),(-4,-2),(-4,0),(-5,4),(-6,5),(-6,5),(-5,4),
-          (-4,3),(-3,2),(-2,1),(-1,0),(-1,0))
-    _crest(torso,2,12,rows,(rose,salmon,sand,red))
-    for i,(a,b) in enumerate(((3,4),(2,4),(1,3),(-1,3))):
-        for x in range(a,b+1):torso[x,2,12+i]=rose if i<2 else salmon
-    for x,dz in ((-2,8),(1,9),(-1,4),(0,7),(-3,6),(3,6),(0,11)):
-        torso[x,3,12+dz]=sand
-    voxels(k,"海星｜前后五腕海星甲",torso)
-    crown={}
-    for s in (-1,1):
-        x=lambda a:a if s>0 else -1-a
-        for y,z,a,b in ((-3,32,0,3),(-2,33,0,2),(-2,34,0,1),(-1,35,0,0),(2,32,0,3),(3,33,1,3)):
-            for i in range(a,b+1):
-                crown[x(i),y,z]=sand if (i+z)%3==0 else salmon
-        for (a,y,z),(b,yy,zz) in (((3,2,32),(5,4,32)),((4,4,32),(5,5,30)),((2,4,31),(3,5,28))):
-            _line(crown,(x(a),y,z),(x(b),yy,zz),rose)
-        for z in range(25,30):
-            crown[x(4),3,z]=salmon if z%2 else rose
-        arm=6 if k.slim else 7
-        for z in (15,16,22):
-            for y in (-2,-1,0,1):
-                crown[x(arm),y,z]=sand if y==-1 and z==16 else salmon
-    voxels(k,"海星｜珊瑚色冠饰与腕甲",crown)
+    # One sculpted orange cushion star, resting off-center on the shoulder.
+    # No breastplate or bracers. Quiet pearly accents separate it from the shell mobs.
+    coral,shadow,deep,peach,pearl="E98265","B05351","873E49","F4A483","FFD2A1"
+    mask=_star_mask(1.5,18.5,8.5,tau*.21)
+    body={}
+    for x,z in mask:
+        near=sum((x+dx,z+dz) in mask for dx,dz in ((-1,0),(1,0),(0,-1),(0,1)))
+        body[x,2,z]=deep
+        body[x,3,z]=shadow if near<4 else coral
+        if near==4:body[x,4,z]=coral if z<19 else peach
+        if near==4 and (x-1.5)**2+(z-18.5)**2<=8:
+            body[x,5,z]=peach
+    for x,z in ((0,17),(2,17),(1,19),(3,20),(0,21),(-2,19),(4,19),(-2,16),(4,16),(1,23)):
+        if (x,z) in mask:
+            high=max(y for y in (2,3,4,5) if (x,y,z) in body)
+            body[x,high,z]=pearl
+    voxels(k,"海星｜珊瑚色五腕软背饰",body)
+    # A single tiny off-center star pin; keep the face, chest and sleeves clear.
+    pin={}
+    for x,z in _star_mask(3,33.4,3.35,tau*.30,.57):
+        pin[x,-3,z]=shadow
+        if (x,z) in ((2,32),(2,33),(3,33),(2,34)):
+            pin[x,-4,z]=pearl if z>=33 else peach
+        else: pin[x,-3,z]=coral if z>=32 else shadow
+    for x in (1,2,3):
+        pin[x,-2,32]=shadow
+    voxels(k,"海星｜偏侧小星扣（原脸露出）",pin)
 
 
 def axolotl(k,voxels):
