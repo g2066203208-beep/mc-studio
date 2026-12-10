@@ -5,7 +5,7 @@ N="$(cd "$(dirname "$0")/.." && pwd)"
 T="$N/runtime"; J="$T/toolchain/jdk/usr/lib/jvm/java-21-openjdk-amd64/bin"
 F="$N/instance/mods/real-walkers-halo-isolated-preview.jar"
 S="$N/source/real-walkers"
-SOURCE=("$S/shared-character/src/dev/realwalkers/SharedCharacterProfile.java" "$S/player-angel-recovery/AngelPlayerRanks.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/UndeadSix.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/IntactGhostModel.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/GhostTipProfile.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/NightmareModel.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/PlayerNightmareState.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/PlayerNightmareRender.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/mixin/NightmarePlayerModelMixin.java")
+SOURCE=("$S/shared-character/src/dev/realwalkers/SharedCharacterProfile.java" "$S/player-angel-recovery/AngelPlayerRanks.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/UndeadSix.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/IntactGhostModel.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/GhostTipProfile.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/NightmareModel.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/NightmareMesh.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/PlayerNightmareState.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/PlayerNightmareRender.java" "$S/undead-recovery/fragment-stage/src/dev/realwalkers/mixin/NightmarePlayerModelMixin.java")
 TEST="$S/shared-character/tests/dev/realwalkers/SharedCharacterProfileTest.java"
 exec 9>"$T/current.lock"
 flock -n 9 || { echo 'Stop the running Minecraft client first' >&2; exit 1; }
@@ -27,7 +27,7 @@ with zipfile.ZipFile(jar) as z:
 if "NightmarePlayerModelMixin" not in settings["client"]:settings["client"].append("NightmarePlayerModelMixin")
 Path(root,name).write_text(json.dumps(settings,indent=2))
 PYCFG
-"$J/jar" uf "$P" -C "$O" dev/realwalkers -C "$O" realwalkers.client.mixins.json
+"$J/jar" uf "$P" -C "$O" dev/realwalkers -C "$O" realwalkers.client.mixins.json -C "$S/undead-recovery/fragment-stage/assets" assets
 "$J/javap" -p -cp "$P" dev.realwalkers.NightmareModel | grep -q shadows
 mv -T "$P" "$F"
 cd "$N"
