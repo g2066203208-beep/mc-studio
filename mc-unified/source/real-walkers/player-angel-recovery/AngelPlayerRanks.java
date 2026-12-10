@@ -29,8 +29,12 @@ public final class AngelPlayerRanks {
     private static final String FLIGHT_OWNED="rw_angel_flight_owned";
     private static final boolean TRACE=Boolean.getBoolean("realwalkers.angel.traceSurvival");
     private AngelPlayerRanks(){}
-    public static boolean angelForm(Player p){return !RobotBody.active(p)&&wings(p)>0;}
-    static int effectiveWings(Player p){return RobotBody.active(p)?0:wings(p);}
+    // Faction membership and dimension do not grant a species or flight.
+    public static boolean angelForm(Player p){return effectiveWings(p)>0;}
+    static int effectiveWings(Player p){
+        if(RobotBody.active(p)||PlayerNightmareState.rank(p)>0)return 0;
+        return Math.max(0,Math.min(6,rawRank(p)));
+    }
     static boolean wingFlight(int count){return count>=2;}
     private static void glide(ServerPlayer p){
         if(p.onGround()||p.isInWater()||p.isPassenger()||p.isShiftKeyDown()||p.getAbilities().flying)return;
