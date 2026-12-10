@@ -20,7 +20,61 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
             return actor instanceof bmc_re.better_mob_combat.api.MobAnimationAccess a && a.bmc$isAttackAnimationActive();
         }
     }
+    private static final boolean TOUCH=net.neoforged.fml.ModList.get().isLoaded("touch_n_motion");
     private final ModelPart[] bones,shells;
+    private Walker footActor;
+    private net.minecraft.client.model.geom.PartPose originalLeft,originalRight;
+    void beginWalker(Walker actor){footActor=actor;}
+    void endWalker(){
+        if(originalLeft!=null) {
+            leftLeg.loadPose(originalLeft);rightLeg.loadPose(originalRight);
+            originalLeft=null;originalRight=null;
+        }
+        footActor=null;
+    }
+    private void groundFeet(PoseStack pose){
+        if(!TOUCH||footActor==null||combat||lod==2||originalLeft!=null)return;
+        FootBridge.apply(this,footActor,pose);
+    }
+    private static final class FootBridge {
+        private static final boolean TRACE=Boolean.getBoolean("realwalkers.traceNightmareNpcFeet");
+        private record Proxy(WalkerPlayerView view,int id) {}
+        private static final java.util.Map<java.util.UUID,Proxy> VIEWS=new java.util.LinkedHashMap<>(32,.75f,true){
+            @Override protected boolean removeEldestEntry(java.util.Map.Entry<java.util.UUID,Proxy> entry){return size()>96;}
+        };
+        private static net.minecraft.client.multiplayer.ClientLevel scene;
+        private static long lastTraceNs;
+        static void apply(NightmareModel<?> model,Walker walker,PoseStack pose){
+            if(!(walker.level() instanceof net.minecraft.client.multiplayer.ClientLevel level)
+               ||strm.touchnmotion.compat.ShadowPass.drawing())return;
+            if(scene!=level){VIEWS.clear();scene=level;}
+            var id=walker.getUUID();
+            var entry=VIEWS.get(id);
+            if(entry==null||entry.id()!=walker.getId()){
+                entry=new Proxy(new WalkerPlayerView(level,walker),walker.getId());
+                VIEWS.put(id,entry);
+            }
+            var view=entry.view();
+            view.prepare(walker);
+            if(!WalkerPlayerView.backsTrackedWalker(view))return;
+            model.originalLeft=model.leftLeg.storePose();
+            model.originalRight=model.rightLeg.storePose();
+            var lookup=model.touchParts();
+            strm.touchnmotion.footgrounding.compat.FootGrounding.recordAnimated(id,lookup);
+            strm.touchnmotion.footgrounding.compat.FootGrounding.modelPose(view,pose);
+            // Limit changes to feet. Keep native combat's upper-body pose and held item intact.
+            strm.touchnmotion.footgrounding.compat.FootGrounding.apply(id,key->
+                "left_leg".equals(key)||"right_leg".equals(key)?lookup.apply(key):null);
+            if(TRACE && System.nanoTime()-lastTraceNs>300_000_000L){
+                lastTraceNs=System.nanoTime();
+                var l=model.originalLeft;var r=model.originalRight;
+                com.mojang.logging.LogUtils.getLogger().info(
+                    "Real Walkers Nightmare foot contact: id={} x={} y={} onGround={} leftY={} rightY={} leftPitch={} rightPitch={}",
+                    id,walker.getX(),walker.getY(),walker.onGround(),model.leftLeg.y-l.y,model.rightLeg.y-r.y,
+                    model.leftLeg.xRot-l.xRot,model.rightLeg.xRot-r.xRot);
+            }
+        }
+    }
     private final NightmareMesh mesh;
     private final java.util.function.Function<String,ModelPart> touchBones=this::touchBone;
     private ModelPart touchBone(String key){
@@ -64,6 +118,7 @@ final class NightmareModel<T extends net.minecraft.world.entity.LivingEntity> ex
         for(int i=0;i<6;i++){bones[i].copyFrom(source[i]);bones[i].visible=source[i].visible;shells[i].visible=outer[i].visible;}
     }
     @Override public void renderToBuffer(PoseStack p,VertexConsumer v,int light,int overlay,int tint){
+        groundFeet(p);
         for(var q:mesh.skin){
             var bone=bones[q.bone()];
             if(!bone.visible||(q.material()==1&&!shells[q.bone()].visible))continue;

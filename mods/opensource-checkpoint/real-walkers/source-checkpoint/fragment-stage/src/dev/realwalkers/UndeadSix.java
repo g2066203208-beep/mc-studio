@@ -59,6 +59,18 @@ final class UndeadSix {
                 }
             });
         }
+        @Override public void render(Walker walker,float yaw,float tick,PoseStack p,MultiBufferSource b,int light){
+            if (!(getModel() instanceof NightmareModel<?> nightmare)) {
+                super.render(walker,yaw,tick,p,b,light);
+                return;
+            }
+            nightmare.beginWalker(walker);
+            try {
+                super.render(walker,yaw,tick,p,b,light);
+            } finally {
+                nightmare.endWalker();
+            }
+        }
         @Override protected RenderType getRenderType(Walker w,boolean visible,boolean translucent,boolean outline){
             if(visible&&(w.undeadStage()==3||w.undeadStage()==4||w.undeadStage()==5))return RenderType.entityTranslucentCull(getTextureLocation(w));
             if(visible&&(w.undeadStage()==4||w.undeadStage()==6))return RenderType.entityTranslucent(getTextureLocation(w));
