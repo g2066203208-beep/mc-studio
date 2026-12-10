@@ -9,10 +9,10 @@
     ],
     "target": [
       8,
-      7,
+      8,
       8
     ],
-    "fov": 37,
+    "fov": 32,
     "transition": 0.4,
     "interactive_at": 0.85,
     "orbit": {
@@ -61,17 +61,25 @@
       ],
       "collider": {
         "from": [
-          -4,
-          -4,
-          -4
+          -3.6,
+          -8,
+          -3.6
         ],
         "to": [
-          4,
-          2,
-          4
+          3.6,
+          2.3,
+          3.6
         ]
       },
-      "takes_items": true
+      "takes_items": true,
+      "visual": {
+        "model": "handson_chest:diegesis/cocktail/glass",
+        "anchor": [
+          8,
+          8,
+          8
+        ]
+      }
     },
     {
       "id": "pouring_pot",
@@ -103,6 +111,26 @@
       },
       "pickable": false,
       "hidden": true
+    },
+    {
+      "id": "cocktail_liquid",
+      "hidden": true,
+      "pickable": false,
+      "tank": {
+        "tank": "cocktail_liquid",
+        "inner": {
+          "from": [
+            5.58,
+            5.65,
+            5.58
+          ],
+          "to": [
+            10.42,
+            9.55,
+            10.42
+          ]
+        }
+      }
     }
   ]
 }

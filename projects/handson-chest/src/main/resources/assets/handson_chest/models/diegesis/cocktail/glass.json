@@ -1,0 +1,4 @@
+{
+  "parent": "kaleidoscope_tavern:block/mixology/empty_glassware",
+  "render_type": "translucent"
+}

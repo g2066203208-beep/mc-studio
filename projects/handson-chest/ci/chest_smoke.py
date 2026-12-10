@@ -1453,6 +1453,8 @@ def test_tavern_shaker():
     click_at(*appliance_slot(glass,shaker_slot))
     gx,gy=node_at(glass,"slot_0")
     x("mousemove",gx,gy)
+    cocktail_log=Path("artifacts/client.log")
+    cocktail_offset=len(cocktail_log.read_text(errors="replace"))
     cap=subprocess.Popen(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","x11grab","-video_size","1280x720","-framerate","15","-i",":99.0","-t","4","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","artifacts/cocktail-pour-actual.mp4"])
     try:
         time.sleep(.65)
@@ -1461,6 +1463,9 @@ def test_tavern_shaker():
         snapshot("tavern-shaker-served")
     finally:cap.wait(timeout=12)
     assert cap.returncode==0
+    fill=re.findall(r"MCSTUDIO_COCKTAIL_FILL (\d+) ([\d.Ee+-]+) (-?\d+)",cocktail_log.read_text(errors="replace")[cocktail_offset:])
+    assert len(fill)>=4,("Missing actual liquid fill animation",fill)
+    assert max(float(f) for _,f,_ in fill)-min(float(f) for _,f,_ in fill)>.65,("Liquid did not rise",fill)
     assert "Test passed" in command("execute if block 0 81 0 kaleidoscope_tavern:signature_cocktail"),"Native pour did not produce signature cocktail"
     click_at(*appliance_slot(glass,shaker_slot))
     assert "kaleidoscope_tavern:shaker_result" not in player_inventory(),"Result not consumed by native serving"

@@ -22,6 +22,7 @@ import java.util.List;
 /** Delegate to native serving/storage methods; no duplicate inventory. */
 final class ServingStations {
     private static final StationSchema PLAIN=StationSchema.builder().build();
+    private static final StationSchema GLASS=StationSchema.builder().tank("cocktail_liquid",TankSpec.of(100)).control("pour_serial",ControlSpec.stepped(0,100000,100000,0).locked()).build();
     private static final StationSchema CUP=StationSchema.builder().control("pour_serial",ControlSpec.stepped(0,100000,100000,0).locked()).build();
     private static boolean inherits(Class<?> c,String name){
         for(;c!=null;c=c.getSuperclass())if(c.getSimpleName().equals(name)&&c.getName().startsWith("com.github.ysbbbbbb.kaleidoscope"))return true;
@@ -35,12 +36,14 @@ final class ServingStations {
     }
     static void register(){
         for(String name:List.of("teacup","cocktail_glass","glassware_holder","tilted_rack","circular_rack","holder","bar_cabinet")){
-            Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,name.equals("teacup")?"cookery_teacup":"tavern_"+name))
+            var builder=Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,name.equals("teacup")?"cookery_teacup":"tavern_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->matches(b,name)).toList())
                 .orientation(name.equals("glassware_holder")?StationType.Orientation.FIXED:StationType.Orientation.BLOCK)
-                .schema(name.equals("teacup")||name.equals("cocktail_glass")?CUP:PLAIN)
+                .schema(name.equals("cocktail_glass")?GLASS:name.equals("teacup")?CUP:PLAIN)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&p.getMainHandItem().isEmpty())
-                .logic(c->new Logic(name)).leaveWhenHurt().register();
+                .logic(c->new Logic(name)).leaveWhenHurt();
+            if(name.equals("cocktail_glass"))builder.hidesBlock();
+            builder.register();
         }
     }
     private static int count(BlockState s,String name){
