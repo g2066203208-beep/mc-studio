@@ -912,6 +912,52 @@ def test_stockpot_recipe():
     print("PASS native stockpot: soup base, seven bones, lid, real cooking and serving",flush=True)
 
 
+def test_millstone_recipe():
+    sid="handson_chest:cookery_millstone"
+    command("clear ChestTester")
+    stage("minecraft:air")
+    command("give ChestTester kaleidoscope_cookery:millstone 1")
+    x("key","1")
+    command("tp ChestTester 0.5 81 -2.5 facing 0.5 81 0.5")
+    time.sleep(1)
+    x("click",3)
+    wait_for(lambda:"Test passed" in command("execute if block 0 81 0 kaleidoscope_cookery:millstone[part=center]"),8)
+    parts=[["left_up","up","right_up"],["left_center","center","right_center"],["left_down","down","right_down"]]
+    for z,row in enumerate(parts,-1):
+        for px,part in enumerate(row,-1):
+            assert "Test passed" in command(f"execute if block {px} 81 {z} kaleidoscope_cookery:millstone[part={part}]"),part
+    snapshot("millstone-built")
+    command("clear ChestTester")
+    command("summon minecraft:cow 1.25 82.5 0.5 {Tags:[\"mcstudio_millstone_test\"],NoAI:1b}")
+    try:
+        # Bind only through the real entity standing on the native millstone.
+        wait_for(lambda:"[I; 0, 0, 0, 0]" not in block_nbt("EntityId") and "[I;" in block_nbt("EntityId"),12)
+        snapshot("millstone-bound")
+        command("gamemode survival ChestTester")
+        command("item replace entity ChestTester inventory.0 with minecraft:wheat 8")
+        command("tp ChestTester 0.5 81 -2.5 facing 0.5 81.8 0.5")
+        time.sleep(1)
+        # Look at the centre, not an outer invisible multiblock part.
+        log=Path("artifacts/client.log")
+        offset=len(log.read_text(errors="replace"))
+        x("key","9")
+        x("click",3)
+        wait_for(lambda:"MCSTUDIO_FOCUS "+sid+" true" in log.read_text(errors="replace")[offset:],15)
+        time.sleep(1)
+        appliance_put(sid,0)
+        assert count_item(block_nbt("InputItem"),"minecraft:wheat")==8,block_nbt()
+        snapshot("millstone-grinding")
+        snapshot("observer-millstone-grinding",":98.0")
+        output='execute positioned 0.5 81 0.5 if entity @e[type=minecraft:item,distance=..3,nbt={Item:{id:"kaleidoscope_cookery:flour",count:8}}]'
+        wait_for(lambda:"Test passed" in command(output),90)
+        snapshot("millstone-output")
+        assert count_item(block_nbt("InputItem"),"minecraft:wheat")==0,block_nbt()
+        print("PASS native millstone: placed nine parts, animal binding, wheat input and eight flour output",flush=True)
+    finally:
+        command("kill @e[tag=mcstudio_millstone_test]")
+        command("fill -1 81 -1 1 81 1 minecraft:air")
+
+
 def test_tavern_tap():
     sid="handson_chest:tavern_tap"
     command("clear ChestTester")
@@ -1080,7 +1126,7 @@ def appliance_reference():
     results=[]
     timeline=[]
     recording_epoch=float(os.environ.get("MCSTUDIO_CAPTURE_EPOCH",time.time()))
-    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub)]:
+    for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub),("millstone",test_millstone_recipe)]:
         station_start=max(0,time.time()-recording_epoch)
         try:
             ensure_world(logpath)
