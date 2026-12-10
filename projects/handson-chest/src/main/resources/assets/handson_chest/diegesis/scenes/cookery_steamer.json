@@ -8,11 +8,11 @@
       -25
     ],
     "target": [
-      8,
+      11,
       8,
       8
     ],
-    "fov": 40,
+    "fov": 45,
     "transition": 0.4,
     "interactive_at": 0.85,
     "orbit": {
@@ -112,6 +112,34 @@
           1.5
         ]
       }
+    },
+    {
+      "id": "vessel_body",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "hidden": true,
+      "pickable": false
+    },
+    {
+      "id": "moving_lid",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/steamer/lid",
+        "anchor": [
+          8,
+          0,
+          8
+        ]
+      },
+      "hidden": true,
+      "pickable": false
     }
   ]
 }
