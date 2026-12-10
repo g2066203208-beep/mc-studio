@@ -16,7 +16,6 @@ import net.minecraft.resources.ResourceLocation;
 final class UndeadSix {
     private static EntityRendererProvider.Context world;
     private static Spectral wide,slim,fragmentWide,fragmentSlim,nightmareWide,nightmareSlim;
-    private static PlayerModel<Walker> soulSteve,soulAlex;
     private static final ResourceLocation STEVE=ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
     private static final ResourceLocation ALEX=ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png");
     private static final ResourceLocation WHITE=tex("recovery_white");
@@ -30,12 +29,11 @@ final class UndeadSix {
             world=context; wide=new Spectral(context,false,false); slim=new Spectral(context,true,false);
             fragmentWide=new Spectral(context,false,true);fragmentSlim=new Spectral(context,true,true);
             nightmareWide=new Spectral(context,false,false,true);nightmareSlim=new Spectral(context,true,false,true);
-            soulSteve=renderModel(context,false,false);soulAlex=renderModel(context,true,false);
         }
         boolean useSlim=UndeadLook.slim(w.getUUID());
         var r=stage==3?(useSlim?fragmentSlim:fragmentWide):stage==4?(useSlim?nightmareSlim:nightmareWide):(useSlim?slim:wide);
         pose.pushPose();
-        if(stage==3)pose.translate(0,.27+Math.sin((w.tickCount+partial)*.11+w.getId())*.034,0);
+        if(stage==3||stage==5)pose.translate(0,(stage==3?.27:.17)+Math.sin((w.tickCount+partial)*.11+w.getId())*.034,0);
         r.render(w,yaw,partial,pose,bs,light);pose.popPose();return true;
     }
     private static final class Spectral extends MobRenderer<Walker,PlayerModel<Walker>> {
@@ -52,18 +50,18 @@ final class UndeadSix {
                     var m=getParentModel();
                     if(w.isInvisible())return;
                     if(m instanceof NightmareModel<?> nightmareModel)nightmareModel.shadows(p,b,light);
-                    if(w.undeadStage()==5)tetheredSouls(p,b,m,w,light,age);
+                    if(w.undeadStage()==5)FerrymanLayer.render(p,b,m,w,light,age);
                     if(w.undeadStage()==6){shade(p,b,m,w,light,age,true);if(!holding(w,RestoredUndeadItems.SCYTHE.get()))scythe(p,b,m,light);}
                 }
             });
         }
         @Override protected RenderType getRenderType(Walker w,boolean visible,boolean translucent,boolean outline){
-            if(visible&&(w.undeadStage()==3||w.undeadStage()==4))return RenderType.entityTranslucentCull(getTextureLocation(w));
+            if(visible&&(w.undeadStage()==3||w.undeadStage()==4||w.undeadStage()==5))return RenderType.entityTranslucentCull(getTextureLocation(w));
             if(visible&&(w.undeadStage()==4||w.undeadStage()==6))return RenderType.entityTranslucent(getTextureLocation(w));
             return super.getRenderType(w,visible,translucent,outline);
         }
         @Override public ResourceLocation getTextureLocation(Walker w){
-            if(w.undeadStage()==3||w.undeadStage()==4)return slim?ALEX:STEVE;
+            if(w.undeadStage()==3||w.undeadStage()==4||w.undeadStage()==5)return slim?ALEX:STEVE;
             return tex("recovery_"+w.undeadStage()+(slim?"_slim":"_wide"));
         }
     }
@@ -98,65 +96,6 @@ final class UndeadSix {
             }
             p.popPose();
         }
-    }
-    // The soul cage itself is an independent held item. These are the two tethers on the coat.
-    private static void tetheredSouls(PoseStack p,MultiBufferSource b,PlayerModel<Walker> parent,Walker actor,int light,float age){
-        for(int i=0;i<2;i++){
-            boolean alex=i==1;
-            float side=alex?1:-1, t=age*.075f+actor.getId()*.37f+i*2.4f;
-            float x=side*(.49f+.083f*(float)Math.sin(t*1.18f));
-            float y=.03f+.13f*(float)Math.sin(t*.98f);
-            float z=.46f+.10f*(float)Math.cos(t*.89f);
-            p.pushPose();parent.body.translateAndRotate(p);
-            var links=b.getBuffer(MATERIAL);
-            // Short tapered arc keeps each chain on its own side, outside both arm sweeps.
-            for(int n=1;n<=7;n++){
-                float u=n/8f, v=1-u;
-                float px=(side*.17f*v+x*u)*16, py=(.23f*v+(y+.14f)*u+.10f*4*u*v)*16, pz=(.14f*v+z*u)*16;
-                float xs=(n%2==0?.34f:.19f), zs=(n%2==0?.19f:.34f);
-                cube(links,p,px-xs,py-.16f,pz-zs,px+xs,py+.16f,pz+zs,.32f,1,light);
-            }
-            var soul=alex?soulAlex:soulSteve;
-            soul.setAllVisible(true);
-            soul.head.yRot=.37f*(float)Math.sin(t*.84f+i);soul.head.xRot=.15f*(float)Math.cos(t*1.22f);
-            soul.hat.copyFrom(soul.head);
-            soul.rightArm.xRot=-.30f+.17f*(float)Math.sin(t*1.32f+.4f);
-            soul.leftArm.xRot=-.27f+.14f*(float)Math.cos(t*1.48f);
-            soul.rightArm.zRot=.14f;soul.leftArm.zRot=-.14f;
-            soul.rightLeg.xRot=.12f*(float)Math.sin(t*1.1f);soul.leftLeg.xRot=-soul.rightLeg.xRot;
-            soul.rightSleeve.copyFrom(soul.rightArm);soul.leftSleeve.copyFrom(soul.leftArm);
-            soul.rightPants.copyFrom(soul.rightLeg);soul.leftPants.copyFrom(soul.leftLeg);
-            p.translate(x,y,z);p.mulPose(com.mojang.math.Axis.YP.rotation(side*.33f+.24f*(float)Math.sin(t)));
-            p.mulPose(com.mojang.math.Axis.ZP.rotation(.095f*(float)Math.cos(t*1.05f)));
-            p.scale(.29f,.29f,.29f);
-            soul.renderToBuffer(p,b.getBuffer(RenderType.entityTranslucent(alex?ALEX:STEVE)),Math.max(light,0x00A000A0),
-                OverlayTexture.NO_OVERLAY,0xAAA0D9F2);
-            p.popPose();
-        }
-    }
-    private static void cage(PoseStack p,MultiBufferSource b,PlayerModel<Walker> m,int light,float age){
-        var v=b.getBuffer(MATERIAL);
-        p.pushPose();m.leftArm.translateAndRotate(p);p.translate(.052,.61,-.01);
-        p.mulPose(com.mojang.math.Axis.XP.rotation(-m.leftArm.xRot+.12f*(float)Math.sin(age*.21)));
-        cube(v,p,-.45f,-1.1f,-.38f,.45f,1.5f,.38f,.47f,1,light);
-        cube(v,p,-2.9f,1.4f,-2.25f,2.9f,1.9f,2.25f,.42f,1,light);
-        cube(v,p,-2.9f,6.3f,-2.25f,2.9f,6.85f,2.25f,.42f,1,light);
-        for(int side:new int[]{-1,1})for(int back:new int[]{-1,1}){
-            float x=side*2.48f,z=back*1.89f;
-            cube(v,p,x-.27f,1.75f,z-.26f,x+.27f,6.35f,z+.26f,.48f,1,light);
-        }
-        for(int i=0;i<2;i++){
-            float x=i==0?-1.05f:1.03f, y=3.2f+.22f*(float)Math.sin(age*.19+i);
-            float wt=i==0?.60f:.49f;
-            cube(v,p,x-wt,y-.53f,-.48f,x+wt,y+.50f,.48f,.83f,1,0x00E000E0);
-            cube(v,p,x-.48f,y+.5f,-.31f,x+.48f,y+1.39f,.32f,i==0?.55f:.61f,1,light);
-            for(int j:new int[]{-1,1}){
-                cube(v,p,x+j*.61f-.146f,y+.5f,-.25f,x+j*.61f+.146f,y+1.46f,.26f,.62f,1,light);
-                cube(v,p,x+j*.24f-.16f,y+1.40f,-.24f,x+j*.24f+.16f,y+2.31f,.24f,.54f,1,light);
-            }
-            cube(v,p,x-.067f,1.95f,-.067f,x+.067f,y-.56f,.067f,.58f,1,0x00D000D0);
-        }
-        p.popPose();
     }
     private static void scythe(PoseStack p,MultiBufferSource b,PlayerModel<Walker> m,int light){
         var v=b.getBuffer(MATERIAL);

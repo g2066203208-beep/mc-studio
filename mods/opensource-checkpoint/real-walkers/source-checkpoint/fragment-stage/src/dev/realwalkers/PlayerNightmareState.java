@@ -22,10 +22,11 @@ public final class PlayerNightmareState {
     private static final String KEY="rw_nightmare_form";
     private static final Set<net.minecraft.server.network.ServerGamePacketListenerImpl> SENT=Collections.newSetFromMap(new WeakHashMap<>());
     private static ScoreHolder holder(Player p){return ScoreHolder.forNameOnly(p.getUUID().toString());}
-    public static boolean active(Player p){
+    public static boolean active(Player p){return rank(p)==4;}
+    public static int rank(Player p){
         var o=p.getScoreboard().getObjective(KEY);
-        if(o==null)return false;var n=p.getScoreboard().getPlayerScoreInfo(holder(p),o);
-        return n!=null&&n.value()==4;
+        if(o==null)return 0;var n=p.getScoreboard().getPlayerScoreInfo(holder(p),o);
+        return n==null?0:n.value();
     }
     private static Objective objective(Scoreboard b){
         var o=b.getObjective(KEY);
@@ -35,15 +36,18 @@ public final class PlayerNightmareState {
     private static void notify(ServerPlayer observer,Player target){
         var o=objective(observer.getScoreboard());
         if(SENT.add(observer.connection))observer.connection.send(new ClientboundSetObjectivePacket(o,ClientboundSetObjectivePacket.METHOD_ADD));
-        observer.connection.send(new ClientboundSetScorePacket(holder(target).getScoreboardName(),KEY,active(target)?4:0,Optional.empty(),Optional.empty()));
+        observer.connection.send(new ClientboundSetScorePacket(holder(target).getScoreboardName(),KEY,rank(target),Optional.empty(),Optional.empty()));
     }
     @SubscribeEvent public static void cmd(RegisterCommandsEvent e){
-        e.getDispatcher().register(Commands.literal("nightmareform").requires(s->s.hasPermission(2))
+        form(e,"nightmareform",4);form(e,"ferrymanform",5);
+    }
+    private static void form(RegisterCommandsEvent e,String name,int rank){
+        e.getDispatcher().register(Commands.literal(name).requires(s->s.hasPermission(2))
             .then(Commands.argument("player",EntityArgument.player()).then(Commands.argument("enabled",BoolArgumentType.bool())
             .executes(c->{
                 var p=EntityArgument.getPlayer(c,"player");var b=p.getScoreboard();var o=objective(b);
-                if(BoolArgumentType.getBool(c,"enabled"))b.getOrCreatePlayerScore(holder(p),o).set(4);
-                else b.resetSinglePlayerScore(holder(p),o);
+                if(BoolArgumentType.getBool(c,"enabled"))b.getOrCreatePlayerScore(holder(p),o).set(rank);
+                else if(rank(p)==rank)b.resetSinglePlayerScore(holder(p),o);
                 for(var observer:p.server.getPlayerList().getPlayers())notify(observer,p);
                 return 1;
             }))));

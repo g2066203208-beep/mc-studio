@@ -16,7 +16,14 @@ public final class PlayerNightmareRender {
     private static EntityModelSet owner;
     private static NightmareModel<AbstractClientPlayer> wide,slim;
     public static boolean draw(AbstractClientPlayer p,PlayerModel<?> vanilla,PoseStack pose,MultiBufferSource buffers,int light,int overlay,float partial){
-        if(p instanceof WalkerPlayerView||!PlayerNightmareState.active(p)||p.isInvisible()||p.isSpectator())return false;
+        if(p instanceof WalkerPlayerView||p.isInvisible()||p.isSpectator())return false;
+        int form=PlayerNightmareState.rank(p);
+        if(form==5){
+            vanilla.renderToBuffer(pose,buffers.getBuffer(RenderType.entityTranslucentCull(p.getSkin().texture())),light,overlay,0xC6C9DCE3);
+            FerrymanLayer.render(pose,buffers,vanilla,p,light,p.tickCount+partial);
+            return true;
+        }
+        if(form!=4)return false;
         var current=Minecraft.getInstance().getEntityModels();
         if(owner!=current){owner=current;wide=null;slim=null;}
         var skin=p.getSkin();boolean thin=skin.model()==PlayerSkin.Model.SLIM;
