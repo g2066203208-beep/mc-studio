@@ -74,7 +74,7 @@ async function installCorpus(data,publicPack=false){
  $('corpusCount').textContent=publicPack?"正在加载公开皮肤库…":"正在解包…";
  const zip=await globalThis.JSZip.loadAsync(data);const m=zip.file("manifest.tsv");if(!m)throw Error("预览包缺少目录");
  const rows=parseCorpus(await m.async("string"));
- if(publicPack&&(rows.length!==2985||rows.filter(r=>r.regions.length).length!==178||rows.reduce((n,r)=>n+r.regions.length,0)!==367))throw Error("公开皮肤库完整性错误");
+ if(publicPack&&(rows.length!==2985||rows.filter(r=>r.regions.length).length<178||rows.reduce((n,r)=>n+r.regions.length,0)<367))throw Error("公开皮肤库完整性错误");
  if(ticket!==loadSequence)return;
  publicMode=false;corpusZip=zip;showRows(rows);
 }
@@ -86,9 +86,9 @@ function showRows(rows){
 async function loadPublic(){
  const ticket=++loadSequence;
  $('corpusCount').textContent="正在读取公开目录…";
- try{const response=await fetch("data/corpus-v1/manifest.tsv");if(!response.ok)throw Error("HTTP "+response.status);
+ try{const response=await fetch("data/corpus-v1/manifest.tsv?rev=production1");if(!response.ok)throw Error("HTTP "+response.status);
  const rows=parseCorpus(await response.text());
- if(rows.length!==2985||rows.filter(r=>r.regions.length).length!==178||rows.reduce((n,r)=>n+r.regions.length,0)!==367)throw Error("公开皮肤库完整性错误");
+ if(rows.length!==2985||rows.filter(r=>r.regions.length).length<178||rows.reduce((n,r)=>n+r.regions.length,0)<367)throw Error("公开皮肤库完整性错误");
  if(ticket!==loadSequence)return;publicMode=true;corpusZip=null;showRows(rows);
  const requested=new URLSearchParams(location.search).get("skin");if(feedMode){if(Number.isInteger(window.__feedWanted))chooseFeed(window.__feedWanted);}else if(requested!==null&&/^\d+$/.test(requested)&&+requested<rows.length){$('corpusSkin').value=String(+requested);selectCorpus();}
  }catch(e){if(ticket!==loadSequence)return;$('corpusCount').textContent="公开皮肤库读取失败："+e.message+"，请重试。";$('status').textContent="皮肤库加载失败，请重试";}

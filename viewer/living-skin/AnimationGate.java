@@ -25,8 +25,8 @@ public class AnimationGate {
   Files.writeString(root.resolve("animated-ready.tsv"),ready);Files.writeString(qa.resolve("unprocessed-skins.tsv"),pending);
   // Internal QA only: full original atlas with every generated eye region outlined.
   sheets(root,qa,special,"special-eye");sheets(root,qa,unresolved,"unprocessed");
-  if(pass==0||special.isEmpty())throw new IllegalStateException("No verified animation or multi-eye examples");
-  System.out.println("ANIMATION_GATE verified="+pass+" of 178, all patches="+patches+", excluded="+failed+", special="+special.size());
+  if(pass<178||special.isEmpty())throw new IllegalStateException("No verified animation or multi-eye examples");
+  System.out.println("ANIMATION_GATE verified="+pass+" of "+(pass+failed)+", all patches="+patches+", excluded="+failed+", special="+special.size());
  }
  static void sheets(Path root,Path qa,java.util.List<String> rows,String prefix)throws Exception{
   final int pageSize=40,cols=8,cell=144,scale=2;

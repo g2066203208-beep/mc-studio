@@ -32,16 +32,16 @@ try{
  await p.locator('#gallerySearch').fill('');await p.locator('#play').click();
  const publicFrames=new Set();for(let t=0;t<240;t+=15){await p.locator('#time').fill(String(t));await p.waitForFunction(n=>window.__livingSkinQA().frame===n,t);publicFrames.add(await get());}
  assert.ok(publicFrames.size>3,'public Java patch changes');
- await p.locator('#corpusFilter').selectOption('animated');assert.equal(await p.locator('#corpusSkin option').count(),178);
+ await p.locator('#corpusFilter').selectOption('animated');assert.ok(await p.locator('#corpusSkin option').count()>=178);
  await p.locator('#corpusJump').fill('2984');await p.locator('#jumpSkin').click();await p.waitForFunction(()=>window.__livingSkinQA().loaded&&window.__livingSkinQA().corpusId===2984);
  assert.equal(await p.locator('#corpusSkin option').count(),2985);await p.screenshot({path:'living-skin-qa/public-last.png'});
  await p.locator('#corpusJump').fill('0');await p.locator('#jumpSkin').click();await p.waitForFunction(()=>window.__livingSkinQA().loaded&&window.__livingSkinQA().corpusId===0);
  await p.screenshot({path:'living-skin-qa/public-corpus.png'});
- console.log('PUBLIC_CORPUS_BROWSER_PASS 2985 entries, 178 animated, jump first and last, texture motion');
+ console.log('PUBLIC_CORPUS_BROWSER_PASS 2985 entries, at least 178 animated, jump first and last, texture motion');
  await p.setViewportSize({width:390,height:844});await p.waitForTimeout(200);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile horizontal overflow');await p.screenshot({path:'living-skin-qa/mobile.png',fullPage:true});assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);console.log('LIVING_SKIN_BROWSER_PASS 6 models, actual texture differences, original freeze, outer toggle, mobile and no resource errors');
  const phone=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,acceptDownloads:true});const f=await phone.newPage();const fe=[];f.on('pageerror',e=>fe.push(e.message));
  await f.goto('http://127.0.0.1:8766/living-skin/');await f.waitForFunction(()=>window.__feedQA?.().eligible.length>1&&window.__livingSkinQA?.().loaded);assert.equal(await f.locator('#feedUI').isVisible(),true);
- const catalog=await f.evaluate(()=>window.__feedQA());const [first,second]=catalog.eligible,last=catalog.eligible.at(-1);assert.ok(catalog.eligible.length<=178);assert.ok(catalog.special.length>0);
+ const catalog=await f.evaluate(()=>window.__feedQA());const [first,second]=catalog.eligible,last=catalog.eligible.at(-1);assert.ok(catalog.eligible.length>=178&&catalog.eligible.length<=2985);assert.ok(catalog.special.length>0);
  const waitId=id=>f.waitForFunction(n=>window.__feedQA().current===n&&window.__livingSkinQA()?.loaded&&window.__livingSkinQA().corpusId===n,id);
  const client=await phone.newCDPSession(f);async function swipe(selector,up){const r=await f.locator(selector).boundingBox(),x=r.x+r.width*.5,y=r.y+r.height*(up?.75:.25),end=r.y+r.height*(up?.25:.75);await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=6;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(end-y)*i/6}]});await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
  const cam=await f.evaluate(()=>window.__livingSkinQA().camera);await swipe('#model',true);await f.waitForTimeout(400);assert.equal(await f.evaluate(()=>window.__feedQA().current),first);assert.notDeepEqual(await f.evaluate(()=>window.__livingSkinQA().camera),cam);

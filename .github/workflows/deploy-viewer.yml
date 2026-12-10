@@ -75,7 +75,7 @@ jobs:
           for name in batches.txt batch-001.tsv batch-002.tsv batch-003.tsv; do
             curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/b6b9c0559430da2c5eb201820f8207ee3eb55348/mods/living-skin/src/main/resources/assets/reme_livingskin/corpus/$name" -o "/tmp/living-skin-res/assets/reme_livingskin/corpus/$name"
           done
-          javac -d /tmp/living-skin-classes /tmp/living-skin-src/*.java viewer/living-skin/Generate.java viewer/living-skin/CorpusPreview.java
+          javac -d /tmp/living-skin-classes /tmp/living-skin-src/*.java viewer/living-skin/Generate.java viewer/living-skin/CorpusPreview.java viewer/living-skin/ExpandCorpus.java
           python3 viewer/living-skin/import-fixture.py /tmp/living-skin-fixture.zip
           java -cp /tmp/living-skin-res:/tmp/living-skin-classes CorpusPreview /tmp/living-skin-fixture.zip /tmp/living-skin-fixture-preview.zip
           java -Xmx512m -cp /tmp/living-skin-classes Generate viewer/living-skin/data
@@ -90,6 +90,8 @@ jobs:
         run: python3 viewer/living-skin/evidence.py /tmp/living-skin-evidence viewer/living-skin/evidence
       - name: Assemble and verify all 2985 authorized public skins
         run: python3 viewer/living-skin/publish-corpus.py
+      - name: Expand corpus with real Java animation and whole-atlas review candidates
+        run: java -Xmx1g -cp /tmp/living-skin-res:/tmp/living-skin-classes ExpandCorpus
       - name: Verify real motion of every eye patch and prepare internal review sheets
         run: java viewer/living-skin/AnimationGate.java
       - name: Verify Living Skin browser animation and all six 3D avatars
@@ -178,21 +180,23 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/evidence/real-client.gif" -o /tmp/real-client.gif
           file /tmp/skin-0.png /tmp/real-client.gif
           grep -q 'id="corpusFile"' /tmp/living-skin-live.html
-          curl -fsSL --retry 5 --retry-all-errors 'https://g2066203208-beep.github.io/mc-studio/living-skin/viewer.mjs?v=alpha10-feed5' -o /tmp/live-skin-viewer.mjs
+          curl -fsSL --retry 5 --retry-all-errors 'https://g2066203208-beep.github.io/mc-studio/living-skin/viewer.mjs?v=alpha10-production1' -o /tmp/live-skin-viewer.mjs
           grep -q 'LS-CORPUS-1' /tmp/live-skin-viewer.mjs
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-alpha10.zip" -o /tmp/public-skin-corpus.zip
           echo "cb6e196cbf224b15a27f7de004ad82bcbe1e820fdae66e56ebf3a488c509d424  /tmp/public-skin-corpus.zip" | sha256sum -c -
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/manifest.tsv" -o /tmp/live-skin-manifest.tsv
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/skin/2984.png" -o /tmp/live-last-skin.png
-          python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); assert open("/tmp/live-skin-manifest.tsv","rb").read()==z.read("manifest.tsv"); assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
-          grep -q 'gallery.mjs?v=gallery2' /tmp/living-skin-live.html
-          grep -q 'feed.mjs?v=7' /tmp/living-skin-live.html
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=7" -o /tmp/live-feed.mjs
+          python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); old=z.read("manifest.tsv").decode().splitlines(); new=open("/tmp/live-skin-manifest.tsv").read().splitlines(); assert len(old)==len(new)==2986; assert all(a.split("\t")[:2]==b.split("\t")[:2] for a,b in zip(old,new)); assert all(a==b for a,b in zip(old[1:],new[1:]) if a.split("\t")[3]); assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
+          grep -q 'gallery.mjs?v=gallery3' /tmp/living-skin-live.html
+          grep -q 'feed.mjs?v=8' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=8" -o /tmp/live-feed.mjs
           grep -q 'living-skin-favorites-corpus-v1.txt' /tmp/live-feed.mjs
           grep -q 'No skin navigation listeners on the 3D canvas' /tmp/live-feed.mjs
           grep -q 'Right-thumb vertical swipe' /tmp/live-feed.mjs
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=7" -o /tmp/live-feed.css
           grep -q 'Full-bleed feed' /tmp/live-feed.css
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/animated-ready.tsv" -o /tmp/live-animated.tsv
-          test "$(wc -l < /tmp/live-animated.tsv)" -gt 1
+          test "$(wc -l < /tmp/live-animated.tsv)" -ge 179
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/production.json" -o /tmp/live-production.json
+          cat /tmp/live-production.json
           echo "LIVING_SKIN_PUBLIC_HTTP_VERIFIED"
