@@ -791,6 +791,12 @@ def test_steamer_recipe():
 def test_teapot_recipe():
     sid,_=appliance_open("teapot","kaleidoscope_cookery:teapot[facing=north]",39,
         ["minecraft:water_bucket","kaleidoscope_cookery:barley_tea_bag"])
+    x("mousemove",*node_at(sid,"teapot_lid"))
+    time.sleep(.5)
+    snapshot("teapot-lid-hover")
+    click_at(*node_at(sid,"teapot_lid"))
+    time.sleep(1.2)
+    snapshot("teapot-open-empty")
     offset=len(Path("artifacts/client.log").read_text(errors="replace"))
     appliance_put(sid,0)
     assert ref_count("minecraft:water_bucket")==0,"Water not transferred"
@@ -799,6 +805,8 @@ def test_teapot_recipe():
     samples=re.findall(r"MCSTUDIO_TEA_TRANSFER 1 (\d+) ([\d.Ee+-]+)",Path("artifacts/client.log").read_text(errors="replace")[offset:])
     assert len(set(b for b,_ in samples))>=3 and max(float(a) for _,a in samples)>.5,("No rendered bucket motion",samples)
     snapshot("teapot-filled")
+    click_at(*node_at(sid,"teapot_lid"))
+    time.sleep(1.2)
     # A real empty bucket drains the native water before brewing; refill normally.
     command("item replace entity ChestTester inventory.2 with minecraft:bucket")
     time.sleep(.8)
@@ -811,6 +819,8 @@ def test_teapot_recipe():
     snapshot("teapot-drained")
     # Locate the actual returned bucket, which upstream places in a free hotbar slot.
     # Use an explicit inventory transfer for the next test setup, never alter block NBT.
+    click_at(*node_at(sid,"teapot_lid"))
+    time.sleep(1.2)
     command("clear ChestTester minecraft:water_bucket 1")
     command("item replace entity ChestTester inventory.0 with minecraft:water_bucket")
     time.sleep(.8)
@@ -821,6 +831,9 @@ def test_teapot_recipe():
     assert "barley_tea_bag" in block_nbt("Input"),block_nbt()
     assert ref_count("kaleidoscope_cookery:barley_tea_bag")==0
     snapshot("teapot-loaded")
+    click_at(*node_at(sid,"teapot_lid"))
+    time.sleep(1.2)
+    snapshot("teapot-lid-closed")
     wait_for(lambda:block_number("Status")==2,100)
     brewed=block_nbt("Result")
     assert "barley_tea" in brewed and "barley_tea_bag" not in brewed,brewed

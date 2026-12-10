@@ -16,6 +16,10 @@ public final class CookeryApplianceBehavior implements StationBehavior {
     @Override public boolean holdsBlock(StationView v){return lidClock<.72F;}
     private static float smooth(float t){t=net.minecraft.util.Mth.clamp(t,0,1);return t*t*(3-2*t);}
     @Override public boolean onItemClick(StationView v,String node,ItemStack stack,int button,boolean shift){
+        if(v.type().id().getPath().equals("cookery_teapot")){
+            if(!"mouth".equals(node))return false;
+            v.sendAction("use",new CompoundTag());return true;
+        }
         if(v.type().id().getPath().equals("tavern_shaker")){
             if(!"mouth".equals(node)||v.state().getControl("lid_open")<.5F)return false;
             v.sendAction("use",new CompoundTag());return true;
@@ -33,8 +37,36 @@ public final class CookeryApplianceBehavior implements StationBehavior {
                 int band=(int)(m.phase()*10);
                 if(band!=teaBand){teaBand=band;org.slf4j.LoggerFactory.getLogger("MCStudio/HandsOnAudit").info("MCSTUDIO_TEA_TRANSFER {} {} {}",m.kind(),band,m.arc());}
             }
-            v.node("mouth").ifPresent(n->n.setEnabled(m.phase()>=1));
-            v.node("take").ifPresent(n->n.setEnabled(m.phase()>=1));
+            var lid=TeapotLidPose.sample(v);
+            boolean open=v.state().getControl("lid_open")>.5F;
+            boolean settled=open?lid.phase()>=.999F:lid.phase()<=.001F;
+            boolean show=lid.phase()>.001F;
+            v.node("tea_body").ifPresent(n->n.setVisible(show));
+            v.node("tea_handle").ifPresent(n->{n.setVisible(show);n.rotateTo(lid.handle(),0,0,0);});
+            v.node("teapot_lid").ifPresent(n->{
+                n.moveTo(0,lid.y(),lid.z(),0);
+                n.setTint(show?0xFFFFFFFF:0x00FFFFFF);
+                n.setEnabled(settled&&m.phase()>=1);
+                n.setOutlineSeenOnly(false);
+                n.setOutlined(v.isFocused()&&settled&&n.isHovered()&&com.pockyl.diegesis.impl.client.focus.FocusInput.get().carried()==null);
+            });
+            var be=v.level().getBlockEntity(v.pos());
+            boolean water=false;
+            ItemStack input=ItemStack.EMPTY;
+            try{if(be!=null){
+                water=be.getClass().getMethod("getTeaFluidId").invoke(be).toString().equals("minecraft:water");
+                if(be.getClass().getMethod("getInput").invoke(be) instanceof ItemStack stack)input=stack;
+            }}catch(ReflectiveOperationException ignored){}
+            final boolean showWater=show&&water;
+            final ItemStack leaf=input;
+            v.node("tea_water").ifPresent(n->n.setVisible(showWater));
+            v.node("tea_leaf").ifPresent(n->{
+                n.setVisible(show&&!leaf.isEmpty());
+                if(show&&!leaf.isEmpty())n.setVisual(com.pockyl.diegesis.api.scene.Visual.ofItem(leaf.getItem()));
+                n.rotateTo(90,0,0,0);
+            });
+            v.node("mouth").ifPresent(n->n.setEnabled(settled&&m.phase()>=1));
+            v.node("take").ifPresent(n->n.setEnabled(!open&&settled&&m.phase()>=1));
             v.node("transfer_bucket").ifPresent(n->{
                 boolean moving=m.kind()!=0&&m.phase()<1;
                 n.setVisible(moving);
@@ -125,7 +157,7 @@ public final class CookeryApplianceBehavior implements StationBehavior {
     @Override public void onEvent(StationView v,SceneEvent event){
         if(event instanceof SceneEvent.Click c){
             String action=switch(c.node()){
-                case "lid","lid_handle","shaker_lid"->"lid";
+                case "lid","lid_handle","shaker_lid","teapot_lid"->"lid";
                 case "take"->"take";
                 case "mouth"->c.button()==1?"back":"take";
                 default->"";

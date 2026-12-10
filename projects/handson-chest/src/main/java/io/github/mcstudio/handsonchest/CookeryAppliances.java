@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 public final class CookeryAppliances {
     private static final String NS="kaleidoscope_cookery";
     private static final StationSchema SCHEMA=StationSchema.builder().build();
-    private static final StationSchema TEAPOT=StationSchema.builder().control("transfer_serial",ControlSpec.stepped(0,100000,100000,0).locked()).control("transfer_kind",ControlSpec.stepped(0,3,3,0).locked()).build();
+    private static final StationSchema TEAPOT=StationSchema.builder().control("lid_open",ControlSpec.stepped(0,1,1,0).locked()).control("transfer_serial",ControlSpec.stepped(0,100000,100000,0).locked()).control("transfer_kind",ControlSpec.stepped(0,3,3,0).locked()).build();
     private CookeryAppliances(){}
     static void register(){
         for(String name:List.of("steamer","stockpot","teapot","millstone")){
@@ -74,7 +74,12 @@ public final class CookeryAppliances {
             BooleanProperty lidProperty=NativeProperties.bool(state,"has_lid");
             boolean lid=lidProperty!=null&&state.getValue(lidProperty);
             try{
+                if(name.equals("teapot")&&l.getGameTime()-lastTransfer<24)return;
                 if(action.equals("lid")){
+                    if(name.equals("teapot")){
+                        if(p.inventoryMenu.getCarried().isEmpty())ctx.state().setControl("lid_open",ctx.state().getControl("lid_open")>.5F?0:1);
+                        return;
+                    }
                     if(name.equals("steamer")){
                         if(lidProperty!=null&&(lid||!l.getBlockState(be.getBlockPos().above()).is(state.getBlock())))
                             l.setBlockAndUpdate(be.getBlockPos(),state.setValue(lidProperty,!lid));
@@ -91,11 +96,11 @@ public final class CookeryAppliances {
                         // Avoid the upstream empty-basket dismantle gesture here.
                         Object contents=be.getClass().getMethod("getItems").invoke(be);
                         if(contents instanceof List<?> items&&items.stream().anyMatch(i->i instanceof ItemStack s&&!s.isEmpty()))call(be,"takeFood",l,p);
-                    }else if(name.equals("teapot"))call(be,"takeTeapot",l,p);
+                    }else if(name.equals("teapot")&&ctx.state().getControl("lid_open")<.5F)call(be,"takeTeapot",l,p);
                     return;
                 }
                 if(action.equals("back")){
-                    if(name.equals("teapot"))call(be,"removeIngredient",l,p);
+                    if(name.equals("teapot")&&ctx.state().getControl("lid_open")>.5F)call(be,"removeIngredient",l,p);
                     else if(name.equals("stockpot")&&!lid&&p.getMainHandItem().isEmpty())call(be,"removeIngredient",l,p);
                     return;
                 }
@@ -119,9 +124,10 @@ public final class CookeryAppliances {
                         if(cap.isPresent()){
                             var tank=cap.get();boolean full=false;
                             for(int i=0;i<tank.getTanks();i++)full|=!tank.getFluidInTank(i).isEmpty();
+                            if(full!=(ctx.state().getControl("lid_open")>.5F))yield false;
                             yield call(be,full?"addTeaFluid":"removeTeaFluid",l,p,held);
                         }
-                        yield call(be,"addIngredient",l,p,held);
+                        yield ctx.state().getControl("lid_open")>.5F&&call(be,"addIngredient",l,p,held);
                     }
                     case "millstone" -> Boolean.TRUE.equals(be.getClass().getMethod("onPutItem",Level.class,ItemStack.class).invoke(be,l,held));
                     default -> false;

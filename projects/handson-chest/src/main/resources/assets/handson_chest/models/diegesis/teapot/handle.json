@@ -1,0 +1,145 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "tea": "kaleidoscope_cookery:block/teapot",
+    "particle": "kaleidoscope_cookery:block/teapot"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        10.5,
+        7
+      ],
+      "to": [
+        11,
+        11.5,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tea",
+          "uv": [
+            9.5,
+            3,
+            11,
+            3.25
+          ]
+        },
+        "south": {
+          "texture": "#tea",
+          "uv": [
+            11.5,
+            3,
+            13,
+            3.25
+          ]
+        },
+        "east": {
+          "texture": "#tea",
+          "uv": [
+            9,
+            3,
+            9.5,
+            3.25
+          ]
+        },
+        "west": {
+          "texture": "#tea",
+          "uv": [
+            11,
+            3,
+            11.5,
+            3.25
+          ]
+        },
+        "up": {
+          "texture": "#tea",
+          "uv": [
+            11,
+            2.5,
+            12.5,
+            3
+          ]
+        },
+        "down": {
+          "texture": "#tea",
+          "uv": [
+            9.5,
+            2.5,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        6,
+        7
+      ],
+      "to": [
+        12,
+        11,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tea",
+          "uv": [
+            8.5,
+            0.5,
+            10.5,
+            1.75
+          ]
+        },
+        "south": {
+          "texture": "#tea",
+          "uv": [
+            11,
+            0.5,
+            13,
+            1.75
+          ]
+        },
+        "east": {
+          "texture": "#tea",
+          "uv": [
+            8,
+            0.5,
+            8.5,
+            1.75
+          ]
+        },
+        "west": {
+          "texture": "#tea",
+          "uv": [
+            10.5,
+            0.5,
+            11,
+            1.75
+          ]
+        },
+        "up": {
+          "texture": "#tea",
+          "uv": [
+            10.5,
+            0,
+            12.5,
+            0.5
+          ]
+        },
+        "down": {
+          "texture": "#tea",
+          "uv": [
+            8.5,
+            0,
+            10.5,
+            0.5
+          ]
+        }
+      }
+    }
+  ]
+}

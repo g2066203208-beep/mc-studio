@@ -9,10 +9,10 @@
     ],
     "target": [
       8,
-      10,
-      8
+      7,
+      5
     ],
-    "fov": 44,
+    "fov": 45,
     "transition": 0.4,
     "interactive_at": 0.85,
     "orbit": {
@@ -56,19 +56,19 @@
       "id": "mouth",
       "pos": [
         8,
-        9,
+        6,
         8
       ],
       "collider": {
         "from": [
-          -5,
+          -3,
           -0.5,
-          -5
+          -3
         ],
         "to": [
-          5,
-          2,
-          5
+          3,
+          1,
+          3
         ]
       },
       "takes_items": true
@@ -76,18 +76,18 @@
     {
       "id": "take",
       "pos": [
-        8,
-        9,
-        1.5
+        1.5,
+        2,
+        8
       ],
       "collider": {
         "from": [
-          -4,
-          -1,
+          -1.5,
+          -2,
           -1.5
         ],
         "to": [
-          4,
+          1.5,
           2,
           1.5
         ]
@@ -102,6 +102,92 @@
         8
       ],
       "scale": 0.65,
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "teapot_lid",
+      "pos": [
+        8,
+        7,
+        8
+      ],
+      "collider": {
+        "from": [
+          -3,
+          -1,
+          -3
+        ],
+        "to": [
+          3,
+          2,
+          3
+        ]
+      },
+      "visual": {
+        "model": "handson_chest:diegesis/teapot/lid",
+        "anchor": [
+          8,
+          7,
+          8
+        ],
+        "tint": "#00FFFFFF"
+      }
+    },
+    {
+      "id": "tea_body",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/teapot/open_body"
+      },
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "tea_handle",
+      "pos": [
+        8,
+        6,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/teapot/handle",
+        "anchor": [
+          8,
+          6,
+          8
+        ]
+      },
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "tea_water",
+      "pos": [
+        8,
+        0,
+        8
+      ],
+      "visual": {
+        "model": "handson_chest:diegesis/teapot/water",
+        "tint": "#CC547BD8",
+        "translucent": true
+      },
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "tea_leaf",
+      "pos": [
+        8,
+        4.9,
+        8
+      ],
+      "scale": 0.25,
       "pickable": false,
       "hidden": true
     }

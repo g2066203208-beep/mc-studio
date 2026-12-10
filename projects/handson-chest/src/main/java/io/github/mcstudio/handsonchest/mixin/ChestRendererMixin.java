@@ -26,6 +26,8 @@ abstract class ChestRendererMixin {
     @Unique private final WeakHashMap<BlockEntity,double[]> mcstudio$panMotion=new WeakHashMap<>();
     @Unique private BlockEntity mcstudio$pushedPan;
     @Unique private BlockEntity mcstudio$pushedTea;
+    @Unique private net.minecraft.client.model.geom.ModelPart mcstudio$hiddenTeaRoot;
+    @Unique private boolean mcstudio$oldTeaVisibility;
     @Inject(method="render",at=@At("HEAD"))
     private void mcstudio$renderWok(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
         if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_cookery:pot"))return;
@@ -62,6 +64,23 @@ abstract class ChestRendererMixin {
         if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_cookery:teapot"))return;
         var v=DiegesisClient.station(entity.getBlockPos()).filter(w->w.type().id().getPath().equals("cookery_teapot")&&w.isInUse()).orElse(null);
         if(v==null)return;
+        var lid=io.github.mcstudio.handsonchest.client.TeapotLidPose.sample(v);
+        if(lid.phase()>.001F){
+            // Keep upstream base/chain and suppress only the sealed body. The
+            // hollow replacement and moving lid are rendered by the scene.
+            var renderer=((BlockEntityRenderDispatcher)(Object)this).getRenderer(entity);
+            try{
+                if(renderer!=null){
+                    var f=renderer.getClass().getDeclaredField("model");
+                    if(f.trySetAccessible()&&f.get(renderer) instanceof net.minecraft.client.model.HierarchicalModel<?> model){
+                        mcstudio$hiddenTeaRoot=model.root();
+                        mcstudio$oldTeaVisibility=mcstudio$hiddenTeaRoot.visible;
+                        mcstudio$hiddenTeaRoot.visible=false;
+                    }
+                }
+            }catch(ReflectiveOperationException ignored){}
+            return;
+        }
         var sample=io.github.mcstudio.handsonchest.client.TeapotTransferPose.sample(v);
         if(sample.kind()!=2||sample.phase()>=1)return;
         // Only move the free-standing pot; never lift an attached chain or stand.
@@ -79,6 +98,7 @@ abstract class ChestRendererMixin {
     private void mcstudio$restoreWok(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
         if(mcstudio$pushedPan==entity){pose.popPose();mcstudio$pushedPan=null;}
         if(mcstudio$pushedTea==entity){pose.popPose();mcstudio$pushedTea=null;}
+        if(mcstudio$hiddenTeaRoot!=null){mcstudio$hiddenTeaRoot.visible=mcstudio$oldTeaVisibility;mcstudio$hiddenTeaRoot=null;}
     }
 
     @Inject(method="render",at=@At("HEAD"),cancellable=true)
