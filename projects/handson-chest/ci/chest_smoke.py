@@ -965,9 +965,15 @@ def test_tavern_shaker():
     x("mousemove",hx,hy)
     time.sleep(.5)
     snapshot("tavern-shaker-lid-hover")
-    x("click",1)
-    time.sleep(1.1)
-    snapshot("tavern-shaker-lid-open")
+    cap=subprocess.Popen(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","x11grab","-video_size","1280x720","-framerate","15","-i",":99.0","-t","3","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","artifacts/shaker-open-actual.mp4"])
+    try:
+        time.sleep(.65)
+        x("click",1)
+        time.sleep(1.1)
+        snapshot("tavern-shaker-lid-open")
+    finally:
+        cap.wait(timeout=12)
+    assert cap.returncode==0,"Shaker lid capture failed"
     for i in range(3):
         appliance_put(sid,i)
         snapshot("tavern-shaker-input-"+str(i+1))
@@ -1072,7 +1078,10 @@ def appliance_reference():
     windows=subprocess.check_output(["xdotool","search","--onlyvisible","--name","Minecraft"],text=True).splitlines()
     x("windowfocus","--sync",windows[-1])
     results=[]
+    timeline=[]
+    recording_epoch=float(os.environ.get("MCSTUDIO_CAPTURE_EPOCH",time.time()))
     for name,fn in [("steamer",test_steamer_recipe),("teapot",test_teapot_recipe),("wok",test_wok_recipe),("stockpot",test_stockpot_recipe),("tavern-tap-valve",test_tavern_tap),("tavern-shaker-full",test_tavern_shaker),("tavern-pressing-tub",test_tavern_pressing_tub)]:
+        station_start=max(0,time.time()-recording_epoch)
         try:
             ensure_world(logpath)
             command("gamemode creative ChestTester")
@@ -1087,6 +1096,8 @@ def appliance_reference():
             try:ensure_world(logpath)
             except Exception as exc:print("reset:",exc,flush=True)
             command("gamemode creative ChestTester")
+            timeline.append((name,station_start,max(station_start,time.time()-recording_epoch),results[-1][1]))
+            Path("artifacts/appliance-timeline.tsv").write_text("station\tstart\tend\tstatus\n"+"\n".join(f"{name}\t{start:.3f}\t{end:.3f}\t{status}" for name,start,end,status in timeline)+"\n")
             print(results[-1],flush=True)
             Path("artifacts/appliance-results.tsv").write_text("station\tstatus\tdetail\n"+"\n".join("\t".join(row) for row in results)+"\n")
     assert all(row[1]=="PASS" for row in results),results
