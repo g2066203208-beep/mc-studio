@@ -19,12 +19,14 @@ CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.t
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TrumpetFingeringCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.ThereminFieldCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TromboneSlideCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.HandpanSurfaceCheck
 mkdir -p "$(dirname "$F")"
 "$J/jar" --create --file "$O/mod.jar" -C "$O" dev -C "$S/resources" .
 AUDIO="${AQUATIC_MINECRAFT_AUDIO:-$N/../deliverables/aquatic-audio-minecraft}"
 test -f "$AUDIO/assets/aquaticorchestra/sounds.json"
 "$J/jar" --update --file "$O/mod.jar" -C "$AUDIO" assets
 python3 "$S/extend_performance_audio.py" "$AUDIO" "$O/staged-audio"
+python3 "$S/stage_handpan_notes.py" "$AUDIO" "$O/staged-audio"
 PYTHONDONTWRITEBYTECODE=1 python3 "$S/guitar_charts/stage_notes.py" "$AUDIO" "$O/staged-audio"
 SAX_SOURCE="${AQUATIC_SAX_SOURCE:-$N/../deliverables/aquatic-audio-sources/mtg-solo-sax-probe}"
 if [ -f "$SAX_SOURCE/mtg-source-audit.json" ]; then

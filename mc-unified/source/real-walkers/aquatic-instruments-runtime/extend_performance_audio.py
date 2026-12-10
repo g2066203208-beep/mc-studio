@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the four additional one-instrument phrases without altering existing audio."""
+"""Stage three legacy one-instrument phrases without altering existing audio."""
 import array
 import json
 from functools import lru_cache
@@ -20,7 +20,6 @@ spec={
     'violin':['001_violin-c4-vsco2ce.ogg','004_violin-e4-vsco2ce.ogg','007_violin-g4-vsco2ce.ogg','002_violin-c5-vsco2ce.ogg'],
     'cello':['005_cello_arco_ff_sulc_c3_stereo.ogg','013_cello_arco_ff_sulg_e3_stereo.ogg',
              '014_cello_arco_ff_sulg_g3_stereo.ogg','009_cello_arco_ff_sulc_c4_stereo.ogg'],
-    'handpan':['022_d4_01.ogg','040_f4_01.ogg','006_a4_01.ogg','017_c5_01.ogg'],
 }
 arco={'violin','cello'}
 @lru_cache(maxsize=24)
