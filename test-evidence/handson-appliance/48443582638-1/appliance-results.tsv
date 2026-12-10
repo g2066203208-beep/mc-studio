@@ -1,0 +1,8 @@
+station	status	detail
+steamer	PASS	native completed processing verified
+teapot	PASS	native completed processing verified
+wok	PASS	native completed processing verified
+stockpot	PASS	native completed processing verified
+tavern-tap-valve	FAIL	AssertionError('Native tap did not open')
+tavern-shaker-full	FAIL	AssertionError('Shaking missed the native timing window: ChestTester has the following entity data: {components: {"minecraft:container": [{item: {count: 1, components: {"minecraft:potion_contents": {potion: "minecraft:water"}}, id: "minecraft:potion"}, slot: 0}, {item: {count: 1, components: {"minecraft:potion_contents": {potion: "minecraft:water"}}, id: "minecraft:potion"}, slot: 1}, {item: {count: 1, components: {"minecraft:potion_contents": {potion: "minecraft:water"}}, id: "minecraft:potion"}, slot: 2}], "kaleidoscope_tavern:shaker_result": {stack: {count: 1, id: "kaleidoscope_tavern:mystery_cocktail"}}}, count: 1, id: "kaleidoscope_tavern:shaker"}\n')
+tavern-pressing-tub	PASS	native completed processing verified
