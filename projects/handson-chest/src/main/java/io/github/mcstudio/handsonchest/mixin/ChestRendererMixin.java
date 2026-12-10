@@ -28,6 +28,12 @@ abstract class ChestRendererMixin {
     @Unique private BlockEntity mcstudio$pushedTea;
     @Unique private net.minecraft.client.model.geom.ModelPart mcstudio$hiddenTeaRoot;
     @Unique private boolean mcstudio$oldTeaVisibility;
+    @Inject(method="render",at=@At("HEAD"),cancellable=true)
+    private void mcstudio$renderPressingTub(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
+        if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_tavern:pressing_tub"))return;
+        if(io.github.mcstudio.handsonchest.client.PressingTubMotion.supported(entity)
+            &&DiegesisClient.station(entity.getBlockPos()).filter(v->v.type().id().getPath().equals("tavern_pressing_tub")).isPresent())ci.cancel();
+    }
     @Inject(method="render",at=@At("HEAD"))
     private void mcstudio$renderWok(BlockEntity entity,float partialTick,PoseStack pose,MultiBufferSource buffers,CallbackInfo ci){
         if(entity.getLevel()==null||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).toString().equals("kaleidoscope_cookery:pot"))return;

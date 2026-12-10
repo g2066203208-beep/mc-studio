@@ -1491,6 +1491,8 @@ def test_tavern_pressing_tub():
     # native fallOn processing; never invoke press with invented fall distance.
     command("tp ChestTester 0.5 81.5 0.5 0 75")
     time.sleep(2)
+    press_log=Path("artifacts/client.log")
+    press_offset=len(press_log.read_text(errors="replace"))
     for n in range(12):
         if count_item(block_nbt("items"),"minecraft:sweet_berries")==0:break
         x("keydown","space")
@@ -1502,6 +1504,10 @@ def test_tavern_pressing_tub():
     fluid=block_nbt("fluid")
     assert "sweet_berries" in fluid and re.search(r"(?i)amount:\s*1000",fluid),"Expected a full native juice tank: "+fluid
     snapshot("tavern-tub-full")
+    snapshot("observer-tub-full",":98.0")
+    press_samples=re.findall(r"MCSTUDIO_TUB_PRESS .*? (\d+) (\d+)",press_log.read_text(errors="replace")[press_offset:])
+    assert len(press_samples)>=3,("No real press-driven visual changes",press_samples)
+    assert max(int(amount) for _,amount in press_samples)==1000,("Visual tank did not reach native full amount",press_samples)
     command("tp ChestTester 0.5 81 -1.5 0 35")
     time.sleep(2)
     log=Path("artifacts/client.log")

@@ -35,6 +35,7 @@ import java.util.List;
 public final class TavernAppliances {
     private static final String NS="kaleidoscope_tavern";
     private static final StationSchema SCHEMA=StationSchema.builder().build();
+    private static final StationSchema TUB=StationSchema.builder().tank("juice",com.pockyl.diegesis.api.state.TankSpec.of(1000)).build();
     private static final StationSchema SHAKER=StationSchema.builder().control("lid_open",ControlSpec.stepped(0,1,1,0).locked()).build();
     private static final TagKey<Item> COCKTAIL=TagKey.create(Registries.ITEM,ResourceLocation.fromNamespaceAndPath(NS,"cocktail_ingredient"));
     private TavernAppliances(){}
@@ -43,10 +44,11 @@ public final class TavernAppliances {
             var builder=Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->BuiltInRegistries.BLOCK.getKey(b).toString().equals(NS+":"+name)).toList())
                 .when(s->!name.equals("barrel")||top(s))
-                .orientation(StationType.Orientation.BLOCK).schema(name.equals("shaker")?SHAKER:SCHEMA)
+                .orientation(StationType.Orientation.BLOCK).schema(name.equals("shaker")?SHAKER:name.equals("pressing_tub")?TUB:SCHEMA)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&resolve(p.level(),pos,state,name)!=null)
                 .logic(ctx->new Logic(name)).leaveWhenHurt();
             if(name.equals("tap"))builder.hidesBlock();
+            if(name.equals("pressing_tub"))builder.idleLogic();
             builder.register();
         }
     }

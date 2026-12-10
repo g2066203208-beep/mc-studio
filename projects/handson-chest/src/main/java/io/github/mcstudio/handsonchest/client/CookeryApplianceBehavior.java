@@ -9,11 +9,12 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
  * food models cover the original contents. The actions use physical work areas. */
 public final class CookeryApplianceBehavior implements StationBehavior {
     private final StockpotStir stockpotStir=new StockpotStir();
+    private final PressingTubMotion tubMotion=new PressingTubMotion();
     private boolean lidInitialized,previousLid;
     private float lidProgress, lidClock=10;
     private int lidBand=-1,teaBand=-1,teaLidBand=-1;
     private net.minecraft.world.level.block.state.BlockState drawnBody;
-    @Override public void onSceneReady(StationView v){stockpotStir.reset();lidInitialized=false;drawnBody=null;lidClock=10;lidBand=-1;}
+    @Override public void onSceneReady(StationView v){tubMotion.reset();stockpotStir.reset();lidInitialized=false;drawnBody=null;lidClock=10;lidBand=-1;}
     @Override public boolean holdsBlock(StationView v){return lidClock<.72F;}
     private static float smooth(float t){t=net.minecraft.util.Mth.clamp(t,0,1);return t*t*(3-2*t);}
     @Override public boolean onItemClick(StationView v,String node,ItemStack stack,int button,boolean shift){
@@ -31,6 +32,7 @@ public final class CookeryApplianceBehavior implements StationBehavior {
     @Override public void frame(StationView v,float dt){
         var state=v.level().getBlockState(v.pos());
         String block=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        if(block.equals("kaleidoscope_tavern:pressing_tub")){tubMotion.frame(v,dt);return;}
         if(block.equals("kaleidoscope_cookery:teapot")){
             var m=TeapotTransferPose.sample(v);
             if(m.phase()>=1)teaBand=-1;

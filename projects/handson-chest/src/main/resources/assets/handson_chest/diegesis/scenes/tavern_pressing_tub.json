@@ -1,6 +1,6 @@
 {
   "work_plane": 7,
-  "idle_visible": false,
+  "idle_visible": true,
   "camera": {
     "position": [
       -9,
@@ -72,6 +72,282 @@
         ]
       },
       "takes_items": true
+    },
+    {
+      "id": "juice",
+      "pickable": false,
+      "hidden": true,
+      "tank": {
+        "tank": "juice",
+        "inner": {
+          "from": [
+            2.1,
+            2,
+            2.1
+          ],
+          "to": [
+            13.9,
+            6,
+            13.9
+          ]
+        }
+      }
+    },
+    {
+      "id": "fruit_0",
+      "pos": [
+        3.8,
+        3.4,
+        3.8
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_1",
+      "pos": [
+        6.6,
+        3.4,
+        3.8
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_2",
+      "pos": [
+        9.399999999999999,
+        3.4,
+        3.8
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_3",
+      "pos": [
+        12.2,
+        3.4,
+        3.8
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_4",
+      "pos": [
+        3.8,
+        3.4,
+        6.6
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_5",
+      "pos": [
+        6.6,
+        3.4,
+        6.6
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_6",
+      "pos": [
+        9.399999999999999,
+        3.4,
+        6.6
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_7",
+      "pos": [
+        12.2,
+        3.4,
+        6.6
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_8",
+      "pos": [
+        3.8,
+        3.4,
+        9.399999999999999
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_9",
+      "pos": [
+        6.6,
+        3.4,
+        9.399999999999999
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_10",
+      "pos": [
+        9.399999999999999,
+        3.4,
+        9.399999999999999
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_11",
+      "pos": [
+        12.2,
+        3.4,
+        9.399999999999999
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_12",
+      "pos": [
+        3.8,
+        3.4,
+        12.2
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_13",
+      "pos": [
+        6.6,
+        3.4,
+        12.2
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_14",
+      "pos": [
+        9.399999999999999,
+        3.4,
+        12.2
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
+    },
+    {
+      "id": "fruit_15",
+      "pos": [
+        12.2,
+        3.4,
+        12.2
+      ],
+      "scale": 0.2,
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "pickable": false,
+      "hidden": true
     }
   ]
 }
