@@ -60,6 +60,7 @@ public final class RobotAssemblyClient {
         final float[][] volumes=new float[RobotAssembly.CELLS.length][6];
         final org.joml.Matrix4f screenToAssembly=new org.joml.Matrix4f();
         boolean frameReady;
+        net.minecraft.core.Direction pointedFace;
         private final Vector3f rayStart=new Vector3f(),rayEnd=new Vector3f();
         static final int[][] WIRES={{0,1},{1,3},{3,2},{2,0},{4,5},{5,7},{7,6},{6,4},{0,4},{1,5},{2,6},{3,7}};
         float yaw=0,pitch=6,zoom=1;
@@ -149,7 +150,7 @@ public final class RobotAssemblyClient {
                 p.popPose();
             }
             p.pushPose();p.translate(0,0,360);
-            g.drawString(font,Component.literal(ix<0?"把背包里的方块拖到身体白框":"拖放方块 · 右键使用 · Shift+右键拆"),ix<0?inventoryX()-44:inventoryX()-32,inventoryY()-10,HEAD,false);
+            g.drawString(font,Component.literal(ix<0?"把背包里的方块拖到身体白框":"拖放方块 · R 转向 · Shift+右键拆"),ix<0?inventoryX()-44:inventoryX()-32,inventoryY()-10,HEAD,false);
             for(int i=0;i<36;i++){
                 int x=inventoryX()+18*(i%9),y=inventoryY()+16*(i/9);
                 g.fill(x,y,x+17,y+15,i==ix?0xFF725235:0xFF1D2B30);
@@ -175,9 +176,9 @@ public final class RobotAssemblyClient {
             if(!frameReady||y<32||y>height-74)return -1;
             var from=screenToAssembly.transformPosition(rayStart.set((float)x,(float)y,4096f));
             var dir=screenToAssembly.transformPosition(rayEnd.set((float)x,(float)y,-4096f)).sub(from);
-            int best=-1;float nearest=1;
+            int best=-1;float nearest=1;pointedFace=null;
             for(int i=0;i<volumes.length;i++){
-                var v=volumes[i];float enter=0,leave=nearest;
+                var v=volumes[i];float enter=0,leave=nearest;int side=-1;boolean positive=false;
                 for(int axis=0;axis<3&&enter<=leave;axis++){
                     float at=from.get(axis),speed=dir.get(axis);
                     if(Math.abs(speed)<1e-6f){
@@ -185,10 +186,16 @@ public final class RobotAssemblyClient {
                         continue;
                     }
                     float a=(v[axis]-at)/speed,b=(v[axis+3]-at)/speed;
-                    enter=Math.max(enter,Math.min(a,b));
+                    float front=Math.min(a,b);
+                    if(front>enter){enter=front;side=axis;positive=speed<0;}
                     leave=Math.min(leave,Math.max(a,b));
                 }
-                if(enter<=leave&&enter<nearest){nearest=enter;best=i;}
+                if(enter<=leave&&enter<nearest){
+                    nearest=enter;best=i;
+                    if(side>=0)pointedFace=net.minecraft.core.Direction.get(
+                        positive?net.minecraft.core.Direction.AxisDirection.POSITIVE:net.minecraft.core.Direction.AxisDirection.NEGATIVE,
+                        net.minecraft.core.Direction.Axis.values()[side]);
+                }
             }
             return best;
         }
@@ -206,7 +213,7 @@ public final class RobotAssemblyClient {
             selected=cell;
             boolean tool=ix>=0&&RobotAssembly.wrench(minecraft.player.getInventory().getItem(ix));
             if(tool&&(b==0||b==1))PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,b==0?-2-ix:ix));
-            else if(b==0&&ix>=0)PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,ix));
+            else if(b==0&&ix>=0)PacketDistributor.sendToServer(new RobotAssembly.Edit(RobotAssembly.facingCell(cell,pointedFace),ix));
             else if(b==1){
                 PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,hasShiftDown()?-1:-64));
             }
@@ -216,7 +223,7 @@ public final class RobotAssemblyClient {
             if(b==0&&carried>=0){
                 int cell=pick(x,y);
                 if(cell>=0&&carriedMoved&&!RobotAssembly.wrench(minecraft.player.getInventory().getItem(carried))){
-                    selected=cell;PacketDistributor.sendToServer(new RobotAssembly.Edit(cell,carried));
+                    selected=cell;PacketDistributor.sendToServer(new RobotAssembly.Edit(RobotAssembly.facingCell(cell,pointedFace),carried));
                 }
                 carried=-1;carriedMoved=false;
             }
@@ -243,6 +250,9 @@ public final class RobotAssemblyClient {
             }
             if(key==GLFW.GLFW_KEY_ENTER&&selected>=0&&ix>=0){
                 PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,ix));return true;
+            }
+            if(key==GLFW.GLFW_KEY_R&&selected>=0){
+                PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-65));return true;
             }
             if(key==GLFW.GLFW_KEY_U&&selected>=0){PacketDistributor.sendToServer(new RobotAssembly.Edit(selected,-64));return true;}
             if(key==GLFW.GLFW_KEY_DELETE&&selected>=0){
