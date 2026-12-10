@@ -30,49 +30,37 @@ final class WoundLayout {
   // One readable mark from the front, the main tear on the ribs, with smaller
   // marks broken up around the two sides and behind. Opposite limbs sit at different heights.
   Part h=head.side(Face.FRONT);
-  Part t=torso.side(outside);
+  Part t=torso.side(Face.BACK);
   Part a=(mirror?la:ra).side(outside);
-  Part b=(mirror?ra:la).side(r.nextBoolean()?across:Face.BACK);
-  boolean backLeg=r.nextBoolean();
-  Part l1=(mirror?rl:ll).side(backLeg?Face.BACK:across);
-  Part l2=(mirror?ll:rl).side(backLeg?across:Face.BACK);
+  Part b=(mirror?ra:la).side(across);
+  Part l1=(mirror?rl:ll).side(r.nextBoolean()?Face.BACK:across);
+  Part l2=(mirror?ll:rl).side(outside);
   return List.of(
-   cut(h, mirror?1:5,r.nextInt(1,4),3,4,r),
-   cut(t,r.nextInt(2),r.nextInt(3,6),3,6,r),
-   cut(a,r.nextInt(2),r.nextInt(1,4),3,4,r),
-   cut(b,r.nextInt(2),r.nextInt(6,8),2,4,r),
-   cut(l1,r.nextInt(2),r.nextInt(2,5),3,5,r),
-   cut(l2,r.nextInt(2),r.nextInt(7,9),2,3,r));
+   cut(h, mirror?1:4,r.nextInt(1,3),SHAPES[0],r),
+   cut(t,mirror?r.nextInt(2,4):r.nextInt(0,2),r.nextInt(2,5),SHAPES[1],r),
+   cut(a,r.nextInt(2),r.nextInt(1,4),SHAPES[2],r),
+   cut(b,r.nextInt(2),r.nextInt(6,8),SHAPES[3],r),
+   cut(l1,r.nextInt(2),r.nextInt(2,5),SHAPES[3],r),
+   cut(l2,r.nextInt(2),r.nextInt(7,9),SHAPES[2],r));
  }
 
- private static Cut cut(Part p,int x,int y,int w,int h,SplittableRandom r){
-  x=Math.clamp(x,0,p.w-w); y=Math.clamp(y,0,p.h-h);
+ // 1/2: recessed red-brown flesh along the irregular margin; 3: cavity;
+ // 4/5: a continuous shadow/highlight group for visible ivory, not tiny dots.
+ private static final String[][][] SHAPES={
+  {{".21.","254.","2541",".452",".12."},{".12.","1452","254.",".454","..1."}},
+  {{".21..","2541.","2452.",".4551",".2452","..21."},{"..12.",".1452","2541.","2451.",".4542","..21."}},
+  {{".21","254",".45","142",".1."},{"..2",".25","145","254",".1."}},
+  {{"12.","254",".54",".42","..1"},{".1.","154","254",".45","..2"}}
+ };
+ private static Cut cut(Part p,int x,int y,String[][] variants,SplittableRandom r){
+  String[] rows=variants[r.nextInt(variants.length)];
+  int h=rows.length,w=rows[0].length();
+  x=Math.clamp(x,0,p.w-w);y=Math.clamp(y,0,p.h-h);
+  boolean flip=r.nextBoolean();
   int[][] a=new int[h][w];
-  int lean=r.nextBoolean()?1:-1;
-  // Rows build a connected, tapered tear with one change of direction.
-  // No rectangle outlines, evenly spaced speckles, or full-width forearm bands.
-  for(int j=0;j<h;j++){
-   boolean tip=j==0||j==h-1;
-   int shift=j<=h/2?lean:-lean;
-   int c=w==2?(shift>0?1:0):(tip?(shift>0?2:0):1);
-   if(tip && w==3)c=shift>0?2:0;
-   if(j==1||j==h-2)c=w/2;
-   a[j][c]=tip?1:3;
-   if(!tip){
-    int next=Math.clamp(c+(j%2==0?lean:-lean),0,w-1);
-    if(next==c)next=(c+1)%w;
-    a[j][next]=r.nextBoolean()?1:2;
-    // Neighbouring rows meet at an edge; avoid disconnected corner pixels.
-    if(j==1||j==h-2){
-     int end=j==1?(w==3?(lean>0?2:0):(lean>0?1:0)):(w==3?(lean<0?2:0):(lean<0?1:0));
-     a[j][end]=2;
-    }
-   }
+  for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+   char c=rows[j].charAt(flip?w-i-1:i);a[j][i]=c=='.'?0:c-'0';
   }
-  final int b=Math.min(h-2,1+r.nextInt(2));
-  a[b][w/2]=5;
-  if(b+1<h-1)a[b+1][w/2]=4;
-  else if(b-1>0)a[b-1][w/2]=4;
   return new Cut(p,x,y,w,h,a);
  }
 }

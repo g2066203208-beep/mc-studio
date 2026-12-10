@@ -12,11 +12,11 @@ public class WoundFixture {
    for(var c:cuts){
     int bone=0,pixels=0;
     for(int[] row:c.pixels())for(int p:row){if(p>=4)bone++;if(p>0)pixels++;}
-    if(bone<1||pixels>=c.w()*c.h()||c.x()<0||c.y()<0||c.x()+c.w()>c.p().w()||c.y()+c.h()>c.p().h())throw new AssertionError("bad outline, bounds or shading");
+    if(bone<3||pixels>=c.w()*c.h()||c.x()<0||c.y()<0||c.x()+c.w()>c.p().w()||c.y()+c.h()>c.p().h())throw new AssertionError("bad outline, bounds or shading");
     coverage.merge(c.p().face(),pixels,Integer::sum); count+=pixels;
     sig.append(c.p()).append(c.x()).append(c.y()).append(Arrays.deepToString(c.pixels()));
    }
-   if(coverage.size()!=4||coverage.get(WoundLayout.Face.FRONT)>count*.27||count>70||count<30)throw new AssertionError(coverage.toString());
+   if(coverage.size()!=4||coverage.get(WoundLayout.Face.FRONT)>count*.27||count>110||count<50)throw new AssertionError(coverage.toString());
    layouts.add(sig.toString());
    for(int j=0;j<6;j++)if(!Arrays.deepEquals(cuts.get(j).pixels(),WoundLayout.make(id,slim).get(j).pixels()))throw new AssertionError("not stable");
   }
