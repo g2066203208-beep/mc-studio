@@ -23,8 +23,32 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 public final class RobotBodyRender {
     private static final float PX=1f/16f;
     private static final List<Map<RobotBody.Shape,Mesh>> cache=List.of(new WeakHashMap<>(),new WeakHashMap<>());
-    private static Object atlasStamp;
-    private record Bounds(float x,float y,float z,float width,float height,float depth){}
+    private static Object atlasStamp,bedAtlas;
+    private static ModelPart bedHead,bedFoot;
+    static void renderCell(BlockState state,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
+        var mc=Minecraft.getInstance();
+        if(state.getBlock() instanceof net.minecraft.world.level.block.BedBlock bed){
+            var stamp=mc.getModelManager().getMissingModel();
+            if(bedAtlas!=stamp){
+                bedHead=mc.getEntityModels().bakeLayer(net.minecraft.client.model.geom.ModelLayers.BED_HEAD);
+                bedFoot=mc.getEntityModels().bakeLayer(net.minecraft.client.model.geom.ModelLayers.BED_FOOT);
+                bedAtlas=stamp;
+            }
+            var face=state.getValue(net.minecraft.world.level.block.BedBlock.FACING);
+            var part=state.getValue(net.minecraft.world.level.block.BedBlock.PART);
+            var model=part==net.minecraft.world.level.block.state.properties.BedPart.HEAD?bedHead:bedFoot;
+            var mat=net.minecraft.client.renderer.Sheets.BED_TEXTURES[bed.getColor().getId()];
+            pose.pushPose();
+            pose.translate(0,.5625,0);
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
+            pose.translate(.5,.5,.5);
+            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180+face.toYRot()));
+            pose.translate(-.5,-.5,-.5);
+            model.render(pose,mat.buffer(buffers,RenderType::entitySolid),light,overlay);
+            pose.popPose();
+        }else mc.getBlockRenderer().renderSingleBlock(state,pose,buffers,light,overlay);
+    }
+    record Bounds(float x,float y,float z,float width,float height,float depth){}
     private record Special(BlockState state, Bounds bounds){}
     private record Mesh(List<List<BakedQuad>> bones,List<List<Special>> specials){}
     private RobotBodyRender(){}
@@ -57,7 +81,7 @@ public final class RobotBodyRender {
                 p.pushPose();
                 p.translate(box.x(),box.y()+box.height(),box.z()+box.depth());
                 p.scale(box.width(),-box.height(),-box.depth());
-                mc.getBlockRenderer().renderSingleBlock(special.state(),p,buffers,light,overlay);
+                renderCell(special.state(),p,buffers,light,overlay);
                 p.popPose();
             }
             p.popPose();
@@ -68,7 +92,7 @@ public final class RobotBodyRender {
         case "头部"->0;case "躯干"->1;case "左臂"->2;case "右臂"->3;case "左腿"->4;default->5;
     };}
     private static String pos(int x,int y,int z){return x+":"+y+":"+z;}
-    private static Bounds bounds(RobotAssembly.Cell c,boolean slim){
+    static Bounds bounds(RobotAssembly.Cell c,boolean slim){
         // Reuse persisted cell IDs; partition the authentic vanilla visual bounds.
         // Head: 8x8x8. Body: 8x12x4. Arms: 4x12x4 or 3x12x4. Legs: 4x12x4.
         float width=4,height=3,x=(c.x()-1)*4,y=24-(c.y()+1)*3,z=-2;
