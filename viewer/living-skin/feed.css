@@ -24,3 +24,16 @@ html.feed #feedBottom{background:linear-gradient(0deg,#101820f5 15%,#101820ba 70
 @media(prefers-reduced-motion:reduce){html.feed #model,html.feed #feedFallback{will-change:auto}}
 
 @media(max-width:400px){html.feed #feedTop{gap:4px;padding-left:7px;padding-right:7px}#feedTop button{font-size:12px;padding:6px 8px}.feed-brand{font-size:13px}.feed-brand span{font-size:10px}}
+
+/* V5: full display is a single orbit surface. Navigation is a gesture, not a hit overlay. */
+html.feed #feedSwipe{display:none}
+html.feed #feedSide{pointer-events:none;touch-action:auto;bottom:calc(var(--bottom) + 8px);padding-bottom:10px}
+html.feed #feedSide button{pointer-events:auto;touch-action:manipulation}
+#feedTapHint{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));top:calc(var(--top) + 14px);display:flex;justify-content:space-between;pointer-events:none;color:#ffffffb3;font-size:11px;text-shadow:0 1px 4px #000}
+html.feed #preview,html.feed #model{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html.feed #feedTop button,html.feed #feedBottom button{touch-action:manipulation}
+html.feed #feedStrip button{touch-action:pan-x}
+html.feed #feedBottom{height:var(--bottom)}
+html.feed #feedBottom .feed-actions button{min-height:38px;white-space:nowrap;padding:5px 6px;font-size:12px}
+@media(max-width:350px){html.feed #feedTop button{padding:5px 6px;font-size:11px}.feed-brand{font-size:12px}.feed-brand span{font-size:9px}html.feed #feedBottom .feed-actions button{font-size:11px;padding:4px 3px}}
+@media(orientation:landscape){#feedTapHint{top:calc(var(--top) + 4px)}}

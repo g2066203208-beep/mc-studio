@@ -16,25 +16,46 @@ const v=++textureVersion;$("model").style.visibility="hidden";const fallback=$("
 }
 function setMode(next,preferred=current){if(!rows.length)return;mode=next;ids=mode==="all"?eligible.slice():mode==="special"?eligible.filter(id=>rows[id].special):eligible.filter(id=>favorites.has(id));$("feedAll").setAttribute("aria-pressed",String(mode==="all"));$("feedSaved").setAttribute("aria-pressed",String(mode==="saved"));$("feedSpecial").setAttribute("aria-pressed",String(mode==="special"));show(Math.max(0,ids.indexOf(preferred)));}
 // A TikTok-style vertical card transition, over one shared full-screen WebGL canvas.
-// Pointer capture belongs only to the transparent edge hit zones. The central
-// canvas stays exclusively under OrbitControls, including multi-touch pinch.
+// The full canvas receives both orbit gestures and stationary double taps.
 let moving=false;const surface=[$("model"),$("feedFallback")],reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function moveSurface(y){for(const el of surface)el.style.transform="translateY("+y+"px)";}
 function animateSurface(from,to,ms){if(reduced||!surface[0].animate){moveSurface(to);return Promise.resolve();}return Promise.all(surface.map(el=>{const a=el.animate([{transform:"translateY("+from+"px)"},{transform:"translateY("+to+"px)"}],{duration:ms,easing:"cubic-bezier(.2,.75,.25,1)",fill:"none"});return a.finished.catch(()=>{});})).then(()=>moveSurface(to));}
-async function step(d,drag=0){if(moving)return;if(!ids.length||index+d<0||index+d>=ids.length){moveSurface(0);return;}moving=true;const distance=Math.max(120,innerHeight*.72);try{await animateSurface(drag,-d*distance,125);show(index+d);moveSurface(d*distance);await animateSurface(d*distance,0,190);}finally{moveSurface(0);moving=false;}}
+async function step(d,drag=0){if(moving)return;if(!ids.length||index+d<0||index+d>=ids.length){moveSurface(0);return;}moving=true;const target=ids[index+d],before=current,distance=Math.max(120,innerHeight*.72);try{await animateSurface(drag,-d*distance,125);if(current!==before||!ids.includes(target))return;show(ids.indexOf(target));moveSurface(d*distance);await animateSurface(d*distance,0,190);}finally{moveSurface(0);moving=false;}}
 window.addEventListener("living-skin-feed-ready",e=>{if(current!==e.detail)return;$("model").style.visibility="visible";$("feedFallback").hidden=true;});
 $("feedUI").hidden=false;$("feedAll").onclick=()=>setMode("all");$("feedSaved").onclick=()=>setMode("saved");$("feedSpecial").onclick=()=>setMode("special");$("feedRetry").onclick=()=>location.reload();
 $("feedStar").onclick=()=>{if(current===null)return;const id=current,was=favorites.has(id);if(was)favorites.delete(id);else favorites.add(id);persist();toast((was?"已取消收藏":"已收藏 #"+id)+(storageOK?"":" · 存储不可用，请立即导出"));if(mode==="saved"&&was){ids=eligible.filter(id=>favorites.has(id));show(index);}else{updateStar();strip();}};
 $("feedUp").onclick=()=>step(-1);$("feedDown").onclick=()=>step(1);$("feedFront").onclick=()=>window.dispatchEvent(new CustomEvent("living-skin-feed-view",{detail:1}));$("feedBack").onclick=()=>window.dispatchEvent(new CustomEvent("living-skin-feed-view",{detail:-1}));
-// Transparent left/right screen-edge hot zones, never a separate visible panel.
-let gesture=null,wheelTime=0;
-for(const rail of [$("feedSwipe"),$("feedSide")]){
- rail.addEventListener("pointerdown",e=>{if(moving||!e.isPrimary||e.target.closest("button"))return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,drag:0};rail.setPointerCapture(e.pointerId);});
- rail.addEventListener("pointermove",e=>{if(!gesture||gesture.id!==e.pointerId)return;const dy=e.clientY-gesture.y,dx=e.clientX-gesture.x;if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){gesture.drag=Math.max(-innerHeight*.38,Math.min(innerHeight*.38,dy*.58));moveSurface(gesture.drag);}});
- rail.addEventListener("pointerup",e=>{if(!gesture||gesture.id!==e.pointerId)return;const dy=e.clientY-gesture.y,dx=e.clientX-gesture.x,drag=gesture.drag;gesture=null;if(Math.abs(dy)>36&&Math.abs(dy)>Math.abs(dx))step(dy<0?1:-1,drag);else moveSurface(0);});
- rail.addEventListener("pointercancel",()=>{gesture=null;moveSurface(0);});
- rail.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)>15&&performance.now()-wheelTime>350){wheelTime=performance.now();step(Math.sign(e.deltaY));}},{passive:false});
-}
+// Double-tap classification on the actual 3D canvas, no transparent overlays.
+// OrbitControls still receives every pointer event; never prevent/stop propagation.
+// Any movement, long press, second active pointer, cancellation, or UI interaction
+// invalidates the tap sequence. Two stationary taps must start on the same half.
+const stage=$("preview"),activePointers=new Set();let tapCandidate=null,lastTap=null;
+const half=x=>x<stage.getBoundingClientRect().left+stage.clientWidth/2?-1:1;
+function resetTaps(){tapCandidate=null;lastTap=null;}
+stage.addEventListener("pointerdown",e=>{
+ if(e.pointerType==="mouse"&&e.button!==0)return;
+ activePointers.add(e.pointerId);
+ if(moving||activePointers.size!==1||!e.isPrimary){resetTaps();return;}
+ tapCandidate={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),half:half(e.clientX)};
+},true);
+stage.addEventListener("pointermove",e=>{if(tapCandidate?.id===e.pointerId&&Math.hypot(e.clientX-tapCandidate.x,e.clientY-tapCandidate.y)>10)resetTaps();},true);
+stage.addEventListener("pointerup",e=>{
+ const a=tapCandidate;activePointers.delete(e.pointerId);tapCandidate=null;
+ if(!a||a.id!==e.pointerId||activePointers.size||moving||performance.now()-a.t>240||Math.hypot(e.clientX-a.x,e.clientY-a.y)>10){lastTap=null;return;}
+ const t=performance.now(),side=half(e.clientX);
+ if(lastTap&&lastTap.half===side&&t-lastTap.t<=350&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=42){lastTap=null;step(side);}
+ else lastTap={x:e.clientX,y:e.clientY,t,half:side};
+},true);
+stage.addEventListener("pointercancel",e=>{activePointers.delete(e.pointerId);resetTaps();},true);
+stage.addEventListener("lostpointercapture",e=>{if(activePointers.has(e.pointerId)){activePointers.delete(e.pointerId);resetTaps();}},true);
+$("feedUI").addEventListener("pointerdown",resetTaps,true);
+window.addEventListener("blur",()=>{activePointers.clear();resetTaps();});
+document.addEventListener("keydown",e=>{if(e.target.closest("input,textarea,button")||!$("feedPanel").hidden)return;if(e.key==="ArrowLeft"||e.key==="ArrowUp")step(-1);if(e.key==="ArrowRight"||e.key==="ArrowDown")step(1);});
+$("feedFullscreen").onclick=async()=>{
+ try{if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast("当前浏览器不支持网页全屏，请使用添加到主屏幕");return;}await document.documentElement.requestFullscreen();if(screen.orientation?.lock)try{await screen.orientation.lock("portrait");}catch(e){}}
+ catch(e){toast("当前浏览器无法进入系统全屏，仍可使用全屏网页");}
+};
+document.addEventListener("fullscreenchange",()=>{$("feedFullscreen").textContent=document.fullscreenElement?"退出全屏":"全屏";});
 function exportText(){return eligible.filter(id=>favorites.has(id)).join(", ");}
 function panel(kind){$("feedPanel").hidden=false;$("feedExportArea").hidden=kind!=="export";$("feedJumpForm").hidden=kind!=="jump";$("feedPanelTitle").textContent=kind==="export"?"导出收藏编号":"跳转皮肤编号";$("feedPanelInfo").textContent=kind==="export"?"已收藏 "+eligible.filter(id=>favorites.has(id)).length+" 张已处理皮肤 · 保留原始编号。未处理的旧收藏暂不导出。":"输入已生成动画的原始编号，未处理编号不会进入浏览。";if(kind==="export")$("feedExportText").value=exportText();else $("feedJumpInput").value=current??0;}
 $("feedExport").onclick=$("feedExport2").onclick=()=>panel("export");$("feedJumpOpen").onclick=()=>panel("jump");$("feedClose").onclick=()=>$("feedPanel").hidden=true;$("feedPanel").onclick=e=>{if(e.target===$("feedPanel"))$("feedPanel").hidden=true;};
