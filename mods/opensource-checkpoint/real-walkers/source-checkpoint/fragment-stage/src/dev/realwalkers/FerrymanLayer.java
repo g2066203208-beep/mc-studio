@@ -22,6 +22,7 @@ final class FerrymanLayer {
     private static final RenderType CHAIN=RenderType.entityCutoutNoCull(ResourceLocation.withDefaultNamespace("textures/block/chain.png"));
     private static final RenderType METAL=RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/undead/recovery_white.png"));
     private static EntityModelSet owner;
+    private static net.minecraft.world.item.ItemStack carriedCage;
     private static PlayerModel<LivingEntity> steve,alex;
     private static final Vector3f DIRECTION=new Vector3f();
     private static final int[][] FACES={{0,1,3,2},{4,6,7,5},{0,4,5,1},{2,3,7,6},{0,2,6,4},{1,5,7,3}};
@@ -36,21 +37,31 @@ final class FerrymanLayer {
         boolean far=view!=null&&view.distanceToSqr(actor)>18*18;
         for(int i=0;i<2;i++){
             boolean thin=i==0;float side=thin?-1:1,t=age*.065f+i*2.45f+(actor.getUUID().hashCode()&127)*.04f;
-            float x=side*(.76f+.075f*sin(t*1.13f));
-            float y=-.19f+.075f*sin(t)+(thin?-.055f:.055f);
-            float z=.24f+.065f*cos(t*.86f);
-            float scale=thin?.285f:.305f;
+            float x=side*(.963f+.077f*sin(t*1.13f));
+            float y=-.171f+.076f*sin(t)+(thin?-.046f:.073f);
+            float z=.27f+.081f*cos(t*.86f);
+            float scale=thin?.447f:.465f;
             p.pushPose();host.body.translateAndRotate(p);
             float bx=side*.282f,by=.59f,bz=.151f;
             tether(p,b.getBuffer(CHAIN),light,bx,by,bz,x,y+11.5f*scale/16,z-.032f,far?4:8,t);
             PlayerModel<LivingEntity> soul=thin?alex:steve;
             soul.setAllVisible(true);
-            soul.head.yRot=.48f*sin(t*.77f);soul.head.xRot=.13f*cos(t*1.19f);
+            // Standard player model setup is used for both. Carry through a small amount
+            // of the host's final pose (including add-on bones when they supply them).
+            float phase=actor.walkAnimation.position(age-actor.tickCount);
+            float stride=Math.clamp(actor.walkAnimation.speed(age-actor.tickCount),0,.7f);
+            soul.attackTime=0;soul.riding=false;soul.young=false;soul.crouching=false;
+            soul.leftArmPose=net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+            soul.rightArmPose=net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+            soul.setupAnim(actor,phase+(thin?.33f:.91f),stride*.62f,age,0,0);
+            soul.head.yRot=.48f*sin(t*.77f)+Math.clamp(host.head.yRot,-.9f,.9f)*.15f;
+            soul.head.xRot=.13f*cos(t*1.19f)+host.head.xRot*.13f;
             soul.head.zRot=.063f*sin(t*.46f);soul.hat.copyFrom(soul.head);
-            soul.rightArm.xRot=-.155f-.21f*sin(t*1.35f+.9f);
-            soul.leftArm.xRot=-.20f+.17f*sin(t*1.29f+.3f);
+            soul.rightArm.xRot+=-.155f-.21f*sin(t*1.35f+.9f)+Math.clamp(host.rightArm.xRot,-.60f,.60f)*.22f;
+            soul.leftArm.xRot+=-.20f+.17f*sin(t*1.29f+.3f)+Math.clamp(host.leftArm.xRot,-.60f,.60f)*.22f;
             soul.rightArm.zRot=.19f+.083f*cos(t*.95f);soul.leftArm.zRot=-.17f-.07f*cos(t*.89f+.3f);
-            soul.rightLeg.xRot=.23f*sin(t*1.03f+.45f);soul.leftLeg.xRot=-.18f*sin(t*1.08f+.85f);
+            soul.rightLeg.xRot+=.23f*sin(t*1.03f+.45f)+Math.clamp(host.rightLeg.xRot,-.60f,.60f)*.12f;
+            soul.leftLeg.xRot+=-.18f*sin(t*1.08f+.85f)+Math.clamp(host.leftLeg.xRot,-.60f,.60f)*.12f;
             soul.rightLeg.zRot=.04f;soul.leftLeg.zRot=-.04f;
             soul.rightSleeve.copyFrom(soul.rightArm);soul.leftSleeve.copyFrom(soul.leftArm);
             soul.rightPants.copyFrom(soul.rightLeg);soul.leftPants.copyFrom(soul.leftLeg);
@@ -64,8 +75,8 @@ final class FerrymanLayer {
         var cage=RestoredUndeadItems.CAGE.get();
         if(!actor.getMainHandItem().is(cage)&&!actor.getOffhandItem().is(cage)){
             var hand=actor.getMainArm().getOpposite();
-            if((hand==HumanoidArm.LEFT?host.leftArm:host.rightArm).visible)
-                showCage(p,b,host,hand,light,age);
+            if(actor.getOffhandItem().isEmpty()&&(hand==HumanoidArm.LEFT?host.leftArm:host.rightArm).visible)
+                showCage(p,b,host,actor,hand,light);
         }
     }
     /** F10: pointed hood and fitted dark long robe. F01: pale blue pleated inset. */
@@ -172,32 +183,17 @@ final class FerrymanLayer {
         v.addVertex(m,w,len,0).setColor(-1).setUv(u2,v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,0,0,1);
         v.addVertex(m,-w,len,0).setColor(-1).setUv(u,v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,0,0,1);
     }
-    private static void showCage(PoseStack p,MultiBufferSource b,PlayerModel<?> host,HumanoidArm hand,int light,float age){
-        var arm=hand==HumanoidArm.LEFT?host.leftArm:host.rightArm;
-        var v=b.getBuffer(METAL);
+    private static void showCage(PoseStack p,MultiBufferSource b,PlayerModel<?> host,LivingEntity actor,HumanoidArm hand,int light){
+        // Go through the native item model manager: atlas, override packs, and transforms
+        // are now the same as when the cage is actually equipped in the player's off hand.
+        if(carriedCage==null)carriedCage=new net.minecraft.world.item.ItemStack(RestoredUndeadItems.CAGE.get());
+        boolean left=hand==HumanoidArm.LEFT;
         p.pushPose();host.translateToHand(hand,p);
-        p.translate((hand==HumanoidArm.LEFT?1:-1)*.033,.615,-.18);
-        p.mulPose(Axis.XP.rotation(-arm.xRot+.11f*sin(age*.19f)));
-        // Iron base and top, open bars, top carrying loop, a chest-height latch.
-        box(v,p,-2.9f,2,-2.7f,2.9f,2.58f,2.7f,0xFF343942,light);
-        box(v,p,-3.0f,8.1f,-2.8f,3.0f,8.72f,2.8f,0xFF282D36,light);
-        box(v,p,-2.37f,1.58f,-2.18f,2.37f,2.14f,2.18f,0xFF3E4349,light);
-        for(int x:new int[]{-1,1})for(int z:new int[]{-1,1})
-            box(v,p,x*2.62f-.22f,2.48f,z*2.37f-.22f,x*2.62f+.22f,8.15f,z*2.37f+.22f,0xFF3E434A,light);
-        for(int i:new int[]{-1,1})for(int o:new int[]{-1,1}){
-            box(v,p,i*.84f-.12f,2.55f,o*2.41f-.12f,i*.84f+.12f,8.23f,o*2.41f+.12f,0xFF49535A,light);
-            box(v,p,o*2.46f-.12f,2.55f,i*.85f-.12f,o*2.46f+.12f,8.23f,i*.85f+.12f,0xFF49535A,light);
-        }
-        for(int side:new int[]{-1,1})box(v,p,side*.89f-.19f,.21f,-.20f,side*.89f+.19f,1.92f,.20f,0xFF46515A,light);
-        box(v,p,-1.09f,0,-.23f,1.09f,.33f,.23f,0xFF4E5963,light);
-        box(v,p,1.58f,4.64f,-2.76f,2.24f,5.46f,-2.51f,0xFF827355,light);
-        float y=.30f*sin(age*.14f);int glow=0x00F000F0;
-        box(v,p,-.76f,3.32f+y,-.56f,.76f,4.71f+y,.56f,0xFFC6F4FF,glow);
-        box(v,p,-.59f,4.78f+y,-.36f,.59f,6.18f+y,.36f,0xFF79D3ED,glow);
-        for(int i:new int[]{-1,1}){
-            box(v,p,i*.83f-.17f,4.84f+y,-.25f,i*.83f+.17f,5.9f+y,.25f,0xFF80D9F5,glow);
-            box(v,p,i*.27f-.16f,6.19f+y,-.24f,i*.27f+.16f,6.86f+y,.24f,0xFFA3E4FA,glow);
-        }
+        p.mulPose(Axis.XP.rotationDegrees(-90));p.mulPose(Axis.YP.rotationDegrees(180));
+        p.translate((left?-1:1)/16f,.125f,-.625f);
+        Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer().renderItem(actor,carriedCage,
+          left?net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND:net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+          left,p,b,Math.max(light,0x00A000A0));
         p.popPose();
     }
     private static void box(VertexConsumer v,PoseStack p,float x,float y,float z,float a,float b,float c,int rgba,int light){
