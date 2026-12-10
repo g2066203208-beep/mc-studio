@@ -9,7 +9,8 @@ sys.path.insert(0,str(HERE))
 from vanilla_gear import player, voxels
 from charm_gear import _path
 
-MIX="--mixed" in sys.argv
+ORCHESTRA="--orchestra" in sys.argv
+MIX="--mixed" in sys.argv or ORCHESTRA
 LINE="--lineup" in sys.argv or MIX
 out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
 sc=bpy.context.scene
@@ -94,15 +95,13 @@ def stringed(k,kind):
             if x==cx-half+1 and (j<5 or j>9):g[x,front,z]=pearl
     start_z=z0+len(widths)-2
     for j in range(nlen):
-        x=math.floor(j*slant);z=start_z+j
-        if kind in ("guitar","electric","bass","violin"):
-            z=start_z+math.floor(j*.62)
+        x=0;z=start_z+j
         box(g,(x-1,front,z),(x+1,front+1,z),edge)
         if j%3==0:
             for xx in (x-1,x,x+1):g[xx,front,z]=highlight
         g[x,front-1,z]=pearl
-    top_x=math.floor((nlen-1)*slant)
-    top_z=start_z+(nlen-1 if kind=="cello" else math.floor((nlen-1)*.62))
+    top_x=0
+    top_z=start_z+nlen-1
     box(g,(top_x-1,front,top_z),(top_x+2,front+1,top_z+2),edge)
     for x,z in ((top_x-2,top_z),(top_x+3,top_z),(top_x-2,top_z+2),(top_x+3,top_z+2)):
         g[x,front+1,z]=pearl
@@ -134,30 +133,81 @@ def stringed(k,kind):
         for x in (-1,1):
             for z in range(z0+2,start_z):g[x,front-1,z]=pearl
     for x in range(-2,3):g[x,front-1,z0+2]=highlight
-    return voxels(k,kind,g)
+    item=voxels(k,kind,g)
+    tilt={"guitar":45,"electric":51,"bass":45,"violin":49,"cello":0}[kind]
+    if tilt:
+        pivot=Vector((0,0,z0+4))
+        item.matrix_basis=Matrix.Translation((0,2,0))@Matrix.Translation(pivot)@Matrix.Rotation(math.radians(tilt),4,'Y')@Matrix.Translation(-pivot)
+    if kind in ("guitar","electric","bass"):
+        # Two rigid grip locations in the same frame as the straight neck.
+        # Solve both unscaled vanilla hand anchors together: small rigid
+        # shifts of the item, never bends to the neck or deforms the arms.
+        px=5.5 if k.slim else 6
+        lp,rp=Vector((px,0,23)),Vector((-px,0,23))
+        best=None
+        neck0=[item.matrix_basis@Vector((.3,-10.25,start_z+j)) for j in range(2,nlen-1)]
+        strum0=[item.matrix_basis@Vector((x,-11,z)) for x in (-2,-1,0,1) for z in range(centre-1,centre+3)]
+        for ix in range(-4,1):
+            for iy in range(0,5):
+                for iz in range(0,6):
+                    shift=Vector((ix,iy*.5,iz*.6))
+                    f,ferr=min(((v+shift,abs((v+shift-lp).length-10)) for v in neck0),key=lambda t:t[1])
+                    r,rerr=min(((v+shift,abs((v+shift-rp).length-10)) for v in strum0),key=lambda t:t[1])
+                    cost=ferr*ferr+rerr*rerr+.012*shift.length_squared
+                    if best is None or cost<best[0]:best=cost,shift,f,r
+        _,shift,f,r=best
+        item.matrix_basis=Matrix.Translation(shift)@item.matrix_basis
+        item["fret_grip"]=tuple(f);item["strum_grip"]=tuple(r)
+        item["straight_neck"]=True
+    return item
 
 def drums(k):
-    # This preview uses separate meshes: 4 free instruments and one
-    # hand-held weapon model. An eventual summon spawns entities, not blocks.
-    for i,(cx,cy,r,z0) in enumerate(((-11,-9,4,10),(11,-9,4,10),(-6,-13,5,7),(6,-14,4,8)),1):
-        drum={}
+    # Names and axes remain separate for an eventual entity implementation.
+    def entity(name,g):
+        o=voxels(k,name,g);o["summoned_entity_preview"]=True;o["not_a_block"]=True
+    def top(name,cx,cy,r,lo,depth,body,edge,skin):
+        g={}
         for x in range(cx-r,cx+r+1):
             for y in range(cy-r,cy+r+1):
                 q=(x-cx)**2+(y-cy)**2
                 if q>r*r+1:continue
-                for z in range(z0,z0+5):
-                    if z in (z0,z0+4) or q>(r-1)**2:
-                        drum[x,y,z]="E2D1A7" if z==z0+4 and q<(r-1)**2 else "D89F7F" if z in (z0,z0+4) else ("B3839C" if (x+z)%4==0 else "744D70")
-        box(drum,(cx-1,cy-1,z0-1),(cx,cy,z0-1),"617E88")
-        entity=voxels(k,f"召唤贝鼓 {i}",drum)
-        entity["summoned_entity_preview"]=True
-        entity["not_a_block"]=True
+                for z in range(lo,lo+depth):
+                    rim=q>(r-1)**2
+                    if z==lo+depth-1:g[x,y,z]=edge if rim else skin
+                    elif z==lo or rim:g[x,y,z]=edge if z==lo else body
+                    if rim and z==lo+depth-2 and (x-cx,y-cy) in ((-r,0),(r,0),(0,-r),(0,r)):
+                        g[x,y,z]="E2BD99"
+        entity(name,g)
+    kick={}
+    for x in range(-5,6):
+        for z in range(3,14):
+            q=x*x+(z-8)**2
+            if q>26:continue
+            for y in range(-14,-8):
+                if y in (-14,-9) or q>=16:
+                    kick[x,y,z]="794F65" if -14<y<-9 else ("EFE0B8" if q<16 else "C7957F")
+            if (x-2)**2+(z-6)**2<=2:kick[x,-15,z]="433247"
+    entity("召唤贝鼓 · 底鼓",kick)
+    top("召唤贝鼓 · 军鼓",-7,-12,3,11,3,"A86C7C","D5BCAF","F0DECF")
+    top("召唤贝鼓 · 高架嗵",3,-15,3,15,4,"805372","D0A580","E7D3B7")
+    top("召唤贝鼓 · 中架嗵",-3,-16,2,14,4,"8F617F","C69879","F0D8B7")
+    top("召唤贝鼓 · 落地嗵",8,-9,3,8,5,"735779","CEB093","E6D2AF")
+    top("召唤贝鼓 · 踩镲",-9,-9,3,15,2,"A18757","F0CA83","D8B165")
+    top("召唤贝鼓 · 碎音镲",10,-10,3,18,2,"B18E64","F0CF8B","D7B46F")
+    top("召唤贝鼓 · 叮叮镲",11,-15,3,15,2,"AC9255","EDC87D","E4BD71")
+    pedals={}
+    box(pedals,(-1,-8,2),(1,-4,2),"696175")
+    box(pedals,(-1,-7,3),(1,-5,3),"D8AB84")
+    line(pedals,(0,-8,2),(0,-10,8),"BFA0A0")
+    box(pedals,(-8,-5,2),(-6,-3,2),"D2AE88")
+    entity("底鼓踏板与踩镲踏板",pedals)
     g={}
     for side in (-1,1):
-        line(g,(side*5,-6,15),(side*8,-10,20),"8CB2AD")
-        line(g,(side*5,-6,15),(side*6,-7,16),"D2A86F")
-        box(g,(side*8-1,-11,20),(side*8,-10,21),"EDCD91")
-    return voxels(k,"手持鼓槌",g)
+        x=side*6
+        line(g,(x,-8,14),(x,-13,22),"BFA17E")
+        line(g,(x,-12,20),(x,-13,22),"F7E1B7")
+        box(g,(x,-14,22),(x,-13,23),"94C7BF")
+    return voxels(k,"手持双鼓槌",g)
 
 def flute(k):
     g={}
@@ -189,7 +239,20 @@ forms=[
     ("drums","鼓槌与召唤贝鼓",drums),("violin","珊瑚小提琴",lambda k:stringed(k,"violin")),
     ("cello","潮汐大提琴",lambda k:stringed(k,"cello")),("flute","珊瑚横笛",flute),
 ]
-if LINE:
+if ORCHESTRA:
+    from instrument_winds import BUILD as WIND
+    from instrument_electronic import BUILD as ELEC
+    from instrument_acoustic import BUILD as ACOUSTIC
+    pool={**WIND,**ELEC,**ACOUSTIC}
+    extra={"harp":"竖琴","recorder":"竖笛","trumpet":"小号","trombone":"长号","horn":"圆号",
+           "saxophone":"中音萨克斯","handpan":"手碟","grand":"传统钢琴","sampler":"采样打击垫","theremin":"特雷门琴"}
+    def call(id): return lambda k: pool[id](k,voxels)
+    shaped={key:(key,title,m) for key,title,m in forms}
+    shaped.update({key:(key,title,call(key)) for key,title in extra.items()})
+    forms=[shaped[id] for id in ("guitar","electric","bass","violin","cello","harp",
+          "flute","recorder","trumpet","trombone","horn","saxophone",
+          "drums","handpan","grand","piano","sampler","theremin")]
+elif LINE:
     forms.insert(4,("vocal","主唱·海螺麦克风",microphone))
 BAND="--band" in sys.argv or LINE
 allsets=[]
@@ -206,25 +269,46 @@ for i,(key,title,make) in enumerate(forms):
         if MIX and j!=i%2:continue
         group=collection(title if BAND else base,band_sets[0 if MIX else j] if BAND else c)
         if BAND:
-            px,py,pz=((i-4)*36,0,0) if LINE else layout[key]
+            px,py,pz=((i-(len(forms)-1)/2)*(42 if ORCHESTRA else 36),0,0) if LINE else layout[key]
             k=root(group,base+" · "+title,px,py+(0 if MIX else 180*j));k.root.location.z=pz
         else:k=root(group,base,(-19 if j==0 else 19),90*i)
         k.slim=(j==1)
-        k.root["role"]="lead" if key==("vocal" if LINE else "piano") else "clone"
+        k.root["role"]="lead" if key==("piano" if ORCHESTRA or not LINE else "vocal") else "clone"
         k.root["instrument"]=key
         player(k,key,material)
         # Posed stock arms, same pivots & geometry for the narrow/wide grips; these
         # are scale poses, not game-animation bind poses.
         side_angle={"piano":(32,32),"guitar":(38,58),"bass":(38,62),
-                    "drums":(48,44),"violin":(77,56),"flute":(78,82),"electric":(38,57),"cello":(58,64),"vocal":(83,0)}[key]
-        for o in k.root.children:
-            if not (o.get('vanilla_skin') and "臂" in o.name):continue
-            a=side_angle[0 if "右" in o.name else 1]
-            # Positive pitch brings the hand towards negative Y in this coordinate system.
-            mat=Matrix.Translation((0,0,23))@Matrix.Rotation(-math.radians(a),4,'X')@Matrix.Translation((0,0,-23))
-            o.data.transform(mat)
+                    "drums":(48,44),"violin":(77,56),"flute":(78,82),"electric":(38,57),"cello":(58,64),"vocal":(83,0),"trumpet":(67,76),"saxophone":(49,69),
+                    "recorder":(73,74),"trombone":(72,79),"horn":(65,66),"grand":(56,55),
+                    "handpan":(54,54),"harp":(56,40),"theremin":(66,55),"sampler":(48,37)}[key]
         item=make(k);item["instrument_id"]=key;item["scale_reference"]=base
         item["prototype_only"]=True
+        for o in list(k.root.children):
+            if not (o.get('vanilla_skin') and "臂" in o.name):continue
+            right="右" in o.name
+            px=(5.5 if k.slim else 6)*(-1 if right else 1)
+            pivot=Vector((px,0,23))
+            if item.get("straight_neck"):
+                target=Vector(item.get("strum_grip" if right else "fret_grip"))
+            elif item.get("right_grip") and item.get("left_grip"):
+                target=Vector(item.get("right_grip" if right else "left_grip"))
+            elif item.get("left_hand_goal") and item.get("right_hand_goal"):
+                target=Vector(item.get("left_hand_goal" if right else "right_hand_goal"))
+            elif key=="theremin":
+                target=Vector(item["volume_hover_goal" if right else "pitch_hover_goal"])
+            elif key=="drums":
+                target=Vector((px,-8.2,14.3))
+            else:
+                a=side_angle[0 if right else 1]
+                target=Vector((px,-math.sin(math.radians(a))*10,23-math.cos(math.radians(a))*10))
+            delta=target-pivot
+            rot=Vector((0,0,-1)).rotation_difference(delta.normalized()).to_matrix().to_4x4()
+            o.data.transform(Matrix.Translation(pivot)@rot@Matrix.Translation(-pivot))
+            if "外层" not in o.name:
+                hand=pivot+delta.normalized()*10.0
+                o["grip_target"]=tuple(target);o["grip_hand"]=tuple(hand)
+                o["grip_residual"]=float((target-hand).length)
         if not BAND:
             stage={(x,y,-1):'243D52' for x in range(-15,16) for y in range(-24,5)}
             voxels(k,"展示台·不导出",stage)
@@ -245,24 +329,24 @@ def aim(name,target,displacement,width):
     o.rotation_euler=(t-o.location).to_track_quat('-Z','Y').to_euler()
     return o
 if LINE:
-    sc.render.resolution_x=3200
-    sc.render.resolution_y=575
+    sc.render.resolution_x=6100 if ORCHESTRA else 3200
+    sc.render.resolution_y=610 if ORCHESTRA else 575
     for j,band in enumerate(band_sets):
         stage=root(band,"连续海底检视台",0,180*j)
         deck={}
         for i in range(len(forms)):
-            x0=(i-4)*36
+            x0=int((i-(len(forms)-1)/2)*(42 if ORCHESTRA else 36))
             for x in range(x0-16,x0+17):
                 for y in range(-20,5):
                     if abs(x-x0)>=15 and (y<=-18 or y>=3):continue
                     deck[x,y,-2]="45747A" if (y in (-19,-18,4) or x in (x0-16,x0+16)) else (
                       "203846" if (x//5+y//5)%2 else "233F4D")
         voxels(stage,"九人同高度一字台·不导出",deck)
-    cams=[aim("Steve lineup" if j==0 else "Alex lineup",(0,180*j-6,15),(2,-185,34),330) for j in range(len(band_sets))]
+    cams=[aim("Steve lineup" if j==0 else "Alex lineup",(0,180*j-6,15),(2,-185,34),770 if ORCHESTRA else 330) for j in range(len(band_sets))]
     for i,c in enumerate(band_sets):c.hide_render=i!=0;c.hide_viewport=i!=0
     sc.camera=cams[0]
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/('Aquatic-Mixed-Band.blend' if MIX else 'Aquatic-Band-Lineup.blend')),compress=True)
-    for i,tag in enumerate(("Mixed",) if MIX else ("Steve","Alex")):
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/('Aquatic-Orchestra-18.blend' if ORCHESTRA else 'Aquatic-Mixed-Band.blend' if MIX else 'Aquatic-Band-Lineup.blend')),compress=True)
+    for i,tag in enumerate(("Orchestra",) if ORCHESTRA else ("Mixed",) if MIX else ("Steve","Alex")):
         for j,c in enumerate(band_sets):c.hide_render=j!=i;c.hide_viewport=j!=i
         sc.camera=cams[i];sc.render.filepath=str(out/(tag+".png"));bpy.ops.render.render(write_still=True)
     print("AQUATIC_LINEUP_BUILT",len(forms)*len(band_sets),"PLAYER MODELS")
@@ -284,7 +368,7 @@ elif BAND:
     for i,c in enumerate(band_sets):c.hide_render=i!=0;c.hide_viewport=i!=0
     sc.camera=cams[0]
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'Aquatic-Full-Band-Steve-Alex.blend'),compress=True)
-    for i,tag in enumerate(("Mixed",) if MIX else ("Steve","Alex")):
+    for i,tag in enumerate(("Orchestra",) if ORCHESTRA else ("Mixed",) if MIX else ("Steve","Alex")):
         for j,c in enumerate(band_sets):c.hide_render=j!=i;c.hide_viewport=j!=i
         sc.camera=cams[i];sc.render.filepath=str(out/(tag+".png"));bpy.ops.render.render(write_still=True)
     print("AQUATIC_BAND_BUILT",len(forms)*len(band_sets),"PLAYER MODELS")
