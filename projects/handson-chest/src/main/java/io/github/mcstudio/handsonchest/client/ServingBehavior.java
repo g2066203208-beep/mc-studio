@@ -23,7 +23,8 @@ final class ServingBehavior implements StationBehavior {
     }
     @Override public void frame(StationView v,float dt){
         String type=v.type().id().getPath();
-        if(type.equals("cookery_teacup")){
+        if(type.equals("cookery_teacup")||type.equals("tavern_cocktail_glass")){
+            boolean cocktail=type.equals("tavern_cocktail_glass");
             float next=v.state().getControl("pour_serial");
             if(known&&next!=serial)age=0;
             known=true;serial=next;age+=Math.min(.08F,Math.max(0,dt));
@@ -32,8 +33,8 @@ final class ServingBehavior implements StationBehavior {
             v.node("pouring_pot").ifPresent(n->{
                 n.setVisible(t<1);
                 if(t>=1)return;
-                var item=BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("kaleidoscope_cookery","teapot"));
-                n.setVisual(Visual.ofItem(item));n.moveTo(-3*(1-arc),2*arc,0,0);n.rotateTo(0,0,-58*arc,0);
+                var item=BuiltInRegistries.ITEM.get(cocktail?ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern","shaker"):ResourceLocation.fromNamespaceAndPath("kaleidoscope_cookery","teapot"));
+                n.setVisual(Visual.ofItem(item));n.moveTo(-3*(1-arc),2*arc,0,0);n.rotateTo(0,0,-(cocktail?105:58)*arc,0);
             });
             v.node("pouring_stream").ifPresent(n->n.setVisible(t>.26F&&t<.72F));
             return;

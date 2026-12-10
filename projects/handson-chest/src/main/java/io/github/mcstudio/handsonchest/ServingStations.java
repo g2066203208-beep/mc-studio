@@ -30,15 +30,15 @@ final class ServingStations {
     private static boolean teaCup(Block b){return inherits(b.getClass(),"EmptyCupBlock")||inherits(b.getClass(),"TeacupBlock");}
     private static boolean matches(Block b,String name){
         String id=BuiltInRegistries.BLOCK.getKey(b).toString();
-        return name.equals("teacup")?teaCup(b):name.equals("bar_cabinet")?
+        return name.equals("cocktail_glass")?inherits(b.getClass(),"GlasswareBlock"):name.equals("teacup")?teaCup(b):name.equals("bar_cabinet")?
             (id.equals("kaleidoscope_tavern:bar_cabinet")||id.equals("kaleidoscope_tavern:glass_bar_cabinet")):id.equals("kaleidoscope_tavern:"+name);
     }
     static void register(){
-        for(String name:List.of("teacup","glassware_holder","tilted_rack","circular_rack","holder","bar_cabinet")){
+        for(String name:List.of("teacup","cocktail_glass","glassware_holder","tilted_rack","circular_rack","holder","bar_cabinet")){
             Diegesis.station(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,name.equals("teacup")?"cookery_teacup":"tavern_"+name))
                 .blocks(()->BuiltInRegistries.BLOCK.stream().filter(b->matches(b,name)).toList())
                 .orientation(name.equals("glassware_holder")?StationType.Orientation.FIXED:StationType.Orientation.BLOCK)
-                .schema(name.equals("teacup")?CUP:PLAIN)
+                .schema(name.equals("teacup")||name.equals("cocktail_glass")?CUP:PLAIN)
                 .openWhen((p,pos,state)->!p.isShiftKeyDown()&&p.getMainHandItem().isEmpty())
                 .logic(c->new Logic(name)).leaveWhenHurt().register();
         }
@@ -79,6 +79,40 @@ final class ServingStations {
             boolean pour=name.equals("teacup")&&BuiltInRegistries.ITEM.getKey(carried.getItem()).toString().equals("kaleidoscope_cookery:teapot");
             if(name.equals("teacup")&&!carried.isEmpty()&&!pour&&!inherits(carried.getItem().getClass(),"TeacupItem")
                 &&!BuiltInRegistries.ITEM.getKey(carried.getItem()).toString().equals("kaleidoscope_cookery:empty_cup"))return;
+            if(name.equals("cocktail_glass")){
+                // Use the real ShakerItem useOn only for a filled shaker on an empty glass.
+                boolean empty=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("kaleidoscope_tavern:empty_glassware");
+                if(!carried.isEmpty()&&(!empty||!BuiltInRegistries.ITEM.getKey(carried.getItem()).toString().equals("kaleidoscope_tavern:shaker")))return;
+                try{
+                    if(!carried.isEmpty()){
+                        var has=carried.getItem().getClass().getDeclaredMethod("hasResult",ItemStack.class);
+                        if(!has.trySetAccessible()||!Boolean.TRUE.equals(has.invoke(null,carried)))return;
+                    }
+                    p.inventoryMenu.setCarried(ItemStack.EMPTY);p.setItemInHand(InteractionHand.MAIN_HAND,carried);
+                    try{
+                        var f=state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+                        var hit=new BlockHitResult(Vec3.atCenterOf(pos),Direction.UP,pos,false);
+                        if(!carried.isEmpty()){
+                            carried.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(p,InteractionHand.MAIN_HAND,hit));
+                            if(level.getBlockState(pos).getBlock()!=state.getBlock()){
+                                c.state().setControl("pour_serial",++serial%100001);
+                                last=level.getGameTime()+24;
+                            }
+                        }else{
+                            // GlasswareBlock's method is protected. Locate the actual inherited implementation.
+                            java.lang.reflect.Method m=null;
+                            for(Class<?> k=state.getBlock().getClass();k!=null&&m==null;k=k.getSuperclass()){
+                                try{m=k.getDeclaredMethod("useItemOn",ItemStack.class,BlockState.class,Level.class,BlockPos.class,Player.class,InteractionHand.class,BlockHitResult.class);}
+                                catch(NoSuchMethodException ignored){}
+                            }
+                            if(m!=null&&m.trySetAccessible())m.invoke(state.getBlock(),carried,state,level,pos,p,InteractionHand.MAIN_HAND,hit);
+                        }
+                    }finally{
+                        var rest=p.getMainHandItem();p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);p.inventoryMenu.setCarried(rest);p.getInventory().setChanged();
+                    }
+                }catch(ReflectiveOperationException ex){org.slf4j.LoggerFactory.getLogger("MCStudio/Serving").error("Native cocktail pour failed",ex);}
+                return;
+            }
             try{
                 var method=state.getBlock().getClass().getMethod("useItemOn",ItemStack.class,BlockState.class,Level.class,BlockPos.class,Player.class,InteractionHand.class,BlockHitResult.class);
                 last=level.getGameTime();

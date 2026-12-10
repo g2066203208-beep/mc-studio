@@ -68,7 +68,7 @@ public final class ChestClient {
             for(String name:new String[]{"kitchenware_racks","kitchen_shelf","shawarma_spit","trash_can"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_"+name),view -> new UtilityStationBehavior());
             DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"cookery_teacup"),view -> new ServingBehavior());
-            for(String name:new String[]{"glassware_holder","tilted_rack","circular_rack","holder","bar_cabinet"})
+            for(String name:new String[]{"glassware_holder","tilted_rack","circular_rack","holder","bar_cabinet","cocktail_glass"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name),view -> new ServingBehavior());
             for(String name:new String[]{"pressing_tub","barrel","shaker"})
                 DiegesisClient.registerBehavior(ResourceLocation.fromNamespaceAndPath(HandsOnChest.ID,"tavern_"+name),view -> new CookeryApplianceBehavior());
