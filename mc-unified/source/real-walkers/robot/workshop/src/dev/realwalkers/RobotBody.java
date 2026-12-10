@@ -107,6 +107,10 @@ public final class RobotBody {
         if(target==null)PacketDistributor.sendToPlayersTrackingEntityAndSelf(subject,data);
         else PacketDistributor.sendToPlayer(target,data);
     }
+    public static void leaveForAngel(ServerPlayer p){
+        if(!p.removeTag(TAG))return;
+        apply(p,new int[RobotAssembly.CELLS.length]);
+    }
     static void hydrate(ServerPlayer p){
         if(p.getTags().contains(TAG)){var data=RobotAssembly.readBody(p);if(data!=null)apply(p,data);}
     }
