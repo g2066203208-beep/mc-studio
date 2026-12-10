@@ -15,7 +15,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /** Low-cost item displays for the seven notes. Each uses one item with eight static models. */
 public final class FishCue {
     private static final int COUNT=7, FRAMES=8;
-    public static final float PIXEL_WORLD=1f/64f;
+    public static final float PIXEL_WORLD=1f/128f;
     private static final List<DeferredItem<Item>> ITEMS=new ArrayList<>(COUNT);
     private FishCue(){}
 

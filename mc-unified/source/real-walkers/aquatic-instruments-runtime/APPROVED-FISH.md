@@ -1,0 +1,3 @@
+# Approved note fish
+The approved raster art is approved-swim-frames.zip, seven fish, eight images each. There is one common source for orchestra and drum builds. Run export_approved_swim.py with Python and Pillow to generate the orchestra voxels and drum item data; build entry points run it automatically. Durations retain the 1:2 ratio from the 8×8 shrimp to the 512×69 oarfish. The drum renderer uses 1/128 block per pixel, preserving existing world spans. No music chart or timing data changed.
+The independent gesture atlas has three button states and three gestures: single horizontal swipe, single vertical swipe, and repeated vertical motion for vibrato. Do not label existing chart notes with unimplemented gestures. Saxophone live gesture hooks are not finalized.

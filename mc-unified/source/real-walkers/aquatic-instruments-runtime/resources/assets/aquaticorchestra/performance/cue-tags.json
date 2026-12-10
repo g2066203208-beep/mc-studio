@@ -1,21 +1,21 @@
 {
-  "schema": 1,
+  "schema": 2,
   "tile": [
-    34,
-    24
+    22,
+    16
   ],
-  "switches": [
+  "buttons": [
     "left",
     "right",
     "both"
   ],
   "gestures": [
-    "horizontal",
-    "vertical",
-    "horizontal_repeat",
-    "vertical_repeat"
+    "swipe_horizontal",
+    "swipe_vertical_one_way",
+    "vibrato_vertical_repeat"
   ],
-  "placement": "under_center_of_fish, separate_overlay",
-  "fish": "piano/fish-voxels.json",
-  "sides": "Single direction tags can be mirrored or rotated; mouse icon itself must not flip."
+  "placement": "separate_corals_under_body",
+  "meaning": {
+    "vibrato_vertical_repeat": "the only up-and-down repeat cue; do not add a second technique tag"
+  }
 }

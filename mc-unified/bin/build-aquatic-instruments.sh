@@ -5,6 +5,7 @@ N="$(cd "$(dirname "$0")/.." && pwd)"
 T="$N/runtime"; J="$T/toolchain/jdk/usr/lib/jvm/java-21-openjdk-amd64/bin"
 S="$N/source/real-walkers/aquatic-instruments-runtime"
 F="${1:-$T/build/real-walkers-aquatic-orchestra-0.3.0.jar}"
+[ ! -f "$N/source/real-walkers/aquatic-instruments-runtime/approved-swim-frames.zip" ] || python3 "$N/source/real-walkers/aquatic-instruments-runtime/export_approved_swim.py"
 O="$(mktemp -d)"
 trap 'rm -rf -- "$O"' EXIT
 CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.txt")"
