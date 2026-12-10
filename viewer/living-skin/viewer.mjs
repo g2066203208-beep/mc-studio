@@ -31,7 +31,7 @@ function model(slim){
  outerMeshes.forEach(m=>m.visible=$('outer').checked);
 }
 let sheet=null,original=null,playing=true,frame=0,last=performance.now(),lastDraw=-1,version=0;
-let corpusZip=null,corpusRows=[],localMode=false,localReady=false,localPatches=[],localRow=null;
+let loadSequence=0,corpusZip=null,corpusRows=[],localMode=false,localReady=false,localPatches=[],localRow=null;
 function ready(){return !!original&&(localMode?localReady:!!sheet);}
 function parseCorpus(text){
  const lines=text.split(/\r?\n/);if(lines.shift()!=="LS-CORPUS-1\t60\t240\t15\t4")throw Error("不支持的预览包格式");
@@ -58,19 +58,35 @@ async function readPNG(zip,path,w,h){
 async function selectCorpus(){
  const row=corpusRows[+$('corpusSkin').value];if(!row||!corpusZip)return;
  const v=++version;localMode=true;localReady=false;localRow=row;original=null;sheet=null;localPatches=[];lastDraw=-1;
- model(row.slim);$('status').textContent="加载本地皮肤 #"+row.id+"…";
+ model(row.slim);$('status').textContent="加载皮肤 #"+row.id+"…";
  try{const o=await readPNG(corpusZip,"skin/"+row.id+".png",64,64);const parts=await Promise.all(row.regions.map(async ([x,y,w,h],j)=>({x:x*4,y:y*4,w:w*4,h:h*4,img:await readPNG(corpusZip,"patch/"+row.id+"/"+j+".png",w*4*15,h*4*16)})));
  if(v!==version)return;original=o;localPatches=parts;localReady=true;frame=0;lastDraw=-1;
  $('status').textContent="#"+row.id+" · "+(row.regions.length?"真实 Java 动画":"保留原始皮肤");
+ $('corpusJump').value=row.id;
  $('corpusInfo').textContent=row.status+" · "+row.regions.length+" 个动画区域"+(row.status.startsWith("heuristic:")?"（自动候选）":row.status.startsWith("corpus:animate")?"（人工标注候选）":"");
  }catch(e){if(v===version)$('status').textContent="本地皮肤读取失败："+e.message;}
 }
+async function installCorpus(data,publicPack=false){
+ const ticket=++loadSequence;
+ $('corpusCount').textContent=publicPack?"正在加载公开皮肤库…":"正在解包…";
+ const zip=await globalThis.JSZip.loadAsync(data);const m=zip.file("manifest.tsv");if(!m)throw Error("预览包缺少目录");
+ const rows=parseCorpus(await m.async("string"));
+ if(publicPack&&(rows.length!==2985||rows.filter(r=>r.regions.length).length!==178||rows.reduce((n,r)=>n+r.regions.length,0)!==367))throw Error("公开皮肤库完整性错误");
+ if(ticket!==loadSequence)return;
+ corpusZip=zip;corpusRows=rows;
+ $('corpusCount').textContent=rows.length+" 张 · "+rows.filter(r=>r.regions.length).length+" 张有动画";
+ $('corpusFilter').value="all";$('corpusFilter').disabled=false;$('corpusJump').disabled=false;$('corpusJump').max=rows.length-1;$('jumpSkin').disabled=false;corpusFilter();
+}
+async function loadPublic(){
+ try{const response=await fetch("data/corpus-alpha10.zip");if(!response.ok)throw Error("HTTP "+response.status);await installCorpus(await response.arrayBuffer(),true);}
+ catch(e){$('corpusCount').textContent="公开皮肤库读取失败："+e.message;select();}
+}
+$('publicCorpus').onclick=loadPublic;
+$('jumpSkin').onclick=()=>{const n=Number($('corpusJump').value);if(!Number.isInteger(n)||n<0||n>=corpusRows.length)return;$('corpusFilter').value="all";corpusFilter();$('corpusSkin').value=String(n);selectCorpus();};
+$('corpusJump').onkeydown=e=>{if(e.key==="Enter")$('jumpSkin').click();};
 $('corpusFile').onchange=async()=>{const f=$('corpusFile').files[0];if(!f)return;try{
  if(f.size>100*1024*1024)throw Error("ZIP 超过100 MB");
- const zip=await globalThis.JSZip.loadAsync(f);const m=zip.file("manifest.tsv");if(!m)throw Error("请导入 Java 预览包，而非普通 skins.zip");
- const rows=parseCorpus(await m.async("string"));corpusZip=zip;corpusRows=rows;
- $('corpusCount').textContent=rows.length+" 张 · "+rows.filter(r=>r.regions.length).length+" 张有动画";
- $('corpusFilter').disabled=false;corpusFilter();
+ await installCorpus(f);
  }catch(e){$('corpusCount').textContent="导入失败："+e.message;}};
 $('corpusFilter').onchange=corpusFilter;$('corpusSkin').onchange=selectCorpus;
 for(const [id,dir] of [["prevSkin",-1],["nextSkin",1]])$(id).onclick=()=>{const s=$('corpusSkin');if(s.options.length){s.selectedIndex=(s.selectedIndex+dir+s.options.length)%s.options.length;selectCorpus();}};
@@ -101,7 +117,7 @@ $('original').onchange=()=>lastDraw=-1;
 function view(z,y=16,dist=65){controls.target.set(0,y,0);camera.position.set(0,y+2,z*dist);controls.update();}
 $('front').onclick=()=>view(1);$('back').onclick=()=>view(-1);$('zoom').onclick=()=>view(!localMode&&$('skin').selectedIndex===3?-1:1,28,19);
 function loop(now){requestAnimationFrame(loop);let dt=Math.min(.1,(now-last)/1000);last=now;if(playing&&ready())frame=(frame+dt*60*+$('speed').value)%240;const n=Math.floor(frame);if(n!==lastDraw&&ready()){draw(n);lastDraw=n;}controls.update();renderer.render(scene,camera);}
-select();requestAnimationFrame(loop);
+if(new URLSearchParams(location.search).get('demo')==='1')select();else loadPublic();requestAnimationFrame(loop);
 
 // Read-only QA witness: actual mesh and animation state, no fake rendering flags.
 window.__livingSkinQA=()=>({meshes:root.children.length,outer:outerMeshes.filter(m=>m.visible).length,loaded:ready(),local:localMode,corpusSize:corpusRows.length,corpusId:localRow?.id??null,patches:localPatches.length,frame:lastDraw,skin:$('skin').selectedIndex,rendered:renderer.info.render.triangles,aspect:camera.aspect});
