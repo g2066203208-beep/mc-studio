@@ -20,7 +20,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @EventBusSubscriber(modid=AquaticDrums.ID)
 public final class DrumLiveQA {
  static int i;
- static volatile boolean shot;
+ static volatile boolean shot,view;
  static final varLog LOG=new varLog();
  static class varLog {void info(String s,Object...a){com.mojang.logging.LogUtils.getLogger().info(s,a);}}
  @SubscribeEvent public static void server(PlayerTickEvent.Post e){
@@ -33,7 +33,7 @@ public final class DrumLiveQA {
     w.setBlockAndUpdate(new BlockPos(x,244,z),Blocks.SMOOTH_QUARTZ.defaultBlockState());
    w.setDayTime(5000);p.setGameMode(GameType.CREATIVE);
    p.teleportTo(w,192.5,245,193.5,Set.of(),0,14);
-   p.getInventory().setItem(p.getInventory().selected,AquaticDrums.STICK.get().getDefaultInstance());
+   p.getInventory().setItem(p.getInventory().selected,AquaticDrums.STICK.get().getDefaultInstance());view=true;
    var ids=BuiltInRegistries.ITEM.keySet().stream().filter(k->k.getNamespace().equals("aquaticorchestra")).toList();
    LOG.info("DRUM_TEST orchestra_entries={} ids={}",ids.size(),ids);
   }
@@ -50,14 +50,16 @@ public final class DrumLiveQA {
   if(t==68){p.setYRot(p.getYRot()+180);p.setXRot(-14);LOG.info("DRUM_TEST turned away");}
   if(t>=68&&t<=84&&t%3==2){DrumKitController.input(p,new DrumInput.Hand(0,2,-1));DrumKitController.input(p,new DrumInput.Hand(1,2,-1));}
   if(t==85){DrumKitController.input(p,new DrumInput.Hand(0,0,-1));DrumKitController.input(p,new DrumInput.Hand(1,0,-1));LOG.info("DRUM_TEST both released");}
-  if(t==90){p.setXRot(-43);DrumKitController.input(p,new DrumInput.Hand(0,4,-1));}
-  if(t==110){p.setYRot(0);p.setXRot(22);shot=true;}
-  if(t==135){LOG.info("DRUM_TEST COMPLETE");}
+  if(t==90||t==178){p.lookAt(EntityAnchorArgument.Anchor.EYES,p.getEyePosition().add(0,10,0));DrumKitController.input(p,new DrumInput.Hand(0,4,-1));}
+  if(t==106){p.teleportTo(p.serverLevel(),192.5,245,191.5,Set.of(),0,0);}
+  if(t==132){shot=true;}
+  if(t==315){LOG.info("DRUM_TEST COMPLETE");}
  }
  @SubscribeEvent public static void client(ClientTickEvent.Post e){
-  if(!shot)return;
   var mc=Minecraft.getInstance();
-  if(mc.player==null||mc.level==null)return;
+  if(!Boolean.getBoolean("aquaticdrums.liveQA")||mc.player==null||mc.level==null)return;
+  if(view){view=false;mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);}
+  if(!shot)return;
   shot=false;
   Screenshot.grab(new File(System.getProperty("aquaticdrums.qaOut","/tmp")), "aquatic-drums-live.png",mc.getMainRenderTarget(),msg->LOG.info("DRUM_TEST screenshot {}",msg.getString()));
  }

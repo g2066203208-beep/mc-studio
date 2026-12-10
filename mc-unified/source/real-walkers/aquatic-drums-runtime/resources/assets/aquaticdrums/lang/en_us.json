@@ -1,7 +1,7 @@
 {
   "itemGroup.aquaticdrums.drums": "Aquatic Manual Drums",
   "item.aquaticdrums.stick": "Coral Drumstick",
-  "message.aquaticdrums.ready": "Left-click the indicated pad when the note lands; right-click in air to dismiss.",
+  "message.aquaticdrums.ready": "Left/right click to strike; crouch for kick. Put the sticks away to dismiss.",
   "message.aquaticdrums.dismissed": "Drum kit dismissed.",
   "message.aquaticdrums.no_room": "Not enough room ahead for the drum kit.",
   "key.categories.aquaticdrums": "Tide Drum Kit",

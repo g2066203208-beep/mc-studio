@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="aquaticorchestra"
-version="0.3.0"
+version="0.4.0"
 displayName="Real Walkers Aquatic Orchestra"
 description="Thirteen accepted, fully 3D instrument item assets for Real Walkers. Automatic third-person playing silhouettes while held. No sound or note input."
 [[dependencies.aquaticorchestra]]

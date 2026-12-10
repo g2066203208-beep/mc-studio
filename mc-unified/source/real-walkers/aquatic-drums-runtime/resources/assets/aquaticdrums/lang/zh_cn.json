@@ -1,7 +1,7 @@
 {
   "itemGroup.aquaticdrums.drums": "水族手动架子鼓",
   "item.aquaticdrums.stick": "珊瑚鼓槌",
-  "message.aquaticdrums.ready": "音符落到底时，左键敲对应鼓面；对空右键收回。",
+  "message.aquaticdrums.ready": "左／右键敲击，蹲下踩底鼓；换下鼓槌收回。",
   "message.aquaticdrums.dismissed": "已收回架子鼓。",
   "message.aquaticdrums.no_room": "前方空间不足，无法召唤架子鼓。",
   "key.categories.aquaticdrums": "潮汐鼓组",
