@@ -46,9 +46,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class DrumKitController {
     private static final String TAG="aquaticdrums.stage";
     private static final String HIT_PREFIX="aquaticdrums.hit.";
-    private static final int FALL_TICKS=24, BOTTOM_TICKS=8;
     private static final double KIT_VOXEL_M=1.0/64.0;
-    private static final double GUIDE_HEIGHT=4.48;
     private static final List<String> LOOP=List.of("kick","hi_hat","snare","ride",
         "kick","high_tom","mid_tom","floor_tom","snare","crash");
     private static final int IDLE_LIFETIME_TICKS=20*90;
@@ -80,6 +78,7 @@ public final class DrumKitController {
         final UUID owner;
         final ResourceKey<Level> dimension;
         final Vec3 anchor;
+        final Vec3 eyeAtSummon;
         final List<UUID> entities=new ArrayList<>();
         final Map<String,Vec3> cuePositions=new HashMap<>();
         final Map<String,Vec3> padPositions=new HashMap<>();
@@ -87,8 +86,7 @@ public final class DrumKitController {
         final Map<String,Pulse> pulses=new HashMap<>();
         final Vec3[] contacts=new Vec3[2];
         double rotation;
-        UUID note;
-        int cueTier=-1,cueAnim=-1;
+        final Cue[] notes=new Cue[DrumCueTiming.POOL];
         long start;
         long matchedCycle=-1;
         long expires;
@@ -98,11 +96,17 @@ public final class DrumKitController {
         final long[] last={Long.MIN_VALUE,Long.MIN_VALUE,Long.MIN_VALUE};
         boolean pedal;
         Kit(ServerPlayer p) {
-            owner=p.getUUID();dimension=p.level().dimension();anchor=p.position();
+            owner=p.getUUID();dimension=p.level().dimension();anchor=p.position();eyeAtSummon=p.getEyePosition();
             expires=p.level().getGameTime()+IDLE_LIFETIME_TICKS;
         }
     }
     private record Target(UUID owner,String key){}
+    private static final class Cue {
+        final UUID id;
+        long serial=Long.MIN_VALUE;
+        int tier=-1,anim=-1;
+        Cue(UUID id){this.id=id;}
+    }
     private record Pulse(long start,DrumImpact response){}
     private DrumKitController(){}
 
@@ -185,7 +189,7 @@ public final class DrumKitController {
                 ok=false;break;
             }
         }
-        if(ok)ok=spawnNote(level,kit);
+        for(int i=0;ok&&i<kit.notes.length;i++)ok=spawnNote(level,kit,i);
         if(!ok) {
             clear(p.server,kit);
             p.displayClientMessage(Component.translatable("message.aquaticdrums.no_room"),true);
@@ -272,13 +276,14 @@ public final class DrumKitController {
         if(guide==null)return false;
         Vec3 pad=geo.hitCenter(kit.anchor,rotation);
         // Rails align to the center of the actual striking face. Lift only one modeled pixel.
-        Vec3 rail=pad.add(-.0125,KIT_VOXEL_M,-.0125);
-        kit.cuePositions.put(key,rail.add(.0125,0,.0125));
-        var data=visual(.025f,8.5f,.025f,"fixed");
-        var block=key.equals("kick")||key.equals("snare")?Blocks.CYAN_STAINED_GLASS
-            :key.equals("hi_hat")||key.equals("crash")||key.equals("ride")?Blocks.YELLOW_STAINED_GLASS
-            :Blocks.LIGHT_BLUE_STAINED_GLASS;
-        data.put("block_state",NbtUtils.writeBlockState(block.defaultBlockState()));
+        Vec3 rail=pad.add(-.006,KIT_VOXEL_M,-.006);
+        Vec3 center=rail.add(.006,0,.006);
+        kit.cuePositions.put(key,center);
+        float runway=(float)DrumCueTiming.runway(Math.hypot(center.x-kit.eyeAtSummon.x,center.z-kit.eyeAtSummon.z),
+            kit.eyeAtSummon.y-center.y);
+        // Keep only a quiet guide in the same vertical space as the playable approach.
+        var data=visual(.012f,runway+(float)KIT_VOXEL_M,.012f,"fixed");
+        data.put("block_state",NbtUtils.writeBlockState(Blocks.WHITE_STAINED_GLASS.defaultBlockState()));
         guide.load(data);
         guide.setPos(rail);
         guide.addTag(TAG);
@@ -287,51 +292,66 @@ public final class DrumKitController {
         return true;
     }
 
-    private static boolean spawnNote(ServerLevel level,Kit kit) {
+    private static boolean spawnNote(ServerLevel level,Kit kit,int slot) {
         Display.ItemDisplay note=EntityType.ITEM_DISPLAY.create(level);
         if(note==null)return false;
         var data=visual(1f,1f,1f,"vertical");
         data.putInt("teleport_duration",2);
         data.putString("item_display","none");
         note.load(data);
-        note.setPos(kit.cuePositions.get(LOOP.getFirst()).add(0,GUIDE_HEIGHT,0));
+        note.setPos(kit.cuePositions.get(LOOP.getFirst()));
         note.addTag(TAG);
         if(!level.addFreshEntity(note))return false;
-        kit.note=note.getUUID();
-        kit.entities.add(kit.note);
+        kit.notes[slot]=new Cue(note.getUUID());
+        kit.entities.add(note.getUUID());
         return true;
     }
 
-    private static long cueCycle(long elapsed){return elapsed/(FALL_TICKS+BOTTOM_TICKS);}
-    private static int cueFrame(long elapsed){return (int)(elapsed%(FALL_TICKS+BOTTOM_TICKS));}
     private static String cueKey(long cycle){return LOOP.get((int)(cycle%LOOP.size()));}
 
     private static void updateCue(ServerPlayer p,Kit kit) {
-        if(!(p.serverLevel().getEntity(kit.note) instanceof Display.ItemDisplay note))return;
         long elapsed=Math.max(0,p.level().getGameTime()-kit.start);
-        int frame=cueFrame(elapsed);
-        long cycle=cueCycle(elapsed);
-        int tier=(int)(cycle%7), anim=(int)(elapsed/3%8);
-        if(kit.cueTier!=tier){
-            float scale=FishCue.displayScale(tier);
-            var data=new CompoundTag();
-            data.put("scale",floats(scale,scale,scale));
-            data.put("translation",floats(0,0,0));
-            data.put("left_rotation",floats(0,0,0,1));
-            data.put("right_rotation",floats(0,0,0,1));
-            var state=note.saveWithoutId(new CompoundTag());
-            state.put("transformation",data);
-            note.load(state);
-            kit.cueTier=tier;kit.cueAnim=-1;
-            if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA fish tier={} cycle={}",tier,cycle);
+        long latest=DrumCueTiming.latestToPrepare(elapsed);
+        for(long cycle=Math.max(0,latest-kit.notes.length+1);cycle<=latest;cycle++) {
+            Cue cue=kit.notes[(int)(cycle%kit.notes.length)];
+            if(!(p.serverLevel().getEntity(cue.id) instanceof Display.ItemDisplay note))continue;
+            long frame=DrumCueTiming.age(elapsed,cycle);
+            boolean active=frame>=0&&frame<DrumCueTiming.FALL+DrumCueTiming.HOLD;
+            int tier=(int)(cycle%7), anim=(int)(Math.max(0,frame)/4%8);
+            Vec3 base=kit.cuePositions.get(cueKey(cycle));
+            double runway=DrumCueTiming.runway(Math.hypot(base.x-kit.eyeAtSummon.x,base.z-kit.eyeAtSummon.z),
+                kit.eyeAtSummon.y-base.y);
+            if(cue.serial!=cycle) {
+                // Recycle slots 4 ticks early while invisible so the tracker doesn't
+                // show a fish flying laterally across lanes between activations.
+                note.getSlot(0).set(net.minecraft.world.item.ItemStack.EMPTY);
+                cue.serial=cycle;cue.anim=-1;
+                if(cue.tier!=tier) {
+                    float scale=FishCue.displayScale(tier);
+                    var data=new CompoundTag();
+                    data.put("scale",floats(scale,scale,scale));
+                    data.put("translation",floats(0,0,0));
+                    data.put("left_rotation",floats(0,0,0,1));
+                    data.put("right_rotation",floats(0,0,0,1));
+                    var state=note.saveWithoutId(new CompoundTag());
+                    state.put("transformation",data);
+                    note.load(state);
+                    cue.tier=tier;
+                }
+                note.setPos(base.add(0,runway+FishCue.tipOffset(tier),0));
+                if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA fish tier={} cycle={}",tier,cycle);
+            }
+            if(!active) {
+                if(cue.anim>=0) {
+                    note.getSlot(0).set(net.minecraft.world.item.ItemStack.EMPTY);
+                    cue.anim=-1;
+                }
+                continue;
+            }
+            if(cue.anim!=anim){note.getSlot(0).set(FishCue.stack(tier,anim));cue.anim=anim;}
+            if(frame<=DrumCueTiming.FALL&&frame%2==0)
+                note.setPos(base.add(0,runway*DrumCueTiming.remaining(frame)+FishCue.tipOffset(tier),0));
         }
-        if(kit.cueAnim!=anim){
-            note.getSlot(0).set(FishCue.stack(tier,anim));kit.cueAnim=anim;
-        }
-        if(frame%2!=0)return;
-        Vec3 base=kit.cuePositions.get(cueKey(cycle));
-        double y=GUIDE_HEIGHT*(1.0-Math.min(frame,FALL_TICKS)/(double)FALL_TICKS);
-        note.setPos(base.add(0,y+FishCue.tipOffset(tier),0));
     }
 
     @SubscribeEvent
@@ -421,8 +441,8 @@ public final class DrumKitController {
         if(at==null||p.position().distanceToSqr(at)>STRIKE_RANGE*STRIKE_RANGE)return;
         k.last[channel]=t;k.expires=t+IDLE_LIFETIME_TICKS;
         addImpact(k,piece,at,channel<2?k.contacts[channel]:null,t);
-        long elapsed=Math.max(0,t-k.start),cycle=cueCycle(elapsed);
-        if(cueFrame(elapsed)>=FALL_TICKS-2&&piece.equals(cueKey(cycle))&&k.matchedCycle!=cycle){
+        long elapsed=Math.max(0,t-k.start),cycle=DrumCueTiming.judge(elapsed);
+        if(cycle>=0&&piece.equals(cueKey(cycle))&&k.matchedCycle!=cycle){
             k.matchedCycle=cycle;
             if(TRACE)com.mojang.logging.LogUtils.getLogger().info("DRUM_QA matched cue piece={} cycle={}",piece,cycle);
         }
