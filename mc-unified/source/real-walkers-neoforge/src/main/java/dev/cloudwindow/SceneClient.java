@@ -212,6 +212,14 @@ public final class SceneClient {
       LOG.info("NATIVE_SCENE retained {}x{} far mesh through destination adoption",survey.width,survey.width);
    }
 
+   static DetachedDestination splitDestination(UUID session){
+      var mc=Minecraft.getInstance();
+      var candidate=stage;
+      return candidate!=null&&candidate.gate.equals(session)&&candidate.source==mc.level&&
+         candidate.connection==mc.getConnection()&&candidate.dimension.equals(Level.NETHER.location())&&
+         candidate.detached!=null&&candidate.detached.previewReady()?candidate.detached:null;
+   }
+
    static DetachedDestination preparedFor(Preview preview) {
       if(!DRAW_DETACHED)return null;
       var mc=Minecraft.getInstance();
@@ -355,6 +363,7 @@ public final class SceneClient {
    public static void unload(LoggingOut var0) {
       if(Boolean.getBoolean("nativecloud.portalDestinationIrisQa"))PortalDestinationIris.discard();
       DetachedDestination.releaseDeferredLight();
+      SplitAxisFlightQa.clearClient();
       if (stage != null) {
          stage.dispose();
       }
@@ -370,6 +379,12 @@ public final class SceneClient {
    }
 
    private static boolean liveRotationSurvey(Stage stage){
+      var split=SplitAxisFlightQa.client;
+      if(SplitAxisFlightQa.ENABLED&&split!=null&&stage.gate.equals(split.session())&&stage.dimension.equals(Level.NETHER.location())){
+         var mc=Minecraft.getInstance();
+         return mc.level==stage.source&&mc.getConnection()==stage.connection&&
+            PortalCloudAtmosphereQa.get(stage.gate,stage.dimension)!=null;
+      }
       // A fresh server snapshot renews only the matching authenticated stage.
       // Stop retaining on gate close/connection change and retain the old behavior elsewhere.
       boolean rotate=Boolean.getBoolean("nativecloud.rotatingSeamPreviewQa")&&stage.width>=6;
@@ -659,7 +674,8 @@ public final class SceneClient {
          this.metadata = var1;
          boolean heavenReturn=source.dimension().location().toString().equals("angel_cloud_gate:heaven")
             && dimension.equals(Level.OVERWORLD.location());
-         this.width=heavenReturn?HeavenReturnWindow.decodeWidth(var1.anchorY()):2;
+         boolean split=SplitAxisFlightQa.ENABLED&&source.dimension()==Level.OVERWORLD&&dimension.equals(Level.NETHER.location());
+         this.width=heavenReturn||split?HeavenReturnWindow.decodeWidth(var1.anchorY()):2;
          this.anchorY=HeavenReturnWindow.decodeHeight(var1.anchorY(),width);
          this.address=new RemoteSceneStore.Address(dimension.toString(),var1.cx(),var1.cz(),var1.anchorY());
       }

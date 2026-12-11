@@ -36,14 +36,29 @@ public final class PortalDestinationIris {
     private static final String CAPTURE_DIR=System.getProperty("nativecloud.portalTargetBufferCapture");
     private static boolean capturedBefore,capturedAfter;
     private static final boolean DRAW_PROOF=Boolean.getBoolean("nativecloud.portalNativeDrawProofQa");
+    private static final boolean TARGET_DEPTH_SEED=Boolean.getBoolean("nativecloud.portalDepthSeedQa");
+    private static boolean seededDepth,reportedDepthSeed;
+
     private static int drawQuery,proofCount,proofFbo,proofColor,proofProgram;
     private static boolean queryOpen;
     private static String proofPhase;
 
     public static void beforeNativeTerrainBatch(int batchSize){
-        if(!DRAW_PROOF||active==null||batchSize<=0||proofCount>=8||queryOpen)return;
+        if(active==null||batchSize<=0)return;
         // Shadow depth has a separate framebuffer; witness only the color terrain.
         if(net.irisshaders.iris.shadows.ShadowRenderer.ACTIVE)return;
+        if(TARGET_DEPTH_SEED&&!seededDepth){
+            seededDepth=true;
+            com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
+            com.mojang.blaze3d.systems.RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);
+            org.lwjgl.opengl.GL11.glClearDepth(1);
+            org.lwjgl.opengl.GL11.glClear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
+            if(!reportedDepthSeed){
+                LOG.info("PORTAL_NATIVE_DEPTH_SEED cleared the target terrain depth only before its first draw");
+                reportedDepthSeed=true;
+            }
+        }
+        if(!DRAW_PROOF||proofCount>=8||queryOpen)return;
         if(drawQuery!=0){
             if(org.lwjgl.opengl.GL15.glGetQueryObjecti(drawQuery,org.lwjgl.opengl.GL15.GL_QUERY_RESULT_AVAILABLE)==0)return;
             int samples=org.lwjgl.opengl.GL15.glGetQueryObjectui(drawQuery,org.lwjgl.opengl.GL15.GL_QUERY_RESULT);
@@ -116,6 +131,9 @@ public final class PortalDestinationIris {
         var activePack=Iris.getCurrentPack().orElse(null);
         if(sky==null||activePack==null||!"ComplementaryReimagined_r5.10.zip".equals(Iris.getCurrentPackName()))return null;
         var sourceTarget=mc.getMainRenderTarget();
+        int sourceDepthFunc=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
+        boolean sourceDepthMask=org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
+        seededDepth=false;
         var sourceRenderer=mc.levelRenderer;
         var sourceHit=mc.hitResult;
         var sourceCamera=event.getCamera();
@@ -252,6 +270,10 @@ public final class PortalDestinationIris {
             uniforms.setGbufferProjection(oldProjection);
             uniforms.setFogColor((float)oldFog.x(),(float)oldFog.y(),(float)oldFog.z());
             sourceTarget.bindWrite(true);
+            if(TARGET_DEPTH_SEED){
+                com.mojang.blaze3d.systems.RenderSystem.depthMask(sourceDepthMask);
+                com.mojang.blaze3d.systems.RenderSystem.depthFunc(sourceDepthFunc);
+            }
         }
     }
 

@@ -48,7 +48,8 @@ public final class PreviewClient {
    private static final boolean SHADER_APERTURE=Boolean.getBoolean("nativecloud.shaderBoundApertureQa");
    private static final boolean DEFERRED_SHADER_QA=Boolean.getBoolean("nativecloud.portalDeferredShaderQa");
    private record DeferredAperture(RenderLevelStageEvent event,net.minecraft.client.multiplayer.ClientLevel source,
-       DetachedDestination destination, Opening opening,V camera,V origin,Preview preview) {}
+       DetachedDestination destination, Opening opening,V camera,V origin,Preview preview,
+       SplitAxisFlightQa.View split,double destinationY) {}
    private static DeferredAperture deferred;
    private static boolean deferredReported;
 
@@ -66,7 +67,8 @@ public final class PreviewClient {
       deferred=null;
       if(next==null||!useDeferredShader())return;
       var mc=Minecraft.getInstance();
-      if(mc.level!=next.source()||current!=next.preview()||!next.destination().previewReady())return;
+      if(mc.level!=next.source()||!next.destination().previewReady())return;
+      if(next.split()==null?current!=next.preview():SplitAxisFlightQa.client!=next.split())return;
       int actual=GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING);
       if(actual!=mc.getMainRenderTarget().frameBufferId)return;
       var originalProjection=new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -78,7 +80,7 @@ public final class PreviewClient {
          modelView.set(next.event().getModelViewMatrix());
          RenderSystem.applyModelViewMatrix();
          RenderSystem.setProjectionMatrix(next.event().getProjectionMatrix(),sorting);
-         double destY=next.preview().upward()?127.125:Math.ceil(next.preview().targetY())+.125;
+         double destY=next.destinationY();
          RenderTarget nativeView=PortalDestinationIris.render(next.event(),next.destination(),
             next.origin().x()-next.preview().targetX(),next.origin().y()-destY,next.origin().z()-next.preview().targetZ());
          drawn=(!PortalDestinationIris.requested()||nativeView!=null)
@@ -182,6 +184,18 @@ public final class PreviewClient {
          && var1.level != null
          && var1.player != null) {
          if(DEFERRED_SHADER_QA)deferred=null;
+         var split=SplitAxisFlightQa.client;
+         if(SplitAxisFlightQa.ENABLED&&split!=null&&var1.level.dimension()==Level.OVERWORLD&&useDeferredShader()){
+            var target=SceneClient.splitDestination(split.session());
+            V eye=NativeCloud.vec(var0.getCamera().getPosition());
+            V origin=new V(0,split.sourceGround(),0);
+            if(target!=null){
+               Opening side=new Opening(origin,Face.WEST,144,112);
+               Preview address=new Preview(BlockPos.ZERO,true,false,0,split.targetGround(),0,List.of());
+               deferred=new DeferredAperture(var0,var1.level,target,side,eye,origin,address,split,split.targetGround());
+            }
+            return;
+         }
          // Open previews are issued by the server only after an authorized break.
          if (LEGACY_COVER && recent != null && targetWorld(var1, recent) && System.nanoTime() - lastOpen < 1200000000L) {
             long var2 = System.nanoTime();
@@ -224,7 +238,8 @@ public final class PreviewClient {
                   if (!(var5.dot(new V(var10.x, var10.y, var10.z)) < 0.0)) {
                      DetachedDestination var11 = SceneClient.preparedFor(current);
                      if(useDeferredShader()){
-                        if(var11!=null)deferred=new DeferredAperture(var0,var1.level,var11,var9,var4,var3,current);
+                        if(var11!=null)deferred=new DeferredAperture(var0,var1.level,var11,var9,var4,var3,current,null,
+                           current.upward()?127.125:Math.ceil(current.targetY())+.125);
                         // No pre-composite solid pane and no second draw in the same frame.
                         return;
                      }
@@ -366,7 +381,7 @@ public final class PreviewClient {
             GL11.glStencilFunc(519, 128, 128);
             GL11.glStencilOp(7680, 7680, 7681);
             VertexConsumer var8 = BUFFERS.getBuffer(STENCIL_MASK);
-            quad(var8, List.of(var3.from(-ApertureWidthQa.HALF, -ApertureWidthQa.HALF, 0.0), var3.from(ApertureWidthQa.HALF, -ApertureWidthQa.HALF, 0.0), var3.from(ApertureWidthQa.HALF, ApertureWidthQa.HALF, 0.0), var3.from(-ApertureWidthQa.HALF, ApertureWidthQa.HALF, 0.0)), var4, -1);
+            quad(var8,var3.corners(),var4,-1);
             BUFFERS.endBatch(STENCIL_MASK);
             GL11.glStencilMask(0);
             GL11.glStencilFunc(514, 128, 128);

@@ -84,6 +84,7 @@ public final class NativeCloud {
    private static void acceptSceneReady(net.neoforged.neoforge.network.handling.IPayloadContext ctx,Ready ready) {
       if (!(ctx.player() instanceof ServerPlayer player)) return;
       SableOccupiedScenePrewarm.acknowledge(player,ready);
+      SplitAxisFlightQa.acknowledge(player,ready);
       for (Open aperture : active.values()) {
          Flight flight = aperture.flights.get(player.getUUID());
          if (flight != null && flight.sceneId.equals(ready.gate())
