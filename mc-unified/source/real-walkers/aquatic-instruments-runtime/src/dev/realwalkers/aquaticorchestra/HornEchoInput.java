@@ -37,6 +37,7 @@ final class HornEchoInput {
     void suspend(){
         stopVoice();
         mutedUntilRelease=true;
+        if(score!=null)score.interruptBreath();
     }
     private void stopVoice(){
         if(sounding!=null){voice.stop();sounding=null;}

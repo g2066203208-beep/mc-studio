@@ -10,6 +10,8 @@ final class HornEchoPerformance {
     private boolean lastDown,valid;
     int hits(){return hits;}
     HornEchoGuide.Cue next(){return index<notes.length?notes[index]:null;}
+    // Losing focus or opening a menu stops real audio; a later release cannot score that breath.
+    void interruptBreath(){valid=false;held=0;}
     // Read-only cue for the 3D guide: do not advance the clock or request audio here.
     BreathCue breathCue(){
         var q=next();
