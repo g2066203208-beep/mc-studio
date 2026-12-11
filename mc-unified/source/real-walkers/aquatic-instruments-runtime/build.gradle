@@ -23,7 +23,7 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = layout.projectDirectory.dir('live-qa').asFile
+            gameDirectory = providers.gradleProperty('orchestraQaRunDir').map { file(it) }.getOrElse(layout.projectDirectory.dir('live-qa').asFile)
             jvmArguments.add('-Xmx3g')
             def qaWorld = providers.gradleProperty('qaWorld')
             if (qaWorld.isPresent()) programArguments.addAll('--quickPlaySingleplayer',qaWorld.get())
