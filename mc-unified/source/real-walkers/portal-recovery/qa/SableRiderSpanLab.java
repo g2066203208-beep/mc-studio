@@ -99,7 +99,7 @@ public final class SableRiderSpanLab {
             ||!player.server.isSameThread()||player.serverLevel()!=craft.getLevel()||!packet.hasPosition()
             ||player.isPassenger()||!player.isAlive())return false;
         int age=player.server.getTickCount()-postStart;
-        if(age<0||age>5||SableNativeDeck.sample(player,craft).evidence()!=SableNativeDeck.Evidence.FRESH_DECK)return false;
+        if(age<0||age>5||!SableOccupiedCrossing.onActualDestinationDeck(player,craft))return false;
         var helper=dev.ryanhcode.sable.Sable.HELPER;
         double px=packet.getX(player.getX()),pz=packet.getZ(player.getZ());
         if(!Double.isFinite(px)||!Double.isFinite(pz)||helper.getContaining(player.serverLevel(),px,pz)!=null
