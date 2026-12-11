@@ -41,7 +41,8 @@ final class PortalFrameTelemetry {
     private static void report(long now){
         long previous=0,maxInterval=0,overlap=0,maxRenderCpu=0;
         long until=firstDraw==0?now:firstDraw+AROUND_NS;
-        int count=0,preparedFrames=0;
+        int count=0,preparedFrames=0,intervalCount=0;
+        long[] intervals=new long[CAP];
         for(long i=Math.max(0,samples-CAP); i<samples; i++){
             int slot=(int)(i%CAP);
             long start=PRE[slot],end=POST[slot];
@@ -49,6 +50,7 @@ final class PortalFrameTelemetry {
             if(previous!=0){
                 long gap=start-previous;
                 maxInterval=Math.max(maxInterval,gap);
+                intervals[intervalCount++]=gap;
                 if(previous<=activatedAt&&start>=activatedAt)overlap=gap;
             }
             maxRenderCpu=Math.max(maxRenderCpu,end-start);
@@ -58,9 +60,18 @@ final class PortalFrameTelemetry {
         }
         if(previous<=activatedAt&&now>=activatedAt&&previous>0)overlap=now-previous;
         LoggerFactory.getLogger("native_cloud_scene").info(
-            "NATIVE_SCENE FRAME_TRACE dimension={} frames={} preparedFrames={} maxIntervalUs={} adoptIntervalUs={} maxRenderCpuUs={} firstPreparedDrawUs={} measured=CPU_callbacks_not_gpu_present",
-            destination,count,preparedFrames,maxInterval/1000,overlap/1000,maxRenderCpu/1000,firstDraw==0?-1:(firstDraw-activatedAt)/1000);
+            "NATIVE_SCENE FRAME_TRACE dimension={} frames={} preparedFrames={} maxIntervalUs={} p95IntervalUs={} p99IntervalUs={} intervalSamples={} adoptIntervalUs={} maxRenderCpuUs={} firstPreparedDrawUs={} measured=CPU_callbacks_not_gpu_present",
+            destination,count,preparedFrames,maxInterval/1000,
+            quantileUs(intervals,intervalCount,.95),quantileUs(intervals,intervalCount,.99),intervalCount,
+            overlap/1000,maxRenderCpu/1000,firstDraw==0?-1:(firstDraw-activatedAt)/1000);
         destination=null;
+    }
+    static long quantileUs(long[] ns,int count,double p){
+        if(count==0)return -1;
+        if(count>ns.length||count<0||!Double.isFinite(p)||p<0||p>1)throw new IllegalArgumentException();
+        java.util.Arrays.sort(ns,0,count);
+        int rank=Math.max(0,(int)Math.ceil(p*count)-1);
+        return ns[rank]/1000;
     }
     private PortalFrameTelemetry(){}
 }
