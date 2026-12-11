@@ -3,12 +3,25 @@ package dev.realwalkers.aquaticorchestra;
 /** Horn breathing exercise clock. Player's input, never the guide, requests sound. */
 final class HornEchoPerformance {
     enum Result { NONE, FAULT, HIT }
+    enum BreathCue { WAIT, START, HOLD, RELEASE, RESET, MISSED, COMPLETE }
     private static final int START_TOLERANCE=3,END_TOLERANCE=4;
     private final HornEchoGuide.Cue[] notes=HornEchoGuide.cues();
     private int clock=-1,index,hits,held;
     private boolean lastDown,valid;
     int hits(){return hits;}
     HornEchoGuide.Cue next(){return index<notes.length?notes[index]:null;}
+    // Read-only cue for the 3D guide: do not advance the clock or request audio here.
+    BreathCue breathCue(){
+        var q=next();
+        if(q==null)return BreathCue.COMPLETE;
+        if(lastDown){
+            if(!valid)return BreathCue.RESET;
+            return clock>=q.tick()+q.duration()-END_TOLERANCE?BreathCue.RELEASE:BreathCue.HOLD;
+        }
+        if(clock<q.tick()-START_TOLERANCE)return BreathCue.WAIT;
+        if(clock<=q.tick()+START_TOLERANCE)return BreathCue.START;
+        return BreathCue.MISSED;
+    }
     Result tick(int band,int valve,boolean breath){
         ++clock;var q=next();boolean onset=breath&&!lastDown;boolean released=!breath&&lastDown;lastDown=breath;
         if(q==null)return Result.NONE;

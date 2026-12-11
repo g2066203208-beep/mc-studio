@@ -20,6 +20,9 @@ final class HornEchoInput {
         mutedUntilRelease=attackAlreadyDown;
     }
     HornEchoGuide.Cue next(){return score==null?null:score.next();}
+    HornEchoPerformance.BreathCue breathCue(){
+        return score==null?HornEchoPerformance.BreathCue.COMPLETE:score.breathCue();
+    }
     int hits(){return score==null?0:score.hits();}
     HornEchoPerformance.Result tick(int band,int valves,boolean attackDown){
         if(!attackDown)mutedUntilRelease=false;

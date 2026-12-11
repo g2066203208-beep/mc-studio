@@ -11,6 +11,26 @@ public final class HornEchoPerformanceCheck {
         var wrong=new HornEchoPerformance();
         for(int i=0;i<q.duration()+5;i++)wrong.tick(q.band(),q.rotaryValves()+1,i<q.duration());
         if(wrong.hits()!=0)throw new AssertionError("wrong valve counted");
+        var stage=new HornEchoPerformance();
+        if(stage.breathCue()!=HornEchoPerformance.BreathCue.START)throw new AssertionError("first cue isn't ready when countdown ends");
+        for(var note:HornEchoGuide.cues()){
+            // Keep one release tick between attached notes, as the real mouse requires.
+            while(stage.next()==note&&stage.breathCue()==HornEchoPerformance.BreathCue.WAIT)
+                stage.tick(note.band(),note.rotaryValves(),false);
+            if(stage.breathCue()!=HornEchoPerformance.BreathCue.START)throw new AssertionError("onset not marked");
+            stage.tick(note.band(),note.rotaryValves(),true);
+            if(stage.breathCue()!=HornEchoPerformance.BreathCue.HOLD)throw new AssertionError("no sustain cue");
+            while(stage.breathCue()==HornEchoPerformance.BreathCue.HOLD)
+                stage.tick(note.band(),note.rotaryValves(),true);
+            if(stage.breathCue()!=HornEchoPerformance.BreathCue.RELEASE)throw new AssertionError("no release cue");
+            if(stage.tick(note.band(),note.rotaryValves(),false)!=HornEchoPerformance.Result.HIT)
+                throw new AssertionError("release cue did not lead to a hit");
+        }
+        if(stage.hits()!=10||stage.breathCue()!=HornEchoPerformance.BreathCue.COMPLETE)
+            throw new AssertionError("render cue may not change scoring");
+        var reset=new HornEchoPerformance();
+        reset.tick(q.band(),1,true);
+        if(reset.breathCue()!=HornEchoPerformance.BreathCue.RESET)throw new AssertionError("wrong held input must be released");
         System.out.println("HornEchoPerformanceCheck: correct short phrase, static hold and wrong-valve rejection.");
     }
 }

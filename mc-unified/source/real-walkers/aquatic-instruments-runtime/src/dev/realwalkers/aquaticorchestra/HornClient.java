@@ -122,7 +122,26 @@ public final class HornClient {
                 "目标 "+name(next.concertMidi())+"  "+(next.band()+1)+"层  "+buttons(next.rotaryValves())+"    命中 "+input.hits()+"/10",
                 0,0xffd1e1cb);
         }else text(mc,pose,buffers,input.hits()>0?"完成 "+input.hits()+"/10":"自由吹奏 / 练习已结束",0,0xffd1e1cb);
-        text(mc,pose,buffers,"左键吹气 · 滚轮换层 · Z / X / C 转阀 · 右键退出",14,0xffb8d1cd);
+        if(next!=null&&countdown==0){
+            var cue=input.breathCue();
+            String timing=switch(cue){
+                case WAIT -> "等拍";
+                case START -> "现在吹";
+                case HOLD -> "稳住气息";
+                case RELEASE -> "现在松键";
+                case RESET -> "先松键，再按谱吹";
+                case MISSED -> "错过起音，准备下一拍";
+                case COMPLETE -> "";
+            };
+            int color=switch(cue){
+                case START, RELEASE -> 0xffffce76;
+                case HOLD -> 0xffd1e1cb;
+                case RESET, MISSED -> 0xfff5a19a;
+                default -> 0xffb8d1cd;
+            };
+            text(mc,pose,buffers,timing,14,color);
+        }
+        text(mc,pose,buffers,"左键吹气 · 滚轮换层 · Z / X / C 转阀 · 右键退出",28,0xffb8d1cd);
         buffers.endBatch();
     }
     private static String buttons(int info){
