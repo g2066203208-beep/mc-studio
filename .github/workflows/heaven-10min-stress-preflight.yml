@@ -1,0 +1,78 @@
+name: Heaven 10-minute stress test — prerequisites
+on:
+  push:
+    branches: [qa/heaven-10min-stress-preflight]
+    paths:
+      - '.github/workflows/heaven-10min-stress-preflight.yml'
+      - 'mc-unified/source/real-walkers-neoforge/**'
+      - 'projects/instance-cloud-20261206/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-prerequisites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit exact source, dependency lock and real round-trip test entry
+        shell: bash
+        run: |
+          mkdir -p evidence
+          python3 - <<'PY'
+          import json, os, pathlib, sys
+          root = pathlib.Path('mc-unified/source/real-walkers-neoforge')
+          cloud = pathlib.Path('projects/instance-cloud-20261206')
+          mods = json.loads((cloud/'mod-manifest.json').read_text())['jars']
+          packs = json.loads((cloud/'config-manifest.json').read_text())['external_packs']
+          names = {m['file_name'] for m in mods}
+          required = [
+              'create-1.21.1-6.0.10.jar',
+              'create-aeronautics-bundled-1.21.1-1.3.3.jar',
+              'sable-neoforge-1.21.1-2.0.6.jar',
+              'iris-neoforge-1.8.14-beta.1+mc1.21.1.jar',
+              'sodium-neoforge-0.8.13+mc1.21.1.jar',
+              'touch_n_motion_neoforge_1.21.1_1.0.5.jar',
+              'entity_model_features-3.3.16-1.21-neoforge.jar',
+              'better_mob_combat_reimagined-1.1.22.jar',
+              'bettercombat-neoforge-2.4.0+1.21.1.jar',
+          ]
+          missing = sorted(set(required) - names)
+          pkg = root/'src/main/java/dev/cloudwindow'
+          scene = (pkg/'SableOccupiedScenePrewarm.java').read_text()
+          renderer = (pkg/'PortalLevelRendererQa.java').read_text()
+          script = (root/'qa/heaven-third-person-view.sh').read_text()
+          blockers = []
+          if missing:
+              blockers.append('Required locked mod files absent from cloud manifest: ' + ', '.join(missing))
+          if not any('fadetail' in p['path'].lower().replace(' ', '').replace('_','').replace('-','') for p in packs):
+              blockers.append('FA Details resource pack not identified in external pack lock; verify exact installed pack and dependencies')
+          if not any(p['path'].endswith('ComplementaryReimagined_r5.10.zip') and p.get('source_verified') for p in packs):
+              blockers.append('Complementary r5.10 exact distribution not locked')
+          if 'fixture currently only verifies Heaven-to-Overworld occupied crossing' in scene:
+              blockers.append('Occupied scene prewarm explicitly rejects reverse crossing')
+          if 'target==mc.level||active!=null' in renderer:
+              blockers.append('Native renderer prewarm is disabled while an adopted renderer is active')
+          if '-t 70 ' in script:
+              blockers.append('Existing real client recording is a short single-descent fixture, not a 600-second round trip')
+          # Do not infer a complete driver from the absence of known old strings.
+          blockers.append('No verified 600-second same-hull bidirectional occupied flight with continuously fighting immortal NPCs and native shader/animation proof at this revision')
+          report = {
+              'revision': os.environ.get('GITHUB_SHA'),
+              'requested': {'duration_seconds': 600, 'hull': 'native Sable/Aeronautics 26x37, 1392-block reference', 'directions': ['overworld -> heaven','heaven -> overworld'], 'shader': 'ComplementaryReimagined_r5.10.zip', 'animation': ['FA Details','Touch n Motion'], 'npc': 'persistent real combat, no deaths', 'video': 'uncut real client capture'},
+              'stage': 'source_and_dependency_preflight_only',
+              'minecraft_started': False, 'video_recorded': False, 'passed': False,
+              'blockers': blockers
+          }
+          pathlib.Path('evidence/preflight.json').write_text(json.dumps(report, indent=2)+'\n')
+          print(json.dumps(report, indent=2))
+          print('::error::Integration recording is blocked. This preflight is not a Minecraft run.')
+          sys.exit(1)
+          PY
+      - name: Upload prerequisite evidence (never substitute it for video)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heaven-10min-prerequisite-evidence
+          path: evidence/preflight.json
+          if-no-files-found: error
