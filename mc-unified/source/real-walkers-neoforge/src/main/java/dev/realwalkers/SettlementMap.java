@@ -33,6 +33,8 @@ public final class SettlementMap extends SavedData {
    static final String STARTER_A = "starter";
    static final String STARTER_B = "wayfarer";
    static final String STARTER_ROAD = "starter_lane";
+   static final int MAX_VERIFIED_NODES = 4096;
+   private final Map<String, List<BlockPos>> verifiedNodes = new LinkedHashMap<>();
    private List<BlockPos> starterNodes = List.of();
 
    public static SettlementMap get(ServerLevel var0) {
@@ -83,7 +85,39 @@ public final class SettlementMap extends SavedData {
    }
 
    List<BlockPos> nodes(String var1) {
-      return "starter_lane".equals(var1) ? this.starterNodes : List.of();
+      return verifiedNodes.getOrDefault(var1, "starter_lane".equals(var1) ? this.starterNodes : List.of());
+   }
+
+   boolean hasVerifiedNodes(String name) { return verifiedNodes.containsKey(name); }
+
+   /** Atomically registers one complete road; does not load chunks or place blocks. */
+   public boolean installVerifiedRoad(String name, String a, String b, List<ChunkPos> chunks, List<BlockPos> nodes) {
+      if (!validName(name) || STARTER_ROAD.equals(name) || roads.containsKey(name) || roads.size() >= MAX_ROADS
+         || !validName(a) || !validName(b) || a.equals(b) || chunks.size() < 2 || chunks.size() > MAX_ROAD_CHUNKS
+         || nodes.size() < 2 || nodes.size() > MAX_VERIFIED_NODES) return false;
+      var corridor = new LinkedHashSet<ChunkPos>();
+      ChunkPos last = null;
+      for (ChunkPos chunk : chunks) {
+         if (!validChunk(chunk) || !corridor.add(chunk) || (last != null && !adjacent(last,chunk))) return false;
+         last=chunk;
+      }
+      if (!town(a).contains(chunks.getFirst()) || !town(b).contains(chunks.getLast())
+          || !new ChunkPos(nodes.getFirst()).equals(chunks.getFirst())
+          || !new ChunkPos(nodes.getLast()).equals(chunks.getLast())) return false;
+      BlockPos previous = null;
+      var points = new ArrayList<BlockPos>(nodes.size());
+      for (BlockPos step : nodes) {
+         if (!BlockPos.of(step.asLong()).equals(step) || !corridor.contains(new ChunkPos(step))) return false;
+         if (previous != null && (Math.abs((long)step.getX()-previous.getX())
+             + Math.abs((long)step.getZ()-previous.getZ()) != 1
+             || Math.abs((long)step.getY()-previous.getY()) > 1)) return false;
+         previous=step;
+         points.add(step.immutable());
+      }
+      roads.put(name,new Road(a,b,List.copyOf(chunks)));
+      verifiedNodes.put(name,List.copyOf(points));
+      setDirty();
+      return true;
    }
 
    boolean hasDefaultLayout() {
@@ -207,6 +241,8 @@ public final class SettlementMap extends SavedData {
          var3x.putString("A", var2x.a);
          var3x.putString("B", var2x.b);
          var3x.putLongArray("Chunks", var2x.chunks.stream().mapToLong(ChunkPos::toLong).toArray());
+         List<BlockPos> points=verifiedNodes.get(var1x);
+         if(points!=null)var3x.putLongArray("VerifiedNodes",points.stream().mapToLong(BlockPos::asLong).toArray());
          var4.put(var1x, var3x);
       });
       var1.put("Towns", var3);
@@ -218,7 +254,7 @@ public final class SettlementMap extends SavedData {
       return var1;
    }
 
-   private static SettlementMap load(CompoundTag var0, Provider var1) {
+   static SettlementMap load(CompoundTag var0, Provider var1) {
       SettlementMap var2 = new SettlementMap();
       CompoundTag var3 = var0.getCompound("Towns");
       CompoundTag var4 = var0.getCompound("Roads");
@@ -242,6 +278,14 @@ public final class SettlementMap extends SavedData {
       for (String var16 : var4.getAllKeys()) {
          CompoundTag var17 = var4.getCompound(var16);
          long[] var18 = var17.getLongArray("Chunks");
+         if (var17.contains("VerifiedNodes")) {
+            long[] points=var17.getLongArray("VerifiedNodes");
+            if(var18.length>=2 && var18.length<=MAX_ROAD_CHUNKS && points.length>=2 && points.length<=MAX_VERIFIED_NODES)
+               var2.installVerifiedRoad(var16,var17.getString("A"),var17.getString("B"),
+                  Arrays.stream(var18).mapToObj(ChunkPos::new).toList(),Arrays.stream(points).mapToObj(BlockPos::of).toList());
+            // Invalid exact routes are rejected rather than downgrading to arbitrary chunk walking.
+            continue;
+         }
          if (var18.length != 0 && var18.length <= 96 && var2.startRoad(var16, var17.getString("A"), var17.getString("B"), new ChunkPos(var18[0]))) {
             if ("starter_lane".equals(var16) && "starter".equals(var17.getString("A")) && "wayfarer".equals(var17.getString("B"))) {
                long[] var19 = var0.getLongArray("StarterNodes");

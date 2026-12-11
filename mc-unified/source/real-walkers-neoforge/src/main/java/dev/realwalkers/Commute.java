@@ -1,6 +1,8 @@
 package dev.realwalkers;
 
 import java.util.HashSet;
+import com.mojang.logging.LogUtils;
+import dev.realwalkers.worldgen.NationSurvey;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -24,7 +26,7 @@ final class Commute {
    }
 
    String status() {
-      return this.roadName + " | " + this.phase.name() + " | chunk " + (this.index + 1) + " | wait " + this.remaining;
+      return this.roadName + " | " + this.phase.name() + " | waypoint " + (this.index + 1) + " | wait " + this.remaining;
    }
 
    static Commute load(CompoundTag var0) {
@@ -40,7 +42,7 @@ final class Commute {
             return null;
          }
 
-         var2.index = Math.clamp((long)var0.getInt("Index"), 0, 95);
+         var2.index = Math.clamp((long)var0.getInt("Index"), 0, SettlementMap.MAX_VERIFIED_NODES-1);
          var2.remaining = Math.clamp((long)var0.getInt("Remaining"), 0, 160);
          var2.picks = var0.getInt("Picks");
          return var2;
@@ -61,6 +63,7 @@ final class Commute {
       SettlementMap var3 = SettlementMap.get(var2);
       SettlementMap.Road var4 = var3.road(this.roadName);
       if (var3.complete(var4)) {
+         boolean verified=var3.hasVerifiedNodes(this.roadName);
          List var5 = var3.nodes(this.roadName);
          List var6 = var4.chunks();
          int var7 = (var5.isEmpty() ? var6.size() : var5.size()) - 1;
@@ -71,7 +74,10 @@ final class Commute {
                boolean var15 = this.phase == Commute.Phase.TO_B;
                if (!var5.isEmpty()) {
                   BlockPos var17 = (BlockPos)var5.get(this.index);
-                  if (var1.reached(var17)) {
+                  if (verified ? reachedVerified(var1,var17) : var1.reached(var17)) {
+                     if(verified && NationSurvey.ENABLED)
+                        LogUtils.getLogger().info("[Nation Commute] road={}, npc={}, leg={}, index={}, at={}",
+                           roadName,var1.getUUID(),phase,index,var1.position());
                      if (var15 && this.index == var7) {
                         this.change(var1, Commute.Phase.VISIT_B, var7, 160);
                         return;
@@ -167,6 +173,11 @@ final class Commute {
                }
          }
       }
+   }
+
+   private static boolean reachedVerified(Walker walker,BlockPos point) {
+      return walker.onGround() && walker.getBlockX()==point.getX() && walker.getBlockZ()==point.getZ()
+         && Math.abs(walker.getY()-point.getY())<.45;
    }
 
    private void change(Walker var1, Commute.Phase var2, int var3, int var4) {

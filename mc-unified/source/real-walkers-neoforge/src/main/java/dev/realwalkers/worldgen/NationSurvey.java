@@ -1,6 +1,9 @@
 package dev.realwalkers.worldgen;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import dev.realwalkers.SettlementMap;
+import net.minecraft.world.level.ChunkPos;
 import com.mojang.logging.LogUtils;
 import dev.realwalkers.worldgen.NationLayoutPlanner.*;
 import dev.realwalkers.NationWalkerProbe;
@@ -26,7 +29,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/** Opt-in, read-only world survey. Existing districts and world blocks are never overwritten. */
+/** Opt-in survey. Only the explicit register command writes a named route to settlement data. */
 @EventBusSubscriber(modid="realwalkers")
 public final class NationSurvey {
     public static final boolean ENABLED = Boolean.getBoolean("realwalkers.nationSurveyQa");
@@ -39,8 +42,9 @@ public final class NationSurvey {
     private static final Map<MinecraftServer, RoadCheck> CHECKS = new WeakHashMap<>();
     private record Probe(ServerLevel level, NationWalkerProbe runner) {}
     private static final Map<MinecraftServer, Probe> PROBES = new WeakHashMap<>();
+    private record Registration(String name,String from,String to) {}
     private record RoadCheck(CommandSourceStack source, List<Cell> cells, LoadedRoadSurface collector,
-                             int x1, int z1, int x2, int z2, boolean walker,
+                             int x1, int z1, int x2, int z2, boolean walker, Registration registration,
                              CompletableFuture<Optional<List<RoadFootpath.Point>>> result) {}
 
     private NationSurvey() {}
@@ -51,13 +55,23 @@ public final class NationSurvey {
             .requires(s -> s.hasPermission(2))
             .then(Commands.argument("radius_chunks", IntegerArgumentType.integer(24, 64))
                 .executes(c -> start(c.getSource(), IntegerArgumentType.getInteger(c,"radius_chunks")))));
+        var distance=Commands.argument("east_blocks",IntegerArgumentType.integer(4,48))
+            .executes(c->localRoad(c.getSource(),IntegerArgumentType.getInteger(c,"east_blocks"),false,null))
+            .then(Commands.literal("walker")
+                .executes(c->localRoad(c.getSource(),IntegerArgumentType.getInteger(c,"east_blocks"),true,null)))
+            .then(Commands.literal("register")
+                .requires(c->!c.getServer().isDedicatedServer())
+                .then(Commands.argument("road",StringArgumentType.word())
+                    .then(Commands.argument("from",StringArgumentType.word())
+                        .then(Commands.argument("to",StringArgumentType.word())
+                            .executes(c->localRoad(c.getSource(),IntegerArgumentType.getInteger(c,"east_blocks"),false,
+                                new Registration(StringArgumentType.getString(c,"road"),
+                                    StringArgumentType.getString(c,"from"),StringArgumentType.getString(c,"to"))))))));
         event.getDispatcher().register(Commands.literal("nationroadcheck")
             .requires(s -> s.hasPermission(2))
             .then(Commands.literal("regional").then(Commands.argument("index", IntegerArgumentType.integer(1))
                 .executes(c -> regionalRoad(c.getSource(), IntegerArgumentType.getInteger(c, "index")))))
-            .then(Commands.literal("local").then(Commands.argument("east_blocks", IntegerArgumentType.integer(4, 48))
-                .executes(c -> localRoad(c.getSource(), IntegerArgumentType.getInteger(c, "east_blocks"),false))
-                .then(Commands.literal("walker").executes(c -> localRoad(c.getSource(), IntegerArgumentType.getInteger(c, "east_blocks"),true))))));
+            .then(Commands.literal("local").then(distance)));
     }
 
     private static int regionalRoad(CommandSourceStack source, int index) {
@@ -69,25 +83,25 @@ public final class NationSurvey {
         List<Cell> cells = plan.roads().get(index - 1).waypoints();
         if (cells.isEmpty()) return 0;
         Cell a = cells.getFirst(), b = cells.getLast();
-        return startRoad(source, cells, a.x()*16+8, a.z()*16+8, b.x()*16+8, b.z()*16+8,false);
+        return startRoad(source, cells, a.x()*16+8, a.z()*16+8, b.x()*16+8, b.z()*16+8,false,null);
     }
 
-    private static int localRoad(CommandSourceStack source, int east, boolean walker) {
+    private static int localRoad(CommandSourceStack source, int east, boolean walker, Registration registration) {
         BlockPos start = BlockPos.containing(source.getPosition());
         int x = start.getX(), z = start.getZ();
         List<Cell> cells = new ArrayList<>();
         for (int cx = x >> 4; cx <= (x + east) >> 4; cx++) cells.add(new Cell(cx, z >> 4));
-        return startRoad(source, List.copyOf(cells), x, z, x + east, z,walker);
+        return startRoad(source, List.copyOf(cells), x, z, x + east, z,walker,registration);
     }
 
-    private static int startRoad(CommandSourceStack source, List<Cell> cells, int x1, int z1, int x2, int z2, boolean walker) {
+    private static int startRoad(CommandSourceStack source, List<Cell> cells, int x1, int z1, int x2, int z2, boolean walker, Registration registration) {
         ServerLevel level = source.getLevel();
         if (!level.dimension().equals(Level.OVERWORLD) || CHECKS.containsKey(level.getServer()) ||
                 ACTIVE.containsKey(level.getServer()) || PROBES.containsKey(level.getServer()) || cells.size() > RoadFootpath.MAX_CORRIDOR_CHUNKS) {
             source.sendFailure(Component.literal("Road check requires Overworld, no active survey, and at most 96 chunks."));
             return 0;
         }
-        CHECKS.put(level.getServer(), new RoadCheck(source, cells, new LoadedRoadSurface(cells), x1,z1,x2,z2,walker,null));
+        CHECKS.put(level.getServer(), new RoadCheck(source, cells, new LoadedRoadSurface(cells), x1,z1,x2,z2,walker,registration,null));
         source.sendSuccess(() -> Component.literal("Checking a walking route in " + cells.size() +
             " already-loaded chunks. "+(walker?"One QA Walker will attempt the route.":"No blocks or entities will be placed.")), false);
         return 1;
@@ -108,6 +122,19 @@ public final class NationSurvey {
                     check.source.sendSuccess(() -> Component.literal("Verified " + (points.size()-1) +
                         " walking steps, no blocks placed. " + points.getFirst() + " to " + points.getLast()), false);
                     LogUtils.getLogger().info("[Nation Road Check] walking_steps={}, path={}", points.size()-1, points);
+                    if(check.registration!=null) {
+                        var request=check.registration;
+                        var level=check.source.getLevel();
+                        var corridor=check.cells.stream().map(c->new ChunkPos(c.x(),c.z())).toList();
+                        var nodes=points.stream().map(p->new BlockPos(p.x(),p.y(),p.z())).toList();
+                        if(nodes.stream().anyMatch(p->level.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)==null || !safe(level,p))
+                            || !SettlementMap.get(level).installVerifiedRoad(request.name,request.from,request.to,corridor,nodes)) {
+                            roadFailure(check,"road name, settlement endpoints, or current terrain failed validation");
+                        } else {
+                            check.source.sendSuccess(()->Component.literal("Saved trail "+request.name+" ("+nodes.size()+" waypoints) to settlement data."),false);
+                            LogUtils.getLogger().info("[Nation Road Check] registered name={} nodes={}",request.name,nodes.size());
+                        }
+                    }
                     if(check.walker) {
                         var probe=NationWalkerProbe.start(check.source,points);
                         if(probe==null)roadFailure(check,"QA Walker could not start safely");
@@ -134,7 +161,7 @@ public final class NationSurvey {
             var start = new RoadFootpath.Point(check.x1,a.get().feetY(),check.z1);
             var end = new RoadFootpath.Point(check.x2,b.get().feetY(),check.z2);
             var future = CompletableFuture.supplyAsync(() -> RoadFootpath.refine(check.cells,start,end,terrain));
-            CHECKS.put(server,new RoadCheck(check.source,check.cells,check.collector,check.x1,check.z1,check.x2,check.z2,check.walker,future));
+            CHECKS.put(server,new RoadCheck(check.source,check.cells,check.collector,check.x1,check.z1,check.x2,check.z2,check.walker,check.registration,future));
         } catch (RuntimeException error) {
             CHECKS.remove(server);
             LogUtils.getLogger().warn("Nation road solver failed", error);
