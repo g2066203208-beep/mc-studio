@@ -85,7 +85,7 @@ public final class Gate {
       NeoForge.EVENT_BUS.addListener(Gate::commands);
       NeoForge.EVENT_BUS.addListener(Gate::authorize);
       NeoForge.EVENT_BUS.addListener(Gate::timer);
-      NeoForge.EVENT_BUS.addListener(var0 -> stop());
+      NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent event) -> stop());
    }
 
    public static boolean angel(Player var0) {
