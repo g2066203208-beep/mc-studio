@@ -51,7 +51,7 @@ const fs=require('fs'),assert=require('node:assert/strict');
   await warden.goto(wardenUrl.href,{waitUntil:'networkidle',timeout:90000});
   await warden.waitForFunction(()=>window.wardenQA?.renderer.info.render.triangles>500,null,{timeout:20000});
   const infoW=await warden.evaluate(()=>({meshes:wardenQA.meshCount,joints:Object.keys(wardenQA.joints).length,triangles:wardenQA.renderer.info.render.triangles,guardians:wardenQA.guardians.length}));
-  assert(infoW.meshes>200);assert(infoW.joints>15);assert(infoW.triangles>1000);assert.equal(infoW.guardians,2);
+  assert(infoW.meshes>300);assert.match(await warden.locator('h1').textContent(),/V2/);assert(await warden.evaluate(()=>wardenQA.pieces.some(p=>p.name.startsWith('sensor crown pixel'))&&wardenQA.pieces.some(p=>p.name.startsWith('ochre shield'))&&wardenQA.pieces.some(p=>p.name==='fringe central cyan mark')));assert(infoW.joints>15);assert(infoW.triangles>1000);assert.equal(infoW.guardians,2);
   await warden.locator('[data-view=front]').click();await warden.waitForTimeout(300);await warden.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-warden-front.png'});
   const before=await warden.evaluate(()=>wardenQA.guardians[0].position.y);await warden.waitForTimeout(600);assert.notEqual(await warden.evaluate(()=>wardenQA.guardians[0].position.y),before,'guardian animates');
   await warden.locator('[data-view=side]').click();await warden.waitForTimeout(300);await warden.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-warden-side.png'});
