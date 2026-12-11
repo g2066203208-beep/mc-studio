@@ -150,7 +150,13 @@ public final class PreviewClient {
                drawRotatingAperture(var0,var1,current,var3,var4);
                return;
             }
-            if (!(ApertureWidthQa.viewDistanceSquared(var5.x(),var5.y(),var5.z()) > 256.0)) {
+            V distanceOrigin=var5;
+            if(ApertureWidthQa.SIDE>=40&&Boolean.getBoolean("nativecloud.portalShowcaseCameraQa")&&
+               var0.getCamera().isDetached()&&var0.getCamera().getEntity()==var1.player&&
+               var0.getCamera().getPosition().distanceToSqr(var1.player.getEyePosition())<=26*26){
+               distanceOrigin=var3.sub(NativeCloud.vec(var1.player.getEyePosition()));
+            }
+            if (!(ApertureWidthQa.viewDistanceSquared(distanceOrigin.x(),distanceOrigin.y(),distanceOrigin.z()) > 256.0)) {
                double var6 = current.upward() ? -1.0 : 1.0;
                V var8 = targetBase(current).sub(new V(current.targetX(), current.targetY(), current.targetZ())).add(var3);
                if ((var4.y() - var3.y()) * var6 <= 0.0) {
