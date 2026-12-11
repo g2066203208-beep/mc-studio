@@ -51,6 +51,64 @@ public final class PreviewClient {
        DetachedDestination destination, Opening opening,V camera,V origin,Preview preview,
        SplitAxisFlightQa.View split,double destinationY,List<Opening> paired) {}
    private static DeferredAperture deferred;
+   private static DeferredAperture sourceDepthMask;
+   private static final boolean SOURCE_DEPTH_QA=Boolean.getBoolean("nativecloud.portalSourceDepthQa");
+   private static boolean sourceDepthReported;
+
+   /** Iris has finished the source geometry, including entities, but has not begun its
+    * screen-space passes or our nested destination draw. Save the visible part of one
+    * paired pane in the source target's stencil, without changing source color or depth. */
+   public static void captureSourceApertureMask(){
+      if(!SOURCE_DEPTH_QA||!DEFERRED_SHADER_QA||PortalDestinationIris.inDestinationPass())return;
+      sourceDepthMask=null;
+      var next=deferred;
+      var mc=Minecraft.getInstance();
+      if(next==null||next.paired().size()!=1||mc.level!=next.source()||!next.destination().previewReady()
+          ||!useDeferredShader()||GL11.glIsEnabled(GL11.GL_STENCIL_TEST))return;
+      var target=mc.getMainRenderTarget();
+      if(!target.isStencilEnabled())return;
+      var sorting=RenderSystem.getVertexSorting();
+      var projection=new Matrix4f(RenderSystem.getProjectionMatrix());
+      var model=RenderSystem.getModelViewStack();
+      int draw=GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+      int read=GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
+      model.pushMatrix();
+      try{
+         org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER,target.frameBufferId);
+         model.set(next.event().getModelViewMatrix());
+         RenderSystem.applyModelViewMatrix();
+         RenderSystem.setProjectionMatrix(next.event().getProjectionMatrix(),sorting);
+         GL11.glEnable(GL11.GL_STENCIL_TEST);
+         stampAperture(next.opening(),next.camera(),next.paired());
+         sourceDepthMask=next;
+      }finally{
+         resetPortalStencilState();
+         org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER,draw);
+         org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER,read);
+         model.popMatrix();
+         RenderSystem.applyModelViewMatrix();
+         RenderSystem.setProjectionMatrix(projection,sorting);
+      }
+   }
+
+   private static void stampAperture(Opening opening,V camera,List<Opening> paired){
+      GL11.glStencilMask(128);
+      GL11.glClearStencil(0);
+      GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+      GL11.glStencilFunc(GL11.GL_ALWAYS,128,128);
+      GL11.glStencilOp(GL11.GL_KEEP,GL11.GL_KEEP,GL11.GL_REPLACE);
+      var out=BUFFERS.getBuffer(STENCIL_MASK);
+      if(paired.isEmpty())quad(out,opening.corners(),camera,-1);
+      else for(var pane:paired)quad(out,pane.corners(),camera,-1);
+      BUFFERS.endBatch(STENCIL_MASK);
+   }
+
+   private static void resetPortalStencilState(){
+      GL11.glStencilMask(255);
+      GL11.glStencilFunc(GL11.GL_ALWAYS,0,255);
+      GL11.glStencilOp(GL11.GL_KEEP,GL11.GL_KEEP,GL11.GL_KEEP);
+      GL11.glDisable(GL11.GL_STENCIL_TEST);
+   }
    private static boolean deferredReported;
 
    private static boolean useDeferredShader() {
@@ -65,6 +123,8 @@ public final class PreviewClient {
       if(!DEFERRED_SHADER_QA||PortalDestinationIris.inDestinationPass())return;
       DeferredAperture next=deferred;
       deferred=null;
+      final boolean maskCaptured=next!=null&&sourceDepthMask==next;
+      sourceDepthMask=null;
       if(next==null||!useDeferredShader())return;
       var mc=Minecraft.getInstance();
       if(mc.level!=next.source()||!next.destination().previewReady())return;
@@ -99,7 +159,11 @@ public final class PreviewClient {
                   origin.x()-next.preview().targetX(),origin.y()-next.destinationY(),origin.z()-next.preview().targetZ(),exit);
                if((!PortalDestinationIris.requested()||nativeView!=null)
                   &&drawRealAperture(next.event(),mc,next.destination(),pane,next.camera(),origin,next.preview(),nativeView,
-                     false,next.destinationY(),List.of(pane))){
+                     false,next.destinationY(),List.of(pane),maskCaptured)){
+                  if(maskCaptured&&!sourceDepthReported){
+                     SHADER_LOG.info("PORTAL_SOURCE_DEPTH_MASK using source geometry stencil captured before Iris composite");
+                     sourceDepthReported=true;
+                  }
                   drawPairedCutFace(mc,next.destination(),pane,next.camera(),
                      new V(next.preview().targetX()-origin.x(),next.destinationY()-origin.y(),next.preview().targetZ()-origin.z()));
                   rendered.add(pane);
@@ -520,6 +584,10 @@ public final class PreviewClient {
          var6.upward()?127.125:Math.ceil(var6.targetY())+.125,List.of());
    }
    private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6, RenderTarget nativeView,boolean invertMask,double destY,List<Opening> paired) {
+      return drawRealAperture(var0,var1,var2,var3,var4,var5,var6,nativeView,invertMask,destY,paired,false);
+   }
+
+   private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6, RenderTarget nativeView,boolean invertMask,double destY,List<Opening> paired,boolean maskCaptured) {
       RenderTarget var7 = var1.getMainRenderTarget();
       int drawFramebuffer=GL11.glGetInteger(36006);
       boolean shader=false;
@@ -551,15 +619,7 @@ public final class PreviewClient {
 
          boolean var11;
          try {
-            GL11.glStencilMask(128);
-            GL11.glClearStencil(0);
-            GL11.glClear(1024);
-            GL11.glStencilFunc(519, 128, 128);
-            GL11.glStencilOp(7680, 7680, 7681);
-            VertexConsumer var8 = BUFFERS.getBuffer(STENCIL_MASK);
-            if(paired.isEmpty())quad(var8,var3.corners(),var4,-1);
-            else for(var pane:paired)quad(var8,pane.corners(),var4,-1);
-            BUFFERS.endBatch(STENCIL_MASK);
+            if(!maskCaptured)stampAperture(var3,var4,paired);
             GL11.glStencilMask(0);
             GL11.glStencilFunc(invertMask ? GL11.GL_NOTEQUAL : GL11.GL_EQUAL,128,128);
             GL11.glStencilOp(7680, 7680, 7680);
@@ -582,10 +642,7 @@ public final class PreviewClient {
             GL11.glStencilMask(128);
             GL11.glClearStencil(0);
             GL11.glClear(1024);
-            GL11.glStencilMask(255);
-            GL11.glStencilFunc(519, 0, 255);
-            GL11.glStencilOp(7680, 7680, 7680);
-            GL11.glDisable(2960);
+            resetPortalStencilState();
          }
 
          return var11;

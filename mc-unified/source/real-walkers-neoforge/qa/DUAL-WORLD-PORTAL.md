@@ -64,3 +64,23 @@ cuts. A cached/retransmitted picture, changed time of day alone, or a successful
 server move without the first drawn frame is not sufficient. The production
 milestone still requires retaining both render scenes over immediate reversal
 and checking avatar, frame time, interactions and leaked fluid separately.
+
+### Paired Iris scene: source geometry occlusion experiment
+
+The full X542 Overworld→Nether→Overworld QA recording from source `f37d979`
+showed real parallax while strafing before entry: Nether pillars moved relative
+to the aperture. The aperture also covered part of the foreground avatar.
+The same skin and player identity in logs does not imply player visibility.
+The first render callback took 9.85 s entering and 13.84 s returning with
+software OpenGL. Both directions reused the warm target Iris pipeline, but
+Iris destroyed the pipeline for the world the player left.
+
+`QA_SPLIT_SOURCE_DEPTH=1` experiments with marking the visible aperture on
+the source framebuffer before Iris fullscreen composite or nested rendering.
+Only the reserved aperture stencil bit is written, not source color or depth.
+When there is exactly one visible paired face the nested pass uses that same
+mask rather than recalculating it after drawing the target world. This is
+not an implementation of split entities at the seam and is intentionally
+opt-in. Keep the avatar in front of the aperture during the strafe test;
+check texture and the entire foreground silhouette in the final frame, with
+the same Iris pack. The log only proves that the earlier mask was selected.
