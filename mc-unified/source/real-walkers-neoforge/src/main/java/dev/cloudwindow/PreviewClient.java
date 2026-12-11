@@ -46,6 +46,51 @@ import org.lwjgl.opengl.GL11;
 )
 public final class PreviewClient {
    private static final boolean SHADER_APERTURE=Boolean.getBoolean("nativecloud.shaderBoundApertureQa");
+   private static final boolean DEFERRED_SHADER_QA=Boolean.getBoolean("nativecloud.portalDeferredShaderQa");
+   private record DeferredAperture(RenderLevelStageEvent event,net.minecraft.client.multiplayer.ClientLevel source,
+       DetachedDestination destination, Opening opening,V camera,V origin,Preview preview) {}
+   private static DeferredAperture deferred;
+   private static boolean deferredReported;
+
+   private static boolean useDeferredShader() {
+      if(!DEFERRED_SHADER_QA)return false;
+      try{return net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse();}
+      catch(LinkageError ignored){return false;}
+   }
+
+   /** View-only experiment. Runs after Iris composites the source, before the hand/HUD.
+    * This does not provide a second Iris pipeline or a seamless crossing by itself. */
+   public static void afterIrisWorldComposite() {
+      if(!DEFERRED_SHADER_QA)return;
+      DeferredAperture next=deferred;
+      deferred=null;
+      if(next==null||!useDeferredShader())return;
+      var mc=Minecraft.getInstance();
+      if(mc.level!=next.source()||current!=next.preview()||!next.destination().previewReady())return;
+      int actual=GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+      if(actual!=mc.getMainRenderTarget().frameBufferId)return;
+      var originalProjection=new Matrix4f(RenderSystem.getProjectionMatrix());
+      var sorting=RenderSystem.getVertexSorting();
+      var modelView=RenderSystem.getModelViewStack();
+      boolean drawn;
+      modelView.pushMatrix();
+      try{
+         modelView.set(next.event().getModelViewMatrix());
+         RenderSystem.applyModelViewMatrix();
+         RenderSystem.setProjectionMatrix(next.event().getProjectionMatrix(),sorting);
+         drawn=drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview());
+      }finally{
+         modelView.popMatrix();
+         RenderSystem.applyModelViewMatrix();
+         RenderSystem.setProjectionMatrix(originalProjection,sorting);
+      }
+      if(!deferredReported){
+         SHADER_LOG.info("PORTAL_DEFERRED_QA after Iris composite: mesh paint attempted={}, source={}, framebuffer={}",
+            drawn,next.source().dimension().location(),actual);
+         deferredReported=true;
+      }
+   }
+
    private static int lastShaderFramebuffer=-1,lastShaderStencilBits=-1;
    private static boolean shaderTerrainReported;
    private static final org.slf4j.Logger SHADER_LOG=org.slf4j.LoggerFactory.getLogger("portal_shader_aperture");
@@ -131,6 +176,7 @@ public final class PreviewClient {
       if (var0.getStage() == Stage.AFTER_ENTITIES
          && var1.level != null
          && var1.player != null) {
+         if(DEFERRED_SHADER_QA)deferred=null;
          // Open previews are issued by the server only after an authorized break.
          if (LEGACY_COVER && recent != null && targetWorld(var1, recent) && System.nanoTime() - lastOpen < 1200000000L) {
             long var2 = System.nanoTime();
@@ -172,6 +218,11 @@ public final class PreviewClient {
                   Vec3 var10 = var1.player.getLookAngle();
                   if (!(var5.dot(new V(var10.x, var10.y, var10.z)) < 0.0)) {
                      DetachedDestination var11 = SceneClient.preparedFor(current);
+                     if(useDeferredShader()){
+                        if(var11!=null)deferred=new DeferredAperture(var0,var1.level,var11,var9,var4,var3,current);
+                        // No pre-composite solid pane and no second draw in the same frame.
+                        return;
+                     }
                      if (var11 == null || !drawRealAperture(var0, var1, var11, var9, var4, var3, current)) {
                         VertexConsumer var12 = BUFFERS.getBuffer(MATERIAL);
                         quad(
