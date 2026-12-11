@@ -33,10 +33,15 @@ public final class PaperPreview {
     private static Anchor anchor;
     private static boolean frontSeen,backSeen;
     private static Motion motion;
+    private static WallWalk.Fold landed;
+    private static Turn turn;
+    private record Turn(WallWalk.Fold fold,boolean returning,long began) {}
     private static final double NORMAL_GAP=.013;
     private record Anchor(Direction normal, Vec3 p, WallWalk.Anchor surface) {}
     private record Motion(Anchor before,Anchor after,WallWalk.Change change,long began) {}
-    private record Draw(Vec3 p,float yaw) {}
+    private record Draw(Vec3 p,float yaw,float pitch,Vec3 normal) {
+        Draw(Vec3 p,float yaw){this(p,yaw,0,Vec3.directionFromRotation(0,yaw));}
+    }
 
     @SubscribeEvent public static void commands(RegisterClientCommandsEvent e){
         if(!LAB)return;
@@ -46,7 +51,7 @@ public final class PaperPreview {
         for(var action:new String[]{"up","down","left","right"})
             root.then(Commands.literal(action).executes(c->advance(action,c.getSource())));
         root.then(Commands.literal("off").executes(c->{
-            owner=null;world=null;anchor=null;motion=null;
+            owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;
             c.getSource().sendSuccess(()->Component.literal("已恢复立体"),false);return 1;
         }));
         e.getDispatcher().register(root);
@@ -71,14 +76,14 @@ public final class PaperPreview {
             var facing=WallWalk.Face.valueOf(side.name());
             wall=new Anchor(side,new Vec3(px+side.getStepX()*NORMAL_GAP,player.getY(),pz+side.getStepZ()*NORMAL_GAP),new WallWalk.Anchor(foot,facing));
         }
-        frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;
+        frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;turn=null;landed=null;
         source.sendSuccess(()->Component.literal(attach?"双面纸片：墙面对齐预览":"双面纸片：立体渲染已替换"),false);
         return 1;
     }
     private static int advance(String action,net.minecraft.commands.CommandSourceStack source){
         var m=Minecraft.getInstance();
         if(anchor==null||m.level==null||owner!=m.player||world!=m.level)return 0;
-        if(motion!=null)return 0;
+        if(motion!=null||turn!=null)return 0;
         var level=m.level;
         var cells=new WallWalk.World(){
             net.minecraft.core.BlockPos pos(WallWalk.Cell c){return new net.minecraft.core.BlockPos(c.x(),c.y(),c.z());}
@@ -88,10 +93,24 @@ public final class PaperPreview {
             }
             public boolean air(WallWalk.Cell c){return level.getBlockState(pos(c)).getCollisionShape(level,pos(c)).isEmpty();}
         };
+        if(landed!=null){
+            boolean returns=landed.floor()==WallWalk.Face.UP?action.equals("down"):action.equals("up");
+            if(!returns||!WallWalk.supportsFold(cells,landed)
+                ||!landed.equals(WallWalk.fold(cells,anchor.surface(),landed.floor().y)))return 0;
+            turn=new Turn(landed,true,System.nanoTime());return 1;
+        }
         var current=anchor.surface();
         var step=(action.equals("up")||action.equals("down"))
             ?WallWalk.vertical(cells,current,action.equals("up")?1:-1)
             :WallWalk.advance(cells,current,action.equals("left")?1:-1);
+        if(step.change()==WallWalk.Change.BLOCKED&&(action.equals("up")||action.equals("down"))){
+            var fold=WallWalk.fold(cells,current,action.equals("up")?1:-1);
+            if(fold!=null){
+                turn=new Turn(fold,false,System.nanoTime());
+                LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER fold start {}->{}",fold.wall(),fold.floor());
+                return 1;
+            }
+        }
         if(step.change()==WallWalk.Change.BLOCKED||step.change()==WallWalk.Change.DETACHED){
             source.sendFailure(Component.literal("墙面不连续或被堵，纸片停下"));return 0;
         }
@@ -104,6 +123,16 @@ public final class PaperPreview {
         return 1;
     }
     private static Draw draw(Anchor a){
+        if(turn!=null){
+            var f=turn;double t=Math.min(1,(System.nanoTime()-f.began())/760_000_000.);
+            double q=f.returning()?1-t:t;
+            if(t>=1){
+                turn=null;landed=f.returning()?null:f.fold();
+                LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER fold end normal={}",landed==null?a.normal():landed.floor());
+            }
+            return folded(a,f.fold(),q);
+        }
+        if(landed!=null)return folded(a,landed,1);
         if(motion==null)return new Draw(a.p(),a.normal().toYRot());
         var q=motion;double t=Math.min(1,(System.nanoTime()-q.began())/700_000_000.);
         if(t>=1){
@@ -122,6 +151,14 @@ public final class PaperPreview {
         return new Draw(arcPos,yaw);
     }
 
+    private static Draw folded(Anchor a,WallWalk.Fold f,double t){
+        var q=WallWalk.foldPose(f,t,NORMAL_GAP);
+        var feet=new Vec3(q.x()-q.ux(),q.y()-q.uy(),q.z()-q.uz());
+        if(t<.12)feet=a.p().lerp(feet,t/.12);
+        var n=new Vec3(q.nx(),q.ny(),q.nz());
+        return new Draw(feet,a.normal().toYRot(),(float)-Math.toDegrees(Math.asin(q.ny())),n);
+    }
+
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void player(RenderPlayerEvent.Pre e){
         if(!LAB||e.isCanceled()||owner==null)return;
@@ -132,14 +169,15 @@ public final class PaperPreview {
         try{
             float a=Mth.rotLerp(e.getPartialTick(),target.yBodyRotO,target.yBodyRot);
             var center=target.getPosition(e.getPartialTick());
-            var plane=center;
+            var plane=center;float pitch=0;Vec3 normal=null;
             if(anchor!=null){
                 var drawn=draw(anchor);plane=drawn.p();
-                if(plane.distanceToSqr(center)>20.0){anchor=null;motion=null;return;}
+                if(plane.distanceToSqr(center)>20.0){anchor=null;motion=null;turn=null;landed=null;return;}
                 var diff=plane.subtract(center);p.translate(diff.x,diff.y,diff.z);
-                a=drawn.yaw();
+                a=drawn.yaw();pitch=drawn.pitch();normal=drawn.normal();
             }
             p.mulPose(Axis.YP.rotationDegrees(-a));
+            if(pitch!=0)p.mulPose(Axis.XP.rotationDegrees(pitch));
             var skin=m.player.getSkin();
             boolean slim=skin.model()==PlayerSkin.Model.SLIM;
             var v=e.getMultiBufferSource().getBuffer(RenderType.entityCutout(skin.texture()));
@@ -149,7 +187,7 @@ public final class PaperPreview {
                 if(anchor==null)emit(p.last(),v,q,false,e.getPackedLight());
             }
             var eye=m.gameRenderer.getMainCamera().getPosition().subtract(plane);
-            double d=eye.dot(Vec3.directionFromRotation(0,a));
+            double d=eye.dot(normal==null?Vec3.directionFromRotation(0,a):normal);
             if(d>.1&&!frontSeen){frontSeen=true;LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER drawn front slim={} anchored={}",slim,anchor!=null);}
             if(d<-.1&&!backSeen){backSeen=true;LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER drawn back slim={} anchored={}",slim,anchor!=null);}
             e.setCanceled(true);
