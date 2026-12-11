@@ -43,8 +43,9 @@ jobs:
           # Preserve unrelated existing public output. Only overlay the character viewer and V3 editable assets.
           rm -rf viewer/werewolf
           mkdir -p viewer/werewolf
-          for f in index.html model.mjs viewer.mjs browser-test.cjs warden-v3.html warden-v3-model.zip; do
-            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/viewer/werewolf/$f?ref=$GITHUB_SHA" > "viewer/werewolf/$f"
+          for f in index.html model.mjs viewer.mjs browser-test.cjs warden-v3.html warden-v3-model.zip warden-v4.html; do
+            # curl streams raw bytes without gh's UTF-8 transformation (ZIP is binary).
+            curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/viewer/werewolf/$f?ref=$GITHUB_SHA" -o "viewer/werewolf/$f"
             test -s "viewer/werewolf/$f"
           done
       - uses: actions/setup-node@v4
@@ -342,4 +343,8 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "${url}warden-v3-model.zip?rev=$GITHUB_SHA" -o /tmp/warden-v3-public.zip
           unzip -t /tmp/warden-v3-public.zip
           echo "WARDEN_V3_PUBLIC_HTTP_VERIFIED $url"
+          curl -fsSL --retry 5 --retry-all-errors "${url}warden-v4.html?rev=$GITHUB_SHA" -o /tmp/warden-v4-public.html
+          grep -Fq "坚守者娘 · V4" /tmp/warden-v4-public.html
+          grep -Fq "window.modelTriangles" /tmp/warden-v4-public.html
+          echo "WARDEN_V4_PUBLIC_HTTP_VERIFIED $url"
           echo "WEREWOLF_PUBLIC_HTTP_VERIFIED $url"

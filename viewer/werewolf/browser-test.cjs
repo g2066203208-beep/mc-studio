@@ -70,6 +70,17 @@ const fs=require('fs'),assert=require('node:assert/strict');
   assert.notEqual(front.toString('base64'),back.toString('base64'),'V3 front and rear mesh must render differently');
   await v3.locator('#head').click();await v3.waitForTimeout(250);await cv.screenshot({path:'werewolf-qa/'+label+'-warden-v3-head.png'});
   await v3.close();console.log('WARDEN_V3_BROWSER_PASS',label,5844);
+  const v4=await browser.newPage({viewport,deviceScaleFactor:1,hasTouch:label==='mobile',isMobile:label==='mobile'});
+  v4.on('pageerror',e=>errors.push(e.message));
+  await v4.goto(new URL('warden-v4.html',wardenUrl).href,{waitUntil:'networkidle',timeout:90000});
+  await v4.waitForFunction(()=>window.modelReady===true&&window.modelTriangles===7212,null,{timeout:20000});
+  const c4=v4.locator('#view');await v4.locator('[data-a="0"]').click();await v4.waitForTimeout(300);
+  const f4=await c4.screenshot({path:'werewolf-qa/'+label+'-warden-v4-front.png'});
+  await v4.locator('[data-a="180"]').click();await v4.waitForTimeout(300);
+  const b4=await c4.screenshot({path:'werewolf-qa/'+label+'-warden-v4-back.png'});
+  assert.notEqual(f4.toString('base64'),b4.toString('base64'),'V4 front and rear must differ');
+  await v4.locator('#night').click();await v4.waitForTimeout(250);await c4.screenshot({path:'werewolf-qa/'+label+'-warden-v4-night.png'});
+  await v4.close();console.log('WARDEN_V4_BROWSER_PASS',label,7212);
 
  }
  await browser.close();assert.deepEqual(errors,[]);
