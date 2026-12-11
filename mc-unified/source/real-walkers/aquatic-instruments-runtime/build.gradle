@@ -48,6 +48,14 @@ if (localAudioDir.isPresent()) sourceSets.main.resources.srcDir(localAudioDir.ma
     }
     tasks.named('check') { dependsOn hornTest }
 }
+['Fingering','ManualInput','Chart'].each { name ->
+    def saxTest = tasks.register("checkSax${name}", JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "dev.realwalkers.aquaticorchestra.Sax${name}Check"
+    }
+    tasks.named('check') { dependsOn saxTest }
+}
 tasks.named('test') { failOnNoDiscoveredTests=false }
 tasks.register('verifySourceOnly') {
     doLast {
