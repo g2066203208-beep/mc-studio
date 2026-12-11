@@ -79,6 +79,7 @@ final class DetachedDestination implements AutoCloseable {
    private int previewDepthQuery, previewStencilQuery;
    private boolean previewTerrainReported;
    private boolean closed;
+   private static final boolean PROGRESSIVE_APERTURE = Boolean.getBoolean("nativecloud.progressiveApertureQa");
    private final boolean reuseCompileBuffers;
    private SectionBufferBuilderPack compileBuffers;
    private int packAllocations, compiledSections;
@@ -152,6 +153,17 @@ final class DetachedDestination implements AutoCloseable {
                }
             }
 
+            if(PROGRESSIVE_APERTURE){
+               // Real chunks already arrived. Build the columns in front of this opening
+               // before distant land, without declaring the whole destination ready.
+               int cx=var2.cx()+(width-1)/2, cz=var2.cz()+(width-1)/2;
+               var ordered=new java.util.ArrayList<>(pending);
+               ordered.sort(java.util.Comparator.comparingInt(section->
+                  Math.max(Math.abs(section.x()-cx),Math.abs(section.z()-cz))));
+               pending.clear();
+               pending.addAll(ordered);
+               LOG.info("NATIVE_PORTAL_MESH_QUEUE destination={} installed={} sections={}",level.dimension().location(),installed,pending.size());
+            }
             LOG.info(
                "NATIVE_DETACHED built {} real chunks in {} while active world stayed {}; sample={}",
                new Object[]{
@@ -208,6 +220,9 @@ final class DetachedDestination implements AutoCloseable {
                }
             }
             compiledSections++;
+            if(PROGRESSIVE_APERTURE && (compiledSections==1 || compiledSections%32==0))
+               LOG.info("NATIVE_PORTAL_MESH_PROGRESS destination={} compiled={} pending={} layers={}",
+                  level.dimension().location(),compiledSections,pending.size(),gpuMeshes.size());
          }
          if(refresh){
             gpuMeshes.removeAll(toReplace);
@@ -271,6 +286,10 @@ final class DetachedDestination implements AutoCloseable {
 
    boolean modelReady() {
       return !this.closed && !this.failed && firstModelReady && !this.gpuMeshes.isEmpty();
+   }
+
+   boolean previewReady() {
+      return modelReady() || (PROGRESSIVE_APERTURE && !closed && !failed && !gpuMeshes.isEmpty());
    }
 
    // ABI retained for the recovered PreviewClient aperture renderer.
@@ -354,7 +373,7 @@ final class DetachedDestination implements AutoCloseable {
 
    private int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,
          java.util.function.Predicate<SectionPos> needsCarry,int probe,Matrix4f projection){
-      if(!modelReady())return 0;
+      if(!previewReady())return 0;
       Vec3 camera=event.getCamera().getPosition();
       int submitted=0;
       for(Compiled mesh:gpuMeshes){

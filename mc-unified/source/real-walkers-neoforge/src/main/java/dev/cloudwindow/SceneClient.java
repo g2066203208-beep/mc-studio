@@ -226,7 +226,8 @@ public final class SceneClient {
       }
       var current=stage;
       return current!=null&&current.source==mc.level&&current.connection==mc.getConnection()&&
-         current.dimension.equals(destination)&&current.detached!=null&&current.detached.modelReady()?current.detached:null;
+         current.dimension.equals(destination)&&current.detached!=null&&current.detached.previewReady()
+         &&(!Boolean.getBoolean("nativecloud.progressiveApertureQa")||current.containsChunk(x,z))?current.detached:null;
    }
 
    private static boolean matchesView(Stage s,Minecraft mc,ResourceLocation dimension,int cx,int cz){
