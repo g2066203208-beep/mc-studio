@@ -25,5 +25,14 @@ public final class SaxChart {
         // borrowing neighbouring samples for the two missing pp recordings.
         return "saxnote."+VOICES[voice]+"."+(soft?(voice==3?"m":"p"):"f")+"."+midi;
     }
+    /** Returns the exact missing recording, not merely the presence of a registered bank. */
+    static String firstMissing(int voice,java.util.function.Predicate<String> available){
+        for(int midi=lo(voice);midi<=hi(voice);midi++){
+            String loud=sample(voice,false,midi),soft=sample(voice,true,midi);
+            if(!available.test(loud))return loud;
+            if(!available.test(soft))return soft;
+        }
+        return null;
+    }
     private SaxChart(){}
 }

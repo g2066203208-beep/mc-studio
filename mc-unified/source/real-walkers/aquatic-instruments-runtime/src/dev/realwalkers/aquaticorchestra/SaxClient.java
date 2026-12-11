@@ -51,8 +51,17 @@ public final class SaxClient {
                 &&m.player.isAlive()&&!m.player.isSpectator()&&instrument==m.player.getMainHandItem();
     }
     static boolean manualFingerAvailable(int i){return i!=SaxFingering.Key.LOW_A.ordinal()||voice==3;}
-    private static boolean available(Minecraft m) {
-        return m.getSoundManager().getSoundEvent(id(SaxChart.sample(1,true,60)))!=null;
+    private static boolean recordingAvailable(Minecraft m,String recording) {
+        var event=m.getSoundManager().getSoundEvent(id(recording));
+        return event!=null&&event.getWeight()>0
+            &&m.getResourceManager().getResource(id("sounds/sax/"+recording.substring("saxnote.".length())+".ogg")).isPresent();
+    }
+    private static boolean bankAvailable(Minecraft m,int bank) {
+        String missing=SaxChart.firstMissing(bank,key->recordingAvailable(m,key));
+        if(missing==null)return true;
+        notice(m,SaxChart.LABELS[bank]+"萨克斯缺少实录音源："+missing.substring("saxnote.".length()));
+        if(TRACE)System.out.println("AQUA_SAX bank-refused missing="+missing);
+        return false;
     }
     @SubscribeEvent public static void mouse(InputEvent.MouseButton.Pre e){
         var m=Minecraft.getInstance();
@@ -63,7 +72,7 @@ public final class SaxClient {
         } else if(e.getButton()==1&&e.getAction()==GLFW.GLFW_PRESS&&held(m.player.getMainHandItem())&&
                 m.hitResult!=null&&m.hitResult.getType()==HitResult.Type.MISS){
             e.setCanceled(true);
-            if(!available(m)){notice(m,"萨克斯音源未安装");return;}
+            if(!bankAvailable(m,voice))return;
             level=m.level;instrument=m.player.getMainHandItem();
             playing=true;manual=Screen.hasAltDown();chart=!manual&&!Screen.hasShiftDown();
             SaxKeyBindings.clear();FINGERS.reset();
@@ -77,7 +86,10 @@ public final class SaxClient {
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent e){
         var m=Minecraft.getInstance();
         if(!playing||m.screen!=null||e.getScrollDeltaY()==0)return;
-        e.setCanceled(true);voice=SaxChart.wrap(voice+(e.getScrollDeltaY()>0?1:-1));
+        e.setCanceled(true);
+        int candidate=SaxChart.wrap(voice+(e.getScrollDeltaY()>0?1:-1));
+        if(!bankAvailable(m,candidate))return;
+        voice=candidate;
         stopAudio(m);spent=true;cue=-1;
         if(manual){SaxKeyBindings.clear();FINGERS.reset();released=false;}
         if(TRACE)System.out.println("AQUA_SAX bank "+SaxChart.VOICES[voice]);
@@ -98,11 +110,14 @@ public final class SaxClient {
     private static void stopAudio(Minecraft m){
         if(audio!=null){m.getSoundManager().stop(audio);audio=null;soundMidi=-1;if(TRACE)System.out.println("AQUA_SAX release");}
     }
-    private static void play(Minecraft m,int midi,boolean soft,int buttons){
+    private static boolean play(Minecraft m,int midi,boolean soft,int buttons){
+        String key=SaxChart.sample(voice,soft,midi);
+        if(!recordingAvailable(m,key))return false;
         soundMask=buttons;soundMidi=midi;
-        audio=new Voice(m,SaxChart.sample(voice,soft,midi));m.getSoundManager().play(audio);
+        audio=new Voice(m,key);m.getSoundManager().play(audio);
         hitYaw=m.player.getYRot();hitPitch=m.player.getXRot();
         if(TRACE)System.out.println("AQUA_SAX pitch="+midi+" bank="+SaxChart.VOICES[voice]+" soft="+soft);
+        return true;
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         if(!playing)return;
@@ -142,8 +157,9 @@ public final class SaxClient {
                 else audio.gesture(n.badge(),Mth.wrapDegrees(m.player.getYRot()-hitYaw),m.player.getXRot()-hitPitch);
             }
             if(press&&!spent&&target>cue&&target>=0&&SaxChart.CUES.get(target).buttons()==now){
-                var n=SaxChart.CUES.get(target);cue=target;hits++;stopAudio(m);spent=true;
-                play(m,n.midi(),m.player.isShiftKeyDown(),now);
+                var n=SaxChart.CUES.get(target);
+                stopAudio(m);spent=true;
+                if(play(m,n.midi(),m.player.isShiftKeyDown(),now)){cue=target;hits++;}
             }
         }else{
             int midi=freeNote(m);

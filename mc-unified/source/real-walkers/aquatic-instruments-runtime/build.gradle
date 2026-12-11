@@ -29,6 +29,9 @@ neoForge {
             if (providers.gradleProperty('hornTrace').isPresent()) {
                 jvmArguments.add('-Daquaticorchestra.hornTrace=true')
             }
+            if (providers.gradleProperty('saxTrace').isPresent()) {
+                jvmArguments.add('-Daquaticorchestra.saxTrace=true')
+            }
             def qaWorld = providers.gradleProperty('qaWorld')
             if (qaWorld.isPresent()) programArguments.addAll('--quickPlaySingleplayer',qaWorld.get())
         }
