@@ -84,7 +84,8 @@ public final class PreviewClient {
          RenderTarget nativeView=PortalDestinationIris.render(next.event(),next.destination(),
             next.origin().x()-next.preview().targetX(),next.origin().y()-destY,next.origin().z()-next.preview().targetZ());
          drawn=(!PortalDestinationIris.requested()||nativeView!=null)
-            &&drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview(),nativeView);
+            &&drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview(),nativeView,
+                next.split()!=null&&next.camera().x()>next.origin().x());
       }finally{
          modelView.popMatrix();
          RenderSystem.applyModelViewMatrix();
@@ -188,10 +189,11 @@ public final class PreviewClient {
          if(SplitAxisFlightQa.ENABLED&&split!=null&&var1.level.dimension()==Level.OVERWORLD&&useDeferredShader()){
             var target=SceneClient.splitDestination(split.session());
             V eye=NativeCloud.vec(var0.getCamera().getPosition());
-            V origin=new V(0,split.sourceGround(),0);
+            double seamX=SplitAxisControls.seamX(split.session());
+            V origin=new V(seamX,split.sourceGround(),0);
             if(target!=null){
                Opening side=new Opening(origin,Face.WEST,144,112);
-               Preview address=new Preview(BlockPos.ZERO,true,false,0,split.targetGround(),0,List.of());
+               Preview address=new Preview(BlockPos.ZERO,true,false,seamX,split.targetGround(),0,List.of());
                deferred=new DeferredAperture(var0,var1.level,target,side,eye,origin,address,split,split.targetGround());
             }
             return;
@@ -341,9 +343,9 @@ public final class PreviewClient {
    }
 
    private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6) {
-      return drawRealAperture(var0,var1,var2,var3,var4,var5,var6,null);
+      return drawRealAperture(var0,var1,var2,var3,var4,var5,var6,null,false);
    }
-   private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6, RenderTarget nativeView) {
+   private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6, RenderTarget nativeView,boolean invertMask) {
       RenderTarget var7 = var1.getMainRenderTarget();
       int drawFramebuffer=GL11.glGetInteger(36006);
       boolean shader=false;
@@ -384,7 +386,7 @@ public final class PreviewClient {
             quad(var8,var3.corners(),var4,-1);
             BUFFERS.endBatch(STENCIL_MASK);
             GL11.glStencilMask(0);
-            GL11.glStencilFunc(514, 128, 128);
+            GL11.glStencilFunc(invertMask ? GL11.GL_NOTEQUAL : GL11.GL_EQUAL,128,128);
             GL11.glStencilOp(7680, 7680, 7680);
             double var9 = var6.upward() ? 127.125 : Math.ceil(var6.targetY()) + 0.125;
             if(nativeView!=null){
