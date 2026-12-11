@@ -25,6 +25,7 @@ def check(run, kind):
     hit_total=0
     judgments=[]
     active=False
+    last_token=None
     for token in run:
         if token.startswith("start "):
             if active: raise ValueError(f"{kind}: new note without previous stop")
@@ -36,10 +37,19 @@ def check(run, kind):
         else:
             judgment,count=token.split()
             verdict=judgment.split("=")[1]
+            cue=len(judgments)
+            if kind=="baseline" and (verdict!="HIT" or last_token!="stop"
+                    or len(events)!=cue+1 or cue>=len(EXPECTED) or events[-1]!=EXPECTED[cue]):
+                raise ValueError(f"{kind}: cue {cue+1} must hit immediately after stopping its matching voice")
+            if kind=="wrong-valve" and cue==0 and (not events or events[0]==EXPECTED[0] or verdict!="FAULT"):
+                raise ValueError(f"{kind}: first wrong pitch must sound before its fault")
+            if kind=="held-breath" and (not active or len(events)!=1 or verdict!="FAULT"):
+                raise ValueError(f"{kind}: single voice must still be held at every fault")
             hit_total+=verdict=="HIT"
             if int(count.split("=")[1])!=hit_total:
                 raise ValueError(f"{kind}: incorrect cumulative count")
             judgments.append(verdict)
+        last_token=token
     if active: raise ValueError(f"{kind}: final note did not stop")
     if len(judgments)!=len(EXPECTED):
         raise ValueError(f"{kind}: only {len(judgments)} of ten cues resolved")
