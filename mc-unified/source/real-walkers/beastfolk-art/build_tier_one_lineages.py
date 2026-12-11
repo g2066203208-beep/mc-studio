@@ -37,6 +37,8 @@ def animal(x,slim,kind,m):
     t={}
     # Root starts against the back of vanilla waist. Tail remains behind then curls sideways.
     centers=[(1,2,14),(1,3,14),(1,4,14),(2,4,14),(2,5,14),(3,5,14),(4,5,14),(4,5,15),(5,5,15),(5,5,16)]
+    if kind!='fox':
+        centers += [(5,5,17),(6,5,17),(7,5,17),(7,5,18)]
     if kind=='fox':
         centers += [(6,5,16),(7,5,16),(7,5,17),(8,5,17),(9,5,17),(9,5,18)]
     for n,(u,v,w) in enumerate(centers):
@@ -117,7 +119,7 @@ area('Window key',(-3,-5,7),480,5,(1,.91,.80))
 area('Cool face',(3,-5,3),340,5,(.82,.93,1))
 area('Rim',(0,4,5),530,4,(.71,.87,1))
 scene.world.use_nodes=True; bg=scene.world.node_tree.nodes.get('Background'); bg.inputs[0].default_value=(.125,.160,.18,1);bg.inputs[1].default_value=.32
-bpy.ops.object.camera_add(location=(.45,-12,2.95));cam=bpy.context.object;aim(cam,(0,0,2.12));cam.data.type='ORTHO';cam.data.ortho_scale=6.55;scene.camera=cam
+bpy.ops.object.camera_add(location=(1.3,-12,3.1));cam=bpy.context.object;aim(cam,(0,0,2.20));cam.data.type='ORTHO';cam.data.ortho_scale=6.94;scene.camera=cam
 scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1
 scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=1550;scene.render.resolution_y=1140;scene.render.resolution_percentage=100
