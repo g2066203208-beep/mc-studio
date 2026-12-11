@@ -17,6 +17,8 @@ CP="$(cat "$T/classpath"):$(paste -sd : "$T/build/moddev/clientLegacyClasspath.t
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SaxFingeringCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.SaxManualInputCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TrumpetFingeringCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TrumpetGuideCheck
+"$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TrumpetValveRegionsCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.ThereminFieldCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.TromboneSlideCheck
 "$J/java" -cp "$O/tests:$O:$CP" dev.realwalkers.aquaticorchestra.HandpanSurfaceCheck
