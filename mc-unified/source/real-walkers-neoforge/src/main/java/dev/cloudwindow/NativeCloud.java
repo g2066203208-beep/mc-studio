@@ -97,6 +97,7 @@ public final class NativeCloud {
    }
 
    private static Runnable open(Aperture var0) {
+      if (CeHeavenBridge.ENABLED) return CeHeavenBridge.open(var0);
       if (active.containsKey(var0.owner())) {
          throw new IllegalStateException("Only one open gate per angel");
       } else {

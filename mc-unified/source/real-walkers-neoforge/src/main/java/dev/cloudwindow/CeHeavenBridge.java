@@ -1,0 +1,77 @@
+package dev.cloudwindow;
+
+import angelgate.PortalBridge.Aperture;
+import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+/** Optional CE owner for a real pair opened by the existing angel gate. */
+final class CeHeavenBridge {
+    static final boolean ENABLED = Boolean.getBoolean("angelgate.ceBackend");
+    private static final ResourceLocation ID = ResourceLocation.parse("immersive_portals:portal");
+    private static final Set<UUID> OPENERS = new HashSet<>();
+    private CeHeavenBridge() {}
+
+    static Runnable open(Aperture gate) {
+        ServerLevel source = gate.source();
+        ServerLevel target = source.getServer().getLevel(gate.dimension());
+        if (!source.getServer().isSameThread() || target == null || !OPENERS.add(gate.owner())) {
+            throw new IllegalStateException("CE gate needs a live destination and one opening per angel");
+        }
+        Entity outward = null;
+        Entity inward = null;
+        try {
+            var type = BuiltInRegistries.ENTITY_TYPE.getOptional(ID).orElseThrow(
+                () -> new IllegalStateException("Immersive Portals CE dependency is not loaded"));
+            outward = type.create(source);
+            if (outward == null) throw new IllegalStateException("CE could not allocate a portal entity");
+            Class<?> portal = Class.forName("qouteall.imm_ptl.core.portal.Portal");
+            Class<?> api = Class.forName("qouteall.imm_ptl.core.api.PortalAPI");
+            if (!portal.isInstance(outward)) throw new IllegalStateException("Unexpected CE portal registry type");
+            // Use the crossed pane plane in each dimension, not the legacy arrival offset.
+            Vec3 remote = Vec3.atLowerCornerOf(BlockPos.containing(gate.destination()))
+                .add(0.5, 0.125, 0.5);
+            int paneY = source.dimension() == net.minecraft.world.level.Level.OVERWORLD
+                ? angelgate.Gate.HEAVEN_FLOOR : angelgate.Gate.ALTITUDE;
+            remote = new Vec3(remote.x, paneY + 0.125, remote.z);
+            outward.setPos(gate.origin().x, gate.origin().y, gate.origin().z);
+            set(portal, outward, "setAxisW", Vec3.class, gate.horizontal());
+            set(portal, outward, "setAxisH", Vec3.class, gate.vertical());
+            set(portal, outward, "setWidth", double.class, 1.0);
+            set(portal, outward, "setHeight", double.class, 1.0);
+            set(portal, outward, "setDestDim", ResourceKey.class, gate.dimension());
+            set(portal, outward, "setDestination", Vec3.class, remote);
+            Method reverse = api.getMethod("createReversePortal", portal);
+            inward = (Entity) reverse.invoke(null, outward);
+            if (inward == null || inward.level() != target || !source.addFreshEntity(outward) || !target.addFreshEntity(inward)) {
+                throw new IllegalStateException("CE did not publish both sides of the cloud gate");
+            }
+            org.slf4j.LoggerFactory.getLogger("ce_heaven_portal").info("CE_HEAVEN_PORTAL opened {} -> {} via actual angel gate",
+                source.dimension().location(), target.dimension().location());
+            Entity first = outward, second = inward;
+            return () -> {
+                OPENERS.remove(gate.owner());
+                first.discard();
+                second.discard();
+            };
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            if (inward != null) inward.discard();
+            if (outward != null) outward.discard();
+            OPENERS.remove(gate.owner());
+            throw new IllegalStateException("CE cloud gate could not open; native crossing was not started", failure);
+        }
+    }
+
+    private static void set(Class<?> portal, Entity entity, String name, Class<?> type, Object value)
+        throws ReflectiveOperationException {
+        portal.getMethod(name, type).invoke(entity, value);
+    }
+}
