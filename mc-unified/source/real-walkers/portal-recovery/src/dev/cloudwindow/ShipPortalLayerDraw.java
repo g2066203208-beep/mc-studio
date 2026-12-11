@@ -29,33 +29,67 @@ final class ShipPortalLayerDraw {
      * This does not create a second ClientSubLevel or alter the aperture mask.
      */
     static int draw(LayerFrame frame,RenderLevelStageEvent event,Side side,V sceneTranslation){
-        if(frame.quads().isEmpty())return 0;
-        RenderSystem.assertOnRenderThread();
-        var rawEye=event.getCamera().getPosition();
-        var camera=new V(rawEye.x,rawEye.y,rawEye.z);
-        var layer=frame.layer();
-        try(var bytes=new ByteBufferBuilder(Math.min(layer.bufferSize(),1<<18))){
-            var builder=new BufferBuilder(bytes,layer.mode(),layer.format());
+        try(var preview=new Session(frame.owner())){
+            return preview.draw(frame,event,side,sceneTranslation);
+        }
+    }
+    /** Render-thread resources are reused per crossing and released when that crossing or level closes. */
+    static final class Session implements AutoCloseable {
+        private static final int MAX_LAYERS=8;
+        private final UUID owner;
+        private final java.util.Map<RenderType,Upload> layers=new java.util.IdentityHashMap<>();
+        private boolean closed;
+        Session(UUID owner){this.owner=java.util.Objects.requireNonNull(owner);}
+        int draw(LayerFrame frame,RenderLevelStageEvent event,Side side,V sceneTranslation){
+            if(closed||!owner.equals(frame.owner()))throw new IllegalStateException("wrong crossing render resource owner");
+            if(frame.quads().isEmpty())return 0;
+            RenderSystem.assertOnRenderThread();
+            var layer=frame.layer();
+            var buffers=layers.get(layer);
+            if(buffers==null){
+                if(layers.size()>=MAX_LAYERS)return 0;
+                buffers=new Upload(layer);
+                layers.put(layer,buffers);
+            }
+            var rawEye=event.getCamera().getPosition();
+            var camera=new V(rawEye.x,rawEye.y,rawEye.z);
+            buffers.bytes.clear();
+            var builder=new BufferBuilder(buffers.bytes,layer.mode(),layer.format());
             int vertices=0;
-            for(var split:frame.quads())vertices+=ShipPortalBakedRenderer.emit(split,side,camera,sceneTranslation,layer.format(),builder);
+            for(var split:frame.quads())
+                vertices+=ShipPortalBakedRenderer.emit(split,side,camera,sceneTranslation,layer.format(),builder);
             if(vertices==0)return 0;
             var data=builder.buildOrThrow();
-            // VertexBuffer.upload owns and closes data, matching DetachedDestination's upload path.
-            try(var buffer=new VertexBuffer(VertexBuffer.Usage.DYNAMIC)){
-                layer.setupRenderState();
-                try{
-                    var shader=RenderSystem.getShader();
-                    buffer.bind();
-                    if(shader==null){data.close();return 0;}
-                    buffer.upload(data);
-                    buffer.drawWithShader(event.getModelViewMatrix(),event.getProjectionMatrix(),shader);
-                }finally{
-                    VertexBuffer.unbind();
-                    layer.clearRenderState();
-                }
+            layer.setupRenderState();
+            try{
+                var shader=RenderSystem.getShader();
+                buffers.buffer.bind();
+                if(shader==null){data.close();return 0;}
+                buffers.buffer.upload(data);
+                buffers.buffer.drawWithShader(event.getModelViewMatrix(),event.getProjectionMatrix(),shader);
+            }finally{
+                VertexBuffer.unbind();
+                layer.clearRenderState();
             }
             return vertices;
         }
+        @Override public void close(){
+            if(closed)return;
+            if(!layers.isEmpty())RenderSystem.assertOnRenderThread();
+            closed=true;
+            for(var upload:layers.values())upload.close();
+            layers.clear();
+        }
+    }
+    private static final class Upload implements AutoCloseable {
+        final ByteBufferBuilder bytes;
+        final VertexBuffer buffer;
+        Upload(RenderType type){
+            bytes=new ByteBufferBuilder(Math.min(type.bufferSize(),1<<18));
+            try{buffer=new VertexBuffer(VertexBuffer.Usage.DYNAMIC);}
+            catch(RuntimeException|Error e){bytes.close();throw e;}
+        }
+        @Override public void close(){try{buffer.close();}finally{bytes.close();}}
     }
 
     private ShipPortalLayerDraw(){}
