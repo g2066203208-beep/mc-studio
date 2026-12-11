@@ -4,7 +4,6 @@
   "package": "dev.cloudwindow.mixin.sablehandoff",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "NativeCloudOccupiedSceneReadyMixin",
     "GateComparisonLifetimeMixin",
     "WideSurveyCoverageMixin"
   ],

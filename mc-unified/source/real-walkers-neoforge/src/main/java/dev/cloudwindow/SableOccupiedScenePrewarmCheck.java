@@ -18,8 +18,11 @@ public final class SableOccupiedScenePrewarmCheck {
         try(var jar=new JarFile(Path.of(inputs[0]).toFile())){
             var n=read(jar,"dev/cloudwindow/NativeCloud");
             String ready="Ldev/cloudwindow/ScenePackets$Ready;";
-            var callback=n.methods.stream().filter(m->m.name.equals("lambda$packets$4")).findFirst().orElseThrow();
-            check(callback.desc.equals("(Lnet/neoforged/neoforge/network/handling/IPayloadContext;"+ready+")V"),"ready selector ABI");
+            var callback=n.methods.stream().filter(m->m.name.equals("acceptSceneReady")).findFirst().orElseThrow();
+            check(callback.desc.equals("(Lnet/neoforged/neoforge/network/handling/IPayloadContext;"+ready+")V"),"stable ready handler ABI");
+            check(java.util.Arrays.stream(callback.instructions.toArray()).anyMatch(ins->
+                ins instanceof MethodInsnNode m&&m.owner.equals("dev/cloudwindow/SableOccupiedScenePrewarm")&&m.name.equals("acknowledge")),
+                "stable handler dispatches occupied ACK");
             var scene=read(jar,"dev/cloudwindow/SceneClient");
             var prepare=scene.methods.stream().filter(m->m.name.equals("prepareFrame")).findFirst().orElseThrow();
             int meshReady=-1,send=-1;
@@ -38,6 +41,6 @@ public final class SableOccupiedScenePrewarmCheck {
         var id=UUID.randomUUID();
         check(!SableOccupiedScenePrewarm.ackMatches(id,id,3)&&SableOccupiedScenePrewarm.ackMatches(id,id,4)
             &&!SableOccupiedScenePrewarm.ackMatches(id,UUID.randomUUID(),4),"early and unrelated ACKs refused");
-        System.out.println("SableOccupiedScenePrewarmCheck: R6 real packet/mixin ABI, mesh-before-ack, bounded arrival, and gate token checks passed.");
+        System.out.println("SableOccupiedScenePrewarmCheck: stable real packet ABI, mesh-before-ack, bounded arrival, and gate token checks passed.");
     }
 }

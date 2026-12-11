@@ -76,18 +76,21 @@ public final class NativeCloud {
                }
             }))
          .playToClient(ScenePackets.VisibleBlock.TYPE,ScenePackets.VisibleBlock.CODEC,(p,c)->c.enqueueWork(()->SceneClient.receiveVisibleBlock(p)))
-         .playToServer(Ready.TYPE, Ready.CODEC, (var0x, var1) -> var1.enqueueWork(() -> {
-               if (!(var1.player() instanceof ServerPlayer player)) return;
-               for (Open aperture : active.values()) {
-                  Flight flight = aperture.flights.get(player.getUUID());
-                  if (flight != null && flight.sceneId.equals(var0x.gate())
-                     && flight.nextPiece == coverage(aperture)*coverage(aperture) && player.serverLevel() == aperture.a.source()
-                     && previewDistanceSq(player.position(),aperture.a.origin()) < 256.0) {
-                     flight.sceneReady = true;
-                     break;
-                  }
-               }
-            }));
+         .playToServer(Ready.TYPE,Ready.CODEC,(ready,ctx)->ctx.enqueueWork(()->acceptSceneReady(ctx,ready)));
+   }
+
+   private static void acceptSceneReady(net.neoforged.neoforge.network.handling.IPayloadContext ctx,Ready ready) {
+      if (!(ctx.player() instanceof ServerPlayer player)) return;
+      SableOccupiedScenePrewarm.acknowledge(player,ready);
+      for (Open aperture : active.values()) {
+         Flight flight = aperture.flights.get(player.getUUID());
+         if (flight != null && flight.sceneId.equals(ready.gate())
+            && flight.nextPiece == coverage(aperture)*coverage(aperture) && player.serverLevel() == aperture.a.source()
+            && previewDistanceSq(player.position(),aperture.a.origin()) < 256.0) {
+            flight.sceneReady = true;
+            break;
+         }
+      }
    }
 
    private static Runnable open(Aperture var0) {
