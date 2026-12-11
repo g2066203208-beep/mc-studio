@@ -49,12 +49,19 @@ public final class SableClientHandoffQa {
     private static final class Client {
         private record Pending(Prepare request,ClientPacketListener connection,long deadline) {}
         private static Pending handoff;
+        private static String lastStage;
+        private static void report(String stage,Object detail){
+            if(stage.equals(lastStage))return;
+            lastStage=stage;
+            LOG.info("SABLE_CLIENT_HANDOFF stage={} detail={}",stage,detail);
+        }
         static void accept(Prepare p){
             if(!ENABLED)return;
             var mc=Minecraft.getInstance();
             if(mc.level==null||mc.getConnection()==null||p.from.equals(p.to)
                 ||!mc.level.dimension().location().equals(p.from)
                 ||!Double.isFinite(p.arrival.x)||!Double.isFinite(p.arrival.y)||!Double.isFinite(p.arrival.z))return;
+            lastStage=null;
             handoff=new Pending(p,mc.getConnection(),System.nanoTime()+2_000_000_000L);
             LOG.info("SABLE_CLIENT_HANDOFF armed destination={} hull={}",p.to,p.hull);
         }
@@ -68,11 +75,14 @@ public final class SableClientHandoffQa {
                 LOG.info("SABLE_CLIENT_HANDOFF cleared without binding destination={}",dimension);
                 handoff=null;return false;
             }
-            if(!request.to.equals(dimension))return false;
+            if(!request.to.equals(dimension)){report("await-dimension",dimension);return false;}
             // Walk-off or a different spawn is not a warrant to drag a player back.
-            if(player.position().distanceToSqr(request.arrival)>2.25){handoff=null;return false;}
+            double displacement2=player.position().distanceToSqr(request.arrival);
+            if(displacement2>2.25){report("left-arrival-envelope",displacement2);handoff=null;return false;}
             var plots=SubLevelContainer.getContainer(world);
-            if(plots==null||!(plots.getSubLevel(request.hull) instanceof ClientSubLevel ship)||!ship.isFinalized())return true;
+            if(plots==null){report("await-plot-container",dimension);return true;}
+            if(!(plots.getSubLevel(request.hull) instanceof ClientSubLevel ship)){report("await-native-hull",request.hull);return true;}
+            if(!ship.isFinalized()){report("await-finalize",request.hull);return true;}
             var pos=player.position();
             var foot=ship.logicalPose().transformPositionInverse(new Vector3d(pos.x,pos.y,pos.z));
             var block=BlockPos.containing(foot.x,foot.y-.08,foot.z);
@@ -84,10 +94,10 @@ public final class SableClientHandoffQa {
                     supported=true;break;
                 }
             }
-            if(!supported)return true;
+            if(!supported){report("await-foot-collision", java.util.List.of(block,foot,state.toString()));return true;}
             var nativeMovement=(EntityMovementExtension)(Object)player;
             nativeMovement.sable$setTrackingSubLevel(ship);
-            if(nativeMovement.sable$getTrackingSubLevel()!=ship)return true;
+            if(nativeMovement.sable$getTrackingSubLevel()!=ship){report("await-native-tracking",request.hull);return true;}
             handoff=null;
             LOG.info("SABLE_CLIENT_HANDOFF native deck restored dimension={} block={}",dimension,block);
             return false;
