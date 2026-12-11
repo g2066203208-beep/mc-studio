@@ -68,6 +68,7 @@ final class SableOccupiedCrossing {
             // it consumes the active tracked sublevel. Transfer that one native association only
             // after independently verifying that the mapped solid deck actually supports the feet.
             assertMatchingSupport(hull,dst,start,finish);
+            SableClientHandoffQa.send(rider,dst,to,finish);
             var moved=rider.changeDimension(new DimensionTransition(to,finish,motion,yaw,pitch,DimensionTransition.DO_NOTHING));
             if(moved!=rider||rider.serverLevel()!=to)throw new IllegalStateException("rider did not arrive");
             // This is the player's own velocity. Sable resumes delivery of deck motion on native contact.
