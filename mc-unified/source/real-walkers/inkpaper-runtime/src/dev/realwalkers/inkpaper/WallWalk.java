@@ -1,0 +1,54 @@
+package dev.realwalkers.inkpaper;
+
+/** A paper-form surface path, not a volume noclip rule. No unavailable block is traversable. */
+final class WallWalk {
+    record Cell(int x,int y,int z){
+        Cell add(Face f){return new Cell(x+f.x,y,z+f.z);}
+        Cell up(){return new Cell(x,y+1,z);}
+    }
+    enum Face {
+        NORTH(0,-1), EAST(1,0), SOUTH(0,1), WEST(-1,0);
+        final int x,z;
+        Face(int x,int z){this.x=x;this.z=z;}
+        Face tangent(int sign){return values()[(ordinal()+(sign>0?1:3))&3];}
+    }
+    enum Change { STRAIGHT, OUTER_CORNER, BLOCKED, DETACHED }
+    interface World {
+        boolean loaded(Cell p);
+        boolean supports(Cell p,Face direction);
+        boolean air(Cell p);
+    }
+    record Anchor(Cell wall,Face normal){}
+    record Step(Change change, Anchor anchor){}
+    record Pose(double x,double z,double nx,double nz){}
+
+    static Step advance(World world,Anchor a,int sideways){
+        if(sideways!=1&&sideways!=-1)throw new IllegalArgumentException("left or right required");
+        if(!holds(world,a.wall,a.normal)||!empty(world,a.wall.add(a.normal)))return new Step(Change.DETACHED,a);
+        var tangent=a.normal.tangent(sideways);
+        var next=a.wall.add(tangent);
+        var diagonal=next.add(a.normal);
+        if(!empty(world,diagonal))return new Step(Change.BLOCKED,a);
+        if(holds(world,next,a.normal))return new Step(Change.STRAIGHT,new Anchor(next,a.normal));
+        if(empty(world,next)&&holds(world,a.wall,tangent))
+            return new Step(Change.OUTER_CORNER,new Anchor(a.wall,tangent));
+        return new Step(Change.BLOCKED,a);
+    }
+    private static boolean holds(World world,Cell w,Face f){
+        return world.loaded(w)&&world.loaded(w.up())&&world.supports(w,f)&&world.supports(w.up(),f);
+    }
+    private static boolean empty(World world,Cell w){
+        return world.loaded(w)&&world.loaded(w.up())&&world.air(w)&&world.air(w.up());
+    }
+    static Pose outerPose(Anchor from,Anchor to,double progress,double clearance){
+        Face a=from.normal,b=to.normal;
+        if(!from.wall.equals(to.wall)||a.x*b.x+a.z*b.z!=0||!Double.isFinite(progress)||!(clearance>0))throw new IllegalArgumentException();
+        var w=from.wall;
+        double q=Math.min(1,Math.max(0,progress));
+        double t=q*q*(3-2*q)*Math.PI*.5;
+        double nx=a.x*Math.cos(t)+b.x*Math.sin(t),nz=a.z*Math.cos(t)+b.z*Math.sin(t);
+        double x0=w.x+.5+.5*(a.x+b.x),z0=w.z+.5+.5*(a.z+b.z);
+        return new Pose(x0+nx*clearance,z0+nz*clearance,nx,nz);
+    }
+    private WallWalk(){}
+}
