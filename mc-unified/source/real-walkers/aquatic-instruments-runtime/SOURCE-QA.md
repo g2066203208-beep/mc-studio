@@ -17,9 +17,12 @@ Java 21、Gradle 9.2.1、NeoForge 21.1.268。源码入口不装、不解包、�
 `cue,from_s,to_s`，cue 为 MIDI 或 `rest`。运行
 `python3 tests/verify_horn_audio.py game.wav horn-windows.csv`（FFmpeg、NumPy）。这与客户端日志检查分开；
 测的是音高和相对静音，不代替整段录像，时间段不要包含还在衰减的起止边缘或背景音乐。
-
 ## 圆号采样长度预检（16:37）
 逐条解码 44 个本地实录至 8 kHz 单声道，按 50 ms 窗口核对每条音的有效段。
 文件长度 2.198–3.033 秒；阈值取固定 RMS 0.005 与各音最大窗 RMS 的 7.5% 较高者。
 这组练习里的 MIDI 53/55/57/59/60 到最后有效窗口至少 2.35 秒，足够覆盖最长 1.50 秒的谱音。
 这只排除了样本过短的风险，不证明实际客户端松键、起音延时或超过样本长度的自由长吹已验收。
+
+夹具准备：`python3 qa/prepare_horn_fixture.py <已有演示存档> <新的实机目录>`。确认唯一测试锁空闲
+且没有航空学已排任务之后，用 `-PorchestraQaRunDir=<新的实机目录> -PqaWorld=OrchestraHornPracticeQA`
+启动源码客户端；这个副本不导入正式测试场设置、旧模组 JAR 或世界锁文件。
