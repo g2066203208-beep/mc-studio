@@ -34,6 +34,8 @@ mapfile -d '' tests < <(find "$S/tests" -name '*.java' -print0 | sort -z)
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.ShipRiderMotionCheck
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.PortalFrameTelemetryCheck
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.PortalTerrainContactsCheck
+ "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.ShipPortalAxisStopCheck
+ "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.DeckSeamContinuityCheck
 cp "$B" "$O/preview.jar"
 python3 - "$B" "$O/classes" <<'PYJSON'
 import json,sys,zipfile
