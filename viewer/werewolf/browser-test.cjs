@@ -6,9 +6,11 @@ const fs=require('fs'),assert=require('node:assert/strict');
  fs.mkdirSync('werewolf-qa',{recursive:true});
  for(const [label,viewport] of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}]]){
   const page=await browser.newPage({viewport,deviceScaleFactor:1,hasTouch:label==='mobile',isMobile:label==='mobile'});
-  page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+  page.on('pageerror',e=>{errors.push(e.message);console.error('BROWSER_PAGE_ERROR',e.stack||e.message);});page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
   await page.goto((process.env.WEREWOLF_URL||'http://127.0.0.1:8768/werewolf/'),{waitUntil:'networkidle',timeout:90000});
-  await page.waitForFunction(()=>window.werewolfQA?.renderer.info.render.triangles>100,{timeout:90000});
+  try{await page.waitForFunction(()=>window.werewolfQA?.renderer.info.render.triangles>100||document.querySelector('#error')?.textContent,null,{timeout:20000});
+  assert(await page.evaluate(()=>!!window.werewolfQA?.renderer.info.render.triangles),'initialization '+await page.locator('#error').textContent());
+  }catch(e){await page.screenshot({path:'werewolf-qa/'+label+'-startup-failure.png'});fs.writeFileSync('werewolf-qa/'+label+'-startup-errors.json',JSON.stringify({errors,html:await page.content()},null,2));throw e;}
   const info=await page.evaluate(()=>({parts:werewolfQA.parts,joints:werewolfQA.joints,triangles:werewolfQA.renderer.info.render.triangles,eyes:werewolfQA.eyes.length}));
   assert.equal(info.parts,130);assert.equal(info.joints,26);assert.equal(info.eyes,2);assert(info.triangles>=130*12);
   await page.locator('#motion').click();await page.locator('[data-view=front]').click();await page.waitForTimeout(600);

@@ -224,7 +224,7 @@ shape('nape hair',[0,2.54,30.59],[6.48,1.13,4.05],[-7,0,0],'mane','hair');
  [2.24,-2.44,32.45,1.26,2.14,[-14,17,18]]
 ].forEach(([x,y,z,w,l,r],i)=>shape('fringe lock '+i,[x,y,z],[w,.43,l],r,i===1?'silver':'mane','hair'));
 // Add tapered top swept locks, aligned to the large head mass.
-for(let i=0;i<3;i++)box('crown lock '+i,'head',[-1.55+i*1.1,.45+i*.19,33.9-i*.13],[1.35,3.9,.55],[7+i*4,-9-i*3,-15+i*7],'mane','hair');
+for(let i=0;i<3;i++)box('crown lock '+i,'head',[-1.55+i*1.1,.45+i*.19,33.9-i*.13],[1.35,3.9,.55],'mane',[7+i*4,-9-i*3,-15+i*7],'hair');
 const ts=[[0,2.0,15.7],[0,4.15,14.55],[0,6.55,13.42],[0,8.86,13.4],[0,10.42,14.18],[0,11.4,14.84]];
 const tn=['tail root','tail mid 1','tail mid 2','tail end','tail point'];
 for(let i=0;i<5;i++){segment(tn[i],ts[i],ts[i+1],[2.12,2.8,2.94,2.05,1.12][i],[2.15,2.68,2.75,2.02,1.1][i],.42,['dark','fur','mane','silver','cream'][i],'');}
@@ -237,3 +237,13 @@ for(const [k,colors] of Object.entries({
  red:'502831 753b45 9a4e53 b86a6a db9290'}))palette[k]=colors.split(' ').map(x=>'#'+x);
 export const geometryCount=parts.length;
 if(Object.keys(bones).length!==26||parts.length!==130)throw Error('V3 geometry count mismatch '+parts.length);
+
+// Validate all data before allocating graphics resources.
+const names=new Set();
+for(const p of parts){
+ if(names.has(p.name))throw Error('Duplicate mesh: '+p.name);names.add(p.name);
+ if(!Array.isArray(p.rot)||p.rot.length!==3||!p.rot.every(Number.isFinite))throw Error('Invalid rotation: '+p.name);
+ if(!Array.isArray(p.c)||p.c.length!==3||!p.c.every(Number.isFinite))throw Error('Invalid center: '+p.name);
+ if(!Array.isArray(p.s)||p.s.length!==3||!p.s.every(x=>Number.isFinite(x)&&x>0))throw Error('Invalid dimensions: '+p.name);
+ if(!Object.hasOwn(palette,p.mat)||!Object.hasOwn(bones,p.bone)||typeof p.detail!=='string')throw Error('Invalid material or bone: '+p.name);
+}

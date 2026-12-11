@@ -322,8 +322,8 @@ jobs:
           PY
           echo "LIVING_SKIN_PUBLIC_HTTP_VERIFIED"
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/?v=${GITHUB_SHA}" -o /tmp/werewolf-live.html
-          grep -q "viewer.mjs?v=5" /tmp/werewolf-live.html
-          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/viewer.mjs?v=5" -o /tmp/werewolf-live.mjs
+          grep -q "viewer.mjs?v=5.1" /tmp/werewolf-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/viewer.mjs?v=5.1" -o /tmp/werewolf-live.mjs
           grep -q "drawEyes" /tmp/werewolf-live.mjs
           echo "WEREWOLF_PUBLIC_HTTP_VERIFIED"
       - name: Verify public Werewolf route after actual Pages deployment
@@ -331,7 +331,7 @@ jobs:
           set -euo pipefail
           url="https://g2066203208-beep.github.io/mc-studio/werewolf/"
           curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "${url}?rev=$GITHUB_SHA" -o /tmp/werewolf-public.html
-          grep -Fq 'viewer.mjs?v=5' /tmp/werewolf-public.html
+          grep -Fq 'viewer.mjs?v=5.1' /tmp/werewolf-public.html
           curl -fsSL --retry 5 --retry-all-errors "${url}model.mjs?rev=$GITHUB_SHA" -o /tmp/werewolf-public-model.mjs
           curl -fsSL --retry 5 --retry-all-errors "${url}viewer.mjs?rev=$GITHUB_SHA" -o /tmp/werewolf-public-viewer.mjs
           grep -q 'function drawEyes' /tmp/werewolf-public-viewer.mjs

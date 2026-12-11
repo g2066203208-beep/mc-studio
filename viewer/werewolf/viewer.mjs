@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {parts,bones,palette} from './model.mjs';
+import {parts,bones,palette} from './model.mjs?v=5.1';
 const S=1024,atlas=document.createElement('canvas');atlas.width=atlas.height=S;
 const ctx=atlas.getContext('2d',{alpha:false});ctx.fillStyle='#181e26';ctx.fillRect(0,0,S,S);
 const F=Math.floor, R=Math.round;
