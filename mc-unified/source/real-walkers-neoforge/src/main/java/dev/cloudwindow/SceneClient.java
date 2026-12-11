@@ -352,6 +352,7 @@ public final class SceneClient {
 
    @SubscribeEvent
    public static void unload(LoggingOut var0) {
+      DetachedDestination.releaseDeferredLight();
       if (stage != null) {
          stage.dispose();
       }

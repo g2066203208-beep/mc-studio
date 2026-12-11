@@ -50,6 +50,61 @@ final class DetachedDestination implements AutoCloseable {
    final ClientLevel level;
    private final LevelRenderer renderer;
    private final java.util.UUID cloudScene;
+   // Separate from the source camera's lightmap, not a full Iris destination pass.
+   private static final boolean DEFERRED_TARGET_LIGHT=Boolean.getBoolean("nativecloud.portalDeferredTargetLightQa");
+   private static net.minecraft.client.renderer.LightTexture deferredTexture;
+   private static ClientLevel deferredLightWorld;
+   private static long deferredLightTick=Long.MIN_VALUE;
+   private static boolean deferredLightLogged;
+   private boolean bindDeferredLight;
+
+   static void releaseDeferredLight(){
+      if(deferredTexture!=null)deferredTexture.close();
+      deferredTexture=null;
+      deferredLightWorld=null;
+      deferredLightTick=Long.MIN_VALUE;
+      deferredLightLogged=false;
+   }
+
+   int drawAfterSourceComposite(RenderLevelStageEvent event,double dx,double dy,double dz){
+      if(!DEFERRED_TARGET_LIGHT)return drawSubmittedLayers(event,dx,dy,dz);
+      var mc=Minecraft.getInstance();
+      var sky=PortalCloudAtmosphereQa.get(cloudScene,level.dimension().location());
+      if(mc.level==null||mc.player==null||sky==null)return drawSubmittedLayers(event,dx,dy,dz);
+      if(deferredTexture==null)deferredTexture=new net.minecraft.client.renderer.LightTexture(mc.gameRenderer,mc);
+      var source=mc.level;
+      int savedLight=RenderSystem.getShaderTexture(2);
+      int savedActive=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL13.GL_ACTIVE_TEXTURE);
+      int savedBound=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+      try{
+         if(deferredLightWorld!=level||deferredLightTick!=sky.tick()){
+            level.setDayTime(sky.daylight());
+            level.setRainLevel(sky.rain());
+            level.setThunderLevel(sky.thunder());
+            // LightTexture reads Minecraft.level synchronously; restore before any draw.
+            mc.level=level;
+            try{
+               deferredTexture.tick();
+               deferredTexture.updateLightTexture(1f);
+            }finally{mc.level=source;}
+            deferredLightWorld=level;
+            deferredLightTick=sky.tick();
+         }
+         bindDeferredLight=true;
+         if(!deferredLightLogged){
+            LOG.info("PORTAL_DEFERRED_TARGET_LIGHT source={} target={} daylight={} rain={}",
+               source.dimension().location(),level.dimension().location(),sky.daylight(),sky.rain());
+            deferredLightLogged=true;
+         }
+         return drawSubmittedLayers(event,dx,dy,dz);
+      }finally{
+         bindDeferredLight=false;
+         RenderSystem.setShaderTexture(2,savedLight);
+         com.mojang.blaze3d.platform.GlStateManager._activeTexture(savedActive);
+         com.mojang.blaze3d.platform.GlStateManager._bindTexture(savedBound);
+      }
+   }
+
    private boolean firstCloudDraw;
    private PortalCloudSheetQa cloudSheet;
    private static final String CLOUD_TEST_OFF = System.getProperty("nativecloud.cloudQaOffFile");
@@ -383,6 +438,7 @@ final class DetachedDestination implements AutoCloseable {
          try{
             var shader=RenderSystem.getShader();
             if(shader==null||mesh.geometry().isInvalid())continue;
+            if(bindDeferredLight)deferredTexture.turnOnLightLayer();
             if(probe!=0){
                RenderSystem.colorMask(false,false,false,false);
                RenderSystem.depthMask(false);

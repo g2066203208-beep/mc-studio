@@ -365,7 +365,9 @@ public final class PreviewClient {
             GL11.glStencilOp(7680, 7680, 7680);
             double var9 = var6.upward() ? 127.125 : Math.ceil(var6.targetY()) + 0.125;
             if(shader){
-               int submitted=var2.drawSubmittedLayers(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
+               int submitted=useDeferredShader()
+                 ?var2.drawAfterSourceComposite(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ())
+                 :var2.drawSubmittedLayers(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
                if(submitted>0&&!shaderTerrainReported){
                   SHADER_LOG.info("PORTAL_SHADER_APERTURE submitted {} real destination land layers to the bound framebuffer",submitted);
                   shaderTerrainReported=true;
