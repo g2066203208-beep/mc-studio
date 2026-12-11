@@ -39,4 +39,12 @@ abstract class PortalDestinationCameraMixin implements PortalGameRendererAccess 
         var camera=PortalDestinationIris.cameraOverride();
         if(camera!=null)result.setReturnValue(camera);
     }
+
+    @Inject(method="renderLevel",at=@At(value="INVOKE",
+        target="Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
+        shift=At.Shift.AFTER),require=0)
+    private void realwalkers$afterSourceWorldReturned(net.minecraft.client.DeltaTracker frame,CallbackInfo callback){
+        if(Boolean.getBoolean("nativecloud.portalAfterLevelReturnQa"))
+            dev.cloudwindow.PreviewClient.afterIrisWorldComposite();
+    }
 }
