@@ -3,14 +3,15 @@ package dev.realwalkers.inkpaper;
 /** A paper-form surface path, not a volume noclip rule. No unavailable block is traversable. */
 final class WallWalk {
     record Cell(int x,int y,int z){
-        Cell add(Face f){return new Cell(x+f.x,y,z+f.z);}
+        Cell add(Face f){return new Cell(x+f.x,y+f.y,z+f.z);}
         Cell up(){return new Cell(x,y+1,z);}
     }
     enum Face {
-        NORTH(0,-1), EAST(1,0), SOUTH(0,1), WEST(-1,0);
-        final int x,z;
-        Face(int x,int z){this.x=x;this.z=z;}
-        Face tangent(int sign){return values()[(ordinal()+(sign>0?1:3))&3];}
+        NORTH(0,0,-1), EAST(1,0,0), SOUTH(0,0,1), WEST(-1,0,0), UP(0,1,0), DOWN(0,-1,0);
+        final int x,y,z;
+        Face(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
+        Face opposite(){return switch(this){case UP->DOWN;case DOWN->UP;default->tangent(1).tangent(1);};}
+        Face tangent(int sign){if(y!=0)throw new IllegalArgumentException();return values()[(ordinal()+(sign>0?1:3))&3];}
     }
     enum Change { STRAIGHT, OUTER_CORNER, BLOCKED, DETACHED }
     interface World {
@@ -47,6 +48,41 @@ final class WallWalk {
     }
     private static boolean empty(World world,Cell w){
         return world.loaded(w)&&world.loaded(w.up())&&world.air(w)&&world.air(w.up());
+    }
+    /** The fold keeps the original wall heading; the two-cell sheet lands inward. */
+    record Fold(Cell edge,Face wall,Face floor){}
+    record FoldPose(double x,double y,double z,double nx,double ny,double nz,double ux,double uy,double uz){}
+    static Fold fold(World world,Anchor a,int direction){
+        if((direction!=1&&direction!=-1)||a.normal.y!=0)throw new IllegalArgumentException();
+        if(!holds(world,a.wall,a.normal)||!empty(world,a.wall.add(a.normal)))return null;
+        var f=direction>0?Face.UP:Face.DOWN;
+        var rim=direction>0?a.wall.up():a.wall;
+        var landing=rim.add(a.normal.opposite());
+        if(!world.loaded(rim)||!world.loaded(landing)||!world.supports(rim,f)||!world.supports(landing,f))return null;
+        if(!airCell(world,rim.add(f))||!airCell(world,landing.add(f))||!airCell(world,rim.add(f).add(a.normal)))return null;
+        return new Fold(rim,a.normal,f);
+    }
+    static boolean supportsFold(World world,Fold p){
+        var next=p.edge.add(p.wall.opposite());
+        return world.loaded(p.edge)&&world.loaded(next)&&world.supports(p.edge,p.floor)&&world.supports(next,p.floor)
+            &&airCell(world,p.edge.add(p.floor))&&airCell(world,next.add(p.floor));
+    }
+    private static boolean airCell(World world,Cell p){return world.loaded(p)&&world.air(p);}
+    static FoldPose foldPose(Fold p,double progress,double gap){
+        if(!Double.isFinite(progress)||!(gap>0))throw new IllegalArgumentException();
+        double q=Math.max(0,Math.min(1,progress));
+        double t=q*q*(3-2*q)*Math.PI*.5,c=Math.cos(t),s=Math.sin(t),d=p.floor.y;
+        var a=p.wall;var b=p.edge;
+        double nx=a.x*c,ny=d*s,nz=a.z*c;
+        double ux=-d*a.x*s,uy=c,uz=-d*a.z*s;
+        // Use a point in the outside quadrant during the turn. Never rotate a
+        // standing two-block sprite through the rim: slide its center to the edge,
+        // then rotate while clear, then slide one block inward along the new face.
+        double shift=Math.cos(2*t);
+        double e=Math.min(1,2*s*c);
+        return new FoldPose(b.x+.5+.5*a.x+nx*(gap+e)-d*ux*shift,
+            b.y+.5+.5*d+ny*(gap+e)-d*uy*shift,
+            b.z+.5+.5*a.z+nz*(gap+e)-d*uz*shift, nx,ny,nz,ux,uy,uz);
     }
     static Pose outerPose(Anchor from,Anchor to,double progress,double clearance){
         Face a=from.normal,b=to.normal;
