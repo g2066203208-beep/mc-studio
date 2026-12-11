@@ -1,0 +1,9 @@
+# JJThunder: westward terrain scout (round 10)
+
+Same Minecraft 1.21.1 / NeoForge 21.1.268 source client as round 9, same JJThunder 0.4.0 save and seed 162601; no shaders. Starting near X=-136, Z=456, four physical westward flights ended near X=-363.5. At each stop the camera was placed 65 blocks above the observed surface and the local region was sampled. The sampled local floor estimates at those camera columns rose from Y1238 to Y1266, Y1291 and Y1332. This west route climbed, rather than finding a lowland.
+
+The local plan windows contained 747, 726, 693 and 663 observed chunks respectively; each is centered at a different position and the drop is not lost data. The saved aggregate grew from 747 to 1089 unique chunks. Replaying the same settlement planner over the full saved archive, not the final moving window, still returned one candidate (X168/Z376) and no connecting road. Observed center heights ranged Y1173–1481 with median Y1306. This does not prove that the world has no lowlands. No new settlement or road was registered in this run; the previous manual QA courier remains in the QA save only.
+
+Separately, source 89898424dd9e72b0c0b239067fb0c788967c060e introduces an atomic settlement-region registration API, without world edits, and persists faction identity. Offline regression admitted two capitals at 480 blocks and a satellite linked by two verified routes (642 stored points), and rejected short spacing, conflicts, cross-country satellite assignment and duplicate batches without partial state. That API was not running in the recorded source client and has not yet been wired to automatic regional ground verification.
+
+Next, choose another transect rather than continuing farther west up the same slope. Use the full archive when scoring and bounded sampling for the active pass. Inter-capital routes may extend beyond a single live chunk window, so refine the parts as loaded and recheck each before any road is built.
