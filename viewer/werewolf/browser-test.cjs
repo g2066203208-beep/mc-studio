@@ -12,9 +12,9 @@ const fs=require('fs'),assert=require('node:assert/strict');
   assert(await page.evaluate(()=>!!window.werewolfQA?.renderer.info.render.triangles),'initialization '+await page.locator('#error').textContent());
   }catch(e){await page.screenshot({path:'werewolf-qa/'+label+'-startup-failure.png'});fs.writeFileSync('werewolf-qa/'+label+'-startup-errors.json',JSON.stringify({errors,html:await page.content()},null,2));throw e;}
   const info=await page.evaluate(()=>({parts:werewolfQA.parts,joints:werewolfQA.joints,triangles:werewolfQA.renderer.info.render.triangles,eyes:werewolfQA.eyes.length}));
-  assert.equal(info.parts,130);assert.equal(info.joints,26);assert.equal(info.eyes,2);assert(info.triangles>=130*12);
+  assert.equal(info.parts,130);assert.equal(info.joints,26);assert.equal(info.eyes,2);assert(info.triangles>300);const clip=await page.evaluate(()=>werewolfQA.clipStats);assert(clip.removedPolygons>0);console.log('WEREWOLF_CLIP',clip);
   await page.locator('#motion').click();await page.locator('[data-view=front]').click();await page.waitForTimeout(600);
-  await page.screenshot({path:'werewolf-qa/'+label+'-front.png'});
+  await page.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-front.png'});
   const art=await page.evaluate(()=>{const a=werewolfQA.atlas,d=a.getContext('2d').getImageData(0,0,a.width,a.height).data,colors=new Set();for(let i=0;i<d.length;i+=4)colors.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);return {width:a.width,height:a.height,colors:colors.size,png:a.toDataURL('image/png').split(',')[1]};});
   assert.equal(art.width,1024);assert.equal(art.height,1024);assert(art.colors>=55,'distinct painted ramp tones');
   fs.writeFileSync('werewolf-qa/'+label+'-atlas.png',Buffer.from(art.png,'base64'));
@@ -42,7 +42,7 @@ const fs=require('fs'),assert=require('node:assert/strict');
   await page.evaluate(()=>document.querySelector('#part-reset').click());
   await page.evaluate(()=>document.querySelector('#part-hide').click());
   await page.locator('[data-view=back]').click();await page.waitForTimeout(300);
-  const camera=await page.evaluate(()=>werewolfQA.camera.position.z);assert(camera<0,'back view');
+  await page.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-back.png'});const camera=await page.evaluate(()=>werewolfQA.camera.position.z);assert(camera<0,'back view');
   await page.close();console.log('WEREWOLF_BROWSER_PASS',label,info,jaws);
  }
  await browser.close();assert.deepEqual(errors,[]);

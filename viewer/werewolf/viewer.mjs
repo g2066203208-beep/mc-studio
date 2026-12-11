@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {parts,bones,palette} from './model.mjs?v=5.1';
+import {parts,bones,palette} from './model.mjs?v=6';
 const S=1024,atlas=document.createElement('canvas');atlas.width=atlas.height=S;
 const ctx=atlas.getContext('2d',{alpha:false});ctx.fillStyle='#181e26';ctx.fillRect(0,0,S,S);
 const F=Math.floor, R=Math.round;
@@ -30,7 +30,7 @@ function patch(w,h,mat,face,detail,name){
  const a=document.createElement('canvas');a.width=w;a.height=h;const c=a.getContext('2d',{alpha:false});
  const ramp=paintRamps[mat],data=c.createImageData(w,h);
  const rgb=ramp.map(s=>[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]);
- const neutral=face===0?1:face===1?4:face===3?2:face===5?2:3;
+ const neutral=face===0?2:face===1?4:face===3?3:face===5?3:3;
  const grid=new Uint8Array(w*h);grid.fill(neutral);
  // Hard, pixel-quantized polygons sampled at the centers of actual texels.
  const P=(tone,...pts)=>{for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
@@ -137,7 +137,7 @@ function patch(w,h,mat,face,detail,name){
    P(4,15,5,22,6,20,13,16,15);P(1,24,20,32,8,32,32,13,32);
  }
  // Darker underside tint via the selected face plane, not a drawn border.
- for(let i=0;i<grid.length;i++){let n=grid[i];if(face===0)n=Math.max(0,n-1);else if(face===1)n=Math.min(6,n+1);let color=rgb[n];data.data[i*4]=color[0];data.data[i*4+1]=color[1];data.data[i*4+2]=color[2];data.data[i*4+3]=255;}
+ for(let i=0;i<grid.length;i++){let n=grid[i];if(furKinds.has(mat)&&!['face','snout','blaze','hair'].includes(detail))n=Math.max(neutral-1,Math.min(neutral+1,n));if(face===0)n=Math.max(0,n-1);else if(face===1)n=Math.min(6,n+1);let color=rgb[n];data.data[i*4]=color[0];data.data[i*4+1]=color[1];data.data[i*4+2]=color[2];data.data[i*4+3]=255;}
  c.putImageData(data,0,0);return a;
 }
 const faces=[[[0,3,2,1],[0,0,-1]],[[4,5,6,7],[0,0,1]],[[0,1,5,4],[0,-1,0]],[[3,7,6,2],[0,1,0]],[[0,4,7,3],[-1,0,0]],[[1,2,6,5],[1,0,0]]];
@@ -171,6 +171,58 @@ for(const p of parts){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
  const mesh=new THREE.Mesh(g,material);mesh.name=p.name;namedMeshes[p.name]=mesh;mesh.quaternion.copy(rotationFor(p.rot));mesh.userData.part=p;mesh.position.copy(coord(p.c).sub(coord(bones[p.bone][1])));joints[p.bone].add(mesh);
 }
+// Exact planar clipping against sibling oriented boxes. Keep UVs and normals on the
+// surviving polygons; do not offset vertices or hide whole meshes. The raw mesh stays
+// available for editing. Coplanar faces use deterministic ownership.
+const rawGeometry=new Map(Object.values(namedMeshes).map(o=>[o.name,o.geometry]));
+const clipStats={sourceTriangles:0,visibleTriangles:0,removedPolygons:0};
+const eps=1e-7;
+const splitPoly=(poly,axis,sign,limit)=>{
+ const inside=[],outside=[];
+ for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length],da=sign*a.q.getComponent(axis)-limit,db=sign*b.q.getComponent(axis)-limit;
+  const ia=da<=eps,ib=db<=eps;
+  (ia?inside:outside).push(a);
+  if(ia!==ib){const f=da/(da-db),p={p:a.p.clone().lerp(b.p,f),q:a.q.clone().lerp(b.q,f),uv:a.uv.clone().lerp(b.uv,f)};inside.push(p);outside.push(p);}
+ }
+ return [inside,outside];
+};
+function removeOccluded(mesh,others){
+ const original=rawGeometry.get(mesh.name),p=original.attributes.position,n=original.attributes.normal,u=original.attributes.uv;
+ const P=[],N=[],U=[],I=[];
+ mesh.updateMatrix();const matrix=mesh.matrix.clone();
+ const boxes=others.filter(o=>o!==mesh).map(o=>{o.updateMatrix();const inv=o.matrix.clone().invert().multiply(matrix);return {o,inv,half:[o.userData.part.s[0]/32,o.userData.part.s[2]/32,o.userData.part.s[1]/32]};});
+ for(let face=0;face<6;face++){
+  const k=face*4,normal=new THREE.Vector3().fromBufferAttribute(n,k);
+  let polys=[[0,1,2,3].map(i=>({p:new THREE.Vector3().fromBufferAttribute(p,k+i),uv:new THREE.Vector2().fromBufferAttribute(u,k+i)}))];
+  for(const {o,inv,half} of boxes){
+   const next=[];
+   for(const poly of polys){
+    let remaining=poly.map(a=>({...a,q:a.p.clone().applyMatrix4(inv)}));
+    // If all vertices are on the same outer plane, keep the higher-priority face.
+    const coplanar=[0,1,2].some(ax=>[-1,1].some(sign=>remaining.every(a=>Math.abs(sign*a.q.getComponent(ax)-half[ax])<eps)&&normal.clone().transformDirection(inv).getComponent(ax)*sign>.9999));
+    if(coplanar&&mesh.id>o.id){next.push(poly);continue;}
+    for(let axis=0;axis<3&&remaining.length>=3;axis++)for(const sign of [-1,1]){
+      if(remaining.length<3)break;
+      const [inside,outside]=splitPoly(remaining,axis,sign,half[axis]);if(outside.length>=3)next.push(outside);remaining=inside;
+    }
+    if(remaining.length>=3)clipStats.removedPolygons++;
+   }
+   polys=next;if(!polys.length)break;
+  }
+  for(const poly of polys){for(let i=1;i+1<poly.length;i++){
+    const a=poly[0],b=poly[i],c=poly[i+1];if(b.p.clone().sub(a.p).cross(c.p.clone().sub(a.p)).lengthSq()<1e-17)continue;
+    for(const q of [a,b,c]){I.push(P.length/3);P.push(...q.p.toArray());N.push(...normal.toArray());U.push(...q.uv.toArray());}
+  }}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);return g;
+}
+function rebuildBone(parent){const siblings=parent.children.filter(o=>o.userData.part);for(const mesh of siblings){
+ const old=mesh.geometry;mesh.geometry=removeOccluded(mesh,siblings);if(old!==rawGeometry.get(mesh.name))old.dispose();
+}}
+for(const j of Object.values(joints))rebuildBone(j);
+clipStats.sourceTriangles=parts.length*12;clipStats.visibleTriangles=Object.values(namedMeshes).reduce((sum,o)=>sum+o.geometry.index.count/3,0);
+console.log('CUBOID_SURFACE_CLIP',clipStats);
 texture.needsUpdate=true;
 const canvas=document.querySelector('#canvas'),stage=document.querySelector('#stage'),renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -199,7 +251,7 @@ function drawEyes(gazeX,gazeY,close,expression){
    const {x,y,w,h,side}=q,px=Math.min(w-2,Math.max(1,Math.round((w-1)/2+gazeX*Math.max(1,w*.22))));
    const py=Math.min(h-1,Math.max(1,Math.round((h-1)/2+gazeY*Math.max(1,h*.17))));
    const fill=(xx,yy,ww,hh,color)=>{if(ww>0&&hh>0){ctx.fillStyle=color;ctx.fillRect(x+xx,y+yy,ww,hh);}};
-   fill(0,0,w,h,'#535c69');
+   fill(0,0,w,h,'#484a59');
    const edge=(side<0?0:w-1),inner=(side<0?w-1:0);
    if(close>=.87){
       fill(0,Math.round(h*.56),w,1,'#23202f');
@@ -207,7 +259,7 @@ function drawEyes(gazeX,gazeY,close,expression){
    }
    // Actual sculpted eye opening: dark upper lashes, warm iris, pupil and two distinct catchlights.
    const y0=Math.max(1,Math.floor(h*.20)),y1=h-2;
-   fill(0,y0,w,Math.max(1,y1-y0+1),'#252332');
+   fill(1,y0,w-2,Math.max(1,y1-y0+1),'#342b37');
    fill(1,y0+1,w-2,Math.max(1,y1-y0-1),'#d8c5b4');
    const iw=Math.max(3,Math.min(w-2,Math.round(w*.58))),ix=Math.max(1,Math.min(w-1-iw,px-Math.floor(iw/2)));
    fill(ix,y0+1,iw,Math.max(1,y1-y0-1),'#704237');
@@ -256,7 +308,7 @@ function tick(t){
  controls.update();renderer.render(scene,camera);
 }
 renderer.setAnimationLoop(tick);
-document.querySelector('#status').textContent='V5 · 像素簇材质 / 4 texels per unit';
+document.querySelector('#status').textContent='V6 · 实体表面裁剪 / 独立骨骼';
 let raw=false;
 document.querySelector('#raw').onclick=e=>{raw=!raw;e.target.setAttribute('aria-pressed',String(raw));for(const mesh of Object.values(namedMeshes))mesh.material=raw?rawMaterial:material;};
 document.querySelector('#atlas-save').onclick=()=>{const a=document.createElement('a');a.href=atlas.toDataURL('image/png');a.download='werewolf-v5-atlas.png';a.click()};
@@ -266,7 +318,7 @@ const defaultRot=new Map(parts.map(p=>[p.name,[...p.rot]]));
 for(const p of parts){const o=document.createElement('option');o.value=p.name;o.textContent=p.name;select.append(o);}
 let helper=null,selected=null;
 function pickPart(name){selected=namedMeshes[name];if(!selected)return;select.value=name;sliders.forEach((s,i)=>{s.value=selected.userData.part.rot[i];s.nextElementSibling.value=s.value+'°';});if(helper){helper.removeFromParent();helper.geometry.dispose();helper.material.dispose();}helper=new THREE.BoxHelper(selected,0xe8c694);scene.add(helper);}
-function setPartRotation(i,value){if(!selected)return;const p=selected.userData.part;p.rot[i]=Number(value);selected.quaternion.copy(rotationFor(p.rot));if(p.name.startsWith('brow '))baseBrow[p.name.endsWith('-1')?-1:1]=selected.quaternion.clone();if(helper)helper.update();}
+function setPartRotation(i,value){if(!selected)return;const p=selected.userData.part;p.rot[i]=Number(value);selected.quaternion.copy(rotationFor(p.rot));rebuildBone(selected.parent);if(p.name.startsWith('brow '))baseBrow[p.name.endsWith('-1')?-1:1]=selected.quaternion.clone();if(helper)helper.update();}
 select.onchange=()=>pickPart(select.value);
 sliders.forEach((s,i)=>s.oninput=()=>{s.nextElementSibling.value=s.value+'°';setPartRotation(i,s.value)});
 document.querySelector('#part-reset').onclick=()=>{if(selected){const r=defaultRot.get(selected.name);r.forEach((v,i)=>setPartRotation(i,v));pickPart(selected.name);}};
@@ -278,4 +330,4 @@ renderer.setAnimationLoop(t=>{tick(t);if(helper){helper.update();renderer.render
 window.partEditor={pickPart,setPartRotation,namedMeshes};
 
 document.querySelector('#count').textContent=parts.length+' 方块';
-window.werewolfQA={parts:parts.length,joints:Object.keys(joints).length,view,renderer,scene,camera,controls,state,setExpression,blink,drawEyes,tick,eyes:eyePatches,atlas,get blinkValue(){return blinkValue},get jawValue(){return jawValue},get signature(){return eyeSignature},rig:joints};
+window.werewolfQA={clipStats,parts:parts.length,joints:Object.keys(joints).length,view,renderer,scene,camera,controls,state,setExpression,blink,drawEyes,tick,eyes:eyePatches,atlas,get blinkValue(){return blinkValue},get jawValue(){return jawValue},get signature(){return eyeSignature},rig:joints};

@@ -235,6 +235,48 @@ for(const [k,colors] of Object.entries({
  mane:'333943 424c59 596674 74818e 9ba7ae',silver:'5a6572 7b8792 929da4 b4bbbd d8d9d5',
  cream:'918679 a99c8b c8b9a5 e0d0b9 f0e1cb',cloth:'171d29 222c39 303e4d 46596a 697c8e',
  red:'502831 753b45 9a4e53 b86a6a db9290'}))palette[k]=colors.split(' ').map(x=>'#'+x);
+// V6: continuous silhouettes, reduced hardware-like facial pieces, shorter neck.
+const tune=(n,c,s,r)=>shape(n,c,s,r);
+for(const p of parts){
+ if(['head','jaw','ear_-1','ear_1'].includes(p.bone)){p.c[0]*=1.10;p.c[2]-=.48;p.s[0]*=1.10;}
+}
+for(const n of ['head','jaw','ear_-1','ear_1']){bones[n][1][0]*=1.10;bones[n][1][2]-=.48;}
+tune('neck',[0,.08,25.5],[4.35,3.95,2.72],[0,0,0]);
+tune('shoulder bridge',[0,.12,23.55],[8.45,4.7,2.55],[0,0,0]);
+tune('waist',[0,.12,18.65],[6.42,4.65,4.5],[0,0,0]);
+tune('ribcage',[0,.12,21.8],[7.25,4.65,5.5],[0,0,0]);
+tune('chest blaze',[0,-2.216,20.7],[3.05,.026,6.62],[0,0,0]);
+tune('abdomen blaze',[0,-2.206,17.98],[2.25,.020,.89],[0,0,0]);
+tune('head volume',[0,.05,29.34],[8.085,5.55,6.1],[0,0,0]);
+tune('brow bridge',[0,-2.705,29.71],[1.0,.045,1.03],[0,0,0]);
+tune('muzzle root',[0,-2.91,27.60],[4.25,1.28,1.85],[-4,0,0]);
+tune('muzzle tip',[0,-3.87,27.62],[3.26,1.36,1.44],[-4,0,0]);
+tune('nose',[0,-4.57,27.94],[1.63,.27,.58],[3,0,0]);
+tune('mouth shadow',[0,-3.56,26.76],[3.13,1.94,.12],[0,0,0]);
+tune('jaw',[0,-3.45,26.44],[3.18,2.08,.47],[0,0,0]);
+tune('mouth interior',[0,-3.51,26.75],[2.73,1.85,.06],[0,0,0]);
+tune('tongue',[0,-3.82,26.79],[1.10,.94,.055],[0,0,0]);
+for(const s of [-1,1]){
+ tune('eye '+s,[s*1.98,-2.746,29.54],[2.50,.046,1.53],[0,0,0]);
+ tune('brow '+s,[s*1.98,-2.767,30.35],[2.11,.045,.16],[0,s*4,0]);
+ tune('lower eyelid '+s,[s*1.98,-2.757,28.75],[2.12,.031,.10],[0,0,0]);
+ tune('upper canine '+s,[s*1.17,-4.05,26.89],[.22,.26,.27],[0,0,0]);
+ tune('fang '+s,[s*1.18,-3.94,26.68],[.18,.20,.17],[0,0,0]);
+ // All three ear segments share an actual rotated centerline; the inner ear is recessed into the front plane.
+ const a=s*16*Math.PI/180,z0=32.75,x0=s*2.57,depth=.45;
+ const ear=(n,t,w,d,l)=>tune(n,[x0+Math.sin(a)*t,depth,z0+Math.cos(a)*t],[w,d,l],[0,s*16,0]);
+ ear('ear root '+s,.70,2.08,1.55,2.02);
+ ear('ear upper '+s,1.92,1.30,1.29,1.60);
+ ear('ear tip '+s,2.85,.65,1.02,.82);
+ tune('inner ear '+s,[x0+Math.sin(a)*.83,depth-.781,z0+Math.cos(a)*.83],[1.10,.022,1.50],[0,s*16,0]);
+ // Tailored vest lies in front of the underlying body rather than cutting across it.
+ tune('vest front '+s,[s*2.39,-2.28,21.05],[1.52,.13,5.80],[0,0,0]);
+ tune('vest side '+s,[s*3.65,.12,21.05],[.18,4.78,5.80],[0,0,0]);
+ tune('lapel '+s,[s*1.80,-2.38,22.95],[.54,.09,2.78],[0,-s*13,0]);
+ for(const n of ['thigh ','knee ','hock ','ankle ']){const p=part(n+s);p.s[0]*=1.13;p.s[1]*=1.07;}
+}
+// Fewer contrasting discontinuities: same material for adjacent crown locks.
+for(const p of parts){if(p.name.startsWith('fringe lock')||p.name.startsWith('crown lock')){p.mat='mane';p.s[1]*=.88;}}
 export const geometryCount=parts.length;
 if(Object.keys(bones).length!==26||parts.length!==130)throw Error('V3 geometry count mismatch '+parts.length);
 
