@@ -1,0 +1,48 @@
+{
+  "title": "深蓝的自由 / Freedom in Blue",
+  "faction": "blue",
+  "status": "two_candidates_pending_user_selection",
+  "generation": {
+    "model": "v6-mini",
+    "instrumental": true,
+    "targetDurationSeconds": 270,
+    "durationStrict": false,
+    "creditsSpent": 10,
+    "stylePrompt": "Instrumental acoustic JAZZ WALTZ, authentic small-combo cool jazz, lyrical modal jazz, 3/4 throughout, 144 quarter-note BPM, relaxed swinging three-beat pulse. Concert grand piano, alto saxophone, warm electric bass, brushed acoustic jazz drums, sparse nylon-string guitar ONLY. Start with an immediately memorable original piano melody and gorgeous rootless jazz voicings, inner voice motion, 6/9 and maj9 colors, tasteful chromatic resolutions, flexible legato, syncopated comping. Intimate sophisticated late-night jazz club recording, human interaction, piano and saxophone melodic improvisation over repeating chorus changes. Deep blue, wistful, elegant, free, quietly passionate, not cheerful. Distinctive singable theme, complete head-solos-head form, composed coda and natural resonance. No vocals, orchestra, synth pads, cinematic score, anime music, elevator muzak, rigid oom-pah waltz, random dissonance, or abrupt cutoff.",
+    "arrangementPrompt": "[Instrumental jazz quintet, 3/4 jazz waltz throughout]\n[Intro — 8 bars: grand piano immediately states a distinctive original four-note rhythmic motif, lyrical melodic answer and rich moving inner voices; no ambient buildup. Bass and brushes enter gently.]\n[Head — 32 bars AABA: alto saxophone states an original memorable songlike theme with clear long phrases, piano answers with flowing broken voicings and tasteful syncopation. Bass moves melodically through chord changes, drums maintain buoyant swing in three, nylon guitar adds sparse offbeat color. Minor/modal bridge, then return to the hook.]\n[Piano solo — 32 bars: develop the theme over the same changes; fluid legato eighth-note phrases and meaningful breaths, motif displacement, contrapuntal inner voices, chromatic approach tones resolve naturally. Build coherent long lines, not random scales. Keep pulse moving.]\n[Saxophone solo — 16 bars: lyrical, warm and intimate, with a rising emotional arc; piano accompaniment responsive, bass and brushes exchange rhythmic ideas. Avoid smooth-jazz clichés.]\n[Head reprise — 32 bars: return to the original theme, richer voicings and subtle countermelody; one earned emotional peak, then gently relax. Keep small jazz combo sound, never orchestral.]\n[Coda — 8 bars: piano and saxophone exchange the opening motif, bass settles, brushes recede; complete the phrase on an open 6/9 or maj9 sonority. Hold the final chord and let natural decay end the performance. No hard cut, no fade while still playing. Shorten solo sections if needed to complete the coda.]"
+  },
+  "tracks": [
+    {
+      "take": "A",
+      "sunoId": "19d44e7a-c37d-49cc-aab4-9b71c2fb1a8d",
+      "url": "https://suno.com/song/19d44e7a-c37d-49cc-aab4-9b71c2fb1a8d",
+      "durationSeconds": 269.76,
+      "providerStatus": "complete",
+      "downloaded": false,
+      "review": {
+        "method": "Suno automated listening",
+        "meter": "3/4",
+        "approxBpm": 136,
+        "naturalEnding": true,
+        "observations": "Small-group cool/modal jazz, piano, upright-sounding bass, brushes and saxophone; recurring theme, distinct piano and sax solos. Guitar not confirmed."
+      }
+    },
+    {
+      "take": "B",
+      "sunoId": "29087383-2dfa-4380-adc0-b4baf27a2315",
+      "url": "https://suno.com/song/29087383-2dfa-4380-adc0-b4baf27a2315",
+      "durationSeconds": 269.48,
+      "providerStatus": "complete",
+      "downloaded": false,
+      "review": {
+        "method": "Suno automated listening",
+        "meter": "3/4",
+        "approxBpm": 135.6,
+        "naturalEnding": true,
+        "observations": "Acoustic small group jazz; recurring sax theme and variations, exploratory piano, bass and light drums. Exact cool/modal substyle and separate piano solo uncertain."
+      }
+    }
+  ],
+  "rights": "Free plan generation; commercial use not cleared",
+  "notes": "两首均为候选，用户未选定。未下载原始音频、未实装。实际乐器可能偏离目标五重奏。"
+}

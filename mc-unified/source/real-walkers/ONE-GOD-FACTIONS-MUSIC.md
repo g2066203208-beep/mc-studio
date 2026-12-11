@@ -26,7 +26,7 @@ V3 · 基础阵营融合音乐与隐藏阵营独立音乐 · 设计记录（非�
  
 玩法：鱼人学习乐器、作曲与实时演奏；实际音符和节奏、曲式可对应治疗、鼓舞、扰乱、风雨和引雷。自由演奏不误触技能；中期分声部支援船队探索遗迹，后期借海域与多人合奏发动海啸。乐器施法是核心，不是点按法杖。
  
-音乐：Cool Jazz × Modal Jazz × Bossa Nova；100–140 BPM；Swing / bossa。
+音乐：Cool Jazz × Modal Jazz × Bossa Nova × Jazz Waltz × Jazz Fusion × Latin Jazz；100–144 BPM；Swing / Bossa / 3/4爵士圆舞曲。
 
 现有乐器映射：三角钢琴 `aquaticorchestra:grand`、中音萨克斯 `aquaticorchestra:saxophone`、电贝斯 `aquaticorchestra:bass`、架子鼓 `aquaticdrums`、民谣吉他 `aquaticorchestra:guitar`。
 
@@ -37,6 +37,8 @@ V3 · 基础阵营融合音乐与隐藏阵营独立音乐 · 设计记录（非�
 文化冲突（提案）：拒绝机械工业的固定节奏束缚和虫族绝对同步。
 
 制作备注：古典吉他是录音目标，现有guitar仅作映射。
+
+首曲《深蓝的自由》两首候选已生成，尚待用户选择；[完整提示词、曲目与自动听感检查](one-god-ocean-theme.json)。
 
 ## 03 机械工业派（orange / wayfarer）
 状态：active_direction

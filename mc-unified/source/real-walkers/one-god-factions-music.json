@@ -89,12 +89,12 @@
       "status": "active_direction",
       "gameplay": "鱼人学习乐器、作曲与实时演奏；实际音符和节奏、曲式可对应治疗、鼓舞、扰乱、风雨和引雷。自由演奏不误触技能；中期分声部支援船队探索遗迹，后期借海域与多人合奏发动海啸。乐器施法是核心，不是点按法杖。",
       "music": {
-        "genre": "Cool Jazz × Modal Jazz × Bossa Nova",
+        "genre": "Cool Jazz × Modal Jazz × Bossa Nova × Jazz Waltz × Jazz Fusion × Latin Jazz",
         "bpm": [
           100,
-          140
+          144
         ],
-        "meter": "Swing / bossa",
+        "meter": "Swing / bossa / 3/4 jazz waltz",
         "instrumentIds": [
           "grand",
           "saxophone",
@@ -106,11 +106,14 @@
         "mood": "自由、浪漫、深邃；即兴、调式与高级和声。",
         "culturalConflict": "拒绝机械工业的固定节奏束缚和虫族绝对同步。",
         "note": "古典吉他是录音目标，现有guitar仅作映射。",
-        "status": "direction_proposal_not_generated",
+        "status": "theme_candidates_generated_pending_user_selection",
         "primaryGenre": "Cool Jazz",
         "fusionGenres": [
           "Modal Jazz",
-          "Bossa Nova"
+          "Bossa Nova",
+          "Jazz Waltz",
+          "Jazz Fusion",
+          "Latin Jazz"
         ],
         "targetRecordingInstruments": [
           "concert grand",
@@ -118,7 +121,8 @@
           "electric bass",
           "jazz drums",
           "classical guitar"
-        ]
+        ],
+        "themeManifest": "one-god-ocean-theme.json"
       }
     },
     {
