@@ -93,8 +93,10 @@ public final class PreviewClient {
             var rendered=new ArrayList<Opening>(next.paired().size());
             for(var pane:next.paired()){
                var origin=pairedRenderOrigin(next.origin(),pane);
+               var exit=PairedFaces.opening(new V(next.preview().targetX(),next.destinationY(),next.preview().targetZ()),
+                  PairedFaces.opposite(pane.face()));
                RenderTarget nativeView=PortalDestinationIris.render(next.event(),next.destination(),
-                  origin.x()-next.preview().targetX(),origin.y()-next.destinationY(),origin.z()-next.preview().targetZ());
+                  origin.x()-next.preview().targetX(),origin.y()-next.destinationY(),origin.z()-next.preview().targetZ(),exit);
                if((!PortalDestinationIris.requested()||nativeView!=null)
                   &&drawRealAperture(next.event(),mc,next.destination(),pane,next.camera(),origin,next.preview(),nativeView,
                      false,next.destinationY(),List.of(pane))){

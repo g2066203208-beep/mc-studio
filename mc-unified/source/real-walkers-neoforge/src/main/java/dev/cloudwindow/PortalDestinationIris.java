@@ -21,6 +21,8 @@ public final class PortalDestinationIris {
     private static final boolean NATIVE_GAME=Boolean.getBoolean("nativecloud.portalNativeGameRendererQa");
     private static final boolean TARGET_DIAGNOSTICS=Boolean.getBoolean("nativecloud.portalNativeVisibilityQa");
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_destination_iris");
+    private static final boolean PAIRED_CLIP=Boolean.getBoolean("nativecloud.portalPairedClipQa");
+    private static WindowGeometry.Opening pairedExit;
     private static TextureTarget image;
     private static net.minecraft.client.renderer.LevelRenderer worldRenderer;
     private static net.minecraft.client.renderer.LightTexture worldLight;
@@ -208,7 +210,19 @@ public final class PortalDestinationIris {
         if(level==boundWorld&&worldRenderer!=null)worldRenderer.setSectionDirtyWithNeighbors(s.x(),s.y(),s.z());
     }
 
+    /** Called only during the nested native GameRenderer draw, with the real target camera set. */
+    public static Matrix4f pairedProjection(Matrix4f original){
+        if(!PAIRED_CLIP||pairedExit==null||cameraOverride==null||!inDestinationPass())return original;
+        var modelView=new Matrix4f().rotation(cameraOverride.rotation().conjugate(new org.joml.Quaternionf()));
+        var projected=RotatingSeamProjection.paired(original,modelView,pairedExit,NativeCloud.vec(cameraOverride.getPosition()));
+        return projected==null?original:projected;
+    }
+
     static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz){
+        return render(event,destination,dx,dy,dz,null);
+    }
+
+    static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz,WindowGeometry.Opening exit){
         if(!ENABLED||inDestinationPass()||failed||!destination.previewReady())return null;
         var mc=Minecraft.getInstance();
         var source=mc.level;
@@ -258,6 +272,7 @@ public final class PortalDestinationIris {
             destination.level.setRainLevel(sky.rain());
             destination.level.setThunderLevel(sky.thunder());
             cameraOverride=new DestinationCamera(event.getCamera(),destination.level,dx,dy,dz);
+            pairedExit=exit;
             if(destinationPipeline==null){
                 destinationPipeline=new IrisRenderingPipeline(pack.getProgramSet(new NamespacedId(boundWorld.dimension().location().toString())));
                 if(destinationPipeline==sourceShader)throw new IllegalStateException("source Iris pipeline alias");
@@ -339,6 +354,7 @@ public final class PortalDestinationIris {
             active=null;
             targetOverride=null;
             cameraOverride=null;
+            pairedExit=null;
             mc.level=source;
             mc.smartCull=sourceCull;
             if(NATIVE_GAME)game.realwalkers$bindPortalRenderFields(gameCamera,gameLight,gameHand);

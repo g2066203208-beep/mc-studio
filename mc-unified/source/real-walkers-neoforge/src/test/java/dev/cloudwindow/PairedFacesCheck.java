@@ -35,6 +35,17 @@ public final class PairedFacesCheck {
             var back=c.add(opposite.n.mul(2.2));
             need(PairedFaces.enter(c,back,opposite.n.mul(-.5),1,p.mask(!nether)).face()==opposite,"opposite return");
         }
+        var exit=PairedFaces.opening(new V(0,0,-4),Face.NORTH);
+        var eye=new V(0,0,0);
+        var bare=new org.joml.Matrix4f().perspective((float)Math.toRadians(70),1,.05f,100);
+        var clip=RotatingSeamProjection.paired(bare,new org.joml.Matrix4f(),exit,eye);
+        need(clip!=null,"target clipping projection");
+        var before=clip.transform(new org.joml.Vector4f(0,0,-5,1));
+        var beyond=clip.transform(new org.joml.Vector4f(0,0,-8,1));
+        need(before.z+before.w<0&&beyond.z+beyond.w>0,"clips foreground, retains real target depth");
+        var near=clip.transform(new org.joml.Vector4f(-1,0,-7,1));
+        var far=clip.transform(new org.joml.Vector4f(-1,0,-14,1));
+        need(Math.abs(near.x/near.w)>Math.abs(far.x/far.w),"retains perspective instead of translating a flat image");
         int rim=ApertureSpectrum.sample(1,0,.42),interior=ApertureSpectrum.sample(0,0,.42);
         need((rim>>>24)>(interior>>>24),"edge stays brighter than the opening");
         need(rim!=ApertureSpectrum.sample(1,0,1.5),"animated color");

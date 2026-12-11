@@ -14,6 +14,16 @@ final class RotatingSeamProjection {
         var plane=new Vector4f((float)(s*n.x()),(float)(s*n.y()),(float)(s*n.z()),(float)(s*eyeDepth));
         return clipped(projection,new Matrix4f(modelView).invert().transpose().transform(plane));
     }
+    static Matrix4f paired(Matrix4f projection,Matrix4f modelView,WindowGeometry.Opening exit,WindowGeometry.V eye) {
+        double side=exit.depth(eye);
+        if(!Double.isFinite(side)||side>=-.015)return null;
+        var n=exit.face().n;
+        // Each point is in eye-relative world space. The positive half-space is
+        // beyond the target-facing exit; do not touch the source projection.
+        var plane=new Vector4f((float)n.x(),(float)n.y(),(float)n.z(),(float)(side+.002));
+        return clipped(projection,new Matrix4f(modelView).invert().transpose().transform(plane));
+    }
+
     static Matrix4f clipped(Matrix4f projection,Vector4f cameraPlane) {
         var q=new Matrix4f(projection).invert().transform(new Vector4f(
             Math.copySign(1,cameraPlane.x), Math.copySign(1,cameraPlane.y),1,1));
