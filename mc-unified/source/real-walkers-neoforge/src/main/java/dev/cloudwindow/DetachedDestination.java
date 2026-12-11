@@ -309,7 +309,7 @@ final class DetachedDestination implements AutoCloseable {
          try{
             drawSubmittedLayers(event,dx,dy,dz,
                section->section.minBlockY()>=surfaceAnchorY-32&&section.minBlockY()<=surfaceAnchorY+48,
-               useDepth?1:2);
+               useDepth?1:2,event.getProjectionMatrix());
          }finally{org.lwjgl.opengl.GL15.glEndQuery(samples);}
       }
    }
@@ -325,11 +325,11 @@ final class DetachedDestination implements AutoCloseable {
    }
 
    int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,java.util.function.Predicate<SectionPos> needsCarry){
-      return drawSubmittedLayers(event,dx,dy,dz,needsCarry,0);
+      return drawSubmittedLayers(event,dx,dy,dz,needsCarry,0,event.getProjectionMatrix());
    }
 
    private int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,
-         java.util.function.Predicate<SectionPos> needsCarry,int probe){
+         java.util.function.Predicate<SectionPos> needsCarry,int probe,Matrix4f projection){
       if(!modelReady())return 0;
       Vec3 camera=event.getCamera().getPosition();
       int submitted=0;
@@ -350,7 +350,7 @@ final class DetachedDestination implements AutoCloseable {
                (float)(mesh.section().minBlockY()+dy-camera.y),
                (float)(mesh.section().minBlockZ()+dz-camera.z));
             mesh.geometry().bind();
-            mesh.geometry().drawWithShader(translated,event.getProjectionMatrix(),shader);
+            mesh.geometry().drawWithShader(translated,projection,shader);
             submitted++;
          }finally{
             if(probe!=0){
@@ -363,6 +363,19 @@ final class DetachedDestination implements AutoCloseable {
          }
       }
       return submitted;
+   }
+
+   int drawRotatingTerrain(RenderLevelStageEvent event,double dx,double dy,double dz,Matrix4f projection){
+      float start=RenderSystem.getShaderFogStart(),end=RenderSystem.getShaderFogEnd();
+      var range=PortalPreviewFog.forTerrain(start,end,event.getCamera().getPosition().y-dy,surfaceAnchorY);
+      try{
+         RenderSystem.setShaderFogStart(range.start());
+         RenderSystem.setShaderFogEnd(range.end());
+         return drawSubmittedLayers(event,dx,dy,dz,section->true,0,projection);
+      }finally{
+         RenderSystem.setShaderFogStart(start);
+         RenderSystem.setShaderFogEnd(end);
+      }
    }
 
    void drawRemoteClouds(RenderLevelStageEvent event,double dx,double dy,double dz) {
