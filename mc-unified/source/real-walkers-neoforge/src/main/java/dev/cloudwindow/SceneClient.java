@@ -229,6 +229,16 @@ public final class SceneClient {
       releaseCarry();
    }
 
+   private static boolean liveRotationSurvey(Stage stage){
+      // A fresh server snapshot renews only the matching authenticated stage.
+      // Stop retaining on gate close/connection change and retain the old behavior elsewhere.
+      if(!Boolean.getBoolean("nativecloud.rotatingSeamPreviewQa")||stage.width<6||
+         System.nanoTime()-stage.created>=900_000_000_000L)return false;
+      var mc=Minecraft.getInstance();
+      return mc.level==stage.source&&mc.getConnection()==stage.connection&&
+         PortalCloudAtmosphereQa.get(stage.gate,stage.dimension)!=null;
+   }
+
    @SubscribeEvent
    public static void prepareFrame(Pre var0) {
       PortalFrameTelemetry.pre();
@@ -243,7 +253,7 @@ public final class SceneClient {
 
       SceneClient.Stage var1 = stage;
       if (var1 != null) {
-         if (System.nanoTime() - var1.created > 20000000000L) {
+         if (System.nanoTime() - var1.created > 20000000000L && !liveRotationSurvey(var1)) {
             stage = null;
             var1.retire(System.nanoTime());
          } else {
