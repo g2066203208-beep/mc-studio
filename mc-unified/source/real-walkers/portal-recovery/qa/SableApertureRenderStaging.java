@@ -19,6 +19,10 @@ import static dev.cloudwindow.ShipPortalSpan.*;
 public final class SableApertureRenderStaging {
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.sableApertureBakedVanillaQA");
     private static Claim frame;
+    record UploadKey(Object sourceLevel,net.minecraft.core.BlockPos pane,boolean upward,java.util.UUID hull){}
+    private static final ShipPortalRenderLease<UploadKey,ShipPortalLayerDraw.Session> UPLOADS=
+        new ShipPortalRenderLease<>(key->new ShipPortalLayerDraw.Session(key.hull()),
+            ShipPortalLayerDraw.Session::close);
     private static final V ZERO=new V(0,0,0);
 
     private static final class CurrentPreview {
@@ -31,7 +35,11 @@ public final class SableApertureRenderStaging {
     }
     static Preview currentPreview(){return CurrentPreview.FIELD==null?null:(Preview)CurrentPreview.FIELD.get();}
 
-    static void reset(){frame=null;}
+    static void reset(){
+        frame=null;if(!ENABLED)return;
+        if(Minecraft.getInstance().level==null){UPLOADS.clear();return;}
+        UPLOADS.nextFrame();
+    }
     public static Iterable<ClientSubLevel> reserve(Iterable<ClientSubLevel> current,RenderType layer,double x,double y,double z,float partial){
         if(!ENABLED||frame!=null||layer!=RenderType.solid()||ModList.get().isLoaded("iris")||ModList.get().isLoaded("sodium")
             ||net.minecraft.client.renderer.GameRenderer.getRendertypeSolidShader()==null||SubLevelRenderer.getDispatcher().getClass()!=VanillaSubLevelRenderDispatcher.class)return current;
@@ -64,7 +72,8 @@ public final class SableApertureRenderStaging {
             if(captured==null||!captured.entirelyBakedStaticOpaque()||captured.layers().size()!=1||captured.layers().getFirst().layer()!=layer)return current;
             var pieces=captured.layers().getFirst();
             if(!hasBoth(pieces))return current;
-            frame=new Claim(preview,SceneClient.preparedFor(preview),pieces,ZERO.minus(offset));
+            var key=new UploadKey(mc.level,pane.immutable(),preview.upward(),pieces.owner());
+            frame=new Claim(preview,SceneClient.preparedFor(preview),pieces,ZERO.minus(offset),key);
             retained.remove(candidate);
             return List.copyOf(retained);
         }catch(LinkageError|RuntimeException ex){
@@ -105,16 +114,16 @@ public final class SableApertureRenderStaging {
         target(c,event);
     }
     private static void source(Claim c,RenderLevelStageEvent e){
-        if(!c.source)c.source=ShipPortalLayerDraw.draw(c.layer,e,Side.SOURCE,ZERO)>0;
+        if(!c.source)c.source=UPLOADS.use(c.uploadKey).draw(c.layer,e,Side.SOURCE,ZERO)>0;
     }
     private static void target(Claim c,RenderLevelStageEvent e){
-        if(!c.target)c.target=ShipPortalLayerDraw.draw(c.layer,e,Side.TARGET,c.translation)>0;
+        if(!c.target)c.target=UPLOADS.use(c.uploadKey).draw(c.layer,e,Side.TARGET,c.translation)>0;
     }
     static final class Claim {
-        final Preview preview;final DetachedDestination scene;final ShipPortalLayerDraw.LayerFrame layer;final V translation;
+        final Preview preview;final DetachedDestination scene;final ShipPortalLayerDraw.LayerFrame layer;final V translation;final UploadKey uploadKey;
         boolean source,target;
-        Claim(Preview preview,DetachedDestination scene,ShipPortalLayerDraw.LayerFrame layer,V translation){
-            this.preview=preview;this.scene=scene;this.layer=layer;this.translation=translation;
+        Claim(Preview preview,DetachedDestination scene,ShipPortalLayerDraw.LayerFrame layer,V translation,UploadKey uploadKey){
+            this.preview=preview;this.scene=scene;this.layer=layer;this.translation=translation;this.uploadKey=uploadKey;
         }
     }
 }
