@@ -46,6 +46,9 @@ public final class SceneClient {
       new RemoteSceneStore<>(2,12_000_000_000L,DetachedDestination::close);
    private static SceneClient.Arrival arrival;
    private static SceneClient.Carry carry;
+   // One additional bounded client scene, never promoted as an authority for ship travel.
+   private static SceneClient.Stage preservedSurvey;
+   private static boolean reportedPreservedUse;
 
    // Legacy redirect cannot prove the server view radius. Leave vanilla active if an
    // overlay is installed without its matching respawn mixin.
@@ -134,14 +137,36 @@ public final class SceneClient {
       }
    }
 
-   static DetachedDestination preparedFor(Preview var0) {
-      SceneClient.Stage var1 = stage;
-      if (DRAW_DETACHED && var1 != null && var1.detached != null && var1.detached.modelReady()) {
-         ResourceLocation var2 = var0.upward() ? Gate.HEAVEN.location() : Level.OVERWORLD.location();
-         return var1.dimension.equals(var2) ? var1.detached : null;
-      } else {
-         return null;
+   static DetachedDestination preparedFor(Preview preview) {
+      if(!DRAW_DETACHED)return null;
+      var mc=Minecraft.getInstance();
+      var destination=preview.upward()?Gate.HEAVEN.location():Level.OVERWORLD.location();
+      int x=net.minecraft.util.Mth.floor(preview.targetX())>>4;
+      int z=net.minecraft.util.Mth.floor(preview.targetZ())>>4;
+      var survey=preservedSurvey;
+      if(survey!=null&&liveRotationSurvey(survey)&&matchesView(survey,mc,destination,x,z)){
+         if(!reportedPreservedUse){
+            LOG.info("NATIVE_SCENE wide terrain still used by aperture while occupied arrival prewarms; layers={}",survey.width*survey.width);
+            reportedPreservedUse=true;
+         }
+         return survey.detached;
       }
+      var current=stage;
+      return current!=null&&current.source==mc.level&&current.connection==mc.getConnection()&&
+         current.dimension.equals(destination)&&current.detached!=null&&current.detached.modelReady()?current.detached:null;
+   }
+
+   private static boolean matchesView(Stage s,Minecraft mc,ResourceLocation dimension,int cx,int cz){
+      return s!=null&&s.connection==mc.getConnection()&&s.source==mc.level&&s.dimension.equals(dimension)
+         &&s.detached!=null&&s.detached.modelReady()&&s.containsChunk(cx,cz);
+   }
+
+   private static void discardSurvey(){
+      if(preservedSurvey!=null){
+         preservedSurvey.dispose();
+         preservedSurvey=null;
+      }
+      reportedPreservedUse=false;
    }
 
    static boolean receive(ScenePackets.Piece var0) {
@@ -150,8 +175,19 @@ public final class SceneClient {
       ClientPacketListener connection=mc.getConnection();
       if(source==null||connection==null||source.dimension().location().equals(var0.dimension()))return false;
       if (stage == null || stage.source!=source || stage.connection!=connection || !stage.gate.equals(var0.gate())) {
-         if (stage != null) stage.retire(System.nanoTime());
-         stage = new SceneClient.Stage(var0,source,connection);
+         var incoming=new SceneClient.Stage(var0,source,connection);
+         if(stage!=null){
+            boolean keep=Boolean.getBoolean("nativecloud.portalKeepWideSurveyQa")&&
+               stage.width>=6&&incoming.width>=4&&incoming.width<stage.width&&
+               stage.source==source&&stage.connection==connection&&stage.dimension.equals(incoming.dimension)&&
+               stage.acknowledged&&stage.detached!=null&&stage.detached.modelReady()&&liveRotationSurvey(stage);
+            if(keep){
+               discardSurvey();
+               preservedSurvey=stage;
+               LOG.info("NATIVE_SCENE retained live {}x{} survey independently of {}x{} occupied arrival",stage.width,stage.width,incoming.width,incoming.width);
+            }else stage.retire(System.nanoTime());
+         }
+         stage=incoming;
       }
 
       if (stage.dimension.equals(var0.dimension())
@@ -221,6 +257,7 @@ public final class SceneClient {
       }
 
       stage = null;
+      discardSurvey();
       REMOTE.clear();
       PortalFrameTelemetry.reset();
       PortalSwitchTiming.clear();
@@ -244,6 +281,7 @@ public final class SceneClient {
    public static void prepareFrame(Pre var0) {
       PortalFrameTelemetry.pre();
       REMOTE.expire(System.nanoTime());
+      if(preservedSurvey!=null&&!liveRotationSurvey(preservedSurvey))discardSurvey();
       if (carry != null) {
          if (carry.lease.expired(System.nanoTime())) {
             releaseCarry();
