@@ -44,6 +44,7 @@ final class SableOccupiedCrossing {
         init.remove("linear_velocity");init.remove("angular_velocity");
         ServerSubLevel dst=null;
         boolean destinationReady=false;
+        dev.realwalkers.DeckCombatQa.Transfer crew=null;
         try {
             dst=SubLevelSerializer.fullyLoad(to,SubLevelSerializer.fromData(init));
             if(dst==null||next.getSubLevel(id)!=dst)throw new IllegalStateException("destination hull missing");
@@ -68,6 +69,8 @@ final class SableOccupiedCrossing {
             // it consumes the active tracked sublevel. Transfer that one native association only
             // after independently verifying that the mapped solid deck actually supports the feet.
             assertMatchingSupport(hull,dst,start,finish);
+            crew=dev.realwalkers.DeckCombatQa.plan(hull,dst,offset);
+            crew.commit();
             SableClientHandoffQa.send(rider,dst,to,finish);
             var moved=PortalCommitQa.change(rider,new DimensionTransition(to,finish,motion,yaw,pitch,DimensionTransition.DO_NOTHING));
             if(moved!=rider||rider.serverLevel()!=to)throw new IllegalStateException("rider did not arrive");
@@ -103,7 +106,8 @@ final class SableOccupiedCrossing {
                     try{rider.changeDimension(new DimensionTransition(from,start,motion,yaw,pitch,DimensionTransition.DO_NOTHING));}
                     catch(RuntimeException|Error rollback){error.addSuppressed(rollback);}
                 }
-                if(rider.serverLevel()==from&&next.getSubLevel(id) instanceof ServerSubLevel staged)
+                boolean crewRecovered=crew==null||crew.rollback();
+                if(crewRecovered&&rider.serverLevel()==from&&next.getSubLevel(id) instanceof ServerSubLevel staged)
                     next.removeSubLevel(staged,SubLevelRemovalReason.REMOVED);
             }
             throw error;

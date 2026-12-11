@@ -72,7 +72,9 @@ def select(project,dest='mods',filename=None):
     vs=api('project/'+project+'/version?'+urllib.parse.urlencode(args))
     if filename:
         vs=[v for v in vs if any(f['filename']==filename for f in v['files'])]
-    else: vs=[v for v in vs if v['version_type']=='release']
+    else:
+        if project=='gedNE4y2': return api('version/HJZB6bmA')
+        vs=[v for v in vs if v['version_type']=='release'] or vs
     if not vs: raise ValueError('No compatible upstream version: '+project+' '+str(filename))
     return vs[0]
 # Exact existing compile-time versions.

@@ -42,6 +42,7 @@ if ! grep -q 'joined the game' "$D/live.log"; then
 fi
 # All setup takes place in the disposable Actions world. Existing physical script originally
 # stops after one descent. Retain the manual gate break and real walk onto the hull.
+cmd 'angelgate setup'
 cmd 'gamemode survival'
 cmd 'execute in minecraft:overworld run time set noon'
 cmd 'execute in minecraft:overworld run forceload add -80 -80 79 79'
@@ -77,7 +78,7 @@ for i in $(seq 1 780); do
     sleep 1
 done
 photo outcome
-grep -E 'SABLE_SCENIC_FLIGHT|SABLE_ROUND_TRIP|SABLE_OCCUPIED|NATIVE_SCENE|Iris|Touch.n Motion|FA-Details' "$D/live.log" >"$D/evidence.txt" || true
+grep -E 'DECK_COMBAT|SABLE_SCENIC_FLIGHT|SABLE_ROUND_TRIP|SABLE_OCCUPIED|NATIVE_SCENE|Iris|Touch.n Motion|FA-Details' "$D/live.log" >"$D/evidence.txt" || true
 grep -q 'SABLE_ROUND_TRIP_PHYSICAL_COMPLETE' "$D/live.log" || exit 43
 # The full requested acceptance must additionally verify actual combat and native rendering.
 echo 'Physical round trip alone does not certify NPC combat or seamless visual continuity.' >&2

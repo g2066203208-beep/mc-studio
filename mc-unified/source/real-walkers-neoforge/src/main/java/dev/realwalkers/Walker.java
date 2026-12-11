@@ -504,6 +504,7 @@ public final class Walker extends PathfinderMob {
 
    protected void customServerAiStep() {
       super.customServerAiStep();
+      if (DeckCombatQa.step(this)) return;
       if (this.level() instanceof ServerLevel var1 && Battle.step(this, var1)) {
          return;
       }

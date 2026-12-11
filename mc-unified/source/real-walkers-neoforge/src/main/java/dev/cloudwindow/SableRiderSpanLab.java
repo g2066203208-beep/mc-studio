@@ -113,6 +113,7 @@ public final class SableRiderSpanLab {
                     rider.onUpdateAbilities();
                     setup=true;
                 }
+                if(ROUND_TRIP)dev.realwalkers.DeckCombatQa.start(craft,blocks);
                 if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
                 expires=server.getTickCount()+(PARK_QA?2200:SHOWCASE?(EXTRA_SHADER_BUDGET?900:480):SableOccupiedScenePrewarm.ENABLED?240:140);
                 LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}, sourcePlaneY={}, targetPlaneY={}, deltaY={}",
@@ -167,6 +168,7 @@ public final class SableRiderSpanLab {
         if(e.getServer().getTickCount()>=expires){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL no fully crossing hull sequence");return;}
         try{
             int age=e.getServer().getTickCount()-start;
+            if(ROUND_TRIP)dev.realwalkers.DeckCombatQa.sample(craft);
             if(attemptHandoff)SableOccupiedScenePrewarm.pump(rider);
             if(age==6&&!SHOWCASE){
                 var p=craft.logicalPose().transformPosition(new Vector3d(deck.getX()+.5,deck.getY()+1.09,deck.getZ()+.5));
@@ -226,8 +228,8 @@ public final class SableRiderSpanLab {
                     if(finishAfterContact&&postStart==0&&scenic.holdTicks()>=ScenicFlightProfile.HOLD_TICKS&&deckContact){
                         controlShowcaseDescent(craft,0);
                         expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);
-                        LOG.info("SABLE_ROUND_TRIP_PHYSICAL_COMPLETE hull={} down={} up={} seconds={} clearance={} visualPass=false npcPass=false",
-                            craft.getUniqueId(),downLegs,upLegs,(System.nanoTime()-roundTripStarted)/1_000_000_000L,clearance);
+                        LOG.info("SABLE_ROUND_TRIP_PHYSICAL_COMPLETE hull={} down={} up={} seconds={} clearance={} combatHits={} visualPass=false",
+                            craft.getUniqueId(),downLegs,upLegs,(System.nanoTime()-roundTripStarted)/1_000_000_000L,clearance,dev.realwalkers.DeckCombatQa.hits());
                         return;
                     }
                 }

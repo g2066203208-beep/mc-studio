@@ -44,6 +44,8 @@ allprojects { p ->
                 if (p.providers.gradleProperty('qaOccupiedRoundTrip').isPresent()) {
                     if (!p.providers.gradleProperty('qaWideHeaven').isPresent()) throw new GradleException('qaOccupiedRoundTrip requires qaWideHeaven')
                     jvmArguments.addAll('-Dnativecloud.sableOccupiedRoundTripQa=true',
+                        '-Drealwalkers.deckCombatQa=true',
+                        '-Drealwalkers.enableDuel=true',
                         '-Dnativecloud.nativeRendererAdoptionQa=true',
                         '-Dnativecloud.portalDirectCommitQa=true',
                         '-Dnativecloud.portalShowcaseCameraQa=true',
