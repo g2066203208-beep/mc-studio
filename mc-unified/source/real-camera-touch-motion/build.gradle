@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+group = 'dev.rcmotion'
+version = '1.6.7'
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+
+repositories {
+    maven { url = uri('https://maven.neoforged.net/releases') }
+    mavenCentral()
+}
+def modsFolder = providers.gradleProperty('modDependenciesDir')
+def required = [
+    'realcamera-1.21.1-neoforge-0.7.8-beta.jar',
+    'emf_compat_core_neoforge_1.21.1_2.4.0.jar',
+    'touch_n_motion_neoforge_1.21.1_1.0.5.jar',
+    'entity_model_features-3.3.16-1.21-neoforge.jar',
+    'entity_texture_features-7.2.9-1.21-neoforge.jar'
+]
+dependencies {
+    compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+    if (modsFolder.isPresent()) compileOnly files(required.collect { new File(modsFolder.get(), it) })
+}
+neoForge {
+    version = '21.1.268'
+    mods { rc_motion_minimal { sourceSet sourceSets.main } }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(AbstractArchiveTask).configureEach { enabled = false }
+
+tasks.named('compileJava') {
+    doFirst {
+        if (!modsFolder.isPresent()) throw new GradleException('Supply -PmodDependenciesDir with the pinned upstream mods.')
+        def missing = required.findAll { !new File(modsFolder.get(), it).isFile() }
+        if (!missing.isEmpty()) throw new GradleException('Missing pinned upstream dependencies: ' + missing.join(', '))
+    }
+}
+tasks.register('verifySourceOnly') {
+    doLast {
+        if (!fileTree(layout.buildDirectory.dir('libs')).matching { include '*.jar', '*.zip' }.isEmpty())
+            throw new GradleException('Source-only project must not produce archives.')
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifySourceOnly') }

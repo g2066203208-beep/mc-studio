@@ -1,5 +1,7 @@
 # Real Walkers | NeoForge 源码工程
 
+> [两个自研工程的统一入口](../README.md) · 相机联动请前往 [Real Camera × Touch’n Motion](../real-camera-touch-motion/README.md)。
+
 Minecraft 1.21.1 · Java 21 · NeoForge 21.1.268 · ModDevGradle 2.0.148。
 本工程只维护源文件和测试；Gradle 禁用归档任务。不修改、引入或交付旧 Real Walkers JAR。
 
