@@ -155,3 +155,10 @@ tasks.register('rotatingSeamCheck', JavaExec) {
   mainClass = 'dev.cloudwindow.RotatingSeamCheck'
 }
 tasks.named('check') { dependsOn 'rotatingSeamCheck' }
+
+tasks.register('checkPortalLodPyramid', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.cloudwindow.PortalLodPyramidCheck'
+}
+tasks.named('check') { dependsOn 'checkPortalLodPyramid' }

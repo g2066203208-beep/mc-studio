@@ -41,6 +41,7 @@ public final class SceneClient {
    static final boolean DRAW_DETACHED = Boolean.getBoolean("nativecloud.detachedPreviewTest");
    private static final boolean ADOPT_DETACHED = Boolean.getBoolean("nativecloud.detachedAdoptTest");
    private static final boolean RETAIN_WARMING_SURVEY = Boolean.getBoolean("nativecloud.retainWarmingPortalSurveyQa");
+   private static final boolean PORTAL_MESH_BUDGET = Boolean.getBoolean("nativecloud.portalTerrainBudgetQa");
    private static final Logger LOG = LoggerFactory.getLogger("native_cloud_scene");
    private static SceneClient.Stage stage;
    private static final RemoteSceneStore<DetachedDestination> REMOTE=
@@ -382,10 +383,11 @@ public final class SceneClient {
    public static void prepareFrame(Pre var0) {
       PortalFrameTelemetry.pre();
       REMOTE.expire(System.nanoTime());
+      final long meshDeadline = System.nanoTime()+4_000_000L;
       if(preservedSurvey!=null){
          if(!liveRotationSurvey(preservedSurvey))discardSurvey();
          else if(preservedSurvey.detached!=null){
-            preservedSurvey.detached.prepareNextMesh();
+            preservedSurvey.detached.prepareNextMeshes(1,meshDeadline);
             if(!RETAIN_WARMING_SURVEY||preservedSurvey.detached.modelReady())
                PortalLevelRendererQa.prepare(Minecraft.getInstance(),preservedSurvey.detached.level);
          }
@@ -405,7 +407,7 @@ public final class SceneClient {
             var1.retire(System.nanoTime());
          } else {
             if (var1.detached != null) {
-               var1.detached.prepareNextMesh();
+               var1.detached.prepareNextMeshes(PORTAL_MESH_BUDGET?4:1,meshDeadline);
                if(RETAIN_WARMING_SURVEY&&var1.width>=6&&var1.detached.modelReady()&&liveRotationSurvey(var1))
                   PortalLevelRendererQa.prepare(Minecraft.getInstance(),var1.detached.level);
                if (!var1.acknowledged && var1.detached.modelReady()) {

@@ -254,6 +254,14 @@ final class DetachedDestination implements AutoCloseable {
       if(compileBuffers!=null){compileBuffers.close();compileBuffers=null;}
    }
 
+   void prepareNextMeshes(int count,long cutoffNs) {
+      for(int n=0;n<count;n++){
+         if(failed||closed||(pending.isEmpty()&&dirtyLive.isEmpty())||
+               (n>0&&System.nanoTime()>=cutoffNs))return;
+         prepareNextMesh();
+      }
+   }
+
    void prepareNextMesh() {
       if(this.failed||this.closed)return;
       boolean refresh=this.pending.isEmpty();
