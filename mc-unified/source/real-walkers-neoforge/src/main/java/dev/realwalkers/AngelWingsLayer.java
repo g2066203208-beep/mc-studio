@@ -181,7 +181,8 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
          AngelWingsLayer.Bone[] var0;
          try (InputStream var1 = AngelWingsLayer.class.getResourceAsStream("/assets/realwalkers/models/angel_wings.bin.gz")) {
             if (var1 == null) {
-               throw new IOException("missing bundled model");
+               LogUtils.getLogger().warn("Approved Angel mesh is not installed; no replacement geometry will be displayed.");
+               return new AngelWingsLayer.Bone[0];
             }
 
             try (DataInputStream var2 = new DataInputStream(new BufferedInputStream(new GZIPInputStream(var1)))) {

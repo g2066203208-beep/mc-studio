@@ -97,14 +97,23 @@ def raceMaterials = tasks.register('generateRaceMaterials', Exec) {
   outputs.dir(output)
   commandLine 'python3', generator.asFile.absolutePath, output.get().asFile.absolutePath
 }
-def angelWingMesh = tasks.register('generateAngelWingMesh', Exec) {
-  def generator = layout.projectDirectory.file('tools/generate-angel-wing-mesh.py')
-  def destination = layout.buildDirectory.dir('generated/wing-resources')
-  def mesh = destination.map { it.file('assets/realwalkers/models/angel_wings.bin.gz') }
-  inputs.file(generator)
-  outputs.dir(destination)
-  doFirst { mesh.get().asFile.parentFile.mkdirs() }
-  commandLine 'python3', generator.asFile.absolutePath, mesh.get().asFile.absolutePath
+// Do not substitute a different silhouette for the archived art.
+def archivedWing = providers.gradleProperty('approvedAngelMesh')
+def angelWingMesh = tasks.register('stageApprovedAngelMesh', Sync) {
+  from(archivedWing.map { file(it) }) {
+    into 'assets/realwalkers/models'
+    rename { 'angel_wings.bin.gz' }
+  }
+  into(layout.buildDirectory.dir('generated/wing-resources'))
+  doFirst {
+    if (archivedWing.isPresent()) {
+      def input = file(archivedWing.get())
+      if (!input.isFile()) throw new GradleException('Approved angel mesh file is missing.')
+      def hash = java.security.MessageDigest.getInstance('SHA-256').digest(input.bytes).encodeHex().toString()
+      if (hash != '010379033a6684119d93043628d8a97e0b9820882e5c1e0742db189c0594bdf0')
+        throw new GradleException('Unrecognized angel mesh; refusing to substitute the approved shape.')
+    }
+  }
 }
 sourceSets.main.resources.srcDir(raceMaterials)
-sourceSets.main.resources.srcDir(angelWingMesh)
+if (archivedWing.isPresent()) sourceSets.main.resources.srcDir(angelWingMesh)
