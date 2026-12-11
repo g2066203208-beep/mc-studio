@@ -1,6 +1,12 @@
 package dev.realwalkers.mixin;
 
 import dev.cloudwindow.PortalDestinationIris;
+import dev.cloudwindow.PortalGameRendererAccess;
+import net.minecraft.client.renderer.LightTexture;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -9,7 +15,24 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
-abstract class PortalDestinationCameraMixin {
+abstract class PortalDestinationCameraMixin implements PortalGameRendererAccess {
+    @Shadow @Final @Mutable private Camera mainCamera;
+    @Shadow @Final @Mutable private LightTexture lightTexture;
+    @Shadow private boolean renderHand;
+
+    @Override public Camera realwalkers$portalCameraField(){return mainCamera;}
+    @Override public LightTexture realwalkers$portalLightField(){return lightTexture;}
+    @Override public boolean realwalkers$portalHandFlag(){return renderHand;}
+    @Override public void realwalkers$bindPortalRenderFields(Camera camera,LightTexture light,boolean hand){
+        mainCamera=camera;
+        lightTexture=light;
+        renderHand=hand;
+    }
+
+    @Inject(method="pick",at=@At("HEAD"),cancellable=true,require=0)
+    private void realwalkers$noPortalInteraction(float delta,CallbackInfo callback){
+        if(PortalDestinationIris.inDestinationPass())callback.cancel();
+    }
     @Inject(method="getMainCamera",at=@At("HEAD"),cancellable=true)
     private void realwalkers$useDestinationCamera(CallbackInfoReturnable<Camera> result){
         if(!Boolean.getBoolean("nativecloud.portalDestinationIrisQa"))return;

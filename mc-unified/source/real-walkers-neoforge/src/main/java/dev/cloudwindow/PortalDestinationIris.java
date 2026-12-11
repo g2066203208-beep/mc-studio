@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 public final class PortalDestinationIris {
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.portalDestinationIrisQa");
     private static final boolean NATIVE_WORLD=Boolean.getBoolean("nativecloud.portalNativeWorldRendererQa");
+    private static final boolean NATIVE_GAME=Boolean.getBoolean("nativecloud.portalNativeGameRendererQa");
     private static final boolean TARGET_DIAGNOSTICS=Boolean.getBoolean("nativecloud.portalNativeVisibilityQa");
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_destination_iris");
     private static TextureTarget image;
@@ -76,6 +77,11 @@ public final class PortalDestinationIris {
         boolean sourceCull=mc.smartCull;
         var viewAccess=mc instanceof PortalCommitClientAccess access?access:null;
         if(NATIVE_WORLD&&viewAccess==null)return null;
+        var game=(Object)mc.gameRenderer instanceof PortalGameRendererAccess access?access:null;
+        if(NATIVE_GAME&&game==null)return null;
+        var gameCamera=NATIVE_GAME?game.realwalkers$portalCameraField():null;
+        var gameLight=NATIVE_GAME?game.realwalkers$portalLightField():null;
+        boolean gameHand=NATIVE_GAME&&game.realwalkers$portalHandFlag();
         var sourceShader=Iris.getPipelineManager().getPipelineNullable();
         var uniforms=net.irisshaders.iris.uniforms.CapturedRenderingState.INSTANCE;
         var oldModel=new Matrix4f(uniforms.getGbufferModelView());
@@ -132,9 +138,19 @@ public final class PortalDestinationIris {
                 if(TARGET_DIAGNOSTICS)mc.smartCull=false;
                 worldLight.tick();
                 worldLight.updateLightTexture(1f);
-                worldRenderer.prepareCullFrustum(cameraOverride.getPosition(),event.getModelViewMatrix(),meshMatrices);
-                worldRenderer.renderLevel(mc.getTimer(),false,cameraOverride,mc.gameRenderer,worldLight,
-                    event.getModelViewMatrix(),meshMatrices);
+                if(NATIVE_GAME){
+                    game.realwalkers$bindPortalRenderFields(cameraOverride,worldLight,false);
+                    mc.getProfiler().push("realwalkers_target_game_renderer");
+                    try{
+                        mc.gameRenderer.renderLevel(mc.getTimer());
+                    }finally{
+                        mc.getProfiler().pop();
+                    }
+                }else{
+                    worldRenderer.prepareCullFrustum(cameraOverride.getPosition(),event.getModelViewMatrix(),meshMatrices);
+                    worldRenderer.renderLevel(mc.getTimer(),false,cameraOverride,mc.gameRenderer,worldLight,
+                        event.getModelViewMatrix(),meshMatrices);
+                }
                 if(TARGET_DIAGNOSTICS)sampleNativeVisibility(cameraOverride);
                 if(capturedBefore&&!capturedAfter){
                     capturedAfter=true;
@@ -173,6 +189,7 @@ public final class PortalDestinationIris {
             cameraOverride=null;
             mc.level=source;
             mc.smartCull=sourceCull;
+            if(NATIVE_GAME)game.realwalkers$bindPortalRenderFields(gameCamera,gameLight,gameHand);
             if(NATIVE_WORLD&&viewAccess!=null){
                 viewAccess.realwalkers$swapPortalViewRenderer(sourceRenderer);
                 mc.hitResult=sourceHit;
@@ -254,11 +271,17 @@ public final class PortalDestinationIris {
     }
 
     private static final class DestinationCamera extends net.minecraft.client.Camera {
+        private boolean mapped;
         DestinationCamera(net.minecraft.client.Camera source,ClientLevel target,double dx,double dy,double dz){
             setup(target,source.getEntity(),source.isDetached(),false,1f);
             setRotation(source.getYRot(),source.getXRot(),0f);
             var p=source.getPosition();
             setPosition(p.x-dx,p.y-dy,p.z-dz);
+            mapped=true;
+        }
+        @Override public void setup(net.minecraft.world.level.BlockGetter world,net.minecraft.world.entity.Entity owner,
+                boolean detached,boolean reverse,float partial){
+            if(!mapped)super.setup(world,owner,detached,reverse,partial);
         }
     }
 }
