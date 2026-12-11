@@ -210,7 +210,7 @@ jobs:
           echo "cb6e196cbf224b15a27f7de004ad82bcbe1e820fdae66e56ebf3a488c509d424  /tmp/public-skin-corpus.zip" | sha256sum -c -
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/manifest.tsv" -o /tmp/live-skin-manifest.tsv
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/skin/2984.png" -o /tmp/live-last-skin.png
-          python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); old=z.read("manifest.tsv").decode().splitlines(); new=open("/tmp/live-skin-manifest.tsv").read().splitlines(); assert len(old)==len(new)==2986; assert all(a.split("\t")[:2]==b.split("\t")[:2] for a,b in zip(old,new)); assert all(a==b for a,b in zip(old[1:],new[1:]) if a.split("\t")[3]); assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
+          python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); old=z.read("manifest.tsv").decode().splitlines(); new=open("/tmp/live-skin-manifest.tsv").read().splitlines(); assert len(old)==len(new)==2986; assert all(a.split("\t")[:2]==b.split("\t")[:2] for a,b in zip(old,new)); assert all(a==b for a,b in zip(old[1:],new[1:]) if a.split("\t")[3] and a.split("\t")[0]!="2861"); assert new[2862].split("\t")==["2861","wide","reviewed:pupilless:2861","9,12,2,1;13,12,2,1"]; assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
           grep -q 'gallery.mjs?v=gallery3' /tmp/living-skin-live.html
           grep -q 'feed.mjs?v=11' /tmp/living-skin-live.html
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=11" -o /tmp/live-feed.mjs
@@ -226,4 +226,22 @@ jobs:
           cat /tmp/live-production.json
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/review-v3/production.json" -o /tmp/live-review.json
           python3 -c 'import json; a=json.load(open("/tmp/live-review.json")); assert a["source"]==2985 and a["visible_and_technical_pass"]>=2000 and a["review_required"]; print("LIVE_FULL_REVIEW",a)'
+          for corpus in corpus-v1 review-v3; do
+            curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/${corpus}/manifest.tsv?rev=${GITHUB_SHA}" -o "/tmp/${corpus}-2861.tsv"
+            for patch in 0 1; do
+              curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/${corpus}/patch/2861/${patch}.png?rev=${GITHUB_SHA}" -o "/tmp/${corpus}-2861-${patch}.png"
+            done
+          done
+          python3 - <<'PY'
+          import pathlib,struct
+          for corpus in ('corpus-v1','review-v3'):
+              row=pathlib.Path(f'/tmp/{corpus}-2861.tsv').read_text().splitlines()[2862].split('\t')
+              assert row[0]=='2861' and row[3]=='9,12,2,1;13,12,2,1',row
+              for j in (0,1):
+                  data=pathlib.Path(f'/tmp/{corpus}-2861-{j}.png').read_bytes()
+                  assert data[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',data[16:24])==(120,64)
+          for j in (0,1):
+              assert pathlib.Path(f'/tmp/corpus-v1-2861-{j}.png').read_bytes()==pathlib.Path(f'/tmp/review-v3-2861-{j}.png').read_bytes()
+          print('LIVE_2861_PUPILLESS_BOTH_CATALOGS_VERIFIED')
+          PY
           echo "LIVING_SKIN_PUBLIC_HTTP_VERIFIED"
