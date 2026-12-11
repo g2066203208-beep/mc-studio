@@ -69,6 +69,7 @@ public final class SplitAxisFlightQa {
         net.minecraft.world.phys.Vec3 previous;
         long lastBreak=-100;
         long lastCross=-100;
+        int lastBlockedReport=-100;
         Run(ServerPlayer p,ServerLevel target,int floor){
             player=p.getUUID();origin=p.serverLevel();nether=target;this.floor=floor;opened=p.server.getTickCount();
             setPlane(0);
@@ -285,7 +286,15 @@ public final class SplitAxisFlightQa {
                 var hit=delta.lengthSqr()<=64?PairedFaces.enter(cubeCenter(s.seamX,leaveAnchor),NativeCloud.vec(previous),
                     NativeCloud.vec(delta),1,s.faces.mask(onNether)):null;
                 if(hit!=null){
-                    var request=s.link.prepare(server,p);
+                    // The grid supplies center alignment; the paired surface supplies the
+                    // exact face-to-face offset also used by the destination camera.
+                    var offset=PairedFaces.translation(cubeCenter(s.seamX,leaveAnchor),cubeCenter(s.seamX,leaveAnchor),hit.face());
+                    var request=s.link.prepare(server,p,new net.minecraft.world.phys.Vec3(offset.x(),offset.y(),offset.z()));
+                    if((!s.ready||request.check()!=AxisSeamLink.Check.READY)&&elapsed-s.lastBlockedReport>=20){
+                        s.lastBlockedReport=elapsed;
+                        LOG.info("X0_FACE_BLOCKED face={} target={} clientReady={} serverCheck={}",
+                            hit.face(),target.dimension().location(),s.ready,request.check());
+                    }
                     if(!s.ready||request.check()!=AxisSeamLink.Check.READY){
                         // An opened surface must not swallow the player before the real destination is ready.
                         var n=hit.face().n;

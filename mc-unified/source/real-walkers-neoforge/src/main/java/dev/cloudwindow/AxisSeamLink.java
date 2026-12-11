@@ -24,6 +24,10 @@ public record AxisSeamLink(ResourceKey<Level> a,ResourceKey<Level> b,AxisSeamGri
     public record Request(Check check,Target target){}
 
     public Request prepare(MinecraftServer server,Entity entity){
+        return prepare(server,entity,Vec3.ZERO);
+    }
+
+    Request prepare(MinecraftServer server,Entity entity,Vec3 faceOffset){
         if(entity.isRemoved()||!entity.isAlive()||entity.isPassenger()||entity.isVehicle())
             return new Request(Check.ENTITY_UNSUPPORTED,null);
         var current=entity.level().dimension();
@@ -33,7 +37,7 @@ public record AxisSeamLink(ResourceKey<Level> a,ResourceKey<Level> b,AxisSeamGri
         if(level==null)return new Request(Check.WORLD_MISSING,null);
         var pos=entity.position();
         var out=grid.map(forward,new AxisSeamGrid.Point(pos.x,pos.y,pos.z));
-        var next=new Vec3(out.x(),out.y(),out.z());
+        var next=new Vec3(out.x(),out.y(),out.z()).add(faceOffset);
         var box=entity.getBoundingBox().move(next.subtract(pos));
         int minX=BlockPos.containing(box.minX,0,0).getX()>>4, maxX=BlockPos.containing(Math.nextDown(box.maxX),0,0).getX()>>4;
         int minZ=BlockPos.containing(0,0,box.minZ).getZ()>>4, maxZ=BlockPos.containing(0,0,Math.nextDown(box.maxZ)).getZ()>>4;

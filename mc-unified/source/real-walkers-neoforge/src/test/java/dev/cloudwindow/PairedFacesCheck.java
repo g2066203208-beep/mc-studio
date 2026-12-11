@@ -23,6 +23,13 @@ public final class PairedFacesCheck {
             need(PairedFaces.enter(c,onFace,inward,1,p.mask(nether)).time()==0,"starts exactly on plane");
             need(PairedFaces.enter(c,c,outward.mul(3),1,p.mask(nether))==null,"exit does not recross");
             need(PairedFaces.enter(c,from.add(face.u().mul(2.01)),inward,1,p.mask(nether))==null,"outside the face");
+            var target=c.add(new V(5,-26,7));
+            var shift=PairedFaces.translation(c,target,face);
+            var mapped=onFace.add(shift);
+            need(mapped.sub(PairedFaces.opening(target,opposite).origin()).dot(mapped.sub(PairedFaces.opening(target,opposite).origin()))<1e-12,"camera and player map to the opposite plane");
+            need(PairedFaces.opening(target,opposite).depth(mapped.add(inward))>0,"preserved motion exits the target plane");
+            var roundTrip=mapped.add(PairedFaces.translation(target,c,opposite)).sub(onFace);
+            need(roundTrip.dot(roundTrip)<1e-12,"round-trip coordinate identity");
             var back=c.add(opposite.n.mul(2.2));
             need(PairedFaces.enter(c,back,opposite.n.mul(-.5),1,p.mask(!nether)).face()==opposite,"opposite return");
         }

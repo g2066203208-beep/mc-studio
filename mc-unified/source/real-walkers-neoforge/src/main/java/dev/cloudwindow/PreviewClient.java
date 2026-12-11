@@ -80,14 +80,28 @@ public final class PreviewClient {
          modelView.set(next.event().getModelViewMatrix());
          RenderSystem.applyModelViewMatrix();
          RenderSystem.setProjectionMatrix(next.event().getProjectionMatrix(),sorting);
-         double destY=next.destinationY();
-         RenderTarget nativeView=PortalDestinationIris.render(next.event(),next.destination(),
-            next.origin().x()-next.preview().targetX(),next.origin().y()-destY,next.origin().z()-next.preview().targetZ());
-         drawn=(!PortalDestinationIris.requested()||nativeView!=null)
-            &&drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview(),nativeView,
-                next.paired().isEmpty()&&next.split()!=null&&(next.source().dimension()==Level.OVERWORLD?
-                   next.camera().x()>next.origin().x():next.camera().x()<next.origin().x()),destY,next.paired());
-         if(drawn&&!next.paired().isEmpty())drawPairedSpectrum(next.paired(),next.camera());
+         if(next.paired().isEmpty()){
+            double destY=next.destinationY();
+            RenderTarget nativeView=PortalDestinationIris.render(next.event(),next.destination(),
+               next.origin().x()-next.preview().targetX(),next.origin().y()-destY,next.origin().z()-next.preview().targetZ());
+            drawn=(!PortalDestinationIris.requested()||nativeView!=null)
+               &&drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview(),nativeView,
+                   next.split()!=null&&(next.source().dimension()==Level.OVERWORLD?
+                      next.camera().x()>next.origin().x():next.camera().x()<next.origin().x()),destY,List.of());
+         }else{
+            drawn=false;
+            var rendered=new ArrayList<Opening>(next.paired().size());
+            for(var pane:next.paired()){
+               var origin=pairedRenderOrigin(next.origin(),pane);
+               RenderTarget nativeView=PortalDestinationIris.render(next.event(),next.destination(),
+                  origin.x()-next.preview().targetX(),origin.y()-next.destinationY(),origin.z()-next.preview().targetZ());
+               if((!PortalDestinationIris.requested()||nativeView!=null)
+                  &&drawRealAperture(next.event(),mc,next.destination(),pane,next.camera(),origin,next.preview(),nativeView,
+                     false,next.destinationY(),List.of(pane)))rendered.add(pane);
+            }
+            drawn=!rendered.isEmpty();
+            if(drawn)drawPairedSpectrum(rendered,next.camera());
+         }
       }finally{
          modelView.popMatrix();
          RenderSystem.applyModelViewMatrix();
@@ -314,8 +328,17 @@ public final class PreviewClient {
          if(scene!=null)deferred=new DeferredAperture(event,mc.level,scene,panes.getFirst(),eye,source,address,view,target.y(),List.copyOf(panes));
          return;
       }
-      if(scene!=null&&drawRealAperture(event,mc,scene,panes.getFirst(),eye,source,address,null,false,target.y(),panes))
-         drawPairedSpectrum(panes,eye);
+      if(scene==null)return;
+      var rendered=new ArrayList<Opening>(panes.size());
+      for(var pane:panes)
+         if(drawRealAperture(event,mc,scene,pane,eye,pairedRenderOrigin(source,pane),
+            address,null,false,target.y(),List.of(pane)))rendered.add(pane);
+      if(!rendered.isEmpty())drawPairedSpectrum(rendered,eye);
+   }
+
+   private static V pairedRenderOrigin(V center,Opening pane){
+      // Renderer accepts source-minus-destination; game handoff uses the inverse.
+      return center.sub(PairedFaces.translation(center,center,pane.face()));
    }
 
    private static final RenderType FACE_SPECTRUM=RenderType.create(

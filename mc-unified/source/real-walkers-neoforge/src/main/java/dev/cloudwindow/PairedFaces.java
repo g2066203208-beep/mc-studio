@@ -24,6 +24,11 @@ final class PairedFaces {
         return new Opening(center.add(face.n.mul(HALF)), face, HALF * 2, HALF * 2);
     }
 
+    /** Translate matching points on the source and opposite destination planes. */
+    static V translation(V source, V destination, Face face) {
+        return opening(destination, opposite(face)).origin().sub(opening(source, face).origin());
+    }
+
     record Pair(int main, int nether) {
         Pair { if (((main | nether) & ~ALL) != 0) throw new IllegalArgumentException("Invalid face mask"); }
         int mask(boolean onNether) { return onNether ? nether : main; }
