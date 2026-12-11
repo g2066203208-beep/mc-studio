@@ -80,6 +80,7 @@ public final class SceneClient {
                var8.detached.preparedViewDistance(),liveRadius);
             return null;
          }
+         reuseSurveyLevel(var8, liveRadius);
          ClientLevel var10 = var8.detached.level;
          if (var10 instanceof PreparedLevelRendererAccess var11) {
             var11.realwalkers$attachLiveRenderer(var3);
@@ -134,21 +135,54 @@ public final class SceneClient {
             eyeAnchor=319;
          }
          carry = new SceneClient.Carry(var0.detached, eyeAnchor, var1.getX(), var1.getZ(),var0.width,eyeAnchor!=var0.anchorY);
+         carry.ownsWideLevel=var0.ownsWideLevel;
          arrival = new SceneClient.Arrival(var0.dimension, carry.armedAt, carry.paneCx, carry.paneCz,var0.width);
       }
+   }
+
+   /**
+    * Prefer the exact ClientLevel used by the aperture, instead of a second copy of its core.
+    * This changes world ownership only: the renderer and native hull still have separate gates.
+    */
+   private static void reuseSurveyLevel(Stage destination,int liveRadius) {
+      if(!Boolean.getBoolean("nativecloud.portalReuseSurveyLevelQa"))return;
+      var survey=preservedSurvey;
+      if(!compatibleSurvey(survey,destination)
+         ||!survey.detached.acceptsLiveViewDistance(liveRadius))return;
+      // Adopt only if all authoritative core chunks match. Never show or apply an older
+      // preview as live interaction state when a block or its lighting changed.
+      if(destination.payloads.size()!=destination.width*destination.width)return;
+      for(var entry:destination.payloads.entrySet()){
+         if(!java.util.Arrays.equals(entry.getValue(),survey.payloads.get(entry.getKey()))){
+            LOG.info("NATIVE_SCENE live survey adoption skipped: newer core payload at {}",new ChunkPos(entry.getKey()));
+            return;
+         }
+      }
+      var old=destination.detached;
+      destination.detached=survey.detached;
+      destination.ownsWideLevel=true;
+      survey.detached=null;
+      discardSurvey();
+      old.close();
+      LOG.info("NATIVE_SCENE promoted exact {}x{} aperture ClientLevel and compiled meshes, validated {} fresh core chunks",
+         survey.width,survey.width,destination.payloads.size());
+   }
+
+   private static boolean compatibleSurvey(Stage survey,Stage destination) {
+      return survey!=null&&liveRotationSurvey(survey)&&survey.source==destination.source
+         &&survey.connection==destination.connection&&survey.dimension.equals(destination.dimension)
+         &&survey.metadata.biomeSeed()==destination.metadata.biomeSeed()
+         &&survey.metadata.flat()==destination.metadata.flat()
+         &&survey.metadata.dimensionType().equals(destination.metadata.dimensionType())
+         &&RenderHandoffLease.sameSurveyCenter(survey.metadata.cx(),survey.metadata.cz(),survey.width,
+            destination.metadata.cx(),destination.metadata.cz(),destination.width)
+         &&survey.detached!=null&&survey.detached.modelReady();
    }
 
    private static void transferSurveyToCarry(Stage destination) {
       Stage survey=preservedSurvey;
       if(!Boolean.getBoolean("nativecloud.portalCarryWideSurveyQa")||carry==null
-         ||carry.scene!=destination.detached||survey==null||!liveRotationSurvey(survey)
-         ||survey.source!=destination.source||survey.connection!=destination.connection
-         ||!survey.dimension.equals(destination.dimension)||survey.metadata.biomeSeed()!=destination.metadata.biomeSeed()
-         ||survey.metadata.flat()!=destination.metadata.flat()
-         ||!survey.metadata.dimensionType().equals(destination.metadata.dimensionType())
-         ||!RenderHandoffLease.sameSurveyCenter(survey.metadata.cx(),survey.metadata.cz(),survey.width,
-            destination.metadata.cx(),destination.metadata.cz(),destination.width)
-         ||survey.detached==null||!survey.detached.modelReady())return;
+         ||carry.scene!=destination.detached||!compatibleSurvey(survey,destination))return;
       // Move mesh ownership only. The narrow verified destination remains the live ClientLevel.
       carry.farSurvey=survey.detached;
       survey.detached=null;
@@ -431,12 +465,15 @@ public final class SceneClient {
       }
       try{
          int submitted;
+         java.util.function.Predicate<net.minecraft.core.SectionPos> farColumn=
+            ss->RenderHandoffLease.outsideCore(prepared.paneCx,prepared.paneCz,prepared.width,ss.x(),ss.z());
          if(wide&&prepared.reportedFirstDraw&&!loading){
             // Merge by destination section, not the player's (often empty) section.
             // Do not overlay the same section after the live renderer has compiled it.
             var checks=new java.util.HashMap<net.minecraft.core.SectionPos,Boolean>();
             var visible=new int[1];
             submitted=prepared.scene.drawSubmittedLayers(event,0,0,0,section->checks.computeIfAbsent(section,ss->{
+               if(prepared.ownsWideLevel&&farColumn.test(ss))return false;
                var from=ss.origin();
                var to=from.offset(16,16,16);
                if(event.getFrustum()!=null&&!event.getFrustum().isVisible(new net.minecraft.world.phys.AABB(from.getX(),from.getY(),from.getZ(),to.getX(),to.getY(),to.getZ())))return false;
@@ -446,15 +483,16 @@ public final class SceneClient {
             if(submitted==0&&visible[0]>0)prepared.liveStableFrames++;
             else prepared.liveStableFrames=0;
             prepared.mergeFrames++;
-         }else submitted=prepared.scene.drawSubmittedLayers(event,0,0,0);
+         }else submitted=prepared.scene.drawSubmittedLayers(event,0,0,0,ss->!prepared.ownsWideLevel||!farColumn.test(ss));
          if(prepared.skyDeckQa&&!prepared.reportedEligible){
             prepared.reportedEligible=true;
             LOG.info("NATIVE_SCENE sky-deck first draw attempt eye={} layers={} screen={}",eye,submitted,mc.screen==null?"none":mc.screen.getClass().getSimpleName());
          }
          // The pre-crossing survey never replaces live geometry or the verified near core.
-         if(prepared.farSurvey!=null){
-            int far=prepared.farSurvey.drawSubmittedLayers(event,0,0,0,section->{
-               if(!RenderHandoffLease.outsideCore(prepared.paneCx,prepared.paneCz,prepared.width,section.x(),section.z()))return false;
+         var farScene=prepared.ownsWideLevel?prepared.scene:prepared.farSurvey;
+         if(farScene!=null){
+            int far=farScene.drawSubmittedLayers(event,0,0,0,section->{
+               if(!farColumn.test(section))return false;
                var from=section.origin();
                if(mc.levelRenderer.isSectionCompiled(from))return false;
                return event.getFrustum()==null||event.getFrustum().isVisible(new net.minecraft.world.phys.AABB(from.getX(),from.getY(),from.getZ(),from.getX()+16,from.getY()+16,from.getZ()+16));
@@ -522,6 +560,7 @@ public final class SceneClient {
       final RenderHandoffLease lease;
       final boolean skyDeckQa;
       DetachedDestination farSurvey;
+      boolean ownsWideLevel;
       boolean reportedFirstDraw,reportedOutside,reportedEligible,reportedRearCapture,reportedFarSurvey;
       int liveStableFrames,mergeFrames;
 
@@ -550,6 +589,7 @@ public final class SceneClient {
       DetachedDestination detached;
       boolean acknowledged;
       boolean adopted;
+      boolean ownsWideLevel;
 
       Stage(ScenePackets.Piece var1,ClientLevel source,ClientPacketListener connection) {
          this.source=source;
