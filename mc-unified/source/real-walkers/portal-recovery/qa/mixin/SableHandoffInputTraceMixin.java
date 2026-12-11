@@ -10,14 +10,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Read-only probe around one rider's client-originated native movement, QA artifacts only. */
+/** Movement probe and opt-in short handoff fence, QA artifacts only. */
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class SableHandoffInputTraceMixin {
     @Shadow public ServerPlayer player;
-    @Inject(method="handleMovePlayer",at=@At("HEAD"),require=1)
+    @Inject(method="handleMovePlayer",at=@At("HEAD"),require=1,cancellable=true)
     private void realwalkers$beforeSableHandoffMove(ServerboundMovePlayerPacket packet,CallbackInfo ci){
-        if(player.server.isSameThread()&&packet.hasPosition())
+        if(player.server.isSameThread()&&packet.hasPosition()){
             SableRiderSpanLab.traceNativeMove(player,packet,true);
+            if(SableRiderSpanLab.holdEarlyWorldMove(player,packet))ci.cancel();
+        }
     }
     @Inject(method="handleMovePlayer",at=@At("RETURN"),require=1)
     private void realwalkers$afterSableHandoffMove(ServerboundMovePlayerPacket packet,CallbackInfo ci){
