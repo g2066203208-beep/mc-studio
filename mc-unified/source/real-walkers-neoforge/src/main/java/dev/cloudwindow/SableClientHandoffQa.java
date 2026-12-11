@@ -56,6 +56,22 @@ public final class SableClientHandoffQa {
     public static void seedDestinationPose(ClientPacketListener connection,LocalPlayer player){
         if(ENABLED&&SEED_DESTINATION&&player!=null)Client.seedDestinationPose(connection,player);
     }
+    record CommitPose(Vec3 arrival,float yaw,float pitch) {}
+    static CommitPose confirmedCommitPose(ClientPacketListener connection,ResourceLocation to){
+        var p=Client.handoff;
+        var mc=Minecraft.getInstance();
+        return p!=null&&p.connection==connection&&System.nanoTime()<p.deadline&&mc.level!=null
+            &&p.request.from.equals(mc.level.dimension().location())&&p.request.to.equals(to)
+            ?new CommitPose(p.request.arrival,p.yaw,p.pitch):null;
+    }
+    static void applyCertifiedPose(LocalPlayer player,CommitPose pose){
+        var arrival=pose.arrival;
+        player.moveTo(arrival.x,arrival.y,arrival.z,pose.yaw,pose.pitch);
+        player.xOld=player.xo=arrival.x;
+        player.yOld=player.yo=arrival.y;
+        player.zOld=player.zo=arrival.z;
+        player.yRotO=pose.yaw;player.xRotO=pose.pitch;
+    }
     private static final class Client {
         private record Pending(Prepare request,ClientPacketListener connection,long deadline,float yaw,float pitch) {}
         private static Pending handoff;

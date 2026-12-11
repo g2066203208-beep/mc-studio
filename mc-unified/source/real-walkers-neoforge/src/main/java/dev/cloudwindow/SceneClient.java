@@ -102,6 +102,15 @@ public final class SceneClient {
       }
    }
 
+   static ClientLevel prepareDirectPortalWorld(ClientPacketListener connection,
+      net.minecraft.network.protocol.game.CommonPlayerSpawnInfo info,LevelRenderer current,int radius,int simulation){
+      var survey=preservedSurvey;
+      if(survey==null||survey.detached==null||PortalLevelRendererQa.preparedFor(survey.detached.level)==null)return null;
+      // Reject before adopting if the verified core would fall back to the ordinary level.
+      if(stage==null||!compatibleSurvey(survey,stage)||!sameCorePayload(survey,stage))return null;
+      return adoptPreparedLevel(connection,info.dimension(),info.dimensionType(),current,radius,simulation,info.isDebug(),info.seed());
+   }
+
    public static boolean hasPreparedPortalDestination(Minecraft var0, ClientLevel var1) {
       SceneClient.Carry var2 = carry;
       SceneClient.Stage var3 = stage;
@@ -157,12 +166,9 @@ public final class SceneClient {
          ||!survey.detached.acceptsLiveViewDistance(liveRadius))return;
       // Adopt only if all authoritative core chunks match. Never show or apply an older
       // preview as live interaction state when a block or its lighting changed.
-      if(destination.payloads.size()!=destination.width*destination.width)return;
-      for(var entry:destination.payloads.entrySet()){
-         if(!java.util.Arrays.equals(entry.getValue(),survey.payloads.get(entry.getKey()))){
-            LOG.info("NATIVE_SCENE live survey adoption skipped: newer core payload at {}",new ChunkPos(entry.getKey()));
-            return;
-         }
+      if(!sameCorePayload(survey,destination)){
+         LOG.info("NATIVE_SCENE live survey adoption skipped: newer core payload");
+         return;
       }
       var old=destination.detached;
       destination.detached=survey.detached;
@@ -172,6 +178,14 @@ public final class SceneClient {
       old.close();
       LOG.info("NATIVE_SCENE promoted exact {}x{} aperture ClientLevel and compiled meshes, validated {} fresh core chunks",
          survey.width,survey.width,destination.payloads.size());
+   }
+
+   private static boolean sameCorePayload(Stage survey,Stage destination){
+      if(destination.payloads.size()!=destination.width*destination.width)return false;
+      for(var entry:destination.payloads.entrySet()){
+         if(!java.util.Arrays.equals(entry.getValue(),survey.payloads.get(entry.getKey())))return false;
+      }
+      return true;
    }
 
    private static boolean compatibleSurvey(Stage survey,Stage destination) {

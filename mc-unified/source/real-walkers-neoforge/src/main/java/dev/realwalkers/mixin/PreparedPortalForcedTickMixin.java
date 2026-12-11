@@ -1,6 +1,7 @@
 package dev.realwalkers.mixin;
 
 import dev.cloudwindow.SceneClient;
+import dev.cloudwindow.PortalCommitClientAccess;
 import dev.cloudwindow.PortalLevelRendererQa;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.spongepowered.asm.mixin.Final;
@@ -19,7 +20,14 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({Minecraft.class})
-abstract class PreparedPortalForcedTickMixin {
+abstract class PreparedPortalForcedTickMixin implements PortalCommitClientAccess {
+   @Shadow private void updateLevelInEngines(ClientLevel level){throw new AssertionError();}
+   @Override public void realwalkers$bindOccupiedPortalWorld(ClientLevel target){
+      var mc=(Minecraft)(Object)this;
+      mc.level=target;
+      this.updateLevelInEngines(target);
+   }
+
    @Mutable @Final @Shadow public LevelRenderer levelRenderer;
 
    @Redirect(method="updateLevelInEngines",at=@At(value="INVOKE",

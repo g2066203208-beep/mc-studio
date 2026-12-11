@@ -6,6 +6,9 @@
   "client": [
     "TouchDrawnEntityMixin",
     "PreparedLevelRendererAccess",
+    "PortalClientEntityAccess",
+    "PortalClientPlayerLevelAccess",
+    "PortalPacketWorldAccess",
     "PreparedPortalRespawnMixin",
     "PreparedPortalForcedTickMixin",
     "NightmarePlayerModelMixin",
@@ -44,6 +47,7 @@
     "NativeCloudTransportTraceMixin",
     "NativeCloudSableGuardMixin",
     "PortalLiveBlockUpdateMixin",
+    "PortalServerCommitMixin",
     "SableHandoffInputTraceMixin"
   ]
 }
