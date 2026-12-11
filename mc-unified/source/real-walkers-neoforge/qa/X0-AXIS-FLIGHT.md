@@ -46,3 +46,7 @@ The approved browser behavior is now coded in the original SplitAxis / SceneClie
 4. Run the original X0 regression with six-face mode disabled. This opt-in single-player route does not prove NPC natural traversal, arbitrary worlds, Heaven's normal pane, or Sable ship crossing. Nothing is authorized to replace the formal instance or modify a packaged JAR.
 
 JDK 21 direct source check of `PairedFacesCheck` covers twelve directional pairs, independent masks, continuous segment contact, the exact boundary, targets outside the face, no retrigger when exiting, and deterministic animated interference colors. This is not a Minecraft frame or integration test.
+
+### Shared NeoForge studio instance
+
+For the cloud studio, use one game directory, `aeronautics-1211/dev/run`. Set `-PqaGameDir=<studio>/run` for the source client and `-PmodDependenciesDir=<studio>/run/mods` for compilation. Load the sibling `real-camera-touch-motion` source with `-PcameraBridgeSourceDir=<its source checkout>`. Third-party originals belong in `run/mods`; the official Fresh Animations base ZIP and Details ZIP belong in `run/resourcepacks` (base below Details); the shader belongs in `run/shaderpacks`. Both first-party projects are supplied as classes/resources by ModDevGradle, not as JARs in that directory. Use `-PqaWorld=QA X0 Two Worlds` when that world already exists and do not open other studio saves for this QA.

@@ -3,6 +3,7 @@
 allprojects { p ->
     p.pluginManager.withPlugin('net.neoforged.moddev') {
         def qaWorld = p.providers.gradleProperty('qaWorld')
+        def qaGameDir = p.providers.gradleProperty('qaGameDir')
         def chestQa = p.providers.gradleProperty('qaChest').map { it.toBoolean() }.getOrElse(false)
         if (chestQa) {
             p.neoForge.mods.configureEach {
@@ -12,7 +13,7 @@ allprojects { p ->
         p.neoForge.runs {
             client {
                 client()
-                gameDirectory = p.layout.projectDirectory.dir('live-qa').asFile
+                gameDirectory = qaGameDir.isPresent() ? p.file(qaGameDir.get()) : p.layout.projectDirectory.dir('live-qa').asFile
                 jvmArguments.add('-Xmx3g')
                 if (p.providers.gradleProperty('qaWideTargetFog').isPresent()) jvmArguments.add('-Dnativecloud.wideTargetFogQa=true')
                 if (chestQa) jvmArguments.add('-Drealwalkers.workerChestQA=true')

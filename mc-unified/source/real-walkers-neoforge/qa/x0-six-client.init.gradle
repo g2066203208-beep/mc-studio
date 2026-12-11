@@ -1,0 +1,12 @@
+allprojects { p ->
+  p.pluginManager.withPlugin('net.neoforged.moddev') {
+    p.neoForge.runs.named('client'){
+      ['splitAxisFlightQa','splitAxisPhysicalQa','splitAxisSixFacesQa','splitAxisRequireClientReadyQa',
+       'portalDeferredShaderQa','shaderBoundApertureQa','portalDestinationIrisQa',
+       'portalNativeWorldRendererQa','portalNativeGameRendererQa','portalNativeDrawProofQa','portalNativeVisibilityQa',
+       'detachedAdoptTest','detachedPreviewTest','nativeRendererAdoptionQa','nativeRendererShaderQa',
+       'portalDepthSeedQa','portalFrameTrace','portalTerrainBudgetQa','portalAfterLevelReturnQa',
+       'portalNativeTrackerQa','portalNativeDrawStateQa'].each { jvmArguments.add('-Dnativecloud.'+it+'=true') }
+    }
+  }
+}
