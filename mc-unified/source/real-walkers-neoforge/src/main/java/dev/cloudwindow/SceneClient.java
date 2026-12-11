@@ -40,6 +40,7 @@ import org.slf4j.LoggerFactory;
 public final class SceneClient {
    static final boolean DRAW_DETACHED = Boolean.getBoolean("nativecloud.detachedPreviewTest");
    private static final boolean ADOPT_DETACHED = Boolean.getBoolean("nativecloud.detachedAdoptTest");
+   private static final boolean RETAIN_WARMING_SURVEY = Boolean.getBoolean("nativecloud.retainWarmingPortalSurveyQa");
    private static final Logger LOG = LoggerFactory.getLogger("native_cloud_scene");
    private static SceneClient.Stage stage;
    private static final RemoteSceneStore<DetachedDestination> REMOTE=
@@ -232,7 +233,8 @@ public final class SceneClient {
 
    private static boolean matchesView(Stage s,Minecraft mc,ResourceLocation dimension,int cx,int cz){
       return s!=null&&s.connection==mc.getConnection()&&s.source==mc.level&&s.dimension.equals(dimension)
-         &&s.detached!=null&&s.detached.modelReady()&&s.containsChunk(cx,cz);
+         &&s.detached!=null&&s.containsChunk(cx,cz)
+         &&(RETAIN_WARMING_SURVEY?s.detached.previewReady():s.detached.modelReady());
    }
 
    private static void discardSurvey(){
@@ -272,11 +274,17 @@ public final class SceneClient {
             boolean keep=Boolean.getBoolean("nativecloud.portalKeepWideSurveyQa")&&
                stage.width>=6&&incoming.width>=4&&incoming.width<stage.width&&
                stage.source==source&&stage.connection==connection&&stage.dimension.equals(incoming.dimension)&&
-               stage.acknowledged&&stage.detached!=null&&stage.detached.modelReady()&&liveRotationSurvey(stage);
+               stage.detached!=null&&liveRotationSurvey(stage)&&
+               ((stage.acknowledged&&stage.detached.modelReady())||
+                 (RETAIN_WARMING_SURVEY&&stage.metadata.biomeSeed()==incoming.metadata.biomeSeed()&&
+                  stage.metadata.flat()==incoming.metadata.flat()&&
+                  stage.metadata.dimensionType().equals(incoming.metadata.dimensionType())&&
+                  RenderHandoffLease.sameSurveyCenter(stage.metadata.cx(),stage.metadata.cz(),stage.width,
+                     incoming.metadata.cx(),incoming.metadata.cz(),incoming.width)));
             if(keep){
                discardSurvey();
                preservedSurvey=stage;
-               LOG.info("NATIVE_SCENE retained live {}x{} survey independently of {}x{} occupied arrival",stage.width,stage.width,incoming.width,incoming.width);
+               LOG.info("NATIVE_SCENE retained {}x{} survey independently of {}x{} occupied arrival, terrainComplete={}",stage.width,stage.width,incoming.width,incoming.width,stage.detached.modelReady());
             }else stage.retire(System.nanoTime());
          }
          stage=incoming;
@@ -376,8 +384,9 @@ public final class SceneClient {
       if(preservedSurvey!=null){
          if(!liveRotationSurvey(preservedSurvey))discardSurvey();
          else if(preservedSurvey.detached!=null){
-            PortalLevelRendererQa.prepare(Minecraft.getInstance(),preservedSurvey.detached.level);
             preservedSurvey.detached.prepareNextMesh();
+            if(!RETAIN_WARMING_SURVEY||preservedSurvey.detached.modelReady())
+               PortalLevelRendererQa.prepare(Minecraft.getInstance(),preservedSurvey.detached.level);
          }
       }
       if (carry != null) {
@@ -396,6 +405,8 @@ public final class SceneClient {
          } else {
             if (var1.detached != null) {
                var1.detached.prepareNextMesh();
+               if(RETAIN_WARMING_SURVEY&&var1.width>=6&&var1.detached.modelReady()&&liveRotationSurvey(var1))
+                  PortalLevelRendererQa.prepare(Minecraft.getInstance(),var1.detached.level);
                if (!var1.acknowledged && var1.detached.modelReady()) {
                   var1.acknowledged = true;
                   PacketDistributor.sendToServer(new ScenePackets.Ready(var1.gate), new CustomPacketPayload[0]);
