@@ -1,0 +1,37 @@
+--- a/mc-unified/source/real-walkers/portal-recovery/src/dev/cloudwindow/HeavenReturnWindow.java
++++ b/mc-unified/source/real-walkers/portal-recovery/src/dev/cloudwindow/HeavenReturnWindow.java
+@@ -6,14 +6,16 @@
+     public static final int WIDE=4;
+     public static final int VIEWPORT=6;
+     private static final int VIEWPORT_OFFSET=32_768;
++    static final int SURVEY=10;
++    private static final int SURVEY_OFFSET=65_536;
+     public static int encodeHeight(int y,int width) {
+-        return width==VIEWPORT ? -VIEWPORT_OFFSET-y : anchor(y,width==WIDE);
++        return width==SURVEY ? -SURVEY_OFFSET-y : width==VIEWPORT ? -VIEWPORT_OFFSET-y : anchor(y,width==WIDE);
+     }
+     public static int decodeWidth(int wireY) {
+-        return Math.abs((long)wireY+VIEWPORT_OFFSET)<=4096 ? VIEWPORT : wideAnchor(wireY)?WIDE:2;
++        return Math.abs((long)wireY+SURVEY_OFFSET)<=4096 ? SURVEY : Math.abs((long)wireY+VIEWPORT_OFFSET)<=4096 ? VIEWPORT : wideAnchor(wireY)?WIDE:2;
+     }
+     public static int decodeHeight(int wireY,int width) {
+-        return width==VIEWPORT ? -VIEWPORT_OFFSET-wireY : height(wireY,width==WIDE);
++        return width==SURVEY ? -SURVEY_OFFSET-wireY : width==VIEWPORT ? -VIEWPORT_OFFSET-wireY : height(wireY,width==WIDE);
+     }
+     private HeavenReturnWindow() {}
+     public static int anchor(int y, boolean wide) { return wide ? -OFFSET-y : y; }
+--- /dev/null
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/mixin/sablehandoff/WideSurveyCoverageMixin.java
+@@ -0,0 +1,12 @@
++package dev.cloudwindow.mixin.sablehandoff;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.Constant;
++import org.spongepowered.asm.mixin.injection.ModifyConstant;
++/** QA opt-in: request more real destination columns, not a magnified or substituted terrain image. */
++@Mixin(targets="dev.cloudwindow.NativeCloud",remap=false)
++abstract class WideSurveyCoverageMixin {
++    @ModifyConstant(method="coverage",constant=@Constant(intValue=6),require=1)
++    private static int realwalkers$surveyWidth(int normalWidth){
++        return Boolean.getBoolean("nativecloud.panoramaWideSurveyQa") ? 10 : normalWidth;
++    }
++}
