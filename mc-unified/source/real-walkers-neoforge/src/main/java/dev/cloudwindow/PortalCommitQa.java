@@ -104,6 +104,7 @@ public final class PortalCommitQa {
                 LOG.info("PORTAL_DIRECT_COMMIT no valid retained world, ordinary fallback");
                 connection.handleRespawn(packet);return;
             }
+            if(face!=null)PortalAvatarWitness.before(p);
             var entity=(PortalClientEntityAccess)(Object)p;
             var playerLevel=(PortalClientPlayerLevelAccess)(Object)p;
             var previous=p.position();
@@ -123,6 +124,7 @@ public final class PortalCommitQa {
                 p.moveTo(previous.x,previous.y,previous.z,oldYaw,oldPitch);
                 p.setDeltaMovement(velocity);
                 source.addEntity(p);
+                if(face!=null)PortalAvatarWitness.after(p,false);
                 LOG.warn("PORTAL_DIRECT_COMMIT destination join rejected, ordinary fallback");
                 connection.handleRespawn(packet);return;
             }
@@ -133,6 +135,7 @@ public final class PortalCommitQa {
             p.setLastDeathLocation(info.lastDeathLocation());
             p.setPortalCooldown(info.portalCooldown());
             mc.gameMode.setLocalMode(info.gameType(),info.previousGameType());
+            if(face!=null)PortalAvatarWitness.after(p,true);
             LOG.info("PORTAL_DIRECT_COMMIT kept same client player id={} source={} destination={} renderer={}",
                 p.getId(),source.dimension().location(),destination.dimension().location(),System.identityHashCode(mc.levelRenderer));
         }
