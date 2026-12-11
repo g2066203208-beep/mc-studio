@@ -16,7 +16,7 @@ mapfile -d '' src < <(find "$S/src" -name '*.java' -print0 |sort -z)
 mapfile -d '' tst < <(find "$S/tests" -name '*.java' -print0 |sort -z)
 "$J/javac" -proc:none --release 21 -cp "$C" -d "$D/classes" "${src[@]}"
 "$J/javac" -proc:none --release 21 -cp "$D/classes:$C" -d "$D/tests" "${tst[@]}"
-for t in WallWalkCheck PaperSkinCheck PaperCameraCheck PaperCreaseCheck PaperGaitCheck PaperCanvasLatchCheck PaperStrokeCheck; do
+for t in WallWalkCheck PaperSkinCheck PaperCameraCheck PaperCreaseCheck PaperGaitCheck PaperCanvasLatchCheck PaperStrokeCheck PaperFrameRouteCheck; do
   "$J/java" -cp "$D/tests:$D/classes:$C" dev.realwalkers.inkpaper.$t
 done
 cp "$B" "$D/preview.jar"
@@ -26,9 +26,11 @@ from pathlib import Path
 with zipfile.ZipFile(sys.argv[1]) as z: cfg=json.loads(z.read('realwalkers.client.mixins.json'))
 assert cfg['package']=='dev.realwalkers.mixin'
 if 'PaperShadowMixin' not in cfg['client']: cfg['client'].append('PaperShadowMixin')
+if 'PaperStarCaptureMixin' not in cfg['client']: cfg['client'].append('PaperStarCaptureMixin')
 Path(sys.argv[2]).write_text(json.dumps(cfg,indent=2)+'\n')
 PY
 python "$S/emit_paint_assets.py" "$B" "$D/classes"
+if [ -d "$S/resources" ]; then cp -a "$S/resources/." "$D/classes/"; fi
 "$J/jar" --update --file "$D/preview.jar" -C "$D/classes" .
 install -m644 "$D/preview.jar" "$F"
 sha256sum "$F"
