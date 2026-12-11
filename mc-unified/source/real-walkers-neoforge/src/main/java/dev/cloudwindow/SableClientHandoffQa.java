@@ -82,23 +82,31 @@ public final class SableClientHandoffQa {
             }
             if(!request.to.equals(dimension)){report("await-dimension",dimension);return false;}
             // Walk-off or a different spawn is not a warrant to drag a player back.
-            double displacement2=player.position().distanceToSqr(request.arrival);
-            if(displacement2>2.25){report("left-arrival-envelope",displacement2);handoff=null;return false;}
+            var pos=player.position();
+            double ax=pos.x-request.arrival.x, az=pos.z-request.arrival.z, ay=pos.y-request.arrival.y;
+            double horizontalArrival2=ax*ax+az*az;
+            // Initial world Y is stale while a descending hull continues ticking. Keep the
+            // guard strict horizontally and reject jumps/large departures without using Y as a sphere.
+            if(horizontalArrival2>2.25||ay>1.5||ay< -3.0||player.input.jumping){
+                report("left-arrival-envelope",java.util.List.of(horizontalArrival2,ay));
+                handoff=null;return false;
+            }
             var plots=SubLevelContainer.getContainer(world);
             if(plots==null){report("await-plot-container",dimension);return true;}
             if(!(plots.getSubLevel(request.hull) instanceof ClientSubLevel ship)){report("await-native-hull",request.hull);return true;}
             if(!ship.isFinalized()){report("await-finalize",request.hull);return true;}
-            var pos=player.position();
             var foot=ship.logicalPose().transformPositionInverse(new Vector3d(pos.x,pos.y,pos.z));
             BlockPos block=deckAt(player,foot);
-            if(block==null&&displacement2<=.49&&!player.input.jumping&&player.getDeltaMovement().y<=.15){
+            if(block==null&&horizontalArrival2<=.49&&player.getDeltaMovement().y<=.15){
                 // The native hull can already be indexed while its first logical pose is ahead of
                 // the arrival packet. Validate the same server-certified anchor against this
                 // finalized plot's ACTUAL collision shape, with bounded pose disagreement.
                 var anchor=request.certifiedPlotFoot;
                 var worldAnchor=ship.logicalPose().transformPosition(new Vector3d(anchor.x,anchor.y,anchor.z));
                 double dx=worldAnchor.x-pos.x,dz=worldAnchor.z-pos.z,dy=worldAnchor.y-pos.y;
-                if(dx*dx+dz*dz<=.16&&Math.abs(dy)<=.85){
+                // The fallback still certifies the latest hull-relative support directly under
+                // the feet; it never snaps position or extends the movement fence.
+                if(dx*dx+dz*dz<=.16&&dy>=-.85&&dy<=1.35){
                     block=deckAt(player,new Vector3d(anchor.x,anchor.y,anchor.z));
                     // Both points must refer to the same column, not a different nearby deck.
                     if(block!=null&&(block.getX()!=BlockPos.containing(foot.x,foot.y,foot.z).getX()

@@ -32,3 +32,18 @@ R38 测试存档方块扫描确认破玻璃时临时加入的踩脚石留在船�
 R42 修正高度后，实际目标网格在约 153ms 内赶在原版加载画面之前提交。原始连续屏录的跨门段逐帧检查未见加载界面，船尾清线，抵达后原生脚底接触 24/24，实际走了几步。仍有镜头跳变，门口远景没拍清；这一趟不是全功能无缝，没验证反向、光影或载其他实体。未生成包，正式实例未改。
 
 R43 检查另一独立原因：高空透视的对面地表比来源世界正常雾距远。用 `-PqaWideTargetFog=true` 时只在无光影的窗内异世界网格绘制中，根据真实目标相机与目标地表高度计算雾区；绘制后立刻恢复起始和结束距离，来源世界与跨维后正式渲染逻辑不变。测试中只比较真实网格，不改尺寸、不画假地形。三个离线检查已过，实际窗口效果待验。
+
+### R43 failed; R44 occupied regression
+R43 stock-renderer fog trial logged 80 to 219 blocks with 425 submitted layers,
+but the portal edge screenshot still lacks recognizable remote terrain. Do not
+enable as a fix. Same hull did transfer with 30/30 native straddle contact and
+zero transfer-state error; destination deck was only 17/24. On arrival the
+client found the native vessel but not its foot collision from the first pose,
+then abandoned at squared displacement 2.536 from the stale arrival point.
+First eligible destination frame submitted at 208 ms; this log does not prove
+no visual flash or uninterrupted playback.
+
+R44 keeps the destination UUID, bounded timeout, no-snap handshake and actual
+same-column collision test. It separates horizontal departure from bounded
+vertical movement while the receiving ship descends; the branch rejects jumps
+before taking ownership. Fog trial disabled for regression. Live verdict pending.
