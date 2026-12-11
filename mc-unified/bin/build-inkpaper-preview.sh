@@ -28,6 +28,7 @@ assert cfg['package']=='dev.realwalkers.mixin'
 if 'PaperShadowMixin' not in cfg['client']: cfg['client'].append('PaperShadowMixin')
 Path(sys.argv[2]).write_text(json.dumps(cfg,indent=2)+'\n')
 PY
+python "$S/emit_paint_assets.py" "$B" "$D/classes"
 "$J/jar" --update --file "$D/preview.jar" -C "$D/classes" .
 install -m644 "$D/preview.jar" "$F"
 sha256sum "$F"
