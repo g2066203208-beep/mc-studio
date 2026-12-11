@@ -1,0 +1,14 @@
+{
+  "global_terrain": {
+    "vertical_scale": 1.05,
+    "elevation_boost": 0.25,
+    "ultrasmooth": false,
+    "min_y": -64,
+    "max_y": 320
+  },
+  "continents": {
+    "flat_terrain_skew": 0.20,
+    "rolling_hills": true,
+    "jungle_pillars": false
+  }
+}
