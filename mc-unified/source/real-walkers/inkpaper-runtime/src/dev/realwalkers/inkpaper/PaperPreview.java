@@ -10,6 +10,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
+import org.joml.Vector3f;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerModelPart;
@@ -43,6 +45,13 @@ public final class PaperPreview {
     private static final PaperCamera<CameraType> VIEW=new PaperCamera<>(CameraType.THIRD_PERSON_BACK);
     private static boolean followPlayer,shadowSeen;
     private static final PaperGait GAIT=new PaperGait();
+    private static final long MORPH_NANOS=380_000_000L;
+    private static final DustParticleOptions INK=new DustParticleOptions(new Vector3f(.31f,.54f,.62f),.57f);
+    private static long joining;
+    private static Leaving leaving;
+    private static PoseStack morphStack;
+    private record Leaving(Object player,Object level,Anchor from,long began) {}
+
     private static int lastWalkX,lastWalkY,lastWalkZ;
     private record Turn(WallWalk.Fold fold,boolean returning,long began) {}
     private static final double NORMAL_GAP=.013;
@@ -61,7 +70,7 @@ public final class PaperPreview {
         for(var action:new String[]{"up","down","left","right"})
             root.then(Commands.literal(action).executes(c->advance(action,c.getSource())));
         root.then(Commands.literal("off").executes(c->{
-            reset(Minecraft.getInstance());
+            beginExit(Minecraft.getInstance());
             c.getSource().sendSuccess(()->Component.literal("已恢复立体"),false);return 1;
         }));
         e.getDispatcher().register(root);
@@ -92,11 +101,13 @@ public final class PaperPreview {
             }
             wall=new Anchor(side,new Vec3(px+side.getStepX()*NORMAL_GAP,player.getY(),pz+side.getStepZ()*NORMAL_GAP),new WallWalk.Anchor(foot,facing));
         }
-        if(owner!=null&&(owner!=player||world!=m.level))reset(m);
+        if(leaving!=null||(owner!=null&&(owner!=player||world!=m.level)))reset(m);
         var before=m.options.getCameraType();
         applyCamera(m,attach);
         frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;turn=null;landed=null;sideTurn=null;lyingSide=null;
         followPlayer=walk;shadowSeen=false;GAIT.reset();
+        joining=attach?System.nanoTime():0L;
+        if(attach)inkBurst(m,wall);
         if(walk){lastWalkX=wall.surface().wall().x();lastWalkY=wall.surface().wall().y();lastWalkZ=wall.surface().wall().z();}
         LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER camera entry {}->{} attached={} follow={}",before,m.options.getCameraType(),attach,walk);
         source.sendSuccess(()->Component.literal(attach?"双面纸片：墙面对齐预览":"双面纸片：立体渲染已替换"),false);
@@ -114,9 +125,50 @@ public final class PaperPreview {
         }
     }
     private static void reset(Minecraft m){
+        leaving=null;joining=0;
         applyCamera(m,false);
         owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;sideTurn=null;lyingSide=null;followPlayer=false;GAIT.reset();
     }
+    private static void beginExit(Minecraft m){
+        if(leaving!=null)return;
+        if(anchor==null||landed!=null||turn!=null||sideTurn!=null||lyingSide!=null||m.player!=owner||m.level!=world){
+            reset(m);return;
+        }
+        var old=anchor;
+        inkBurst(m,old);
+        leaving=new Leaving(owner,world,old,System.nanoTime());joining=0;
+        anchor=null;motion=null;followPlayer=false;GAIT.reset();
+        LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER leave morph started");
+    }
+    private static void inkBurst(Minecraft m,Anchor a){
+        if(m.level==null)return;
+        var n=a.normal();
+        var point=a.p();
+        var r=m.level.random;
+        for(int i=0;i<8;i++){
+            double side=(r.nextDouble()-.5)*.85;
+            double hop=(r.nextDouble()-.45)*.015;
+            m.level.addParticle(INK,point.x+side*n.getStepZ()+n.getStepX()*.026,
+                point.y+.18+r.nextDouble()*1.55,point.z-side*n.getStepX()+n.getStepZ()*.026,
+                n.getStepX()*.012,hop,n.getStepZ()*.012);
+        }
+    }
+    private static double easeMorph(double t){t=Math.clamp(t,0,1);return t*t*(3-2*t);}
+    private static void morph3d(PoseStack p,Anchor face,Vec3 body,double progress){
+        double amount=easeMorph(progress),depth=Math.max(.035,1-amount);
+        var shift=face.p().subtract(body).scale(amount);
+        p.pushPose();
+        p.translate(shift.x,shift.y,shift.z);
+        p.scale(face.normal().getStepX()==0?1:(float)depth,1,face.normal().getStepZ()==0?1:(float)depth);
+        morphStack=p;
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void playerPost(RenderPlayerEvent.Post e){
+        if(morphStack!=null&&e.getPoseStack()==morphStack){
+            morphStack.popPose();morphStack=null;
+        }
+    }
+
     private static boolean validWallAt(Minecraft m,WallWalk.Cell cell,Direction side){
         var level=m.level;
         var foot=new net.minecraft.core.BlockPos(cell.x(),cell.y(),cell.z());
@@ -130,13 +182,17 @@ public final class PaperPreview {
         if(!LAB||owner==null)return;
         var m=Minecraft.getInstance();var player=m.player;
         if(world!=m.level||owner!=player||player.isDeadOrDying()||player.isSpectator()){reset(m);return;}
+        if(leaving!=null){
+            if(System.nanoTime()-leaving.began()>=MORPH_NANOS)reset(m);
+            return;
+        }
         if(!followPlayer||anchor==null)return;
         var side=anchor.normal();var fixed=anchor.p();
         double spacing=(player.getX()-fixed.x)*side.getStepX()+(player.getZ()-fixed.z)*side.getStepZ()+NORMAL_GAP;
         var prev=anchor.surface();
         var now=new WallWalk.Cell(side.getStepX()==0?Mth.floor(player.getX()):prev.wall().x(),
             Mth.floor(player.getY()),side.getStepZ()==0?Mth.floor(player.getZ()):prev.wall().z());
-        if(spacing<.23||spacing>.59||!validWallAt(m,now,side)){reset(m);return;}
+        if(spacing<.23||spacing>.59||!validWallAt(m,now,side)){beginExit(m);return;}
         if(now.x()!=lastWalkX||now.y()!=lastWalkY||now.z()!=lastWalkZ){
             LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER vanilla follow cell={} bodyY={} dy={} onGround={}",now,player.getY(),player.getDeltaMovement().y,player.onGround());
             lastWalkX=now.x();lastWalkY=now.y();lastWalkZ=now.z();
@@ -160,7 +216,7 @@ public final class PaperPreview {
 
     private static int advance(String action,net.minecraft.commands.CommandSourceStack source){
         var m=Minecraft.getInstance();
-        if(followPlayer||anchor==null||m.level==null||owner!=m.player||world!=m.level)return 0;
+        if(followPlayer||leaving!=null||anchor==null||m.level==null||owner!=m.player||world!=m.level)return 0;
         if(motion!=null||turn!=null||sideTurn!=null)return 0;
         var level=m.level;
         var cells=new WallWalk.World(){
@@ -283,7 +339,20 @@ public final class PaperPreview {
         var m=Minecraft.getInstance();var target=e.getEntity();
         if(world!=m.level||owner!=m.player)return;
         if(target!=owner||target.isInvisible()||target.isSpectator())return;
-        var p=e.getPoseStack();p.pushPose();
+        var p=e.getPoseStack();
+        var body=target.getPosition(e.getPartialTick());
+        if(leaving!=null&&leaving.player()==target&&leaving.level()==m.level){
+            double q=(System.nanoTime()-leaving.began())/(double)MORPH_NANOS;
+            if(q<1)morph3d(p,leaving.from(),body,1-q);
+            return;
+        }
+        if(joining!=0&&anchor!=null){
+            double q=(System.nanoTime()-joining)/(double)MORPH_NANOS;
+            if(q<1){morph3d(p,anchor,body,q);return;}
+            joining=0;
+            LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER enter morph completed");
+        }
+        p.pushPose();
         try{
             float a=Mth.rotLerp(e.getPartialTick(),target.yBodyRotO,target.yBodyRot);
             var center=target.getPosition(e.getPartialTick());
