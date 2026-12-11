@@ -3,6 +3,7 @@ package dev.realwalkers.worldgen;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.logging.LogUtils;
 import dev.realwalkers.worldgen.NationLayoutPlanner.*;
+import dev.realwalkers.NationWalkerProbe;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,8 +37,10 @@ public final class NationSurvey {
                           Map<Cell, Ground> survey, int cursor, int coverageCount, CompletableFuture<Plan> result) {}
     private static final Map<ServerLevel, Plan> LATEST = new WeakHashMap<>();
     private static final Map<MinecraftServer, RoadCheck> CHECKS = new WeakHashMap<>();
+    private record Probe(ServerLevel level, NationWalkerProbe runner) {}
+    private static final Map<MinecraftServer, Probe> PROBES = new WeakHashMap<>();
     private record RoadCheck(CommandSourceStack source, List<Cell> cells, LoadedRoadSurface collector,
-                             int x1, int z1, int x2, int z2,
+                             int x1, int z1, int x2, int z2, boolean walker,
                              CompletableFuture<Optional<List<RoadFootpath.Point>>> result) {}
 
     private NationSurvey() {}
@@ -53,7 +56,8 @@ public final class NationSurvey {
             .then(Commands.literal("regional").then(Commands.argument("index", IntegerArgumentType.integer(1))
                 .executes(c -> regionalRoad(c.getSource(), IntegerArgumentType.getInteger(c, "index")))))
             .then(Commands.literal("local").then(Commands.argument("east_blocks", IntegerArgumentType.integer(4, 48))
-                .executes(c -> localRoad(c.getSource(), IntegerArgumentType.getInteger(c, "east_blocks"))))));
+                .executes(c -> localRoad(c.getSource(), IntegerArgumentType.getInteger(c, "east_blocks"),false))
+                .then(Commands.literal("walker").executes(c -> localRoad(c.getSource(), IntegerArgumentType.getInteger(c, "east_blocks"),true))))));
     }
 
     private static int regionalRoad(CommandSourceStack source, int index) {
@@ -65,27 +69,27 @@ public final class NationSurvey {
         List<Cell> cells = plan.roads().get(index - 1).waypoints();
         if (cells.isEmpty()) return 0;
         Cell a = cells.getFirst(), b = cells.getLast();
-        return startRoad(source, cells, a.x()*16+8, a.z()*16+8, b.x()*16+8, b.z()*16+8);
+        return startRoad(source, cells, a.x()*16+8, a.z()*16+8, b.x()*16+8, b.z()*16+8,false);
     }
 
-    private static int localRoad(CommandSourceStack source, int east) {
+    private static int localRoad(CommandSourceStack source, int east, boolean walker) {
         BlockPos start = BlockPos.containing(source.getPosition());
         int x = start.getX(), z = start.getZ();
         List<Cell> cells = new ArrayList<>();
         for (int cx = x >> 4; cx <= (x + east) >> 4; cx++) cells.add(new Cell(cx, z >> 4));
-        return startRoad(source, List.copyOf(cells), x, z, x + east, z);
+        return startRoad(source, List.copyOf(cells), x, z, x + east, z,walker);
     }
 
-    private static int startRoad(CommandSourceStack source, List<Cell> cells, int x1, int z1, int x2, int z2) {
+    private static int startRoad(CommandSourceStack source, List<Cell> cells, int x1, int z1, int x2, int z2, boolean walker) {
         ServerLevel level = source.getLevel();
         if (!level.dimension().equals(Level.OVERWORLD) || CHECKS.containsKey(level.getServer()) ||
-                ACTIVE.containsKey(level.getServer()) || cells.size() > RoadFootpath.MAX_CORRIDOR_CHUNKS) {
+                ACTIVE.containsKey(level.getServer()) || PROBES.containsKey(level.getServer()) || cells.size() > RoadFootpath.MAX_CORRIDOR_CHUNKS) {
             source.sendFailure(Component.literal("Road check requires Overworld, no active survey, and at most 96 chunks."));
             return 0;
         }
-        CHECKS.put(level.getServer(), new RoadCheck(source, cells, new LoadedRoadSurface(cells), x1,z1,x2,z2,null));
+        CHECKS.put(level.getServer(), new RoadCheck(source, cells, new LoadedRoadSurface(cells), x1,z1,x2,z2,walker,null));
         source.sendSuccess(() -> Component.literal("Checking a walking route in " + cells.size() +
-            " already-loaded chunks. No blocks or entities will be placed."), false);
+            " already-loaded chunks. "+(walker?"One QA Walker will attempt the route.":"No blocks or entities will be placed.")), false);
         return 1;
     }
 
@@ -104,6 +108,11 @@ public final class NationSurvey {
                     check.source.sendSuccess(() -> Component.literal("Verified " + (points.size()-1) +
                         " walking steps, no blocks placed. " + points.getFirst() + " to " + points.getLast()), false);
                     LogUtils.getLogger().info("[Nation Road Check] walking_steps={}, path={}", points.size()-1, points);
+                    if(check.walker) {
+                        var probe=NationWalkerProbe.start(check.source,points);
+                        if(probe==null)roadFailure(check,"QA Walker could not start safely");
+                        else PROBES.put(server,new Probe(check.source.getLevel(),probe));
+                    }
                 }
                 return;
             }
@@ -125,7 +134,7 @@ public final class NationSurvey {
             var start = new RoadFootpath.Point(check.x1,a.get().feetY(),check.z1);
             var end = new RoadFootpath.Point(check.x2,b.get().feetY(),check.z2);
             var future = CompletableFuture.supplyAsync(() -> RoadFootpath.refine(check.cells,start,end,terrain));
-            CHECKS.put(server,new RoadCheck(check.source,check.cells,check.collector,check.x1,check.z1,check.x2,check.z2,future));
+            CHECKS.put(server,new RoadCheck(check.source,check.cells,check.collector,check.x1,check.z1,check.x2,check.z2,check.walker,future));
         } catch (RuntimeException error) {
             CHECKS.remove(server);
             LogUtils.getLogger().warn("Nation road solver failed", error);
@@ -155,6 +164,8 @@ public final class NationSurvey {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!ENABLED) return;
         MinecraftServer server = event.getServer();
+        Probe probe=PROBES.get(server);
+        if(probe!=null&&probe.runner.tick(probe.level))PROBES.remove(server);
         tickRoad(server);
         Survey batch = ACTIVE.get(server);
         if (batch == null) return;
@@ -218,6 +229,8 @@ public final class NationSurvey {
     }
 
     @SubscribeEvent public static void stop(ServerStoppingEvent event) {
+        Probe probe=PROBES.remove(event.getServer());
+        if(probe!=null)probe.runner.discard();
         RoadCheck check = CHECKS.remove(event.getServer());
         if (check != null && check.result != null) check.result.cancel(false);
         LATEST.keySet().removeIf(level -> level.getServer() == event.getServer());
