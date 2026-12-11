@@ -45,6 +45,8 @@ public final class SableRiderSpanLab {
     private static int downLegs,upLegs;
     private static final ScenicFlightProfile scenic=new ScenicFlightProfile();
     private static boolean finishAfterContact;
+    private static int contactGap,maxContactGap;
+    private static double lastFlightClearance=Double.NaN;
     private static ShipPortalSpan.Aperture flightGate(){
         if(!ROUND_TRIP||craft==null||craft.getLevel().dimension().equals(angelgate.Gate.HEAVEN))return FLOOR;
         return ShipPortalSpan.reverse(FLOOR);
@@ -90,7 +92,7 @@ public final class SableRiderSpanLab {
                 attemptHandoff=Boolean.getBoolean("nativecloud.sableOccupiedTransferQa");
                 if(ROUND_TRIP&&(!attemptHandoff||!SableOccupiedScenePrewarm.ENABLED))
                     throw new IllegalStateException("round-trip needs occupied transfer and destination scene prewarm");
-                roundTripStarted=0;downLegs=upLegs=0;finishAfterContact=false;scenic.startApproach();
+                roundTripStarted=0;downLegs=upLegs=0;finishAfterContact=false;contactGap=maxContactGap=0;lastFlightClearance=Double.NaN;scenic.startApproach();
                 var b=craft.getPlot().getBoundingBox();var local=new ArrayList<BlockPos>();
                 for(int x=b.minX();x<=b.maxX();x++)for(int y=b.minY();y<=b.maxY();y++)for(int z=b.minZ();z<=b.maxZ();z++){
                     var p=new BlockPos(x,y,z);if(!level.getBlockState(p).isAir())local.add(p);
@@ -204,13 +206,20 @@ public final class SableRiderSpanLab {
                 }else previousLocal=null;
                 if(onDeck>=22&&!released&&(!attemptHandoff||SableOccupiedScenePrewarm.ready(rider))){
                     released=true;
-                    if(ROUND_TRIP){roundTripStarted=System.nanoTime();expires=e.getServer().getTickCount()+1200;}
+                    if(ROUND_TRIP){roundTripStarted=System.nanoTime();expires=e.getServer().getTickCount()+3600;}
                     if(!ROUND_TRIP&&EXTRA_SHADER_BUDGET&&SHOWCASE&&!PARK_QA)expires=e.getServer().getTickCount()+520;
                     for(var p:supports)craft.getLevel().setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
                     dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft)
                         .addLinearAndAngularVelocity(new Vector3d(SHOWCASE?0:.6,0,0),new Vector3d(0,SHOWCASE?0:.055,0));
                     LOG.info("SABLE_RIDER_SPAN_RELEASE native contact observed for {} ticks",onDeck);
                 }
+            }
+            if(ROUND_TRIP&&released){
+                if(!rider.isAlive()||rider.serverLevel()!=craft.getLevel())throw new IllegalStateException("flight rider lost: alive="+rider.isAlive()+" world="+rider.serverLevel().dimension().location());
+                if(deckContact){contactGap=0;rider.fallDistance=0;}
+                else {contactGap++;maxContactGap=Math.max(maxContactGap,contactGap);}
+                if(contactGap>40)throw new IllegalStateException("continuous native deck contact lost: gap="+contactGap+" feet="+rider.position()+" evidence="+observedEvidence);
+                if(age%40==0)LOG.info("SABLE_FLIGHT_RIDER alive={} freshDeck={} gap={} maxGap={} feet={} local={} fallDistance={}",rider.isAlive(),deckContact,contactGap,maxContactGap,rider.position(),observedLocal,rider.fallDistance);
             }
             if(SHOWCASE&&released&&craft.getLevel()==rider.serverLevel()){
                 double targetSpeed=PARK_QA?parkSpeed(craft,deckContact,age): -4;
@@ -222,14 +231,15 @@ public final class SableRiderSpanLab {
                     var phase=scenic.phase();
                     targetSpeed=scenic.tick(gate.forward(),clearance,body.getLinearVelocity().y(),
                         !finishAfterContact&&SableOccupiedScenePrewarm.ready(rider)&&deckContact);
+                    lastFlightClearance=clearance;
                     if(phase!=scenic.phase()||age%100==0)
                         LOG.info("SABLE_SCENIC_FLIGHT phase={} clearance={} measuredVy={} requestedVy={} holdTicks={}",
                             scenic.phase(),clearance,body.getLinearVelocity().y(),targetSpeed,scenic.holdTicks());
                     if(finishAfterContact&&postStart==0&&scenic.holdTicks()>=ScenicFlightProfile.HOLD_TICKS&&deckContact){
                         controlShowcaseDescent(craft,0);
                         expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);
-                        LOG.info("SABLE_ROUND_TRIP_PHYSICAL_COMPLETE hull={} down={} up={} seconds={} clearance={} combatHits={} visualPass=false",
-                            craft.getUniqueId(),downLegs,upLegs,(System.nanoTime()-roundTripStarted)/1_000_000_000L,clearance,dev.realwalkers.DeckCombatQa.hits());
+                        LOG.info("SABLE_ROUND_TRIP_PHYSICAL_COMPLETE hull={} down={} up={} seconds={} clearance={} combatHits={} maxNativeContactGap={} visualPass=false",
+                            craft.getUniqueId(),downLegs,upLegs,(System.nanoTime()-roundTripStarted)/1_000_000_000L,clearance,dev.realwalkers.DeckCombatQa.hits(),maxContactGap);
                         return;
                     }
                 }
@@ -294,7 +304,8 @@ public final class SableRiderSpanLab {
                         other=former;before=false;sharedFrames=groundedInSpan=seamVetoTicks=0;
                         previousLocal=null;apertureEpoch++;
                         scenic.afterCrossing(flightGate().forward(),dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft).getLinearVelocity().y());
-                        expires=e.getServer().getTickCount()+1200;
+                        lastFlightClearance=Double.NaN;
+                        expires=e.getServer().getTickCount()+3600;
                         finishAfterContact=System.nanoTime()-roundTripStarted>=ROUND_TRIP_NS&&downLegs>0&&upLegs>0;
                         if(!finishAfterContact)SableOccupiedScenePrewarm.begin(rider,other,rider.getBlockX(),rider.getBlockZ());
                         LOG.info("SABLE_ROUND_TRIP_LEG hull={} down={} up={} next={} elapsedNs={}",
@@ -378,7 +389,10 @@ public final class SableRiderSpanLab {
         var v=handle.getLinearVelocity(); var omega=new Vector3d(handle.getAngularVelocity());
         var up=hull.logicalPose().orientation().transform(new Vector3d(0,1,0));
         var correction=up.cross(new Vector3d(0,1,0),new Vector3d()).mul(2.4);
-        var dv=new Vector3d(-v.x()*.20,(PARK_QA||ROUND_TRIP)?Math.clamp((targetSpeed-v.y())*.52,-.8,1.6):Math.clamp((targetSpeed-v.y())*.32,-.65,.65),-v.z()*.20);
+        // Actual Actions measurements show stationary hull at requested +0.79 m/s.
+        // Compensate native gravity in round-trip controller, not in geometric position.
+        double corrected=ROUND_TRIP?ScenicFlightProfile.gravityCompensated(targetSpeed):targetSpeed;
+        var dv=new Vector3d(-v.x()*.20,(PARK_QA||ROUND_TRIP)?Math.clamp((corrected-v.y())*.52,-.8,1.6):Math.clamp((targetSpeed-v.y())*.32,-.65,.65),-v.z()*.20);
         var dw=correction.sub(omega.mul(.58)).mul(.43);
         handle.addLinearAndAngularVelocity(dv,dw);
     }

@@ -40,6 +40,20 @@ public final class OccupiedRoundTripProtocolCheck {
         require(profile.phase()==ScenicFlightProfile.Phase.HOLD,"wait for acknowledged target");
         profile.tick(1,28,0,true);
         require(profile.phase()==ScenicFlightProfile.Phase.APPROACH,"return after clearance and hold");
+        require(Math.abs(ScenicFlightProfile.gravityCompensated(0)-.789566)<.03,"real hover gravity bias");
+        for(int direction:new int[]{1,-1}){
+            var flight=new ScenicFlightProfile();flight.afterCrossing(direction,-direction*1.8);
+            double clearance=5,velocity=-direction*1.8;
+            boolean returned=false;
+            for(int tick=0;tick<3600;tick++){
+                double request=flight.tick(direction,clearance,velocity,true);
+                // Simplified measured stationary-bias response, not a Sable physics simulation.
+                velocity+=(ScenicFlightProfile.gravityCompensated(request)-.789566-velocity)*.35;
+                clearance-=direction*velocity/20;
+                if(flight.phase()==ScenicFlightProfile.Phase.APPROACH){require(Math.abs(clearance-28)<=1.5,"settled before reversing");returned=true;break;}
+            }
+            require(returned,"both directions leave hover with measured gravity bias");
+        }
         System.out.println("OCCUPIED_ROUND_TRIP_PROTOCOL PASS (geometry and encoding only; not Minecraft flight)");
     }
     static void require(boolean v,String why){if(!v)throw new AssertionError(why);}

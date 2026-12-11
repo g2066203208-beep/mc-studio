@@ -4,6 +4,9 @@ package dev.cloudwindow;
 final class ScenicFlightProfile {
     static final double CLEARANCE=28.0, CRUISE=2.4, CROSSING=1.8, MAX_STEP=.08;
     static final int HOLD_TICKS=160;
+    // Measured from real Sable hover: zero world displacement required +0.7896 requested velocity.
+    static final double GRAVITY_BIAS=.80;
+    static double gravityCompensated(double requested){return requested+GRAVITY_BIAS;}
     enum Phase { APPROACH, DEPART, HOLD }
     private Phase phase=Phase.APPROACH;
     private int holdTicks;
@@ -29,7 +32,7 @@ final class ScenicFlightProfile {
             // Use the closest point of the complete hull, not the rider or ship center.
             double error=CLEARANCE-clearance;
             desired=-forward*Math.clamp(error*.35,-CRUISE,CRUISE);
-            if(Math.abs(error)<=1.0&&Math.abs(actualVy)<=.55){
+            if(Math.abs(error)<=1.5&&Math.abs(actualVy)<=.55){
                 phase=Phase.HOLD;holdTicks++;
             }else{phase=Phase.DEPART;holdTicks=0;}
             if(holdTicks>=HOLD_TICKS&&ready){
