@@ -241,24 +241,30 @@
       "status": "active_direction",
       "gameplay": "玩家自己化龙；幼龙小巢→身体成长、地形起降、吐息、觅食探索护巢→经营巢域，成熟飞行和龙息守护及护送。参考 Dragon Survival；不等于末地派、末影龙Boss或驯龙。",
       "music": {
-        "genre": "Romantic Symphonic · 浪漫主义交响",
+        "genre": "Chinese Guofeng · 中国风民族器乐",
         "bpm": [
           76,
           104
         ],
-        "meter": "6/8",
+        "meter": "4/4为主，散板引子，局部渐快",
         "instrumentIds": [
-          "horn",
-          "trumpet",
-          "trombone",
+          "flute",
+          "harp",
           "violin",
           "cello",
           "drums"
         ],
-        "lead": "horn",
-        "mood": "高贵、古老、壮阔；悠长铜管与宽广弦乐。",
-        "culturalConflict": "认为工业噪音与短促流行节奏玷污古老血统。",
-        "note": "",
+        "lead": "flute",
+        "mood": "古老、威严、苍茫、腾云；五声调式，笛子主题、古筝织体、二胡歌唱性弓弦与疏密有致的中国鼓。强调气韵、留白与山河，不做西方铜管英雄进行曲。",
+        "culturalConflict": "强调血统传承、山河与自然气韵，与工业放克、下界金属、虫族迪斯科形成反差。",
+        "note": "中国风为用户明确指定。现有横笛、竖琴、小提琴、大提琴、架子鼓仅为游戏内映射；笛子、古筝、二胡、箫、中国大鼓是录音目标音色，尚未实装验证。",
+        "targetRecordingInstruments": [
+          "dizi",
+          "guzheng",
+          "erhu",
+          "xiao",
+          "chinese_dagu"
+        ],
         "status": "direction_proposal_not_generated"
       }
     },
@@ -454,24 +460,28 @@
       "status": "reserved_with_candidate",
       "gameplay": "正式淡灰预留席：无专属NPC、终局或主模组。候选画师派以星墨灵为核心：一阶双面纸人沿墙棱移动；二阶左调色板右画笔，方块/实体画板作画；三阶空中笔画实体交互；四阶画世界并无缝进入；五阶画境铺进现实（领域展开）；六阶连真实可见星星画星座。以亲手作画改变空间，与青色咒语施法区分。未批准前星墨灵保持独立种族线。",
       "music": {
-        "genre": "Impressionism · 印象主义艺术音乐",
-        "bpm": null,
-        "meter": "自由速度与弹性拍号",
-        "instrumentIds": [
-          "grand",
-          "harp",
-          "violin",
-          "flute"
+        "genre": "Kawaii Future Bass · 可爱未来贝斯",
+        "bpm": [
+          140,
+          160
         ],
-        "lead": "grand",
-        "mood": "色彩、想象、创造；和声如颜料，旋律如笔触。",
-        "culturalConflict": "拒绝奥术派对规则与公式的绝对崇拜。",
-        "note": "淡灰仍是预留席，画师派音乐仅候选。",
+        "meter": "4/4，半拍律动与切分",
+        "instrumentIds": [
+          "piano",
+          "sampler",
+          "bass",
+          "handpan",
+          "harp"
+        ],
+        "lead": "piano",
+        "mood": "奇幻、活泼、色彩斑斓；明亮合成器和弦、弹跳拨弦音色、细碎打击、侧链律动与可哼唱的独立主题。",
+        "culturalConflict": "拒绝奥术派绝对公式，与机械放克、虫族稳定四拍和末地冷寂氛围形成反差。",
+        "note": "淡灰仍为预留席，画师派及曲风为候选。参考蔚蓝档案电子音乐语言，不复制旋律或采样；合成器及侧链效果为制作目标，现有乐器仅映射，未实装验证。旧印象主义可保留为绘画环境曲候选。",
         "status": "direction_proposal_not_generated"
       }
     }
   ],
-  "musicRevision": "V2 — 文化割裂与音乐争夺",
+  "musicRevision": "V2.1 — 中国风龙族与 Kawaii Future Bass 画师候选",
   "musicWorldview": {
     "status": "design_proposal",
     "principle": "阵营各自相信自己的文化正确，音乐语言互相冲突；音乐是虚构阵营的文化立场，而非现实音乐类型或人群的价值评判。",
