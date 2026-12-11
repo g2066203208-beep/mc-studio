@@ -1,33 +1,151 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parts,bones,palette} from './model.mjs';
-const S=512,atlas=document.createElement('canvas');atlas.width=atlas.height=S;
+const S=1024,atlas=document.createElement('canvas');atlas.width=atlas.height=S;
 const ctx=atlas.getContext('2d',{alpha:false});ctx.fillStyle='#181e26';ctx.fillRect(0,0,S,S);
 const F=Math.floor, R=Math.round;
-function patch(w,h,mat,face,detail){
- const a=document.createElement('canvas');a.width=w;a.height=h;const c=a.getContext('2d',{alpha:false});const p=palette[mat];
- const rect=(x,y,x2,y2,col)=>{if(x2<x||y2<y)return;c.fillStyle=col;c.fillRect(x,y,x2-x+1,y2-y+1);};
- const line=(x,y,x2,y2,col)=>{let dx=Math.abs(x2-x),sx=x<x2?1:-1,dy=-Math.abs(y2-y),sy=y<y2?1:-1,e=dx+dy;for(;;){rect(x,y,x,y,col);if(x===x2&&y===y2)break;let k=2*e;if(k>=dy){e+=dy;x+=sx}if(k<=dx){e+=dx;y+=sy}}};
- const poly=(pts,col)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){let [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>y+.5)!==(yj>y+.5)&&x+.5<(xj-xi)*(y+.5-yi)/(yj-yi)+xi)inside=!inside;}if(inside)rect(x,y,x,y,col);}for(let i=0;i<pts.length;i++)line(...pts[i],...pts[(i+1)%pts.length],col);};
- rect(0,0,w-1,h-1,p[2]);
- if(h>=3){rect(0,0,w-1,Math.max(0,F(h/5)-1),p[3]);rect(0,h-Math.max(1,F(h/5)),w-1,h-1,p[1]);}
- if(w>=5&&h>=5&&['fur','mane','silver','dark','cream','muzzle'].includes(mat)){
-  if(detail==='hair'){for(let x=1;x<w-1;x+=4){line(x,0,x,Math.max(1,F(h*2/3)),p[3]);line(x+1,F(h/3),x+1,h-1,p[1]);}if(w>7)rect(F(w/4),1,F(w/2),2,p[4]);}
-  else{poly([[0,0],[F(w/3),0],[F(w/3),Math.max(1,F(h/4))],[Math.max(0,F(w/3)-1),F(h/4)],[Math.max(0,F(w/3)-1),F(h/2)],[0,F(h/2)]],p[3]);poly([[w-1,h-1],[F(w*2/3),h-1],[F(w*2/3),F(h*2/3)],[Math.min(w-1,F(w*2/3)+1),F(h*2/3)],[Math.min(w-1,F(w*2/3)+1),F(h/2)],[w-1,F(h/2)]],p[1]);if(detail==='fur_tip')poly([[0,h-1],[F(w/2),h-1],[F(w/3),F(h/2)]],p[1]);}
+// Original painted pixel motifs. Each contour is deliberately authored on a 32-unit
+// composition grid and rasterized at native texel density. No noise, strokes around
+// cuboid edges, canvas gradients, antialiased strokes or repeated border patterns.
+const paintRamps={
+ fur:['#292631','#393845','#484a59','#5c6371','#737f8a','#929da2','#b9bec0'],
+ dark:['#191923','#282a38','#363d4b','#495464','#606f7d','#82919c','#a8b0b1'],
+ mane:['#242330','#333643','#454e5b','#5a6876','#71818e','#97a5ad','#c2c6c6'],
+ silver:['#434452','#5b6471','#78838c','#929ea4','#b0bab9','#cbd1cb','#e4e3d8'],
+ cream:['#64555c','#82706d','#a18b80','#bfa99a','#d8c6af','#ecdec7','#fff0d8'],
+ muzzle:['#49434e','#625c67','#827c82','#a59e9a','#c0b8aa','#ded3bd','#f1e5d2'],
+ nose:['#14121e','#1d202c','#2b303d','#3c4553','#5a6775','#85939e','#b0bdc5'],
+ ear:['#47313e','#67414c','#8b555e','#ad6c70','#c98d88','#e6ac9c','#f6c7ad'],
+ cloth:['#141823','#202633','#2c3847','#3a495b','#4a5e6f','#657b88','#91a1a3'],
+ lining:['#2d1928','#492a3b','#66384b','#87495a','#a8616c','#ca8587','#e8aba1'],
+ leather:['#30232a','#493239','#654549','#856051','#ac8260','#cba479','#e9c698'],
+ metal:['#46333c','#685145','#8d714e','#b19560','#d5b679','#eed5a0','#fff1c9'],
+ claw:['#67575a','#897667','#b09b81','#cbb89b','#e6d4b5','#f7e6cb','#fff8e7'],
+ red:['#3d2031','#5b2b3d','#80404d','#a45460','#bd6b72','#d98b87','#f1b0a0'],
+ eye:['#191b2c','#3a2933','#6e4336','#ac7439','#dfaa52','#f4d083','#fff2ca'],
+ black:['#17121f','#201a29','#2c2535','#3b3344','#504758','#706575','#968d95']
+};
+const furKinds=new Set(['fur','dark','mane','silver','cream','muzzle']);
+function patch(w,h,mat,face,detail,name){
+ const a=document.createElement('canvas');a.width=w;a.height=h;const c=a.getContext('2d',{alpha:false});
+ const ramp=paintRamps[mat],data=c.createImageData(w,h);
+ const rgb=ramp.map(s=>[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]);
+ const neutral=face===0?1:face===1?4:face===3?2:face===5?2:3;
+ const grid=new Uint8Array(w*h);grid.fill(neutral);
+ // Hard, pixel-quantized polygons sampled at the centers of actual texels.
+ const P=(tone,...pts)=>{for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
+   const x=(xx+.5)*32/w,y=(yy+.5)*32/h;let inside=false;
+   for(let i=0,j=pts.length-2;i<pts.length;j=i,i+=2){
+     const ax=pts[i],ay=pts[i+1],bx=pts[j],by=pts[j+1];
+     if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+   }
+   if(inside)grid[yy*w+xx]=Math.max(0,Math.min(6,tone));
+ }};
+ const band=(tone,x,y,ww,hh)=>P(tone,x,y,x+ww,y,x+ww,y+hh,x,y+hh);
+ const fur=(isLight=false)=>{
+   const b=neutral,hi=Math.min(5,b+1),lo=Math.max(0,b-1);
+   // Asymmetric broad masses; no equal-width strips at the edge.
+   P(lo,14,32,19,23,22,20,20,15,25,11,32,13,32,32);
+   P(Math.max(0,lo-1),25,32,26,26,29,24,28,21,32,18,32,32);
+   P(hi,0,0,20,0,22,4,16,5,15,10,10,9,8,15,3,13,0,17);
+   P(hi,0,20,5,17,9,18,10,21,15,21,12,25,8,24,6,30,0,30);
+   P(Math.min(6,hi+1),4,1,12,1,13,4,9,4,8,7,4,7);
+   if(w>=15&&h>=15){
+      P(b,13,12,17,9,21,10,20,13,17,13,16,16,12,16);
+      P(hi,17,17,20,14,23,15,22,18,19,18,18,21,15,21);
+      P(lo,4,27,8,25,10,27,12,27,10,31,4,32);
+   }
+ };
+ const hair=()=>{
+   // Unequal clumps, tapered tips, a staggered broad shine. Avoid comb-like equal stripes.
+   P(1,0,0,11,0,10,8,5,16,4,26,0,32);
+   P(2,17,0,32,0,32,32,25,32,27,18,22,13,23,7);
+   P(4,3,3,12,0,19,0,19,5,15,9,12,10,12,15,8,17,5,25,4,22,6,14);
+   P(5,6,6,12,3,18,3,18,6,13,9,9,10,9,13,6,14);
+   P(3,17,10,23,6,27,8,27,14,22,18,22,24,17,32,14,32,16,22,18,19);
+   P(4,20,11,24,9,26,12,23,15,20,17);
+   P(2,8,19,12,14,16,13,14,20,10,24,8,32,5,32);
+   P(1,16,32,20,26,24,24,24,32);
+ };
+ if(furKinds.has(mat)){
+   if(detail==='hair'||name.includes('hair')||name.includes('lock'))hair();
+   else if(detail==='face'&&face===2){
+      grid.fill(2);
+      P(4,0,0,22,0,25,4,20,7,17,11,13,9,9,12,3,10,0,14);
+      P(3,24,0,32,0,32,15,28,13,25,9,20,7);
+      P(1,0,14,6,13,11,16,13,17,13,21,7,20,3,23,0,22);
+      P(1,32,13,27,12,23,15,19,17,20,21,26,20,29,23,32,22);
+      P(3,12,15,16,11,20,15,21,22,18,24,14,24,11,21);
+      P(4,0,23,4,21,7,24,12,25,13,29,17,30,16,32,0,32);
+      P(3,32,23,27,21,24,24,19,25,18,29,16,32,32,32);
+      P(5,3,24,6,23,8,26,11,27,10,29,6,28,4,26);
+      P(0,12,23,16,24,20,23,19,26,13,26);
+   }else if(detail==='snout'||name.includes('muzzle')||name==='jaw'){
+      P(4,0,0,25,0,30,5,26,12,14,14,7,10,0,15);
+      P(5,6,1,22,1,23,6,17,8,9,7);
+      P(2,0,21,9,22,14,25,20,23,27,20,32,19,32,32,0,32);
+      if(face===2&&w>=12&&h>=7&&name!=='jaw'){band(1,5,18,3,3);band(2,11,21,2,2);band(1,24,19,3,3);}
+   }else if(detail==='blaze'){
+      grid.fill(2);
+      P(4,0,0,32,0,28,8,30,13,23,17,25,21,17,28,14,32,10,25,7,24,8,19,0,15);
+      P(5,4,0,22,0,23,4,18,8,17,13,12,12,11,17,7,11,3,9);
+      P(3,16,15,21,13,24,17,22,21,17,24,15,29,10,24,13,21);
+   }else{
+      fur();
+      if(name.includes('paw')||name.includes('palm')||name.includes('finger')){
+       P(1,0,19,8,18,11,22,16,23,20,20,26,22,32,18,32,32,0,32);
+       P(4,4,5,13,3,16,8,13,12,7,11,4,15);
+       if(w>9&&h>12)P(3,19,5,25,6,26,12,22,14,19,11);
+      }
+   }
+ }else if(mat==='cloth'||mat==='lining'){
+   grid.fill(neutral);
+   // Cloth folds have a large plane and a narrow cast shadow, not outlines.
+   P(1,0,0,5,0,8,7,7,18,11,26,9,32,0,32);
+   P(2,22,0,32,0,32,32,24,32,26,24,22,17,25,8);
+   P(4,6,0,23,0,21,7,17,9,13,15,11,12,12,7);
+   P(4,11,19,17,14,21,16,19,20,15,23,12,28,9,28);
+   P(1,15,32,19,25,22,26,20,32);
+   if(name.includes('vest')&&face===2&&w>=7&&h>=16){
+      // Deliberate seam broken by shaped hem and a small tailored pocket.
+      P(1,9,20,25,19,26,25,24,29,11,28);
+      P(3,9,19,25,18,25,21,9,22);
+      P(4,10,19,24,18,24,19,10,20);
+      band(5,21,20,3,2);
+   }
+   if(name.includes('trousers')&&face===2){P(1,12,0,19,0,21,12,18,20,17,32,13,32,14,19);P(3,3,5,10,5,12,14,7,19,4,15);}
+ }else if(mat==='leather'){
+   grid.fill(2);P(3,0,1,32,0,32,12,23,10,15,13,6,10,0,13);P(1,0,22,10,24,18,20,26,23,32,19,32,32,0,32);
+   if(w>=10&&h>=3){for(let x=3;x<30;x+=7)band(5,x,6,3,3);}
+   if(name.includes('wrap')&&h>7)P(4,0,13,9,12,23,6,32,4,32,7,23,10,8,16,0,17);
+ }else if(mat==='red'){
+   grid.fill(2);
+   P(1,0,21,6,17,12,19,17,15,25,16,32,10,32,32,0,32);
+   P(3,0,3,11,0,32,0,32,9,24,9,17,14,9,10,4,14,0,12);
+   P(4,5,3,13,1,25,1,23,4,16,7,9,5,5,8);
+   if(h>10)P(0,12,26,20,21,25,24,25,27,18,29,13,32,8,32);
+ }else if(mat==='metal'){
+   grid.fill(2);P(5,0,0,32,0,32,6,6,6,6,25,0,25);P(0,5,26,26,26,26,6,32,6,32,32,5,32);
+   if(detail==='buckle'){P(1,7,8,26,8,26,25,7,25);P(4,15,9,18,9,18,25,15,25);}
+ }else if(mat==='claw'){
+   grid.fill(2);P(4,0,0,23,0,26,9,21,16,17,22,9,32,0,32);P(6,3,0,14,0,15,6,8,11,5,16,3,16);
+   P(1,26,8,32,5,32,32,12,32,19,22,23,19);
+ }else if(mat==='nose'){
+   grid.fill(1);P(3,2,1,30,1,30,9,23,14,9,13,2,10);P(5,7,3,19,3,18,7,7,7);P(0,0,17,11,16,15,22,20,17,32,14,32,32,0,32);
+ }else if(mat==='ear'){
+   grid.fill(2);P(0,0,0,10,0,7,11,12,24,16,32,0,32);P(3,14,0,26,4,25,13,19,21,14,24,10,14);
+   P(4,15,5,22,6,20,13,16,15);P(1,24,20,32,8,32,32,13,32);
  }
- if(detail.startsWith('eye')&&face===2){rect(0,0,w-1,h-1,'#252330');rect(0,1,w-1,h-1,'#d9cfc0');let i=Math.max(0,F(w/2)-1);rect(i,0,Math.min(w-1,i+2),h-1,'#b87d35');rect(Math.min(w-1,i+1),1,Math.min(w-1,i+1),h-1,'#302331');rect(i,0,i,0,'#fff1b8');if(h>2)rect(Math.min(w-1,i+2),h-1,Math.min(w-1,i+2),h-1,'#ffd66c');}
- if(detail==='face'&&face===2){poly([[0,h-1],[0,F(h/2)],[F(w/4),F(h*2/3)],[F(w/3),h-1]],palette.muzzle[2]);poly([[w-1,h-1],[w-1,F(h/2)],[F(w*3/4),F(h*2/3)],[F(w*2/3),h-1]],palette.muzzle[2]);}
- if(detail==='blaze'&&face===2&&w>3){poly([[0,0],[w-1,0],[w-1,F(h/2)],[F(w/2),h-1],[0,F(h/2)]],p[3]);line(F(w/2),0,F(w/2),F(h/2),p[4]);}
- if(['cloth','jacket','lapel','belt'].includes(detail)&&face>=2){if(w>2){line(0,0,0,h-1,p[0]);line(w-1,0,w-1,h-1,p[1]);}if(h>4)line(1,h-2,Math.max(1,w-2),h-2,p[3]);if(detail==='jacket'&&h>8&&w>3){rect(1,h-5,w-2,h-4,p[1]);rect(1,h-5,1,h-5,palette.metal[2]);}}
- if(detail==='buckle'&&face===2&&w>2&&h>2)rect(1,1,w-2,h-2,palette.leather[1]);
- if(detail==='nose'&&face===2)line(0,0,w-1,0,p[4]);
- if(detail==='fold'&&face===2&&h>2)line(0,h-1,w-1,0,p[1]);return a;
+ // Darker underside tint via the selected face plane, not a drawn border.
+ for(let i=0;i<grid.length;i++){let n=grid[i];if(face===0)n=Math.max(0,n-1);else if(face===1)n=Math.min(6,n+1);let color=rgb[n];data.data[i*4]=color[0];data.data[i*4+1]=color[1];data.data[i*4+2]=color[2];data.data[i*4+3]=255;}
+ c.putImageData(data,0,0);return a;
 }
 const faces=[[[0,3,2,1],[0,0,-1]],[[4,5,6,7],[0,0,1]],[[0,1,5,4],[0,-1,0]],[[3,7,6,2],[0,1,0]],[[0,4,7,3],[-1,0,0]],[[1,2,6,5],[1,0,0]]];
 const corners=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
 const coord=([x,y,z])=>new THREE.Vector3(x/16,z/16,-y/16);
 const texture=new THREE.CanvasTexture(atlas);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;
 const material=new THREE.MeshLambertMaterial({map:texture});
+const rawMaterial=new THREE.MeshBasicMaterial({map:texture});
 const group=new THREE.Group(), joints={};
 // Convert source XYZ (height Z) to Three.js basis, keeping editable rotations as transforms.
 const basis=new THREE.Matrix4().makeRotationX(-Math.PI/2),basisInv=basis.clone().invert();
@@ -41,10 +159,10 @@ for(const p of parts){
  const local=corners.map(c=>new THREE.Vector3(...c.map((v,i)=>v*p.s[i]/2)));
  const pos=[],norm=[],uv=[],idx=[];
  for(let fi=0;fi<faces.length;fi++){
-  const [ids,n]=faces[fi];const q=ids.map(i=>local[i]);const w=Math.max(2,R(q[0].distanceTo(q[1])*2)),h=Math.max(2,R(q[0].distanceTo(q[3])*2));
+  const [ids,n]=faces[fi];const q=ids.map(i=>local[i]);const w=Math.max(2,R(q[0].distanceTo(q[1])*4)),h=Math.max(2,R(q[0].distanceTo(q[3])*4));
   if(cx+w+2>=S){cx=1;cy+=row+2;row=0}if(cy+h+2>=S)throw Error('atlas overflow');
   if(p.detail.startsWith('eye')&&fi===2)eyePatches.push({x:cx,y:cy,w,h,side:p.detail==='eyeL'?-1:1});
-  const img=patch(w,h,p.mat,fi,p.detail);ctx.drawImage(img,cx,cy);ctx.drawImage(img,0,0,1,h,cx-1,cy,1,h);ctx.drawImage(img,w-1,0,1,h,cx+w,cy,1,h);ctx.drawImage(img,0,0,w,1,cx,cy-1,w,1);ctx.drawImage(img,0,h-1,w,1,cx,cy+h,w,1);
+  const img=patch(w,h,p.mat,fi,p.detail,p.name);ctx.drawImage(img,cx,cy);ctx.drawImage(img,0,0,1,h,cx-1,cy,1,h);ctx.drawImage(img,w-1,0,1,h,cx+w,cy,1,h);ctx.drawImage(img,0,0,w,1,cx,cy-1,w,1);ctx.drawImage(img,0,h-1,w,1,cx,cy+h,w,1);
   const start=pos.length/3;const normal=new THREE.Vector3(...n);const n2=[normal.x,normal.z,-normal.y];
   const t=[[cx+.01,cy+h-.01],[cx+w-.01,cy+h-.01],[cx+w-.01,cy+.01],[cx+.01,cy+.01]];
   for(let j=0;j<4;j++){pos.push(q[j].x/16,q[j].z/16,-q[j].y/16);norm.push(...n2);uv.push(t[j][0]/S,1-t[j][1]/S);}
@@ -56,7 +174,7 @@ for(const p of parts){
 texture.needsUpdate=true;
 const canvas=document.querySelector('#canvas'),stage=document.querySelector('#stage'),renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.outputColorSpace=THREE.SRGBColorSpace;
-const scene=new THREE.Scene();scene.add(group);scene.add(new THREE.HemisphereLight(0xeaf2ff,0x777b8a,2.05));const key=new THREE.DirectionalLight(0xfff0dc,2.15);key.position.set(-3,5,4);scene.add(key);const rim=new THREE.DirectionalLight(0xa6badc,1.1);rim.position.set(3,3,-4);scene.add(rim);
+const scene=new THREE.Scene();scene.add(group);scene.add(new THREE.HemisphereLight(0xeaf2ff,0x777b8a,1.45));const key=new THREE.DirectionalLight(0xfff0dc,1.5);key.position.set(-3,5,4);scene.add(key);const rim=new THREE.DirectionalLight(0xa6badc,.8);rim.position.set(3,3,-4);scene.add(rim);
 const shade=document.createElement('canvas');shade.width=128;shade.height=128;const sc=shade.getContext('2d'),grad=sc.createRadialGradient(64,64,0,64,64,64);grad.addColorStop(0,'rgba(0,0,0,.35)');grad.addColorStop(1,'rgba(0,0,0,0)');sc.fillStyle=grad;sc.fillRect(0,0,128,128);const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shade),transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.025;scene.add(shadow);
 const camera=new THREE.OrthographicCamera(-1.6,1.6,1.6,-1.6,.01,100);
 const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.enablePan=false;controls.minZoom=.55;controls.maxZoom=3.4;controls.minPolarAngle=.2;controls.maxPolarAngle=Math.PI*.83;controls.autoRotateSpeed=.7;
@@ -81,18 +199,27 @@ function drawEyes(gazeX,gazeY,close,expression){
    const {x,y,w,h,side}=q,px=Math.min(w-2,Math.max(1,Math.round((w-1)/2+gazeX*Math.max(1,w*.22))));
    const py=Math.min(h-1,Math.max(1,Math.round((h-1)/2+gazeY*Math.max(1,h*.17))));
    const fill=(xx,yy,ww,hh,color)=>{if(ww>0&&hh>0){ctx.fillStyle=color;ctx.fillRect(x+xx,y+yy,ww,hh);}};
-   fill(0,0,w,h,'#39414e');
-   if(close>=.87){fill(0,Math.floor(h*.6),w,1,'#242936');if(w>=4)fill(1,Math.floor(h*.6)+1,w-2,1,'#8e9296');continue;}
-   fill(0,0,w,h,'#292a32');
-   fill(0,1,w,h-1,'#e4d9c7');
-   const irisWidth=Math.min(w,Math.max(3,Math.round(w*.60))),left=Math.max(0,Math.min(w-irisWidth,px-Math.floor(irisWidth/2)));
-   fill(left,1,irisWidth,h-1,'#af7435');
-   fill(left,Math.max(1,py),irisWidth,Math.max(1,h-py),'#e8b350');
-   fill(px,1,1,h-1,'#372c30');
-   fill(Math.max(0,px-1),1,1,1,'#fff3cf');
-   if(h>2)fill(Math.min(w-1,px+1),h-1,1,1,'#fbd77f');
-   const lid=Math.round(close*(h-1));fill(0,0,w,lid,'#545d69');if(lid>0)fill(0,lid-1,w,1,'#292a32');
-   if(expression==='angry'&&h>=3)fill(side<0?w-1:0,1,1,1,'#292a32');
+   fill(0,0,w,h,'#535c69');
+   const edge=(side<0?0:w-1),inner=(side<0?w-1:0);
+   if(close>=.87){
+      fill(0,Math.round(h*.56),w,1,'#23202f');
+      fill(1,Math.round(h*.56)+1,Math.max(1,w-2),1,'#9aa5aa');continue;
+   }
+   // Actual sculpted eye opening: dark upper lashes, warm iris, pupil and two distinct catchlights.
+   const y0=Math.max(1,Math.floor(h*.20)),y1=h-2;
+   fill(0,y0,w,Math.max(1,y1-y0+1),'#252332');
+   fill(1,y0+1,w-2,Math.max(1,y1-y0-1),'#d8c5b4');
+   const iw=Math.max(3,Math.min(w-2,Math.round(w*.58))),ix=Math.max(1,Math.min(w-1-iw,px-Math.floor(iw/2)));
+   fill(ix,y0+1,iw,Math.max(1,y1-y0-1),'#704237');
+   fill(ix,Math.max(y0+2,py),iw,Math.max(1,y1-Math.max(y0+2,py)),'#c78d45');
+   fill(ix+1,Math.max(y0+2,y1-2),Math.max(1,iw-2),1,'#e9bb63');
+   fill(Math.max(1,Math.min(w-2,px)),y0+1,1,Math.max(1,y1-y0-1),'#241d2b');
+   fill(Math.max(1,px-1),y0+1,1,1,'#fff0cb');
+   if(h>=6)fill(Math.min(w-2,px+1),y1-1,1,1,'#ffe19b');
+   fill(edge,y0,1,2,'#201f2e');fill(inner,y0+1,1,1,'#3d3540');
+   fill(1,y1,w-2,1,'#574a51');
+   const lid=Math.round(close*(h-1));if(lid>0){fill(0,0,w,lid,'#56606c');fill(1,lid-1,w-2,1,'#292633');}
+   if(expression==='angry'&&h>=5)fill(side<0?w-3:0,y0+1,3,1,'#292633');
  }
  texture.needsUpdate=true;
 }
@@ -129,7 +256,11 @@ function tick(t){
  controls.update();renderer.render(scene,camera);
 }
 renderer.setAnimationLoop(tick);
-document.querySelector('#status').textContent='V4 · 独立体块三轴旋转';
+document.querySelector('#status').textContent='V5 · 像素簇材质 / 4 texels per unit';
+let raw=false;
+document.querySelector('#raw').onclick=e=>{raw=!raw;e.target.setAttribute('aria-pressed',String(raw));for(const mesh of Object.values(namedMeshes))mesh.material=raw?rawMaterial:material;};
+document.querySelector('#atlas-save').onclick=()=>{const a=document.createElement('a');a.href=atlas.toDataURL('image/png');a.download='werewolf-v5-atlas.png';a.click()};
+document.querySelector('#closeup').onclick=()=>{view('three',true);controls.target.set(0,1.91,.10);camera.position.set(2.3,2.05,5.7);camera.zoom=2.6;camera.updateProjectionMatrix();controls.update();};
 const select=document.querySelector('#part-select'), sliders=[...document.querySelectorAll('[data-axis]')];
 const defaultRot=new Map(parts.map(p=>[p.name,[...p.rot]]));
 for(const p of parts){const o=document.createElement('option');o.value=p.name;o.textContent=p.name;select.append(o);}
