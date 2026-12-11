@@ -242,7 +242,14 @@
           "electric bass",
           "saxophone",
           "drums"
-        ]
+        ],
+        "vocalDirection": {
+          "status": "research_only",
+          "lead": "Minecraft villager-like hrmm singing",
+          "method": "authorized RVC voice conversion over an original guide vocal",
+          "research": "VILLAGER-VOCAL-RESEARCH.md",
+          "notes": "用户提出村民主唱。现有两首为纯器乐候选，未转换或下载；不能直接从纯伴奏分离出歌声。"
+        }
       }
     },
     {
