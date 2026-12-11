@@ -1,0 +1,391 @@
+{
+  "title": "唯一神：十六色阵营与音乐设计",
+  "revision": "2026-12-11",
+  "status": "design_only",
+  "source": "用户本轮提供的十六色总览与淡灰候选提案；音乐为本轮设计方案",
+  "runtimeMappingNote": "旧营地 starter=light_blue, wayfarer=orange；仅颜色映射，不重命名ID、不修改存档。",
+  "mainTheme": {
+    "style": "抒情爵士芭乐",
+    "instruments": [
+      "grand",
+      "cello",
+      "drums"
+    ],
+    "motifStatus": "候选，待用户确认最终旋律后提取统一动机"
+  },
+  "factions": [
+    {
+      "number": "01",
+      "color": "white",
+      "runtimeId": "white",
+      "faction": "天堂派",
+      "status": "active_direction",
+      "gameplay": "回应祈祷和救援；独立天堂，无血量、饥饿、温度压力与死亡惩罚，但非创造模式。救单人→护送村落撤离→查明灾病根源→帮助重建并自主存续；滥用神力受惩。",
+      "music": {
+        "genre": "浪漫主义古典 × 圣乐",
+        "bpm": [
+          72,
+          84
+        ],
+        "instrumentIds": [
+          "grand",
+          "harp",
+          "flute",
+          "cello"
+        ],
+        "lead": "grand",
+        "mood": "慈悲、神圣、温暖；钢琴独奏渐次扩展，如回应远方祈祷。"
+      }
+    },
+    {
+      "number": "02",
+      "color": "blue",
+      "runtimeId": "blue",
+      "faction": "海洋派",
+      "status": "active_direction",
+      "gameplay": "鱼人学习乐器、作曲与实时演奏；实际音符和节奏、曲式可对应治疗、鼓舞、扰乱、风雨和引雷。自由演奏不误触技能；中期分声部支援船队探索遗迹，后期借海域与多人合奏发动海啸。乐器施法是核心，不是点按法杖。",
+      "music": {
+        "genre": "现代爵士 × Bossa Nova × Fusion",
+        "bpm": [
+          100,
+          140
+        ],
+        "instrumentIds": [
+          "grand",
+          "saxophone",
+          "bass",
+          "drums"
+        ],
+        "lead": "grand",
+        "mood": "自由、浪漫、灵动；即兴、切分与乐手对话。"
+      }
+    },
+    {
+      "number": "03",
+      "color": "orange",
+      "runtimeId": "wayfarer",
+      "faction": "机械工业派",
+      "status": "active_direction",
+      "gameplay": "动力、传动、加工→矿料产线、列车装卸→实际航空载具运货；地面制造、铁路、飞艇为同一生产物流体系。断动力、材料或航线要真实修复。",
+      "music": {
+        "genre": "工业放克 × 电子爵士",
+        "bpm": [
+          120,
+          138
+        ],
+        "instrumentIds": [
+          "electric",
+          "bass",
+          "piano",
+          "sampler",
+          "drums"
+        ],
+        "lead": "electric",
+        "mood": "精密、动力感；交错切分由单一传动动机扩展成工业合奏。"
+      }
+    },
+    {
+      "number": "04",
+      "color": "cyan",
+      "runtimeId": "cyan",
+      "faction": "奥术派",
+      "status": "active_direction",
+      "gameplay": "研究卷轴与材料，准备法术；控场、护盾、净化、仪式；多人维持结界或解除诅咒。受准备、消耗、施法条件约束。参考 Iron’s Spells ’n Spellbooks。",
+      "music": {
+        "genre": "印象主义古典 × 神秘室内乐",
+        "bpm": [
+          66,
+          90
+        ],
+        "instrumentIds": [
+          "harp",
+          "flute",
+          "violin",
+          "theremin"
+        ],
+        "lead": "harp",
+        "mood": "优雅深邃，清晰主题与节制的全音阶色彩。"
+      }
+    },
+    {
+      "number": "05",
+      "color": "yellow",
+      "runtimeId": "yellow",
+      "faction": "村镇自治派",
+      "status": "active_direction",
+      "gameplay": "食物、住处、仓地→NPC真实工作、存取、交易、运输→多个聚落的商道、分工、防卫及物资调度。参考 MineColonies；黄色专长治理，非垄断村民。",
+      "music": {
+        "genre": "欧洲民谣 × 原声爵士",
+        "bpm": [
+          92,
+          112
+        ],
+        "instrumentIds": [
+          "guitar",
+          "recorder",
+          "violin",
+          "handpan"
+        ],
+        "lead": "guitar",
+        "mood": "亲切、丰收与归属；便于村民演奏的旋律。"
+      }
+    },
+    {
+      "number": "06",
+      "color": "gray",
+      "runtimeId": "gray",
+      "faction": "雇佣兵派",
+      "status": "active_direction",
+      "gameplay": "独行委托报酬和装备→招募专长成员、薪酬、信誉、据点→大型护送、追捕、冲突委托或地下势力。以契约、信誉、人手扩张为核心，枪械是工具。",
+      "music": {
+        "genre": "黑色电影爵士 × Hard Bop",
+        "bpm": [
+          110,
+          152
+        ],
+        "instrumentIds": [
+          "saxophone",
+          "trumpet",
+          "grand",
+          "bass",
+          "drums"
+        ],
+        "lead": "saxophone",
+        "mood": "冷酷、潇洒、危险；地下酒馆、契约与佣兵生涯。"
+      }
+    },
+    {
+      "number": "07",
+      "color": "light_blue",
+      "runtimeId": "starter",
+      "faction": "灾厄强盗派",
+      "status": "active_direction",
+      "gameplay": "灾厄前哨起家，主动争夺商道与村镇物资，战利品回营地，寨群互相补给并面对村镇联合反制。参考 Illager Invasion；不同于接受委托的佣兵。",
+      "music": {
+        "genre": "吉普赛爵士 × 狂野民谣",
+        "bpm": [
+          150,
+          180
+        ],
+        "instrumentIds": [
+          "guitar",
+          "violin",
+          "bass",
+          "drums"
+        ],
+        "lead": "guitar",
+        "mood": "桀骜机敏，快速拨弦与小提琴即兴。"
+      }
+    },
+    {
+      "number": "08",
+      "color": "pink",
+      "runtimeId": "pink",
+      "faction": "龙族",
+      "status": "active_direction",
+      "gameplay": "玩家自己化龙；幼龙小巢→身体成长、地形起降、吐息、觅食探索护巢→经营巢域，成熟飞行和龙息守护及护送。参考 Dragon Survival；不等于末地派、末影龙Boss或驯龙。",
+      "music": {
+        "genre": "史诗交响 × 浪漫主义古典",
+        "bpm": [
+          76,
+          108
+        ],
+        "instrumentIds": [
+          "horn",
+          "trumpet",
+          "trombone",
+          "cello",
+          "drums"
+        ],
+        "lead": "horn",
+        "mood": "远古、自由、壮丽；宽广铜管主题从幼龙成长到翱翔。"
+      }
+    },
+    {
+      "number": "09",
+      "color": "magenta",
+      "runtimeId": "magenta",
+      "faction": "虫族",
+      "status": "active_direction",
+      "gameplay": "蜜蜂支系授粉育幼扩巢；蜘蛛支系织网攀爬感知护巢。食物巢室→巢室信号分工→采集点、育幼室、巢心网络。蜂群可与邻居互利，蜜蜂不另占色。",
+      "music": {
+        "genre": "极简主义 × 复节奏室内乐",
+        "bpm": [
+          108,
+          132
+        ],
+        "instrumentIds": [
+          "handpan",
+          "sampler",
+          "harp",
+          "recorder",
+          "violin"
+        ],
+        "lead": "handpan",
+        "mood": "精巧忙碌，层层交织的复节奏。"
+      }
+    },
+    {
+      "number": "10",
+      "color": "brown",
+      "runtimeId": "brown",
+      "faction": "亡灵派",
+      "status": "active_direction",
+      "gameplay": "感染后继续故事；僵尸→骷髅→灵体→梦魇→摆渡人→死神，依次换玩法（尸群、穿行、暗手、灯笼引魂、送行）。尸潮属亡灵，幽界不复制进阶。",
+      "music": {
+        "genre": "哥特室内乐 × 挽歌爵士",
+        "bpm": [
+          52,
+          76
+        ],
+        "instrumentIds": [
+          "cello",
+          "grand",
+          "horn",
+          "theremin"
+        ],
+        "lead": "cello",
+        "mood": "哀伤、尊严、释然；恐惧发展为庄重送行。"
+      }
+    },
+    {
+      "number": "11",
+      "color": "lime",
+      "runtimeId": "lime",
+      "faction": "异变生灵（暂名）",
+      "status": "active_direction_name_provisional",
+      "gameplay": "狼人嗅迹、四足运动、协作；吸血鬼夜行、蝠形或血雾并规划日间安全。中后期血统关系、领地与庇护所，不强设统一王国军。猎人为职业，苦力怕等野生生灵归绿色。",
+      "music": {
+        "genre": "暗色探戈 × 哥特爵士",
+        "bpm": [
+          96,
+          124
+        ],
+        "instrumentIds": [
+          "violin",
+          "cello",
+          "grand",
+          "bass",
+          "drums"
+        ],
+        "lead": "violin",
+        "mood": "优雅与野性；吸血鬼探戈、狼人粗犷节奏，共享旋律。"
+      }
+    },
+    {
+      "number": "12",
+      "color": "green",
+      "runtimeId": "green",
+      "faction": "自然混沌派",
+      "status": "active_direction",
+      "gameplay": "没有国王或统一军团；野生生灵依环境习性生存，独行打猎、迁徙、避敌、短时合作，非同一统治。终局适应生态而非森林帝国；暮色森林仅探索地区。",
+      "music": {
+        "genre": "自然民谣 × 即兴世界音乐",
+        "bpm": [
+          70,
+          105
+        ],
+        "instrumentIds": [
+          "flute",
+          "guitar",
+          "handpan",
+          "cello"
+        ],
+        "lead": "flute",
+        "mood": "野生、自由；自然呼吸和开放调式。"
+      }
+    },
+    {
+      "number": "13",
+      "color": "red",
+      "runtimeId": "red",
+      "faction": "下界派",
+      "status": "active_direction",
+      "gameplay": "耐热装备、交换、安全锚点→猪灵贸易与跨熔岩运输→堡垒通道、凋灵仪式及高风险补给线。原版下界核心，扩展仅地貌内容参考。",
+      "music": {
+        "genre": "重型摇滚 × 铜管战曲",
+        "bpm": [
+          125,
+          160
+        ],
+        "instrumentIds": [
+          "electric",
+          "bass",
+          "trombone",
+          "trumpet",
+          "drums"
+        ],
+        "lead": "electric",
+        "mood": "炽热顽强；重型律动配铜管旋律。"
+      }
+    },
+    {
+      "number": "14",
+      "color": "purple",
+      "runtimeId": "purple",
+      "faction": "末地派",
+      "status": "active_direction",
+      "gameplay": "安全落脚、珍珠移动或滑翔→末地城勘察、回程锚点和补给岛→队友可重复走通的浮岛航线与遗迹回收。参考 Stellarity；与粉红化龙线不同。",
+      "music": {
+        "genre": "空间氛围音乐 × 迷幻爵士",
+        "bpm": [
+          60,
+          92
+        ],
+        "instrumentIds": [
+          "theremin",
+          "piano",
+          "harp",
+          "electric"
+        ],
+        "lead": "theremin",
+        "mood": "孤独、辽阔、失重；延迟回声、悬置和声。"
+      }
+    },
+    {
+      "number": "15",
+      "color": "black",
+      "runtimeId": "black",
+      "faction": "幽界派",
+      "status": "active_direction",
+      "gameplay": "通过声音、震动、黑暗辨路，学习何时停；探索古城护送队友，建立可重复无声路线，接回队伍与遗物。参考 Deeper and Darker；不等于邪恶或尸潮，区别于下界补给耐热。",
+      "music": {
+        "genre": "Dark Ambient × 实验室内乐",
+        "bpm": [
+          40,
+          65
+        ],
+        "instrumentIds": [
+          "cello",
+          "theremin",
+          "sampler"
+        ],
+        "lead": "cello",
+        "mood": "寂静、警觉；声音和沉默均参与结构。"
+      }
+    },
+    {
+      "number": "16",
+      "color": "light_gray",
+      "runtimeId": "light_gray",
+      "faction": "星墨画庭（候选）",
+      "status": "reserved_with_candidate",
+      "gameplay": "正式淡灰预留席：无专属NPC、终局或主模组。候选画师派以星墨灵为核心：一阶双面纸人沿墙棱移动；二阶左调色板右画笔，方块/实体画板作画；三阶空中笔画实体交互；四阶画世界并无缝进入；五阶画境铺进现实（领域展开）；六阶连真实可见星星画星座。以亲手作画改变空间，与青色咒语施法区分。未批准前星墨灵保持独立种族线。",
+      "music": {
+        "genre": "印象派钢琴 × 法式抒情爵士",
+        "bpm": [
+          76,
+          100
+        ],
+        "instrumentIds": [
+          "grand",
+          "harp",
+          "violin",
+          "handpan"
+        ],
+        "lead": "grand",
+        "mood": "梦幻、童真、创造力；笔画般的动机逐层展开。"
+      }
+    }
+  ]
+}
