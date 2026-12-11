@@ -1,6 +1,10 @@
 allprojects { p ->
   p.pluginManager.withPlugin('net.neoforged.moddev') {
     p.neoForge.runs.named('client'){
+      if (System.getenv('QA_SPLIT_WARM_IRIS') == '1') {
+        jvmArguments.add('-Dnativecloud.portalAdoptWarmIrisQa=true')
+        jvmArguments.add('-Dnativecloud.portalSwitchTrace=true')
+      }
       if (System.getenv('QA_SPLIT_NETHER_OPEN_CAVE') == '1') {
         jvmArguments.add('-Dnativecloud.splitAxisNetherFloorQa=68')
         jvmArguments.add('-Dnativecloud.splitAxisNetherFaceZQa=58')

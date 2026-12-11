@@ -131,7 +131,12 @@ public final class PortalCommitQa {
             ((PortalClientMapAccess)(Object)destination).realwalkers$addPortalMaps(((PortalClientMapAccess)(Object)source).realwalkers$getPortalMaps());
             network.realwalkers$setTrackedWorld(destination);
             network.realwalkers$setTrackedWorldData(destination.getLevelData());
-            engine.realwalkers$bindOccupiedPortalWorld(destination);
+            if(face!=null)PortalDestinationIris.armAdoption(destination);
+            try{
+                engine.realwalkers$bindOccupiedPortalWorld(destination);
+            }finally{
+                if(face!=null)PortalDestinationIris.clearAdoption();
+            }
             p.setLastDeathLocation(info.lastDeathLocation());
             p.setPortalCooldown(info.portalCooldown());
             mc.gameMode.setLocalMode(info.gameType(),info.previousGameType());

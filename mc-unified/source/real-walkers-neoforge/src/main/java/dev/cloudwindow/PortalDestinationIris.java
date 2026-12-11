@@ -30,6 +30,71 @@ public final class PortalDestinationIris {
     private static IrisRenderingPipeline destinationPipeline;
     private static ShaderPack pack;
     private static ClientLevel boundWorld;
+    private static final boolean ADOPT_WARM=Boolean.getBoolean("nativecloud.portalAdoptWarmIrisQa");
+    private static ClientLevel armedAdoption;
+    private static Settings destinationSettings;
+    private record Settings(
+        it.unimi.dsi.fastutil.objects.Object2IntMap<net.minecraft.world.level.block.state.BlockState> blocks,
+        java.util.Map<net.minecraft.world.level.block.Block,net.irisshaders.iris.shaderpack.materialmap.BlockRenderType> types,
+        it.unimi.dsi.fastutil.objects.Object2IntFunction<NamespacedId> entities,
+        it.unimi.dsi.fastutil.objects.Object2IntFunction<NamespacedId> items,
+        net.caffeinemc.mods.sodium.client.render.chunk.vertex.format.ChunkVertexType format,
+        float ao,boolean separateAo,boolean directional,boolean voxelize,boolean separateDraws) {
+        static Settings read(net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings w) {
+            return new Settings(w.getBlockStateIds(),w.getBlockTypeIds(),w.getEntityIds(),w.getItemIds(),
+                w.getVertexFormat(),w.getAmbientOcclusionLevel(),w.shouldUseSeparateAo(),w.shouldDisableDirectionalShading(),
+                w.shouldVoxelizeLightBlocks(),w.shouldSeparateEntityDraws());
+        }
+        void apply(net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings w) {
+            w.setBlockStateIds(blocks);w.setBlockTypeIds(types);w.setEntityIds(entities);w.setItemIds(items);w.setVertexFormat(format);
+            w.setAmbientOcclusionLevel(ao);w.setUseSeparateAo(separateAo);w.setDisableDirectionalShading(directional);
+            w.setVoxelizeLightBlocks(voxelize);w.setSeparateEntityDraws(separateDraws);
+        }
+    }
+
+    static void armAdoption(ClientLevel level) {
+        if(ADOPT_WARM)armedAdoption=level;
+    }
+    static void clearAdoption() { armedAdoption=null; }
+
+    /** Transfer ownership only at the real authorized switch, never at a normal shader reload. */
+    public static WorldRenderingPipeline takeWarmPipeline(NamespacedId dimension) {
+        var level=armedAdoption;
+        if(!ADOPT_WARM||level==null||level!=Minecraft.getInstance().level||
+            !dimension.toString().equals(level.dimension().location().toString())||
+            !nativeTerrainProven(level)||inDestinationPass()||destinationPipeline==null||destinationSettings==null||
+            pack!=Iris.getCurrentPack().orElse(null)||
+            !"1.8.14-beta.1".equals(Iris.getVersion().split("\\+",2)[0]))return null;
+        var transfer=destinationPipeline;
+        // Iris updates the color and depth attachments against the live main target in begin/finalize.
+        // Different targets must not carry the off-screen temporal and shadow history forward.
+        try {
+            clearPipelineHistory(transfer,"renderTargets");
+            clearPipelineHistory(transfer,"shadowRenderTargets");
+        }catch(ReflectiveOperationException|RuntimeException ex){
+            LOG.warn("PORTAL_WARM_IRIS declined: cannot clear portal history",ex);
+            return null;
+        }
+        var settings=net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings.INSTANCE;
+        destinationSettings.apply(settings);
+        net.irisshaders.iris.uniforms.SystemTimeUniforms.COUNTER.reset();
+        net.irisshaders.iris.uniforms.SystemTimeUniforms.TIMER.reset();
+        destinationPipeline=null;
+        armedAdoption=null;
+        LOG.info("PORTAL_WARM_IRIS adopted destination={} epoch={} pipeline={} target={}",
+            dimension,pipelineEpoch,System.identityHashCode(transfer),Minecraft.getInstance().getMainRenderTarget().frameBufferId);
+        return transfer;
+    }
+    private static void clearPipelineHistory(IrisRenderingPipeline pipeline,String field) throws ReflectiveOperationException {
+        var slot=IrisRenderingPipeline.class.getDeclaredField(field);
+        if(!slot.trySetAccessible())throw new IllegalAccessException(field);
+        var targets=slot.get(pipeline);
+        if(targets==null)return;
+        var needs=targets.getClass().getDeclaredField("fullClearRequired");
+        if(!needs.trySetAccessible())throw new IllegalAccessException("fullClearRequired");
+        needs.setBoolean(targets,true);
+    }
+
     private static boolean outputLogged, failed;
     private static long pipelineEpoch;
     private static long lastVisibilitySample;
@@ -113,6 +178,7 @@ public final class PortalDestinationIris {
         if(destinationPipeline!=null)destinationPipeline.destroy();
         if(image!=null)image.destroyBuffers();
         destinationPipeline=null;
+        destinationSettings=null;
         image=null;
         boundWorld=null;
         pack=null;
@@ -183,10 +249,12 @@ public final class PortalDestinationIris {
             if(destinationPipeline==null){
                 destinationPipeline=new IrisRenderingPipeline(pack.getProgramSet(new NamespacedId(boundWorld.dimension().location().toString())));
                 if(destinationPipeline==sourceShader)throw new IllegalStateException("source Iris pipeline alias");
+                if(ADOPT_WARM)destinationSettings=Settings.read(ws);
                 pipelineEpoch++;
                 LOG.info("PORTAL_DESTINATION_IRIS created framebuffer={} destination={} source={}",
                     image.frameBufferId,boundWorld.dimension().location(),source.dimension().location());
             }
+            if(destinationSettings!=null)destinationSettings.apply(ws);
             active=destinationPipeline;
             image.setClearColor(0.45f,0.55f,0.72f,1f);
             image.clear(Minecraft.ON_OSX);
