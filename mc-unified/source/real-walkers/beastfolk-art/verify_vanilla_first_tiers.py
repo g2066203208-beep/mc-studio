@@ -18,4 +18,13 @@ for model,png in [('Steve','steve.png'),('Alex','alex.png')]:
     arm=a['right_arm'];wx=max(v.co.x for v in arm.data.vertices)-min(v.co.x for v in arm.data.vertices)
     assert abs(hi-lo-1.875)<1e-6
     assert abs(wx-(4 if model=='Steve' else 3)*.9375/16)<1e-6
+    add=[x for x in b.objects if 'grid_world_blocks' in x]
+    assert len(add) in (2,3)
+    for ob in add:
+        assert ob['grid_world_blocks']==.0625
+        for v in ob.data.vertices:
+            coords=(v.co-Vector((ob['grid_local_origin_x'],0,0)))*16
+            assert all(abs(k-round(k))<1e-5 for k in coords)
+            assert all(len(poly.vertices)==4 for poly in ob.data.polygons)
+    print(f'{model} voxel add-ons: {len(add)} segmented grid meshes, every vertex on 1/16-block grid')
     print(f'{model}: 12 baked parts and original UV/texture hash unchanged, body height {hi-lo:.6f} blocks, right arm width {wx:.6f} blocks')
