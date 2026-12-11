@@ -66,3 +66,7 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 - 分支 `feat/werewolf-warden-remodel-20261211`，现有狼人 V6 保留，通过 `viewer/werewolf/?character=warden` 切换。原创 Three.js 网格、像素纹理、层级动画、裙褶、发光感知角、提灯、悬浮巨手；不使用原作者的 YSM 包、贴图或截图作为模型。
 - 造型参考：原作者工房 https://gf.bilibili.com/item/detail/1105216046 ，作者动态 https://www.bilibili.com/opus/1043226833002168322 ，立体手作 https://www.bilibili.com/video/BV167dVBCEYx/ ，实物照片 https://3dgo.app/models/makerworld/2673936 。参考作品作者伊洛是哥斯拉嘛及协作者。此为独立重建的初版，不宣称原模型授权、原版精确还原或 Minecraft YSM 文件兼容。
 - 新增桌面/移动 WebGL 回归：真实三角形、正侧背截图、巨手移动/隐藏、闭眼和特写；提交时未执行浏览器，发布需通过既有 werewolf-quick CI。未触及游戏 Mod、存档和其它网页资源。
+
+## 2026-12-11：坚守者娘 V2 重塑
+- 用户否决 V1 美术效果。对照实体照片正常照明 https://makerworld.bblmw.com/makerworld/model/US759e464760c8d3/design/a283a6dc89836528.png 与荧光照明 https://makerworld.bblmw.com/makerworld/model/US759e464760c8d3/design/2be0f5e248250107.png ，来源 https://3dgo.app/models/makerworld/2673936 。原作者商店注明个人使用，模型库注明保留权利；不下载、转发原作者包。
+- V2 增大头部，重做外翻短发、斜刘海、青色发束、镂空十字感知角、细褶金色裙摆、深色外裙、提灯与黄色不规则巨手护甲；替换条纹材质，使用独立32px像素材质组，降低光照强度。V1 以 legacy=1 入口保留，狼 V6 不改。浏览器测试新增 V2 几何特征断言，功能验收不能代替视觉相似度；未实测视觉前不得称为准确复刻。
