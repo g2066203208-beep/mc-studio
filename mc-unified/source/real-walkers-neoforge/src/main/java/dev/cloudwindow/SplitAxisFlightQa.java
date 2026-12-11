@@ -17,6 +17,9 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -32,17 +35,20 @@ import org.slf4j.LoggerFactory;
 public final class SplitAxisFlightQa {
     public static final String WORLD_NAME="QA X0 Two Worlds";
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.splitAxisFlightQa");
+    static final boolean PHYSICAL=Boolean.getBoolean("nativecloud.splitAxisPhysicalQa");
     static final int WIDTH=10, FIRST=-5, TARGET_Y=56;
     private static final TicketType<UUID> TICKET=TicketType.create("realwalkers_split_axis",UUID::compareTo,3800);
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_x0_flight");
     private static Run run;
     static View client;
     private static final class Run {
-        final UUID player,scene=UUID.randomUUID();
+        final UUID player,ticket=UUID.randomUUID();
+        UUID scene=UUID.randomUUID();
         final ServerLevel origin,nether;
         final int floor,opened;
         int pieces;
         boolean ready;
+        long lastCross=-100;
         Run(ServerPlayer p,ServerLevel target,int floor){
             player=p.getUUID();origin=p.serverLevel();nether=target;this.floor=floor;opened=p.server.getTickCount();
         }
@@ -80,7 +86,10 @@ public final class SplitAxisFlightQa {
             }
             var s=new Run(p,nether,floor);
             for(int z=FIRST;z<FIRST+WIDTH;z++)for(int x=FIRST;x<FIRST+WIDTH;x++)
-                nether.getChunkSource().addRegionTicket(TICKET,new ChunkPos(x,z),1,s.scene);
+                {
+                    nether.getChunkSource().addRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
+                    if(PHYSICAL)s.origin.getChunkSource().addRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
+                }
             run=s;
             p.setGameMode(GameType.CREATIVE);
             p.getAbilities().flying=true;
@@ -107,9 +116,12 @@ public final class SplitAxisFlightQa {
         var server=event.getServer();
         var p=server.getPlayerList().getPlayer(s.player);
         int elapsed=server.getTickCount()-s.opened;
-        if(p==null||p.serverLevel()!=s.origin||elapsed>3600){
+        if(p==null||(p.serverLevel()!=s.origin&&(!PHYSICAL||p.serverLevel()!=s.nether))||elapsed>3600){
             for(int z=FIRST;z<FIRST+WIDTH;z++)for(int x=FIRST;x<FIRST+WIDTH;x++)
-               s.nether.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(x,z),1,s.scene);
+               {
+                   s.nether.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
+                   if(PHYSICAL)s.origin.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
+               }
             if(p!=null){
                 PacketDistributor.sendToPlayer(p,new View(s.scene,s.floor,TARGET_Y,false));
                 p.getAbilities().setFlyingSpeed(0.05f);
@@ -118,30 +130,68 @@ public final class SplitAxisFlightQa {
             run=null;
             return;
         }
-        if(elapsed%20==1){
-            PacketDistributor.sendToPlayer(p,new View(s.scene,s.floor,TARGET_Y,true));
-            PortalCloudAtmosphereQa.send(s.nether,p,s.scene);
+        boolean onNether=p.serverLevel()==s.nether;
+        var target=onNether?s.origin:s.nether;
+        int leaveAnchor=onNether?TARGET_Y:s.floor, arriveAnchor=onNether?s.floor:TARGET_Y;
+        if(PHYSICAL && elapsed-s.lastCross>7 && p.getZ()>-68 && p.getZ()<50 &&
+             Math.abs(p.getX())<4 && (onNether?p.getX()<-0.14:p.getX()>0.14)) {
+            // Identity X/Z grid and an integer vertical offset. Crossing never
+            // tunnels through a destination block or snaps to a second lattice.
+            Vec3 out=p.position().add(0,arriveAnchor-leaveAnchor,0);
+            var box=p.getBoundingBox().move(out.subtract(p.position()));
+            BlockPos cell=BlockPos.containing(out);
+            boolean available=target.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4)!=null;
+            if(!available || !target.noCollision(p,box)) {
+                double stopped=onNether?0.14:-0.14;
+                p.teleportTo(stopped,p.getY(),p.getZ());
+                p.setDeltaMovement(0,p.getDeltaMovement().y,p.getDeltaMovement().z);
+                LOG.info("X0_REAL_CROSS blocked by destination readiness/collision dimension={} at {}",target.dimension().location(),cell);
+            }else {
+                var motion=p.getDeltaMovement();
+                var from=p.serverLevel();
+                if(p.changeDimension(new DimensionTransition(target,out,motion,p.getYRot(),p.getXRot(),DimensionTransition.DO_NOTHING))!=null &&
+                   p.serverLevel()==target){
+                    s.lastCross=elapsed;
+                    s.scene=UUID.randomUUID();
+                    s.pieces=0;
+                    s.ready=false;
+                    LOG.info("X0_REAL_CROSS {} -> {} pos={} realGrid={} velocity={} vanillaTransition=true",from.dimension().location(),target.dimension().location(),out,cell,motion);
+                    return;
+                }
+            }
+        }
+        if(elapsed%20==1||elapsed-s.lastCross==1){
+            PacketDistributor.sendToPlayer(p,new View(s.scene,leaveAnchor,arriveAnchor,true));
+            PortalCloudAtmosphereQa.send(target,p,s.scene);
         }
         if(elapsed%100==1)
             LOG.info("X0_AXIS_FLIGHT ageTicks={} dimension={} x={} y={} z={} flying={}",elapsed,p.serverLevel().dimension().location(),p.getX(),p.getY(),p.getZ(),p.getAbilities().flying);
         if(s.pieces>=WIDTH*WIDTH)return;
         int x=FIRST+s.pieces%WIDTH,z=FIRST+s.pieces/WIDTH;
-        var chunk=s.nether.getChunkSource().getChunkNow(x,z);
+        var chunk=target.getChunkSource().getChunkNow(x,z);
         if(chunk==null)return;
-        var dimensionType=s.nether.dimensionTypeRegistration().unwrapKey();
+        var dimensionType=target.dimensionTypeRegistration().unwrapKey();
         if(dimensionType.isEmpty())return;
-        var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),s.nether.registryAccess());
+        var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),target.registryAccess());
         try{
-            var data=new ClientboundLevelChunkWithLightPacket(chunk,s.nether.getChunkSource().getLightEngine(),null,null);
+            var data=new ClientboundLevelChunkWithLightPacket(chunk,target.getChunkSource().getLightEngine(),null,null);
             ClientboundLevelChunkWithLightPacket.STREAM_CODEC.encode(buf,data);
             if(buf.readableBytes()>ScenePackets.MAX_BYTES)return;
-            PacketDistributor.sendToPlayer(p,new ScenePackets.Piece(s.scene,s.nether.dimension().location(),dimensionType.get().location(),
-                BiomeManager.obfuscateSeed(s.nether.getSeed()),false,HeavenReturnWindow.encodeHeight(TARGET_Y,WIDTH),
+            PacketDistributor.sendToPlayer(p,new ScenePackets.Piece(s.scene,target.dimension().location(),dimensionType.get().location(),
+                BiomeManager.obfuscateSeed(target.getSeed()),false,HeavenReturnWindow.encodeHeight(arriveAnchor,WIDTH),
                 x,z,ByteBufUtil.getBytes(buf)));
             s.pieces++;
         }finally{buf.release();}
     }
 
+    @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent event){
+        if(PHYSICAL&&!event.isCanceled()&&event.getEntity() instanceof ServerPlayer p&&run!=null&&run.player.equals(p.getUUID()))
+            LOG.info("X0_REAL_BLOCK place dimension={} pos={} block={}",p.serverLevel().dimension().location(),event.getPos(),event.getPlacedBlock());
+    }
+    @SubscribeEvent public static void broken(BlockEvent.BreakEvent event){
+        if(PHYSICAL&&!event.isCanceled()&&event.getPlayer() instanceof ServerPlayer p&&run!=null&&run.player.equals(p.getUUID()))
+            LOG.info("X0_REAL_BLOCK break dimension={} pos={} block={}",p.serverLevel().dimension().location(),event.getPos(),event.getState());
+    }
     static void clearClient(){client=null;}
     private SplitAxisFlightQa(){}
 }

@@ -85,7 +85,8 @@ public final class PreviewClient {
             next.origin().x()-next.preview().targetX(),next.origin().y()-destY,next.origin().z()-next.preview().targetZ());
          drawn=(!PortalDestinationIris.requested()||nativeView!=null)
             &&drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview(),nativeView,
-                next.split()!=null&&next.camera().x()>next.origin().x());
+                next.split()!=null&&(next.source().dimension()==Level.OVERWORLD?
+                   next.camera().x()>next.origin().x():next.camera().x()<next.origin().x()));
       }finally{
          modelView.popMatrix();
          RenderSystem.applyModelViewMatrix();
@@ -186,13 +187,14 @@ public final class PreviewClient {
          && var1.player != null) {
          if(DEFERRED_SHADER_QA)deferred=null;
          var split=SplitAxisFlightQa.client;
-         if(SplitAxisFlightQa.ENABLED&&split!=null&&var1.level.dimension()==Level.OVERWORLD&&useDeferredShader()){
+         if(SplitAxisFlightQa.ENABLED&&split!=null&&(var1.level.dimension()==Level.OVERWORLD||
+           SplitAxisFlightQa.PHYSICAL&&var1.level.dimension()==Level.NETHER)&&useDeferredShader()){
             var target=SceneClient.splitDestination(split.session());
             V eye=NativeCloud.vec(var0.getCamera().getPosition());
-            double seamX=SplitAxisControls.seamX(split.session());
+            double seamX=SplitAxisFlightQa.PHYSICAL?0:SplitAxisControls.seamX(split.session());
             V origin=new V(seamX,split.sourceGround(),0);
             if(target!=null){
-               Opening side=new Opening(origin,Face.WEST,144,112);
+               Opening side=new Opening(origin,var1.level.dimension()==Level.OVERWORLD?Face.WEST:Face.EAST,144,112);
                Preview address=new Preview(BlockPos.ZERO,true,false,seamX,split.targetGround(),0,List.of());
                deferred=new DeferredAperture(var0,var1.level,target,side,eye,origin,address,split,split.targetGround());
             }

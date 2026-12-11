@@ -32,10 +32,10 @@ public final class SplitAxisControls {
         return seamX;
     }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){
-        if(SplitAxisFlightQa.ENABLED)e.register(KEY);
+        if(SplitAxisFlightQa.ENABLED&&!SplitAxisFlightQa.PHYSICAL)e.register(KEY);
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
-        if(!SplitAxisFlightQa.ENABLED)return;
+        if(!SplitAxisFlightQa.ENABLED||SplitAxisFlightQa.PHYSICAL)return;
         var mc=Minecraft.getInstance();
         var active=SplitAxisFlightQa.client;
         if(active==null){

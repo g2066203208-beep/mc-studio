@@ -216,7 +216,7 @@ public final class SceneClient {
       var mc=Minecraft.getInstance();
       var candidate=stage;
       return candidate!=null&&candidate.gate.equals(session)&&candidate.source==mc.level&&
-         candidate.connection==mc.getConnection()&&candidate.dimension.equals(Level.NETHER.location())&&
+         candidate.connection==mc.getConnection()&&(candidate.dimension.equals(Level.NETHER.location())||SplitAxisFlightQa.PHYSICAL&&candidate.dimension.equals(Level.OVERWORLD.location()))&&
          candidate.detached!=null&&candidate.detached.previewReady()?candidate.detached:null;
    }
 
@@ -380,7 +380,7 @@ public final class SceneClient {
 
    private static boolean liveRotationSurvey(Stage stage){
       var split=SplitAxisFlightQa.client;
-      if(SplitAxisFlightQa.ENABLED&&split!=null&&stage.gate.equals(split.session())&&stage.dimension.equals(Level.NETHER.location())){
+      if(SplitAxisFlightQa.ENABLED&&split!=null&&stage.gate.equals(split.session())&&(stage.dimension.equals(Level.NETHER.location())||SplitAxisFlightQa.PHYSICAL&&stage.dimension.equals(Level.OVERWORLD.location()))){
          var mc=Minecraft.getInstance();
          return mc.level==stage.source&&mc.getConnection()==stage.connection&&
             PortalCloudAtmosphereQa.get(stage.gate,stage.dimension)!=null;
@@ -674,7 +674,9 @@ public final class SceneClient {
          this.metadata = var1;
          boolean heavenReturn=source.dimension().location().toString().equals("angel_cloud_gate:heaven")
             && dimension.equals(Level.OVERWORLD.location());
-         boolean split=SplitAxisFlightQa.ENABLED&&source.dimension()==Level.OVERWORLD&&dimension.equals(Level.NETHER.location());
+         boolean split=SplitAxisFlightQa.ENABLED&&
+            (source.dimension()==Level.OVERWORLD&&dimension.equals(Level.NETHER.location())||
+             SplitAxisFlightQa.PHYSICAL&&source.dimension()==Level.NETHER&&dimension.equals(Level.OVERWORLD.location()));
          this.width=heavenReturn||split?HeavenReturnWindow.decodeWidth(var1.anchorY()):2;
          this.anchorY=HeavenReturnWindow.decodeHeight(var1.anchorY(),width);
          this.address=new RemoteSceneStore.Address(dimension.toString(),var1.cx(),var1.cz(),var1.anchorY());
