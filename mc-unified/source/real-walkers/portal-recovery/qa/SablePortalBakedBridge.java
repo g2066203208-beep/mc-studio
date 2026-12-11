@@ -31,20 +31,46 @@ final class SablePortalBakedBridge {
         // must never use this prototype to replace the live Sable hull wholesale.
     }
 
+    private record CachedLayer(RenderType type,List<List<ShipPortalBakedRenderer.Sample>> baked) {
+        CachedLayer{baked=List.copyOf(baked);}
+    }
+    private record BakedHull(UUID id,List<CachedLayer> layers,boolean complete) {
+        BakedHull{layers=List.copyOf(layers);}
+    }
+    /** One crossing cache: callers change revision on a block/model/light or resource reload. */
+    static final class Cache {
+        private ClientSubLevel hull;
+        private long revision;
+        private BakedHull current;
+        Optional<VisualFrame> capture(ClientSubLevel next,float partialTick,BlockRenderDispatcher blocks,
+                                      ShipPortalSpan.Aperture gate,long freshRevision){
+            if(!next.isFinalized()||!Float.isFinite(partialTick)){clear();return Optional.empty();}
+            if(hull!=next||current==null||revision!=freshRevision){
+                clear();
+                current=bake(next,blocks).orElse(null);
+                hull=next;revision=freshRevision;
+            }
+            return current==null?Optional.empty():Optional.of(pose(current,next,partialTick,gate));
+        }
+        void clear(){hull=null;current=null;revision=0;}
+    }
     static Optional<VisualFrame> capture(ClientSubLevel hull,float partialTick,BlockRenderDispatcher blockRenderer,
             ShipPortalSpan.Aperture gate){
-        if(!hull.isFinalized()||!Float.isFinite(partialTick))return Optional.empty();
+        return new Cache().capture(hull,partialTick,blockRenderer,gate,0);
+    }
+    private static Optional<BakedHull> bake(ClientSubLevel hull,BlockRenderDispatcher blockRenderer){
+        if(!hull.isFinalized())return Optional.empty();
         var plot=hull.getPlot();
         var bounds=plot.getBoundingBox();
         long nx=(long)bounds.maxX()-bounds.minX()+1,ny=(long)bounds.maxY()-bounds.minY()+1,nz=(long)bounds.maxZ()-bounds.minZ()+1;
         if(nx<=0||ny<=0||nz<=0||nx>MAX_SCAN_CELLS||ny>MAX_SCAN_CELLS||nz>MAX_SCAN_CELLS||nx*ny*nz>MAX_SCAN_CELLS)
             return Optional.empty();
         var level=hull.getLevel();
-        var transform=hull.renderPose(Math.clamp(partialTick,0,1)).bakeIntoMatrix(new Matrix4d());
+        var plotIdentity=new Matrix4d();
         boolean complete=true;
         int blocks=0,quads=0;
         var layerOrder=new LinkedHashSet<>(RenderType.chunkBufferLayers());
-        var sorted=new java.util.LinkedHashMap<RenderType,List<ShipPortalBakedRenderer.Split>>();
+        var sorted=new java.util.LinkedHashMap<RenderType,List<List<ShipPortalBakedRenderer.Sample>>>();
         for(int x=bounds.minX();x<=bounds.maxX();x++)
             for(int y=bounds.minY();y<=bounds.maxY();y++)
                 for(int z=bounds.minZ();z<=bounds.maxZ();z++){
@@ -63,21 +89,41 @@ final class SablePortalBakedBridge {
                     for(var layer:types){
                         if(layer==RenderType.translucent()||layer==RenderType.tripwire()){complete=false;continue;}
                         layerOrder.add(layer);
-                        var capture=ShipPortalBakedRenderer.captureBlock(blockRenderer,level,pos,state,data,layer,transform,true);
+                        var capture=ShipPortalBakedRenderer.captureBlock(blockRenderer,level,pos,state,data,layer,plotIdentity,true);
                         if(quads+capture.size()>MAX_QUADS)return Optional.empty();
                         quads+=capture.size();
                         var layerQuads=sorted.computeIfAbsent(layer,key->new ArrayList<>());
-                        for(var quad:capture)layerQuads.add(ShipPortalBakedRenderer.split(quad,gate));
+                        layerQuads.addAll(capture);
                     }
                 }
         if(quads==0)return Optional.empty();
         var id=hull.getUniqueId();
-        var frame=new ArrayList<ShipPortalLayerDraw.LayerFrame>();
+        var frame=new ArrayList<CachedLayer>();
         for(var layer:layerOrder){
             var q=sorted.get(layer);
-            if(q!=null&&!q.isEmpty())frame.add(new ShipPortalLayerDraw.LayerFrame(id,layer,q));
+            if(q!=null&&!q.isEmpty())frame.add(new CachedLayer(layer,q));
         }
-        return Optional.of(new VisualFrame(id,frame,complete));
+        return Optional.of(new BakedHull(id,frame,complete));
+    }
+    private static VisualFrame pose(BakedHull hull,ClientSubLevel live,float partialTick,ShipPortalSpan.Aperture gate){
+        var transform=live.renderPose(Math.clamp(partialTick,0,1)).bakeIntoMatrix(new Matrix4d());
+        var normals=new org.joml.Matrix3d(transform).invert().transpose();
+        var layers=new ArrayList<ShipPortalLayerDraw.LayerFrame>();
+        for(var layer:hull.layers){
+            var split=new ArrayList<ShipPortalBakedRenderer.Split>(layer.baked.size());
+            for(var quad:layer.baked){
+                var transformed=new ArrayList<ShipPortalBakedRenderer.Sample>(4);
+                for(var v:quad){
+                    var p=transform.transformPosition(new org.joml.Vector3d(v.p().x(),v.p().y(),v.p().z()));
+                    var n=normals.transform(new org.joml.Vector3d(v.normal().x(),v.normal().y(),v.normal().z())).normalize();
+                    transformed.add(new ShipPortalBakedRenderer.Sample(new ShipPortalSpan.V(p.x,p.y,p.z),v.u(),v.v(),v.r(),v.g(),
+                        v.b(),v.a(),v.overlayU(),v.overlayV(),v.lightU(),v.lightV(),new ShipPortalSpan.V(n.x,n.y,n.z)));
+                }
+                split.add(ShipPortalBakedRenderer.split(transformed,gate));
+            }
+            layers.add(new ShipPortalLayerDraw.LayerFrame(hull.id,layer.type,split));
+        }
+        return new VisualFrame(hull.id,layers,hull.complete);
     }
 
     private SablePortalBakedBridge(){}
