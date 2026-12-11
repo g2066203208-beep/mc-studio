@@ -24,6 +24,7 @@ allprojects { p ->
                     jvmArguments.addAll('-Dangelgate.ceBackend=true',
                         '-Dangelgate.testFlyingStart=true')
                 }
+                if (p.providers.gradleProperty('qaVoxyPrewarm').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyPrewarm=true')
                 if (p.providers.gradleProperty('qaWideTargetFog').isPresent()) jvmArguments.add('-Dnativecloud.wideTargetFogQa=true')
                 if (chestQa) jvmArguments.add('-Drealwalkers.workerChestQA=true')
                 if (p.providers.gradleProperty('qaInk').isPresent()) jvmArguments.add('-Drealwalkers.inkPaperPreviewLab=true')

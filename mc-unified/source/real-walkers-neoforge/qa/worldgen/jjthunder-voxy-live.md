@@ -25,3 +25,24 @@ decode with a null block-state codec; do not count this as imported.
 Ordinary in-game chunk ingestion and cached LOD rendering continued.
 Use bounded in-game traversal of already generated regions for cache
 population until an unmodified, compatible importer works.
+
+## Range diagnostic and next source hook
+
+With fixed daylight and a stationary camera at X711.416/Y1880/Z1038.864
+(yaw 141°, pitch 29°), cached terrain appeared above the near ridge after
+visiting three preparation stations. Voxy's same-camera list grew from 40 to
+267 sections with the normal six-chunk view unchanged. The image still had
+gaps and exposed vertical cache edges; midpoint world generation produced
+a 9.947-second server backlog warning. The 83.208-second unedited QA clip is
+not a continuous panorama or a smoothness pass. Daylight and normal shutdown
+were restored; no replacement of the production save.
+
+`-PqaVoxyPrewarm` enables `/voxylodqa start <chunkX> <chunkZ> <radius>`
+in the existing integrated JJ Nations QA Overworld with Voxy 0.6.0. It queues
+one small tile without moving the player; radius 0..2 is 1..25 target chunks.
+Only one expiring server ticket is active. The server polls full, lit
+chunks without a synchronous load and submits them through Voxy's snapshot
+method only if the client and server Voxy world identifiers match. It backs
+off under load and releases the ticket on timeout, cancellation, dimension
+change, or shutdown. This source builds; the full-horizon policy and shader
+compatibility are not enabled or represented as complete.
