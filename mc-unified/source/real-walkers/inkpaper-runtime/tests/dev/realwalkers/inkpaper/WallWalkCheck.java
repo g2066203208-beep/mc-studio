@@ -31,6 +31,11 @@ public final class WallWalkCheck{
    g.addWall(next);
    var along=advance(g,a,side);require(along.change()==Change.STRAIGHT&&along.anchor().wall().equals(next));
   }
-  System.out.println("WallWalkCheck: eight left/right directions; supported straight travel, outward arc, blocked, unloaded, detached OK");
+  var g=new Grid(); var start=new Cell(8,10,5); var a=new Anchor(start,Face.NORTH);
+  g.addWall(new Cell(8,9,5));g.addWall(start);g.addWall(start.up());
+  require(vertical(g,a,1).anchor().wall().y()==11);
+  require(vertical(g,a,-1).anchor().wall().y()==9);
+  g.unloaded.add(start.up().up());require(vertical(g,a,1).change()==Change.BLOCKED);
+  System.out.println("WallWalkCheck: eight left/right directions and up/down; supported straight travel, outward arc, blocked, unloaded, detached OK");
  }
 }
