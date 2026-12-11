@@ -81,12 +81,23 @@ public final class SableRiderSpanLab {
             }catch(RuntimeException x){expires=0;LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
         }));
     }
+    public static void traceNativeMove(net.minecraft.server.level.ServerPlayer player,
+                                       net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet,boolean beforeSable){
+        if(!Boolean.getBoolean("nativecloud.sableOccupiedPacketTrace")||postStart==0||player!=rider
+            ||craft==null||player.serverLevel()!=craft.getLevel())return;
+        var helper=dev.ryanhcode.sable.Sable.HELPER;
+        var tracked=helper.getTrackingSubLevel(player);
+        var plot=helper.getContaining(player.serverLevel(),packet.getX(player.getX()),packet.getZ(player.getZ()));
+        LOG.info("SABLE_OCCUPIED_CLIENT_MOVE age={} phase={} packetCoords={} deckTracked={} onGround={}",
+            player.server.getTickCount()-postStart,beforeSable?"incoming":"handled",
+            plot==craft?"expected_plot":plot!=null?"other_plot":"world",tracked==craft,player.onGround());
+    }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         if(postStart!=0){
             var sample=SableNativeDeck.sample(rider,craft);
             if(sample.evidence()==SableNativeDeck.Evidence.FRESH_DECK)postDeck++;
-            if(e.getServer().getTickCount()-postStart>=8){
-                LOG.info("SABLE_OCCUPIED_POST destination={} nativeDeckTicks={}/8 stillAlive={}",
+            if(e.getServer().getTickCount()-postStart>=24){
+                LOG.info("SABLE_OCCUPIED_POST destination={} nativeDeckTicks={}/24 stillAlive={}",
                     rider.serverLevel().dimension().location(),postDeck,rider.isAlive());
                 postStart=0;
             }
