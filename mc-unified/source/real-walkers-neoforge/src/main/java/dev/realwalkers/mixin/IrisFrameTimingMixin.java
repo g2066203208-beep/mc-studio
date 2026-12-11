@@ -85,4 +85,11 @@ abstract class IrisFrameTimingMixin {
     private void realwalkers$afterFinalPassRenderer(CallbackInfo callback){
         PortalSwitchTiming.end(PortalSwitchTiming.Phase.IRIS_FINAL_PASS);
     }
+
+    @org.spongepowered.asm.mixin.injection.Redirect(method="beginLevelRendering",at=@At(value="INVOKE",
+        target="Lnet/minecraft/client/renderer/LevelRenderer;allChanged()V"),require=0)
+    private void realwalkers$onlyRefreshActiveWorld(net.minecraft.client.renderer.LevelRenderer renderer){
+        // This secondary terrain pass uses its own compiled meshes, not the active chunk renderer.
+        if(!dev.cloudwindow.PortalDestinationIris.inDestinationPass())renderer.allChanged();
+    }
 }

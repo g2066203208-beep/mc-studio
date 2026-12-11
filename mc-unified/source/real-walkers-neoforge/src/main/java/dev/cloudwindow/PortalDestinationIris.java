@@ -1,0 +1,143 @@
+package dev.cloudwindow;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+import net.irisshaders.iris.pipeline.WorldRenderingPhase;
+import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
+import net.irisshaders.iris.shaderpack.ShaderPack;
+import net.irisshaders.iris.shaderpack.materialmap.NamespacedId;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
+import org.slf4j.LoggerFactory;
+
+/** Experimental independent Iris terrain pass. Never replaces the active game's world or renderer permanently. */
+public final class PortalDestinationIris {
+    private static final boolean ENABLED=Boolean.getBoolean("nativecloud.portalDestinationIrisQa");
+    private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_destination_iris");
+    private static TextureTarget image;
+    private static RenderTarget targetOverride;
+    private static net.minecraft.client.Camera cameraOverride;
+    private static IrisRenderingPipeline active;
+    private static IrisRenderingPipeline destinationPipeline;
+    private static ShaderPack pack;
+    private static ClientLevel boundWorld;
+    private static boolean outputLogged, failed;
+    private PortalDestinationIris(){}
+
+    public static boolean requested(){return ENABLED;}
+    public static net.minecraft.client.Camera cameraOverride(){return cameraOverride;}
+    public static RenderTarget targetOverride(){return targetOverride;}
+    public static WorldRenderingPipeline pipelineOverride(){return active;}
+    public static boolean inDestinationPass(){return targetOverride!=null;}
+
+    public static void discard(){
+        if(inDestinationPass())return;
+        if(destinationPipeline!=null)destinationPipeline.destroy();
+        if(image!=null)image.destroyBuffers();
+        destinationPipeline=null;
+        image=null;
+        boundWorld=null;
+        pack=null;
+        failed=false;
+        outputLogged=false;
+    }
+
+    static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz){
+        if(!ENABLED||inDestinationPass()||failed||!destination.previewReady())return null;
+        var mc=Minecraft.getInstance();
+        var source=mc.level;
+        if(source==null||source==destination.level)return null;
+        var sky=destination.sky();
+        var activePack=Iris.getCurrentPack().orElse(null);
+        if(sky==null||activePack==null||!"ComplementaryReimagined_r5.10.zip".equals(Iris.getCurrentPackName()))return null;
+        var sourceTarget=mc.getMainRenderTarget();
+        var sourceShader=Iris.getPipelineManager().getPipelineNullable();
+        var uniforms=net.irisshaders.iris.uniforms.CapturedRenderingState.INSTANCE;
+        var oldModel=new Matrix4f(uniforms.getGbufferModelView());
+        var oldProjection=new Matrix4f(uniforms.getGbufferProjection());
+        var oldFog=new org.joml.Vector3d(uniforms.getFogColor());
+        var meshMatrices=event.getProjectionMatrix();
+        var ws=net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings.INSTANCE;
+        var oldBlocks=ws.getBlockStateIds(); var oldTypes=ws.getBlockTypeIds();
+        var oldEntities=ws.getEntityIds(); var oldItems=ws.getItemIds(); var oldFormat=ws.getVertexFormat();
+        var oldAo=ws.getAmbientOcclusionLevel(); var oldSeparateAo=ws.shouldUseSeparateAo();
+        var oldDirectional=ws.shouldDisableDirectionalShading(); var oldVoxelize=ws.shouldVoxelizeLightBlocks();
+        var oldEntityDraws=ws.shouldSeparateEntityDraws(); var oldReload=ws.isReloadRequired();
+        try {
+            if(image==null||boundWorld!=destination.level||pack!=activePack
+                    ||image.viewWidth!=sourceTarget.viewWidth||image.viewHeight!=sourceTarget.viewHeight){
+                discard();
+                image=new TextureTarget(sourceTarget.viewWidth,sourceTarget.viewHeight,true,Minecraft.ON_OSX);
+                boundWorld=destination.level;
+                pack=activePack;
+            }
+            targetOverride=image;
+            mc.level=destination.level;
+            destination.level.setGameTime(sky.tick());
+            destination.level.setDayTime(sky.daylight());
+            destination.level.setRainLevel(sky.rain());
+            destination.level.setThunderLevel(sky.thunder());
+            cameraOverride=new DestinationCamera(event.getCamera(),destination.level,dx,dy,dz);
+            if(destinationPipeline==null){
+                destinationPipeline=new IrisRenderingPipeline(pack.getProgramSet(new NamespacedId(boundWorld.dimension().location().toString())));
+                if(destinationPipeline==sourceShader)throw new IllegalStateException("source Iris pipeline alias");
+                LOG.info("PORTAL_DESTINATION_IRIS created framebuffer={} destination={} source={}",
+                    image.frameBufferId,boundWorld.dimension().location(),source.dimension().location());
+            }
+            active=destinationPipeline;
+            image.setClearColor(0.45f,0.55f,0.72f,1f);
+            image.clear(Minecraft.ON_OSX);
+            image.bindWrite(true);
+            uniforms.setGbufferModelView(event.getModelViewMatrix());
+            uniforms.setGbufferProjection(meshMatrices);
+            destinationPipeline.beginLevelRendering();
+            int draws;
+            try{
+                draws=destination.drawIrisPhase(event,dx,dy,dz,destinationPipeline,false);
+                destinationPipeline.beginTranslucents();
+                draws+=destination.drawIrisPhase(event,dx,dy,dz,destinationPipeline,true);
+            }finally{
+                destinationPipeline.setPhase(WorldRenderingPhase.NONE);
+                destinationPipeline.finalizeLevelRendering();
+            }
+            if(draws<=0)return null;
+            if(!outputLogged){
+                LOG.info("PORTAL_DESTINATION_IRIS finalized {} real destination terrain layers; distinctView=true daylight={}",draws,sky.daylight());
+                outputLogged=true;
+            }
+            return image;
+        }catch(RuntimeException|LinkageError e){
+            failed=true;
+            LOG.warn("PORTAL_DESTINATION_IRIS isolated terrain pass failed; not compositing",e);
+            return null;
+        }finally{
+            active=null;
+            targetOverride=null;
+            cameraOverride=null;
+            mc.level=source;
+            ws.setBlockStateIds(oldBlocks); ws.setBlockTypeIds(oldTypes);
+            ws.setEntityIds(oldEntities); ws.setItemIds(oldItems); ws.setVertexFormat(oldFormat);
+            ws.setAmbientOcclusionLevel(oldAo); ws.setUseSeparateAo(oldSeparateAo);
+            ws.setDisableDirectionalShading(oldDirectional); ws.setVoxelizeLightBlocks(oldVoxelize);
+            ws.setSeparateEntityDraws(oldEntityDraws);
+            if(!oldReload)ws.clearReloadRequired();
+            uniforms.setGbufferModelView(oldModel);
+            uniforms.setGbufferProjection(oldProjection);
+            uniforms.setFogColor((float)oldFog.x(),(float)oldFog.y(),(float)oldFog.z());
+            sourceTarget.bindWrite(true);
+        }
+    }
+
+    private static final class DestinationCamera extends net.minecraft.client.Camera {
+        DestinationCamera(net.minecraft.client.Camera source,ClientLevel target,double dx,double dy,double dz){
+            setup(target,source.getEntity(),source.isDetached(),false,1f);
+            setRotation(source.getYRot(),source.getXRot(),0f);
+            var p=source.getPosition();
+            setPosition(p.x-dx,p.y-dy,p.z-dz);
+        }
+    }
+}

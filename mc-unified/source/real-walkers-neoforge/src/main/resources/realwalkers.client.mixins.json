@@ -28,6 +28,8 @@
     "SodiumPortalTimingMixin",
     "IrisPortalReuseMixin",
     "IrisFrameTimingMixin",
+    "PortalDestinationTargetMixin",
+    "PortalDestinationCameraMixin",
     "PortalCloudRendererAccess"
   ],
   "injectors": {

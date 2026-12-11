@@ -353,6 +353,7 @@ public final class SceneClient {
 
    @SubscribeEvent
    public static void unload(LoggingOut var0) {
+      if(Boolean.getBoolean("nativecloud.portalDestinationIrisQa"))PortalDestinationIris.discard();
       DetachedDestination.releaseDeferredLight();
       if (stage != null) {
          stage.dispose();

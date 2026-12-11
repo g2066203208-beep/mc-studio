@@ -434,14 +434,30 @@ final class DetachedDestination implements AutoCloseable {
       return drawSubmittedLayers(event,dx,dy,dz,needsCarry,0,event.getProjectionMatrix());
    }
 
+   PortalCloudAtmosphereQa.Sky sky() { return PortalCloudAtmosphereQa.get(cloudScene,level.dimension().location()); }
+   int drawIrisPhase(RenderLevelStageEvent event,double dx,double dy,double dz,
+         net.irisshaders.iris.pipeline.IrisRenderingPipeline pipeline,boolean translucent){
+      return drawSubmittedLayers(event,dx,dy,dz,section->true,0,event.getProjectionMatrix(),pipeline,translucent);
+   }
    private int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,
          java.util.function.Predicate<SectionPos> needsCarry,int probe,Matrix4f projection){
+      return drawSubmittedLayers(event,dx,dy,dz,needsCarry,probe,projection,null,false);
+   }
+   private int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,
+         java.util.function.Predicate<SectionPos> needsCarry,int probe,Matrix4f projection,
+         net.irisshaders.iris.pipeline.IrisRenderingPipeline pipeline,boolean translucent){
       if(!previewReady())return 0;
       Vec3 camera=event.getCamera().getPosition();
       int submitted=0;
       for(Compiled mesh:gpuMeshes){
          if(!needsCarry.test(mesh.section()))continue;
          var layer=mesh.layer();
+         if(pipeline!=null){
+            boolean blend=layer==RenderType.translucent()||layer==RenderType.tripwire();
+            if(blend!=translucent)continue;
+            var phase=net.irisshaders.iris.pipeline.WorldRenderingPhase.fromTerrainRenderType(layer);
+            if(phase!=null)pipeline.setPhase(phase);
+         }
          layer.setupRenderState();
          try{
             var shader=RenderSystem.getShader();

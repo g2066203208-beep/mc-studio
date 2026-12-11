@@ -61,7 +61,7 @@ public final class PreviewClient {
    /** View-only experiment. Runs after Iris composites the source, before the hand/HUD.
     * This does not provide a second Iris pipeline or a seamless crossing by itself. */
    public static void afterIrisWorldComposite() {
-      if(!DEFERRED_SHADER_QA)return;
+      if(!DEFERRED_SHADER_QA||PortalDestinationIris.inDestinationPass())return;
       DeferredAperture next=deferred;
       deferred=null;
       if(next==null||!useDeferredShader())return;
@@ -78,7 +78,11 @@ public final class PreviewClient {
          modelView.set(next.event().getModelViewMatrix());
          RenderSystem.applyModelViewMatrix();
          RenderSystem.setProjectionMatrix(next.event().getProjectionMatrix(),sorting);
-         drawn=drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview());
+         double destY=next.preview().upward()?127.125:Math.ceil(next.preview().targetY())+.125;
+         RenderTarget nativeView=PortalDestinationIris.render(next.event(),next.destination(),
+            next.origin().x()-next.preview().targetX(),next.origin().y()-destY,next.origin().z()-next.preview().targetZ());
+         drawn=(!PortalDestinationIris.requested()||nativeView!=null)
+            &&drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview(),nativeView);
       }finally{
          modelView.popMatrix();
          RenderSystem.applyModelViewMatrix();
@@ -321,6 +325,9 @@ public final class PreviewClient {
    }
 
    private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6) {
+      return drawRealAperture(var0,var1,var2,var3,var4,var5,var6,null);
+   }
+   private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6, RenderTarget nativeView) {
       RenderTarget var7 = var1.getMainRenderTarget();
       int drawFramebuffer=GL11.glGetInteger(36006);
       boolean shader=false;
@@ -364,7 +371,10 @@ public final class PreviewClient {
             GL11.glStencilFunc(514, 128, 128);
             GL11.glStencilOp(7680, 7680, 7680);
             double var9 = var6.upward() ? 127.125 : Math.ceil(var6.targetY()) + 0.125;
-            if(shader){
+            if(nativeView!=null){
+               nativeView.blitToScreen(var7.viewWidth,var7.viewHeight,false);
+               RenderSystem.enableDepthTest();
+            }else if(shader){
                int submitted=useDeferredShader()
                  ?var2.drawAfterSourceComposite(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ())
                  :var2.drawSubmittedLayers(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
