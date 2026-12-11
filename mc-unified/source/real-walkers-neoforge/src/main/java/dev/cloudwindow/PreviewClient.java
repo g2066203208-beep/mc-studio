@@ -47,6 +47,9 @@ import org.lwjgl.opengl.GL11;
 public final class PreviewClient {
    private static final boolean LEGACY_COVER = Boolean.getBoolean("nativecloud.legacyTransitionCover");
    private static Preview current;
+   private static final boolean ROTATING_QA=Boolean.getBoolean("nativecloud.rotatingSeamPreviewQa");
+   private static long rotatingStart=-1;
+   private static int rotatingQuarter=-1;
    private static Preview recent;
    private static long lastOpen;
    private static long lastTargetDraw;
@@ -86,6 +89,10 @@ public final class PreviewClient {
    private static final float[] SHADE = new float[]{0.64F, 0.84F, 0.53F, 1.0F, 0.67F, 0.91F};
 
    static void receive(Preview var0) {
+      if (current == null || !var0.open() || !var0.pane().equals(current.pane())) {
+         rotatingStart=-1;
+         rotatingQuarter=-1;
+      }
       current = var0.open() ? var0 : null;
       if (var0.open()) {
          recent = var0;
@@ -139,6 +146,10 @@ public final class PreviewClient {
             V var3 = new V((double)var23.getX() + 0.5, (double)var23.getY() + 0.124, (double)var23.getZ() + 0.5);
             V var4 = NativeCloud.vec(var0.getCamera().getPosition());
             V var5 = var3.sub(var4);
+            if(ROTATING_QA&&!current.upward()&&ApertureWidthQa.SIDE>=40){
+               drawRotatingAperture(var0,var1,current,var3,var4);
+               return;
+            }
             if (!(ApertureWidthQa.viewDistanceSquared(var5.x(),var5.y(),var5.z()) > 256.0)) {
                double var6 = current.upward() ? -1.0 : 1.0;
                V var8 = targetBase(current).sub(new V(current.targetX(), current.targetY(), current.targetZ())).add(var3);
@@ -192,6 +203,60 @@ public final class PreviewClient {
             }
          }
       }
+   }
+
+   private static void drawRotatingAperture(RenderLevelStageEvent event,Minecraft mc,Preview preview,V source,V eye) {
+      try{if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse())return;}
+      catch(LinkageError ignored){}
+      if(source.sub(eye).dot(source.sub(eye))>64*64)return;
+      var dst=new RotatingSeam.Vec(preview.targetX(),Math.ceil(preview.targetY())+.125,preview.targetZ());
+      var scene=SceneClient.preparedFor(preview);
+      var target=mc.getMainRenderTarget();
+      if(scene==null||!scene.modelReady()||!target.isStencilEnabled()||
+         GL11.glGetInteger(36006)!=target.frameBufferId||GL11.glIsEnabled(2960))return;
+      if(rotatingStart<0)rotatingStart=mc.level.getGameTime();
+      long elapsed=Math.max(0,mc.level.getGameTime()-rotatingStart);
+      var motion=new RotatingSeam.Motion(new RotatingSeam.Vec(source.x(),source.y(),source.z()),
+         dst,new RotatingSeam.Vec(0,0,0),320,ApertureWidthQa.SIDE,ApertureWidthQa.SIDE);
+      var frame=motion.at(elapsed,event.getPartialTick().getGameTimeDeltaPartialTick(false));
+      var projection=RotatingSeamProjection.clipped(event.getProjectionMatrix(),event.getModelViewMatrix(),
+         frame,new RotatingSeam.Vec(eye.x(),eye.y(),eye.z()));
+      if(projection==null)return;
+      GL11.glEnable(2960);
+      try{
+         GL11.glStencilMask(128);
+         GL11.glClearStencil(0);
+         GL11.glClear(1024);
+         GL11.glStencilFunc(519,128,128);
+         GL11.glStencilOp(7680,7680,7681);
+         var stencil=BUFFERS.getBuffer(STENCIL_MASK);
+         quad(stencil,List.of(seamCorner(frame,-1,-1),seamCorner(frame,1,-1),
+            seamCorner(frame,1,1),seamCorner(frame,-1,1)),eye,-1);
+         BUFFERS.endBatch(STENCIL_MASK);
+         GL11.glStencilMask(0);
+         GL11.glStencilFunc(514,128,128);
+         GL11.glStencilOp(7680,7680,7680);
+         int meshes=scene.drawRotatingTerrain(event,source.x()-dst.x(),source.y()-dst.y(),source.z()-dst.z(),projection);
+         int quarter=(int)(elapsed/80);
+         if(meshes>0&&quarter!=rotatingQuarter){
+            rotatingQuarter=quarter;
+            org.slf4j.LoggerFactory.getLogger("rotating_portal_qa").info(
+               "ROTATING_SEAM_FRAME quarter={} intoTarget={} nativeLayers={} shaderPack=false",quarter,frame.intoTarget(),meshes);
+         }
+      }finally{
+         GL11.glStencilMask(128);
+         GL11.glClearStencil(0);
+         GL11.glClear(1024);
+         GL11.glStencilMask(255);
+         GL11.glStencilFunc(519,0,255);
+         GL11.glStencilOp(7680,7680,7680);
+         GL11.glDisable(2960);
+      }
+   }
+
+   private static V seamCorner(RotatingSeam.Frame frame,double u,double v){
+      var p=frame.corner(u,v);
+      return new V(p.x(),p.y(),p.z());
    }
 
    private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6) {
