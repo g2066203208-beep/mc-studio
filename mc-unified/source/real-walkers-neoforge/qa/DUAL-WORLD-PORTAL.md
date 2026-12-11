@@ -84,3 +84,16 @@ not an implementation of split entities at the seam and is intentionally
 opt-in. Keep the avatar in front of the aperture during the strafe test;
 check texture and the entire foreground silhouette in the final frame, with
 the same Iris pack. The log only proves that the earlier mask was selected.
+
+### Walking test (not the flight demo)
+
+Set `QA_SPLIT_WALK=1` in the existing QA save with the paired-axis source
+launch. The command preflights a two-block-wide route in both dimensions and
+only fills missing support blocks on the QA path. It rejects an obstructed
+route without excavating either world. Creative flight stays off. After the
+one initial fixture-placement command, use only normal movement to make the
+two crossings. Confirm `X0_FACE_CROSS ... flying=false` in both directions.
+Measure the first complete frame and immediately try to walk back, without
+waiting first for the reverse-side ready event. If readiness blocks that
+attempt or the screen freezes or the avatar vanishes, record the failure
+even if a later retry completes the trip.

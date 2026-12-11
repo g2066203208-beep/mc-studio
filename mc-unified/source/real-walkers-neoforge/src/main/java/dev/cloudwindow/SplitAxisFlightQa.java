@@ -41,6 +41,7 @@ public final class SplitAxisFlightQa {
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.splitAxisFlightQa");
     static final boolean PHYSICAL=Boolean.getBoolean("nativecloud.splitAxisPhysicalQa");
     static final boolean SIX_FACES=ENABLED&&PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisSixFacesQa");
+    static final boolean WALKING_FIXTURE=SIX_FACES&&Boolean.getBoolean("nativecloud.splitAxisWalkQa");
     static final boolean MUTABLE_PLANE=PHYSICAL&&!SIX_FACES&&Boolean.getBoolean("nativecloud.splitAxisAuthoritativeControlQa");
     static final int MAX_SEAM=8;
     static final boolean REQUIRE_CLIENT_READY=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisRequireClientReadyQa");
@@ -179,6 +180,7 @@ public final class SplitAxisFlightQa {
             int floor=PHYSICAL?net.minecraft.util.Mth.clamp(
                 Integer.getInteger("nativecloud.splitAxisGroundYQa",74),
                 server.overworld().getMinBuildHeight()+8,server.overworld().getMaxBuildHeight()-24):natural;
+            if(WALKING_FIXTURE&&!prepareWalkway(server.overworld(),nether,floor,ctx.getSource()))return 0;
             for(int z=-32;z<=39;z++)for(int x=-3;x<0;x++){
                 var b=new BlockPos(x,floor-1,z);
                 if(p.serverLevel().getBlockState(b).isAir())p.serverLevel().setBlockAndUpdate(b,Gate.CLOUD_BLOCK.get().defaultBlockState());
@@ -196,17 +198,51 @@ public final class SplitAxisFlightQa {
                 if(p.getInventory().getItem(0).isEmpty())p.getInventory().setItem(0,new ItemStack(Items.GOLD_BLOCK,8));
             }
             p.setGameMode(GameType.CREATIVE);
-            p.getAbilities().flying=true;
+            p.getAbilities().flying=!WALKING_FIXTURE;
             p.getAbilities().setFlyingSpeed(0.010f);
             p.onUpdateAbilities();
             if(SIX_FACES){
-                p.teleportTo(s.origin,-5.5,floor+CUBE_RISE-p.getEyeHeight(),CUBE_Z,-90,0);
+                double feet=WALKING_FIXTURE?floor+CUBE_RISE-2:floor+CUBE_RISE-p.getEyeHeight();
+                p.teleportTo(s.origin,-5.5,feet,CUBE_Z,-90,0);
             }else p.teleportTo(s.origin,-0.35,floor+5,30,180,8);
             LOG.info("X0_AXIS_START trueSource={} trueDestination={} seamX=0 floorY={} targetBaseY={} awaitVisual=true",
                 s.origin.dimension().location(),nether.dimension().location(),floor,TARGET_Y);
             if(SIX_FACES)LOG.info("X0_FACE_FIXTURE sourceZ={} destinationZ={} runTicks={}",CUBE_Z,NETHER_FACE_Z,RUN_TICKS);
             return 1;
         }));
+    }
+
+    /** Test path in the existing authorized world only; never carve into either dimension. */
+    private static boolean prepareWalkway(ServerLevel source,ServerLevel target,int floor,
+            net.minecraft.commands.CommandSourceStack command){
+        for(boolean remote:new boolean[]{false,true}){
+            var world=remote?target:source;
+            int y=(remote?TARGET_Y:floor)+CUBE_RISE-3;
+            int z=remote?NETHER_FACE_Z:CUBE_Z;
+            for(int x=remote?0:-8;x<=(remote?8:-1);x++)for(int dz=-1;dz<=0;dz++){
+                var at=new BlockPos(x,y,z+dz);
+                // QA command loads only these bounded path columns before checking existing blocks.
+                world.getChunkAt(at);
+                var base=world.getBlockState(at);
+                if((!base.isAir()&&!base.isCollisionShapeFullBlock(world,at))||
+                    !world.isEmptyBlock(at.above())||!world.isEmptyBlock(at.above(2))){
+                    command.sendFailure(net.minecraft.network.chat.Component.literal("Walk fixture blocked at "+world.dimension().location()+" "+at));
+                    LOG.warn("X0_WALK_FIXTURE_BLOCKED dimension={} at={}",world.dimension().location(),at);
+                    return false;
+                }
+            }
+        }
+        for(boolean remote:new boolean[]{false,true}){
+            var world=remote?target:source;
+            int y=(remote?TARGET_Y:floor)+CUBE_RISE-3;
+            int z=remote?NETHER_FACE_Z:CUBE_Z;
+            for(int x=remote?0:-8;x<=(remote?8:-1);x++)for(int dz=-1;dz<=0;dz++){
+                var at=new BlockPos(x,y,z+dz);
+                if(world.getBlockState(at).isAir())world.setBlockAndUpdate(at,Blocks.POLISHED_ANDESITE.defaultBlockState());
+            }
+        }
+        LOG.info("X0_WALK_FIXTURE built bounded aligned paths; no excavation");
+        return true;
     }
 
     private static void placementPad(ServerLevel level,int y,int fromX,int toX){
@@ -348,7 +384,7 @@ public final class SplitAxisFlightQa {
                             DimensionTransition.DO_NOTHING))!=null&&p.serverLevel()==target){
                             s.lastCross=elapsed;s.previous=null;s.resetScene();
                             publishView(s,p,!onNether,true);
-                            LOG.info("X0_FACE_CROSS face={} next={} pos={}",hit.face(),target.dimension().location(),p.position());
+                            LOG.info("X0_FACE_CROSS face={} next={} pos={} flying={}",hit.face(),target.dimension().location(),p.position(),p.getAbilities().flying);
                             return;
                         }
                     }
