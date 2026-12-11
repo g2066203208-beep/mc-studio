@@ -18,7 +18,11 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.DimensionTransition;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -36,6 +40,7 @@ public final class SplitAxisFlightQa {
     public static final String WORLD_NAME="QA X0 Two Worlds";
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.splitAxisFlightQa");
     static final boolean PHYSICAL=Boolean.getBoolean("nativecloud.splitAxisPhysicalQa");
+    static final boolean MOBS=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisMobQa");
     static final int WIDTH=10, FIRST=-5, TARGET_Y=56;
     private static final TicketType<UUID> TICKET=TicketType.create("realwalkers_split_axis",UUID::compareTo,3800);
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_x0_flight");
@@ -46,11 +51,15 @@ public final class SplitAxisFlightQa {
         UUID scene=UUID.randomUUID();
         final ServerLevel origin,nether;
         final int floor,opened;
+        final AxisSeamLink link;
         int pieces;
-        boolean ready;
+        boolean ready,padReady;
         long lastCross=-100;
         Run(ServerPlayer p,ServerLevel target,int floor){
             player=p.getUUID();origin=p.serverLevel();nether=target;this.floor=floor;opened=p.server.getTickCount();
+            link=new AxisSeamLink(origin.dimension(),target.dimension(),
+                 new AxisSeamGrid(new AxisSeamGrid.GridAnchor(0,floor,0),
+                 new AxisSeamGrid.GridAnchor(0,TARGET_Y,0),true,.14));
         }
     }
 
@@ -91,6 +100,11 @@ public final class SplitAxisFlightQa {
                     if(PHYSICAL)s.origin.getChunkSource().addRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
                 }
             run=s;
+            if(PHYSICAL){
+                placementPad(s.origin,s.floor+3,-7,-1);
+                // Destination pad is planted only after the Nether chunk exists.
+                if(p.getInventory().getItem(0).isEmpty())p.getInventory().setItem(0,new ItemStack(Items.GOLD_BLOCK,8));
+            }
             p.setGameMode(GameType.CREATIVE);
             p.getAbilities().flying=true;
             p.getAbilities().setFlyingSpeed(0.010f);
@@ -100,6 +114,31 @@ public final class SplitAxisFlightQa {
                 s.origin.dimension().location(),nether.dimension().location(),floor,TARGET_Y);
             return 1;
         }));
+    }
+
+    private static void placementPad(ServerLevel level,int y,int fromX,int toX){
+        for(int x=fromX;x<=toX;x++)for(int z=29;z<=31;z++){
+            var at=new BlockPos(x,y,z);
+            if(level.getBlockState(at).isAir())level.setBlockAndUpdate(at,Blocks.POLISHED_ANDESITE.defaultBlockState());
+        }
+    }
+    private static void tryMobs(Run s,ServerLevel level,boolean forward,int anchor){
+        var box=new AABB(-0.75,anchor-16,-68,0.75,anchor+24,50);
+        int count=0;
+        for(Mob entity:level.getEntitiesOfClass(Mob.class,box)){
+            if(!s.link.grid().crossed(forward,entity.xo,entity.getX()))continue;
+            if(count++==8)break;
+            var r=s.link.prepare(level.getServer(),entity);
+            if(r.check()!=AxisSeamLink.Check.READY)continue;
+            var t=r.target();
+            var id=entity.getUUID();
+            var type=entity.getType();
+            var moved=entity.changeDimension(new DimensionTransition(t.level(),t.position(),entity.getDeltaMovement(),
+                entity.getYRot(),entity.getXRot(),DimensionTransition.DO_NOTHING));
+            if(moved!=null&&moved.level()==t.level())
+                LOG.info("X0_REAL_MOB type={} uuid={} retainedUuid={} {} -> {} pos={}",
+                    type,id,id.equals(moved.getUUID()),level.dimension().location(),t.level().dimension().location(),moved.position());
+        }
     }
 
     static void acknowledge(ServerPlayer player,ScenePackets.Ready ready){
@@ -133,20 +172,28 @@ public final class SplitAxisFlightQa {
         boolean onNether=p.serverLevel()==s.nether;
         var target=onNether?s.origin:s.nether;
         int leaveAnchor=onNether?TARGET_Y:s.floor, arriveAnchor=onNether?s.floor:TARGET_Y;
+        if(PHYSICAL&&!s.padReady&&s.nether.getChunkSource().getChunkNow(0,1)!=null){
+            placementPad(s.nether,TARGET_Y+3,1,7);
+            s.padReady=true;
+        }
+        if(MOBS){
+            tryMobs(s,s.origin,true,s.floor);
+            tryMobs(s,s.nether,false,TARGET_Y);
+        }
         if(PHYSICAL && elapsed-s.lastCross>7 && p.getZ()>-68 && p.getZ()<50 &&
              Math.abs(p.getX())<4 && (onNether?p.getX()<-0.14:p.getX()>0.14)) {
             // Identity X/Z grid and an integer vertical offset. Crossing never
             // tunnels through a destination block or snaps to a second lattice.
-            Vec3 out=p.position().add(0,arriveAnchor-leaveAnchor,0);
-            var box=p.getBoundingBox().move(out.subtract(p.position()));
-            BlockPos cell=BlockPos.containing(out);
-            boolean available=target.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4)!=null;
-            if(!available || !target.noCollision(p,box)) {
+            var request=s.link.prepare(server,p);
+            if(request.check()!=AxisSeamLink.Check.READY) {
                 double stopped=onNether?0.14:-0.14;
                 p.teleportTo(stopped,p.getY(),p.getZ());
                 p.setDeltaMovement(0,p.getDeltaMovement().y,p.getDeltaMovement().z);
-                LOG.info("X0_REAL_CROSS blocked by destination readiness/collision dimension={} at {}",target.dimension().location(),cell);
+                if(elapsed%20==1) LOG.info("X0_REAL_CROSS blocked dimension={} reason={} source={}",
+                    target.dimension().location(),request.check(),p.position());
             }else {
+                var out=request.target().position();
+                var cell=BlockPos.containing(out);
                 var motion=p.getDeltaMovement();
                 var from=p.serverLevel();
                 if(p.changeDimension(new DimensionTransition(target,out,motion,p.getYRot(),p.getXRot(),DimensionTransition.DO_NOTHING))!=null &&
