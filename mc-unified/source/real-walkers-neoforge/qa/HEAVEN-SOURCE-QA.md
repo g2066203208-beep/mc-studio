@@ -146,3 +146,8 @@ matching narrow arrival streams. Only use it while authenticated current
 gate snapshots are fresh, with matching connection, source and target, and
 coverage. Dispose after gate close/source change. Test uses Y120; it does
 not yet promise stable ship mesh on first destination frame.
+
+
+### R55 measured / R56 test
+- R55, opt-in: third-person physical descent, 26×37 vessel, 40×40 gate, Overworld Y120. Player and same hull reached the destination with zero measured transfer-coordinate/velocity errors and 24/24 native deck ticks. Open aperture continued using the 100-chunk survey during 16-chunk occupied prep; first destination frame submitted 70 near layers. Around 29s in the continuous capture, no loading screen was visible in frame contact sheets, but the ship disappeared briefly and terrain narrowed. Not seamless. Render callback max interval 218.774 ms in this run, not GPU present timing; no shader-pack or general performance claim.
+- R56 test flags add `-Dnativecloud.portalCarryWideSurveyQa=true`: transfer a verified survey's mesh ownership, not chunk ownership, into the same authorized arrival. Restrict supplemental drawing to outside the near core and to uncompiled live sections; far-only drawing is explicitly excluded from loading-readiness evidence. Keep the existing bounded carry expiration and cleanup. Package/save untouched. Judge actual frames, not just submitted meshes.
