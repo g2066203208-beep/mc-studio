@@ -32,15 +32,21 @@ public final class PaperPreview {
     private static Object owner,world;
     private static Anchor anchor;
     private static boolean frontSeen,backSeen;
-    private record Anchor(Direction normal, Vec3 p) {}
+    private static Motion motion;
+    private static final double NORMAL_GAP=.013;
+    private record Anchor(Direction normal, Vec3 p, WallWalk.Anchor surface) {}
+    private record Motion(Anchor before,Anchor after,WallWalk.Change change,long began) {}
+    private record Draw(Vec3 p,float yaw) {}
 
     @SubscribeEvent public static void commands(RegisterClientCommandsEvent e){
         if(!LAB)return;
         var root=Commands.literal("inkpaper");
         root.then(Commands.literal("flat").executes(c->enable(false,c.getSource())));
         root.then(Commands.literal("wall").executes(c->enable(true,c.getSource())));
+        for(var action:new String[]{"up","down","left","right"})
+            root.then(Commands.literal(action).executes(c->advance(action,c.getSource())));
         root.then(Commands.literal("off").executes(c->{
-            owner=null;world=null;anchor=null;
+            owner=null;world=null;anchor=null;motion=null;
             c.getSource().sendSuccess(()->Component.literal("已恢复立体"),false);return 1;
         }));
         e.getDispatcher().register(root);
@@ -61,12 +67,61 @@ public final class PaperPreview {
             }
             double px=side.getStepX()==0?player.getX():hit.getLocation().x;
             double pz=side.getStepZ()==0?player.getZ():hit.getLocation().z;
-            wall=new Anchor(side,new Vec3(px+side.getStepX()*.005,player.getY(),pz+side.getStepZ()*.005));
+            var foot=new WallWalk.Cell(cell.getX(),Mth.floor(player.getY()),cell.getZ());
+            var facing=WallWalk.Face.valueOf(side.name());
+            wall=new Anchor(side,new Vec3(px+side.getStepX()*NORMAL_GAP,player.getY(),pz+side.getStepZ()*NORMAL_GAP),new WallWalk.Anchor(foot,facing));
         }
-        frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;
+        frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;
         source.sendSuccess(()->Component.literal(attach?"双面纸片：墙面对齐预览":"双面纸片：立体渲染已替换"),false);
         return 1;
     }
+    private static int advance(String action,net.minecraft.commands.CommandSourceStack source){
+        var m=Minecraft.getInstance();
+        if(anchor==null||m.level==null||owner!=m.player||world!=m.level)return 0;
+        if(motion!=null)return 0;
+        var level=m.level;
+        var cells=new WallWalk.World(){
+            net.minecraft.core.BlockPos pos(WallWalk.Cell c){return new net.minecraft.core.BlockPos(c.x(),c.y(),c.z());}
+            public boolean loaded(WallWalk.Cell c){return level.hasChunkAt(pos(c));}
+            public boolean supports(WallWalk.Cell c,WallWalk.Face f){
+                var p=pos(c);return level.getBlockState(p).isFaceSturdy(level,p,Direction.valueOf(f.name()));
+            }
+            public boolean air(WallWalk.Cell c){return level.getBlockState(pos(c)).getCollisionShape(level,pos(c)).isEmpty();}
+        };
+        var current=anchor.surface();
+        var step=(action.equals("up")||action.equals("down"))
+            ?WallWalk.vertical(cells,current,action.equals("up")?1:-1)
+            :WallWalk.advance(cells,current,action.equals("left")?1:-1);
+        if(step.change()==WallWalk.Change.BLOCKED||step.change()==WallWalk.Change.DETACHED){
+            source.sendFailure(Component.literal("墙面不连续或被堵，纸片停下"));return 0;
+        }
+        var w=step.anchor().wall();var n=step.anchor().normal();
+        var pos=new Vec3(w.x()+.5+n.x*(.5+NORMAL_GAP),
+            anchor.p().y+w.y()-current.wall().y(),w.z()+.5+n.z*(.5+NORMAL_GAP));
+        var target=new Anchor(Direction.valueOf(n.name()),pos,step.anchor());
+        motion=new Motion(anchor,target,step.change(),System.nanoTime());
+        LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER wall motion {} {} {}->{}",action,step.change(),anchor.normal(),target.normal());
+        return 1;
+    }
+    private static Draw draw(Anchor a){
+        if(motion==null)return new Draw(a.p(),a.normal().toYRot());
+        var q=motion;double t=Math.min(1,(System.nanoTime()-q.began())/700_000_000.);
+        if(t>=1){
+            anchor=q.after();motion=null;
+            LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER wall end normal={} y={}",anchor.normal(),anchor.p().y);
+            return new Draw(anchor.p(),anchor.normal().toYRot());
+        }
+        if(q.change()==WallWalk.Change.STRAIGHT)return new Draw(q.before().p().lerp(q.after().p(),t),q.before().normal().toYRot());
+        var a1=q.before().surface();var b1=q.after().surface();
+        double arc=Math.max(0,Math.min(1,(t-.4)/.28));
+        var s=WallWalk.outerPose(a1,b1,arc,NORMAL_GAP);
+        var arcPos=new Vec3(s.x(),q.before().p().y,s.z());
+        if(t<.4)arcPos=q.before().p().lerp(arcPos,t/.4);
+        if(t>.68)arcPos=arcPos.lerp(q.after().p(),(t-.68)/.32);
+        float yaw=(float)Math.toDegrees(Math.atan2(-s.nx(),s.nz()));
+        return new Draw(arcPos,yaw);
+    }
+
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void player(RenderPlayerEvent.Pre e){
         if(!LAB||e.isCanceled()||owner==null)return;
@@ -79,10 +134,10 @@ public final class PaperPreview {
             var center=target.getPosition(e.getPartialTick());
             var plane=center;
             if(anchor!=null){
-                plane=anchor.p();
-                if(plane.distanceToSqr(center)>5.0){anchor=null;return;}
+                var drawn=draw(anchor);plane=drawn.p();
+                if(plane.distanceToSqr(center)>20.0){anchor=null;motion=null;return;}
                 var diff=plane.subtract(center);p.translate(diff.x,diff.y,diff.z);
-                a=anchor.normal().toYRot();
+                a=drawn.yaw();
             }
             p.mulPose(Axis.YP.rotationDegrees(-a));
             var skin=m.player.getSkin();
@@ -91,7 +146,7 @@ public final class PaperPreview {
             for(var q:PaperSkin.layoutFor(slim)){
                 if(q.wear()>=0&&!target.isModelPartShown(WEAR[q.wear()]))continue;
                 emit(p.last(),v,q,true,e.getPackedLight());
-                emit(p.last(),v,q,false,e.getPackedLight());
+                if(anchor==null)emit(p.last(),v,q,false,e.getPackedLight());
             }
             var eye=m.gameRenderer.getMainCamera().getPosition().subtract(plane);
             double d=eye.dot(Vec3.directionFromRotation(0,a));
