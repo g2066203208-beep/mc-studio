@@ -3,7 +3,10 @@ package dev.realwalkers.worldgen;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.logging.LogUtils;
 import dev.realwalkers.worldgen.NationLayoutPlanner.*;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
@@ -31,6 +34,12 @@ public final class NationSurvey {
 
     private record Survey(CommandSourceStack source, ServerLevel level, Cell center, int radius,
                           Map<Cell, Ground> survey, int cursor, int coverageCount, CompletableFuture<Plan> result) {}
+    private static final Map<ServerLevel, Plan> LATEST = new WeakHashMap<>();
+    private static final Map<MinecraftServer, RoadCheck> CHECKS = new WeakHashMap<>();
+    private record RoadCheck(CommandSourceStack source, List<Cell> cells, LoadedRoadSurface collector,
+                             int x1, int z1, int x2, int z2,
+                             CompletableFuture<Optional<List<RoadFootpath.Point>>> result) {}
+
     private NationSurvey() {}
 
     @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
@@ -39,11 +48,100 @@ public final class NationSurvey {
             .requires(s -> s.hasPermission(2))
             .then(Commands.argument("radius_chunks", IntegerArgumentType.integer(24, 64))
                 .executes(c -> start(c.getSource(), IntegerArgumentType.getInteger(c,"radius_chunks")))));
+        event.getDispatcher().register(Commands.literal("nationroadcheck")
+            .requires(s -> s.hasPermission(2))
+            .then(Commands.literal("regional").then(Commands.argument("index", IntegerArgumentType.integer(1))
+                .executes(c -> regionalRoad(c.getSource(), IntegerArgumentType.getInteger(c, "index")))))
+            .then(Commands.literal("local").then(Commands.argument("east_blocks", IntegerArgumentType.integer(4, 48))
+                .executes(c -> localRoad(c.getSource(), IntegerArgumentType.getInteger(c, "east_blocks"))))));
+    }
+
+    private static int regionalRoad(CommandSourceStack source, int index) {
+        Plan plan = LATEST.get(source.getLevel());
+        if (plan == null || index > plan.roads().size()) {
+            source.sendFailure(Component.literal("No such regional corridor. Run /nationplan first."));
+            return 0;
+        }
+        List<Cell> cells = plan.roads().get(index - 1).waypoints();
+        if (cells.isEmpty()) return 0;
+        Cell a = cells.getFirst(), b = cells.getLast();
+        return startRoad(source, cells, a.x()*16+8, a.z()*16+8, b.x()*16+8, b.z()*16+8);
+    }
+
+    private static int localRoad(CommandSourceStack source, int east) {
+        BlockPos start = BlockPos.containing(source.getPosition());
+        int x = start.getX(), z = start.getZ();
+        List<Cell> cells = new ArrayList<>();
+        for (int cx = x >> 4; cx <= (x + east) >> 4; cx++) cells.add(new Cell(cx, z >> 4));
+        return startRoad(source, List.copyOf(cells), x, z, x + east, z);
+    }
+
+    private static int startRoad(CommandSourceStack source, List<Cell> cells, int x1, int z1, int x2, int z2) {
+        ServerLevel level = source.getLevel();
+        if (!level.dimension().equals(Level.OVERWORLD) || CHECKS.containsKey(level.getServer()) ||
+                ACTIVE.containsKey(level.getServer()) || cells.size() > RoadFootpath.MAX_CORRIDOR_CHUNKS) {
+            source.sendFailure(Component.literal("Road check requires Overworld, no active survey, and at most 96 chunks."));
+            return 0;
+        }
+        CHECKS.put(level.getServer(), new RoadCheck(source, cells, new LoadedRoadSurface(cells), x1,z1,x2,z2,null));
+        source.sendSuccess(() -> Component.literal("Checking a walking route in " + cells.size() +
+            " already-loaded chunks. No blocks or entities will be placed."), false);
+        return 1;
+    }
+
+    private static void tickRoad(MinecraftServer server) {
+        RoadCheck check = CHECKS.get(server);
+        if (check == null) return;
+        try {
+            if (check.result != null) {
+                if (!check.result.isDone()) return;
+                CHECKS.remove(server);
+                var result = check.result.join();
+                if (result.isEmpty()) {
+                    roadFailure(check, "no continuous dry walkable path in surveyed corridor");
+                } else {
+                    var points = result.get();
+                    check.source.sendSuccess(() -> Component.literal("Verified " + (points.size()-1) +
+                        " walking steps, no blocks placed. " + points.getFirst() + " to " + points.getLast()), false);
+                    LogUtils.getLogger().info("[Nation Road Check] walking_steps={}, path={}", points.size()-1, points);
+                }
+                return;
+            }
+            if (!check.collector.step(check.source.getLevel())) return;
+            int missing = check.collector.missingChunks();
+            if (missing != 0) {
+                CHECKS.remove(server);
+                roadFailure(check, missing + " chunks unavailable during sampling");
+                return;
+            }
+            var terrain = check.collector.snapshot();
+            var a = terrain.at(check.x1,check.z1);
+            var b = terrain.at(check.x2,check.z2);
+            if (a.isEmpty() || b.isEmpty()) {
+                CHECKS.remove(server);
+                roadFailure(check, "an endpoint lacks dry footing or headroom");
+                return;
+            }
+            var start = new RoadFootpath.Point(check.x1,a.get().feetY(),check.z1);
+            var end = new RoadFootpath.Point(check.x2,b.get().feetY(),check.z2);
+            var future = CompletableFuture.supplyAsync(() -> RoadFootpath.refine(check.cells,start,end,terrain));
+            CHECKS.put(server,new RoadCheck(check.source,check.cells,check.collector,check.x1,check.z1,check.x2,check.z2,future));
+        } catch (RuntimeException error) {
+            CHECKS.remove(server);
+            LogUtils.getLogger().warn("Nation road solver failed", error);
+            roadFailure(check,"solver error");
+        }
+    }
+
+    private static void roadFailure(RoadCheck check, String reason) {
+        check.source.sendFailure(Component.literal("Nation road check: " + reason + "; no blocks placed."));
+        LogUtils.getLogger().info("[Nation Road Check] rejected={}, endpoints={},{} to {},{}",reason,
+            check.x1,check.z1,check.x2,check.z2);
     }
 
     private static int start(CommandSourceStack source, int radius) {
         ServerLevel level = source.getLevel();
-        if (!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer())) {
+        if (!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer()) || CHECKS.containsKey(level.getServer())) {
             source.sendFailure(Component.literal("Nation survey needs the Overworld and one survey at a time."));
             return 0;
         }
@@ -57,6 +155,7 @@ public final class NationSurvey {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!ENABLED) return;
         MinecraftServer server = event.getServer();
+        tickRoad(server);
         Survey batch = ACTIVE.get(server);
         if (batch == null) return;
         if (batch.result != null) {
@@ -64,6 +163,7 @@ public final class NationSurvey {
             ACTIVE.remove(server);
             try {
                 Plan plan = batch.result.join();
+                LATEST.put(batch.level, plan);
                 batch.source.sendSuccess(() -> Component.literal("Surveyed " + batch.survey.size() +
                     " loaded chunks this pass; " + batch.coverageCount + " recorded in the region; placed no blocks. Suggested " + plan.places().size() + " sites, " +
                     plan.roads().size() + " regional corridors; missing capitals/towns: " +
@@ -118,6 +218,9 @@ public final class NationSurvey {
     }
 
     @SubscribeEvent public static void stop(ServerStoppingEvent event) {
+        RoadCheck check = CHECKS.remove(event.getServer());
+        if (check != null && check.result != null) check.result.cancel(false);
+        LATEST.keySet().removeIf(level -> level.getServer() == event.getServer());
         Survey survey = ACTIVE.remove(event.getServer());
         if (survey != null && survey.result != null) survey.result.cancel(false);
     }

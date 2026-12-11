@@ -18,6 +18,7 @@ final class LoadedRoadSurface {
     private final List<NationLayoutPlanner.Cell> chunks;
     private final Map<Column,RoadFootpath.Surface> data=new HashMap<>();
     private int cursor;
+    private final java.util.Set<NationLayoutPlanner.Cell> missing = new java.util.HashSet<>();
     LoadedRoadSurface(List<NationLayoutPlanner.Cell> corridor) {
         if(corridor.isEmpty()||corridor.size()>RoadFootpath.MAX_CORRIDOR_CHUNKS)
             throw new IllegalArgumentException("road corridor size");
@@ -34,6 +35,7 @@ final class LoadedRoadSurface {
             var chunk=level.getChunkSource().getChunkNow(cell.x(),cell.z());
             if(chunk==null||!chunk.hasPrimedHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES)) {
                 // Unknown columns are impassable. Do not request or generate missing data.
+                missing.add(cell);
                 cursor=Math.min(end,(cursor/256+1)*256);
                 continue;
             }
@@ -52,6 +54,8 @@ final class LoadedRoadSurface {
         }
         return cursor==total;
     }
+
+    int missingChunks() { return missing.size(); }
 
     RoadFootpath.Terrain snapshot() {
         if(cursor!=chunks.size()*256)throw new IllegalStateException("road survey is not finished");
