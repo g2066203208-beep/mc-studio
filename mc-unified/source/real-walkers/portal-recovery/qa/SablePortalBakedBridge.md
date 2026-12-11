@@ -10,3 +10,5 @@ This source-only prototype draws a baked hull, not an entity, plot or second phy
 The CPU checks cover exact installed 1.21.1 NeoForge baked quad ingestion and Sable 2.0.6 pose agreement at large plot offsets. They do not open Minecraft or run the draw method on a real GL context.
 
 For an active crossing, ShipPortalLayerDraw.Session keeps one render upload and vertex buffer per supported layer for that UUID (bounded to eight) and releases them once the crossing/level ends. Prefer that session, shared by both passes, over the one-shot smoke-test method. Mesh generation/cache invalidation, actual backend detection, and measured FPS remain separate.
+
+A Cache instance can hold the immutable plot-space baked hull during a single crossing; each frame applies only the interpolated pose and clipping. The owning renderer must change the supplied revision on any block, model, lighting, or resource-reload invalidation and clear on exit. An incomplete bake still cannot suppress native Sable.
