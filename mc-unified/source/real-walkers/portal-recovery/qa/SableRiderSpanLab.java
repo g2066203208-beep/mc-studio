@@ -154,8 +154,8 @@ public final class SableRiderSpanLab {
                 if(attemptHandoff){
                     var move=SableOccupiedCrossing.commit(craft,other,rider,new net.minecraft.world.phys.Vec3(0,192,0),state);
                     craft=move.destination();postStart=e.getServer().getTickCount();
-                    LOG.info("SABLE_OCCUPIED_TRANSFER target={} sameHullAndPlayer=true positionError={} velocityError={} hullLinearError={} hullAngularError={} seamlessClaim=false",
-                        other.dimension().location(),move.positionError(),move.velocityError(),move.linearError(),move.angularError());
+                    LOG.info("SABLE_OCCUPIED_TRANSFER target={} sameHullAndPlayer=true positionError={} velocityError={} hullLinearError={} hullAngularError={} resolvedGroundSettle={} seamlessClaim=false",
+                        other.dimension().location(),move.positionError(),move.velocityError(),move.linearError(),move.angularError(),move.deckSettle());
                 }
                 LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred={}",sharedFrames,groundedInSpan,seamVetoTicks,one,attemptHandoff);
             }
