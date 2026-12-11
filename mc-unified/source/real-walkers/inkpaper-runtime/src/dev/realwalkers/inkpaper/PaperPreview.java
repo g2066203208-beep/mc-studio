@@ -37,6 +37,9 @@ public final class PaperPreview {
     private static Motion motion;
     private static WallWalk.Fold landed;
     private static Turn turn;
+    private static SideTurn sideTurn;
+    private static WallWalk.Face lyingSide;
+    private record SideTurn(WallWalk.Face face,boolean returning,long began) {}
     private static final PaperCamera<CameraType> VIEW=new PaperCamera<>(CameraType.THIRD_PERSON_BACK);
     private static boolean followPlayer,shadowSeen;
     private static int lastWalkX,lastWalkY,lastWalkZ;
@@ -91,7 +94,7 @@ public final class PaperPreview {
         if(owner!=null&&(owner!=player||world!=m.level))reset(m);
         var before=m.options.getCameraType();
         applyCamera(m,attach);
-        frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;turn=null;landed=null;
+        frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;turn=null;landed=null;sideTurn=null;lyingSide=null;
         followPlayer=walk;shadowSeen=false;
         if(walk){lastWalkX=wall.surface().wall().x();lastWalkY=wall.surface().wall().y();lastWalkZ=wall.surface().wall().z();}
         LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER camera entry {}->{} attached={} follow={}",before,m.options.getCameraType(),attach,walk);
@@ -111,7 +114,7 @@ public final class PaperPreview {
     }
     private static void reset(Minecraft m){
         applyCamera(m,false);
-        owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;followPlayer=false;
+        owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;sideTurn=null;lyingSide=null;followPlayer=false;
     }
     private static boolean validWallAt(Minecraft m,WallWalk.Cell cell,Direction side){
         var level=m.level;
@@ -155,7 +158,7 @@ public final class PaperPreview {
     private static int advance(String action,net.minecraft.commands.CommandSourceStack source){
         var m=Minecraft.getInstance();
         if(followPlayer||anchor==null||m.level==null||owner!=m.player||world!=m.level)return 0;
-        if(motion!=null||turn!=null)return 0;
+        if(motion!=null||turn!=null||sideTurn!=null)return 0;
         var level=m.level;
         var cells=new WallWalk.World(){
             net.minecraft.core.BlockPos pos(WallWalk.Cell c){return new net.minecraft.core.BlockPos(c.x(),c.y(),c.z());}
@@ -165,6 +168,21 @@ public final class PaperPreview {
             }
             public boolean air(WallWalk.Cell c){return level.getBlockState(pos(c)).getCollisionShape(level,pos(c)).isEmpty();}
         };
+        if(landed!=null&&(action.equals("left")||action.equals("right"))){
+            int side=action.equals("left")?1:-1;
+            if(lyingSide!=null){
+                if(landed.wall().tangent(-side)!=lyingSide)return 0;
+                if(WallWalk.horizontalSide(cells,landed,-side)!=lyingSide)return 0;
+                sideTurn=new SideTurn(lyingSide,true,System.nanoTime());
+            }else{
+                var face=WallWalk.horizontalSide(cells,landed,side);
+                if(face==null){source.sendFailure(Component.literal("侧面不连续或被堵，纸片停下"));return 0;}
+                sideTurn=new SideTurn(face,false,System.nanoTime());
+                LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER horizontal corner {}->{} horizontal-body=true",landed.floor(),face);
+            }
+            return 1;
+        }
+        if(lyingSide!=null)return 0;
         if(landed!=null){
             boolean returns=landed.floor()==WallWalk.Face.UP?action.equals("down"):action.equals("up");
             if(!returns||!WallWalk.supportsFold(cells,landed)
@@ -232,6 +250,17 @@ public final class PaperPreview {
     }
 
     private static PaperCrease.Map currentCrease(){
+        if(sideTurn!=null){
+            var step=sideTurn;
+            double t=Math.min(1,(System.nanoTime()-step.began())/720_000_000.);
+            if(t>=1){
+                lyingSide=step.returning()?null:step.face();sideTurn=null;
+                LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER horizontal corner end normal={} horizontal-body=true",
+                    lyingSide==null?landed.floor():lyingSide);
+            }
+            return PaperCrease.horizontalSide(landed,step.face(),step.returning()?1-t:t,NORMAL_GAP);
+        }
+        if(lyingSide!=null)return PaperCrease.horizontalSide(landed,lyingSide,1,NORMAL_GAP);
         if(turn!=null){
             var f=turn;
             double t=Math.min(1,(System.nanoTime()-f.began())/760_000_000.);
