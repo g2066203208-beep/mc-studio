@@ -57,8 +57,8 @@ public final class PortalNativeHullDrawProbe {
         f.submittedSections+=nativeCommands;
         if(!f.reportedFirst){
             f.reportedFirst=true;
-            LOG.info("PORTAL_NATIVE_HULL first real solid commands hull={} frameOffset={} elapsedMs={} commands={}",
-                f.hull,frame-f.destinationFrame,(System.nanoTime()-f.armed)/1_000_000L,nativeCommands);
+            LOG.info("PORTAL_NATIVE_HULL first real solid commands hull={} frameOffset={} elapsedMs={} commands={} backend={}",
+                f.hull,frame-f.destinationFrame,(System.nanoTime()-f.armed)/1_000_000L,nativeCommands,ship.getRenderData().getClass().getSimpleName());
         }
     }
     @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post event){

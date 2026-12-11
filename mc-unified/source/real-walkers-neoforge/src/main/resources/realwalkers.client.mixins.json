@@ -9,6 +9,7 @@
     "PortalClientEntityAccess",
     "PortalClientMapAccess",
     "PortalFancyHullDrawProbeMixin",
+    "PortalChunkedHullDrawProbeMixin",
     "PortalClientPlayerLevelAccess",
     "PortalPacketWorldAccess",
     "PreparedPortalRespawnMixin",
