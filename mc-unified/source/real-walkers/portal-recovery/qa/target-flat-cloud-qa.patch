@@ -1,0 +1,14 @@
+--- a/src/dev/cloudwindow/DetachedDestination.java
++++ b/src/dev/cloudwindow/DetachedDestination.java
+@@ -282,7 +282,10 @@
+       var camera=event.getCamera().getPosition();
+       float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+       try{
+-         renderer.renderClouds(new com.mojang.blaze3d.vertex.PoseStack(),event.getModelViewMatrix(),
++         if(Boolean.getBoolean("nativecloud.targetCloudSheetQa")) {
++            if(!PortalCloudSheetQa.draw(event,camera.x-dx,camera.y-dy,camera.z-dz,
++               level.effects().getCloudHeight(),state.tick(),level.getCloudColor(partial)))return;
++         }else renderer.renderClouds(new com.mojang.blaze3d.vertex.PoseStack(),event.getModelViewMatrix(),
+             event.getProjectionMatrix(),partial,camera.x-dx,camera.y-dy,camera.z-dz);
+          if(!firstCloudDraw){
+             firstCloudDraw=true;
