@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.PlayerSkin;
@@ -21,6 +22,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.slf4j.LoggerFactory;
 
 /** Private opt-in rendering probe: does not alter collision, gameplay, or multiplayer state. */
@@ -35,6 +37,9 @@ public final class PaperPreview {
     private static Motion motion;
     private static WallWalk.Fold landed;
     private static Turn turn;
+    private static final PaperCamera<CameraType> VIEW=new PaperCamera<>(CameraType.THIRD_PERSON_BACK);
+    private static boolean followPlayer,shadowSeen;
+    private static int lastWalkX,lastWalkY,lastWalkZ;
     private record Turn(WallWalk.Fold fold,boolean returning,long began) {}
     private static final double NORMAL_GAP=.013;
     private record Anchor(Direction normal, Vec3 p, WallWalk.Anchor surface) {}
@@ -46,17 +51,18 @@ public final class PaperPreview {
     @SubscribeEvent public static void commands(RegisterClientCommandsEvent e){
         if(!LAB)return;
         var root=Commands.literal("inkpaper");
-        root.then(Commands.literal("flat").executes(c->enable(false,c.getSource())));
-        root.then(Commands.literal("wall").executes(c->enable(true,c.getSource())));
+        root.then(Commands.literal("flat").executes(c->enable(false,false,c.getSource())));
+        root.then(Commands.literal("wall").executes(c->enable(true,false,c.getSource())));
+        root.then(Commands.literal("walk").executes(c->enable(true,true,c.getSource())));
         for(var action:new String[]{"up","down","left","right"})
             root.then(Commands.literal(action).executes(c->advance(action,c.getSource())));
         root.then(Commands.literal("off").executes(c->{
-            owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;
+            reset(Minecraft.getInstance());
             c.getSource().sendSuccess(()->Component.literal("已恢复立体"),false);return 1;
         }));
         e.getDispatcher().register(root);
     }
-    private static int enable(boolean attach,net.minecraft.commands.CommandSourceStack source){
+    private static int enable(boolean attach,boolean walk,net.minecraft.commands.CommandSourceStack source){
         var m=Minecraft.getInstance();var player=m.player;
         if(player==null||m.level==null)return 0;
         Anchor wall=null;
@@ -74,15 +80,81 @@ public final class PaperPreview {
             double pz=side.getStepZ()==0?player.getZ():hit.getLocation().z;
             var foot=new WallWalk.Cell(cell.getX(),Mth.floor(player.getY()),cell.getZ());
             var facing=WallWalk.Face.valueOf(side.name());
+            if(walk){
+                double d=(player.getX()-px)*side.getStepX()+(player.getZ()-pz)*side.getStepZ();
+                if(d<.27||d>.56||!validWallAt(m,foot,side)){
+                    source.sendFailure(Component.literal("请先走到墙边，贴面预览不改变角色碰撞"));return 0;
+                }
+            }
             wall=new Anchor(side,new Vec3(px+side.getStepX()*NORMAL_GAP,player.getY(),pz+side.getStepZ()*NORMAL_GAP),new WallWalk.Anchor(foot,facing));
         }
+        if(owner!=null&&(owner!=player||world!=m.level))reset(m);
+        var before=m.options.getCameraType();
+        applyCamera(m,attach);
         frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;turn=null;landed=null;
+        followPlayer=walk;shadowSeen=false;
+        if(walk){lastWalkX=wall.surface().wall().x();lastWalkY=wall.surface().wall().y();lastWalkZ=wall.surface().wall().z();}
+        LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER camera entry {}->{} attached={} follow={}",before,m.options.getCameraType(),attach,walk);
         source.sendSuccess(()->Component.literal(attach?"双面纸片：墙面对齐预览":"双面纸片：立体渲染已替换"),false);
         return 1;
     }
+    private static void applyCamera(Minecraft m,boolean attached){
+        var next=attached?VIEW.enter(m.options.getCameraType()):VIEW.leave();
+        if(next!=null){
+            var old=m.options.getCameraType();
+            m.options.setCameraType(next);
+            if(old.isFirstPerson()!=next.isFirstPerson())
+                m.gameRenderer.checkEntityPostEffect(next.isFirstPerson()?m.getCameraEntity():null);
+            m.levelRenderer.needsUpdate();
+            if(!attached)LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER camera restored {}->{}",old,next);
+        }
+    }
+    private static void reset(Minecraft m){
+        applyCamera(m,false);
+        owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;followPlayer=false;
+    }
+    private static boolean validWallAt(Minecraft m,WallWalk.Cell cell,Direction side){
+        var level=m.level;
+        var foot=new net.minecraft.core.BlockPos(cell.x(),cell.y(),cell.z());
+        var head=foot.above();var airFoot=foot.relative(side);var airHead=head.relative(side);
+        return level.hasChunkAt(foot)&&level.hasChunkAt(head)&&level.hasChunkAt(airFoot)&&level.hasChunkAt(airHead)
+            &&level.getBlockState(foot).isFaceSturdy(level,foot,side)&&level.getBlockState(head).isFaceSturdy(level,head,side)
+            &&level.getBlockState(airFoot).getCollisionShape(level,airFoot).isEmpty()
+            &&level.getBlockState(airHead).getCollisionShape(level,airHead).isEmpty();
+    }
+    @SubscribeEvent public static void clientTick(ClientTickEvent.Post e){
+        if(!LAB||owner==null)return;
+        var m=Minecraft.getInstance();var player=m.player;
+        if(world!=m.level||owner!=player||player.isDeadOrDying()||player.isSpectator()){reset(m);return;}
+        if(!followPlayer||anchor==null)return;
+        var side=anchor.normal();var fixed=anchor.p();
+        double spacing=(player.getX()-fixed.x)*side.getStepX()+(player.getZ()-fixed.z)*side.getStepZ()+NORMAL_GAP;
+        var prev=anchor.surface();
+        var now=new WallWalk.Cell(side.getStepX()==0?Mth.floor(player.getX()):prev.wall().x(),
+            Mth.floor(player.getY()),side.getStepZ()==0?Mth.floor(player.getZ()):prev.wall().z());
+        if(spacing<.23||spacing>.59||!validWallAt(m,now,side)){reset(m);return;}
+        if(now.x()!=lastWalkX||now.y()!=lastWalkY||now.z()!=lastWalkZ){
+            LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER vanilla follow cell={} bodyY={} dy={} onGround={}",now,player.getY(),player.getDeltaMovement().y,player.onGround());
+            lastWalkX=now.x();lastWalkY=now.y();lastWalkZ=now.z();
+        }
+        anchor=new Anchor(side,new Vec3(side.getStepX()==0?player.getX():fixed.x,player.getY(),
+            side.getStepZ()==0?player.getZ():fixed.z),new WallWalk.Anchor(now,prev.normal()));
+    }
+
+    public static boolean hidesVanillaShadow(net.minecraft.world.entity.Entity actor){
+        if(!LAB||actor==null||actor!=owner)return false;
+        var m=Minecraft.getInstance();
+        if(owner!=m.player||world!=m.level||m.options.getCameraType().isFirstPerson())return false;
+        if(!shadowSeen){
+            shadowSeen=true;
+            LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER original entity shadow suppressed");
+        }
+        return true;
+    }
+
     private static int advance(String action,net.minecraft.commands.CommandSourceStack source){
         var m=Minecraft.getInstance();
-        if(anchor==null||m.level==null||owner!=m.player||world!=m.level)return 0;
+        if(followPlayer||anchor==null||m.level==null||owner!=m.player||world!=m.level)return 0;
         if(motion!=null||turn!=null)return 0;
         var level=m.level;
         var cells=new WallWalk.World(){
@@ -159,27 +231,55 @@ public final class PaperPreview {
         return new Draw(feet,a.normal().toYRot(),(float)-Math.toDegrees(Math.asin(q.ny())),n);
     }
 
+    private static PaperCrease.Map currentCrease(){
+        if(turn!=null){
+            var f=turn;
+            double t=Math.min(1,(System.nanoTime()-f.began())/760_000_000.);
+            return PaperCrease.vertical(f.fold(),f.returning()?1-t:t,NORMAL_GAP);
+        }
+        if(landed!=null)return PaperCrease.vertical(landed,1,NORMAL_GAP);
+        if(motion!=null&&motion.change()==WallWalk.Change.OUTER_CORNER){
+            var t=motion;double q=Math.min(1,(System.nanoTime()-t.began())/700_000_000.);
+            return PaperCrease.lateral(t.before().surface(),t.after().surface(),t.before().p().y,q,NORMAL_GAP);
+        }
+        return null;
+    }
+
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void player(RenderPlayerEvent.Pre e){
         if(!LAB||e.isCanceled()||owner==null)return;
         var m=Minecraft.getInstance();var target=e.getEntity();
-        if(world!=m.level||owner!=m.player){owner=null;anchor=null;return;}
+        if(world!=m.level||owner!=m.player)return;
         if(target!=owner||target.isInvisible()||target.isSpectator())return;
         var p=e.getPoseStack();p.pushPose();
         try{
             float a=Mth.rotLerp(e.getPartialTick(),target.yBodyRotO,target.yBodyRot);
             var center=target.getPosition(e.getPartialTick());
             var plane=center;float pitch=0;Vec3 normal=null;
+            var crease=currentCrease();
+            var skin=m.player.getSkin();
+            boolean slim=skin.model()==PlayerSkin.Model.SLIM;
+            if(crease!=null){
+                if(anchor.p().distanceToSqr(center)>25.0){reset(m);return;}
+                draw(anchor); // advance the preview state; draw only the two contact faces
+                var v=e.getMultiBufferSource().getBuffer(RenderType.entityCutout(skin.texture()));
+                for(var q:PaperSkin.layoutFor(slim)){
+                    if(q.wear()>=0&&!target.isModelPartShown(WEAR[q.wear()]))continue;
+                    emitCrease(p.last(),v,q,crease,center,e.getPackedLight());
+                }
+                e.setCanceled(true);
+                return;
+            }
             if(anchor!=null){
                 var drawn=draw(anchor);plane=drawn.p();
-                if(plane.distanceToSqr(center)>20.0){anchor=null;motion=null;turn=null;landed=null;return;}
+                if(followPlayer)plane=new Vec3(anchor.normal().getStepX()==0?center.x:plane.x,center.y,
+                    anchor.normal().getStepZ()==0?center.z:plane.z);
+                if(plane.distanceToSqr(center)>20.0){reset(m);return;}
                 var diff=plane.subtract(center);p.translate(diff.x,diff.y,diff.z);
                 a=drawn.yaw();pitch=drawn.pitch();normal=drawn.normal();
             }
             p.mulPose(Axis.YP.rotationDegrees(-a));
             if(pitch!=0)p.mulPose(Axis.XP.rotationDegrees(pitch));
-            var skin=m.player.getSkin();
-            boolean slim=skin.model()==PlayerSkin.Model.SLIM;
             var v=e.getMultiBufferSource().getBuffer(RenderType.entityCutout(skin.texture()));
             for(var q:PaperSkin.layoutFor(slim)){
                 if(q.wear()>=0&&!target.isModelPartShown(WEAR[q.wear()]))continue;
@@ -192,6 +292,32 @@ public final class PaperPreview {
             if(d<-.1&&!backSeen){backSeen=true;LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER drawn back slim={} anchored={}",slim,anchor!=null);}
             e.setCanceled(true);
         }finally{p.popPose();}
+    }
+    private static void emitCrease(PoseStack.Pose p,VertexConsumer v,PaperSkin.Panel q,PaperCrease.Map m,Vec3 origin,int light){
+        double x1=q.x()/16,x2=(q.x()+q.w())/16,y1=q.y()/16,y2=(q.y()+q.h())/16;
+        double cut=m.split();
+        if(m.vertical()&&cut>y1&&cut<y2){
+            emitSegment(p,v,q,m,origin,x1,x2,y1,cut,light);emitSegment(p,v,q,m,origin,x1,x2,cut,y2,light);
+        }else if(!m.vertical()&&cut>x1&&cut<x2){
+            emitSegment(p,v,q,m,origin,x1,cut,y1,y2,light);emitSegment(p,v,q,m,origin,cut,x2,y1,y2,light);
+        }else emitSegment(p,v,q,m,origin,x1,x2,y1,y2,light);
+    }
+    private static void emitSegment(PoseStack.Pose p,VertexConsumer v,PaperSkin.Panel q,PaperCrease.Map m,Vec3 o,
+                                    double x1,double x2,double y1,double y2,int light){
+        boolean first=m.before((x1+x2)/2,(y1+y2)/2);
+        putSegment(p,v,q,m,o,first,x1,y1,light);putSegment(p,v,q,m,o,first,x2,y1,light);
+        putSegment(p,v,q,m,o,first,x2,y2,light);putSegment(p,v,q,m,o,first,x1,y2,light);
+    }
+    private static void putSegment(PoseStack.Pose p,VertexConsumer v,PaperSkin.Panel q,PaperCrease.Map m,Vec3 o,
+                                   boolean first,double x,double y,int light){
+        var atlas=q.front();
+        var w=m.point(x,y,first,q.wear()<0?0:PaperSkin.OVERLAY);
+        var n=first?m.oldNormal():m.newNormal();
+        float u=(float)((atlas.u()+atlas.w()*(16*x-q.x())/q.w())/64);
+        float vy=(float)((atlas.v()+atlas.h()*(1-(16*y-q.y())/q.h()))/64);
+        v.addVertex(p,(float)(w.x()-o.x),(float)(w.y()-o.y),(float)(w.z()-o.z)).setColor(255,255,255,255)
+            .setUv(u,vy).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+            .setNormal(p,(float)n.x(),(float)n.y(),(float)n.z());
     }
     private static void emit(PoseStack.Pose p,VertexConsumer b,PaperSkin.Panel q,boolean front,int light){
         var s=front?q.front():q.back();
