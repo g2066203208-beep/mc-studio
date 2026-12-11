@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 public final class PortalDestinationIris {
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.portalDestinationIrisQa");
     private static final boolean NATIVE_WORLD=Boolean.getBoolean("nativecloud.portalNativeWorldRendererQa");
+    private static final boolean TARGET_DIAGNOSTICS=Boolean.getBoolean("nativecloud.portalNativeVisibilityQa");
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_destination_iris");
     private static TextureTarget image;
     private static net.minecraft.client.renderer.LevelRenderer worldRenderer;
@@ -30,6 +31,7 @@ public final class PortalDestinationIris {
     private static ClientLevel boundWorld;
     private static boolean outputLogged, failed;
     private static long pipelineEpoch;
+    private static long lastVisibilitySample;
     public static String veilFingerprint(){
         return active==null||!NATIVE_WORLD?null:"realwalkers-destination-"+pipelineEpoch;
     }
@@ -53,6 +55,7 @@ public final class PortalDestinationIris {
         pack=null;
         failed=false;
         outputLogged=false;
+        lastVisibilitySample=0;
     }
 
     static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz){
@@ -67,6 +70,7 @@ public final class PortalDestinationIris {
         var sourceRenderer=mc.levelRenderer;
         var sourceHit=mc.hitResult;
         var sourceCamera=event.getCamera();
+        boolean sourceCull=mc.smartCull;
         var viewAccess=mc instanceof PortalCommitClientAccess access?access:null;
         if(NATIVE_WORLD&&viewAccess==null)return null;
         var sourceShader=Iris.getPipelineManager().getPipelineNullable();
@@ -120,11 +124,15 @@ public final class PortalDestinationIris {
                     worldRenderer.onResourceManagerReload(mc.getResourceManager());
                 }else viewAccess.realwalkers$swapPortalViewRenderer(worldRenderer);
                 mc.hitResult=null;
+                // A through-portal camera is not inside the source occlusion graph.
+                // Keep the ordinary renderer's setting untouched outside this pass.
+                if(TARGET_DIAGNOSTICS)mc.smartCull=false;
                 worldLight.tick();
                 worldLight.updateLightTexture(1f);
                 worldRenderer.prepareCullFrustum(cameraOverride.getPosition(),event.getModelViewMatrix(),meshMatrices);
                 worldRenderer.renderLevel(mc.getTimer(),false,cameraOverride,mc.gameRenderer,worldLight,
                     event.getModelViewMatrix(),meshMatrices);
+                if(TARGET_DIAGNOSTICS)sampleNativeVisibility(cameraOverride);
                 if(!outputLogged){
                     LOG.info("PORTAL_DESTINATION_NATIVE finalized target renderer dimension={} daylight={}; active gameplay level restored on exit",
                         boundWorld.dimension().location(),sky.daylight());
@@ -157,6 +165,7 @@ public final class PortalDestinationIris {
             targetOverride=null;
             cameraOverride=null;
             mc.level=source;
+            mc.smartCull=sourceCull;
             if(NATIVE_WORLD&&viewAccess!=null){
                 viewAccess.realwalkers$swapPortalViewRenderer(sourceRenderer);
                 mc.hitResult=sourceHit;
@@ -174,6 +183,34 @@ public final class PortalDestinationIris {
             uniforms.setFogColor((float)oldFog.x(),(float)oldFog.y(),(float)oldFog.z());
             sourceTarget.bindWrite(true);
         }
+    }
+
+    private static void sampleNativeVisibility(net.minecraft.client.Camera camera){
+        long now=System.nanoTime();
+        if(now-lastVisibilitySample<5_000_000_000L)return;
+        lastVisibilitySample=now;
+        var sodium=net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer.instanceNullable();
+        int oldRead=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
+        java.util.HashSet<Integer> colors=new java.util.HashSet<>();
+        float closest=1f;
+        try(org.lwjgl.system.MemoryStack scratch=org.lwjgl.system.MemoryStack.stackPush()){
+            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER,image.frameBufferId);
+            var rgba=scratch.malloc(4);
+            var depth=scratch.mallocFloat(1);
+            for(int x=2;x<=8;x+=2)for(int y=2;y<=8;y+=2){
+                org.lwjgl.opengl.GL11.glReadPixels(image.viewWidth*x/10,image.viewHeight*y/10,1,1,
+                    org.lwjgl.opengl.GL11.GL_RGBA,org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE,rgba);
+                colors.add(rgba.getInt(0));
+                org.lwjgl.opengl.GL11.glReadPixels(image.viewWidth*x/10,image.viewHeight*y/10,1,1,
+                    org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT,org.lwjgl.opengl.GL11.GL_FLOAT,depth);
+                closest=Math.min(closest,depth.get(0));
+            }
+        }finally{
+            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER,oldRead);
+        }
+        LOG.info("PORTAL_NATIVE_VISIBILITY camera={} pitch={} rendered={} sodium={} ready={} colors16={} minDepth={}",
+            camera.getPosition(),camera.getXRot(),worldRenderer.countRenderedSections(),
+            sodium==null?-1:sodium.getVisibleChunkCount(),sodium!=null&&sodium.isTerrainRenderComplete(),colors.size(),closest);
     }
 
     private static final class DestinationCamera extends net.minecraft.client.Camera {
