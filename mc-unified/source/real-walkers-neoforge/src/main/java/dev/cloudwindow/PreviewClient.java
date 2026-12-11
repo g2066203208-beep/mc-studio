@@ -166,6 +166,8 @@ public final class PreviewClient {
                   }
                   drawPairedCutFace(mc,next.destination(),pane,next.camera(),
                      new V(next.preview().targetX()-origin.x(),next.destinationY()-origin.y(),next.preview().targetZ()-origin.z()));
+                  if(nativeView!=null)
+                     PortalDestinationIris.captureApertureComparison(nativeView,mc.getMainRenderTarget(),next.source());
                   rendered.add(pane);
                }
             }

@@ -1,6 +1,9 @@
 allprojects { p ->
   p.pluginManager.withPlugin('net.neoforged.moddev') {
     p.neoForge.runs.named('client'){
+      if (System.getenv('QA_SPLIT_DETAIL_CAPTURE')) {
+        jvmArguments.add('-Dnativecloud.portalTargetBufferCapture='+System.getenv('QA_SPLIT_DETAIL_CAPTURE'))
+      }
       if (System.getenv('QA_SPLIT_SOURCE_DEPTH') == '1') {
         jvmArguments.add('-Dnativecloud.portalSourceDepthQa=true')
       }

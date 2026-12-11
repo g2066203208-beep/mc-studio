@@ -402,6 +402,20 @@ public final class PortalDestinationIris {
         }
     }
 
+    private static final java.util.Set<String> capturedComparisons=new java.util.HashSet<>();
+
+    /** Same frame, same mapped camera: raw destination vs the aperture in the source output. */
+    static void captureApertureComparison(RenderTarget destination,RenderTarget output,ClientLevel source){
+        if(CAPTURE_DIR==null||destination!=image||destination==output||!nativeTerrainProven(boundWorld))return;
+        String dir=source.dimension().location().toString().replace(':','_')+"_to_"
+            +boundWorld.dimension().location().toString().replace(':','_');
+        if(!capturedComparisons.add(dir))return;
+        dumpColor(dir+"-destination.png",destination.getColorTextureId(),destination.width,destination.height);
+        dumpColor(dir+"-aperture.png",output.getColorTextureId(),output.width,output.height);
+        LOG.info("PORTAL_DETAIL_COMPARE pair={} target={}x{} source={}x{}",
+            dir,destination.viewWidth,destination.viewHeight,output.viewWidth,output.viewHeight);
+    }
+
     private static void dumpColor(String filename,int texture,int width,int height){
         if(texture<=0||width<1||height<1||width>4096||height>4096)return;
         int previous=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
