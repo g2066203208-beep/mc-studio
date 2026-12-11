@@ -68,6 +68,8 @@ public final class SableRemoteWallLab {
     @SubscribeEvent public static void solver(dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent event){
         if(expires==0||cleared||event.getPhysicsSystem().getLevel()!=craft.getLevel())return;
         try {
+            // Rapier writes position and rotation only; retain the Sable plot-space pivot and scale.
+            poseNow.set(craft.logicalPose());
             var pose=event.getPhysicsSystem().getPipeline().readPose(craft,poseNow);
             var stop=SableAxisStopBridge.intervene(craft,other,bounds(pose),FLOOR,event.getTimeStep());
             if(!stop.ready())throw new IllegalStateException("target closed for unloaded chunks or sampling limit: "+stop.health());
