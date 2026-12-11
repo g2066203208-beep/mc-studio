@@ -40,6 +40,7 @@ public final class SplitAxisFlightQa {
     public static final String WORLD_NAME="QA X0 Two Worlds";
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.splitAxisFlightQa");
     static final boolean PHYSICAL=Boolean.getBoolean("nativecloud.splitAxisPhysicalQa");
+    static final boolean REQUIRE_CLIENT_READY=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisRequireClientReadyQa");
     static final boolean MOBS=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisMobQa");
     static final int WIDTH=10, FIRST=-5, TARGET_Y=56;
     private static final TicketType<UUID> TICKET=TicketType.create("realwalkers_split_axis",UUID::compareTo,3800);
@@ -88,7 +89,11 @@ public final class SplitAxisFlightQa {
             if(nether==null)return 0;
             // Bounded course through the actual surface; one edge of the lowered
             // Heaven floor is visible alongside the X=0 flight line.
-            int floor=server.overworld().getHeight(Heightmap.Types.WORLD_SURFACE,-2,30);
+            // Never sample the test pad or the previous run raises its own baseline.
+            int natural=server.overworld().getHeight(Heightmap.Types.WORLD_SURFACE,-8,30);
+            int floor=PHYSICAL?net.minecraft.util.Mth.clamp(
+                Integer.getInteger("nativecloud.splitAxisGroundYQa",74),
+                server.overworld().getMinBuildHeight()+8,server.overworld().getMaxBuildHeight()-24):natural;
             for(int z=-32;z<=39;z++)for(int x=-3;x<0;x++){
                 var b=new BlockPos(x,floor-1,z);
                 if(p.serverLevel().getBlockState(b).isAir())p.serverLevel().setBlockAndUpdate(b,Gate.CLOUD_BLOCK.get().defaultBlockState());
@@ -185,12 +190,12 @@ public final class SplitAxisFlightQa {
             // Identity X/Z grid and an integer vertical offset. Crossing never
             // tunnels through a destination block or snaps to a second lattice.
             var request=s.link.prepare(server,p);
-            if(request.check()!=AxisSeamLink.Check.READY) {
+            if(request.check()!=AxisSeamLink.Check.READY||REQUIRE_CLIENT_READY&&!s.ready) {
                 double stopped=onNether?0.14:-0.14;
                 p.teleportTo(stopped,p.getY(),p.getZ());
                 p.setDeltaMovement(0,p.getDeltaMovement().y,p.getDeltaMovement().z);
                 if(elapsed%20==1) LOG.info("X0_REAL_CROSS blocked dimension={} reason={} source={}",
-                    target.dimension().location(),request.check(),p.position());
+                    target.dimension().location(),REQUIRE_CLIENT_READY&&!s.ready?"CLIENT_NOT_READY":request.check(),p.position());
             }else {
                 var out=request.target().position();
                 var cell=BlockPos.containing(out);

@@ -40,6 +40,7 @@ public final class PortalDestinationIris {
     private static boolean seededDepth,reportedDepthSeed;
 
     private static int drawQuery,proofCount,proofFbo,proofColor,proofProgram;
+    private static boolean destinationTerrainProven;
     private static boolean queryOpen;
     private static String proofPhase;
 
@@ -62,6 +63,7 @@ public final class PortalDestinationIris {
         if(drawQuery!=0){
             if(org.lwjgl.opengl.GL15.glGetQueryObjecti(drawQuery,org.lwjgl.opengl.GL15.GL_QUERY_RESULT_AVAILABLE)==0)return;
             int samples=org.lwjgl.opengl.GL15.glGetQueryObjectui(drawQuery,org.lwjgl.opengl.GL15.GL_QUERY_RESULT);
+            if(samples>0&&proofColor!=0)destinationTerrainProven=true;
             LOG.info("PORTAL_NATIVE_DRAW_PROOF phase={} framebuffer={} color0={} program={} samples={}",
                 proofPhase,proofFbo,proofColor,proofProgram,samples);
             org.lwjgl.opengl.GL15.glDeleteQueries(drawQuery);
@@ -120,6 +122,12 @@ public final class PortalDestinationIris {
         capturedBefore=false;capturedAfter=false;
         if(drawQuery!=0){org.lwjgl.opengl.GL15.glDeleteQueries(drawQuery);drawQuery=0;}
         proofCount=0;
+        destinationTerrainProven=false;
+    }
+
+    /** Only valid for the scene whose own native pass finished with real terrain samples. */
+    static boolean nativeTerrainProven(net.minecraft.client.multiplayer.ClientLevel level){
+        return level!=null&&boundWorld==level&&destinationTerrainProven&&outputLogged&&!failed;
     }
 
     static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz){

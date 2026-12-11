@@ -69,7 +69,7 @@ public final class SceneClient {
          && var8 != null
          && var8.acknowledged
          && var8.detached != null
-         && var8.detached.modelReady()
+         && var8.readyForHandoff()
          && var9.getConnection() == var0
          && var8.connection == var0
          && var9.level == var8.source
@@ -126,7 +126,7 @@ public final class SceneClient {
          && var2 != null
          && var3.detached == var2.scene
          && var2.scene.level == var1
-         && var2.scene.modelReady()
+         && var3.readyForHandoff()
          && !var2.lease.expired(System.nanoTime());
    }
 
@@ -424,12 +424,12 @@ public final class SceneClient {
          } else {
             if (var1.detached != null) {
                var1.detached.prepareNextMeshes(PORTAL_MESH_BUDGET?4:1,meshDeadline);
-               if(RETAIN_WARMING_SURVEY&&var1.width>=6&&var1.detached.modelReady()&&liveRotationSurvey(var1))
+               if(RETAIN_WARMING_SURVEY&&var1.width>=6&&var1.readyForHandoff()&&liveRotationSurvey(var1))
                   PortalLevelRendererQa.prepare(Minecraft.getInstance(),var1.detached.level);
-               if (!var1.acknowledged && var1.detached.modelReady()) {
+               if (!var1.acknowledged && var1.readyForHandoff()) {
                   var1.acknowledged = true;
                   PacketDistributor.sendToServer(new ScenePackets.Ready(var1.gate), new CustomPacketPayload[0]);
-                  LOG.info("NATIVE_SCENE acknowledged detached 3-D model scene for {}", var1.dimension);
+                  LOG.info("NATIVE_SCENE acknowledged detached scene for {} nativeTerrainReady={}", var1.dimension,var1.usesNativeAxisHandoff());
                }
             }
 
@@ -680,6 +680,26 @@ public final class SceneClient {
          this.width=heavenReturn||split?HeavenReturnWindow.decodeWidth(var1.anchorY()):2;
          this.anchorY=HeavenReturnWindow.decodeHeight(var1.anchorY(),width);
          this.address=new RemoteSceneStore.Address(dimension.toString(),var1.cx(),var1.cz(),var1.anchorY());
+      }
+
+      boolean usesNativeAxisHandoff(){
+         var split=SplitAxisFlightQa.client;
+         return SplitAxisFlightQa.REQUIRE_CLIENT_READY&&split!=null&&split.session().equals(gate)
+            && (dimension.equals(Level.OVERWORLD.location())||dimension.equals(Level.NETHER.location()));
+      }
+
+      boolean readyForHandoff(){
+         if(detached==null)return false;
+         if(!usesNativeAxisHandoff())return detached.modelReady();
+         if(pieces.size()!=width*width||!detached.previewReady()||
+             !detached.acceptsLiveViewDistance(stamp().viewDistance())||
+             !PortalDestinationIris.nativeTerrainProven(detached.level))return false;
+         var player=Minecraft.getInstance().player;
+         if(player==null)return false;
+         int x=player.blockPosition().getX()>>4,z=player.blockPosition().getZ()>>4;
+         for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)
+            if(!detached.level.getChunkSource().hasChunk(x+dx,z+dz))return false;
+         return true;
       }
 
       boolean containsChunk(int x,int z){
