@@ -129,7 +129,7 @@ public final class SceneClient {
             &&var0.source.dimension().location().equals(ResourceLocation.fromNamespaceAndPath("angel_cloud_gate","heaven"))){
             eyeAnchor=319;
          }
-         carry = new SceneClient.Carry(var0.detached, eyeAnchor, var1.getX(), var1.getZ(),var0.width);
+         carry = new SceneClient.Carry(var0.detached, eyeAnchor, var1.getX(), var1.getZ(),var0.width,eyeAnchor!=var0.anchorY);
          arrival = new SceneClient.Arrival(var0.dimension, carry.armedAt, carry.paneCx, carry.paneCz,var0.width);
       }
    }
@@ -323,16 +323,25 @@ public final class SceneClient {
       int cx=(int)Math.floor(eye.x)>>4,cz=(int)Math.floor(eye.z)>>4;
       if(!HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)
          ||!HeavenReturnWindow.contains(prepared.paneCz,cz,prepared.width)
-         ||Math.abs(eye.y-prepared.anchorY)>(prepared.width>2?96:8))return;
+         ||Math.abs(eye.y-prepared.anchorY)>(prepared.width>2?96:8)){
+         if(prepared.skyDeckQa&&!prepared.reportedOutside){
+            prepared.reportedOutside=true;
+            LOG.info("NATIVE_SCENE sky-deck camera out of aperture eye={} anchor={} pane={},{}",eye,prepared.anchorY,prepared.paneCx,prepared.paneCz);
+         }
+         return;
+      }
       long now=System.nanoTime();
-      if(prepared.lease.expired(now)){ releaseCarry(); return; }
+      if(prepared.lease.expired(now)){
+         if(prepared.skyDeckQa)LOG.info("NATIVE_SCENE sky-deck render lease expired before draw={}",!prepared.reportedFirstDraw);
+         releaseCarry(); return;
+      }
       prepared.lease.arrivedFrame(now);
       // A compiled player AIR section alone cannot prove the destination terrain drew.
       // While vanilla is still asking to paint its loading screen, submit the actual
       // detached geometry and only release early on confirmed live rendering later.
       boolean loading=mc.screen instanceof ReceivingLevelScreen;
       boolean wide=prepared.width>2;
-      if(!wide&&!loading&&mc.levelRenderer.countRenderedSections()>0
+      if(!wide&&!loading&&(!prepared.skyDeckQa||prepared.reportedFirstDraw)&&mc.levelRenderer.countRenderedSections()>0
          && mc.levelRenderer.isSectionCompiled(mc.player.blockPosition())){
          releaseCarry();
          return;
@@ -359,6 +368,10 @@ public final class SceneClient {
             }else prepared.liveStableFrames=0;
             prepared.mergeFrames++;
          }else submitted=prepared.scene.drawSubmittedLayers(event,0,0,0);
+         if(prepared.skyDeckQa&&!prepared.reportedEligible){
+            prepared.reportedEligible=true;
+            LOG.info("NATIVE_SCENE sky-deck first draw attempt eye={} layers={} screen={}",eye,submitted,mc.screen==null?"none":mc.screen.getClass().getSimpleName());
+         }
          prepared.lease.submittedDestinationLayers(submitted);
          if(submitted>0){
             PortalFrameTelemetry.submitted();
@@ -409,15 +422,17 @@ public final class SceneClient {
       final int width;
       final long armedAt = System.nanoTime();
       final RenderHandoffLease lease;
-      boolean reportedFirstDraw;
+      final boolean skyDeckQa;
+      boolean reportedFirstDraw,reportedOutside,reportedEligible;
       int liveStableFrames,mergeFrames;
 
-      Carry(DetachedDestination var1, int var2, int var3, int var4,int width) {
+      Carry(DetachedDestination var1, int var2, int var3, int var4,int width,boolean skyDeckQa) {
          this.scene = var1;
          this.anchorY = var2;
          this.paneCx = var3;
          this.paneCz = var4;
          this.width=width;
+         this.skyDeckQa=skyDeckQa;
          this.lease=new RenderHandoffLease(armedAt,width>2?2_000_000_000L:RenderHandoffLease.DRAW_CAP_NS);
       }
    }
