@@ -146,7 +146,8 @@ public final class SceneClient {
          ||!survey.dimension.equals(destination.dimension)||survey.metadata.biomeSeed()!=destination.metadata.biomeSeed()
          ||survey.metadata.flat()!=destination.metadata.flat()
          ||!survey.metadata.dimensionType().equals(destination.metadata.dimensionType())
-         ||survey.metadata.cx()!=destination.metadata.cx()||survey.metadata.cz()!=destination.metadata.cz()
+         ||!RenderHandoffLease.sameSurveyCenter(survey.metadata.cx(),survey.metadata.cz(),survey.width,
+            destination.metadata.cx(),destination.metadata.cz(),destination.width)
          ||survey.detached==null||!survey.detached.modelReady())return;
       // Move mesh ownership only. The narrow verified destination remains the live ClientLevel.
       carry.farSurvey=survey.detached;
