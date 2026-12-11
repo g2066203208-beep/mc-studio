@@ -40,6 +40,8 @@ public final class SplitAxisFlightQa {
     public static final String WORLD_NAME="QA X0 Two Worlds";
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.splitAxisFlightQa");
     static final boolean PHYSICAL=Boolean.getBoolean("nativecloud.splitAxisPhysicalQa");
+    static final boolean MUTABLE_PLANE=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisAuthoritativeControlQa");
+    static final int MAX_SEAM=8;
     static final boolean REQUIRE_CLIENT_READY=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisRequireClientReadyQa");
     static final boolean MOBS=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisMobQa");
     private static final boolean MOB_FIXTURE=MOBS&&Boolean.getBoolean("nativecloud.splitAxisMobFixtureQa");
@@ -49,34 +51,56 @@ public final class SplitAxisFlightQa {
     private static Run run;
     static View client;
     private static final class Run {
-        final UUID player,ticket=UUID.randomUUID();
+        final UUID player,ticket=UUID.randomUUID(),control=UUID.randomUUID();
         UUID scene=UUID.randomUUID();
         final ServerLevel origin,nether;
         final int floor,opened;
-        final AxisSeamLink link;
+        AxisSeamLink link;
+        int seamX,requestedX;
+        boolean planeDirty;
+        int changedAt=-100;
         final SplitAxisMobFixture mobs=new SplitAxisMobFixture();
         int pieces;
         boolean ready,padReady;
         long lastCross=-100;
         Run(ServerPlayer p,ServerLevel target,int floor){
             player=p.getUUID();origin=p.serverLevel();nether=target;this.floor=floor;opened=p.server.getTickCount();
-            link=new AxisSeamLink(origin.dimension(),target.dimension(),
-                 new AxisSeamGrid(new AxisSeamGrid.GridAnchor(0,floor,0),
-                 new AxisSeamGrid.GridAnchor(0,TARGET_Y,0),true,.14));
+            setPlane(0);
+        }
+        void setPlane(int x){
+            seamX=x;
+            link=new AxisSeamLink(origin.dimension(),nether.dimension(),
+                new AxisSeamGrid(new AxisSeamGrid.GridAnchor(x,floor,0),
+                new AxisSeamGrid.GridAnchor(x,TARGET_Y,0),true,.14));
         }
     }
 
-    record View(UUID session,int sourceGround,int targetGround,boolean open) implements CustomPacketPayload {
+    record View(UUID session,UUID control,int sourceGround,int targetGround,int seamX,boolean open) implements CustomPacketPayload {
         private static final Type<View> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","split_axis_qa"));
         private static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.of(
-            (b,v)->{b.writeUUID(v.session);b.writeVarInt(v.sourceGround);b.writeVarInt(v.targetGround);b.writeBoolean(v.open);},
-            b->new View(b.readUUID(),b.readVarInt(),b.readVarInt(),b.readBoolean()));
+            (b,v)->{b.writeUUID(v.session);b.writeUUID(v.control);b.writeVarInt(v.sourceGround);b.writeVarInt(v.targetGround);b.writeVarInt(v.seamX);b.writeBoolean(v.open);},
+            b->new View(b.readUUID(),b.readUUID(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean()));
         @Override public Type<View> type(){return TYPE;}
     }
 
+    record ShiftPlane(UUID control,int x) implements CustomPacketPayload {
+        private static final Type<ShiftPlane> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","split_axis_move"));
+        private static final StreamCodec<RegistryFriendlyByteBuf,ShiftPlane> CODEC=StreamCodec.of(
+            (b,v)->{b.writeUUID(v.control);b.writeVarInt(v.x);},
+            b->new ShiftPlane(b.readUUID(),b.readVarInt()));
+        @Override public Type<ShiftPlane> type(){return TYPE;}
+    }
     @SubscribeEvent public static void registerNetwork(RegisterPayloadHandlersEvent e){
-        e.registrar("1").optional().playToClient(View.TYPE,View.CODEC,(view,ctx)->ctx.enqueueWork(()->{
+        var registrar=e.registrar("1").optional();
+        registrar.playToClient(View.TYPE,View.CODEC,(view,ctx)->ctx.enqueueWork(()->{
             if(ENABLED)client=view.open()?view:null;
+        }));
+        registrar.playToServer(ShiftPlane.TYPE,ShiftPlane.CODEC,(change,ctx)->ctx.enqueueWork(()->{
+            var s=run;
+            if(!MUTABLE_PLANE||s==null||!(ctx.player() instanceof ServerPlayer p)||!s.player.equals(p.getUUID())
+              ||!s.control.equals(change.control())||change.x()<-MAX_SEAM||change.x()>MAX_SEAM)return;
+            s.requestedX=change.x();
+            s.planeDirty=s.requestedX!=s.seamX;
         }));
     }
 
@@ -110,7 +134,7 @@ public final class SplitAxisFlightQa {
                 if(p.serverLevel().getBlockState(b).isAir())p.serverLevel().setBlockAndUpdate(b,Gate.CLOUD_BLOCK.get().defaultBlockState());
             }
             var s=new Run(p,nether,floor);
-            for(int z=FIRST;z<FIRST+WIDTH;z++)for(int x=FIRST;x<FIRST+WIDTH;x++)
+            for(int z=FIRST;z<FIRST+WIDTH;z++)for(int x=MUTABLE_PLANE?FIRST-1:FIRST;x<FIRST+WIDTH;x++)
                 {
                     nether.getChunkSource().addRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
                     if(PHYSICAL)s.origin.getChunkSource().addRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
@@ -139,7 +163,7 @@ public final class SplitAxisFlightQa {
         }
     }
     private static void tryMobs(Run s,ServerLevel level,boolean forward,int anchor){
-        var box=new AABB(-0.75,anchor-16,-68,0.75,anchor+24,50);
+        var box=new AABB(s.seamX-.75,anchor-16,-68,s.seamX+.75,anchor+24,50);
         int count=0;
         for(Mob entity:level.getEntitiesOfClass(Mob.class,box)){
             if(!s.link.grid().crossed(forward,entity.xo,entity.getX()))continue;
@@ -174,18 +198,32 @@ public final class SplitAxisFlightQa {
         var p=server.getPlayerList().getPlayer(s.player);
         int elapsed=server.getTickCount()-s.opened;
         if(p==null||(p.serverLevel()!=s.origin&&(!PHYSICAL||p.serverLevel()!=s.nether))||elapsed>3600){
-            for(int z=FIRST;z<FIRST+WIDTH;z++)for(int x=FIRST;x<FIRST+WIDTH;x++)
+            for(int z=FIRST;z<FIRST+WIDTH;z++)for(int x=MUTABLE_PLANE?FIRST-1:FIRST;x<FIRST+WIDTH;x++)
                {
                    s.nether.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
                    if(PHYSICAL)s.origin.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
                }
             if(p!=null){
-                PacketDistributor.sendToPlayer(p,new View(s.scene,s.floor,TARGET_Y,false));
+                PacketDistributor.sendToPlayer(p,new View(s.scene,s.control,s.floor,TARGET_Y,s.seamX,false));
                 p.getAbilities().setFlyingSpeed(0.05f);
                 p.onUpdateAbilities();
             }
             run=null;
             return;
+        }
+        if(MUTABLE_PLANE&&s.planeDirty&&elapsed-s.changedAt>=4
+           && planeChunksReady(s.origin,s.requestedX,p.blockPosition().getZ())&&planeChunksReady(s.nether,s.requestedX,p.blockPosition().getZ())){
+            int old=s.seamX;
+            s.setPlane(s.requestedX);
+            s.changedAt=elapsed;
+            s.planeDirty=false;
+            if((old>>4)!=(s.seamX>>4)){
+                s.scene=UUID.randomUUID();
+                s.pieces=0;
+                s.ready=false;
+            }
+            LOG.info("X0_AUTHORITY_PLANE oldX={} realX={} firstChunkX={} actualRangeWidth={}",
+               old,s.seamX,FIRST+(s.seamX>>4),WIDTH);
         }
         boolean onNether=p.serverLevel()==s.nether;
         var target=onNether?s.origin:s.nether;
@@ -200,12 +238,12 @@ public final class SplitAxisFlightQa {
             tryMobs(s,s.nether,false,TARGET_Y);
         }
         if(PHYSICAL && elapsed-s.lastCross>7 && p.getZ()>-68 && p.getZ()<50 &&
-             Math.abs(p.getX())<4 && (onNether?p.getX()<-0.14:p.getX()>0.14)) {
+             Math.abs(p.getX()-s.seamX)<10 && (onNether?p.getX()<s.seamX-0.14:p.getX()>s.seamX+0.14)) {
             // Identity X/Z grid and an integer vertical offset. Crossing never
             // tunnels through a destination block or snaps to a second lattice.
             var request=s.link.prepare(server,p);
             if(request.check()!=AxisSeamLink.Check.READY||REQUIRE_CLIENT_READY&&!s.ready) {
-                double stopped=onNether?0.14:-0.14;
+                double stopped=s.seamX+(onNether?0.14:-0.14);
                 p.teleportTo(stopped,p.getY(),p.getZ());
                 p.setDeltaMovement(0,p.getDeltaMovement().y,p.getDeltaMovement().z);
                 if(elapsed%20==1) LOG.info("X0_REAL_CROSS blocked dimension={} reason={} source={}",
@@ -226,14 +264,14 @@ public final class SplitAxisFlightQa {
                 }
             }
         }
-        if(elapsed%20==1||elapsed-s.lastCross==1){
-            PacketDistributor.sendToPlayer(p,new View(s.scene,leaveAnchor,arriveAnchor,true));
+        if(elapsed%20==1||elapsed-s.lastCross==1||elapsed==s.changedAt){
+            PacketDistributor.sendToPlayer(p,new View(s.scene,s.control,leaveAnchor,arriveAnchor,s.seamX,true));
             PortalCloudAtmosphereQa.send(target,p,s.scene);
         }
         if(elapsed%100==1)
             LOG.info("X0_AXIS_FLIGHT ageTicks={} dimension={} x={} y={} z={} flying={}",elapsed,p.serverLevel().dimension().location(),p.getX(),p.getY(),p.getZ(),p.getAbilities().flying);
         if(s.pieces>=WIDTH*WIDTH)return;
-        int x=FIRST+s.pieces%WIDTH,z=FIRST+s.pieces/WIDTH;
+        int x=FIRST+(s.seamX>>4)+s.pieces%WIDTH,z=FIRST+s.pieces/WIDTH;
         var chunk=target.getChunkSource().getChunkNow(x,z);
         if(chunk==null)return;
         var dimensionType=target.dimensionTypeRegistration().unwrapKey();
@@ -248,6 +286,13 @@ public final class SplitAxisFlightQa {
                 x,z,ByteBufUtil.getBytes(buf)));
             s.pieces++;
         }finally{buf.release();}
+    }
+
+    private static boolean planeChunksReady(ServerLevel level,int x,int z){
+        int cx=x>>4,cz=z>>4;
+        for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)
+            if(level.getChunkSource().getChunkNow(cx+dx,cz+dz)==null)return false;
+        return true;
     }
 
     private static boolean ownsGridBlock(ServerPlayer p,BlockPos at){

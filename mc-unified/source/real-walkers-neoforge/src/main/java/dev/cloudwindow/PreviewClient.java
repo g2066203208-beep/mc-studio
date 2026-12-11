@@ -191,7 +191,7 @@ public final class PreviewClient {
            SplitAxisFlightQa.PHYSICAL&&var1.level.dimension()==Level.NETHER)&&useDeferredShader()){
             var target=SceneClient.splitDestination(split.session());
             V eye=NativeCloud.vec(var0.getCamera().getPosition());
-            double seamX=SplitAxisFlightQa.PHYSICAL?0:SplitAxisControls.seamX(split.session());
+            double seamX=SplitAxisFlightQa.PHYSICAL?split.seamX():SplitAxisControls.seamX(split.session());
             V origin=new V(seamX,split.sourceGround(),0);
             if(target!=null){
                Opening side=new Opening(origin,var1.level.dimension()==Level.OVERWORLD?Face.WEST:Face.EAST,144,112);
