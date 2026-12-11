@@ -33,7 +33,10 @@ public final class PortalDestinationIris {
     private static ShaderPack pack;
     private static ClientLevel boundWorld;
     private static final boolean ADOPT_WARM=Boolean.getBoolean("nativecloud.portalAdoptWarmIrisQa");
-    private static ClientLevel armedAdoption;
+    private static final boolean RETAIN_OUTGOING=Boolean.getBoolean("nativecloud.portalRetainOutgoingIrisQa");
+    private static ClientLevel armedAdoption, armedSource;
+    private record ParkedPipeline(NamespacedId dimension,ShaderPack pack,IrisRenderingPipeline pipeline,Settings settings) {}
+    private static ParkedPipeline parked;
     private static Settings destinationSettings;
     private record Settings(
         it.unimi.dsi.fastutil.objects.Object2IntMap<net.minecraft.world.level.block.state.BlockState> blocks,
@@ -54,10 +57,54 @@ public final class PortalDestinationIris {
         }
     }
 
-    static void armAdoption(ClientLevel level) {
-        if(ADOPT_WARM)armedAdoption=level;
+    static void armAdoption(ClientLevel source,ClientLevel level) {
+        if(ADOPT_WARM){armedSource=source;armedAdoption=level;}
     }
-    static void clearAdoption() { armedAdoption=null; }
+    static void clearAdoption() { armedAdoption=null;armedSource=null; }
+
+    /** Keep only the exact outgoing shader programs at an authorized paired handoff.
+     * The map remains Iris-owned; its normal destruction handles all other entries. */
+    public static void parkOutgoingPipeline(Object manager,java.util.Map<Object,Object> entries){
+        if(!RETAIN_OUTGOING||armedSource==null||armedAdoption==null||inDestinationPass()
+            ||Minecraft.getInstance().level!=armedAdoption||manager!=Iris.getPipelineManager()
+            ||!"1.8.14-beta.1".equals(Iris.getVersion().split("\\+",2)[0]))return;
+        var currentPack=Iris.getCurrentPack().orElse(null);
+        if(currentPack==null||currentPack!=pack||destinationPipeline==null||
+             !"ComplementaryReimagined_r5.10.zip".equals(Iris.getCurrentPackName()))return;
+        var key=new NamespacedId(armedSource.dimension().location().toString());
+        var value=entries.get(key);
+        if(!(value instanceof IrisRenderingPipeline pipeline)||pipeline!=Iris.getPipelineManager().getPipelineNullable()
+            ||pipeline==destinationPipeline)return;
+        releaseParked();
+        if(!entries.remove(key,pipeline))return;
+        parked=new ParkedPipeline(key,currentPack,pipeline,Settings.read(
+            net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings.INSTANCE));
+        LOG.info("PORTAL_IRIS_PARK saved {} pipeline={}",key,System.identityHashCode(pipeline));
+    }
+
+    public static void releaseParked(){
+        var previous=parked;
+        parked=null;
+        if(previous!=null)previous.pipeline().destroy();
+    }
+
+    private static ParkedPipeline claimParked(NamespacedId dimension,ShaderPack currentPack){
+        var previous=parked;
+        if(previous==null)return null;
+        if(previous.pack()!=currentPack){releaseParked();return null;}
+        if(!previous.dimension().equals(dimension))return null;
+        parked=null;
+        try{
+            // This is a new framebuffer attachment, not the old dimension's history.
+            clearPipelineHistory(previous.pipeline(),"renderTargets");
+            clearPipelineHistory(previous.pipeline(),"shadowRenderTargets");
+            return previous;
+        }catch(ReflectiveOperationException|RuntimeException ex){
+            previous.pipeline().destroy();
+            LOG.warn("PORTAL_IRIS_PARK could not rebind retained pipeline",ex);
+            return null;
+        }
+    }
 
     /** Transfer ownership only at the real authorized switch, never at a normal shader reload. */
     public static WorldRenderingPipeline takeWarmPipeline(NamespacedId dimension) {
@@ -274,9 +321,17 @@ public final class PortalDestinationIris {
             cameraOverride=new DestinationCamera(event.getCamera(),destination.level,dx,dy,dz);
             pairedExit=exit;
             if(destinationPipeline==null){
-                destinationPipeline=new IrisRenderingPipeline(pack.getProgramSet(new NamespacedId(boundWorld.dimension().location().toString())));
+                var dimension=new NamespacedId(boundWorld.dimension().location().toString());
+                var saved=claimParked(dimension,pack);
+                if(saved==null){
+                    destinationPipeline=new IrisRenderingPipeline(pack.getProgramSet(dimension));
+                    if(ADOPT_WARM)destinationSettings=Settings.read(ws);
+                }else{
+                    destinationPipeline=saved.pipeline();
+                    destinationSettings=saved.settings();
+                    LOG.info("PORTAL_IRIS_PARK reused {} pipeline={} for reverse view",dimension,System.identityHashCode(destinationPipeline));
+                }
                 if(destinationPipeline==sourceShader)throw new IllegalStateException("source Iris pipeline alias");
-                if(ADOPT_WARM)destinationSettings=Settings.read(ws);
                 pipelineEpoch++;
                 LOG.info("PORTAL_DESTINATION_IRIS created framebuffer={} destination={} source={}",
                     image.frameBufferId,boundWorld.dimension().location(),source.dimension().location());

@@ -388,7 +388,10 @@ public final class SceneClient {
 
    @SubscribeEvent
    public static void unload(LoggingOut var0) {
-      if(Boolean.getBoolean("nativecloud.portalDestinationIrisQa"))PortalDestinationIris.discard();
+      if(Boolean.getBoolean("nativecloud.portalDestinationIrisQa")){
+         PortalDestinationIris.discard();
+         PortalDestinationIris.releaseParked();
+      }
       DetachedDestination.releaseDeferredLight();
       SplitAxisFlightQa.clearClient();
       if (stage != null) {

@@ -97,3 +97,13 @@ Measure the first complete frame and immediately try to walk back, without
 waiting first for the reverse-side ready event. If readiness blocks that
 attempt or the screen freezes or the avatar vanishes, record the failure
 even if a later retry completes the trip.
+
+With `QA_SPLIT_RETAIN_IRIS=1`, only an authorized paired source commit can park
+the outgoing Iris program set for the reverse view. The original manager
+still performs its ordinary reset; the parked object is removed from its
+destruction table and has one owner. A reverse view claims the exact same
+pipeline only for the same dimension and pack, invalidating temporal
+attachments before rebinding. Clear the parked slot on logout. Do not infer
+that this retains chunk geometry or removes playback stalls. Check both
+`PORTAL_IRIS_PARK saved` and `reused` with matching IDs and record actual
+walk-in plus immediate U-turn before deciding whether to keep the option.

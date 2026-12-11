@@ -131,7 +131,7 @@ public final class PortalCommitQa {
             ((PortalClientMapAccess)(Object)destination).realwalkers$addPortalMaps(((PortalClientMapAccess)(Object)source).realwalkers$getPortalMaps());
             network.realwalkers$setTrackedWorld(destination);
             network.realwalkers$setTrackedWorldData(destination.getLevelData());
-            if(face!=null)PortalDestinationIris.armAdoption(destination);
+            if(face!=null)PortalDestinationIris.armAdoption(source,destination);
             try{
                 engine.realwalkers$bindOccupiedPortalWorld(destination);
             }finally{

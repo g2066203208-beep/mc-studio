@@ -25,6 +25,7 @@ abstract class IrisPortalReuseMixin {
 
     @Inject(method="destroyPipeline()V",at=@At("HEAD"),cancellable=true,require=0)
     private void realwalkers$keepExactPortalPrograms(CallbackInfo callback){
+        dev.cloudwindow.PortalDestinationIris.parkOutgoingPipeline(this,pipelinesPerDimension);
         if(PortalIrisReuse.movePipeline(this,pipelinesPerDimension))callback.cancel();
     }
 }
