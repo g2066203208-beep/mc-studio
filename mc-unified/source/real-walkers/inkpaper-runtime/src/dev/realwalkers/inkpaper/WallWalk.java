@@ -67,6 +67,17 @@ final class WallWalk {
         return world.loaded(p.edge)&&world.loaded(next)&&world.supports(p.edge,p.floor)&&world.supports(next,p.floor)
             &&airCell(world,p.edge.add(p.floor))&&airCell(world,next.add(p.floor));
     }
+    static Face horizontalSide(World world,Fold f,int direction){
+        if(direction!=1&&direction!=-1)throw new IllegalArgumentException();
+        if(!supportsFold(world,f))return null;
+        var side=f.wall.tangent(direction);
+        var inner=f.edge.add(f.wall.opposite());
+        for(var row:new Cell[]{f.edge,inner}){
+            var neighbor=row.add(side);
+            if(!world.supports(row,side)||!airCell(world,neighbor)||!airCell(world,neighbor.add(f.floor)))return null;
+        }
+        return side;
+    }
     private static boolean airCell(World world,Cell p){return world.loaded(p)&&world.air(p);}
     static FoldPose foldPose(Fold p,double progress,double gap){
         if(!Double.isFinite(progress)||!(gap>0))throw new IllegalArgumentException();
