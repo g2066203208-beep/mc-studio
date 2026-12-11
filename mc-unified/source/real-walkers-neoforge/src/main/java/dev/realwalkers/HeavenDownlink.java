@@ -2,6 +2,7 @@ package dev.realwalkers;
 
 import angelgate.Gate;
 import dev.cloudwindow.HeavenReturnScene;
+import dev.cloudwindow.CeHeavenBridge;
 import dev.cloudwindow.HeavenAperturePriority;
 import dev.cloudwindow.SableAttachmentGuard;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +34,7 @@ public final class HeavenDownlink {
             ||!(e.level() instanceof ServerLevel source)||!source.dimension().equals(Gate.HEAVEN))return;
         ServerLevel target=source.getServer().getLevel(Level.OVERWORLD);
         if(target==null||!e.canChangeDimensions(source,target))return;
-        if(!SableAttachmentGuard.allowCrossing(e,"broad-return-entity"))return;
+        if(CeHeavenBridge.ownsHeavenSeam(e)||!SableAttachmentGuard.allowCrossing(e,"broad-return-entity"))return;
         var dest=new Vec3(e.getX(),target.getMaxBuildHeight()+2d,e.getZ());
         var motion=e.getDeltaMovement();
         var moved=e.changeDimension(new DimensionTransition(target,dest,motion,e.getYRot(),e.getXRot(),
@@ -46,6 +47,10 @@ public final class HeavenDownlink {
     @SubscribeEvent public static void player(PlayerTickEvent.Post event){
         if(!(event.getEntity() instanceof ServerPlayer p)||!p.isAlive()||p.isPassenger()
             ||!p.serverLevel().dimension().equals(Gate.HEAVEN))return;
+        if(CeHeavenBridge.ownsHeavenSeam(p)){
+            HeavenReturnScene.forget(p);
+            return;
+        }
         double y=p.getY();
         if(y>RETURN_Y+SCENE_DISTANCE){HeavenReturnScene.forget(p);return;}
         var target=p.server.getLevel(Level.OVERWORLD);

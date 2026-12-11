@@ -2,8 +2,8 @@ package dev.cloudwindow;
 
 import angelgate.PortalBridge.Aperture;
 import java.lang.reflect.Method;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,16 +14,30 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /** Optional CE owner for a real pair opened by the existing angel gate. */
-final class CeHeavenBridge {
+public final class CeHeavenBridge {
     static final boolean ENABLED = Boolean.getBoolean("angelgate.ceBackend");
     private static final ResourceLocation ID = ResourceLocation.parse("immersive_portals:portal");
-    private static final Set<UUID> OPENERS = new HashSet<>();
+    private static final Map<UUID, Opening> OPENINGS = new HashMap<>();
+    private record Opening(ServerLevel heaven, Vec3 plane, Entity outward, Entity inward) {}
+
+    /** The legacy floor remains active outside the exact CE opening and its landing buffer. */
+    public static boolean ownsHeavenSeam(Entity entity) {
+        if (!ENABLED || !(entity.level() instanceof ServerLevel level)
+            || !level.dimension().equals(angelgate.Gate.HEAVEN) || !level.getServer().isSameThread()) return false;
+        for (Opening opening : OPENINGS.values()) {
+            var p = opening.plane();
+            if (opening.heaven() == level && !opening.outward().isRemoved() && !opening.inward().isRemoved()
+                && Math.abs(entity.getX() - p.x) < 0.72 && Math.abs(entity.getZ() - p.z) < 0.72
+                && Math.abs(entity.getY() - p.y) < 2.75) return true;
+        }
+        return false;
+    }
     private CeHeavenBridge() {}
 
     static Runnable open(Aperture gate) {
         ServerLevel source = gate.source();
         ServerLevel target = source.getServer().getLevel(gate.dimension());
-        if (!source.getServer().isSameThread() || target == null || !OPENERS.add(gate.owner())) {
+        if (!source.getServer().isSameThread() || target == null || OPENINGS.containsKey(gate.owner())) {
             throw new IllegalStateException("CE gate needs a live destination and one opening per angel");
         }
         Entity outward = null;
@@ -56,16 +70,18 @@ final class CeHeavenBridge {
             }
             org.slf4j.LoggerFactory.getLogger("ce_heaven_portal").info("CE_HEAVEN_PORTAL opened {} -> {} via actual angel gate",
                 source.dimension().location(), target.dimension().location());
-            Entity first = outward, second = inward;
+            boolean sourceIsHeaven = source.dimension().equals(angelgate.Gate.HEAVEN);
+            var opening = new Opening(sourceIsHeaven ? source : target,
+                sourceIsHeaven ? gate.origin() : remote, outward, inward);
+            OPENINGS.put(gate.owner(), opening);
             return () -> {
-                OPENERS.remove(gate.owner());
-                first.discard();
-                second.discard();
+                OPENINGS.remove(gate.owner(), opening);
+                opening.outward().discard();
+                opening.inward().discard();
             };
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             if (inward != null) inward.discard();
             if (outward != null) outward.discard();
-            OPENERS.remove(gate.owner());
             throw new IllegalStateException("CE cloud gate could not open; native crossing was not started", failure);
         }
     }
