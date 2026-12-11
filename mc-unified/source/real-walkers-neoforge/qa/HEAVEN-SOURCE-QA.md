@@ -128,3 +128,11 @@ ineligible. Test flags include -Dangelgate.altitude=120; no production save
 or default changed. Inspect true pre-crossing terrain, followed by the aircraft
 and player arriving near Y120. This change is not a claim that visual overlap
 or aircraft rendering across both dimensions now passes.
+
+R54: source plane Y127.125, target plane Y120.125, delta Y -7. Actual
+pre-cross third-person frame from Heaven shows true Overworld water and
+icebergs within the lower opening. The same hull and rider descend, exact
+transfer state, 24/24 native contact after crossing. All frames in 27–34 s
+were reviewed: no terrain-loading UI, but a short gap in target hull drawing
+remains; the far portion of the gate is not filled by target scenery. 38.6 s
+uncut QA recording and source-side capture delivered to owner, diagnostics only.
