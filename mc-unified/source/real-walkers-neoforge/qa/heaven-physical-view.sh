@@ -22,7 +22,8 @@ grep -q 'opened via actual survival break.*y=127' "$D/live.log" || exit 41
 # Before recording, prepare a physical path and orient the player at the start.
 cmd 'fill 13 131 -2 20 136 2 air replace angel_cloud_gate:cloud_block'
 cmd 'fill 14 132 -2 24 132 2 minecraft:smooth_stone'
-cmd 'tp @s 17.9 133 0.5 90 78'
+# Start on real dock; a shallower angle clears its front lip rather than pointing at the floor.
+cmd 'tp @s 16.1 133 0.5 90 49'
 sleep 1
 ffmpeg -hide_banner -v warning -nostdin -y -thread_queue_size 64 -f x11grab -framerate 30 -video_size 1280x720 -i "$DISPLAY" -t 70 -an -vf format=yuv420p -c:v libx264 -preset ultrafast -crf 22 -threads 2 -movflags +faststart "$D/raw.mp4" > "$D/capture.log" 2>&1 &
 rec=$!
@@ -32,7 +33,7 @@ finish(){
 }
 trap finish EXIT
 sleep .6
-python "$Q" down:w wait:.32 up:w wait:3.2
+python "$Q" down:w wait:.31 up:w wait:3.2
 for i in $(seq 1 32); do
     if grep -q 'NATIVE_DETACHED built 100 real chunks' "$D/live.log" && grep -q 'NATIVE_TARGET_CLOUD_DRAW' "$D/live.log"; then break; fi
     sleep .65
@@ -40,7 +41,8 @@ done
 sleep 2
 photo edge-preview || true
 # Return the view toward the horizon and stage only the vessel, not the player.
-cmd 'tp @s ~ ~ ~ 90 20'
+# Turn using pointer input; do not send a teleport packet inside the recorded route.
+python "$Q" rel:0,-110 wait:1.2
 cmd 'sablerspanlab'
 if ! grep -q 'SABLE_SHOWCASE_HULL width=26 length=37' "$D/live.log"; then sleep 2; fi
 photo full-vessel || true
@@ -51,3 +53,10 @@ python "$Q" down:w wait:.19 up:w wait:.8
 sleep 21
 photo outcome || true
 rg 'SABLE_SHOWCASE|SABLE_RIDER_SPAN_(BEGIN|RELEASE|RESULT|FAIL)|SABLE_OCCUPIED_(TRANSFER|POST)|NATIVE_TARGET_CLOUD_DRAW|opened via actual' "$D/live.log" >"$D/evidence.txt"
+# Automation completion is not a successful crossing. No video is called seamless without later human visual review.
+if grep -q 'SABLE_RIDER_SPAN_FAIL' "$D/live.log" ||
+   ! grep -q 'SABLE_RIDER_SPAN_RESULT.*tailClear=true transferred=true' "$D/live.log" ||
+   ! grep -q 'SABLE_OCCUPIED_POST destination=minecraft:overworld nativeDeckTicks=24/24 stillAlive=true' "$D/live.log"; then
+  printf 'FAIL: ship tail and 24 consecutive native destination deck ticks are both required.\n' >&2
+  exit 43
+fi

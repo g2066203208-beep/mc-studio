@@ -176,6 +176,10 @@ public final class SableRiderSpanLab {
                 if(age%30==0){
                     var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft);
                     LOG.info("SABLE_SHOWCASE_DESCENT age={} center={} velocity={}",age,craft.logicalPose().position(),body.getLinearVelocity());
+                    if(age==120||age==180) {
+                        reportWitness(craft.getLevel(),age,0);
+                        reportWitness(other,age,TRANSFER_Y);
+                    }
                 }
             }
             var state=spanNow();
@@ -210,6 +214,26 @@ public final class SableRiderSpanLab {
                 LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred={}",sharedFrames,groundedInSpan,seamVetoTicks,one,attemptHandoff);
             }
         }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
+    }
+    /** Diagnostic only. Samples loaded source and destination shaft collision shapes without changing physics. */
+    private static void reportWitness(ServerLevel level,int age,int deltaY){
+        var counts = new java.util.TreeMap<String,Integer>();
+        var examples = new ArrayList<String>();
+        int missing=0;
+        for(int x=-13;x<=13;x++) for(int z=-19;z<=19;z++){
+            var pos = new BlockPos.MutableBlockPos();
+            if(!level.hasChunkAt(pos.set(x,128+deltaY,z))){missing++;continue;}
+            for(int y=125;y<=131;y++){
+                pos.set(x,y+deltaY,z);
+                var state = level.getBlockState(pos);
+                if(state.isAir() || state.getCollisionShape(level,pos).isEmpty()) continue;
+                String key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())+"@"+y;
+                counts.merge(key,1,Integer::sum);
+                if(examples.size()<10)examples.add(key+":"+pos.toShortString());
+            }
+        }
+        LOG.info("SABLE_SHOWCASE_WITNESS age={} dimension={} unloadedColumns={} shaftColliders={} sample={}",
+            age,level.dimension().location(),missing,counts,examples);
     }
     // Use velocity/torque through Sable, not pose overrides or scripted player movement.
     private static void controlShowcaseDescent(ServerSubLevel hull){
