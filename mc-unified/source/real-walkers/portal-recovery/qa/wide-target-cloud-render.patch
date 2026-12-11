@@ -1,0 +1,74 @@
+--- a/src/dev/cloudwindow/DetachedDestination.java
++++ b/src/dev/cloudwindow/DetachedDestination.java
+@@ -49,6 +49,8 @@
+       || Boolean.getBoolean("nativecloud.detachedAdoptTest");
+    final ClientLevel level;
+    private final LevelRenderer renderer;
++   private final java.util.UUID cloudScene;
++   private boolean firstCloudDraw;
+    private final SectionCompiler compiler;
+    private final RenderRegionCache regions = new RenderRegionCache();
+    private final ArrayDeque<SectionPos> pending = new ArrayDeque<>();
+@@ -62,6 +64,7 @@
+    private int packAllocations, compiledSections;
+ 
+    DetachedDestination(Minecraft var1, ScenePackets.Piece var2, Collection<ClientboundLevelChunkWithLightPacket> var3,int width,int anchorY) {
++      this.cloudScene=var2.gate();
+       this.reuseCompileBuffers=width==HeavenReturnWindow.VIEWPORT;
+       ClientPacketListener var4 = var1.getConnection();
+       ClientLevel var5 = var1.level;
+@@ -261,6 +264,34 @@
+       return submitted;
+    }
+ 
++   void drawRemoteClouds(RenderLevelStageEvent event,double dx,double dy,double dz) {
++      if(!PortalCloudAtmosphereQa.ENABLED||!modelReady()
++         ||Minecraft.getInstance().options.getCloudsType()==net.minecraft.client.CloudStatus.OFF
++         ||!level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD))return;
++      // Iris has a separate composite pipeline. The native stencil experiment is deliberately tested without active shaders.
++      try{
++         if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse())return;
++      }catch(LinkageError ignored){}
++      var state=PortalCloudAtmosphereQa.get(cloudScene,level.dimension().location());
++      if(state==null||Float.isNaN(level.effects().getCloudHeight()))return;
++      var access=(dev.realwalkers.mixin.PortalCloudRendererAccess)(Object)renderer;
++      level.setDayTime(state.daylight()); level.setGameTime(state.tick());
++      level.setRainLevel(state.rain()); level.setThunderLevel(state.thunder());
++      access.realwalkers$portalCloudLevel(level);
++      access.realwalkers$portalCloudTicks((int)state.tick());
++      var camera=event.getCamera().getPosition();
++      float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
++      try{
++         renderer.renderClouds(new com.mojang.blaze3d.vertex.PoseStack(),event.getModelViewMatrix(),
++            event.getProjectionMatrix(),partial,camera.x-dx,camera.y-dy,camera.z-dz);
++         if(!firstCloudDraw){
++            firstCloudDraw=true;
++            LOG.info("NATIVE_TARGET_CLOUD_DRAW destination={} worldCloudY={} transformedEyeY={} day={}",
++               level.dimension().location(),level.effects().getCloudHeight(),camera.y-dy,state.daylight());
++         }
++      }finally{access.realwalkers$portalCloudLevel(null);}
++   }
++
+    private static void installLight(LevelLightEngine var0, ChunkPos var1, LightLayer var2, BitSet var3, BitSet var4, List<byte[]> var5) {
+       int var6 = 0;
+ 
+--- a/src/dev/cloudwindow/PreviewClient.java
++++ b/src/dev/cloudwindow/PreviewClient.java
+@@ -214,6 +214,7 @@
+             GL11.glStencilOp(7680, 7680, 7680);
+             double var9 = var6.upward() ? 127.125 : Math.ceil(var6.targetY()) + 0.125;
+             var2.draw(var0, var5.x() - var6.targetX(), var5.y() - var9, var5.z() - var6.targetZ());
++            var2.drawRemoteClouds(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
+             var11 = true;
+          } finally {
+             GL11.glStencilMask(128);
+--- a/src/dev/cloudwindow/NativeCloud.java
++++ b/src/dev/cloudwindow/NativeCloud.java
+@@ -162,6 +162,7 @@
+                if(view==null)view=snapshot(aperture);
+                Vec3 dst=aperture.a.destination();
+                PacketDistributor.sendToPlayer(player,new Preview(aperture.a.pane(),true,aperture.up(),dst.x,dst.y,dst.z,view));
++               if(PortalCloudAtmosphereQa.ENABLED)PortalCloudAtmosphereQa.send(aperture.dst,player,flight.sceneId);
+                if(!flight.sent)LOG.info("NATIVE_CLOUD public preview sent pane={} destination={} opener={} observedWidthQA={}",aperture.a.pane(),aperture.dst.dimension().location(),player.getUUID().equals(aperture.a.owner()),ApertureWidthQa.SIDE);
+                flight.sent=true;
+             }
