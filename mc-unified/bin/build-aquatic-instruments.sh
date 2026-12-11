@@ -61,6 +61,10 @@ TROMBONE_SOURCE="${AQUATIC_TROMBONE_SOURCE:-$N/../deliverables/aquatic-audio-sou
 if [ -f "$TROMBONE_SOURCE/verified.json" ]; then
   python3 "$S/stage_trombone_notes.py" "$TROMBONE_SOURCE" "$O/staged-audio"
 fi
+# The horn bank is opt-in until its manual controller and its live QA pass.
+if [[ -n "${AQUATIC_HORN_SOURCE:-}" ]]; then
+  python3 "$S/stage_horn_notes.py" "$AQUATIC_HORN_SOURCE" "$O/staged-audio"
+fi
 "$J/jar" --update --file "$O/mod.jar" -C "$O/staged-audio" assets
 install -m 0644 "$O/mod.jar" "$F"
 "$J/jar" tf "$F" | grep -Fx "aquaticorchestra-performance.client.mixins.json"
