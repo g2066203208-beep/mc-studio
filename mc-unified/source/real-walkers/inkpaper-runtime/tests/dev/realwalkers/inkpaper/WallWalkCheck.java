@@ -43,6 +43,13 @@ public final class WallWalkCheck{
    require(fold(scene,wall,dir)==null);
    scene.solid.add(inside);
    var f=fold(scene,wall,dir);require(f!=null&&supportsFold(scene,f));
+   for(int sign:new int[]{-1,1}){
+    var side=facing.tangent(sign);
+    require(horizontalSide(scene,f,sign)==side);
+    scene.solid.add(inside.add(side).add(f.floor()));
+    require(horizontalSide(scene,f,sign)==null);
+    scene.solid.remove(inside.add(side).add(f.floor()));
+   }
    var edge=end.add(f.floor());var dest=inside.add(f.floor());
    for(var block:new Cell[]{edge,dest,edge.add(facing)}){
     scene.solid.add(block);require(fold(scene,wall,dir)==null);scene.solid.remove(block);
