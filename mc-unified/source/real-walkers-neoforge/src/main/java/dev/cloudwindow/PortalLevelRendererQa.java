@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 /** One-way opt-in probe: prepare a native destination renderer before the crossing. */
 public final class PortalLevelRendererQa {
     private static final Logger LOG=LoggerFactory.getLogger("portal_native_renderer_qa");
+    private static final boolean ACTIVE_PACK_TEST=Boolean.getBoolean("nativecloud.nativeRendererShaderQa");
+    private static final String TEST_PACK="ComplementaryReimagined_r5.10.zip";
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.nativeRendererAdoptionQa");
     private static boolean installed;
     private static LevelRenderer original;
@@ -22,7 +24,8 @@ public final class PortalLevelRendererQa {
         if(!ENABLED||!installed||target==mc.level||active!=null||rejected==target
             ||prepared!=null&&prepared.level()==target)return;
         try {
-            if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse())return;
+            if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse()
+               &&(!ACTIVE_PACK_TEST||!TEST_PACK.equals(net.irisshaders.iris.Iris.getCurrentPackName())))return;
         }catch(LinkageError ignored){}
         discardPrepared();
         var renderer=new LevelRenderer(mc,mc.getEntityRenderDispatcher(),mc.getBlockEntityRenderDispatcher(),mc.renderBuffers());
