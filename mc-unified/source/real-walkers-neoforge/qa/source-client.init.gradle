@@ -15,6 +15,9 @@ allprojects { p ->
                 client()
                 gameDirectory = qaGameDir.isPresent() ? p.file(qaGameDir.get()) : p.layout.projectDirectory.dir('live-qa').asFile
                 jvmArguments.add('-Xmx3g')
+                if (p.providers.gradleProperty('qaNationSurvey').isPresent()) {
+                    jvmArguments.add('-Drealwalkers.nationSurveyQa=true')
+                }
                 if (p.providers.gradleProperty('qaCeHeaven').isPresent()) {
                     jvmArguments.addAll('-Dangelgate.ceBackend=true',
                         '-Dangelgate.testFlyingStart=true')

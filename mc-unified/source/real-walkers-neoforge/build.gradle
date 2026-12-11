@@ -186,3 +186,10 @@ tasks.register('checkPairedFaces', JavaExec) {
     mainClass = 'dev.cloudwindow.PairedFacesCheck'
 }
 tasks.named('check') { dependsOn 'checkPairedFaces' }
+
+tasks.register('checkNationLayout', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.realwalkers.worldgen.NationLayoutPlannerCheck'
+}
+tasks.named('check') { dependsOn 'checkNationLayout' }

@@ -44,7 +44,8 @@ final class StarterSettlements {
 
    static void generate(ServerStartedEvent var0) {
       ServerLevel var1 = var0.getServer().overworld();
-      if (NEW.remove(var1) && !Boolean.getBoolean("realwalkers.skipStarterSettlements")) {
+      if (NEW.remove(var1) && !Boolean.getBoolean("realwalkers.skipStarterSettlements")
+         && !dev.realwalkers.worldgen.NationSurvey.ENABLED) {
          SettlementMap var2 = SettlementMap.get(var1);
          if (!var2.hasDefaultLayout()) {
             ChunkPos var3 = new ChunkPos(var1.getSharedSpawnPos());

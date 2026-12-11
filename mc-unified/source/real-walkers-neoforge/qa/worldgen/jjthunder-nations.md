@@ -14,3 +14,14 @@ Minecraft 1.21.1，`pack_format=48`。使用独立新世界的数据包，不覆
 2. 在独立新世界从两座首都和三个小镇开始。首都优先连续可建陆地，水、洞口及悬崖排除；用航点寻路实走并确认道路没有跳沟或传送，成功才扩展到 16 阵营。
 3. 用固定种子和固定区块范围记录原版 vs JJ 的生成耗时、内存峰值、路网可达，以及 NPC 跑线时的 tick 耗时。首次区块生成和区块已存在的结果分别统计。首次只生成小范围，不直接整图预生成。
 4. 天堂入口回归必须单验：旧入口默认跟随主世界最大 Y，JJ 会把原版 y319 的入口推到 y2031；不能把新上限默认当作城镇到天堂的合理入口。先在 JJ 测试设置保留已知门高近 y319，并检查实际地形净空。保持正式门高/坠落返回不动，直到确认新世界的可靠选址和往返。
+
+## Source QA command
+
+Use `-PqaNationSurvey` when starting the independent JJ development source
+client with `qa/source-client.init.gradle`. This disables the old spawn grid
+only in the new survey test; it does not change the public default.
+An operator can run `/nationplan 48` for a 97×97 chunk window. It samples
+up to eight already loaded chunks per tick and does not force load unexplored
+chunks; the graph solver receives an immutable snapshot. An incomplete survey
+reports missing sites rather than painting or teleporting anything. Check the
+suggested lines at block level before creating terrain, buildings or NPC jobs.
