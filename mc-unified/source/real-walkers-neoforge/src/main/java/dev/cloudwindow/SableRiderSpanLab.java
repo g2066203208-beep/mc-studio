@@ -42,7 +42,8 @@ public final class SableRiderSpanLab {
     static final boolean ROUND_TRIP=SHOWCASE&&!PARK_QA&&Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa");
     private static final long ROUND_TRIP_NS=600_000_000_000L;
     private static long roundTripStarted;
-    private static int downLegs,upLegs,departUntil;
+    private static int downLegs,upLegs;
+    private static final ScenicFlightProfile scenic=new ScenicFlightProfile();
     private static boolean finishAfterContact;
     private static ShipPortalSpan.Aperture flightGate(){
         if(!ROUND_TRIP||craft==null||craft.getLevel().dimension().equals(angelgate.Gate.HEAVEN))return FLOOR;
@@ -89,7 +90,7 @@ public final class SableRiderSpanLab {
                 attemptHandoff=Boolean.getBoolean("nativecloud.sableOccupiedTransferQa");
                 if(ROUND_TRIP&&(!attemptHandoff||!SableOccupiedScenePrewarm.ENABLED))
                     throw new IllegalStateException("round-trip needs occupied transfer and destination scene prewarm");
-                roundTripStarted=0;downLegs=upLegs=departUntil=0;finishAfterContact=false;
+                roundTripStarted=0;downLegs=upLegs=0;finishAfterContact=false;scenic.startApproach();
                 var b=craft.getPlot().getBoundingBox();var local=new ArrayList<BlockPos>();
                 for(int x=b.minX();x<=b.maxX();x++)for(int y=b.minY();y<=b.maxY();y++)for(int z=b.minZ();z<=b.maxZ();z++){
                     var p=new BlockPos(x,y,z);if(!level.getBlockState(p).isAir())local.add(p);
@@ -158,12 +159,8 @@ public final class SableRiderSpanLab {
                     expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);
                     LOG.error("SABLE_ROUND_TRIP_FAIL native deck contact {}/24",postDeck);return;
                 }
-                if(ROUND_TRIP&&finishAfterContact){
-                    expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);
-                    LOG.info("SABLE_ROUND_TRIP_PHYSICAL_COMPLETE hull={} down={} up={} seconds={} visualPass=false npcPass=false",
-                        craft.getUniqueId(),downLegs,upLegs,(System.nanoTime()-roundTripStarted)/1_000_000_000L);
-                    return;
-                }
+                // Even the last crossing must leave room beyond the plane; completion is
+                // checked by the scenic controller, not immediately on the 24th contact tick.
             }
         }
         if(expires==0)return;
@@ -216,12 +213,23 @@ public final class SableRiderSpanLab {
             if(SHOWCASE&&released&&craft.getLevel()==rider.serverLevel()){
                 double targetSpeed=PARK_QA?parkSpeed(craft,deckContact,age): -4;
                 if(ROUND_TRIP){
-                    // Depart the plane for forty actual ticks after transfer; only then reverse.
-                    int forward=flightGate().forward();
-                    targetSpeed=(e.getServer().getTickCount()<departUntil||finishAfterContact)?-forward*4:forward*4;
-                    // A fresh target mesh ACK is required before moving back toward the plane.
-                    if(e.getServer().getTickCount()>=departUntil&&!finishAfterContact&&!SableOccupiedScenePrewarm.ready(rider))
-                        targetSpeed=0;
+                    var gate=flightGate();
+                    var bounds=craft.boundingBox();
+                    double clearance=ScenicFlightProfile.clearance(gate.sourcePlane(),gate.forward(),bounds.minY(),bounds.maxY());
+                    var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft);
+                    var phase=scenic.phase();
+                    targetSpeed=scenic.tick(gate.forward(),clearance,body.getLinearVelocity().y(),
+                        !finishAfterContact&&SableOccupiedScenePrewarm.ready(rider)&&deckContact);
+                    if(phase!=scenic.phase()||age%100==0)
+                        LOG.info("SABLE_SCENIC_FLIGHT phase={} clearance={} measuredVy={} requestedVy={} holdTicks={}",
+                            scenic.phase(),clearance,body.getLinearVelocity().y(),targetSpeed,scenic.holdTicks());
+                    if(finishAfterContact&&postStart==0&&scenic.holdTicks()>=ScenicFlightProfile.HOLD_TICKS&&deckContact){
+                        controlShowcaseDescent(craft,0);
+                        expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);
+                        LOG.info("SABLE_ROUND_TRIP_PHYSICAL_COMPLETE hull={} down={} up={} seconds={} clearance={} visualPass=false npcPass=false",
+                            craft.getUniqueId(),downLegs,upLegs,(System.nanoTime()-roundTripStarted)/1_000_000_000L,clearance);
+                        return;
+                    }
                 }
                 controlShowcaseDescent(craft,targetSpeed);
                 if(age%(PARK_QA?100:30)==0){
@@ -283,7 +291,7 @@ public final class SableRiderSpanLab {
                         blocks=List.copyOf(movedBlocks);deck=deck.offset(dx,by,dz);
                         other=former;before=false;sharedFrames=groundedInSpan=seamVetoTicks=0;
                         previousLocal=null;apertureEpoch++;
-                        departUntil=e.getServer().getTickCount()+40;
+                        scenic.afterCrossing(flightGate().forward(),dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft).getLinearVelocity().y());
                         expires=e.getServer().getTickCount()+1200;
                         finishAfterContact=System.nanoTime()-roundTripStarted>=ROUND_TRIP_NS&&downLegs>0&&upLegs>0;
                         if(!finishAfterContact)SableOccupiedScenePrewarm.begin(rider,other,rider.getBlockX(),rider.getBlockZ());

@@ -22,6 +22,24 @@ public final class OccupiedRoundTripProtocolCheck {
             int wire=HeavenReturnWindow.encodeHeight(y,width);
             require(HeavenReturnWindow.decodeWidth(wire)==width&&HeavenReturnWindow.decodeHeight(wire,width)==y,"width and height roundtrip");
         }
+        require(ScenicFlightProfile.clearance(120,1,90,92)==28,"down clearance uses top of hull");
+        require(ScenicFlightProfile.clearance(127,-1,155,161)==28,"up clearance uses bottom of hull");
+        var profile=new ScenicFlightProfile();
+        profile.afterCrossing(1,-1.8);
+        double prev=-1.8;
+        for(int i=0;i<80;i++){
+            double v=profile.tick(1,5,-1.8,true);
+            require(Math.abs(v-prev)<=ScenicFlightProfile.MAX_STEP+1e-9&&v<=0,"gentle departure without early reverse");
+            prev=v;
+        }
+        for(int i=0;i<ScenicFlightProfile.HOLD_TICKS-1;i++){
+            profile.tick(1,28,0,true);
+            require(profile.phase()!=ScenicFlightProfile.Phase.APPROACH,"hold duration");
+        }
+        profile.tick(1,28,0,false);
+        require(profile.phase()==ScenicFlightProfile.Phase.HOLD,"wait for acknowledged target");
+        profile.tick(1,28,0,true);
+        require(profile.phase()==ScenicFlightProfile.Phase.APPROACH,"return after clearance and hold");
         System.out.println("OCCUPIED_ROUND_TRIP_PROTOCOL PASS (geometry and encoding only; not Minecraft flight)");
     }
     static void require(boolean v,String why){if(!v)throw new AssertionError(why);}
