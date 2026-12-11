@@ -332,9 +332,18 @@ public final class SceneClient {
       PortalSwitchTiming.mark(PortalSwitchTiming.Phase.FIRST_TARGET_STAGE);
       Vec3 eye=event.getCamera().getPosition();
       int cx=(int)Math.floor(eye.x)>>4,cz=(int)Math.floor(eye.z)>>4;
-      if(!HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)
-         ||!HeavenReturnWindow.contains(prepared.paneCz,cz,prepared.width)
-         ||!RenderHandoffLease.cameraWithinVerticalWindow(prepared.width,prepared.anchorY,mc.player.getEyeY(),eye.y)){
+      boolean cameraInside=HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)
+         &&HeavenReturnWindow.contains(prepared.paneCz,cz,prepared.width)
+         &&RenderHandoffLease.cameraWithinVerticalWindow(prepared.width,prepared.anchorY,mc.player.getEyeY(),eye.y);
+      // The tethered third-person camera is not the cross-dimension arrival point.
+      var feet=mc.player.blockPosition();
+      boolean loadedPlayerColumn=HeavenReturnWindow.contains(prepared.paneCx,feet.getX()>>4,prepared.width)
+         &&HeavenReturnWindow.contains(prepared.paneCz,feet.getZ()>>4,prepared.width)
+         &&mc.level.getChunkSource().getChunk(feet.getX()>>4,feet.getZ()>>4,ChunkStatus.FULL,false)!=null;
+      boolean rearCapture=Boolean.getBoolean("nativecloud.portalShowcaseCameraQa")&&RenderHandoffLease.thirdPersonMayRender(
+         prepared.width,event.getCamera().isDetached()&&event.getCamera().getEntity()==mc.player,
+         loadedPlayerColumn,eye.distanceToSqr(mc.player.getEyePosition()));
+      if(!cameraInside&&!rearCapture){
          if(prepared.skyDeckQa&&!prepared.reportedOutside){
             prepared.reportedOutside=true;
             LOG.info("NATIVE_SCENE sky-deck camera out of aperture eye={} anchor={} pane={},{}",eye,prepared.anchorY,prepared.paneCx,prepared.paneCz);
@@ -347,6 +356,11 @@ public final class SceneClient {
          releaseCarry(); return;
       }
       prepared.lease.arrivedFrame(now);
+      if(rearCapture&&!prepared.reportedRearCapture){
+         prepared.reportedRearCapture=true;
+         LOG.info("NATIVE_SCENE third-person arrival from ready rider column eye={} player={} oldWindowAccepted={}",
+            eye,feet,cameraInside);
+      }
       // A compiled player AIR section alone cannot prove the destination terrain drew.
       // While vanilla is still asking to paint its loading screen, submit the actual
       // detached geometry and only release early on confirmed live rendering later.
@@ -434,7 +448,7 @@ public final class SceneClient {
       final long armedAt = System.nanoTime();
       final RenderHandoffLease lease;
       final boolean skyDeckQa;
-      boolean reportedFirstDraw,reportedOutside,reportedEligible;
+      boolean reportedFirstDraw,reportedOutside,reportedEligible,reportedRearCapture;
       int liveStableFrames,mergeFrames;
 
       Carry(DetachedDestination var1, int var2, int var3, int var4,int width,boolean skyDeckQa) {
