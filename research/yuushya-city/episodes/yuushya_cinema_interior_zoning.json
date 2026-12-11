@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "yuushya_cinema_interior_zoning",
+  "category": "cinema",
+  "status": "candidate",
+  "reference_sources": [
+    {
+      "url": "https://www.unic-cinemas.org/fileadmin/CinemaAuditoriumDesign_v1.0.pdf#page=40",
+      "lesson": "Use tiered audience seating and clear cross aisles; verify views against the screen with actual seat models."
+    },
+    {
+      "url": "https://modrinth.com/mod/interiors/gallery",
+      "lesson": "Create: Interiors has configurable padded chairs that can form a row; use seat divisions rather than a continuous lounge sofa for regular auditorium seating."
+    },
+    {
+      "url": "https://modrinth.com/mod/create-deco",
+      "lesson": "Use Create Deco for localized aisle lighting, railings and metal trim, not as the auditorium chair source."
+    }
+  ],
+  "design_rules": [
+    "空间先分区，再摆件：先划主路、门扇净区、前厅和银幕前留白，再确定密集功能岛；通道与留白不是待填充区域。 Zone the room before choosing assets.",
+    "紧凑式小块内饰群：每组只服务一个动作，有柜台/餐桌/银幕等明确锚点；小部件贴锚点布置，不向全房间均匀撒点。 Keep compact object clusters bounded by their functional zone.",
+    "座椅朝向按行为目标检验：餐椅面向自己的桌沿，吧椅面向柜台，影院座椅面向银幕；候场座椅按对坐、窗景或墙边长坐的功能确定方向。 Verify model front after blockstate transforms; do not equate facing label with visual front.",
+    "影院密集区只在阶梯座席带和票售/零食柜台附近；将银幕前缓冲、门区、中/侧走道和可达轮椅位标为禁铺家具区。",
+    "影院普通座先打样 Create: Interiors 软椅单座与连排扶手组合；Create Deco 用于栏杆、低位灯、金属收边；不新增无必要依赖。",
+    "Apply zoning and orientation checks to existing buildings during their next audit, not only to new cinema designs."
+  ],
+  "observed_user_feedback": [
+    "紧凑式小块内饰群",
+    "先用大块空间划出空旷区、密集区",
+    "不要随机填满房间",
+    "检查其他建筑的凳子放反",
+    "把每次工作中的失误与验收证据回流到现有建筑学习流程"
+  ],
+  "metrics": {
+    "source_blueprint": "construction-library/blueprints/yuushya_cinema.nbt",
+    "source_blob_sha": null,
+    "dimensions": [
+      64,
+      18,
+      48
+    ],
+    "old_seats": 144,
+    "old_seat_block": "yuushya:chair_red_concrete",
+    "old_seat_state": "facing=south",
+    "screen_z": 41,
+    "native_runtime": "not_run",
+    "visual_review": "original catalog cover and static model/state inspection only"
+  },
+  "failed_checks": [
+    "Baseline: thin-legged dining-style model used for 144 auditorium seats; rejected for cinema seating.",
+    "Orientation: static model geometry suggests existing chairs may face away from the screen (back transformed to south); runtime/3D confirmation pending. Do not mark other buildings as failing before review."
+  ],
+  "pending": [
+    "Store interior_zone masks and anchor groups in the candidate generator; verify zero furniture in reserved clearance and connected entrance → counter / halls → exits routes.",
+    "For each seating block store block ID/state, visual front transform, target and expected direction; catch a deliberately reversed chair in tests.",
+    "Compare two rows against a screen and a real player eye point; verify seat collisions, armrest seams, stair access, and web rendition; save front/side/interior evidence.",
+    "Audit shop, cafe, restaurant and hall seating against its actual anchors; retain verified corrections and negative examples.",
+    "Only promote after visual and native runtime checks. This is retrieved training data, not evidence of neural weight training."
+  ],
+  "tags": [
+    "cinema",
+    "auditorium",
+    "interior",
+    "zoning",
+    "clearance",
+    "seating",
+    "orientation",
+    "sightline",
+    "空旷区",
+    "密集区",
+    "朝向",
+    "椅子",
+    "电影院"
+  ]
+}

@@ -1,0 +1,72 @@
+name: Yuushya exhaustive knowledge export
+on:
+  push:
+    paths:
+      - 'projects/instance-cloud-20261206/tooling/YuushyaKnowledgeExport.java'
+      - '.github/workflows/yuushya-knowledge-export.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install exact cloud pack
+        run: python3 projects/instance-cloud-20261206/tooling/install.py --destination "$RUNNER_TEMP/cloud-minecraft"
+      - name: Install virtual display
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
+      - name: Export all native Yuushya IDs, states and sampled geometry
+        run: |
+          set -euo pipefail
+          p=projects/instance-cloud-20261206/tooling
+          dest="$RUNNER_TEMP/cloud-minecraft/native/src/main/java/dev/reme/workshop"
+          mkdir -p "$dest" native-audit
+          cp "$p/YuushyaKnowledgeExport.java" "$dest/"
+          export YUUSHYA_KNOWLEDGE_EXPORT="$PWD/native-audit/yuushya-knowledge.json"
+          log="$RUNNER_TEMP/yuushya-knowledge.log"
+          timeout --kill-after=10s 50m bash "$p/start-linux.sh" "$RUNNER_TEMP/cloud-minecraft" > "$log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 2900); do
+            if grep -q YUUSHYA_KNOWLEDGE_WRITTEN "$log" && test -s "$YUUSHYA_KNOWLEDGE_EXPORT"; then
+              python3 "$p/check-launch.py" "$log" > native-audit/loader-summary.json
+              python3 - <<'PY'
+          import json
+          from pathlib import Path
+          x=json.loads(Path("native-audit/yuushya-knowledge.json").read_text())
+          assert x["block_count"]==len({r["id"] for r in x["blocks"]})>0
+          assert x["item_count"]==len({r["id"] for r in x["items"]})>0
+          assert x["state_count"]==sum(len(r["states"]) for r in x["blocks"])
+          summary={k:x[k] for k in ("block_count","item_count","state_count")}
+          for kind in ("model","collision","outline","support"):
+              counts={}
+              for r in x["blocks"]:
+                  for s in r["states"]:
+                      st=s[kind]["status"]
+                      counts[st]=counts.get(st,0)+1
+              summary[kind]=counts
+          summary["context"]=x["measurement_context"]
+          Path("native-audit/coverage.json").write_text(json.dumps(summary,indent=2))
+          print(json.dumps(summary,indent=2))
+          PY
+              exit 0
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          echo 'Native export did not complete; last progress and final log lines:'
+          grep -E 'YUUSHYA_KNOWLEDGE_|OutOfMemory|BUILD FAILED|Exception in thread|FATAL' "$log" | tail -80 || true
+          tail -60 "$log" || true
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yuushya-native-knowledge
+          path: native-audit/*.json
+          if-no-files-found: warn

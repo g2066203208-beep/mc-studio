@@ -1,0 +1,49 @@
+name: Yuushya resource inventory and knowledge dataset
+on:
+  push:
+    paths:
+      - 'scripts/yuushya_resource_inventory.py'
+      - 'scripts/test_yuushya_resource_inventory.py'
+      - '.github/workflows/yuushya-resource-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: yuushya-resource-dataset
+  cancel-in-progress: false
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate resource geometry scanner
+        run: python3 -m unittest discover -s scripts -p test_yuushya_resource_inventory.py
+      - name: Download pinned original and generate metadata only
+        run: python3 scripts/yuushya_resource_inventory.py --out "$RUNNER_TEMP/yuushya-data"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yuushya-resource-inventory
+          path: ${{ runner.temp }}/yuushya-data/
+      - name: Persist resource knowledge in dedicated data branch
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch=yuushya-knowledge-data
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch"
+            git checkout -B "$branch" FETCH_HEAD
+          else
+            git checkout --orphan "$branch"
+            git rm -rf --ignore-unmatch .
+          fi
+          mkdir -p resource
+          cp "$RUNNER_TEMP"/yuushya-data/*.json* resource/
+          git add resource
+          git diff --cached --quiet && exit 0
+          git commit -m "Update pinned Yuushya resource metadata"
+          git push origin "HEAD:refs/heads/$branch"

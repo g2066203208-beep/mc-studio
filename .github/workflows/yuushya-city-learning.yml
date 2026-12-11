@@ -1,0 +1,53 @@
+name: Yuushya city learning
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_yuushya_*.mjs'
+      - 'scripts/retrieve_yuushya_city_lessons.mjs'
+      - 'research/yuushya-city/**'
+      - 'projects/minecraft-buildings/library/**'
+      - '.github/workflows/yuushya-city-learning.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-nbt-learning:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Save original structure
+        run: cp projects/minecraft-buildings/library/yuushya_modern_bakery.nbt /tmp/bakery-original.nbt
+      - name: Generate candidate
+        run: node scripts/build_yuushya_modern_bakery.mjs
+      - name: Compare structure bytes and decode through actual viewer
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {gunzipSync} from 'node:zlib';
+          import {readStructure,materials} from './viewer/aero-world/nbt-reader.mjs';
+          const b=fs.readFileSync('projects/minecraft-buildings/library/yuushya_modern_bakery.nbt');
+          assert.deepEqual(gunzipSync(b),gunzipSync(fs.readFileSync('/tmp/bakery-original.nbt')));
+          const n=await readStructure(b);
+          assert.deepEqual(n.dimensions,[16,8,16]);
+          assert.equal(n.blocks.length,629);
+          assert.equal(new Set(n.blocks.map(x=>x.pos.join(','))).size,629);
+          assert.equal(materials(n.blocks).filter(x=>x.id.startsWith('yuushya:')).length,15);
+          const episode=JSON.parse(fs.readFileSync('research/yuushya-city/episodes/yuushya_modern_bakery.json'));
+          assert.equal(episode.metrics.non_air,n.blocks.length);
+          assert.equal(episode.status,'candidate');
+          JS
+      - name: Verify retrieval
+        run: |
+          node scripts/retrieve_yuushya_city_lessons.mjs bakery glazing > /tmp/retrieved.json
+          node -e "const a=require('/tmp/retrieved.json'); if(a[0].id!=='yuushya_modern_bakery'||a[0].score!==2) process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bakery-static-candidate
+          path: |
+            projects/minecraft-buildings/library/yuushya_modern_bakery.nbt
+            showroom-qa/bakery/renovation-report.json
+            research/yuushya-city/episodes/yuushya_modern_bakery.json

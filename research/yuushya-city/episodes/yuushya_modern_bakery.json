@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "id": "yuushya_modern_bakery",
+  "category": "bakery",
+  "status": "candidate",
+  "reference_sources": [
+    {
+      "url": "https://www.archdaily.com/153852/panscape-bakery-ninkipen",
+      "lesson": "A timber-framed showcase and a continuous sales counter become the interior focus."
+    },
+    {
+      "url": "https://www.archdaily.com/1025408/lucky-cookies-bakery-studio-nor",
+      "lesson": "A glazed facade reveals production, equipment and customer activity."
+    },
+    {
+      "url": "https://www.archdaily.com/107940/elektra-bakery-studioprototype-architects",
+      "lesson": "A small linear shop uses the food counter as the organizing element."
+    }
+  ],
+  "design_rules": [
+    "Use a continuous sales counter, keep two-block clearance in public routes.",
+    "Use verified multi-part Yuushya windows and thin slabs, separate service and seating areas.",
+    "Use two materials plus one muted accent; do not inflate wall mass for decoration."
+  ],
+  "observed_user_feedback": [
+    "Avoid full cubes everywhere",
+    "Verify facing and front/back",
+    "Every building independently stored"
+  ],
+  "metrics": {
+    "id": "yuushya_modern_bakery",
+    "size": [
+      16,
+      8,
+      16
+    ],
+    "non_air": 629,
+    "unique_block_ids": 26,
+    "yuushya_unique": 15,
+    "materials": {
+      "yuushya:smooth_stonetile": 94,
+      "yuushya:cut_tile": 132,
+      "minecraft:spruce_planks": 30,
+      "yuushya:potted_bush": 4,
+      "minecraft:stripped_spruce_log": 30,
+      "yuushya:gray_windows_0": 18,
+      "yuushya:gray_windows_door": 4,
+      "yuushya:white_worn_concrete": 54,
+      "yuushya:goods_shelf_snack": 2,
+      "minecraft:spruce_slab": 33,
+      "create:white_seat": 6,
+      "minecraft:glass_pane": 12,
+      "yuushya:goods_shelf_jam": 1,
+      "yuushya:crate": 1,
+      "yuushya:recycle_bin_0": 1,
+      "minecraft:smoker": 2,
+      "minecraft:crafting_table": 1,
+      "minecraft:barrel": 1,
+      "minecraft:cauldron": 1,
+      "yuushya:goods_shelf_milk": 1,
+      "yuushya:refrigerator": 3,
+      "yuushya:light_gray_worn_concrete": 48,
+      "minecraft:glass": 6,
+      "yuushya:slab_green_concrete": 32,
+      "yuushya:slab_smooth_stonetile": 100,
+      "minecraft:sea_lantern": 12
+    },
+    "reachable_cells": 184,
+    "route_targets": {
+      "entrance": [
+        6,
+        3
+      ],
+      "counter": [
+        5,
+        7
+      ],
+      "seating": [
+        8,
+        8
+      ],
+      "staff": [
+        3,
+        9
+      ],
+      "oven": [
+        3,
+        11
+      ],
+      "terrace": [
+        13,
+        6
+      ],
+      "rear_aisle": [
+        8,
+        11
+      ]
+    },
+    "static_checks": {
+      "foundation": true,
+      "bounds": true,
+      "route": true,
+      "unique_positions": true
+    },
+    "palette_source": "construction-library/blueprints/modern_convenience_store.nbt @ 671a388539949375c249c095bbc5855d181354cc (exact Yuushya states reused)",
+    "native_runtime": "not_run",
+    "visual_review": "not_run",
+    "status": "candidate"
+  },
+  "failed_checks": [],
+  "pending": [
+    "native state registry and model/collision checks",
+    "real screenshots and human visual feedback",
+    "publication to construction-library"
+  ],
+  "tags": [
+    "modern",
+    "commercial",
+    "bakery",
+    "single-chunk",
+    "glazing",
+    "counter",
+    "terrace"
+  ]
+}
