@@ -107,3 +107,14 @@ reach the Overworld. Native deck contact was 294/294 straddle ticks and
 visible after passing, but the portal preview still lacks a clear destination
 scene and the camera later clips into the character. This was not a two-way,
 rotating, shader-pack, or visual seamlessness pass.
+
+R53: targeted Heaven-to-Overworld descent, real 26×37 hull and rider; same hull
+and player landed, with 24/24 post-transfer deck contact. Logs explicitly
+confirm the previous camera window rejected the tethered camera (position
+29.17,232.72,0.32; rider block y217); after proof of the actual prepared
+rider column, a prebuilt real target scene submitted before receiving UI
+at 227 ms. Every frame at 49–55 s was reviewed, no ReceivingLevelScreen.
+R52 preceding capture did show it around 49.9 s, not a visual pass. R53 still
+shows a short destination hull draw gap and inadequate gate-side terrain
+view; this is therefore a no-loading-screen check, not a seamless route pass.
+Only the third-person QA path exercised, shader pack off.
