@@ -43,8 +43,8 @@ public final class SableRiderSpanLab {
     private static BlockPos parkLocalMin,parkLocalMax;
     private static final int PARK_DURATION_TICKS=600;
     static long lastShowcaseNativeTouch;
-    static final int TRANSFER_Y=SHOWCASE?97:192;
-    static final ShipPortalSpan.Aperture FLOOR=new ShipPortalSpan.Aperture(ShipPortalSpan.Axis.Y,127.5,-1,
+    static final int TRANSFER_Y=SHOWCASE?angelgate.Gate.ALTITUDE-angelgate.Gate.HEAVEN_FLOOR:192;
+    static final ShipPortalSpan.Aperture FLOOR=new ShipPortalSpan.Aperture(ShipPortalSpan.Axis.Y,SHOWCASE?angelgate.Gate.HEAVEN_FLOOR+.125:127.5,-1,
         new ShipPortalSpan.V(0,TRANSFER_Y,0));
     @SubscribeEvent public static void register(RegisterCommandsEvent e){
         if(!Boolean.getBoolean("nativecloud.sableRiderSpanQa"))return;
@@ -100,7 +100,8 @@ public final class SableRiderSpanLab {
                 }
                 if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
                 expires=server.getTickCount()+(PARK_QA?2200:SHOWCASE?480:SableOccupiedScenePrewarm.ENABLED?240:140);
-                LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}",blocks.size());
+                LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}, sourcePlaneY={}, targetPlaneY={}, deltaY={}",
+                    blocks.size(),FLOOR.sourcePlane(),FLOOR.targetPlane(),TRANSFER_Y);
                 return 1;
             }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
         }));
@@ -261,7 +262,7 @@ public final class SableRiderSpanLab {
                     double by=hull.logicalPose().transformPosition(new Vector3d(x,y,z)).y;
                     low=Math.min(low,by);high=Math.max(high,by);
                 }
-        double midpoint=(low+high)*.5, boundary=127.5;
+        double midpoint=(low+high)*.5, boundary=FLOOR.sourcePlane();
         // Allow a clean retreat so both source and target portions demonstrably disappear/reappear.
         if(parkPhase==1){
             if(low<=boundary+.35)return 4;
