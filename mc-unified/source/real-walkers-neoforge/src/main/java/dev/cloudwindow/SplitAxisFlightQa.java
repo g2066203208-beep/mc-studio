@@ -73,7 +73,7 @@ public final class SplitAxisFlightQa {
             if(nether==null)return 0;
             // Bounded course through the actual surface; one edge of the lowered
             // Heaven floor is visible alongside the X=0 flight line.
-            int floor=server.overworld().getHeight(Heightmap.Types.WORLD_SURFACE,-2,-30);
+            int floor=server.overworld().getHeight(Heightmap.Types.WORLD_SURFACE,-2,30);
             for(int z=-32;z<=39;z++)for(int x=-3;x<0;x++){
                 var b=new BlockPos(x,floor-1,z);
                 if(p.serverLevel().getBlockState(b).isAir())p.serverLevel().setBlockAndUpdate(b,Gate.CLOUD_BLOCK.get().defaultBlockState());
@@ -86,7 +86,7 @@ public final class SplitAxisFlightQa {
             p.getAbilities().flying=true;
             p.getAbilities().setFlyingSpeed(0.010f);
             p.onUpdateAbilities();
-            p.teleportTo(s.origin,-0.35,floor+5,-30,0,8);
+            p.teleportTo(s.origin,-0.35,floor+5,30,180,8);
             LOG.info("X0_AXIS_START trueSource={} trueDestination={} seamX=0 floorY={} targetBaseY={} awaitVisual=true",
                 s.origin.dimension().location(),nether.dimension().location(),floor,TARGET_Y);
             return 1;
@@ -122,7 +122,7 @@ public final class SplitAxisFlightQa {
             PacketDistributor.sendToPlayer(p,new View(s.scene,s.floor,TARGET_Y,true));
             PortalCloudAtmosphereQa.send(s.nether,p,s.scene);
         }
-        if(elapsed%100==1&&s.ready)
+        if(elapsed%100==1)
             LOG.info("X0_AXIS_FLIGHT ageTicks={} dimension={} x={} y={} z={} flying={}",elapsed,p.serverLevel().dimension().location(),p.getX(),p.getY(),p.getZ(),p.getAbilities().flying);
         if(s.pieces>=WIDTH*WIDTH)return;
         int x=FIRST+s.pieces%WIDTH,z=FIRST+s.pieces/WIDTH;

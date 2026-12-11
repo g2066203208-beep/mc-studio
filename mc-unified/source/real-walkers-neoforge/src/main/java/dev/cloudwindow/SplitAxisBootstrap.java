@@ -2,6 +2,7 @@ package dev.cloudwindow;
 
 import dev.realwalkers.mixin.SplitAxisCreateWorldAccess;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
@@ -14,10 +15,19 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 public final class SplitAxisBootstrap {
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("portal_x0_bootstrap");
     private static boolean requested,submitted;
+    private static CameraType previousCamera;
     private SplitAxisBootstrap(){}
     @SubscribeEvent public static void tick(ClientTickEvent.Post event){
-        if(!SplitAxisFlightQa.ENABLED||!Boolean.getBoolean("nativecloud.createFreshAxisSaveQa"))return;
+        if(!SplitAxisFlightQa.ENABLED)return;
         var mc=Minecraft.getInstance();
+        if(SplitAxisFlightQa.client!=null&&previousCamera==null){
+            previousCamera=mc.options.getCameraType();
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        }else if(SplitAxisFlightQa.client==null&&previousCamera!=null){
+            mc.options.setCameraType(previousCamera);
+            previousCamera=null;
+        }
+        if(!Boolean.getBoolean("nativecloud.createFreshAxisSaveQa"))return;
         if(mc.screen instanceof TitleScreen title&&!requested){
             if(mc.getLevelSource().levelExists(SplitAxisFlightQa.WORLD_NAME)){
                 requested=true;
