@@ -211,7 +211,7 @@ public final class SableRiderSpanLab {
             int w=Math.max(1,12-Math.max(0,Math.abs(z)-8));
             for(int x=-w;x<=w;x++){
                 cells.put(anchor.offset(x,0,z),Math.abs(x)==w?trim:b);
-                if(Math.abs(x)<=w-2)cells.put(anchor.offset(x,SHOWCASE?-2:-1,z),hull);
+                if(Math.abs(x)<=w-2)cells.put(anchor.offset(x,-1,z),hull);
                 if(Math.abs(x)==w&&Math.abs(z)>2)cells.put(anchor.offset(x,1,z),trim);
                 if(z>=9&&z<=14&&Math.abs(x)<=3&&(Math.abs(x)==3||z==14)){
                     cells.put(anchor.offset(x,1,z),hull);
