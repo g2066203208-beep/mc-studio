@@ -35,6 +35,49 @@ public final class PortalDestinationIris {
     private static long lastVisibilitySample;
     private static final String CAPTURE_DIR=System.getProperty("nativecloud.portalTargetBufferCapture");
     private static boolean capturedBefore,capturedAfter;
+    private static final boolean DRAW_PROOF=Boolean.getBoolean("nativecloud.portalNativeDrawProofQa");
+    private static int drawQuery,proofCount,proofFbo,proofColor,proofProgram;
+    private static boolean queryOpen;
+    private static String proofPhase;
+
+    public static void beforeNativeTerrainBatch(int batchSize){
+        if(!DRAW_PROOF||active==null||batchSize<=0||proofCount>=8||queryOpen)return;
+        // Shadow depth has a separate framebuffer; witness only the color terrain.
+        if(net.irisshaders.iris.shadows.ShadowRenderer.ACTIVE)return;
+        if(drawQuery!=0){
+            if(org.lwjgl.opengl.GL15.glGetQueryObjecti(drawQuery,org.lwjgl.opengl.GL15.GL_QUERY_RESULT_AVAILABLE)==0)return;
+            int samples=org.lwjgl.opengl.GL15.glGetQueryObjectui(drawQuery,org.lwjgl.opengl.GL15.GL_QUERY_RESULT);
+            LOG.info("PORTAL_NATIVE_DRAW_PROOF phase={} framebuffer={} color0={} program={} samples={}",
+                proofPhase,proofFbo,proofColor,proofProgram,samples);
+            org.lwjgl.opengl.GL15.glDeleteQueries(drawQuery);
+            drawQuery=0;
+            if(++proofCount>=8)return;
+        }
+        int kind=org.lwjgl.opengl.GL15.GL_SAMPLES_PASSED;
+        if(org.lwjgl.opengl.GL15.glGetQueryi(kind,org.lwjgl.opengl.GL15.GL_CURRENT_QUERY)!=0)return;
+        int binding=org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING;
+        int framebuffer=org.lwjgl.opengl.GL11.glGetInteger(binding);
+        if(framebuffer==0)return;
+        int target=org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER;
+        int attachment=org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0;
+        int type=org.lwjgl.opengl.GL30.glGetFramebufferAttachmentParameteri(target,attachment,
+            org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
+        proofColor=type==0?0:org.lwjgl.opengl.GL30.glGetFramebufferAttachmentParameteri(target,attachment,
+            org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+        proofFbo=framebuffer;
+        proofProgram=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL20.GL_CURRENT_PROGRAM);
+        proofPhase=String.valueOf(active.getPhase());
+        drawQuery=org.lwjgl.opengl.GL15.glGenQueries();
+        org.lwjgl.opengl.GL15.glBeginQuery(kind,drawQuery);
+        queryOpen=true;
+    }
+
+    public static void afterNativeTerrainBatch(){
+        if(!queryOpen)return;
+        org.lwjgl.opengl.GL15.glEndQuery(org.lwjgl.opengl.GL15.GL_SAMPLES_PASSED);
+        queryOpen=false;
+    }
+
     public static String veilFingerprint(){
         return active==null||!NATIVE_WORLD?null:"realwalkers-destination-"+pipelineEpoch;
     }
@@ -60,6 +103,8 @@ public final class PortalDestinationIris {
         outputLogged=false;
         lastVisibilitySample=0;
         capturedBefore=false;capturedAfter=false;
+        if(drawQuery!=0){org.lwjgl.opengl.GL15.glDeleteQueries(drawQuery);drawQuery=0;}
+        proofCount=0;
     }
 
     static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz){
@@ -184,6 +229,7 @@ public final class PortalDestinationIris {
             LOG.warn("PORTAL_DESTINATION_IRIS isolated terrain pass failed; not compositing",e);
             return null;
         }finally{
+            afterNativeTerrainBatch();
             active=null;
             targetOverride=null;
             cameraOverride=null;
@@ -220,6 +266,8 @@ public final class PortalDestinationIris {
             var buffers=(net.irisshaders.iris.targets.RenderTargets)f.get(active);
             var albedo=buffers.get(0);
             if(albedo!=null){
+                LOG.info("PORTAL_NATIVE_ALBEDO fb={} main={} alternate={} depth={}",
+                    image.frameBufferId,albedo.getMainTexture(),albedo.getAltTexture(),buffers.getDepthTexture());
                 dumpColor("target-gbuffer-main.png",albedo.getMainTexture(),albedo.getWidth(),albedo.getHeight());
                 dumpColor("target-gbuffer-alt.png",albedo.getAltTexture(),albedo.getWidth(),albedo.getHeight());
             }
