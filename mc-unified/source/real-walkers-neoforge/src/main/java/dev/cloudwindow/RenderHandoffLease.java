@@ -34,8 +34,13 @@ final class RenderHandoffLease {
         return width>=4&&attachedCamera&&loadedPlayerColumn&&Double.isFinite(tetherDistanceSquared)
             &&tetherDistanceSquared>=0&&tetherDistanceSquared<=26.0*26.0;
     }
+    static boolean sameSurveyCenter(int wideX,int wideZ,int wideWidth,int coreX,int coreZ,int coreWidth){
+        // Scene pieces start at the minimum corner, not the central gate chunk.
+        return wideWidth>coreWidth&&coreWidth>0&&2L*wideX+wideWidth==2L*coreX+coreWidth
+            &&2L*wideZ+wideWidth==2L*coreZ+coreWidth;
+    }
     static boolean outsideCore(int firstX,int firstZ,int width,int x,int z){
-        return x<firstX||z<firstZ||x>=firstX+width||z>=firstZ+width;
+        return x<firstX||z<firstZ||x>=(long)firstX+width||z>=(long)firstZ+width;
     }
     boolean expired(long now){
         return started?now-firstArrivalFrame>=drawCap:now-armedAt>=STARTUP_CAP_NS;
