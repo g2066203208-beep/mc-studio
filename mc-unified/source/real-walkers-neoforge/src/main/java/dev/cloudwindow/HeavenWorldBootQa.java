@@ -2,6 +2,7 @@ package dev.cloudwindow;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.gui.components.Button;
@@ -25,7 +26,15 @@ public final class HeavenWorldBootQa {
         if(mc.level!=null){phase=3;return;}
         var screen=mc.screen;
         if(screen==null)return;
-        if(screen!=seen){seen=screen;LOG.info("HEAVEN_QA_SCREEN {}",screen.getClass().getName());}
+        if(screen!=seen){seen=screen;LOG.info("HEAVEN_QA_SCREEN {} title={}",screen.getClass().getName(),screen.getTitle().getString());}
+        if(phase==2&&screen instanceof ConfirmScreen && screen.getTitle().getString().toLowerCase(java.util.Locale.ROOT).contains("experimental")){
+            for(var child:screen.children()){
+                if(child instanceof Button b&&b.active&&b.visible&&b.getMessage().getContents() instanceof TranslatableContents t&&t.getKey().equals("gui.yes")){
+                    LOG.info("HEAVEN_QA_ACCEPT_EXPERIMENTAL disposable world only");
+                    b.onPress();return;
+                }
+            }
+        }
         if(phase==0&&screen instanceof TitleScreen){
             phase=1;
             LOG.info("HEAVEN_QA_OPEN_FRESH");

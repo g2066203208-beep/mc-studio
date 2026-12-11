@@ -25,7 +25,11 @@ for i in $(seq 1 360); do
     if grep -q 'HEAVEN_QA_SCREEN .*AccessibilityOnboardingScreen' "$D/live.log" && ! grep -q 'HEAVEN_QA_OPEN_FRESH' "$D/live.log" && [[ "$i" -ge 10 ]]; then
         python3 "$Q" click:640,688 wait:1
     fi
-    if (( i % 15 == 0 )); then photo "startup-$i"; fi
+    if grep -q 'HEAVEN_QA_SCREEN .*ConfirmScreen.*experimental' "$D/live.log" && ! grep -q 'HEAVEN_QA_ACCEPT_EXPERIMENTAL' "$D/live.log" && (( i % 10 == 0 )); then
+        # Actual screenshot verified this is the experimental world warning Yes button.
+        python3 "$Q" click:480,332 wait:1
+    fi
+    if (( i % 30 == 0 )); then photo "startup-$i"; fi
     sleep 1
 done
 photo entered-world
