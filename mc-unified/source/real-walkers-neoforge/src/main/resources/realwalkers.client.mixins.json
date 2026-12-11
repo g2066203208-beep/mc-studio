@@ -8,6 +8,7 @@
     "PreparedLevelRendererAccess",
     "PortalClientEntityAccess",
     "PortalClientMapAccess",
+    "PortalFancyHullDrawProbeMixin",
     "PortalClientPlayerLevelAccess",
     "PortalPacketWorldAccess",
     "PreparedPortalRespawnMixin",

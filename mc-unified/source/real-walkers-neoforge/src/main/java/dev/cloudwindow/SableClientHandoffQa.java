@@ -89,6 +89,7 @@ public final class SableClientHandoffQa {
                 ||!finite(p.arrival)||!finite(p.certifiedPlotFoot))return;
             lastStage=null;
             handoff=new Pending(p,mc.getConnection(),System.nanoTime()+2_000_000_000L,mc.player.getYRot(),mc.player.getXRot());
+            PortalNativeHullDrawProbe.arm(p.hull,p.from,p.to,mc.getConnection());
             LOG.info("SABLE_CLIENT_HANDOFF armed destination={} hull={}",p.to,p.hull);
         }
         static void seedDestinationPose(ClientPacketListener connection,LocalPlayer player){
