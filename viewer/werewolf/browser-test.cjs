@@ -44,6 +44,22 @@ const fs=require('fs'),assert=require('node:assert/strict');
   await page.locator('[data-view=back]').click();await page.waitForTimeout(300);
   await page.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-back.png'});const camera=await page.evaluate(()=>werewolfQA.camera.position.z);assert(camera<0,'back view');
   await page.close();console.log('WEREWOLF_BROWSER_PASS',label,info,jaws);
+
+  const warden=await browser.newPage({viewport,deviceScaleFactor:1,hasTouch:label==='mobile',isMobile:label==='mobile'});
+  warden.on('pageerror',e=>errors.push(e.message));warden.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+  const wardenUrl=new URL(process.env.WEREWOLF_URL||'http://127.0.0.1:8768/werewolf/');wardenUrl.searchParams.set('character','warden');
+  await warden.goto(wardenUrl.href,{waitUntil:'networkidle',timeout:90000});
+  await warden.waitForFunction(()=>window.wardenQA?.renderer.info.render.triangles>500,null,{timeout:20000});
+  const infoW=await warden.evaluate(()=>({meshes:wardenQA.meshCount,joints:Object.keys(wardenQA.joints).length,triangles:wardenQA.renderer.info.render.triangles,guardians:wardenQA.guardians.length}));
+  assert(infoW.meshes>200);assert(infoW.joints>15);assert(infoW.triangles>1000);assert.equal(infoW.guardians,2);
+  await warden.locator('[data-view=front]').click();await warden.waitForTimeout(300);await warden.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-warden-front.png'});
+  const before=await warden.evaluate(()=>wardenQA.guardians[0].position.y);await warden.waitForTimeout(600);assert.notEqual(await warden.evaluate(()=>wardenQA.guardians[0].position.y),before,'guardian animates');
+  await warden.locator('[data-view=side]').click();await warden.waitForTimeout(300);await warden.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-warden-side.png'});
+  await warden.locator('[data-view=back]').click();await warden.waitForTimeout(300);assert(await warden.evaluate(()=>wardenQA.camera.position.z)<0);await warden.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-warden-back.png'});
+  await warden.locator('#closeup').click();await warden.locator('[data-expr=sleep]').click();await warden.waitForTimeout(200);assert(await warden.evaluate(()=>wardenQA.lids.every(l=>l.visible)));await warden.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-warden-face.png'});
+  await warden.getByRole('button',{name:'巨手显隐'}).click();assert(await warden.evaluate(()=>wardenQA.guardians.every(g=>!g.visible)));
+  await warden.close();console.log('WARDEN_BROWSER_PASS',label,infoW);
+
  }
  await browser.close();assert.deepEqual(errors,[]);
 })().catch(e=>{console.error(e);process.exit(1)});
