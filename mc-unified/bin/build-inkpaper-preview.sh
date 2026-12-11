@@ -16,7 +16,7 @@ mapfile -d '' src < <(find "$S/src" -name '*.java' -print0 |sort -z)
 mapfile -d '' tst < <(find "$S/tests" -name '*.java' -print0 |sort -z)
 "$J/javac" -proc:none --release 21 -cp "$C" -d "$D/classes" "${src[@]}"
 "$J/javac" -proc:none --release 21 -cp "$D/classes:$C" -d "$D/tests" "${tst[@]}"
-for t in WallWalkCheck PaperSkinCheck PaperCameraCheck PaperCreaseCheck; do
+for t in WallWalkCheck PaperSkinCheck PaperCameraCheck PaperCreaseCheck PaperGaitCheck; do
   "$J/java" -cp "$D/tests:$D/classes:$C" dev.realwalkers.inkpaper.$t
 done
 cp "$B" "$D/preview.jar"
