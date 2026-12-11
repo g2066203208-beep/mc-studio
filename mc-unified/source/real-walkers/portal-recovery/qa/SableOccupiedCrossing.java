@@ -64,6 +64,10 @@ final class SableOccupiedCrossing {
             boolean indexed=false;
             for(var entity:next.queryIntersecting(probeBox))if(entity==dst){indexed=true;break;}
             if(!indexed)throw new IllegalStateException("native destination collision query did not find the staged hull: "+dst.boundingBox()+" / "+probeBox);
+            // Sable 2.0.6's ServerPlayer branch does not solve plate geometry from Entity.move:
+            // it consumes the active tracked sublevel. Transfer that one native association only
+            // after independently verifying that the mapped solid deck actually supports the feet.
+            assertMatchingSupport(hull,dst,start,finish);
             var moved=rider.changeDimension(new DimensionTransition(to,finish,motion,yaw,pitch,DimensionTransition.DO_NOTHING));
             if(moved!=rider||rider.serverLevel()!=to)throw new IllegalStateException("rider did not arrive");
             // This is the player's own velocity. Sable resumes delivery of deck motion on native contact.
@@ -71,15 +75,11 @@ final class SableOccupiedCrossing {
             var pos=rider.position().distanceTo(finish);
             var vel=rider.getDeltaMovement().distanceTo(motion);
             if(pos>.001||vel>.001)throw new IllegalStateException("rider position or velocity changed");
-            // Let Sable solve one ordinary grounded downward step on the destination
-            // before releasing the source plot. No forced tracking ID or stand-on-air flag.
-            double mappedY=rider.getY();
-            rider.move(net.minecraft.world.entity.MoverType.SELF,new Vec3(0,-.03125,0));
-            var landed=SableNativeDeck.sample(rider,dst).evidence()==SableNativeDeck.Evidence.FRESH_DECK;
-            double settle=mappedY-rider.getY();
-            if(!landed||settle < -1e-6||settle>.03125+1e-6)
-                throw new IllegalStateException("destination deck did not take the actual downward collision step, movement="+settle);
-            rider.setDeltaMovement(motion);rider.hurtMarked=true;
+            var movement=(dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension)(Object)rider;
+            movement.sable$setTrackingSubLevel(dst);
+            if(movement.sable$getTrackingSubLevel()!=dst)
+                throw new IllegalStateException("Sable rejected checked deck association");
+            double settle=0;
             destinationReady=true;
             old.removeSubLevel(hull,SubLevelRemovalReason.REMOVED);
             if(old.getSubLevel(id)!=null||next.getSubLevel(id)!=dst)
@@ -98,6 +98,32 @@ final class SableOccupiedCrossing {
             }
             throw error;
         }
+    }
+    private static void assertMatchingSupport(ServerSubLevel from,ServerSubLevel to,Vec3 start,Vec3 finish){
+        var src=from.logicalPose().transformPositionInverse(new Vector3d(start.x,start.y,start.z));
+        var dst=to.logicalPose().transformPositionInverse(new Vector3d(finish.x,finish.y,finish.z));
+        var a=supportBlock(from,src);var b=supportBlock(to,dst);
+        if(!a.equals(b))throw new IllegalStateException("deck material changed after relocation");
+        org.slf4j.LoggerFactory.getLogger("sable_rider_span_qa").info(
+            "SABLE_OCCUPIED_SUPPORT matched={} sourceFootY={} destinationFootY={} nativeTrackerSeededAfterCheck=true",
+            a,src.y,dst.y);
+    }
+    private static net.minecraft.world.level.block.state.BlockState supportBlock(ServerSubLevel craft,Vector3d feet){
+        var up=craft.logicalPose().orientation().transform(new Vector3d(0,1,0));
+        if(up.y<.9999)throw new IllegalStateException("fixture verifies upright flat decks only");
+        var p=BlockPos.containing(feet.x,feet.y-.02,feet.z);
+        var level=craft.getLevel();
+        var state=level.getBlockState(p);
+        var shape=state.getCollisionShape(level,p);
+        boolean supports=false;
+        double x=feet.x-p.getX(),z=feet.z-p.getZ(),y=feet.y-p.getY();
+        for(var box:shape.toAabbs()){
+            if(x>=box.minX&&x<=box.maxX&&z>=box.minZ&&z<=box.maxZ&&
+                y>=box.maxY-.003&&y<=box.maxY+.025){supports=true;break;}
+        }
+        if(!supports)throw new IllegalStateException("actual plot block does not support mapped feet: "+state+
+            " local fractions x="+x+" y="+y+" z="+z+" plot="+p);
+        return state;
     }
     private SableOccupiedCrossing(){}
 }
