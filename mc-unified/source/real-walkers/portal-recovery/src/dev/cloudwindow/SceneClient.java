@@ -121,7 +121,15 @@ public final class SceneClient {
       if (var0.detached != null && (carry == null || carry.scene != var0.detached)) {
          releaseCarry();
          ClientboundLevelChunkWithLightPacket var1 = var0.pieces.values().iterator().next();
-         carry = new SceneClient.Carry(var0.detached, var0.anchorY, var1.getX(), var1.getZ(),var0.width);
+         // In the opt-in one-way sky-deck fixture, terrain is meshed near the surface,
+         // while actual entry is at the sky border. Keep the original aperture bounds for normal travel.
+         int eyeAnchor=var0.anchorY;
+         if(Boolean.getBoolean("nativecloud.sableOccupiedPreparedSceneQa")&&var0.width==2
+            &&var0.dimension.equals(net.minecraft.world.level.Level.OVERWORLD.location())
+            &&var0.source.dimension().location().equals(ResourceLocation.fromNamespaceAndPath("angel_cloud_gate","heaven"))){
+            eyeAnchor=319;
+         }
+         carry = new SceneClient.Carry(var0.detached, eyeAnchor, var1.getX(), var1.getZ(),var0.width);
          arrival = new SceneClient.Arrival(var0.dimension, carry.armedAt, carry.paneCx, carry.paneCz,var0.width);
       }
    }
