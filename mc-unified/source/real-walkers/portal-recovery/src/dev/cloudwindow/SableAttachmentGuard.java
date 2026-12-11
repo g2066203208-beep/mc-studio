@@ -40,11 +40,12 @@ public final class SableAttachmentGuard {
     }
 
     public static boolean allowCrossing(Entity entity,String route){
-        if(canTravelIndividually(entity))return true;
+        boolean seamVeto=DeckSeamGateLease.veto(entity);
+        if(!seamVeto&&canTravelIndividually(entity))return true;
         if(Boolean.getBoolean("nativecloud.sableGuardQa")&&entity.getTags().contains("dot_gate_sable_qa")){
             org.slf4j.LoggerFactory.getLogger("native_cloud_sable_qa").info(
-                "GATE_SABLE_INDIVIDUAL_DENIED route={} dimension={} id={} tags={}",
-                route,entity.level().dimension().location(),entity.getUUID(),entity.getTags());
+                "GATE_SABLE_INDIVIDUAL_DENIED route={} dimension={} id={} tags={} seamVeto={}",
+                route,entity.level().dimension().location(),entity.getUUID(),entity.getTags(),seamVeto);
         }
         return false;
     }
