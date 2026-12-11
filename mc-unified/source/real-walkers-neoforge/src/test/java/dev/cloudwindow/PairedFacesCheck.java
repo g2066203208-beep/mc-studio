@@ -28,6 +28,8 @@ public final class PairedFacesCheck {
             var mapped=onFace.add(shift);
             need(mapped.sub(PairedFaces.opening(target,opposite).origin()).dot(mapped.sub(PairedFaces.opening(target,opposite).origin()))<1e-12,"camera and player map to the opposite plane");
             need(PairedFaces.opening(target,opposite).depth(mapped.add(inward))>0,"preserved motion exits the target plane");
+            var sample=PairedFaces.targetBlockSample(PairedFaces.opening(c,face),shift,.5,-.5);
+            need(Math.abs(PairedFaces.opening(target,opposite).depth(sample)-.01)<1e-10,"read block from visible target half");
             var roundTrip=mapped.add(PairedFaces.translation(target,c,opposite)).sub(onFace);
             need(roundTrip.dot(roundTrip)<1e-12,"round-trip coordinate identity");
             var back=c.add(opposite.n.mul(2.2));

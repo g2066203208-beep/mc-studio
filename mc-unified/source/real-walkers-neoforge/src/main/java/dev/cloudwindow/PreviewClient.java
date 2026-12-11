@@ -97,7 +97,11 @@ public final class PreviewClient {
                   origin.x()-next.preview().targetX(),origin.y()-next.destinationY(),origin.z()-next.preview().targetZ());
                if((!PortalDestinationIris.requested()||nativeView!=null)
                   &&drawRealAperture(next.event(),mc,next.destination(),pane,next.camera(),origin,next.preview(),nativeView,
-                     false,next.destinationY(),List.of(pane)))rendered.add(pane);
+                     false,next.destinationY(),List.of(pane))){
+                  drawPairedCutFace(mc,next.destination(),pane,next.camera(),
+                     new V(next.preview().targetX()-origin.x(),next.destinationY()-origin.y(),next.preview().targetZ()-origin.z()));
+                  rendered.add(pane);
+               }
             }
             drawn=!rendered.isEmpty();
             if(drawn)drawPairedSpectrum(rendered,next.camera());
@@ -331,15 +335,96 @@ public final class PreviewClient {
       }
       if(scene==null)return;
       var rendered=new ArrayList<Opening>(panes.size());
-      for(var pane:panes)
-         if(drawRealAperture(event,mc,scene,pane,eye,pairedRenderOrigin(source,pane),
-            address,null,false,target.y(),List.of(pane)))rendered.add(pane);
+      for(var pane:panes){
+         var origin=pairedRenderOrigin(source,pane);
+         if(drawRealAperture(event,mc,scene,pane,eye,origin,address,null,false,target.y(),List.of(pane))){
+            drawPairedCutFace(mc,scene,pane,eye,target.sub(origin));
+            rendered.add(pane);
+         }
+      }
       if(!rendered.isEmpty())drawPairedSpectrum(rendered,eye);
    }
 
    private static V pairedRenderOrigin(V center,Opening pane){
       // Renderer accepts source-minus-destination; game handoff uses the inverse.
       return center.sub(PairedFaces.translation(center,center,pane.face()));
+   }
+
+   /**
+    * Minecraft removes faces between two opaque cubes. When a gate cuts through
+    * those cubes the cut surface is exposed, even though the saved blocks have
+    * not changed. Only emit caps for actual opaque full cubes at the exit.
+    * Fluids and partial models must stay in their native render passes.
+    */
+   private static void drawPairedCutFace(Minecraft mc,DetachedDestination scene,Opening pane,V eye,V toTarget){
+      var atlas=net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS;
+      var layer=RenderType.entityCutoutNoCull(atlas);
+      var waterLayer=RenderType.entityTranslucent(atlas);
+      VertexConsumer out=null;
+      var waterCells=new ArrayList<FluidCutCell>(4);
+      double half=PairedFaces.HALF;
+      var normal=pane.face().n;
+      var want=net.minecraft.core.Direction.valueOf(pane.face().name());
+      var random=net.minecraft.util.RandomSource.create(0);
+      for(double v=-half;v<half;v++)for(double u=-half;u<half;u++){
+         var sample=PairedFaces.targetBlockSample(pane,toTarget,u+.5,v+.5);
+         var at=BlockPos.containing(sample.x(),sample.y(),sample.z());
+         var state=scene.level.getBlockState(at);
+         var fluid=state.getFluidState();
+         if(!fluid.isEmpty()&&state.getCollisionShape(scene.level,at).isEmpty()){
+            var ext=net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid);
+            boolean wall=Math.abs(normal.y())<.5;
+            double height=fluid.getHeight(scene.level,at);
+            if(!wall&&sample.y()>=at.getY()+height)continue;
+            if(wall&&height<=0)continue;
+            var texture=fluid.isSource()?ext.getStillTexture(fluid,scene.level,at):ext.getFlowingTexture(fluid,scene.level,at);
+            if(texture!=null){
+               var sprite=mc.getTextureAtlas(atlas).apply(texture);
+               int argb=ext.getTintColor(fluid,scene.level,at);
+               int light=net.minecraft.client.renderer.LevelRenderer.getLightColor(scene.level,at);
+               waterCells.add(new FluidCutCell(u,v,wall?height:1,sprite,argb,light));
+            }
+            continue;
+         }
+         if(!state.canOcclude()||!state.isSolidRender(scene.level,at)
+             ||!state.isCollisionShapeFullBlock(scene.level,at))continue;
+         var model=mc.getBlockRenderer().getBlockModel(state);
+         random.setSeed(state.getSeed(at));
+         var faces=model.getQuads(state,want,random);
+         var baked=faces.isEmpty()?null:faces.getFirst();
+         var sprite=baked==null?model.getParticleIcon():baked.getSprite();
+         int color=baked!=null&&baked.isTinted()?mc.getBlockColors().getColor(state,scene.level,at,baked.getTintIndex()):0xffffff;
+         var local=pane.from(u+.5,v+.5,.01);
+         int light=net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level,BlockPos.containing(local.x(),local.y(),local.z()));
+         if(out==null)out=BUFFERS.getBuffer(layer);
+         cutVertex(out,pane.from(u,v,-.001).sub(eye),normal,0xff000000|color,light,sprite.getU0(),sprite.getV1());
+         cutVertex(out,pane.from(u+1,v,-.001).sub(eye),normal,0xff000000|color,light,sprite.getU1(),sprite.getV1());
+         cutVertex(out,pane.from(u+1,v+1,-.001).sub(eye),normal,0xff000000|color,light,sprite.getU1(),sprite.getV0());
+         cutVertex(out,pane.from(u,v+1,-.001).sub(eye),normal,0xff000000|color,light,sprite.getU0(),sprite.getV0());
+      }
+      if(out!=null)BUFFERS.endBatch(layer);
+      if(!waterCells.isEmpty()){
+         out=BUFFERS.getBuffer(waterLayer);
+         for(var cell:waterCells){
+            double u=cell.u(),v=cell.v(),h=cell.height();
+            var sprite=cell.sprite();
+            float top=sprite.getV1()+(sprite.getV0()-sprite.getV1())*(float)h;
+            cutVertex(out,pane.from(u,v,-.001).sub(eye),normal,cell.argb(),cell.light(),sprite.getU0(),sprite.getV1());
+            cutVertex(out,pane.from(u+1,v,-.001).sub(eye),normal,cell.argb(),cell.light(),sprite.getU1(),sprite.getV1());
+            cutVertex(out,pane.from(u+1,v+h,-.001).sub(eye),normal,cell.argb(),cell.light(),sprite.getU1(),top);
+            cutVertex(out,pane.from(u,v+h,-.001).sub(eye),normal,cell.argb(),cell.light(),sprite.getU0(),top);
+         }
+         BUFFERS.endBatch(waterLayer);
+      }
+   }
+
+   private record FluidCutCell(double u,double v,double height,net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,
+                               int argb,int light){}
+
+   private static void cutVertex(VertexConsumer out,V p,V n,int argb,int light,float u,float v){
+      out.addVertex((float)p.x(),(float)p.y(),(float)p.z()).setColor(argb)
+         .setUv(u,v).setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+         .setLight(light).setNormal((float)n.x(),(float)n.y(),(float)n.z());
    }
 
    private static final RenderType FACE_SPECTRUM=RenderType.create(

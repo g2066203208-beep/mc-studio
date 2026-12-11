@@ -29,6 +29,11 @@ final class PairedFaces {
         return opening(destination, opposite(face)).origin().sub(opening(source, face).origin());
     }
 
+    /** Block on the visible side of the target seam, not in front of the virtual camera. */
+    static V targetBlockSample(Opening source, V translation, double u, double v) {
+        return source.from(u,v,-.01).add(translation);
+    }
+
     record Pair(int main, int nether) {
         Pair { if (((main | nether) & ~ALL) != 0) throw new IllegalArgumentException("Invalid face mask"); }
         int mask(boolean onNether) { return onNether ? nether : main; }
