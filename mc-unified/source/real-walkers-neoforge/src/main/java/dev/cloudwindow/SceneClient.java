@@ -83,7 +83,8 @@ public final class SceneClient {
          reuseSurveyLevel(var8, liveRadius);
          ClientLevel var10 = var8.detached.level;
          if (var10 instanceof PreparedLevelRendererAccess var11) {
-            var11.realwalkers$attachLiveRenderer(var3);
+            var retained=PortalLevelRendererQa.preparedFor(var10);
+            var11.realwalkers$attachLiveRenderer(retained==null?var3:retained);
             var10.setServerSimulationDistance(var4);
             var8.adopted = true;
             PortalFrameTelemetry.adopted(var8.dimension.toString());
@@ -116,6 +117,11 @@ public final class SceneClient {
          && var2.scene.level == var1
          && var2.scene.modelReady()
          && !var2.lease.expired(System.nanoTime());
+   }
+
+   public static boolean wantsRetainedNativeRenderer(ClientLevel target,LevelRenderer candidate){
+      return carry!=null&&carry.ownsWideLevel&&carry.scene.level==target
+         && PortalLevelRendererQa.preparedFor(target)==candidate;
    }
 
    public static void logDeferredPortalScreen(ClientLevel var0) {
@@ -334,7 +340,10 @@ public final class SceneClient {
    public static void prepareFrame(Pre var0) {
       PortalFrameTelemetry.pre();
       REMOTE.expire(System.nanoTime());
-      if(preservedSurvey!=null&&!liveRotationSurvey(preservedSurvey))discardSurvey();
+      if(preservedSurvey!=null){
+         if(!liveRotationSurvey(preservedSurvey))discardSurvey();
+         else if(preservedSurvey.detached!=null)PortalLevelRendererQa.prepare(Minecraft.getInstance(),preservedSurvey.detached.level);
+      }
       if (carry != null) {
          if (carry.lease.expired(System.nanoTime())) {
             releaseCarry();

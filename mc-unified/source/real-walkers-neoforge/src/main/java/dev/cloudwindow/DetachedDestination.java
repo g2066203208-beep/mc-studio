@@ -425,6 +425,7 @@ final class DetachedDestination implements AutoCloseable {
    public void close() {
       if(this.closed)return;
       this.closed=true;
+      PortalLevelRendererQa.forget(this.level);
       deleteTerrainQueries();
       closeCompileBuffers();
       for (DetachedDestination.Compiled var2 : this.gpuMeshes) {

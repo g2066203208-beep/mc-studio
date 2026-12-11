@@ -1,6 +1,10 @@
 package dev.realwalkers.mixin;
 
 import dev.cloudwindow.SceneClient;
+import dev.cloudwindow.PortalLevelRendererQa;
+import net.minecraft.client.renderer.LevelRenderer;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mutable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,6 +20,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({Minecraft.class})
 abstract class PreparedPortalForcedTickMixin {
+   @Mutable @Final @Shadow public LevelRenderer levelRenderer;
+
+   @Redirect(method="updateLevelInEngines",at=@At(value="INVOKE",
+      target="Lnet/minecraft/client/renderer/LevelRenderer;setLevel(Lnet/minecraft/client/multiplayer/ClientLevel;)V"),require=0)
+   private void realwalkers$chooseRetainedRenderer(LevelRenderer current,ClientLevel target){
+      PortalLevelRendererQa.installed();
+      Minecraft mc=(Minecraft)(Object)this;
+      LevelRenderer selected=PortalLevelRendererQa.transition(mc,current,target);
+      if(selected==null)return;
+      this.levelRenderer=selected;
+      if(PortalLevelRendererQa.activeRenderer(selected)){
+         mc.getEntityRenderDispatcher().setLevel(target);
+      }else selected.setLevel(target);
+   }
+
    @Unique
    private ClientLevel realwalkers$preparedTransition;
 
