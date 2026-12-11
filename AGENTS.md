@@ -34,3 +34,7 @@
 ## 2026-12-06 仓库整理入口
 
 - 先读 [项目索引与归档记录](docs/REPOSITORY_INDEX.md)，区分 Dot 实际实例、独立玩法 Mod 与历史开发骨架。仓库实际为 public；不要上传秘密或将 Dot 私人电脑注册为公开仓库 runner。
+
+## YSM 人物建模 Skill（2026-12-11）
+- 用户请求 YSM 人物、狼人或坚守者娘时，必须先读 `skills/ysm-character-modeling/SKILL.md`。车辆 Skill 不替代角色流程。
+- 未取得实际渲染图并完成参考对照的模型不得替换正式托管页面。功能 CI 通过不等于美术验收。
