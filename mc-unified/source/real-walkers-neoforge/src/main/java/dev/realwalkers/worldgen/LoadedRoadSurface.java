@@ -63,6 +63,18 @@ final class LoadedRoadSurface {
         return (x,z)->Optional.ofNullable(frozen.get(new Column(x,z)));
     }
 
+    /** Retain only complete, loaded chunk observations. Partial or missing rows cannot close a gap. */
+    void appendCompleteTo(RoadSurfaceLedger ledger,long tick) {
+        if(cursor!=chunks.size()*256)throw new IllegalStateException("road survey is not finished");
+        Map<NationLayoutPlanner.Cell,Map<Integer,RoadFootpath.Surface>> byChunk=new HashMap<>();
+        for(var cell:chunks)if(!missing.contains(cell))byChunk.put(cell,new HashMap<>());
+        data.forEach((column,surface)->{
+            var found=byChunk.get(new NationLayoutPlanner.Cell(column.x>>4,column.z>>4));
+            if(found!=null)found.put(RoadSurfaceLedger.localIndex(column.x,column.z),surface);
+        });
+        byChunk.forEach((cell,columns)->ledger.record(cell,tick,columns));
+    }
+
     private static boolean free(ServerLevel level,BlockPos pos) {
         var state=level.getBlockState(pos);
         return state.getFluidState().isEmpty()&&state.getCollisionShape(level,pos).isEmpty();
