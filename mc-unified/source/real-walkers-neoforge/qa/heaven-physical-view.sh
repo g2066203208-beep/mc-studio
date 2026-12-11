@@ -23,7 +23,9 @@ grep -q 'opened via actual survival break.*y=127' "$D/live.log" || exit 41
 cmd 'fill 13 131 -2 20 136 2 air replace angel_cloud_gate:cloud_block'
 cmd 'fill 14 132 -2 24 132 2 minecraft:smooth_stone'
 # Start on real dock; a shallower angle clears its front lip rather than pointing at the floor.
-cmd 'tp @s 16.1 133 0.5 90 49'
+cmd 'tp @s 17.9 133 0.5 90 49'
+# Remove the temporary glass-breaking step after moving to the dock; it sits under the hull keel.
+cmd 'execute in angel_cloud_gate:heaven if block 1 126 0 minecraft:smooth_stone run setblock 1 126 0 minecraft:air'
 sleep 1
 ffmpeg -hide_banner -v warning -nostdin -y -thread_queue_size 64 -f x11grab -framerate 30 -video_size 1280x720 -i "$DISPLAY" -t 70 -an -vf format=yuv420p -c:v libx264 -preset ultrafast -crf 22 -threads 2 -movflags +faststart "$D/raw.mp4" > "$D/capture.log" 2>&1 &
 rec=$!
@@ -33,7 +35,7 @@ finish(){
 }
 trap finish EXIT
 sleep .6
-python "$Q" down:w wait:.31 up:w wait:3.2
+python "$Q" down:w wait:.32 up:w wait:3.2
 for i in $(seq 1 32); do
     if grep -q 'NATIVE_DETACHED built 100 real chunks' "$D/live.log" && grep -q 'NATIVE_TARGET_CLOUD_DRAW' "$D/live.log"; then break; fi
     sleep .65
