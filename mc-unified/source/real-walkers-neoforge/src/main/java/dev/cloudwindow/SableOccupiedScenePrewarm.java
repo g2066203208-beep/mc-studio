@@ -18,7 +18,8 @@ import org.slf4j.LoggerFactory;
 public final class SableOccupiedScenePrewarm {
     public static final boolean ENABLED=Boolean.getBoolean("nativecloud.sableOccupiedPreparedSceneQa");
     private static final boolean ADOPT=Boolean.getBoolean("nativecloud.detachedAdoptTest");
-    private static final long LIFE=Boolean.getBoolean("nativecloud.sableSeamParkQa")?2050:240;
+    private static final boolean SHOWCASE_LEASE=Boolean.getBoolean("nativecloud.portalShowcaseCameraQa");
+    private static final long LIFE=Boolean.getBoolean("nativecloud.sableSeamParkQa")?2050:SHOWCASE_LEASE?1500:240;
     static final int WIDTH=Boolean.getBoolean("nativecloud.sableLargeShowcase")?4:2;
     static final int COUNT=WIDTH*WIDTH;
     private static final int MAX_PACKET_BYTES=900_000;
@@ -38,6 +39,7 @@ public final class SableOccupiedScenePrewarm {
         final Address address;
         final long start;
         int next;
+        long nextSnapshot;
         Integer anchor;
         boolean ack;
         Stage(ServerPlayer player,ServerLevel destination,Address address){
@@ -56,9 +58,17 @@ public final class SableOccupiedScenePrewarm {
     }
     static void pump(ServerPlayer rider){
         var s=stage;
-        if(!ENABLED||s==null||s.player!=rider||s.ack)return;
+        if(!ENABLED||s==null||s.player!=rider||s.ack&&!SHOWCASE_LEASE)return;
         if(!valid(s))throw new IllegalStateException("occupied scene QA expired or changed rider/world");
-        if(s.next>=COUNT)return;
+        if(SHOWCASE_LEASE&&s.ack&&SableRiderSpanLab.craft!=null&&
+           SableRiderSpanLab.craft.getLevel()==rider.serverLevel()&&validColumn(s,rider.position().x,rider.position().z)){
+            long now=s.source.getGameTime();
+            if(now>=s.nextSnapshot){
+                s.nextSnapshot=now+20;
+                PortalCloudAtmosphereQa.send(s.destination,rider,s.token);
+            }
+        }
+        if(s.ack||s.next>=COUNT)return;
         var target=s.destination;
         var pos=new ChunkPos(s.address.chunkX(s.next),s.address.chunkZ(s.next));
         var live=target.getChunkSource().getChunkNow(pos.x,pos.z);
@@ -93,9 +103,14 @@ public final class SableOccupiedScenePrewarm {
     static boolean ready(ServerPlayer p){var s=stage;return !ENABLED||s!=null&&s.player==p&&s.ack&&valid(s);}
     static boolean validArrival(ServerPlayer p,net.minecraft.world.phys.Vec3 expected){
         var s=stage;
-        boolean valid=!ENABLED||ready(p)&&s.address.contains(expected.x,expected.z);
+        boolean valid=!ENABLED||ready(p)&&validColumn(s,expected.x,expected.z);
         if(!valid)LOG.warn("SABLE_SCENE_INVALID active={} ack={} source={} position={} address={}",s!=null,s!=null&&s.ack,p.serverLevel().dimension().location(),expected,s==null?null:s.address);
         return valid;
+    }
+    private static boolean validColumn(Stage s,double x,double z){
+        if(!s.address.contains(x,z))return false;
+        return !SHOWCASE_LEASE||s.destination.getChunkSource().getChunkNow(net.minecraft.util.Mth.floor(x)>>4,
+            net.minecraft.util.Mth.floor(z)>>4)!=null;
     }
     static void discard(ServerPlayer rider){if(stage!=null&&stage.player==rider)stage=null;}
     private static boolean valid(Stage s){return s.player.serverLevel()==s.source&&!s.player.hasDisconnected()&&s.source.getGameTime()-s.start<=LIFE;}
