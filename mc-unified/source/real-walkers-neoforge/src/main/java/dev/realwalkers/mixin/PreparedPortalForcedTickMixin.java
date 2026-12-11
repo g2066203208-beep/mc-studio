@@ -29,6 +29,10 @@ abstract class PreparedPortalForcedTickMixin implements PortalCommitClientAccess
    }
 
    @Mutable @Final @Shadow public LevelRenderer levelRenderer;
+   @Override public void realwalkers$swapPortalViewRenderer(LevelRenderer renderer){
+      this.levelRenderer=renderer;
+   }
+
 
    @Redirect(method="updateLevelInEngines",at=@At(value="INVOKE",
       target="Lnet/minecraft/client/renderer/LevelRenderer;setLevel(Lnet/minecraft/client/multiplayer/ClientLevel;)V"),require=0)

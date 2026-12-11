@@ -17,8 +17,11 @@ import org.slf4j.LoggerFactory;
 /** Experimental independent Iris terrain pass. Never replaces the active game's world or renderer permanently. */
 public final class PortalDestinationIris {
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.portalDestinationIrisQa");
+    private static final boolean NATIVE_WORLD=Boolean.getBoolean("nativecloud.portalNativeWorldRendererQa");
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_destination_iris");
     private static TextureTarget image;
+    private static net.minecraft.client.renderer.LevelRenderer worldRenderer;
+    private static net.minecraft.client.renderer.LightTexture worldLight;
     private static RenderTarget targetOverride;
     private static net.minecraft.client.Camera cameraOverride;
     private static IrisRenderingPipeline active;
@@ -36,6 +39,8 @@ public final class PortalDestinationIris {
 
     public static void discard(){
         if(inDestinationPass())return;
+        if(worldRenderer!=null){worldRenderer.close();worldRenderer=null;}
+        if(worldLight!=null){worldLight.close();worldLight=null;}
         if(destinationPipeline!=null)destinationPipeline.destroy();
         if(image!=null)image.destroyBuffers();
         destinationPipeline=null;
@@ -55,6 +60,11 @@ public final class PortalDestinationIris {
         var activePack=Iris.getCurrentPack().orElse(null);
         if(sky==null||activePack==null||!"ComplementaryReimagined_r5.10.zip".equals(Iris.getCurrentPackName()))return null;
         var sourceTarget=mc.getMainRenderTarget();
+        var sourceRenderer=mc.levelRenderer;
+        var sourceHit=mc.hitResult;
+        var sourceCamera=event.getCamera();
+        var viewAccess=mc instanceof PortalCommitClientAccess access?access:null;
+        if(NATIVE_WORLD&&viewAccess==null)return null;
         var sourceShader=Iris.getPipelineManager().getPipelineNullable();
         var uniforms=net.irisshaders.iris.uniforms.CapturedRenderingState.INSTANCE;
         var oldModel=new Matrix4f(uniforms.getGbufferModelView());
@@ -94,20 +104,42 @@ public final class PortalDestinationIris {
             image.bindWrite(true);
             uniforms.setGbufferModelView(event.getModelViewMatrix());
             uniforms.setGbufferProjection(meshMatrices);
-            destinationPipeline.beginLevelRendering();
-            int draws;
-            try{
-                draws=destination.drawIrisPhase(event,dx,dy,dz,destinationPipeline,false);
-                destinationPipeline.beginTranslucents();
-                draws+=destination.drawIrisPhase(event,dx,dy,dz,destinationPipeline,true);
-            }finally{
-                destinationPipeline.setPhase(WorldRenderingPhase.NONE);
-                destinationPipeline.finalizeLevelRendering();
-            }
-            if(draws<=0)return null;
-            if(!outputLogged){
-                LOG.info("PORTAL_DESTINATION_IRIS finalized {} real destination terrain layers; distinctView=true daylight={}",draws,sky.daylight());
-                outputLogged=true;
+            if(NATIVE_WORLD){
+                if(worldRenderer==null){
+                    worldRenderer=new net.minecraft.client.renderer.LevelRenderer(mc,mc.getEntityRenderDispatcher(),
+                        mc.getBlockEntityRenderDispatcher(),new net.minecraft.client.renderer.RenderBuffers(1));
+                    worldLight=new net.minecraft.client.renderer.LightTexture(mc.gameRenderer,mc);
+                    viewAccess.realwalkers$swapPortalViewRenderer(worldRenderer);
+                    worldRenderer.setLevel(boundWorld);
+                    worldRenderer.onResourceManagerReload(mc.getResourceManager());
+                }else viewAccess.realwalkers$swapPortalViewRenderer(worldRenderer);
+                mc.hitResult=null;
+                worldLight.tick();
+                worldLight.updateLightTexture(1f);
+                worldRenderer.prepareCullFrustum(cameraOverride.getPosition(),event.getModelViewMatrix(),meshMatrices);
+                worldRenderer.renderLevel(mc.getTimer(),false,cameraOverride,mc.gameRenderer,worldLight,
+                    event.getModelViewMatrix(),meshMatrices);
+                if(!outputLogged){
+                    LOG.info("PORTAL_DESTINATION_NATIVE finalized target renderer dimension={} daylight={}; active gameplay level restored on exit",
+                        boundWorld.dimension().location(),sky.daylight());
+                    outputLogged=true;
+                }
+            }else{
+                destinationPipeline.beginLevelRendering();
+                int draws;
+                try{
+                    draws=destination.drawIrisPhase(event,dx,dy,dz,destinationPipeline,false);
+                    destinationPipeline.beginTranslucents();
+                    draws+=destination.drawIrisPhase(event,dx,dy,dz,destinationPipeline,true);
+                }finally{
+                    destinationPipeline.setPhase(WorldRenderingPhase.NONE);
+                    destinationPipeline.finalizeLevelRendering();
+                }
+                if(draws<=0)return null;
+                if(!outputLogged){
+                    LOG.info("PORTAL_DESTINATION_IRIS finalized {} real destination terrain layers; distinctView=true daylight={}",draws,sky.daylight());
+                    outputLogged=true;
+                }
             }
             return image;
         }catch(RuntimeException|LinkageError e){
@@ -119,6 +151,12 @@ public final class PortalDestinationIris {
             targetOverride=null;
             cameraOverride=null;
             mc.level=source;
+            if(NATIVE_WORLD&&viewAccess!=null){
+                viewAccess.realwalkers$swapPortalViewRenderer(sourceRenderer);
+                mc.hitResult=sourceHit;
+                mc.getEntityRenderDispatcher().prepare(source,sourceCamera,mc.crosshairPickEntity);
+                mc.getBlockEntityRenderDispatcher().prepare(source,sourceCamera,sourceHit);
+            }
             ws.setBlockStateIds(oldBlocks); ws.setBlockTypeIds(oldTypes);
             ws.setEntityIds(oldEntities); ws.setItemIds(oldItems); ws.setVertexFormat(oldFormat);
             ws.setAmbientOcclusionLevel(oldAo); ws.setUseSeparateAo(oldSeparateAo);

@@ -176,6 +176,7 @@ public final class PreviewClient {
 
    @SubscribeEvent
    public static void draw(RenderLevelStageEvent var0) {
+      if(DEFERRED_SHADER_QA&&PortalDestinationIris.inDestinationPass())return;
       Minecraft var1 = Minecraft.getInstance();
       if (var0.getStage() == Stage.AFTER_ENTITIES
          && var1.level != null

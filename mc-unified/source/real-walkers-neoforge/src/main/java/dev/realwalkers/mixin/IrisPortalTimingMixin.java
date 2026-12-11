@@ -20,8 +20,13 @@ abstract class IrisPortalTimingMixin {
     private void realwalkers$afterDestroy(CallbackInfo callback){
         PortalSwitchTiming.end(PortalSwitchTiming.Phase.IRIS_DESTROY);
     }
-    @Inject(method="preparePipeline",at=@At("HEAD"),require=0)
-    private void realwalkers$beforePrepare(CallbackInfoReturnable<?> callback){
+    @Inject(method="preparePipeline",at=@At("HEAD"),cancellable=true,require=0)
+    private void realwalkers$beforePrepare(CallbackInfoReturnable<Object> callback){
+        var pipeline=dev.cloudwindow.PortalDestinationIris.pipelineOverride();
+        if(pipeline!=null){
+            callback.setReturnValue(pipeline);
+            return;
+        }
         PortalSwitchTiming.begin(PortalSwitchTiming.Phase.IRIS_PREPARE);
     }
     @Inject(method="preparePipeline",at=@At("RETURN"),require=0)
