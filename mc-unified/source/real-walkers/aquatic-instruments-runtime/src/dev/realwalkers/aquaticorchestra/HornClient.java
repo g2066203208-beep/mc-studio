@@ -32,7 +32,7 @@ public final class HornClient {
     private static net.minecraft.world.item.ItemStack stack;
     private static Note tone;
     private static int band,valves,countdown;
-    private static float yaw;
+    private static final HornEchoHeading HEADING=new HornEchoHeading();
     private static boolean paused, traceReleasePending;
     private static ResourceLocation id(String path){return ResourceLocation.fromNamespaceAndPath(AquaticOrchestra.ID,path);}
 
@@ -59,7 +59,7 @@ public final class HornClient {
             if(TRACE)System.out.println("AQUA_HORN open-refused missing-midi="+unavailable);
             return;
         }
-        level=mc.level;stack=mc.player.getMainHandItem();band=2;valves=0;yaw=mc.player.getYRot();
+        level=mc.level;stack=mc.player.getMainHandItem();band=2;valves=0;HEADING.reset(mc.player.getYRot());
         boolean practice=!Screen.hasShiftDown();
         countdown=practice?40:0;
         input=new HornEchoInput(new HornEchoInput.Voice(){
@@ -107,6 +107,7 @@ public final class HornClient {
             }
             return;
         }
+        HEADING.track(mc.player.getYRot());
         boolean attackDown=breath(mc);
         if(paused){
             paused=false;
@@ -138,11 +139,12 @@ public final class HornClient {
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
         var mc=Minecraft.getInstance();
         if(input==null||e.getStage()!=RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS||mc.level!=level||mc.player==null)return;
-        var p=mc.player.getPosition(e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var p=mc.player.getPosition(partial);
         var camera=e.getCamera().getPosition();
         PoseStack pose=new PoseStack();
         pose.translate(p.x-camera.x,p.y-camera.y+1.72,p.z-camera.z);
-        pose.mulPose(Axis.YP.rotationDegrees(-yaw));pose.translate(0,0,3.1);pose.scale(-.0065f,-.0065f,.0065f);
+        pose.mulPose(Axis.YP.rotationDegrees(-HEADING.render(partial)));pose.translate(0,0,3.1);pose.scale(-.0065f,-.0065f,.0065f);
         var buffers=mc.renderBuffers().bufferSource();
         int midi=HornEchoGuide.pitch(band,valves);
         text(mc,pose,buffers,"圆号   "+name(midi)+"   "+(band+1)+"层  "+buttons(valves),-14,tone==null?0xffe1cf9b:0xfffca859);
