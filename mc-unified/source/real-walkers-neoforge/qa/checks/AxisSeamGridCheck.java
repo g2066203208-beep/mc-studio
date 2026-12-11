@@ -11,6 +11,8 @@ public class AxisSeamGridCheck {
   assert Math.abs(returned.x()-src.x())<1e-12 && returned.y()==src.y() && Math.abs(returned.z()-src.z())<1e-12;
   assert g.crossed(true,0,0.15) && g.crossed(false,100,99.85);
   assert !g.crossed(true,0,0.10) && !g.crossed(false,100,100.20);
+  assert g.ownsBlock(true,-1) && !g.ownsBlock(true,0);
+  assert g.ownsBlock(false,100) && !g.ownsBlock(false,99);
   var reversed=new AxisSeamGrid(a,b,false,0.14);
   assert reversed.crossed(true,0,-0.25) && reversed.crossed(false,100,100.25);
   System.out.println("grid, integer anchors, fraction preserved, forward/reverse hysteresis passed");

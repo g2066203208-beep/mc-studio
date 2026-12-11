@@ -231,13 +231,28 @@ public final class SplitAxisFlightQa {
         }finally{buf.release();}
     }
 
+    private static boolean ownsGridBlock(ServerPlayer p,BlockPos at){
+        return run.link.grid().ownsBlock(p.serverLevel()==run.origin,at.getX());
+    }
     @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent event){
-        if(PHYSICAL&&!event.isCanceled()&&event.getEntity() instanceof ServerPlayer p&&run!=null&&run.player.equals(p.getUUID()))
+        if(PHYSICAL&&!event.isCanceled()&&event.getEntity() instanceof ServerPlayer p&&run!=null&&run.player.equals(p.getUUID())){
+            if(!ownsGridBlock(p,event.getPos())){
+                event.setCanceled(true);
+                LOG.info("X0_REAL_BLOCK denied hidden place dimension={} pos={}",p.serverLevel().dimension().location(),event.getPos());
+                return;
+            }
             LOG.info("X0_REAL_BLOCK place dimension={} pos={} block={}",p.serverLevel().dimension().location(),event.getPos(),event.getPlacedBlock());
+        }
     }
     @SubscribeEvent public static void broken(BlockEvent.BreakEvent event){
-        if(PHYSICAL&&!event.isCanceled()&&event.getPlayer() instanceof ServerPlayer p&&run!=null&&run.player.equals(p.getUUID()))
+        if(PHYSICAL&&!event.isCanceled()&&event.getPlayer() instanceof ServerPlayer p&&run!=null&&run.player.equals(p.getUUID())){
+            if(!ownsGridBlock(p,event.getPos())){
+                event.setCanceled(true);
+                LOG.info("X0_REAL_BLOCK denied hidden break dimension={} pos={}",p.serverLevel().dimension().location(),event.getPos());
+                return;
+            }
             LOG.info("X0_REAL_BLOCK break dimension={} pos={} block={}",p.serverLevel().dimension().location(),event.getPos(),event.getState());
+        }
     }
     static void clearClient(){client=null;}
     private SplitAxisFlightQa(){}

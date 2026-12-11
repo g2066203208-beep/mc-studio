@@ -15,6 +15,13 @@ public record AxisSeamGrid(GridAnchor a,GridAnchor b,boolean positiveFromA,doubl
         return new Point(p.x+((double)to.x-from.x),p.y+((double)to.y-from.y),p.z+((double)to.z-from.z));
     }
 
+    /** The boundary block column belongs to the east side; no invisible neighbor edits. */
+    public boolean ownsBlock(boolean sideA,int blockX){
+        int plane=(sideA?a:b).x;
+        boolean ownsWest=sideA==positiveFromA;
+        return ownsWest?blockX<plane:blockX>=plane;
+    }
+
     public boolean crossed(boolean fromA,double beforeX,double afterX){
         boolean east=fromA==positiveFromA;
         int plane=(fromA?a:b).x;
