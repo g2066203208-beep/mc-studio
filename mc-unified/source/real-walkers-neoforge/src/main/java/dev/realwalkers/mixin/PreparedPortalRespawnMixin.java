@@ -2,6 +2,11 @@ package dev.realwalkers.mixin;
 
 import dev.cloudwindow.PreparedPortalCapacity;
 import dev.cloudwindow.SceneClient;
+import dev.cloudwindow.SableClientHandoffQa;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.function.Supplier;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -20,6 +25,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 abstract class PreparedPortalRespawnMixin implements PreparedPortalCapacity {
     @Shadow private int serverChunkRadius;
     @Override public int realwalkers$portalViewDistance(){return serverChunkRadius;}
+
+    @Inject(method="handleRespawn",at=@At("RETURN"),require=0)
+    private void realwalkers$seedSableArrival(ClientboundRespawnPacket packet,CallbackInfo ci){
+        SableClientHandoffQa.seedDestinationPose((ClientPacketListener)(Object)this,Minecraft.getInstance().player);
+    }
 
     @Redirect(method="handleRespawn",at=@At(value="NEW",target="net/minecraft/client/multiplayer/ClientLevel"),require=0)
     private ClientLevel realwalkers$makeRespawnLevel(ClientPacketListener connection,ClientLevel.ClientLevelData data,

@@ -25,6 +25,7 @@ import java.util.UUID;
 /** Experimental occupied-crossing input handshake, not a permanent attachment or a teleport correction. */
 @EventBusSubscriber(modid="realwalkers")
 public final class SableClientHandoffQa {
+    private static final boolean SEED_DESTINATION=Boolean.getBoolean("nativecloud.sableSeedArrivalPoseQa");
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.sableClientHandoffQa");
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("sable_client_handoff_qa");
     record Prepare(UUID hull,ResourceLocation from,ResourceLocation to,Vec3 arrival,Vec3 certifiedPlotFoot) implements CustomPacketPayload {
@@ -51,8 +52,12 @@ public final class SableClientHandoffQa {
     }
     /** True only while the exact destination client hull finishes its native initial load. */
     public static boolean waitBeforeSend(LocalPlayer player){return ENABLED&&Client.waitBeforeSend(player);}
+    /** Applies the actual server-authored arrival to the new client player before any render. */
+    public static void seedDestinationPose(ClientPacketListener connection,LocalPlayer player){
+        if(ENABLED&&SEED_DESTINATION&&player!=null)Client.seedDestinationPose(connection,player);
+    }
     private static final class Client {
-        private record Pending(Prepare request,ClientPacketListener connection,long deadline) {}
+        private record Pending(Prepare request,ClientPacketListener connection,long deadline,float yaw,float pitch) {}
         private static Pending handoff;
         private static String lastStage;
         private static void report(String stage,Object detail){
@@ -63,12 +68,25 @@ public final class SableClientHandoffQa {
         static void accept(Prepare p){
             if(!ENABLED)return;
             var mc=Minecraft.getInstance();
-            if(mc.level==null||mc.getConnection()==null||p.from.equals(p.to)
+            if(mc.level==null||mc.player==null||mc.getConnection()==null||p.from.equals(p.to)
                 ||!mc.level.dimension().location().equals(p.from)
                 ||!finite(p.arrival)||!finite(p.certifiedPlotFoot))return;
             lastStage=null;
-            handoff=new Pending(p,mc.getConnection(),System.nanoTime()+2_000_000_000L);
+            handoff=new Pending(p,mc.getConnection(),System.nanoTime()+2_000_000_000L,mc.player.getYRot(),mc.player.getXRot());
             LOG.info("SABLE_CLIENT_HANDOFF armed destination={} hull={}",p.to,p.hull);
+        }
+        static void seedDestinationPose(ClientPacketListener connection,LocalPlayer player){
+            var p=handoff;
+            if(p==null||p.connection!=connection||player.connection!=connection||System.nanoTime()>=p.deadline
+                ||!p.request.to.equals(player.level().dimension().location()))return;
+            var arrival=p.request.arrival;
+            var before=player.position();
+            player.moveTo(arrival.x,arrival.y,arrival.z,p.yaw,p.pitch);
+            player.xOld=player.xo=arrival.x;
+            player.yOld=player.yo=arrival.y;
+            player.zOld=player.zo=arrival.z;
+            player.yRotO=p.yaw;player.xRotO=p.pitch;
+            LOG.info("SABLE_CLIENT_HANDOFF seeded authoritative destination pose before first render: {} -> {}",before,arrival);
         }
         static boolean waitBeforeSend(LocalPlayer player){
             var p=handoff;if(p==null)return false;
