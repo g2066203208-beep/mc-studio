@@ -19,6 +19,7 @@ final class HornEchoInput {
         score=practice?new HornEchoPerformance():null;
         mutedUntilRelease=attackAlreadyDown;
     }
+    boolean hasScore(){return score!=null;}
     HornEchoGuide.Cue next(){return score==null?null:score.next();}
     HornEchoPerformance.BreathCue breathCue(){
         return score==null?HornEchoPerformance.BreathCue.COMPLETE:score.breathCue();

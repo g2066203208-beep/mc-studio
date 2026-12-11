@@ -1,6 +1,8 @@
 package dev.realwalkers.aquaticorchestra;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -26,6 +28,7 @@ import org.lwjgl.glfw.GLFW;
 public final class HornClient {
     private static final ResourceLocation ITEM=id("horn");
     private static final boolean TRACE=Boolean.getBoolean("aquaticorchestra.hornTrace");
+    private static final HornEchoGuide.Cue[] CHART=HornEchoGuide.cues();
     private static final String[] NOTES={"C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"};
     private static HornEchoInput input;
     private static net.minecraft.client.multiplayer.ClientLevel level;
@@ -144,16 +147,36 @@ public final class HornClient {
         var camera=e.getCamera().getPosition();
         PoseStack pose=new PoseStack();
         pose.translate(p.x-camera.x,p.y-camera.y+1.72,p.z-camera.z);
-        pose.mulPose(Axis.YP.rotationDegrees(-HEADING.render(partial)));pose.translate(0,0,3.1);pose.scale(-.0065f,-.0065f,.0065f);
+        pose.mulPose(Axis.YP.rotationDegrees(-HEADING.render(partial)));pose.translate(0,0,3.1);pose.scale(-.0115f,-.0115f,.0115f);
         var buffers=mc.renderBuffers().bufferSource();
         int midi=HornEchoGuide.pitch(band,valves);
-        text(mc,pose,buffers,"圆号   "+name(midi)+"   "+(band+1)+"层  "+buttons(valves),-14,tone==null?0xffe1cf9b:0xfffca859);
         var next=input.next();
+        int active=HornEchoPlate.activeIndex(CHART,next);
+        var surfaces=buffers.getBuffer(RenderType.debugQuads());
+        quad(surfaces,pose,-112,-55,112,50,.8f,0xeb0a1822);
+        quad(surfaces,pose,-112,-55,112,-53,.7f,0xff91d9cf);
+        quad(surfaces,pose,-108,-32,108,-31,.65f,0xff39565c);
+        quad(surfaces,pose,-108,31,108,32,.65f,0xff39565c);
+        if(input.hasScore()){
+            for(int i=0;i<CHART.length;i++){
+                int x=HornEchoPlate.tileLeft(i);
+                quad(surfaces,pose,x,-23,x+HornEchoPlate.TILE_WIDTH,-7,.6f,
+                    i==active?0xffffc478:0xff253743);
+            }
+        }
+        buffers.endBatch(RenderType.debugQuads());
+        text(mc,pose,buffers,"圆号  "+name(midi)+"   第 "+(band+1)+" 层  "+buttons(valves),-47,
+            tone==null?0xffeffcff:0xffffd0a1);
+        if(input.hasScore()){
+            for(int i=0;i<CHART.length;i++)
+                textAt(mc,pose,buffers,name(CHART[i].concertMidi()),HornEchoPlate.tileLeft(i)+HornEchoPlate.TILE_WIDTH/2,
+                    -19,i==active?0xff191f25:0xffd7e9ee);
+        }
         if(next!=null){
-            text(mc,pose,buffers,countdown>0?"预备  "+((countdown+19)/20):
+            text(mc,pose,buffers,countdown>0?"准备 "+((countdown+19)/20)+"   ·   山谷号角":
                 "目标 "+name(next.concertMidi())+"  "+(next.band()+1)+"层  "+buttons(next.rotaryValves())+"    命中 "+input.hits()+"/10",
-                0,0xffd1e1cb);
-        }else text(mc,pose,buffers,input.hits()>0?"完成 "+input.hits()+"/10":"自由吹奏 / 练习已结束",0,0xffd1e1cb);
+                1,0xffe9f8ef);
+        }else text(mc,pose,buffers,input.hasScore()?"完成 "+input.hits()+"/10":"自由吹奏",1,0xffe9f8ef);
         if(next!=null&&countdown==0){
             var cue=input.breathCue();
             String timing=switch(cue){
@@ -167,13 +190,13 @@ public final class HornClient {
             };
             int color=switch(cue){
                 case START, RELEASE -> 0xffffce76;
-                case HOLD -> 0xffd1e1cb;
-                case RESET, MISSED -> 0xfff5a19a;
-                default -> 0xffb8d1cd;
+                case HOLD -> 0xffe5f8ef;
+                case RESET, MISSED -> 0xffffb2a8;
+                default -> 0xffaad4d5;
             };
-            text(mc,pose,buffers,timing,14,color);
-        }
-        text(mc,pose,buffers,"左键吹气 · 滚轮换层 · Z / X / C 转阀 · 右键退出",28,0xffb8d1cd);
+            text(mc,pose,buffers,timing,16,color);
+        }else if(!input.hasScore()) text(mc,pose,buffers,"按住左键吹气，松开停音",16,0xffaad4d5);
+        text(mc,pose,buffers,"左键吹气  ·  滚轮换层  ·  Z/X/C 转阀  ·  右键退出",39,0xffc3e3e3);
         buffers.endBatch();
     }
     private static String buttons(int info){
@@ -181,7 +204,17 @@ public final class HornClient {
     }
     private static String name(int midi){return NOTES[Math.floorMod(midi,12)]+(midi/12-1);}
     private static void text(Minecraft mc,PoseStack p,net.minecraft.client.renderer.MultiBufferSource b,String s,int y,int color){
-        mc.font.drawInBatch(s,-mc.font.width(s)/2f,y,color,false,p.last().pose(),b,Font.DisplayMode.NORMAL,0,15728880);
+        textAt(mc,p,b,s,0,y,color);
+    }
+    private static void textAt(Minecraft mc,PoseStack p,net.minecraft.client.renderer.MultiBufferSource b,String s,int x,int y,int color){
+        mc.font.drawInBatch(s,x-mc.font.width(s)/2f,y,color,false,p.last().pose(),b,Font.DisplayMode.NORMAL,0,15728880);
+    }
+    private static void quad(VertexConsumer vertices,PoseStack pose,float x0,float y0,float x1,float y1,float depth,int color){
+        var entry=pose.last();
+        vertices.addVertex(entry,x0,y0,depth).setColor(color);
+        vertices.addVertex(entry,x0,y1,depth).setColor(color);
+        vertices.addVertex(entry,x1,y1,depth).setColor(color);
+        vertices.addVertex(entry,x1,y0,depth).setColor(color);
     }
     private HornClient(){}
 }
