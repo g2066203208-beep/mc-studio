@@ -38,6 +38,55 @@ public final class NationLayoutPlanner {
         public Plan { places = List.copyOf(places); roads = List.copyOf(roads); }
         public boolean complete() { return missingCapitals == 0 && missingTowns == 0; }
     }
+    public enum LinkLimit { WITHIN_BUDGET, TOO_CLOSE, HORIZONTAL_LIMIT, CLIMB_LIMIT, TERRAIN_COST_LIMIT }
+    public record LinkBudget(LinkLimit limit,long horizontalHops,long elevationChange,int maxHops,long minTerrainCost) {}
+    public record AlternateCapitalPair(Cell first,Cell second,LinkBudget budget) {}
+
+    /** Necessary bound only, not a physical path or evidence that intermediate chunks exist. */
+    public static LinkBudget linkBudget(Cell a,Ground groundA,Cell b,Ground groundB,Rules rules,boolean capital) {
+        int min=capital?rules.minCapitalGap:rules.minTownGap;
+        int max=capital?rules.maxCapitalRoad:rules.maxTownRoad;
+        int hops=max/rules.cellSize, risePerHop=rules.cellSize/5;
+        long rise=Math.abs((long)groundA.elevation-groundB.elevation);
+        long horizontal=Math.abs((long)a.x-b.x)+Math.abs((long)a.z-b.z);
+        if(a.distance(b)*rules.cellSize<min)return new LinkBudget(LinkLimit.TOO_CLOSE,horizontal,rise,hops,-1);
+        if(horizontal>hops)return new LinkBudget(LinkLimit.HORIZONTAL_LIMIT,horizontal,rise,hops,-1);
+        long minHops=Math.max(horizontal,(rise+risePerHop-1)/risePerHop);
+        if((minHops-horizontal)%2!=0)minHops++;
+        if(minHops>hops)return new LinkBudget(LinkLimit.CLIMB_LIMIT,horizontal,rise,hops,-1);
+        long best=Long.MAX_VALUE;
+        for(long n=minHops;n<=hops;n+=2){
+            // Evenly distribute net ascent as a lower bound on squared step rises, including detours.
+            long q=rise/n,r=rise%n;
+            long cost=n*rules.cellSize+2*((n-r)*q*q+r*(q+1)*(q+1));
+            best=Math.min(best,cost);
+        }
+        return new LinkBudget(best>2L*rules.maxCapitalRoad?LinkLimit.TERRAIN_COST_LIMIT:LinkLimit.WITHIN_BUDGET,
+            horizontal,rise,hops,best);
+    }
+
+    /** Bounded alternate pairs in observed, sufficiently flat land; inspection only, never registration. */
+    public static List<AlternateCapitalPair> shortlistCapitalPairs(Map<Cell,Ground> terrain,Rules rules,int maxPairs) {
+        if(terrain.size()>MAX_SURVEY_CELLS||maxPairs<1||maxPairs>16)throw new IllegalArgumentException("shortlist budget");
+        var ranked=new ArrayList<>(candidates(terrain,true));
+        ranked.sort(Comparator.comparingDouble(Candidate::quality).reversed()
+            .thenComparingInt(c->c.at.x).thenComparingInt(c->c.at.z));
+        var tiles=new HashSet<Cell>();
+        var retained=new ArrayList<Candidate>();
+        for(var c:ranked){
+            if(tiles.add(new Cell(Math.floorDiv(c.at.x,4),Math.floorDiv(c.at.z,4))))retained.add(c);
+            if(retained.size()>=96)break;
+        }
+        var pairs=new ArrayList<AlternateCapitalPair>();
+        for(int i=0;i<retained.size();i++) for(int j=i+1;j<retained.size();j++){
+            var a=retained.get(i).at;var b=retained.get(j).at;
+            var budget=linkBudget(a,terrain.get(a),b,terrain.get(b),rules,true);
+            if(budget.limit==LinkLimit.WITHIN_BUDGET)pairs.add(new AlternateCapitalPair(a,b,budget));
+        }
+        pairs.sort(Comparator.comparingLong(p->p.budget.minTerrainCost));
+        return List.copyOf(pairs.subList(0,Math.min(maxPairs,pairs.size())));
+    }
+
     private record Candidate(Cell at, double quality) {}
     private record State(Cell at, int cost, int steps) {}
     private record Tree(Map<Cell, State> reached, Map<Cell, Cell> previous) {}
