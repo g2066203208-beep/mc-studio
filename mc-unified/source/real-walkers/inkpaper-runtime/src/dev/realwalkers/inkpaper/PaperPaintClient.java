@@ -62,7 +62,7 @@ public final class PaperPaintClient {
             m.setScreen(new Wheel());
             LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER palette wheel opened right-hand-brush left-hand-palette");
         }else if(e.isAttack()){
-            e.setCanceled(true);e.setSwingHand(false);paint(m);
+            e.setCanceled(true);e.setSwingHand(false);if(Screen.hasControlDown())PaperStars.connectAtCrosshair(m);else paint(m);
         }
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
@@ -85,7 +85,7 @@ public final class PaperPaintClient {
             server(m,p->PaperScene.fold(p.getUUID()));
             LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER temporary canvas folded on crouch release");
         }
-        if(m.screen==null&&m.options.keyAttack.isDown()&&dual)paint(m);else{last=null;previousBoardDot=null;previousAir=null;}
+        if(m.screen==null&&m.options.keyAttack.isDown()&&dual&&!Screen.hasControlDown())paint(m);else{last=null;previousBoardDot=null;previousAir=null;}
     }
     private static void paint(Minecraft m){
         if(board!=null){paintBoard(m);return;}
