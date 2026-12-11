@@ -13,6 +13,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -36,6 +39,23 @@ public final class SplitAxisControls {
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){
         if(SplitAxisFlightQa.SIX_FACES)e.register(OPEN_FACE);
         if(SplitAxisFlightQa.ENABLED&&(!SplitAxisFlightQa.PHYSICAL||SplitAxisFlightQa.MUTABLE_PLANE))e.register(KEY);
+    }
+    @SubscribeEvent public static void attack(InputEvent.InteractionKeyMappingTriggered input){
+        if(!SplitAxisFlightQa.SIX_FACES||input.isCanceled()||!input.isAttack())return;
+        var m=Minecraft.getInstance();
+        var view=SplitAxisFlightQa.client;
+        if(view==null||view.faceMask()<0||m.screen!=null||m.player==null||m.level==null
+            ||!angelgate.Gate.angel(m.player)||m.player.isSpectator())return;
+        if(m.level.dimension()!=Level.OVERWORLD&&m.level.dimension()!=Level.NETHER)return;
+        var eye=m.player.getEyePosition();
+        var hit=PairedFaces.enter(SplitAxisFlightQa.cubeCenter(view.seamX(),view.sourceGround()),
+            NativeCloud.vec(eye),NativeCloud.vec(m.player.getLookAngle()),
+            Math.min(6,m.player.blockInteractionRange()),PairedFaces.ALL);
+        if(hit==null||(view.faceMask()&PairedFaces.bit(hit.face()))!=0)return;
+        if(m.hitResult!=null&&m.hitResult.getType()!=HitResult.Type.MISS
+            &&m.hitResult.getLocation().distanceTo(eye)<hit.time()-1.0e-4)return;
+        input.setCanceled(true);
+        PacketDistributor.sendToServer(new SplitAxisFlightQa.OpenFace(view.control()));
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         if(SplitAxisFlightQa.SIX_FACES){
