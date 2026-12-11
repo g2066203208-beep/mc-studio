@@ -1,0 +1,66 @@
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/SableRiderSpanLab.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/SableRiderSpanLab.java
+@@ -80,7 +80,7 @@
+                 deck=new BlockPos((b.minX()+b.maxX())/2,SHOWCASE?b.minY()+1:b.maxY(),(b.minZ()+b.maxZ())/2);
+                 if(SHOWCASE)setup=true; // Real boarding only; no teleport or forced tracking on the origin side.
+                 if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
+-                expires=server.getTickCount()+(SHOWCASE?220:SableOccupiedScenePrewarm.ENABLED?240:140);
++                expires=server.getTickCount()+(SHOWCASE?480:SableOccupiedScenePrewarm.ENABLED?240:140);
+                 LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}",blocks.size());
+                 return 1;
+             }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
+@@ -140,6 +140,8 @@
+             if(ownsWorld){
+                 var sample=SableNativeDeck.sample(rider,craft);
+                 deckContact=sample.evidence()==SableNativeDeck.Evidence.FRESH_DECK;
++                if(SHOWCASE&&age%10==0&&!released)LOG.info("SABLE_SHOWCASE_BOARDING age={} feet={} evidence={} ground={}",
++                    age,rider.position(),sample.evidence(),rider.onGround());
+                 var local=craft.logicalPose().transformPositionInverse(new Vector3d(rider.getX(),rider.getY(),rider.getZ()));
+                 observedLocal=local;
+                 observedEvidence=sample.evidence();
+@@ -163,6 +165,9 @@
+                     LOG.info("SABLE_RIDER_SPAN_RELEASE native contact observed for {} ticks",onDeck);
+                 }
+             }
++            if(SHOWCASE&&released&&craft.getLevel()==rider.serverLevel()){
++                controlShowcaseDescent(craft);
++            }
+             var state=spanNow();
+             boolean one=SubLevelContainer.getContainer(craft.getLevel()).getSubLevel(state.owner())==craft
+                 &&SubLevelContainer.getContainer(other).getSubLevel(state.owner())==null;
+@@ -196,6 +201,17 @@
+             }
+         }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
+     }
++    // Use velocity/torque through Sable, not pose overrides or scripted player movement.
++    private static void controlShowcaseDescent(ServerSubLevel hull){
++        var handle=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(hull);
++        if(!handle.isValid())return;
++        var v=handle.getLinearVelocity(); var omega=new Vector3d(handle.getAngularVelocity());
++        var up=hull.logicalPose().orientation().transform(new Vector3d(0,1,0));
++        var correction=up.cross(new Vector3d(0,1,0),new Vector3d()).mul(2.4);
++        var dv=new Vector3d(-v.x()*.20,Math.clamp((-4-v.y())*.32,-.65,.65),-v.z()*.20);
++        var dw=correction.sub(omega.mul(.58)).mul(.43);
++        handle.addLinearAndAngularVelocity(dv,dw);
++    }
+     static boolean keepTestRiderWithHull(net.minecraft.world.entity.Entity entity) {
+         if(!SHOWCASE||entity!=rider||craft==null||expires==0||!setup||!released||
+            !rider.isAlive()||rider.isSpectator()||rider.serverLevel()!=craft.getLevel())return false;
+@@ -236,6 +252,8 @@
+                 }
+             }
+         }
++        // The gangway is part of the real moving vessel: it remains attached on descent.
++        for(int z=-1;z<=1;z++)cells.put(anchor.offset(13,0,z),trim);
+         for(int y=1;y<=6;y++)cells.put(anchor.offset(0,y,-9),trim);
+         for(int x=-3;x<=3;x++)cells.put(anchor.offset(x,6,-9),trim);
+         for(var pos:cells.keySet()){
+@@ -244,7 +262,7 @@
+         }
+         cells.forEach((pos,state)->level.setBlockAndUpdate(pos,state));
+         var points=new ArrayList<>(cells.keySet());
+-        LOG.info("SABLE_SHOWCASE_HULL width=25 length=37 blocks={} boarding=manual",points.size());
++        LOG.info("SABLE_SHOWCASE_HULL width=26 length=37 blocks={} boarding=manual",points.size());
+         return dev.ryanhcode.sable.api.SubLevelAssemblyHelper.assembleBlocks(level,anchor,points,
+             dev.ryanhcode.sable.companion.math.BoundingBox3i.from(points));
+     }
