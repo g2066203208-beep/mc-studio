@@ -17,6 +17,8 @@ allprojects { p ->
                 jvmArguments.add('-Xmx3g')
                 if (p.providers.gradleProperty('qaNationSurvey').isPresent()) {
                     jvmArguments.add('-Drealwalkers.nationSurveyQa=true')
+                    def pack = p.providers.gradleProperty('qaJjThunderPack')
+                    if (pack.isPresent()) jvmArguments.add('-Drealwalkers.jjThunderQaPack='+p.file(pack.get()).absolutePath)
                 }
                 if (p.providers.gradleProperty('qaCeHeaven').isPresent()) {
                     jvmArguments.addAll('-Dangelgate.ceBackend=true',
