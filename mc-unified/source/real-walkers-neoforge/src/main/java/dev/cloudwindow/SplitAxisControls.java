@@ -22,6 +22,7 @@ import org.lwjgl.glfw.GLFW;
 public final class SplitAxisControls {
     private static final double LIMIT=8;
     private static final KeyMapping KEY=new KeyMapping("X=0 测试：接缝控制",GLFW.GLFW_KEY_F8,"Real Walkers");
+    private static final KeyMapping OPEN_FACE=new KeyMapping("世界裂口：打开准星这一面",GLFW.GLFW_KEY_G,"Real Walkers");
     private static UUID session;
     private static double seamX;
 
@@ -33,9 +34,17 @@ public final class SplitAxisControls {
         return seamX;
     }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){
+        if(SplitAxisFlightQa.SIX_FACES)e.register(OPEN_FACE);
         if(SplitAxisFlightQa.ENABLED&&(!SplitAxisFlightQa.PHYSICAL||SplitAxisFlightQa.MUTABLE_PLANE))e.register(KEY);
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
+        if(SplitAxisFlightQa.SIX_FACES){
+            while(OPEN_FACE.consumeClick()){
+                var view=SplitAxisFlightQa.client;
+                if(view!=null&&view.faceMask()>=0&&Minecraft.getInstance().screen==null)
+                    PacketDistributor.sendToServer(new SplitAxisFlightQa.OpenFace(view.control()));
+            }
+        }
         if(!SplitAxisFlightQa.ENABLED||SplitAxisFlightQa.PHYSICAL&&!SplitAxisFlightQa.MUTABLE_PLANE)return;
         var mc=Minecraft.getInstance();
         var active=SplitAxisFlightQa.client;

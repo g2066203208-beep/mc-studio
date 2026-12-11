@@ -49,7 +49,7 @@ public final class PreviewClient {
    private static final boolean DEFERRED_SHADER_QA=Boolean.getBoolean("nativecloud.portalDeferredShaderQa");
    private record DeferredAperture(RenderLevelStageEvent event,net.minecraft.client.multiplayer.ClientLevel source,
        DetachedDestination destination, Opening opening,V camera,V origin,Preview preview,
-       SplitAxisFlightQa.View split,double destinationY) {}
+       SplitAxisFlightQa.View split,double destinationY,List<Opening> paired) {}
    private static DeferredAperture deferred;
    private static boolean deferredReported;
 
@@ -85,8 +85,9 @@ public final class PreviewClient {
             next.origin().x()-next.preview().targetX(),next.origin().y()-destY,next.origin().z()-next.preview().targetZ());
          drawn=(!PortalDestinationIris.requested()||nativeView!=null)
             &&drawRealAperture(next.event(),mc,next.destination(),next.opening(),next.camera(),next.origin(),next.preview(),nativeView,
-                next.split()!=null&&(next.source().dimension()==Level.OVERWORLD?
-                   next.camera().x()>next.origin().x():next.camera().x()<next.origin().x()));
+                next.paired().isEmpty()&&next.split()!=null&&(next.source().dimension()==Level.OVERWORLD?
+                   next.camera().x()>next.origin().x():next.camera().x()<next.origin().x()),destY,next.paired());
+         if(drawn&&!next.paired().isEmpty())drawPairedSpectrum(next.paired(),next.camera());
       }finally{
          modelView.popMatrix();
          RenderSystem.applyModelViewMatrix();
@@ -187,6 +188,10 @@ public final class PreviewClient {
          && var1.player != null) {
          if(DEFERRED_SHADER_QA)deferred=null;
          var split=SplitAxisFlightQa.client;
+         if(split!=null&&split.faceMask()>=0&&(var1.level.dimension()==Level.OVERWORLD||var1.level.dimension()==Level.NETHER)){
+            drawPaired(var0,var1,split);
+            return;
+         }
          if(SplitAxisFlightQa.ENABLED&&split!=null&&(var1.level.dimension()==Level.OVERWORLD||
            SplitAxisFlightQa.PHYSICAL&&var1.level.dimension()==Level.NETHER)&&useDeferredShader()){
             var target=SceneClient.splitDestination(split.session());
@@ -196,7 +201,7 @@ public final class PreviewClient {
             if(target!=null){
                Opening side=new Opening(origin,var1.level.dimension()==Level.OVERWORLD?Face.WEST:Face.EAST,144,112);
                Preview address=new Preview(BlockPos.ZERO,true,false,seamX,split.targetGround(),0,List.of());
-               deferred=new DeferredAperture(var0,var1.level,target,side,eye,origin,address,split,split.targetGround());
+               deferred=new DeferredAperture(var0,var1.level,target,side,eye,origin,address,split,split.targetGround(),List.of());
             }
             return;
          }
@@ -243,7 +248,7 @@ public final class PreviewClient {
                      DetachedDestination var11 = SceneClient.preparedFor(current);
                      if(useDeferredShader()){
                         if(var11!=null)deferred=new DeferredAperture(var0,var1.level,var11,var9,var4,var3,current,null,
-                           current.upward()?127.125:Math.ceil(current.targetY())+.125);
+                           current.upward()?127.125:Math.ceil(current.targetY())+.125,List.of());
                         // No pre-composite solid pane and no second draw in the same frame.
                         return;
                      }
@@ -288,6 +293,58 @@ public final class PreviewClient {
             }
          }
       }
+   }
+
+   private static void drawPaired(RenderLevelStageEvent event,Minecraft mc,SplitAxisFlightQa.View view){
+      if(view.faceMask()==0)return;
+      V source=SplitAxisFlightQa.cubeCenter(view.seamX(),view.sourceGround());
+      V target=SplitAxisFlightQa.cubeCenter(view.seamX(),view.targetGround());
+      V eye=NativeCloud.vec(event.getCamera().getPosition());
+      if(source.sub(eye).dot(source.sub(eye))>64*64)return;
+      var panes=new ArrayList<Opening>(3);
+      for(Face face:Face.values()){
+         if((view.faceMask()&PairedFaces.bit(face))==0)continue;
+         Opening pane=PairedFaces.opening(source,face);
+         if(pane.depth(eye)>1e-5)panes.add(pane);
+      }
+      if(panes.isEmpty())return;
+      var scene=SceneClient.splitDestination(view.session());
+      var address=new Preview(BlockPos.ZERO,true,false,target.x(),target.y(),target.z(),List.of());
+      if(useDeferredShader()){
+         if(scene!=null)deferred=new DeferredAperture(event,mc.level,scene,panes.getFirst(),eye,source,address,view,target.y(),List.copyOf(panes));
+         return;
+      }
+      if(scene!=null&&drawRealAperture(event,mc,scene,panes.getFirst(),eye,source,address,null,false,target.y(),panes))
+         drawPairedSpectrum(panes,eye);
+   }
+
+   private static final RenderType FACE_SPECTRUM=RenderType.create(
+      "native_cloud_paired_face_spectrum",DefaultVertexFormat.POSITION_COLOR,Mode.TRIANGLES,16384,false,false,
+      CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+         .setCullState(RenderStateShard.NO_CULL).setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+         .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+         .setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
+
+   private static void drawPairedSpectrum(List<Opening> panes,V eye){
+      var out=BUFFERS.getBuffer(FACE_SPECTRUM);
+      double time=(System.nanoTime()%314_159_265_359L)*1e-9;
+      final int n=14;
+      // Evaluate each lattice sample once per frame; the GPU interpolates the vertex colors.
+      int[][] color=new int[n+1][n+1];
+      for(int y=0;y<=n;y++)for(int x=0;x<=n;x++)
+         color[y][x]=ApertureSpectrum.sample(2.0*x/n-1,2.0*y/n-1,time);
+      for(Opening pane:panes){
+         var p=new V[n+1][n+1];
+         for(int y=0;y<=n;y++)for(int x=0;x<=n;x++)
+            p[y][x]=pane.from((2.0*x/n-1)*PairedFaces.HALF,(2.0*y/n-1)*PairedFaces.HALF,.002);
+         for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+            V a=p[y][x],b=p[y][x+1],c=p[y+1][x+1],d=p[y+1][x];
+            int ca=color[y][x],cb=color[y][x+1],cc=color[y+1][x+1],cd=color[y+1][x];
+            vert(out,a,eye,ca);vert(out,b,eye,cb);vert(out,c,eye,cc);
+            vert(out,a,eye,ca);vert(out,c,eye,cc);vert(out,d,eye,cd);
+         }
+      }
+      BUFFERS.endBatch(FACE_SPECTRUM);
    }
 
    private static void drawRotatingAperture(RenderLevelStageEvent event,Minecraft mc,Preview preview,V source,V eye) {
@@ -348,6 +405,10 @@ public final class PreviewClient {
       return drawRealAperture(var0,var1,var2,var3,var4,var5,var6,null,false);
    }
    private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6, RenderTarget nativeView,boolean invertMask) {
+      return drawRealAperture(var0,var1,var2,var3,var4,var5,var6,nativeView,invertMask,
+         var6.upward()?127.125:Math.ceil(var6.targetY())+.125,List.of());
+   }
+   private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6, RenderTarget nativeView,boolean invertMask,double destY,List<Opening> paired) {
       RenderTarget var7 = var1.getMainRenderTarget();
       int drawFramebuffer=GL11.glGetInteger(36006);
       boolean shader=false;
@@ -385,12 +446,13 @@ public final class PreviewClient {
             GL11.glStencilFunc(519, 128, 128);
             GL11.glStencilOp(7680, 7680, 7681);
             VertexConsumer var8 = BUFFERS.getBuffer(STENCIL_MASK);
-            quad(var8,var3.corners(),var4,-1);
+            if(paired.isEmpty())quad(var8,var3.corners(),var4,-1);
+            else for(var pane:paired)quad(var8,pane.corners(),var4,-1);
             BUFFERS.endBatch(STENCIL_MASK);
             GL11.glStencilMask(0);
             GL11.glStencilFunc(invertMask ? GL11.GL_NOTEQUAL : GL11.GL_EQUAL,128,128);
             GL11.glStencilOp(7680, 7680, 7680);
-            double var9 = var6.upward() ? 127.125 : Math.ceil(var6.targetY()) + 0.125;
+            double var9 = destY;
             if(nativeView!=null){
                nativeView.blitToScreen(var7.viewWidth,var7.viewHeight,false);
                RenderSystem.enableDepthTest();
@@ -403,7 +465,7 @@ public final class PreviewClient {
                   shaderTerrainReported=true;
                }
             }else var2.draw(var0, var5.x() - var6.targetX(), var5.y() - var9, var5.z() - var6.targetZ());
-            var2.drawRemoteClouds(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
+            if(nativeView==null||paired.isEmpty())var2.drawRemoteClouds(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
             var11 = true;
          } finally {
             GL11.glStencilMask(128);

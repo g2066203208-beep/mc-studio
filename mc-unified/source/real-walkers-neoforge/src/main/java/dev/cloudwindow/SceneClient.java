@@ -82,7 +82,8 @@ public final class SceneClient {
                var8.detached.preparedViewDistance(),liveRadius);
             return null;
          }
-         reuseSurveyLevel(var8, liveRadius);
+         if(var8.pairedFace())var8.ownsWideLevel=true;
+         else reuseSurveyLevel(var8, liveRadius);
          ClientLevel var10 = var8.detached.level;
          if (var10 instanceof PreparedLevelRendererAccess var11) {
             var retained=PortalLevelRendererQa.preparedFor(var10);
@@ -110,6 +111,14 @@ public final class SceneClient {
       if(survey==null||survey.detached==null||PortalLevelRendererQa.preparedFor(survey.detached.level)==null)return null;
       // Reject before adopting if the verified core would fall back to the ordinary level.
       if(stage==null||!compatibleSurvey(survey,stage)||!sameCorePayload(survey,stage))return null;
+      return adoptPreparedLevel(connection,info.dimension(),info.dimensionType(),current,radius,simulation,info.isDebug(),info.seed());
+   }
+
+   static ClientLevel preparePairedFaceWorld(UUID gate,ClientPacketListener connection,
+      net.minecraft.network.protocol.game.CommonPlayerSpawnInfo info,LevelRenderer current,int radius,int simulation){
+      var candidate=stage;
+      if(candidate==null||!candidate.gate.equals(gate)||candidate.detached==null||
+         PortalLevelRendererQa.preparedFor(candidate.detached.level)==null)return null;
       return adoptPreparedLevel(connection,info.dimension(),info.dimensionType(),current,radius,simulation,info.isDebug(),info.seed());
    }
 
@@ -430,7 +439,8 @@ public final class SceneClient {
          } else {
             if (var1.detached != null) {
                var1.detached.prepareNextMeshes(PORTAL_MESH_BUDGET?4:1,meshDeadline);
-               if(RETAIN_WARMING_SURVEY&&var1.width>=6&&var1.readyForHandoff()&&liveRotationSurvey(var1))
+               if(var1.pairedFace()?var1.detached.modelReady():
+                  RETAIN_WARMING_SURVEY&&var1.width>=6&&var1.readyForHandoff()&&liveRotationSurvey(var1))
                   PortalLevelRendererQa.prepare(Minecraft.getInstance(),var1.detached.level);
                if (!var1.acknowledged && var1.readyForHandoff()) {
                   var1.acknowledged = true;
@@ -688,15 +698,21 @@ public final class SceneClient {
          this.address=new RemoteSceneStore.Address(dimension.toString(),var1.cx(),var1.cz(),var1.anchorY());
       }
 
+      boolean pairedFace(){
+         var split=SplitAxisFlightQa.client;
+         return split!=null&&split.faceMask()>=0&&split.session().equals(gate);
+      }
+
       boolean usesNativeAxisHandoff(){
          var split=SplitAxisFlightQa.client;
-         return SplitAxisFlightQa.REQUIRE_CLIENT_READY&&split!=null&&split.session().equals(gate)
+         return split!=null&&(SplitAxisFlightQa.REQUIRE_CLIENT_READY||split.faceMask()>=0)&&split.session().equals(gate)
             && (dimension.equals(Level.OVERWORLD.location())||dimension.equals(Level.NETHER.location()));
       }
 
       boolean readyForHandoff(){
          if(detached==null)return false;
          if(!usesNativeAxisHandoff())return detached.modelReady();
+         if(pairedFace()&&(!ADOPT_DETACHED||PortalLevelRendererQa.preparedFor(detached.level)==null))return false;
          if(pieces.size()!=width*width||!detached.previewReady()||
              !detached.acceptsLiveViewDistance(stamp().viewDistance())||
              !PortalDestinationIris.nativeTerrainProven(detached.level))return false;

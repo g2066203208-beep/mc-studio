@@ -23,33 +23,57 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class PortalCommitQa {
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.portalDirectCommitQa");
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("portal_direct_commit");
-    private static final ThreadLocal<ServerPlayer> AUTHORITY=new ThreadLocal<>();
+    private record FacePose(java.util.UUID scene,net.minecraft.world.phys.Vec3 at,
+       net.minecraft.world.phys.Vec3 motion,float yaw,float pitch) {}
+    private record Authority(ServerPlayer player,FacePose face) {}
+    private static final ThreadLocal<Authority> AUTHORITY=new ThreadLocal<>();
     private PortalCommitQa(){}
 
-    record Commit(ClientboundRespawnPacket fallback) implements CustomPacketPayload {
+    record Commit(ClientboundRespawnPacket fallback,FacePose face) implements CustomPacketPayload {
         static final Type<Commit> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("native_cloud_window","occupied_commit"));
-        static final StreamCodec<RegistryFriendlyByteBuf,Commit> CODEC=StreamCodec.composite(
-            ClientboundRespawnPacket.STREAM_CODEC,Commit::fallback,Commit::new);
+        static final StreamCodec<RegistryFriendlyByteBuf,Commit> CODEC=StreamCodec.of((buf,msg)->{
+            ClientboundRespawnPacket.STREAM_CODEC.encode(buf,msg.fallback);
+            buf.writeBoolean(msg.face!=null);
+            if(msg.face!=null){
+                buf.writeUUID(msg.face.scene);writeVec(buf,msg.face.at);writeVec(buf,msg.face.motion);
+                buf.writeFloat(msg.face.yaw);buf.writeFloat(msg.face.pitch);
+            }
+        },buf->{
+            var fallback=ClientboundRespawnPacket.STREAM_CODEC.decode(buf);
+            return new Commit(fallback,buf.readBoolean()
+                ?new FacePose(buf.readUUID(),readVec(buf),readVec(buf),buf.readFloat(),buf.readFloat()):null);
+        });
+        private static void writeVec(RegistryFriendlyByteBuf b,net.minecraft.world.phys.Vec3 v){b.writeDouble(v.x);b.writeDouble(v.y);b.writeDouble(v.z);}
+        private static net.minecraft.world.phys.Vec3 readVec(RegistryFriendlyByteBuf b){return new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble());}
         @Override public Type<Commit> type(){return TYPE;}
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
-        event.registrar("1").optional().playToClient(Commit.TYPE,Commit.CODEC,
+        event.registrar("2").optional().playToClient(Commit.TYPE,Commit.CODEC,
             (message,ctx)->ctx.enqueueWork(()->Client.apply(message)));
     }
 
     static Entity change(ServerPlayer player,net.minecraft.world.level.portal.DimensionTransition transition){
         if(!ENABLED)return player.changeDimension(transition);
-        if(AUTHORITY.get()!=null)throw new IllegalStateException("nested occupied portal transition");
-        AUTHORITY.set(player);
+        return changeAuthorized(player,transition,null);
+    }
+
+    static Entity changeFace(ServerPlayer player,java.util.UUID scene,net.minecraft.world.level.portal.DimensionTransition transition){
+        if(!player.connection.hasChannel(Commit.TYPE))return null;
+        return changeAuthorized(player,transition,new FacePose(scene,transition.pos(),transition.speed(),transition.yRot(),transition.xRot()));
+    }
+
+    private static Entity changeAuthorized(ServerPlayer player,net.minecraft.world.level.portal.DimensionTransition transition,FacePose face){
+        if(AUTHORITY.get()!=null)throw new IllegalStateException("nested portal transition");
+        AUTHORITY.set(new Authority(player,face));
         try{return player.changeDimension(transition);}
         finally{AUTHORITY.remove();}
     }
 
     public static boolean sendIfAuthorized(ServerGamePacketListenerImpl recipient,ClientboundRespawnPacket packet){
-        var player=AUTHORITY.get();
-        if(!ENABLED||player==null||player.connection!=recipient||!recipient.hasChannel(Commit.TYPE))return false;
-        PacketDistributor.sendToPlayer(player,new Commit(packet));
+        var authority=AUTHORITY.get();
+        if(authority==null||authority.player.connection!=recipient||!recipient.hasChannel(Commit.TYPE))return false;
+        PacketDistributor.sendToPlayer(authority.player,new Commit(packet,authority.face));
         return true;
     }
 
@@ -61,7 +85,9 @@ public final class PortalCommitQa {
             var p=mc.player;
             var packet=message.fallback();
             var info=packet.commonPlayerSpawnInfo();
-            var pose=SableClientHandoffQa.confirmedCommitPose(connection,info.dimension().location());
+            var face=message.face();
+            var pose=face==null?SableClientHandoffQa.confirmedCommitPose(connection,info.dimension().location()):
+                new SableClientHandoffQa.CommitPose(face.at,face.yaw,face.pitch);
             if(pose==null||p==null||mc.level==null||p.level()!=mc.level||p.isDeadOrDying()||p.isPassenger()||
                 p.containerMenu!=p.inventoryMenu||mc.cameraEntity!=p||
                 !(mc instanceof PortalCommitClientAccess engine)||!(connection instanceof PortalPacketWorldAccess network)||
@@ -70,8 +96,10 @@ public final class PortalCommitQa {
                 connection.handleRespawn(packet);return;
             }
             var source=mc.level;
-            var destination=SceneClient.prepareDirectPortalWorld(connection,info,mc.levelRenderer,
-                capacity.realwalkers$portalViewDistance(),source.getServerSimulationDistance());
+            var destination=face==null?SceneClient.prepareDirectPortalWorld(connection,info,mc.levelRenderer,
+                capacity.realwalkers$portalViewDistance(),source.getServerSimulationDistance()):
+                SceneClient.preparePairedFaceWorld(face.scene,connection,info,mc.levelRenderer,
+                    capacity.realwalkers$portalViewDistance(),source.getServerSimulationDistance());
             if(destination==null||destination.getEntity(p.getId())!=null||source.getEntity(p.getId())!=p){
                 LOG.info("PORTAL_DIRECT_COMMIT no valid retained world, ordinary fallback");
                 connection.handleRespawn(packet);return;
@@ -86,6 +114,7 @@ public final class PortalCommitQa {
             playerLevel.realwalkers$setActualClientLevel(destination);
             entity.realwalkers$reviveCrossingClient();
             SableClientHandoffQa.applyCertifiedPose(p,pose);
+            if(face!=null)p.setDeltaMovement(face.motion);
             destination.addEntity(p);
             if(destination.getEntity(p.getId())!=p){
                 entity.realwalkers$setCrossingLevel(source);

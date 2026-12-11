@@ -179,3 +179,10 @@ dependencies {
     compileOnly files(sodiumApi.map { it.destinationDir }).asFileTree.matching { include '*.jar' }
 }
 tasks.named('compileJava') { dependsOn sodiumApi }
+
+tasks.register('checkPairedFaces', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.cloudwindow.PairedFacesCheck'
+}
+tasks.named('check') { dependsOn 'checkPairedFaces' }

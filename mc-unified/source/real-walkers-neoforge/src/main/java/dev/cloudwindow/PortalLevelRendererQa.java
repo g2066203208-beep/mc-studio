@@ -21,7 +21,7 @@ public final class PortalLevelRendererQa {
 
     public static void installed(){installed=true;}
     static void prepare(Minecraft mc,ClientLevel target){
-        if(!ENABLED||!installed||target==mc.level||active!=null||rejected==target
+        if(!ENABLED||!installed||target==mc.level||active!=null&&!SplitAxisFlightQa.SIX_FACES||rejected==target
             ||prepared!=null&&prepared.level()==target)return;
         try {
             if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse()
@@ -53,10 +53,12 @@ public final class PortalLevelRendererQa {
         if(!ENABLED)return current;
         if(active!=null&&active.level()==target&&active.renderer()==current)return null;
         var ready=preparedFor(target);
-        if(ready!=null&&current!=ready&&active==null&&SceneClient.wantsRetainedNativeRenderer(target,ready)){
-            original=current;
+        if(ready!=null&&current!=ready&&(active==null||SplitAxisFlightQa.SIX_FACES)&&SceneClient.wantsRetainedNativeRenderer(target,ready)){
+            var previous=active;
+            if(previous==null)original=current;
             active=prepared;
             prepared=null;
+            if(previous!=null)dispose(previous.renderer());
             LOG.info("PORTAL_NATIVE_RENDERER adopted destination={} level={} renderer={} without setLevel",target.dimension().location(),id(target),id(ready));
             return ready;
         }

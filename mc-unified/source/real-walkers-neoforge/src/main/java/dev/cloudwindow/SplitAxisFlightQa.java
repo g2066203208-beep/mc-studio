@@ -40,11 +40,14 @@ public final class SplitAxisFlightQa {
     public static final String WORLD_NAME="QA X0 Two Worlds";
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.splitAxisFlightQa");
     static final boolean PHYSICAL=Boolean.getBoolean("nativecloud.splitAxisPhysicalQa");
-    static final boolean MUTABLE_PLANE=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisAuthoritativeControlQa");
+    static final boolean SIX_FACES=ENABLED&&PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisSixFacesQa");
+    static final boolean MUTABLE_PLANE=PHYSICAL&&!SIX_FACES&&Boolean.getBoolean("nativecloud.splitAxisAuthoritativeControlQa");
     static final int MAX_SEAM=8;
     static final boolean REQUIRE_CLIENT_READY=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisRequireClientReadyQa");
     static final boolean MOBS=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisMobQa");
     private static final boolean MOB_FIXTURE=MOBS&&Boolean.getBoolean("nativecloud.splitAxisMobFixtureQa");
+    static final int CUBE_Z=26, CUBE_RISE=8;
+    static WindowGeometry.V cubeCenter(int x,int floor){return new WindowGeometry.V(x,floor+CUBE_RISE,CUBE_Z);}
     static final int WIDTH=10, FIRST=-5, TARGET_Y=56;
     private static final TicketType<UUID> TICKET=TicketType.create("realwalkers_split_axis",UUID::compareTo,3800);
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_x0_flight");
@@ -62,6 +65,9 @@ public final class SplitAxisFlightQa {
         final SplitAxisMobFixture mobs=new SplitAxisMobFixture();
         int pieces;
         boolean ready,padReady;
+        PairedFaces.Pair faces=new PairedFaces.Pair(0,0);
+        net.minecraft.world.phys.Vec3 previous;
+        long lastBreak=-100;
         long lastCross=-100;
         Run(ServerPlayer p,ServerLevel target,int floor){
             player=p.getUUID();origin=p.serverLevel();nether=target;this.floor=floor;opened=p.server.getTickCount();
@@ -75,11 +81,11 @@ public final class SplitAxisFlightQa {
         }
     }
 
-    record View(UUID session,UUID control,int sourceGround,int targetGround,int seamX,boolean open) implements CustomPacketPayload {
+    record View(UUID session,UUID control,int sourceGround,int targetGround,int seamX,boolean open,int faceMask) implements CustomPacketPayload {
         private static final Type<View> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","split_axis_qa"));
         private static final StreamCodec<RegistryFriendlyByteBuf,View> CODEC=StreamCodec.of(
-            (b,v)->{b.writeUUID(v.session);b.writeUUID(v.control);b.writeVarInt(v.sourceGround);b.writeVarInt(v.targetGround);b.writeVarInt(v.seamX);b.writeBoolean(v.open);},
-            b->new View(b.readUUID(),b.readUUID(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean()));
+            (b,v)->{b.writeUUID(v.session);b.writeUUID(v.control);b.writeVarInt(v.sourceGround);b.writeVarInt(v.targetGround);b.writeVarInt(v.seamX);b.writeBoolean(v.open);b.writeByte(v.faceMask+1);},
+            b->new View(b.readUUID(),b.readUUID(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean(),b.readUnsignedByte()-1));
         @Override public Type<View> type(){return TYPE;}
     }
 
@@ -90,10 +96,41 @@ public final class SplitAxisFlightQa {
             b->new ShiftPlane(b.readUUID(),b.readVarInt()));
         @Override public Type<ShiftPlane> type(){return TYPE;}
     }
+    record OpenFace(UUID control) implements CustomPacketPayload {
+        static final Type<OpenFace> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","split_axis_open_face"));
+        private static final StreamCodec<RegistryFriendlyByteBuf,OpenFace> CODEC=StreamCodec.of(
+            (b,v)->b.writeUUID(v.control),b->new OpenFace(b.readUUID()));
+        @Override public Type<OpenFace> type(){return TYPE;}
+    }
     @SubscribeEvent public static void registerNetwork(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("1").optional();
+        var registrar=e.registrar("2").optional();
         registrar.playToClient(View.TYPE,View.CODEC,(view,ctx)->ctx.enqueueWork(()->{
             if(ENABLED)client=view.open()?view:null;
+        }));
+        registrar.playToServer(OpenFace.TYPE,OpenFace.CODEC,(request,ctx)->ctx.enqueueWork(()->{
+            var s=run;
+            if(!SIX_FACES||s==null||!(ctx.player() instanceof ServerPlayer p)||!s.player.equals(p.getUUID())
+                ||!s.control.equals(request.control())||!Gate.angel(p)||!p.isAlive()||p.isSpectator())return;
+            boolean nether=p.serverLevel()==s.nether;
+            if(!nether&&p.serverLevel()!=s.origin)return;
+            long now=p.serverLevel().getGameTime();
+            if(now-s.lastBreak<4)return;
+            s.lastBreak=now;
+            var eye=p.getEyePosition();
+            var direction=p.getLookAngle();
+            double reach=Math.min(6.0,p.blockInteractionRange());
+            var hit=PairedFaces.enter(cubeCenter(s.seamX,nether?TARGET_Y:s.floor),NativeCloud.vec(eye),
+                NativeCloud.vec(direction),reach,PairedFaces.ALL);
+            if(hit==null)return;
+            var line=p.serverLevel().clip(new net.minecraft.world.level.ClipContext(eye,eye.add(direction.scale(hit.time())),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
+            if(line.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)return;
+            var next=s.faces.open(nether,hit.face());
+            if(next.equals(s.faces))return;
+            s.faces=next;
+            publishView(s,p,nether,true);
+            LOG.info("X0_FACE_OPEN source={} face={} targetFace={} mainMask={} netherMask={}",p.level().dimension().location(),
+                hit.face(),PairedFaces.opposite(hit.face()),next.main(),next.nether());
         }));
         registrar.playToServer(ShiftPlane.TYPE,ShiftPlane.CODEC,(change,ctx)->ctx.enqueueWork(()->{
             var s=run;
@@ -149,7 +186,9 @@ public final class SplitAxisFlightQa {
             p.getAbilities().flying=true;
             p.getAbilities().setFlyingSpeed(0.010f);
             p.onUpdateAbilities();
-            p.teleportTo(s.origin,-0.35,floor+5,30,180,8);
+            if(SIX_FACES){
+                p.teleportTo(s.origin,-5.5,floor+CUBE_RISE-p.getEyeHeight(),CUBE_Z,-90,0);
+            }else p.teleportTo(s.origin,-0.35,floor+5,30,180,8);
             LOG.info("X0_AXIS_START trueSource={} trueDestination={} seamX=0 floorY={} targetBaseY={} awaitVisual=true",
                 s.origin.dimension().location(),nether.dimension().location(),floor,TARGET_Y);
             return 1;
@@ -204,7 +243,7 @@ public final class SplitAxisFlightQa {
                    if(PHYSICAL)s.origin.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
                }
             if(p!=null){
-                PacketDistributor.sendToPlayer(p,new View(s.scene,s.control,s.floor,TARGET_Y,s.seamX,false));
+                publishView(s,p,p.serverLevel()==s.nether,false);
                 p.getAbilities().setFlyingSpeed(0.05f);
                 p.onUpdateAbilities();
             }
@@ -232,12 +271,44 @@ public final class SplitAxisFlightQa {
             placementPad(s.nether,TARGET_Y+3,1,7);
             s.padReady=true;
         }
-        if(MOBS){
+        if(MOBS&&!SIX_FACES){
             if(MOB_FIXTURE&&s.padReady)s.mobs.tick(s.origin,s.nether,s.link,s.floor);
             tryMobs(s,s.origin,true,s.floor);
             tryMobs(s,s.nether,false,TARGET_Y);
         }
-        if(PHYSICAL && elapsed-s.lastCross>7 && p.getZ()>-68 && p.getZ()<50 &&
+        if(SIX_FACES){
+            var current=p.getEyePosition();
+            var previous=s.previous;
+            s.previous=current;
+            if(previous!=null&&elapsed-s.lastCross>7){
+                var delta=current.subtract(previous);
+                var hit=delta.lengthSqr()<=64?PairedFaces.enter(cubeCenter(s.seamX,leaveAnchor),NativeCloud.vec(previous),
+                    NativeCloud.vec(delta),1,s.faces.mask(onNether)):null;
+                if(hit!=null){
+                    var request=s.link.prepare(server,p);
+                    if(!s.ready||request.check()!=AxisSeamLink.Check.READY){
+                        // An opened surface must not swallow the player before the real destination is ready.
+                        var n=hit.face().n;
+                        var edge=hit.position().add(n.mul(.04));
+                        p.teleportTo(edge.x(),edge.y()-p.getEyeHeight(),edge.z());
+                        var v=p.getDeltaMovement();
+                        var normal=new net.minecraft.world.phys.Vec3(n.x(),n.y(),n.z());
+                        p.setDeltaMovement(v.subtract(normal.scale(Math.min(0,v.dot(normal)))));
+                        s.previous=p.getEyePosition();
+                    }else{
+                        var motion=p.getDeltaMovement();
+                        if(PortalCommitQa.changeFace(p,s.scene,new DimensionTransition(target,request.target().position(),motion,p.getYRot(),p.getXRot(),
+                            DimensionTransition.DO_NOTHING))!=null&&p.serverLevel()==target){
+                            s.lastCross=elapsed;s.previous=null;s.scene=UUID.randomUUID();s.pieces=0;s.ready=false;
+                            publishView(s,p,!onNether,true);
+                            LOG.info("X0_FACE_CROSS face={} next={} pos={}",hit.face(),target.dimension().location(),p.position());
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        if(PHYSICAL && !SIX_FACES && elapsed-s.lastCross>7 && p.getZ()>-68 && p.getZ()<50 &&
              Math.abs(p.getX()-s.seamX)<10 && (onNether?p.getX()<s.seamX-0.14:p.getX()>s.seamX+0.14)) {
             // Identity X/Z grid and an integer vertical offset. Crossing never
             // tunnels through a destination block or snaps to a second lattice.
@@ -265,7 +336,7 @@ public final class SplitAxisFlightQa {
             }
         }
         if(elapsed%20==1||elapsed-s.lastCross==1||elapsed==s.changedAt){
-            PacketDistributor.sendToPlayer(p,new View(s.scene,s.control,leaveAnchor,arriveAnchor,s.seamX,true));
+            publishView(s,p,onNether,true);
             PortalCloudAtmosphereQa.send(target,p,s.scene);
         }
         if(elapsed%100==1)
@@ -288,6 +359,11 @@ public final class SplitAxisFlightQa {
         }finally{buf.release();}
     }
 
+    private static void publishView(Run s,ServerPlayer p,boolean nether,boolean open){
+        PacketDistributor.sendToPlayer(p,new View(s.scene,s.control,nether?TARGET_Y:s.floor,nether?s.floor:TARGET_Y,
+            s.seamX,open,SIX_FACES?s.faces.mask(nether):-1));
+    }
+
     private static boolean planeChunksReady(ServerLevel level,int x,int z){
         int cx=x>>4,cz=z>>4;
         for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)
@@ -296,7 +372,7 @@ public final class SplitAxisFlightQa {
     }
 
     private static boolean ownsGridBlock(ServerPlayer p,BlockPos at){
-        return run.link.grid().ownsBlock(p.serverLevel()==run.origin,at.getX());
+        return SIX_FACES||run.link.grid().ownsBlock(p.serverLevel()==run.origin,at.getX());
     }
     @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent event){
         if(PHYSICAL&&!event.isCanceled()&&event.getEntity() instanceof ServerPlayer p&&run!=null&&run.player.equals(p.getUUID())){
