@@ -110,4 +110,18 @@ export const palette=Object.fromEntries(Object.entries({
  claw:'766e66 a79d8a cbc2ac e8dfca fcf1df',red:'572e3a 843f4d b45159 d57777 f3a19a',
  eye:'22232c 91612d e0a83a f7ce67 fff0bc',black:'151a26 212938 2e3543 414b58 637080'
 }).map(([k,v])=>[k,v.split(' ').map(x=>'#'+x)]));
-if(parts.length!==123||Object.keys(bones).length!==26)throw Error('V2 geometry count mismatch');
+// V3: reduce the bulky muzzle, refine upper eyes and add anatomical mouth interior.
+for(const p of parts){
+ if(p.name.startsWith('eye ')){p.s[0]=2.48;p.s[2]=1.72;p.c[2]=29.99;}
+ if(p.name.startsWith('brow ')){p.s[2]=.36;p.c[2]=31.02;}
+ if(p.name.startsWith('lower eyelid ')){p.c[2]=29.06;p.s[2]=.18;}
+ if(p.name==='muzzle tip'){p.s[0]=3.48;p.s[1]=1.72;p.c[1]=-4.83;}
+ if(p.name==='nose'){p.c[1]=-5.81;p.s[0]=2.02;}
+ if(p.name==='jaw'){p.s[0]=3.68;p.c[1]=-4.13;p.s[1]=2.54;}
+ if(p.name==='mouth shadow'){p.c[1]=-4.03;p.s[1]=2.35;}
+}
+box('mouth interior','jaw',[0,-4.12,27.05],[3.25,2.31,.12],'black');
+box('tongue','jaw',[0,-4.64,27.13],[1.48,1.32,.12],'ear');
+for(const s of [-1,1])box('upper canine '+s,'head',[s*1.36,-4.93,27.03],[.28,.36,.58],'claw');
+export const geometryCount=parts.length;
+if(Object.keys(bones).length!==26||parts.length!==127)throw Error('V3 geometry count mismatch '+parts.length);

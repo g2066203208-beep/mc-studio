@@ -33,6 +33,7 @@ for(const [name,[parent,pivot]] of Object.entries(bones)){
  const node=new THREE.Group();node.name=name;node.position.copy(coord(pivot));if(parent){node.position.sub(coord(bones[parent][1]));joints[parent].add(node)}else group.add(node);joints[name]=node;
 }
 let cx=1,cy=1,row=0;
+const eyePatches=[],namedMeshes={};
 for(const p of parts){
  const rot=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...p.rot.map(v=>v*Math.PI/180),'ZYX'));
  const local=corners.map(c=>new THREE.Vector3(...c.map((v,i)=>v*p.s[i]/2)).applyMatrix4(rot));
@@ -40,6 +41,7 @@ for(const p of parts){
  for(let fi=0;fi<faces.length;fi++){
   const [ids,n]=faces[fi];const q=ids.map(i=>local[i]);const w=Math.max(2,R(q[0].distanceTo(q[1])*2)),h=Math.max(2,R(q[0].distanceTo(q[3])*2));
   if(cx+w+2>=S){cx=1;cy+=row+2;row=0}if(cy+h+2>=S)throw Error('atlas overflow');
+  if(p.detail.startsWith('eye')&&fi===2)eyePatches.push({x:cx,y:cy,w,h,side:p.detail==='eyeL'?-1:1});
   const img=patch(w,h,p.mat,fi,p.detail);ctx.drawImage(img,cx,cy);ctx.drawImage(img,0,0,1,h,cx-1,cy,1,h);ctx.drawImage(img,w-1,0,1,h,cx+w,cy,1,h);ctx.drawImage(img,0,0,w,1,cx,cy-1,w,1);ctx.drawImage(img,0,h-1,w,1,cx,cy+h,w,1);
   const start=pos.length/3;const normal=new THREE.Vector3(...n).transformDirection(rot);const n2=[normal.x,normal.z,-normal.y];
   const t=[[cx+.01,cy+h-.01],[cx+w-.01,cy+h-.01],[cx+w-.01,cy+.01],[cx+.01,cy+.01]];
@@ -47,7 +49,7 @@ for(const p of parts){
   idx.push(start,start+1,start+2,start,start+2,start+3);cx+=w+3;row=Math.max(row,h);
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
- const mesh=new THREE.Mesh(g,material);mesh.name=p.name;mesh.position.copy(coord(p.c).sub(coord(bones[p.bone][1])));joints[p.bone].add(mesh);
+ const mesh=new THREE.Mesh(g,material);mesh.name=p.name;namedMeshes[p.name]=mesh;mesh.position.copy(coord(p.c).sub(coord(bones[p.bone][1])));joints[p.bone].add(mesh);
 }
 texture.needsUpdate=true;
 const canvas=document.querySelector('#canvas'),stage=document.querySelector('#stage'),renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
@@ -65,7 +67,65 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{controls.auto
 document.querySelector('#rotate').onclick=e=>{controls.autoRotate=!controls.autoRotate;e.target.setAttribute('aria-pressed',String(controls.autoRotate));};
 document.querySelector('#reset').onclick=()=>{controls.autoRotate=false;document.querySelector('#rotate').setAttribute('aria-pressed','false');view('three',true)};
 document.querySelector('#save').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='werewolf-v2.png';a.click()};
-renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
-document.querySelector('#status').textContent='V2 · 实际 3D 网格';
+// Independent facial atlas patches, jaw, brows, ear, neck, tail and breathing animation.
+const state={expression:'idle',lookX:0,lookY:0,follow:true,manualBlink:0,talking:false,animate:true};
+const baseBrow={};for(const s of [-1,1])baseBrow[s]=namedMeshes['brow '+s].quaternion.clone();
+let eyeSignature='',blinkValue=0,jawValue=0,lastT=0,elapsed=0;
+const pose={idle:{mouth:0,brow:0,squint:0},happy:{mouth:7,brow:5,squint:.27},angry:{mouth:8,brow:-13,squint:.24},surprise:{mouth:23,brow:12,squint:0},sleep:{mouth:1,brow:0,squint:1}};
+function drawEyes(gazeX,gazeY,close,expression){
+ const key=[Math.round(gazeX*3),Math.round(gazeY*3),Math.round(close*6),expression].join(':');if(key===eyeSignature)return;
+ eyeSignature=key;
+ for(const q of eyePatches){
+   const {x,y,w,h,side}=q,px=Math.min(w-2,Math.max(1,Math.round((w-1)/2+gazeX*Math.max(1,w*.22))));
+   const py=Math.min(h-1,Math.max(1,Math.round((h-1)/2+gazeY*Math.max(1,h*.17))));
+   const fill=(xx,yy,ww,hh,color)=>{if(ww>0&&hh>0){ctx.fillStyle=color;ctx.fillRect(x+xx,y+yy,ww,hh);}};
+   fill(0,0,w,h,'#39414e');
+   if(close>=.87){fill(0,Math.floor(h*.6),w,1,'#242936');if(w>=4)fill(1,Math.floor(h*.6)+1,w-2,1,'#8e9296');continue;}
+   fill(0,0,w,h,'#292a32');
+   fill(0,1,w,h-1,'#e4d9c7');
+   const irisWidth=Math.min(w,Math.max(3,Math.round(w*.60))),left=Math.max(0,Math.min(w-irisWidth,px-Math.floor(irisWidth/2)));
+   fill(left,1,irisWidth,h-1,'#af7435');
+   fill(left,Math.max(1,py),irisWidth,Math.max(1,h-py),'#e8b350');
+   fill(px,1,1,h-1,'#372c30');
+   fill(Math.max(0,px-1),1,1,1,'#fff3cf');
+   if(h>2)fill(Math.min(w-1,px+1),h-1,1,1,'#fbd77f');
+   const lid=Math.round(close*(h-1));fill(0,0,w,lid,'#545d69');if(lid>0)fill(0,lid-1,w,1,'#292a32');
+   if(expression==='angry'&&h>=3)fill(side<0?w-1:0,1,1,1,'#292a32');
+ }
+ texture.needsUpdate=true;
+}
+function setExpression(n){if(!pose[n])return;state.expression=n;document.querySelectorAll('[data-expr]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.expr===n)));}
+function blink(){state.manualBlink=elapsed+.28;}
+function track(e){if(!state.follow)return;const r=canvas.getBoundingClientRect();state.lookX=THREE.MathUtils.clamp((e.clientX-r.left-r.width/2)/(r.width*.4),-1,1);state.lookY=THREE.MathUtils.clamp((e.clientY-r.top-r.height*.28)/(r.height*.4),-1,1);}
+canvas.addEventListener('pointermove',track);canvas.addEventListener('pointerleave',()=>{state.lookX=0;state.lookY=0;});
+document.querySelectorAll('[data-expr]').forEach(b=>b.onclick=()=>setExpression(b.dataset.expr));
+document.querySelector('#blink').onclick=blink;
+document.querySelector('#talk').onclick=e=>{state.talking=!state.talking;e.target.setAttribute('aria-pressed',String(state.talking));};
+document.querySelector('#follow').onclick=e=>{state.follow=!state.follow;if(!state.follow)state.lookX=state.lookY=0;e.target.setAttribute('aria-pressed',String(state.follow));};
+document.querySelector('#motion').onclick=e=>{state.animate=!state.animate;e.target.setAttribute('aria-pressed',String(state.animate));};
+function tick(t){
+ const dt=lastT?Math.min(.05,(t-lastT)/1000):.016;lastT=t;elapsed+=dt;const p=pose[state.expression],f=state.animate?elapsed:0;
+ const cycle=elapsed%4.65,auto=cycle>4.37?Math.sin((cycle-4.37)/.28*Math.PI):0;
+ const manual=state.manualBlink>elapsed?Math.sin((state.manualBlink-elapsed)/.28*Math.PI):0;
+ blinkValue=Math.max(p.squint,state.animate?auto:0,manual);
+ let gx=state.lookX,gy=state.lookY;
+ if(state.animate&&Math.abs(gx)+Math.abs(gy)<.01){gx=.42*Math.sin(f*.91);gy=.13*Math.sin(f*.57);}
+ drawEyes(gx,gy,blinkValue,state.expression);
+ const targetJaw=p.mouth+(state.talking?Math.abs(Math.sin(elapsed*10.8))*(9+4*Math.sin(elapsed*3.7)):0);
+ jawValue=THREE.MathUtils.lerp(jawValue,targetJaw,Math.min(1,dt*17));joints.jaw.rotation.x=jawValue*Math.PI/180;
+ for(const s of [-1,1]){
+   const brow=namedMeshes['brow '+s];brow.quaternion.copy(baseBrow[s]);brow.rotateZ(s*p.brow*Math.PI/180);
+   joints['ear_'+s].rotation.z=state.animate?Math.sin(f*1.5+s)*.038+(state.expression==='angry'?s*.09:0):0;
+   joints['arm_'+s].rotation.z=state.animate?s*Math.sin(f*1.7)*.009:0;
+ }
+ joints.body.scale.set(1,1+(state.animate?.005*Math.sin(f*2.1):0),1);
+ joints.head.rotation.y=state.animate?gx*.025+.028*Math.sin(f*.8):0;
+ joints.head.rotation.x=state.animate?gy*.015:0;
+ for(let i=0;i<4;i++)joints['tail_'+i].rotation.y=state.animate?Math.sin(f*2.2-i*.65)*(.06+i*.018):0;
+ joints.scarf.rotation.x=state.animate?.025*Math.sin(f*1.8):0;
+ controls.update();renderer.render(scene,camera);
+}
+renderer.setAnimationLoop(tick);
+document.querySelector('#status').textContent='V3 · 动态表情 / 真实 3D 网格';
 document.querySelector('#count').textContent=parts.length+' 方块';
-window.werewolfQA={parts:parts.length,joints:Object.keys(joints).length,view,renderer,scene,camera,controls};
+window.werewolfQA={parts:parts.length,joints:Object.keys(joints).length,view,renderer,scene,camera,controls,state,setExpression,blink,drawEyes,tick,eyes:eyePatches,atlas,get blinkValue(){return blinkValue},get jawValue(){return jawValue},get signature(){return eyeSignature},rig:joints};

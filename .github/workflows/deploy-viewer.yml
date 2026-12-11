@@ -134,6 +134,22 @@ jobs:
           name: living-skin-browser-qa
           path: living-skin-qa/
           if-no-files-found: warn
+      - name: Verify Werewolf facial animation and desktop/mobile rendering
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright-core
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          python3 -m http.server 8768 --directory viewer >/tmp/werewolf-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8768/werewolf/ >/dev/null && break; sleep 1; done
+          node viewer/werewolf/browser-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: werewolf-browser-qa
+          path: werewolf-qa/
+          if-no-files-found: warn
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Preserve downloadable complete blueprint library and QA screenshots
@@ -245,3 +261,8 @@ jobs:
           print('LIVE_2861_PUPILLESS_BOTH_CATALOGS_VERIFIED')
           PY
           echo "LIVING_SKIN_PUBLIC_HTTP_VERIFIED"
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/?v=${GITHUB_SHA}" -o /tmp/werewolf-live.html
+          grep -q "viewer.mjs?v=3" /tmp/werewolf-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/viewer.mjs?v=3" -o /tmp/werewolf-live.mjs
+          grep -q "drawEyes" /tmp/werewolf-live.mjs
+          echo "WEREWOLF_PUBLIC_HTTP_VERIFIED"

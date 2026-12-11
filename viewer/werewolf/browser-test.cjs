@@ -1,0 +1,34 @@
+const {chromium}=require('playwright-core');
+const fs=require('fs'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const errors=[];
+ fs.mkdirSync('werewolf-qa',{recursive:true});
+ for(const [label,viewport] of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}]]){
+  const page=await browser.newPage({viewport,deviceScaleFactor:1,hasTouch:label==='mobile',isMobile:label==='mobile'});
+  page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+  await page.goto((process.env.WEREWOLF_URL||'http://127.0.0.1:8768/werewolf/'),{waitUntil:'networkidle',timeout:90000});
+  await page.waitForFunction(()=>window.werewolfQA?.renderer.info.render.triangles>100,{timeout:90000});
+  const info=await page.evaluate(()=>({parts:werewolfQA.parts,joints:werewolfQA.joints,triangles:werewolfQA.renderer.info.render.triangles,eyes:werewolfQA.eyes.length}));
+  assert.equal(info.parts,127);assert.equal(info.joints,26);assert.equal(info.eyes,2);assert(info.triangles>=127*12);
+  await page.locator('#motion').click();await page.locator('[data-view=front]').click();await page.waitForTimeout(600);
+  await page.screenshot({path:'werewolf-qa/'+label+'-front.png'});
+  const initial=await page.evaluate(()=>werewolfQA.signature);
+  await page.locator('#canvas').hover({position:{x:30,y:70}});await page.waitForTimeout(300);
+  assert.notEqual(await page.evaluate(()=>werewolfQA.signature),initial,'gaze pixels change');
+  await page.locator('[data-expr=sleep]').click();await page.waitForTimeout(300);
+  assert(await page.evaluate(()=>werewolfQA.blinkValue)>.85,'closed eyelids');
+  await page.screenshot({path:'werewolf-qa/'+label+'-closed.png'});
+  await page.locator('[data-expr=surprise]').click();await page.waitForTimeout(800);
+  assert(await page.evaluate(()=>werewolfQA.jawValue)>18,'actual moving jaw');
+  await page.screenshot({path:'werewolf-qa/'+label+'-surprise.png'});
+  await page.locator('[data-expr=idle]').click();await page.locator('#talk').click();await page.waitForTimeout(150);
+  const jaws=[];for(let i=0;i<9;i++){jaws.push(await page.evaluate(()=>werewolfQA.jawValue));await page.waitForTimeout(120);}
+  assert(Math.max(...jaws)-Math.min(...jaws)>2,'talk jaw movement');
+  await page.locator('#talk').click();await page.locator('[data-view=side]').click();await page.waitForTimeout(300);await page.screenshot({path:'werewolf-qa/'+label+'-side.png'});
+  await page.locator('[data-view=back]').click();await page.waitForTimeout(300);
+  const camera=await page.evaluate(()=>werewolfQA.camera.position.z);assert(camera<0,'back view');
+  await page.close();console.log('WEREWOLF_BROWSER_PASS',label,info,jaws);
+ }
+ await browser.close();assert.deepEqual(errors,[]);
+})().catch(e=>{console.error(e);process.exit(1)});
