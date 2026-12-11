@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {parts,bones,palette} from './model.mjs?v=6';
-if(new URLSearchParams(location.search).get('character')==='warden'){initWarden();}else{
+if(new URLSearchParams(location.search).get('character')==='warden'){if(new URLSearchParams(location.search).get('legacy')==='1')initWardenLegacy();else initWarden();}else{
 const S=1024,atlas=document.createElement('canvas');atlas.width=atlas.height=S;
 const ctx=atlas.getContext('2d',{alpha:false});ctx.fillStyle='#181e26';ctx.fillRect(0,0,S,S);
 const F=Math.floor, R=Math.round;
@@ -336,6 +336,233 @@ window.werewolfQA={clipStats,parts:parts.length,joints:Object.keys(joints).lengt
 }
 
 function initWarden() {
+ const $=s=>document.querySelector(s), canvas=$('#canvas'), stage=$('#stage');
+ document.title='坚守者娘 · MC Studio'; $('h1').innerHTML='坚守者娘 <span style="color:#6cdbdf;font-size:14px">V2</span>';
+ $('header p').textContent='独立重建 · 深暗古城守护者 · YSM 风格真实三维体块';
+ canvas.setAttribute('aria-label','可交互坚守者娘三维模型');
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true,alpha:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0x101921,1);renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;
+ const scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(-2,2,2,-2,.01,100);
+ const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.enablePan=true;controls.minZoom=.65;controls.maxZoom=5;
+ const root=new THREE.Group();scene.add(root);
+ const light=new THREE.HemisphereLight(0xe6f3ff,0x5c5556,1.25);scene.add(light);
+ const key=new THREE.DirectionalLight(0xffefd8,1.85);key.position.set(4,7,5);scene.add(key);
+ const rim=new THREE.DirectionalLight(0x8cd1e7,.8);rim.position.set(-4,4,-4);scene.add(rim);
+ const P={
+ hair:['#10282e','#173b43','#24505a','#32636b','#51828a'],
+ hairLight:['#1c3e47','#27535d','#39717b','#4e8d96','#72a5aa'],
+ dark:['#191b20','#22272e','#30353b','#42484c','#51595b'],
+ navy:['#202a2e','#2a383e','#37474e','#526269','#6a7a7e'],
+ cream:['#99804b','#b49a5b','#d2b66f','#e6ce88','#f0dda0'],
+ wrap:['#a78b56','#c2a668','#dfc48a','#efdaa7','#f8e6bd'],
+ skin:['#b78f72','#d3ae89','#e6c9a4','#f3dfbd','#f8e8cf'],
+ stone:['#8c753f','#a78c4a','#c3a661','#dfc481','#edd598'],
+ sculk:['#1a3438','#26484d','#365a60','#49757a','#659196'],
+ glow:['#318fa7','#4fbdd5','#74d4e5','#a1e8f0','#c9f7f5'],
+ leather:['#22282a','#303639','#414748','#575f5e','#737773'],
+ black:['#161c21','#22282b','#2c3235','#3d4547','#545b5c']
+ };
+  const mats={},rawMats={},textures={};let meshCount=0;
+ function pixelTexture(name) {
+ const c=document.createElement('canvas');c.width=c.height=32;const ctx=c.getContext('2d'),r=P[name];
+ const rect=(k,x,y,w,h)=>{ctx.fillStyle=r[k];ctx.fillRect(x,y,w,h);};
+ rect(2,0,0,32,32);
+ // Designed material-specific pixel clusters, no uniform repeated stripes.
+ if(name==='hair'||name==='hairLight'){
+ rect(1,0,0,5,32);rect(1,5,21,4,11);rect(3,9,0,5,16);rect(3,14,0,3,10);rect(4,10,4,2,7);rect(1,24,15,8,17);rect(3,20,2,6,5);rect(0,0,28,8,4);
+ }else if(name==='cream'||name==='wrap'){
+ rect(1,0,0,5,32);rect(3,8,0,11,24);rect(3,19,4,3,17);rect(4,10,0,5,5);rect(1,26,12,6,20);rect(0,29,24,3,8);rect(1,5,27,21,5);
+ }else if(name==='stone'||name==='sculk'){
+ rect(1,0,22,12,10);rect(1,10,27,7,5);rect(3,3,2,10,7);rect(3,13,5,5,4);rect(4,5,3,5,3);rect(0,25,20,7,12);rect(1,21,11,11,5);rect(3,19,0,13,5);rect(0,12,25,5,3);
+ }else if(name==='skin'){
+ rect(3,0,0,32,32);rect(2,0,25,32,7);rect(2,0,0,3,32);rect(4,7,1,19,9);
+ }else if(name==='glow'){
+ rect(2,0,0,32,32);rect(3,0,0,32,3);rect(1,0,29,32,3);
+ }else{
+ rect(1,0,0,4,32);rect(1,25,19,7,13);rect(3,6,1,16,6);rect(3,6,7,5,12);rect(1,8,28,20,4);
+ }
+ const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.SRGBColorSpace;textures[name]=c;return t;
+ }
+  for(const name of Object.keys(P)){const map=pixelTexture(name);mats[name]=new THREE.MeshStandardMaterial({map,roughness:.93,metalness:0, ...(name==='glow'?{emissive:0x3194a9,emissiveIntensity:.35}: {})});rawMats[name]=new THREE.MeshBasicMaterial({map});}
+ const pieces=[],joints={};
+ function joint(name,parent,x=0,y=0,z=0){const g=new THREE.Group();g.name=name;g.position.set(x,y,z);parent.add(g);joints[name]=g;return g;}
+ function mesh(name,parent,geometry,material,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geometry,mats[material]);m.name=name;m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.userData={material,baseRotation:m.rotation.toArray().slice(0,3)};parent.add(m);pieces.push(m);meshCount++;return m;}
+ const box=(name,g,x,y,z,w,h,d,mat,rx=0,ry=0,rz=0)=>mesh(name,g,new THREE.BoxGeometry(w,h,d),mat,x,y,z,rx,ry,rz);
+ const body=joint('torso',root,0,1.85,0), head=joint('head',body,0,.73,0), skirt=joint('skirt',root,0,1.44,0);
+ // An independently posed torso and layered chest/waist costume.
+ box('bodice',body,0,-.04,0,.52,.63,.32,'dark');
+ box('high collar',body,0,.34,.015,.29,.16,.29,'black');
+ box('chest bib',body,0,.19,.18,.36,.25,.065,'black',.07,0,0);
+ for(const q of [-1,1])box('collar lapel '+q,body,q*.205,.24,.195,.085,.30,.065,'wrap',0,0,q*.18);
+ box('neck',body,0,.43,0,.23,.18,.23,'skin');
+ box('waist belt',body,0,-.34,0,.57,.13,.36,'black');
+ box('belt clasp',body,0,-.33,.2,.12,.12,.045,'glow');
+ for(const s of [-1,1]) {
+  box('bodice side '+s,body,s*.23,-.06,.02,.12,.57,.32,'navy',0,0,s*.12);
+  for(let i=0;i<3;i++)box('rib '+s+' '+i,body,s*(.13+i*.022),-.23+i*.095,.18,.16,.052,.055,i===1?'glow':'wrap',0,0,s*(.28+i*.09));
+ }
+ box('heart crest',body,0,-.035,.192,.10,.13,.065,'glow');
+ // Sculpted bob: broad stepped outline, layered slanted bangs; the source has concealed eyes.
+ head.scale.set(1.22,1.16,1.17);
+ box('face',head,0,-.035,0,.57,.52,.47,'skin');
+ box('chin',head,0,-.275,.014,.46,.08,.42,'skin');
+ box('crown inner',head,0,.23,-.035,.62,.27,.60,'hair');
+ box('crown top',head,0,.363,-.035,.43,.075,.43,'hairLight');
+ box('crown upper rim',head,0,.317,.002,.58,.052,.54,'hair');
+ box('nape',head,0,-.06,-.265,.62,.58,.14,'hair');
+ const eyes=[],lids=[];
+ for(const q of [-1,1]){
+  const eye=joint('eye '+q,head,q*.136,-.085,.254);eyes.push(eye);
+  box('concealed eye '+q,eye,0,0,0,.11,.031,.018,'glow');
+  box('eye dark rim '+q,eye,0,.019,-.001,.12,.014,.019,'black');
+  const lid=box('eyelid '+q,head,q*.136,-.085,.271,.12,.036,.014,'hair');lid.visible=false;lids.push(lid);
+  box('temple '+q,head,q*.306,.111,-.025,.16,.40,.53,'hair',0,q*.045,q*.12);
+  box('flared side bob '+q,head,q*.35,-.073,-.02,.20,.33,.51,'hair',0,q*.065,q*.32);
+  box('side bob terminal '+q,head,q*.405,-.207,-.012,.18,.16,.44,'hair',0,q*.06,q*.52);
+  box('face framing strand '+q,head,q*.272,-.125,.22,.12,.34,.14,'hair',0,0,q*.31);
+  box('nape outer '+q,head,q*.237,-.145,-.26,.20,.38,.18,'hairLight',0,q*.12,q*.20);
+  box('nape tip '+q,head,q*.15,-.29,-.24,.18,.15,.13,'hair',0,0,q*.13);
+  for(let i=0;i<3;i++)box('crown trim '+q+' '+i,head,q*(.22+i*.045),.30-i*.045,.03,.025,.035,.47-i*.07,'hairLight',0,0,q*.18);
+ }
+ const bangs=[
+ [-.25,.103,.247,.16,.36,.135,-.38],
+ [-.127,.135,.273,.174,.39,.14,-.20],
+ [.010,.148,.29,.158,.40,.14,-.08],
+ [.139,.144,.277,.16,.40,.14,.11],
+ [.255,.121,.245,.15,.35,.14,.29]
+ ];
+ bangs.forEach((a,i)=>{box('fringe sculpt '+i,head,...a.slice(0,6),i===3?'hairLight':'hair',0,0,a[6]);});
+ box('fringe central cyan mark',head,-.075,.071,.374,.033,.145,.012,'glow',0,0,-.25);
+ box('cyan side sweep upper',head,.282,.08,.34,.061,.195,.035,'glow',0,0,.46);
+ box('cyan side sweep lower',head,.35,-.05,.32,.061,.136,.038,'glow',0,0,.91);
+ box('small mouth',head,0,-.216,.247,.043,.011,.012,'skin');
+ const tendrils=[];
+ const cross=[[0,2],[1,2],[2,2],[3,2],[4,2],[2,0],[2,1],[2,3],[2,4],[1,1],[3,1],[1,3],[3,3]].filter(([x,y])=>!(x===2&&y===2));
+ for(const q of [-1,1]){
+  const horn=joint('sensor '+q,head,q*.26,.29,-.05);tendrils.push(horn);
+  box('sensor base '+q,horn,q*.051,.065,0,.095,.23,.12,'hair',0,0,-q*.55);
+  const end=joint('sensor crown '+q,horn,q*.14,.205,0);end.rotation.z=-q*.29;
+  // Cross-shaped pixel crown with an open square center and discrete projections.
+  for(const [x,y] of cross)box('sensor crown pixel '+q+' '+x+' '+y,end,(x-2)*.059,(y-2)*.059,0,.060,.060,.082,'glow');
+  box('sensor link '+q,horn,q*.105,.141,0,.067,.12,.085,'glow',0,0,-q*.55);
+ }
+  // Pleated skirt is tapered solid mesh: each panel has outside, inside and end caps.
+ function panel(name,g,a,half,top,bottom,rt,rb,mat,depth=.035){
+  const v=[];for(const [y,r] of [[top,rt],[bottom,rb]])for(const rad of [r,r-depth])for(const t of [a-half,a+half])v.push(Math.sin(t)*rad,y,Math.cos(t)*rad);
+  const ix=[0,4,5,0,5,1,2,3,7,2,7,6,0,1,3,0,3,2,4,6,7,4,7,5,0,2,6,0,6,4,1,5,7,1,7,3];
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,0,1,1,1,0,0,1,0,0,0,1,0],2));geo.setIndex(ix);geo.computeVertexNormals();return mesh(name,g,geo,mat,0,0,0);
+ }
+ for(let i=0;i<36;i++){
+  const a=i*Math.PI*2/36, h=Math.PI/36+.002;
+  panel('inner pleat '+i,skirt,a,h,0,-1.23,.30,.77,'cream',.05);
+  panel('fold ridge '+i,skirt,a-h*.7,h*.22,-.02,-1.22,.312,.793,'wrap',.012);
+  const front=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
+  if(front>.48){const hem=-.78-(Math.cos(a)<-.25?.11:0);panel('outer skirt '+i,skirt,a,h,.025,hem,.34,.58,'dark',.035);panel('outer fold '+i,skirt,a+h*.45,h*.18,-.02,hem+.015,.352,.598,'navy',.012);}
+ }
+ for(const s of [-1,1]){
+  const leg=joint('boot '+s,root,s*.16,.28,0);
+  box('boot shaft '+s,leg,0,.01,0,.23,.42,.26,'dark');
+  box('boot toe '+s,leg,0,-.19,.05,.25,.17,.37,'black');
+  box('boot trim '+s,leg,0,-.1,.12,.24,.045,.25,'navy');
+ }
+ const arms=[];
+ for(const s of [-1,1]){
+  const shoulder=joint('shoulder '+s,body,s*.31,.24,0);shoulder.rotation.z=s*.17;arms.push(shoulder);
+  box('upper arm '+s,shoulder,0,-.16,0,.20,.35,.22,'skin');
+  box('shoulder seam '+s,shoulder,0,-.04,-.01,.23,.10,.24,'dark');
+  const elbow=joint('elbow '+s,shoulder,0,-.32,0);elbow.rotation.x=-.92;elbow.rotation.z=-s*.47;
+  box('forearm '+s,elbow,0,-.13,0,.21,.29,.22,'wrap');
+  for(let i=0;i<4;i++)box('bandage '+s+' '+i,elbow,0,-.035-i*.06,0,.23,.035,.24,i%2?'cream':'wrap',0,0,s*.1);
+  box('hand '+s,elbow,0,-.31,0,.20,.18,.20,'skin');
+  box('thumb '+s,elbow,-s*.085,-.28,.07,.08,.13,.09,'skin');
+ }
+ // Lantern staff and cage, built in 3D on every side, not a sprite.
+ const staff=joint('staff',body,.02,-.25,.46);staff.rotation.z=-.96;staff.rotation.x=.10;
+ box('staff shaft',staff,0,0,0,.07,1.45,.07,'leather');
+ for(const y of [-.63,.62])box('staff ferrule '+y,staff,0,y,0,.10,.13,.10,'stone');
+ const lantern=joint('lantern',root,.48,1.02,.52);lantern.scale.set(1.14,1.17,1.12);
+ for(let i=0;i<8;i++)box('chain '+i,lantern,.12*(1-i/7),.78-i*.084,0,.041,.087,.051,'black',0,i*Math.PI/2);
+ box('lantern cap',lantern,0,.15,0,.33,.075,.33,'black');box('lantern base',lantern,0,-.23,0,.34,.085,.34,'black');
+ box('lantern light core',lantern,0,-.04,0,.24,.31,.24,'glow');
+ for(const x of [-.15,.15])for(const z of [-.15,.15])box('cage post '+x+' '+z,lantern,x,-.035,z,.045,.36,.045,'dark');
+ for(let k=0;k<4;k++){const g=joint('cage face '+k,lantern);g.rotation.y=k*Math.PI/2;for(let i=0;i<3;i++){box('cage motif A '+k+' '+i,g,-.075+i*.075,-.11+i*.085,.145,.047,.10,.025,'black',0,0,-.65);box('cage motif B '+k+' '+i,g,.075-i*.075,-.11+i*.085,.145,.047,.10,.025,'black',0,0,.65);}}
+ const lanternLight=new THREE.PointLight(0x58e9ff,.5,2,2);lantern.add(lanternLight);
+ // The reference's hovering gauntlets have ochre upper plates and stepped dark lower armor.
+ const guardians=[];
+ for(const q of [-1,1]){
+  const g=joint('floating guardian '+q,root,q*1.24,1.43,q<0?.05:-.025);g.rotation.z=q<0?-.51:.16;g.scale.set(1.07,1.15,1.07);guardians.push(g);
+  box('arm dark foundation '+q,g,0,.12,0,.39,1.08,.38,'sculk');
+  box('upper golden core '+q,g,0,.48,0,.50,.57,.47,'stone');
+  box('upper cap '+q,g,0,.765,0,.42,.09,.41,'cream');
+  for(let k=0;k<4;k++){
+   const face=joint('arm armor face '+q+' '+k,g);face.rotation.y=k*Math.PI/2;
+   for(let i=0;i<3;i++){
+    const x=(i-1)*.16, len=[.66,.81,.60][(i+k)%3], top=.76-(i===0?.02:0);
+    box('ochre shield '+q+' '+k+' '+i,face,x,top-len/2,.238,.145,len,.065,i===1?'cream':'stone');
+    box('dark armor step '+q+' '+k+' '+i,face,x,top-len-.115,.224,.13,.24,.075,'sculk');
+    box('armor notch '+q+' '+k+' '+i,face,x+.044,top-len+.06,.277,.053,.10,.025,'dark');
+   }
+   for(const [x,y] of [[-.14,.60],[.11,.39],[-.065,.12]]) {
+    box('cyan star stem '+q+' '+k+' '+y,face,x,y,.283,.047,.135,.028,'glow');
+    box('cyan star bar '+q+' '+k+' '+y,face,x,y,.283,.135,.047,.028,'glow');
+   }
+  }
+  box('wrist cuff '+q,g,0,-.26,0,.47,.22,.41,'dark');
+  box('palm '+q,g,0,-.415,.025,.45,.26,.40,'glow');
+  const fingers=joint('digits '+q,g,0,-.48,.06);
+  for(let i=0;i<4;i++){
+   const x=(i-1.5)*.111,len=[.235,.265,.25,.20][i];
+   box('closed digit '+q+' '+i,fingers,x,-.082,.012,.106,len,.205,'glow',-.1,0,0);
+   box('knuckle '+q+' '+i,fingers,x,-.12,.13,.106,.12,.11,'glow',.2,0,0);
+   box('digit dark vein '+q+' '+i,fingers,x,-.015,.124,.034,.13,.014,'sculk');
+  }
+  box('thumb '+q,g,-q*.24,-.39,.13,.14,.24,.20,'glow',-.12,0,-q*.42);
+  function loop(name,parent,r,segments){
+   for(let i=0;i<segments;i++){const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments;box(name+' '+i,parent,(Math.sin(a)+Math.sin(b))*r/2,(Math.cos(a)+Math.cos(b))*r/2,0,2*r*Math.sin(Math.PI/segments)+.007,.032,.037,'glow',0,0,-(a+b)/2);}
+  }
+  const halo=joint('halo '+q,g,0,.94,0);halo.rotation.x=Math.PI*.47;loop('upper floating halo '+q,halo,.33,10);
+  const frontRing=joint('forearm rune ring '+q,g,q*.23,.03,.32);frontRing.rotation.y=q*.26;frontRing.rotation.z=q*.2;loop('large rune ring '+q,frontRing,.27,8);loop('inner rune ring '+q,frontRing,.14,8);
+ }
+  const particles=[];for(let i=0;i<18;i++){const a=i*2.399;const p=box('sculk mote '+i,root,Math.cos(a)*(1.4+(i%3)*.16),.4+(i%9)*.28,Math.sin(a)*.8,.025+(i%3)*.014,.025+(i%3)*.014,.025+(i%3)*.014,'glow');particles.push([p,p.position.y,a]);}
+ const ground=new THREE.Mesh(new THREE.CylinderGeometry(1.91,2.03,.095,12),new THREE.MeshStandardMaterial({color:0x1b2c34,roughness:1}));ground.position.y=-.055;scene.add(ground);
+ const target=new THREE.Vector3(0,1.65,0), angles={three:[28,9],front:[0,2],side:[90,3],back:[180,3]};
+ function view(n,close=false){const [a,e]=angles[n].map(v=>v*Math.PI/180);controls.target.copy(close?new THREE.Vector3(0,2.63,0):target);camera.position.copy(controls.target).add(new THREE.Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)).multiplyScalar(8));camera.zoom=close?2.4:1;camera.updateProjectionMatrix();controls.update();document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===n)));}
+ function resize(){const w=stage.clientWidth,h=stage.clientHeight,aspect=w/h,half=Math.max(1.83,1.96/aspect);camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
+ new ResizeObserver(resize).observe(stage);resize();view('three');
+ let moving=true,raw=false,expression='idle',blinkUntil=0,talk=false,follow=true,gaze=0,selected=null,helper=null,elapsed=0;
+ function toggle(id,state){$(id).setAttribute('aria-pressed',String(state));}
+ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
+ $('#rotate').onclick=()=>{controls.autoRotate=!controls.autoRotate;toggle('#rotate',controls.autoRotate);};controls.autoRotateSpeed=.65;
+ $('#reset').onclick=()=>view('three');$('#closeup').onclick=()=>view('front',true);
+ $('#motion').onclick=()=>{moving=!moving;toggle('#motion',moving);};
+ $('#raw').onclick=()=>{raw=!raw;toggle('#raw',raw);for(const p of pieces)p.material=(raw?rawMats:mats)[p.userData.material];};
+ $('#save').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.href=canvas.toDataURL();a.download='warden-v2.png';a.click();};
+ $('#atlas-save').onclick=()=>{const c=document.createElement('canvas');c.width=128;c.height=96;const ctx=c.getContext('2d');Object.values(textures).forEach((t,i)=>ctx.drawImage(t,i%4*32,Math.floor(i/4)*32));const a=document.createElement('a');a.href=c.toDataURL();a.download='warden-palette.png';a.click();};
+ const actions=$('#editor').previousElementSibling;const extra=document.createElement('button');extra.textContent='巨手显隐';extra.setAttribute('aria-pressed','true');extra.onclick=()=>{guardians.forEach(g=>g.visible=!g.visible);extra.setAttribute('aria-pressed',String(guardians[0].visible));};actions.append(extra);
+ document.querySelectorAll('[data-expr]').forEach(b=>b.onclick=()=>{expression=b.dataset.expr;document.querySelectorAll('[data-expr]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+ $('#blink').onclick=()=>blinkUntil=elapsed+.3;$('#talk').onclick=()=>{talk=!talk;toggle('#talk',talk);};$('#follow').onclick=()=>{follow=!follow;toggle('#follow',follow);};
+ canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();gaze=THREE.MathUtils.clamp((e.clientX-r.left-r.width/2)/r.width,-.5,.5);});
+ const select=$('#part-select'),sliders=[...document.querySelectorAll('[data-axis]')];
+ for(let i=0;i<pieces.length;i++){const o=document.createElement('option');o.value=String(i);o.textContent=pieces[i].name;select.append(o);}
+ function choose(i){selected=pieces[i];if(!selected)return;select.value=String(i);if(helper){helper.removeFromParent();helper.geometry.dispose();helper.material.dispose();}helper=new THREE.BoxHelper(selected,0x7de6ef);scene.add(helper);sliders.forEach((s,j)=>{s.value=selected.rotation.toArray()[j]*180/Math.PI;s.nextElementSibling.value=Math.round(s.value)+'°';});}
+ select.onchange=()=>{if(select.value!=='')choose(Number(select.value));};sliders.forEach((s,i)=>s.oninput=()=>{if(!selected)return;selected.rotation[['x','y','z'][i]]=Number(s.value)*Math.PI/180;s.nextElementSibling.value=s.value+'°';});
+ $('#part-reset').onclick=()=>{if(selected){selected.rotation.set(...selected.userData.baseRotation);choose(pieces.indexOf(selected));}};
+ $('#part-hide').onclick=()=>{if(helper){helper.removeFromParent();helper.geometry.dispose();helper.material.dispose();helper=null;}selected=null;select.value='';};
+ const ray=new THREE.Raycaster();let down=null;canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);canvas.addEventListener('pointerup',e=>{if(!$('#editor').open||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);const hit=ray.intersectObject(root,true).find(h=>pieces.includes(h.object)&&h.object.visible);if(hit)choose(pieces.indexOf(hit.object));});
+ $('#count').textContent=meshCount+' 独立网格';document.querySelector('.meta').innerHTML='<span id="count">'+meshCount+' 独立网格</span><span>'+Object.keys(joints).length+' 层级节点</span><span>原创像素材质 · 青色自发光</span><span>提灯 · 百褶裙 · 悬浮巨手</span>';
+ $('#status').textContent='真实三维模型 · 坚守者娘 V2';
+ const mouth=pieces.find(p=>p.name==='small mouth');
+ renderer.setAnimationLoop(ms=>{elapsed=ms/1000;const t=elapsed;
+  if(moving){body.rotation.x=Math.sin(t*1.7)*.018;head.rotation.y=(follow?gaze*.25:0)+Math.sin(t*.9)*.035;head.rotation.z=Math.sin(t*1.3)*.025;skirt.rotation.y=Math.sin(t*1.4)*.025;tendrils.forEach((g,i)=>g.rotation.z=Math.sin(t*2+i)*.045);guardians.forEach((g,i)=>{g.position.y=1.43+Math.sin(t*1.7+i*1.8)*.09;g.rotation.z=(i?.16:-.51)+Math.sin(t*.9+i)*.065;});lantern.rotation.z=Math.sin(t*1.4)*.06;lanternLight.intensity=.5+Math.sin(t*3)*.12;particles.forEach(([p,y,a],i)=>{p.position.y=y+Math.sin(t*.8+a)*.15;p.rotation.y=t*.4+i;});}
+  else {head.rotation.y=follow?gaze*.25:0;}
+  const closed=expression==='sleep'||t<blinkUntil||(moving&&t%5.8>5.62);lids.forEach(l=>l.visible=closed);eyes.forEach(e=>{e.visible=!closed;e.scale.y=expression==='surprise'?1.65:expression==='angry'?.55:1;});mouth.scale.y=talk?1+Math.abs(Math.sin(t*11))*2:expression==='surprise'?3:1;
+  controls.update();if(helper)helper.update();renderer.render(scene,camera);
+ });
+ window.wardenQA={renderer,scene,camera,controls,root,pieces,joints,guardians,view,eyes,lids,lantern,meshCount,get expression(){return expression},get elapsed(){return elapsed}};
+}
+
+function initWardenLegacy() {
  const $=s=>document.querySelector(s), canvas=$('#canvas'), stage=$('#stage');
  document.title='坚守者娘 · MC Studio'; $('h1').innerHTML='坚守者娘 <span style="color:#6cdbdf;font-size:14px">V1</span>';
  $('header p').textContent='独立重建 · 深暗古城守护者 · YSM 风格真实三维体块';
