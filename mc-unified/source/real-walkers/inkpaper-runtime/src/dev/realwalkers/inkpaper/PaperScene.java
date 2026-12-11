@@ -25,8 +25,11 @@ import java.util.UUID;
 @EventBusSubscriber(modid="realwalkers")
 public final class PaperScene {
     private static final HashMap<UUID,ArrayList<Entity>> BOARDS=new HashMap<>();
-    private static final HashMap<UUID,ArrayDeque<Entity>> AIR=new HashMap<>();
+    private static final HashMap<UUID,ArrayDeque<AirDot>> AIR=new HashMap<>();
     private static final int MAX_AIR=128;
+    private record AirDot(Entity entity,PaperDomainLayout.Dot ink){}
+    private record Domain(int until,ArrayList<Entity> markers){}
+    private static final HashMap<UUID,Domain> DOMAINS=new HashMap<>();
     private static final Block[] PIGMENT={Blocks.YELLOW_CONCRETE,Blocks.ORANGE_CONCRETE,Blocks.RED_CONCRETE,
         Blocks.PINK_CONCRETE,Blocks.BLUE_CONCRETE,Blocks.CYAN_CONCRETE};
 
@@ -64,8 +67,8 @@ public final class PaperScene {
         var entity=make(p.serverLevel(),position.add(-.03125,-.03125,-.03125),PIGMENT[swatch],.0625,.0625,.0625,0,1,"ink_air_dot");
         if(entity==null)return;
         if(points.isEmpty())org.slf4j.LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER AIR_DOT entity={} position={} swatch={}",entity.getId(),position,swatch);
-        points.addLast(entity);
-        while(points.size()>MAX_AIR)points.removeFirst().discard();
+        points.addLast(new AirDot(entity,new PaperDomainLayout.Dot(position,swatch)));
+        while(points.size()>MAX_AIR)points.removeFirst().entity.discard();
     }
     static void fold(UUID owner){
         var previous=BOARDS.remove(owner);
@@ -77,7 +80,37 @@ public final class PaperScene {
         if(!(e.getEntity() instanceof ServerPlayer p))return;
         fold(p.getUUID());
         var previous=AIR.remove(p.getUUID());
-        if(previous!=null)previous.forEach(Entity::discard);
+        if(previous!=null)previous.forEach(stroke->stroke.entity.discard());
+        retract(p.getUUID());
+    }
+    static void openDomain(ServerPlayer p){
+        var strokes=AIR.get(p.getUUID());
+        if(strokes==null||strokes.isEmpty())return;
+        retract(p.getUUID());
+        var f=p.getLookAngle();var axis=new Vec3(f.x,0,f.z).normalize();
+        var center=p.position().add(axis.scale(5)).add(0,3,0);
+        var dots=PaperDomainLayout.at(strokes.stream().map(AirDot::ink).toList(),center);
+        var stage=new ArrayList<Entity>();
+        for(var k:dots){
+            var pos=k.center();var b=BlockPos.containing(pos);
+            if(!p.serverLevel().hasChunkAt(b)||!p.serverLevel().getBlockState(b).getCollisionShape(p.serverLevel(),b).isEmpty()){
+                stage.forEach(Entity::discard);return;
+            }
+            var obj=make(p.serverLevel(),pos.add(-.15,-.15,-.15),PIGMENT[k.swatch()],.30,.30,.30,0,1,"ink_domain_dot");
+            if(obj==null){stage.forEach(Entity::discard);return;}stage.add(obj);
+        }
+        if(!stage.isEmpty()){
+            DOMAINS.put(p.getUUID(),new Domain(p.getServer().getTickCount()+PaperDomainLayout.DURATION,stage));
+            org.slf4j.LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER DOMAIN_PROJECTION entityCount={} mutatesBlocks=false",stage.size());
+        }
+    }
+    private static void retract(UUID owner){
+        var domain=DOMAINS.remove(owner);
+        if(domain!=null)domain.markers.forEach(Entity::discard);
+    }
+    @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
+        var i=DOMAINS.values().iterator();int now=e.getServer().getTickCount();
+        while(i.hasNext()){var d=i.next();if(now>=d.until){d.markers.forEach(Entity::discard);i.remove();}}
     }
     private static Display.BlockDisplay make(ServerLevel level,Vec3 position,Block kind,double x,double y,double z,float q,float w,String tag){
         var entity=new Display.BlockDisplay(EntityType.BLOCK_DISPLAY,level);
