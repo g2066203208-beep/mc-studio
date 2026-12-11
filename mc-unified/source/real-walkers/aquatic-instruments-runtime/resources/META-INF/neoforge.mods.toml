@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="aquaticorchestra"
-version="0.5.16-alpha"
+version="0.5.17-alpha"
 displayName="Real Walkers Aquatic Orchestra"
 description="Seventeen aquatic instruments with spatial audio, piano and guitar world-space performance, and local input-driven saxophone practice."
 [[dependencies.aquaticorchestra]]
