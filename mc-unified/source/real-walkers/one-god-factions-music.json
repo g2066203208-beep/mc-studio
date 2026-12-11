@@ -30,10 +30,10 @@
       "status": "active_direction",
       "gameplay": "回应祈祷和救援；独立天堂，无血量、饥饿、温度压力与死亡惩罚，但非创造模式。救单人→护送村落撤离→查明灾病根源→帮助重建并自主存续；滥用神力受惩。",
       "music": {
-        "genre": "Gospel · 福音灵魂乐",
+        "genre": "Gospel × Soul × Sacred Classical",
         "bpm": [
           68,
-          82
+          85
         ],
         "meter": "12/8",
         "instrumentIds": [
@@ -44,10 +44,23 @@
           "drums"
         ],
         "lead": "grand",
-        "mood": "庄严、慈悲、救赎；福音钢琴、呼应式旋律、逐渐爆发的情绪。",
+        "mood": "慈悲、救赎与信仰；福音呼应、丰富和声、神圣感人的高潮。",
         "culturalConflict": "拒绝下界的暴烈和亡灵对死亡的崇敬。",
-        "note": "器乐福音为基础；人声合唱和管风琴属于可选扩充，未批准前不宣称Mod已有。",
-        "status": "direction_proposal_not_generated"
+        "note": "合唱和管风琴是录音方向，非已实装乐器；世界观音乐与可演奏乐器分开。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Gospel",
+        "fusionGenres": [
+          "Soul",
+          "Sacred Classical"
+        ],
+        "targetRecordingInstruments": [
+          "concert grand",
+          "pipe organ",
+          "gospel choir",
+          "cello",
+          "trumpet",
+          "drums"
+        ]
       },
       "previousCandidates": [
         {
@@ -76,23 +89,36 @@
       "status": "active_direction",
       "gameplay": "鱼人学习乐器、作曲与实时演奏；实际音符和节奏、曲式可对应治疗、鼓舞、扰乱、风雨和引雷。自由演奏不误触技能；中期分声部支援船队探索遗迹，后期借海域与多人合奏发动海啸。乐器施法是核心，不是点按法杖。",
       "music": {
-        "genre": "Cool Jazz · 冷爵士",
+        "genre": "Cool Jazz × Modal Jazz × Bossa Nova",
         "bpm": [
           100,
-          136
+          140
         ],
-        "meter": "4/4 swing",
+        "meter": "Swing / bossa",
         "instrumentIds": [
           "grand",
           "saxophone",
           "bass",
-          "drums"
+          "drums",
+          "guitar"
         ],
         "lead": "grand",
-        "mood": "自由、智慧、浪漫；独立即兴、互动与和声重配。",
+        "mood": "自由、浪漫、深邃；即兴、调式与高级和声。",
         "culturalConflict": "拒绝机械工业的固定节奏束缚和虫族绝对同步。",
-        "note": "",
-        "status": "direction_proposal_not_generated"
+        "note": "古典吉他是录音目标，现有guitar仅作映射。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Cool Jazz",
+        "fusionGenres": [
+          "Modal Jazz",
+          "Bossa Nova"
+        ],
+        "targetRecordingInstruments": [
+          "concert grand",
+          "saxophone",
+          "electric bass",
+          "jazz drums",
+          "classical guitar"
+        ]
       }
     },
     {
@@ -103,12 +129,12 @@
       "status": "active_direction",
       "gameplay": "动力、传动、加工→矿料产线、列车装卸→实际航空载具运货；地面制造、铁路、飞艇为同一生产物流体系。断动力、材料或航线要真实修复。",
       "music": {
-        "genre": "Industrial Funk · 工业放克",
+        "genre": "Funk × Industrial Electro × Jazz-Rock",
         "bpm": [
           108,
-          120
+          125
         ],
-        "meter": "4/4 十六分音符律动",
+        "meter": "4/4 sixteenth-note syncopation",
         "instrumentIds": [
           "bass",
           "electric",
@@ -117,10 +143,22 @@
           "drums"
         ],
         "lead": "bass",
-        "mood": "精准、力量、效率；强劲贝斯、交错切分、机械采样。",
+        "mood": "精准、效率、生产力；机械咬合、强劲贝斯。",
         "culturalConflict": "鄙视自然派的不规则与奥术派的不可预测。",
-        "note": "",
-        "status": "direction_proposal_not_generated"
+        "note": "工业合成器及机械音色需验收。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Funk",
+        "fusionGenres": [
+          "Industrial Electro",
+          "Jazz-Rock"
+        ],
+        "targetRecordingInstruments": [
+          "electric bass",
+          "electric guitar",
+          "electric keys",
+          "sampler",
+          "drums"
+        ]
       }
     },
     {
@@ -131,12 +169,12 @@
       "status": "active_direction",
       "gameplay": "研究卷轴与材料，准备法术；控场、护盾、净化、仪式；多人维持结界或解除诅咒。受准备、消耗、施法条件约束。参考 Iron’s Spells ’n Spellbooks。",
       "music": {
-        "genre": "Baroque · 巴洛克古典",
+        "genre": "Baroque × Neoclassical",
         "bpm": [
           84,
-          112
+          116
         ],
-        "meter": "3/4或4/4",
+        "meter": "contrapuntal meter",
         "instrumentIds": [
           "harp",
           "recorder",
@@ -144,10 +182,21 @@
           "cello"
         ],
         "lead": "violin",
-        "mood": "严谨、复杂、神秘；赋格、卡农与对位像法术公式。",
+        "mood": "理性、秩序、神秘；赋格与卡农。",
         "culturalConflict": "排斥机械音乐的重复与自由爵士的即兴。",
-        "note": "",
-        "status": "direction_proposal_not_generated"
+        "note": "羽管键琴为目标音色，未确认实装。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Baroque",
+        "fusionGenres": [
+          "Neoclassical"
+        ],
+        "targetRecordingInstruments": [
+          "harpsichord",
+          "harp",
+          "violin",
+          "cello",
+          "recorder"
+        ]
       }
     },
     {
@@ -158,9 +207,9 @@
       "status": "active_direction",
       "gameplay": "食物、住处、仓地→NPC真实工作、存取、交易、运输→多个聚落的商道、分工、防卫及物资调度。参考 MineColonies；黄色专长治理，非垄断村民。",
       "music": {
-        "genre": "City Pop · 都市流行",
+        "genre": "City Pop × AOR × Soft Rock",
         "bpm": [
-          98,
+          96,
           116
         ],
         "meter": "4/4",
@@ -172,10 +221,22 @@
           "drums"
         ],
         "lead": "piano",
-        "mood": "繁荣、都市夜景、温暖怀旧；成熟聚落与商业文化。",
+        "mood": "繁荣、商业、街道与都市生活；温暖怀旧的流行旋律。",
         "culturalConflict": "拒绝灾厄派的掠夺和自然派的无组织状态。",
-        "note": "仅黄色保留明确日式都市流行审美，不扩散到总主题和其他派。",
-        "status": "direction_proposal_not_generated"
+        "note": "日式都市流行仅在本派为明确核心审美，不扩散至其他派。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "City Pop",
+        "fusionGenres": [
+          "AOR",
+          "Soft Rock"
+        ],
+        "targetRecordingInstruments": [
+          "electric keys",
+          "electric guitar",
+          "electric bass",
+          "saxophone",
+          "drums"
+        ]
       }
     },
     {
@@ -186,24 +247,36 @@
       "status": "active_direction",
       "gameplay": "独行委托报酬和装备→招募专长成员、薪酬、信誉、据点→大型护送、追捕、冲突委托或地下势力。以契约、信誉、人手扩张为核心，枪械是工具。",
       "music": {
-        "genre": "Electric Blues · 电声布鲁斯",
+        "genre": "Electric Blues × Blues Rock × Trip-Hop",
         "bpm": [
           76,
           108
         ],
-        "meter": "Shuffle / 12-bar",
+        "meter": "shuffle / broken beats",
         "instrumentIds": [
           "electric",
-          "saxophone",
           "grand",
+          "saxophone",
           "bass",
           "drums"
         ],
         "lead": "electric",
-        "mood": "沧桑、冷酷、黑色幽默；弯音、蓝调音阶与十二小节布鲁斯。",
+        "mood": "沧桑、契约、利益、地下酒馆；粗粝吉他与冷漠夜间律动。",
         "culturalConflict": "嘲讽天堂理想主义与其他派宏大信仰。",
-        "note": "",
-        "status": "direction_proposal_not_generated"
+        "note": "Trip-Hop为夜间/潜行辅助变奏，蓝调为主。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Electric Blues",
+        "fusionGenres": [
+          "Blues Rock",
+          "Trip-Hop"
+        ],
+        "targetRecordingInstruments": [
+          "electric guitar",
+          "piano",
+          "saxophone",
+          "electric bass",
+          "drums"
+        ]
       }
     },
     {
@@ -214,23 +287,35 @@
       "status": "active_direction",
       "gameplay": "灾厄前哨起家，主动争夺商道与村镇物资，战利品回营地，寨群互相补给并面对村镇联合反制。参考 Illager Invasion；不同于接受委托的佣兵。",
       "music": {
-        "genre": "Folk Punk · 民谣朋克",
+        "genre": "Folk Punk × Balkan Brass",
         "bpm": [
-          148,
-          184
+          145,
+          180
         ],
-        "meter": "2/4或4/4",
+        "meter": "fast duple / odd meters",
         "instrumentIds": [
           "guitar",
           "violin",
-          "bass",
+          "trumpet",
+          "trombone",
           "drums"
         ],
         "lead": "guitar",
-        "mood": "粗犷、叛逆、狂野；急促扫弦与粗粝小提琴。",
+        "mood": "叛逆、掠夺、狂放；急促扫弦与粗犷铜管。",
         "culturalConflict": "拒绝黄色文明秩序与灰色契约束缚。",
-        "note": "",
-        "status": "direction_proposal_not_generated"
+        "note": "奇数拍为可选变奏。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Folk Punk",
+        "fusionGenres": [
+          "Balkan Brass"
+        ],
+        "targetRecordingInstruments": [
+          "acoustic guitar",
+          "violin",
+          "trumpet",
+          "trombone",
+          "drums"
+        ]
       }
     },
     {
@@ -241,12 +326,12 @@
       "status": "active_direction",
       "gameplay": "玩家自己化龙；幼龙小巢→身体成长、地形起降、吐息、觅食探索护巢→经营巢域，成熟飞行和龙息守护及护送。参考 Dragon Survival；不等于末地派、末影龙Boss或驯龙。",
       "music": {
-        "genre": "Chinese Guofeng · 中国风民族器乐",
+        "genre": "Chinese Guofeng × Chinese Classical Instrumental × Chinese Chamber Music",
         "bpm": [
           76,
-          104
+          108
         ],
-        "meter": "4/4为主，散板引子，局部渐快",
+        "meter": "free introduction / measured pulse",
         "instrumentIds": [
           "flute",
           "harp",
@@ -255,17 +340,23 @@
           "drums"
         ],
         "lead": "flute",
-        "mood": "古老、威严、苍茫、腾云；五声调式，笛子主题、古筝织体、二胡歌唱性弓弦与疏密有致的中国鼓。强调气韵、留白与山河，不做西方铜管英雄进行曲。",
+        "mood": "山河、云海、传承、东方龙威严；五声调式、气韵与留白。",
         "culturalConflict": "强调血统传承、山河与自然气韵，与工业放克、下界金属、虫族迪斯科形成反差。",
-        "note": "中国风为用户明确指定。现有横笛、竖琴、小提琴、大提琴、架子鼓仅为游戏内映射；笛子、古筝、二胡、箫、中国大鼓是录音目标音色，尚未实装验证。",
+        "note": "中国民族乐器为用户明确指定的录音方向；真实笛子、古筝、二胡、箫、琵琶、中国大鼓未确认实装。",
         "targetRecordingInstruments": [
-          "dizi",
           "guzheng",
+          "dizi",
           "erhu",
           "xiao",
+          "pipa",
           "chinese_dagu"
         ],
-        "status": "direction_proposal_not_generated"
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Chinese Guofeng",
+        "fusionGenres": [
+          "Chinese Classical Instrumental",
+          "Chinese Chamber Music"
+        ]
       }
     },
     {
@@ -276,24 +367,36 @@
       "status": "active_direction",
       "gameplay": "蜜蜂支系授粉育幼扩巢；蜘蛛支系织网攀爬感知护巢。食物巢室→巢室信号分工→采集点、育幼室、巢心网络。蜂群可与邻居互利，蜜蜂不另占色。",
       "music": {
-        "genre": "Disco · 迪斯科",
+        "genre": "Disco × French House × Hi-NRG",
         "bpm": [
           118,
-          128
+          136
         ],
         "meter": "4/4 four-on-the-floor",
         "instrumentIds": [
           "bass",
-          "electric",
           "piano",
-          "violin",
+          "electric",
+          "sampler",
           "drums"
         ],
         "lead": "bass",
-        "mood": "集体、秩序、同步、舞动；稳定四拍和重复律动象征巢群。",
+        "mood": "蜂巢、同步、集体意识；持续律动、循环动机与整齐协作。",
         "culturalConflict": "排斥海洋派个人即兴和绿色自由散漫。",
-        "note": "",
-        "status": "direction_proposal_not_generated"
+        "note": "法式浩室和Hi-NRG是配套变奏。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Disco",
+        "fusionGenres": [
+          "French House",
+          "Hi-NRG"
+        ],
+        "targetRecordingInstruments": [
+          "electric bass",
+          "electric keys",
+          "electric guitar",
+          "sampler",
+          "drums"
+        ]
       }
     },
     {
@@ -304,12 +407,12 @@
       "status": "active_direction",
       "gameplay": "感染后继续故事；僵尸→骷髅→灵体→梦魇→摆渡人→死神，依次换玩法（尸群、穿行、暗手、灯笼引魂、送行）。尸潮属亡灵，幽界不复制进阶。",
       "music": {
-        "genre": "Gothic Requiem · 哥特挽歌",
+        "genre": "Gothic Requiem × Dark Classical",
         "bpm": [
-          48,
-          64
+          45,
+          70
         ],
-        "meter": "3/4",
+        "meter": "slow triple / rubato",
         "instrumentIds": [
           "cello",
           "horn",
@@ -317,10 +420,21 @@
           "theremin"
         ],
         "lead": "cello",
-        "mood": "肃穆、哀悼、死亡后的尊严；低音持续与下行旋律。",
+        "mood": "死亡、灵魂、永恒；肃穆的送别，不等同邪恶。",
         "culturalConflict": "拒绝天堂将死亡视为必须克服的命运。",
-        "note": "器乐挽歌，不默认增加合唱。",
-        "status": "direction_proposal_not_generated"
+        "note": "管风琴与低声部合唱为录音目标，非已实装。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Gothic Requiem",
+        "fusionGenres": [
+          "Dark Classical"
+        ],
+        "targetRecordingInstruments": [
+          "pipe organ",
+          "cello",
+          "French horn",
+          "piano",
+          "low choir"
+        ]
       }
     },
     {
@@ -331,24 +445,36 @@
       "status": "active_direction_name_provisional",
       "gameplay": "狼人嗅迹、四足运动、协作；吸血鬼夜行、蝠形或血雾并规划日间安全。中后期血统关系、领地与庇护所，不强设统一王国军。猎人为职业，苦力怕等野生生灵归绿色。",
       "music": {
-        "genre": "Dark R&B · 暗色节奏布鲁斯",
+        "genre": "Dark R&B × Neo-Soul × Dark Tango",
         "bpm": [
           72,
-          92
+          96
         ],
-        "meter": "4/4 half-time",
+        "meter": "half-time / tango branch",
         "instrumentIds": [
           "piano",
           "bass",
-          "drums",
           "cello",
-          "electric"
+          "electric",
+          "drums"
         ],
         "lead": "piano",
-        "mood": "夜色、欲望、危险、优雅；低频、慵懒切分、Neo-Soul和声。吸血鬼冷艳，狼人粗粝。",
+        "mood": "欲望、夜色、野性、优雅；高级和声、松弛切分。",
         "culturalConflict": "反感天堂对异变的规训和虫族的整齐同步。",
-        "note": "名称与组织方式仍为暂定。",
-        "status": "direction_proposal_not_generated"
+        "note": "探戈用于吸血鬼支系，主风格为R&B。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Dark R&B",
+        "fusionGenres": [
+          "Neo-Soul",
+          "Dark Tango"
+        ],
+        "targetRecordingInstruments": [
+          "electric piano",
+          "electric bass",
+          "cello",
+          "electric guitar",
+          "drums"
+        ]
       }
     },
     {
@@ -359,20 +485,33 @@
       "status": "active_direction",
       "gameplay": "没有国王或统一军团；野生生灵依环境习性生存，独行打猎、迁徙、避敌、短时合作，非同一统治。终局适应生态而非森林帝国；暮色森林仅探索地区。",
       "music": {
-        "genre": "Psychedelic Folk · 迷幻自然民谣",
+        "genre": "Celtic Folk × Nordic Folk × Psychedelic Folk",
         "bpm": null,
-        "meter": "自由速度与不规则拍号",
+        "meter": "free / irregular meters",
         "instrumentIds": [
           "flute",
           "recorder",
+          "harp",
           "guitar",
           "handpan"
         ],
         "lead": "flute",
-        "mood": "原始、自由、不可预测；开放调式和自然呼吸。",
+        "mood": "荒野、迁徙、原始生命；自然呼吸般节奏。",
         "culturalConflict": "拒绝工业机械化及虫族集体同步。",
-        "note": "",
-        "status": "direction_proposal_not_generated"
+        "note": "木笛及传统打击乐真实音色待验证。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Celtic Folk",
+        "fusionGenres": [
+          "Nordic Folk",
+          "Psychedelic Folk"
+        ],
+        "targetRecordingInstruments": [
+          "wooden flute",
+          "harp",
+          "acoustic guitar",
+          "handpan",
+          "traditional percussion"
+        ]
       }
     },
     {
@@ -383,12 +522,12 @@
       "status": "active_direction",
       "gameplay": "耐热装备、交换、安全锚点→猪灵贸易与跨熔岩运输→堡垒通道、凋灵仪式及高风险补给线。原版下界核心，扩展仅地貌内容参考。",
       "music": {
-        "genre": "Thrash Metal · 激流金属",
+        "genre": "Thrash Metal × Groove Metal",
         "bpm": [
-          150,
+          145,
           190
         ],
-        "meter": "4/4",
+        "meter": "4/4 heavy syncopation",
         "instrumentIds": [
           "electric",
           "bass",
@@ -396,10 +535,20 @@
           "drums"
         ],
         "lead": "electric",
-        "mood": "愤怒、坚韧、炽热；重型Riff和快速鼓点。",
+        "mood": "熔岩、堡垒、战争与坚韧；强劲riff、低频冲击。",
         "culturalConflict": "厌恶天堂柔和祷告。",
-        "note": "失真吉他音色需验证，不能默认已有采样满足重金属。",
-        "status": "direction_proposal_not_generated"
+        "note": "失真吉他和双踩鼓需音色及演奏验收。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Thrash Metal",
+        "fusionGenres": [
+          "Groove Metal"
+        ],
+        "targetRecordingInstruments": [
+          "distorted electric guitar",
+          "electric bass",
+          "double-kick drums",
+          "trombone"
+        ]
       }
     },
     {
@@ -410,12 +559,12 @@
       "status": "active_direction",
       "gameplay": "安全落脚、珍珠移动或滑翔→末地城勘察、回程锚点和补给岛→队友可重复走通的浮岛航线与遗迹回收。参考 Stellarity；与粉红化龙线不同。",
       "music": {
-        "genre": "Space Ambient · 太空氛围电子乐",
+        "genre": "Space Ambient × Berlin School",
         "bpm": [
           60,
-          84
+          90
         ],
-        "meter": "漂浮节拍",
+        "meter": "floating pulse / sequencer",
         "instrumentIds": [
           "theremin",
           "piano",
@@ -423,10 +572,20 @@
           "sampler"
         ],
         "lead": "theremin",
-        "mood": "虚空、孤寂、超越空间；延迟、悬置和声与缓慢音色变化。",
+        "mood": "虚空、星际、失重；演化音色与辽阔电子音序。",
         "culturalConflict": "拒绝地面文明密集沉重的音乐。",
-        "note": "空间延迟效果为制作目标，不宣称游戏已实现。",
-        "status": "direction_proposal_not_generated"
+        "note": "模拟合成器、音序器与空间效果待验收。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Space Ambient",
+        "fusionGenres": [
+          "Berlin School"
+        ],
+        "targetRecordingInstruments": [
+          "theremin",
+          "analog synthesizer",
+          "electric keys",
+          "harp"
+        ]
       }
     },
     {
@@ -437,19 +596,30 @@
       "status": "active_direction",
       "gameplay": "通过声音、震动、黑暗辨路，学习何时停；探索古城护送队友，建立可重复无声路线，接回队伍与遗物。参考 Deeper and Darker；不等于邪恶或尸潮，区别于下界补给耐热。",
       "music": {
-        "genre": "Musique Concrète · 具体音乐与黑暗氛围",
+        "genre": "Musique Concrète × Electroacoustic × Dark Ambient",
         "bpm": null,
-        "meter": "无固定速度",
+        "meter": "unmetered",
         "instrumentIds": [
           "sampler",
           "cello",
           "theremin"
         ],
         "lead": "sampler",
-        "mood": "寂静、恐惧、感知；呼吸、震动、回声和漫长留白。",
+        "mood": "黑暗、震动、感知、沉默；环境声音本身是作曲素材。",
         "culturalConflict": "拒绝几乎所有高声量有规律的节奏文明。",
-        "note": "环境声音采样需独立授权与素材验收。",
-        "status": "direction_proposal_not_generated"
+        "note": "环境采样需合法素材及独立验收。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Musique Concrète",
+        "fusionGenres": [
+          "Electroacoustic",
+          "Dark Ambient"
+        ],
+        "targetRecordingInstruments": [
+          "sampler",
+          "low cello",
+          "theremin",
+          "environmental sounds"
+        ]
       }
     },
     {
@@ -460,28 +630,36 @@
       "status": "reserved_with_candidate",
       "gameplay": "正式淡灰预留席：无专属NPC、终局或主模组。候选画师派以星墨灵为核心：一阶双面纸人沿墙棱移动；二阶左调色板右画笔，方块/实体画板作画；三阶空中笔画实体交互；四阶画世界并无缝进入；五阶画境铺进现实（领域展开）；六阶连真实可见星星画星座。以亲手作画改变空间，与青色咒语施法区分。未批准前星墨灵保持独立种族线。",
       "music": {
-        "genre": "Kawaii Future Bass · 可爱未来贝斯",
-        "bpm": [
-          140,
-          160
-        ],
-        "meter": "4/4，半拍律动与切分",
+        "genre": "Impressionism × Chamber Art Pop",
+        "bpm": null,
+        "meter": "rubato / elastic triple",
         "instrumentIds": [
-          "piano",
-          "sampler",
-          "bass",
-          "handpan",
-          "harp"
+          "grand",
+          "harp",
+          "violin",
+          "flute",
+          "handpan"
         ],
-        "lead": "piano",
-        "mood": "奇幻、活泼、色彩斑斓；明亮合成器和弦、弹跳拨弦音色、细碎打击、侧链律动与可哼唱的独立主题。",
+        "lead": "grand",
+        "mood": "色彩、想象、创造；和声如颜料，旋律如笔触。",
         "culturalConflict": "拒绝奥术派绝对公式，与机械放克、虫族稳定四拍和末地冷寂氛围形成反差。",
-        "note": "淡灰仍为预留席，画师派及曲风为候选。参考蔚蓝档案电子音乐语言，不复制旋律或采样；合成器及侧链效果为制作目标，现有乐器仅映射，未实装验证。旧印象主义可保留为绘画环境曲候选。",
-        "status": "direction_proposal_not_generated"
+        "note": "淡灰仍为预留席，星墨画庭为候选；Kawaii Future Bass移至隐藏网络神候选。",
+        "status": "direction_proposal_not_generated",
+        "primaryGenre": "Impressionism",
+        "fusionGenres": [
+          "Chamber Art Pop"
+        ],
+        "targetRecordingInstruments": [
+          "piano",
+          "harp",
+          "violin",
+          "flute",
+          "handpan"
+        ]
       }
     }
   ],
-  "musicRevision": "V2.1 — 中国风龙族与 Kawaii Future Bass 画师候选",
+  "musicRevision": "V3 — 基础阵营融合音乐与隐藏阵营独立音乐",
   "musicWorldview": {
     "status": "design_proposal",
     "principle": "阵营各自相信自己的文化正确，音乐语言互相冲突；音乐是虚构阵营的文化立场，而非现实音乐类型或人群的价值评判。",
@@ -491,7 +669,49 @@
       "最终和解时才尝试让不同独立主题形成可听的对位与共同和声；须实际作曲与验收。",
       "阵营态度是设计提案，不自动引入玩家演奏禁令、敌对AI或游戏规则。",
       "保留已选定的昼夜总主题原曲，不自动重新生成或覆盖；总主题今后若重制应减少欢乐与日式配乐倾向。",
-      "天堂此前两首四重奏生成为未批准候选，新福音方向不覆盖音频，亦不自动消费积分。"
+      "天堂此前两首四重奏生成为未批准候选，新福音方向不覆盖音频，亦不自动消费积分。",
+      "每个基础阵营建立一个主风格与若干辅助风格；辅助风格服务于日常、战争、危机等变奏，不稀释主旋律辨识度。",
+      "隐藏阵营另设音乐目录，不占16色；网络神候选保留独立Kawaii Future Bass电子语言。",
+      "录音目标配器与现有Mod乐器映射分开；合唱、民族乐器、合成器等未确认实装。"
     ]
-  }
+  },
+  "hiddenFactions": [
+    {
+      "name": "网络神",
+      "status": "future_hidden_faction_candidate",
+      "color": null,
+      "runtimeId": null,
+      "music": {
+        "primaryGenre": "Kawaii Future Bass",
+        "fusionGenres": [
+          "UK Garage",
+          "Glitch Pop",
+          "Chiptune"
+        ],
+        "bpm": [
+          140,
+          165
+        ],
+        "meter": "4/4 half-time and broken beats",
+        "targetRecordingInstruments": [
+          "bright synths",
+          "electric piano",
+          "digital bass",
+          "drum machine",
+          "chiptune sounds",
+          "granular samples"
+        ],
+        "instrumentIds": [
+          "piano",
+          "sampler",
+          "bass",
+          "theremin",
+          "drums"
+        ],
+        "mood": "数字世界、虚拟生命、俏皮跳跃与精致爵士色彩和弦。",
+        "status": "direction_proposal_not_generated"
+      },
+      "note": "用户提出未来隐藏阵营示例；不占基础十六色，不定义正式阵营ID、颜色、解锁条件或实装玩法。Kawaii从淡灰候选移入本隐藏阵营。"
+    }
+  ]
 }
