@@ -15,7 +15,9 @@
     "AngelIrisHandLightMixin",
     "HeavenClientDuskMixin",
     "HeavenIrisTimeMixin",
-    "AngelElytraInputMixin"
+    "AngelElytraInputMixin",
+    "PaperShadowMixin",
+    "PaperStarCaptureMixin"
   ],
   "injectors": {
     "defaultRequire": 0

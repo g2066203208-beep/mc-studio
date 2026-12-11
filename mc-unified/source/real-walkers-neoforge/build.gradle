@@ -68,3 +68,43 @@ tasks.register('verifySourceOnly') {
   }
 }
 tasks.named('check') { dependsOn tasks.named('workInventoryCheck'), tasks.named('verifySourceOnly') }
+
+// Deterministic first-party art; no historical JAR or binary asset input.
+def inkSprites = tasks.register('generateInkSprites', Exec) {
+  def generator = layout.projectDirectory.file('tools/generate-ink-assets.py')
+  def output = layout.buildDirectory.dir('generated/ink-resources')
+  inputs.file(generator)
+  outputs.dir(output)
+  commandLine 'python3', generator.asFile.absolutePath, output.get().asFile.absolutePath
+}
+sourceSets.main.resources.srcDir(inkSprites)
+[
+  'WallWalk', 'PaperSkin', 'PaperCamera', 'PaperCrease', 'PaperGait',
+  'PaperCanvasLatch', 'PaperStroke', 'PaperFrameRoute', 'PaperDomainLayout', 'PaperFrameRegistry'
+].each { checkName ->
+  def task = tasks.register("ink${checkName}Check", JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "dev.realwalkers.inkpaper.${checkName}Check"
+  }
+  tasks.named('check') { dependsOn task }
+}
+
+def raceMaterials = tasks.register('generateRaceMaterials', Exec) {
+  def generator = layout.projectDirectory.file('tools/generate-race-materials.py')
+  def output = layout.buildDirectory.dir('generated/race-resources')
+  inputs.file(generator)
+  outputs.dir(output)
+  commandLine 'python3', generator.asFile.absolutePath, output.get().asFile.absolutePath
+}
+def angelWingMesh = tasks.register('generateAngelWingMesh', Exec) {
+  def generator = layout.projectDirectory.file('tools/generate-angel-wing-mesh.py')
+  def destination = layout.buildDirectory.dir('generated/wing-resources')
+  def mesh = destination.map { it.file('assets/realwalkers/models/angel_wings.bin.gz') }
+  inputs.file(generator)
+  outputs.dir(destination)
+  doFirst { mesh.get().asFile.parentFile.mkdirs() }
+  commandLine 'python3', generator.asFile.absolutePath, mesh.get().asFile.absolutePath
+}
+sourceSets.main.resources.srcDir(raceMaterials)
+sourceSets.main.resources.srcDir(angelWingMesh)

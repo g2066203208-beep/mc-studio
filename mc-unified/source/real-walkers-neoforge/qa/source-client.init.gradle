@@ -1,0 +1,24 @@
+// Opt-in ModDevGradle run. Compiled class directories and resource directories
+// supply the mod; the project archive tasks remain disabled.
+allprojects { p ->
+    p.pluginManager.withPlugin('net.neoforged.moddev') {
+        def qaWorld = p.providers.gradleProperty('qaWorld')
+        def chestQa = p.providers.gradleProperty('qaChest').map { it.toBoolean() }.getOrElse(false)
+        if (chestQa) {
+            p.neoForge.mods.configureEach {
+                if (name == 'realwalkers') sourceSet(p.sourceSets.test)
+            }
+        }
+        p.neoForge.runs {
+            client {
+                client()
+                gameDirectory = p.layout.projectDirectory.dir('live-qa').asFile
+                jvmArguments.add('-Xmx3g')
+                if (chestQa) jvmArguments.add('-Drealwalkers.workerChestQA=true')
+                if (p.providers.gradleProperty('qaInk').isPresent()) jvmArguments.add('-Drealwalkers.inkPaperPreviewLab=true')
+                programArguments.addAll('--width','1280','--height','720')
+                if (qaWorld.isPresent()) programArguments.addAll('--quickPlaySingleplayer',qaWorld.get())
+            }
+        }
+    }
+}
