@@ -48,10 +48,15 @@ public final class HornClient {
            !ITEM.equals(BuiltInRegistries.ITEM.getKey(mc.player.getMainHandItem().getItem()))||
            mc.hitResult==null||mc.hitResult.getType()!=HitResult.Type.MISS)return;
         e.setCanceled(true);
-        for(int i=HornEchoGuide.LOW;i<=HornEchoGuide.HIGH;i++){
-            if(mc.getSoundManager().getSoundEvent(id("hornnote.ff."+i))==null){
-                mc.player.displayClientMessage(Component.literal("圆号实录音源未装齐"),true);return;
-            }
+        int unavailable=HornEchoAssets.firstUnavailable(midi->{
+            var event=mc.getSoundManager().getSoundEvent(id("hornnote.ff."+midi));
+            return event!=null && event.getWeight()>0
+                && mc.getResourceManager().getResource(id("sounds/notes/horn/direct/"+midi+".ogg")).isPresent();
+        });
+        if(unavailable>=0){
+            mc.player.displayClientMessage(Component.literal("圆号缺少 "+name(unavailable)+" 的实录音源，无法开始吹奏"),true);
+            if(TRACE)System.out.println("AQUA_HORN open-refused missing-midi="+unavailable);
+            return;
         }
         level=mc.level;stack=mc.player.getMainHandItem();band=2;valves=0;yaw=mc.player.getYRot();
         boolean practice=!Screen.hasShiftDown();

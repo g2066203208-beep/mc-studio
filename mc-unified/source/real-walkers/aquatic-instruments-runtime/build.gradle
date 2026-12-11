@@ -40,7 +40,7 @@ tasks.withType(AbstractArchiveTask).configureEach { enabled=false }
 // Licensed audio stays external. Never consume the historical mod JAR to resolve these files.
 def localAudioDir = providers.gradleProperty('orchestraAudioResources')
 if (localAudioDir.isPresent()) sourceSets.main.resources.srcDir(localAudioDir.map { file(it) })
-['Input','Guide','Performance'].each { name ->
+['Input','Guide','Performance','Assets'].each { name ->
     def hornTest = tasks.register("checkHorn${name}", JavaExec) {
         dependsOn tasks.named('testClasses')
         classpath = sourceSets.test.runtimeClasspath
