@@ -27,13 +27,14 @@ import java.util.UUID;
 public final class SableClientHandoffQa {
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.sableClientHandoffQa");
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("sable_client_handoff_qa");
-    record Prepare(UUID hull,ResourceLocation from,ResourceLocation to,Vec3 arrival) implements CustomPacketPayload {
+    record Prepare(UUID hull,ResourceLocation from,ResourceLocation to,Vec3 arrival,Vec3 certifiedPlotFoot) implements CustomPacketPayload {
         static final Type<Prepare> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","sable_qa_rider_handoff"));
         static final StreamCodec<RegistryFriendlyByteBuf,Prepare> CODEC=StreamCodec.of(
             (b,p)->{b.writeUUID(p.hull);b.writeResourceLocation(p.from);b.writeResourceLocation(p.to);
-                b.writeDouble(p.arrival.x);b.writeDouble(p.arrival.y);b.writeDouble(p.arrival.z);},
+                b.writeDouble(p.arrival.x);b.writeDouble(p.arrival.y);b.writeDouble(p.arrival.z);
+                b.writeDouble(p.certifiedPlotFoot.x);b.writeDouble(p.certifiedPlotFoot.y);b.writeDouble(p.certifiedPlotFoot.z);},
             b->new Prepare(b.readUUID(),b.readResourceLocation(),b.readResourceLocation(),
-                new Vec3(b.readDouble(),b.readDouble(),b.readDouble())));
+                new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new Vec3(b.readDouble(),b.readDouble(),b.readDouble())));
         @Override public Type<Prepare> type(){return TYPE;}
     }
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
@@ -41,8 +42,12 @@ public final class SableClientHandoffQa {
             (payload,context)->context.enqueueWork(()->Client.accept(payload)));
     }
     static void send(ServerPlayer rider,ServerSubLevel hull,ServerLevel to,Vec3 feet){
-        if(ENABLED)PacketDistributor.sendToPlayer(rider,new Prepare(hull.getUniqueId(),
-            rider.serverLevel().dimension().location(),to.dimension().location(),feet));
+        if(ENABLED){
+            var local=hull.logicalPose().transformPositionInverse(new Vector3d(feet.x,feet.y,feet.z));
+            PacketDistributor.sendToPlayer(rider,new Prepare(hull.getUniqueId(),
+                rider.serverLevel().dimension().location(),to.dimension().location(),feet,
+                new Vec3(local.x,local.y,local.z)));
+        }
     }
     /** True only while the exact destination client hull finishes its native initial load. */
     public static boolean waitBeforeSend(LocalPlayer player){return ENABLED&&Client.waitBeforeSend(player);}
@@ -60,7 +65,7 @@ public final class SableClientHandoffQa {
             var mc=Minecraft.getInstance();
             if(mc.level==null||mc.getConnection()==null||p.from.equals(p.to)
                 ||!mc.level.dimension().location().equals(p.from)
-                ||!Double.isFinite(p.arrival.x)||!Double.isFinite(p.arrival.y)||!Double.isFinite(p.arrival.z))return;
+                ||!finite(p.arrival)||!finite(p.certifiedPlotFoot))return;
             lastStage=null;
             handoff=new Pending(p,mc.getConnection(),System.nanoTime()+2_000_000_000L);
             LOG.info("SABLE_CLIENT_HANDOFF armed destination={} hull={}",p.to,p.hull);
@@ -85,16 +90,23 @@ public final class SableClientHandoffQa {
             if(!ship.isFinalized()){report("await-finalize",request.hull);return true;}
             var pos=player.position();
             var foot=ship.logicalPose().transformPositionInverse(new Vector3d(pos.x,pos.y,pos.z));
-            var block=BlockPos.containing(foot.x,foot.y-.08,foot.z);
-            var state=world.getBlockState(block);
-            boolean supported=false;
-            for(var shape:state.getCollisionShape(world,block).toAabbs()){
-                double x=foot.x-block.getX(),z=foot.z-block.getZ(),y=foot.y-block.getY();
-                if(x>=shape.minX&&x<=shape.maxX&&z>=shape.minZ&&z<=shape.maxZ&&y>=shape.maxY-.08&&y<=shape.maxY+.18){
-                    supported=true;break;
+            BlockPos block=deckAt(player,foot);
+            if(block==null&&displacement2<=.49&&!player.input.jumping&&player.getDeltaMovement().y<=.15){
+                // The native hull can already be indexed while its first logical pose is ahead of
+                // the arrival packet. Validate the same server-certified anchor against this
+                // finalized plot's ACTUAL collision shape, with bounded pose disagreement.
+                var anchor=request.certifiedPlotFoot;
+                var worldAnchor=ship.logicalPose().transformPosition(new Vector3d(anchor.x,anchor.y,anchor.z));
+                double dx=worldAnchor.x-pos.x,dz=worldAnchor.z-pos.z,dy=worldAnchor.y-pos.y;
+                if(dx*dx+dz*dz<=.16&&Math.abs(dy)<=.85){
+                    block=deckAt(player,new Vector3d(anchor.x,anchor.y,anchor.z));
+                    // Both points must refer to the same column, not a different nearby deck.
+                    if(block!=null&&(block.getX()!=BlockPos.containing(foot.x,foot.y,foot.z).getX()
+                        ||block.getZ()!=BlockPos.containing(foot.x,foot.y,foot.z).getZ()))block=null;
+                    if(block!=null)report("certified-plot-foot",java.util.List.of(block,dy));
                 }
             }
-            if(!supported){report("await-foot-collision", java.util.List.of(block,foot,state.toString()));return true;}
+            if(block==null){report("await-foot-collision",foot);return true;}
             var nativeMovement=(EntityMovementExtension)(Object)player;
             nativeMovement.sable$setTrackingSubLevel(ship);
             if(nativeMovement.sable$getTrackingSubLevel()!=ship){report("await-native-tracking",request.hull);return true;}
@@ -102,6 +114,18 @@ public final class SableClientHandoffQa {
             LOG.info("SABLE_CLIENT_HANDOFF native deck restored dimension={} block={}",dimension,block);
             return false;
         }
+    }
+    private static boolean finite(Vec3 v){return Double.isFinite(v.x)&&Double.isFinite(v.y)&&Double.isFinite(v.z);}
+    private static BlockPos deckAt(LocalPlayer player, Vector3d foot){
+        var world=player.level();
+        var block=BlockPos.containing(foot.x,foot.y-.08,foot.z);
+        var state=world.getBlockState(block);
+        double x=foot.x-block.getX(),z=foot.z-block.getZ(),y=foot.y-block.getY();
+        for(var shape:state.getCollisionShape(world,block).toAabbs()){
+            if(x>=shape.minX&&x<=shape.maxX&&z>=shape.minZ&&z<=shape.maxZ
+                &&y>=shape.maxY-.08&&y<=shape.maxY+.18)return block;
+        }
+        return null;
     }
     private SableClientHandoffQa(){}
 }
