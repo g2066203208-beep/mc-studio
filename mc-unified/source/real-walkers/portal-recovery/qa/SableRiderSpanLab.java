@@ -25,7 +25,10 @@ public final class SableRiderSpanLab {
     static final List<BlockPos> supports=new ArrayList<>();
     static int onDeck,groundedInSpan,independentWalkTicks;
     static boolean setup,released;
-    static Vector3d previousLocal;
+    static Vector3d previousLocal,observedLocal;
+    static SableNativeDeck.Evidence observedEvidence=SableNativeDeck.Evidence.UNRELATED;
+    static double observedVerticalVelocity;
+    static boolean observedGround;
     static double minDeckX=Double.POSITIVE_INFINITY,maxDeckX=Double.NEGATIVE_INFINITY;
     static int expires,sharedFrames,start;
     static List<BlockPos> blocks=List.of();
@@ -93,6 +96,10 @@ public final class SableRiderSpanLab {
                 var sample=SableNativeDeck.sample(rider,craft);
                 deckContact=sample.evidence()==SableNativeDeck.Evidence.FRESH_DECK;
                 var local=craft.logicalPose().transformPositionInverse(new Vector3d(rider.getX(),rider.getY(),rider.getZ()));
+                observedLocal=local;
+                observedEvidence=sample.evidence();
+                observedVerticalVelocity=rider.getDeltaMovement().y;
+                observedGround=rider.onGround();
                 if(deckContact){
                     onDeck++;minDeckX=Math.min(minDeckX,local.x);maxDeckX=Math.max(maxDeckX,local.x);
                     if(previousLocal!=null){
@@ -129,7 +136,9 @@ public final class SableRiderSpanLab {
                 sharedFrames++;
                 if(deckContact)groundedInSpan++;
                 if(walking)independentWalkTicks++;
-                LOG.info("SABLE_RIDER_SPAN_CONTACT playerInSource={} freshDeck={} walked={} groundedInSpan={}",ownsWorld,deckContact,walking,groundedInSpan);
+                var center=observedLocal==null?null:new Vector3d(observedLocal).sub(deck.getX()+.5,deck.getY()+1,deck.getZ()+.5);
+                LOG.info("SABLE_RIDER_SPAN_CONTACT playerInSource={} freshDeck={} walked={} groundedInSpan={} evidence={} onGround={} feetFromDeck={} verticalBlocksPerTick={}",
+                    ownsWorld,deckContact,walking,groundedInSpan,observedEvidence,observedGround,center,observedVerticalVelocity);
                 LOG.info("SABLE_RIDER_SPAN_OVERLAP tick={} fromParts={} toParts={} sourceIsOnlyPhysicsBody={} mayHandOff={}",
                     e.getServer().getTickCount(),state.source().size(),state.target().size(),one,state.mayHandOff());
             }
