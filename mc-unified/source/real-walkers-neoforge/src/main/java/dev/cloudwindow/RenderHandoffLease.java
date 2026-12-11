@@ -30,6 +30,10 @@ final class RenderHandoffLease {
         if(width<=2)return Math.abs(cameraY-terrainY)<=8;
         return Math.abs(cameraY-terrainY)<=96 || Math.abs(cameraY-actualEyeY)<=12;
     }
+    static boolean thirdPersonMayRender(int width,boolean attachedCamera,boolean loadedPlayerColumn,double tetherDistanceSquared){
+        return width>=4&&attachedCamera&&loadedPlayerColumn&&Double.isFinite(tetherDistanceSquared)
+            &&tetherDistanceSquared>=0&&tetherDistanceSquared<=26.0*26.0;
+    }
     boolean expired(long now){
         return started?now-firstArrivalFrame>=drawCap:now-armedAt>=STARTUP_CAP_NS;
     }
