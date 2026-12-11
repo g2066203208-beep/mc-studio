@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.cloudwindow.mixin.sableaperture",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SableAperturePreviewMixin",
+    "SableApertureDetachedMixin",
+    "SableApertureVanillaMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
