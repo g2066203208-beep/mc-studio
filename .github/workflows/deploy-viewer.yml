@@ -17,9 +17,64 @@ permissions:
   id-token: write
 concurrency:
   group: "pages-model-viewer"
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
+  werewolf-quick:
+    # Explicit character-only release, preserving the last verified deployed site byte-for-byte
+    # outside werewolf/. The full build remains the default for all other pushes.
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'werewolf:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Recover the last verified Pages artifact without cloning the large repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/verified-pages viewer
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-viewer.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
+          test -n "$run"
+          test "$run" != null
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" -n github-pages -D /tmp/verified-pages
+          test -s /tmp/verified-pages/artifact.tar
+          tar -xf /tmp/verified-pages/artifact.tar -C viewer
+          for f in index.html minecraft-buildings/index.html living-skin/index.html aero-world/vendor/three.module.js aero-world/vendor/addons/controls/OrbitControls.js; do test -s "viewer/$f"; done
+          echo "RECOVERED_VERIFIED_SITE run=$run"
+          # Preserve unrelated existing public output. Only overlay the character's four files.
+          rm -rf viewer/werewolf
+          mkdir -p viewer/werewolf
+          for f in index.html model.mjs viewer.mjs browser-test.cjs; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/viewer/werewolf/$f?ref=$GITHUB_SHA" > "viewer/werewolf/$f"
+            test -s "viewer/werewolf/$f"
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check source geometry and real desktop/mobile facial animations
+        run: |
+          set -euo pipefail
+          node --check viewer/werewolf/model.mjs
+          node --check viewer/werewolf/viewer.mjs
+          node -e "import('./viewer/werewolf/model.mjs').then(m=>console.log('WEREWOLF_MODEL',m.parts.length,Object.keys(m.bones).length))"
+          npm install --no-save --no-package-lock playwright-core
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          python3 -m http.server 8768 --directory viewer >/tmp/werewolf-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8768/werewolf/ >/dev/null && break; sleep 1; done
+          node viewer/werewolf/browser-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: werewolf-browser-qa
+          path: werewolf-qa/
+          if-no-files-found: warn
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./viewer
   build:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'werewolf:')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -75,6 +130,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Install Pillow for Living Skin fixture import before first Python use
+        run: python3 -m pip install --user pillow
       - name: Generate actual Java Living Skin animation frames
         run: |
           set -euo pipefail
@@ -167,7 +224,8 @@ jobs:
         with:
           path: ./viewer
   deploy:
-    needs: build
+    needs: [build, werewolf-quick]
+    if: always() && (needs.build.result == 'success' || needs.werewolf-quick.result == 'success')
     timeout-minutes: 15
     environment:
       name: github-pages
@@ -178,6 +236,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Check public site and real NBT response
+        if: needs.build.result == 'success'
         run: |
           set -euo pipefail
           url="https://g2066203208-beep.github.io/mc-studio/minecraft-buildings/"
@@ -266,3 +325,15 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/viewer.mjs?v=3" -o /tmp/werewolf-live.mjs
           grep -q "drawEyes" /tmp/werewolf-live.mjs
           echo "WEREWOLF_PUBLIC_HTTP_VERIFIED"
+      - name: Verify public Werewolf route after actual Pages deployment
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/werewolf/"
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "${url}?rev=$GITHUB_SHA" -o /tmp/werewolf-public.html
+          grep -Fq 'viewer.mjs?v=3' /tmp/werewolf-public.html
+          curl -fsSL --retry 5 --retry-all-errors "${url}model.mjs?rev=$GITHUB_SHA" -o /tmp/werewolf-public-model.mjs
+          curl -fsSL --retry 5 --retry-all-errors "${url}viewer.mjs?rev=$GITHUB_SHA" -o /tmp/werewolf-public-viewer.mjs
+          grep -q 'function drawEyes' /tmp/werewolf-public-viewer.mjs
+          node --check /tmp/werewolf-public-model.mjs
+          node --check /tmp/werewolf-public-viewer.mjs
+          echo "WEREWOLF_PUBLIC_HTTP_VERIFIED $url"
