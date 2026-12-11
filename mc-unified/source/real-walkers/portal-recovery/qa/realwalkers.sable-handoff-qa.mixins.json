@@ -3,5 +3,10 @@
   "minVersion": "0.8",
   "package": "dev.cloudwindow.mixin.sablehandoff",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["NativeCloudOccupiedSceneReadyMixin"]
+  "mixins": [
+    "NativeCloudOccupiedSceneReadyMixin"
+  ],
+  "client": [
+    "SableClientHandoffInputMixin"
+  ]
 }
