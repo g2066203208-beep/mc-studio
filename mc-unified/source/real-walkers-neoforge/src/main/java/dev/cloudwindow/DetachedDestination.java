@@ -127,6 +127,7 @@ final class DetachedDestination implements AutoCloseable {
    private boolean firstModelReady;
    private final java.util.LinkedHashSet<SectionPos> dirtyLive=new java.util.LinkedHashSet<>();
    private int installed;
+   private final java.util.ArrayList<ChunkPos> installedNativeChunks=new java.util.ArrayList<>();
    private final int viewDistance;
    private final int surfaceAnchorY;
    private boolean previewFogReported;
@@ -204,6 +205,7 @@ final class DetachedDestination implements AutoCloseable {
                      var13 = var18.getBlockAt(0, this.level.getSeaLevel(), 0);
                   }
 
+                  this.installedNativeChunks.add(var18);
                   this.installed++;
                }
             }
@@ -238,6 +240,24 @@ final class DetachedDestination implements AutoCloseable {
       } else {
          throw new IllegalStateException("Cannot prebuild without a live client");
       }
+   }
+
+   void registerSodiumDestinationChunks(){
+      // These packets were applied to the detached ClientLevel and its native
+      // light engine, not through the active world's packet listener. Admit
+      // the exact installed columns before constructing the target renderer.
+      var tracker=net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkTrackerHolder.get(level);
+      int minX=installedNativeChunks.stream().mapToInt(c->c.x).min().orElse(0);
+      int maxX=installedNativeChunks.stream().mapToInt(c->c.x).max().orElse(0);
+      int minZ=installedNativeChunks.stream().mapToInt(c->c.z).min().orElse(0);
+      int maxZ=installedNativeChunks.stream().mapToInt(c->c.z).max().orElse(0);
+      tracker.updateMapCenter(minX+(maxX-minX)/2,minZ+(maxZ-minZ)/2);
+      tracker.updateLoadDistance(viewDistance);
+      int before=tracker.getReadyChunks().size();
+      for(var packed:installedNativeChunks)
+         tracker.onChunkStatusAdded(packed.x,packed.z,net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkStatus.FLAG_ALL);
+      LOG.info("PORTAL_NATIVE_TRACKER world={} actualPackets={} readyBefore={} readyAfter={}",
+         level.dimension().location(),installedNativeChunks.size(),before,tracker.getReadyChunks().size());
    }
 
    boolean acceptsLiveViewDistance(int required){

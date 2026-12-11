@@ -29,6 +29,10 @@ public final class PortalDestinationIris {
     private static ShaderPack pack;
     private static ClientLevel boundWorld;
     private static boolean outputLogged, failed;
+    private static long pipelineEpoch;
+    public static String veilFingerprint(){
+        return active==null||!NATIVE_WORLD?null:"realwalkers-destination-"+pipelineEpoch;
+    }
     private PortalDestinationIris(){}
 
     public static boolean requested(){return ENABLED;}
@@ -95,6 +99,7 @@ public final class PortalDestinationIris {
             if(destinationPipeline==null){
                 destinationPipeline=new IrisRenderingPipeline(pack.getProgramSet(new NamespacedId(boundWorld.dimension().location().toString())));
                 if(destinationPipeline==sourceShader)throw new IllegalStateException("source Iris pipeline alias");
+                pipelineEpoch++;
                 LOG.info("PORTAL_DESTINATION_IRIS created framebuffer={} destination={} source={}",
                     image.frameBufferId,boundWorld.dimension().location(),source.dimension().location());
             }
@@ -106,6 +111,7 @@ public final class PortalDestinationIris {
             uniforms.setGbufferProjection(meshMatrices);
             if(NATIVE_WORLD){
                 if(worldRenderer==null){
+                    destination.registerSodiumDestinationChunks();
                     worldRenderer=new net.minecraft.client.renderer.LevelRenderer(mc,mc.getEntityRenderDispatcher(),
                         mc.getBlockEntityRenderDispatcher(),new net.minecraft.client.renderer.RenderBuffers(1));
                     worldLight=new net.minecraft.client.renderer.LightTexture(mc.gameRenderer,mc);

@@ -30,6 +30,7 @@
     "IrisFrameTimingMixin",
     "PortalDestinationTargetMixin",
     "PortalDestinationCameraMixin",
+    "PortalDestinationVeilFingerprintMixin",
     "PortalCloudRendererAccess"
   ],
   "injectors": {
