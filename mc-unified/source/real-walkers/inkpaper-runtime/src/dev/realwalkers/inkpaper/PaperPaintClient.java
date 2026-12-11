@@ -41,6 +41,7 @@ public final class PaperPaintClient {
     private static final int[] BOARD_PAINT=new int[BOARD_W*BOARD_H];
     private static Board board;
     private static Vec3 previousAir;
+    private static boolean triedBoard;
     private static BoardDot previousBoardDot;
     private record Board(Vec3 center,Vec3 normal,Vec3 right){}
     private record BoardDot(int u,int v){}
@@ -59,6 +60,7 @@ public final class PaperPaintClient {
         if(m.screen!=null||!held(m))return;
         if(e.isUseItem()){
             last=null;e.setCanceled(true);e.setSwingHand(false);
+            if(Screen.hasAltDown()){server(m,PaperScene::openDomain);return;}
             m.setScreen(new Wheel());
             LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER palette wheel opened right-hand-brush left-hand-palette");
         }else if(e.isAttack()){
@@ -74,7 +76,10 @@ public final class PaperPaintClient {
         }
         boolean dual=held(m);
         boolean deploy=CANVAS_HOLD.tick(dual&&m.options.keyShift.isDown());
-        if(deploy&&board==null){
+        if(!deploy)triedBoard=false;
+        if(deploy&&board==null&&!triedBoard){
+            triedBoard=true;
+            LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER CANVAS_REQUEST feet={} eye={} look={}",m.player.position(),m.player.getEyePosition(),m.player.getLookAngle());
             board=boardInFront(m);
             if(board!=null){
                 var b=board; server(m,(p)->PaperScene.unfold(p,b.center,b.right,b.normal));
@@ -153,9 +158,13 @@ public final class PaperPaintClient {
         var n=f.reverse();var right=new Vec3(n.z,0,-n.x);
         for(double u:new double[]{-.80,0,.80})for(double v:new double[]{-.50,0,.50}){
             var corner=center.add(right.scale(u)).add(0,v,0);
-            if(!m.level.hasChunkAt(BlockPos.containing(corner)))return null;
-            if(m.level.clip(new ClipContext(eye,corner,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,m.player)).getType()!=HitResult.Type.MISS)
-                return null;
+            if(!m.level.hasChunkAt(BlockPos.containing(corner))){
+                LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER CANVAS_REJECT unloaded corner={}",corner);return null;
+            }
+            var hit=m.level.clip(new ClipContext(eye,corner,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,m.player));
+            if(hit.getType()!=HitResult.Type.MISS){
+                LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER CANVAS_REJECT obstructed at={} corner={}",hit.getBlockPos(),corner);return null;
+            }
         }
         return new Board(center,n,right);
     }
