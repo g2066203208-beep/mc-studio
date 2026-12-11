@@ -42,6 +42,7 @@ public final class PaperPreview {
     private record SideTurn(WallWalk.Face face,boolean returning,long began) {}
     private static final PaperCamera<CameraType> VIEW=new PaperCamera<>(CameraType.THIRD_PERSON_BACK);
     private static boolean followPlayer,shadowSeen;
+    private static final PaperGait GAIT=new PaperGait();
     private static int lastWalkX,lastWalkY,lastWalkZ;
     private record Turn(WallWalk.Fold fold,boolean returning,long began) {}
     private static final double NORMAL_GAP=.013;
@@ -95,7 +96,7 @@ public final class PaperPreview {
         var before=m.options.getCameraType();
         applyCamera(m,attach);
         frontSeen=backSeen=false;owner=player;world=m.level;anchor=wall;motion=null;turn=null;landed=null;sideTurn=null;lyingSide=null;
-        followPlayer=walk;shadowSeen=false;
+        followPlayer=walk;shadowSeen=false;GAIT.reset();
         if(walk){lastWalkX=wall.surface().wall().x();lastWalkY=wall.surface().wall().y();lastWalkZ=wall.surface().wall().z();}
         LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER camera entry {}->{} attached={} follow={}",before,m.options.getCameraType(),attach,walk);
         source.sendSuccess(()->Component.literal(attach?"双面纸片：墙面对齐预览":"双面纸片：立体渲染已替换"),false);
@@ -114,7 +115,7 @@ public final class PaperPreview {
     }
     private static void reset(Minecraft m){
         applyCamera(m,false);
-        owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;sideTurn=null;lyingSide=null;followPlayer=false;
+        owner=null;world=null;anchor=null;motion=null;turn=null;landed=null;sideTurn=null;lyingSide=null;followPlayer=false;GAIT.reset();
     }
     private static boolean validWallAt(Minecraft m,WallWalk.Cell cell,Direction side){
         var level=m.level;
@@ -140,6 +141,8 @@ public final class PaperPreview {
             LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER vanilla follow cell={} bodyY={} dy={} onGround={}",now,player.getY(),player.getDeltaMovement().y,player.onGround());
             lastWalkX=now.x();lastWalkY=now.y();lastWalkZ=now.z();
         }
+        double sideTravel=(player.getX()-fixed.x)*side.getStepZ()-(player.getZ()-fixed.z)*side.getStepX();
+        if(player.onGround())GAIT.step(sideTravel); else GAIT.reset();
         anchor=new Anchor(side,new Vec3(side.getStepX()==0?player.getX():fixed.x,player.getY(),
             side.getStepZ()==0?player.getZ():fixed.z),new WallWalk.Anchor(now,prev.normal()));
     }
@@ -312,8 +315,15 @@ public final class PaperPreview {
             var v=e.getMultiBufferSource().getBuffer(RenderType.entityCutout(skin.texture()));
             for(var q:PaperSkin.layoutFor(slim)){
                 if(q.wear()>=0&&!target.isModelPartShown(WEAR[q.wear()]))continue;
-                emit(p.last(),v,q,true,e.getPackedLight());
-                if(anchor==null)emit(p.last(),v,q,false,e.getPackedLight());
+                if(followPlayer&&q.y()==0){
+                    var leg=GAIT.leg(q.x()>=0);
+                    p.pushPose();p.translate(leg.x(),leg.y(),0);
+                    emit(p.last(),v,q,true,e.getPackedLight());
+                    p.popPose();
+                }else{
+                    emit(p.last(),v,q,true,e.getPackedLight());
+                    if(anchor==null)emit(p.last(),v,q,false,e.getPackedLight());
+                }
             }
             var eye=m.gameRenderer.getMainCamera().getPosition().subtract(plane);
             double d=eye.dot(normal==null?Vec3.directionFromRotation(0,a):normal);
