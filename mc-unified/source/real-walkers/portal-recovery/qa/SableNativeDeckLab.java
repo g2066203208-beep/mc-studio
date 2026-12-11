@@ -22,7 +22,9 @@ public final class SableNativeDeckLab {
     static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("native_deck_qa");
     static ServerSubLevel hull;
     static ServerPlayer rider;
-    static int start,fresh,airAfterDeck,landedAgain,carried;
+    static int start,fresh,airAfterDeck,landedAgain,carried,worldMotionMatches;
+    static Vector3d lastLocal,lastWorld;
+    static double maxCarrierHorizontal,maxMatchingHorizontal;
     static double localMin=Double.POSITIVE_INFINITY,localMax=Double.NEGATIVE_INFINITY;
     static boolean setup,impulse;
     static BlockPos localCenter;
@@ -66,12 +68,28 @@ public final class SableNativeDeckLab {
         }
         if(!setup)return;
         if(age>220){
-            LOG.info("SABLE_RIDER_RESULT freshDeckTicks={} airborneAfterContact={} landedAgainTicks={} carriedTicks={} localTravel={}",
-                fresh,airAfterDeck,landedAgain,carried,localMax-localMin);
+            LOG.info("SABLE_RIDER_RESULT freshDeckTicks={} airborneAfterContact={} landedAgainTicks={} inheritedVelocityTicks={} localTravel={} motionMatches={} maxCarrierHorizontal={} maxMatchingHorizontal={}",
+                fresh,airAfterDeck,landedAgain,carried,localMax-localMin,worldMotionMatches,maxCarrierHorizontal,maxMatchingHorizontal);
             rider=null;return;
         }
         var o=SableNativeDeck.sample(rider,hull);
-        var local=hull.logicalPose().transformPositionInverse(new Vector3d(rider.getX(),rider.getY(),rider.getZ()));
+        var worldPos=new Vector3d(rider.getX(),rider.getY(),rider.getZ());
+        var local=hull.logicalPose().transformPositionInverse(new Vector3d(worldPos));
+        if(lastLocal!=null&&lastWorld!=null&&last==SableNativeDeck.Evidence.FRESH_DECK&&
+           o.evidence()==SableNativeDeck.Evidence.FRESH_DECK){
+            var projected=hull.logicalPose().transformPosition(new Vector3d(lastLocal));
+            var expected=projected.sub(lastWorld,new Vector3d());
+            var actual=worldPos.sub(lastWorld,new Vector3d());
+            double speed=Math.hypot(expected.x,expected.z);
+            maxCarrierHorizontal=Math.max(maxCarrierHorizontal,speed);
+            double error=Math.hypot(expected.x-actual.x,expected.z-actual.z);
+            if(speed>.006&&error<.008){
+                worldMotionMatches++;
+                maxMatchingHorizontal=Math.max(maxMatchingHorizontal,speed);
+                if(worldMotionMatches==1)LOG.info("SABLE_RIDER_MATCH world-horizontal player={} hull={} error={}",actual,expected,error);
+            }
+        }
+        lastLocal=local;lastWorld=worldPos;
         if(o.evidence()==SableNativeDeck.Evidence.FRESH_DECK){
             fresh++;localMin=Math.min(localMin,local.x);localMax=Math.max(localMax,local.x);
             if(airAfterDeck>0)landedAgain++;
@@ -88,7 +106,7 @@ public final class SableNativeDeckLab {
         if(o.evidence()!=last||age%20==0){
             LOG.info("SABLE_RIDER_EVIDENCE {} ground={} local=({},{},{}) own={} carried={}",
                 o.evidence(),rider.onGround(),local.x,local.y,local.z,o.ownBlocksPerTick(),o.carriedBlocksPerTick());
-            last=o.evidence();
         }
+        last=o.evidence();
     }
 }
