@@ -12,7 +12,7 @@ import java.util.Set;
 
 /** Read-only refinement from a regional chunk corridor to a verified walking centerline. */
 public final class RoadFootpath {
-    private static final int MAX_CORRIDOR_CHUNKS=96;
+    static final int MAX_CORRIDOR_CHUNKS=96;
     private static final int[][] DIRS={{1,0},{0,1},{-1,0},{0,-1}};
     private RoadFootpath() {}
     public record Point(int x,int y,int z) {}
