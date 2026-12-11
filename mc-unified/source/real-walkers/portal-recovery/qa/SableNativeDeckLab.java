@@ -26,6 +26,7 @@ public final class SableNativeDeckLab {
     static double localMin=Double.POSITIVE_INFINITY,localMax=Double.NEGATIVE_INFINITY;
     static boolean setup,impulse;
     static BlockPos localCenter;
+    static final ArrayList<BlockPos> dock=new ArrayList<>();
     static SableNativeDeck.Evidence last;
     @SubscribeEvent public static void register(RegisterCommandsEvent e){
         if(!Boolean.getBoolean("nativecloud.sableDeckQa"))return;
@@ -42,7 +43,7 @@ public final class SableNativeDeckLab {
                     // Temporary QA dock: provide a floor directly below the physical ship, not below the player.
                     var support=p.below();
                     if(!world.getBlockState(support).isAir())throw new IllegalStateException("dock fixture is occupied");
-                    world.setBlockAndUpdate(support,Blocks.SMOOTH_STONE.defaultBlockState());
+                    world.setBlockAndUpdate(support,Blocks.SMOOTH_STONE.defaultBlockState());dock.add(support);
                 }
                 for(var p:points)world.setBlockAndUpdate(p,Blocks.OAK_PLANKS.defaultBlockState());
                 hull=SubLevelAssemblyHelper.assembleBlocks(world,root,points,BoundingBox3i.from(points));
@@ -78,7 +79,9 @@ public final class SableNativeDeckLab {
             if(fresh==20&&!impulse){
                 impulse=true;
                 // Real physics impulse only after actual Native contact; does not set Entity movement or tracking.
-                RigidBodyHandle.of(hull).addLinearAndAngularVelocity(new Vector3d(.55,.06,0),new Vector3d(0,.04,0));
+                for(var block:dock)if(hull.getLevel().getBlockState(block).is(Blocks.SMOOTH_STONE))
+                    hull.getLevel().setBlockAndUpdate(block,Blocks.AIR.defaultBlockState());
+                RigidBodyHandle.of(hull).addLinearAndAngularVelocity(new Vector3d(.9,4,0),new Vector3d(0,.06,0));
                 LOG.info("SABLE_RIDER_NATURAL contact established; applied small hull motion");
             }
         }else if(fresh>0&&!rider.onGround()&&o.evidence()==SableNativeDeck.Evidence.STALE_OR_AIRBORNE){airAfterDeck++;}
