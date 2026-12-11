@@ -22,9 +22,6 @@ def png(path, size, color):
     data += chunk(b"IDAT", zlib.compress(raster, 9)) + chunk(b"IEND", b"")
     target.write_bytes(data)
 
-# Wing mesh supplies per-face RGB; white preserves the authored vertex colors.
-png("assets/realwalkers/textures/entity/angel_wing_palette.png", 1, lambda x,y: (255,255,255,255))
-
 for kind, base in (("top",(244,240,239)),("side",(232,225,230)),("bottom",(218,213,226))):
     rng = random.Random(1211)
     def cloud(x,y):

@@ -19,14 +19,11 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.joml.Quaternionf;
 
 final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> extends RenderLayer<E, M> {
-   private static final RenderType MATERIAL = RenderType.entitySolid(
-      ResourceLocation.fromNamespaceAndPath("realwalkers", "textures/entity/angel_wing_palette.png")
-   );
+   private static final RenderType MATERIAL = RenderType.entitySolid(ProceduralVertexColor.WHITE);
    private final Map<E, AngelWingsLayer.Motion> motion = new WeakHashMap<>();
    private final Quaternionf q = new Quaternionf();
    private final Quaternionf scratch = new Quaternionf();
@@ -65,6 +62,7 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
             var16.update(var8, var6, var4.isCrouching(), var18, var17, var4.yBodyRot);
             float var19 = WingIdle.phase(var8, var4.getId());
             float var20 = (var8 / 20.0F + (float)Math.floorMod(var4.getId(), 19) * 0.041F) % 0.91F;
+            ProceduralVertexColor.prepare();
             VertexConsumer var21 = var2.getBuffer(MATERIAL);
             var1.pushPose();
             ((HumanoidModel)this.getParentModel()).body.translateAndRotate(var1);

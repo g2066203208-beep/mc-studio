@@ -14,13 +14,13 @@ Minecraft 1.21.1 · Java 21 · NeoForge 21.1.268 · ModDevGradle 2.0.148。
 
 ## 源码核验
 
-安装 Java 21 与 Gradle 9.2.1。在本目录执行：
+安装 Java 21、Gradle 9.2.1 与 Python 3。在本目录执行：
 
 ```sh
 gradle --no-daemon -PmodDependenciesDir=/path/to/mods clean check
 ```
 
-`mods` 使用 `build.gradle` 中明确列版本的第三方依赖；不要放入 Real Walkers JAR 作为编译依赖。清单中的依赖仅供编译，代码无需借用旧 Mod 的 class。项目只核验源码：编译 NPC、本体、客户端与兼容层，执行共享种族属性和物品存取/守恒检查；不会执行分发打包。附有 `WalkerChestRuntimeQa` 诊断入口的源码，仍需从源码启动 Minecraft 方可实测新版，而不能用旧版录像冒充。原有可运行实例及存档不变。
+`mods` 使用 `build.gradle` 中明确列版本的第三方依赖；不要放入 Real Walkers JAR 作为编译依赖。清单中的依赖仅供编译，代码无需借用旧 Mod 的 class。项目只核验源码：编译 NPC、本体、客户端与兼容层，执行共享属性、物品守恒和星墨灵的规则检查；不会执行分发打包。[实机启动说明与逐项验收](QA.md)包含从编译目录启动的方法，以及 NPC 箱子、天使和星墨灵的验证范围。原有正式实例及存档不变。
 
 ## GitHub 纪律
 

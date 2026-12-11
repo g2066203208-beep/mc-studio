@@ -12,11 +12,10 @@ import java.util.Map.Entry;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 
 final class AngelRankHalo {
    private static final float PIXEL = 0.0625F;
-   private static final RenderType LIGHT = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath("realwalkers", "textures/entity/halo_white.png"));
+   private static final RenderType LIGHT = RenderType.entityCutoutNoCull(ProceduralVertexColor.WHITE);
    private static final int GOLD = -3102110;
    private static final int LIGHT_GOLD = -1849470;
    private static final int TRIM = -5602490;
@@ -31,6 +30,7 @@ final class AngelRankHalo {
    static void draw(int var0, float var1, PoseStack var2, MultiBufferSource var3) {
       if (var0 >= 1 && var0 <= 6) {
          AngelRankHalo.Kit var4 = KITS[var0];
+         ProceduralVertexColor.prepare();
          VertexConsumer var5 = var3.getBuffer(LIGHT);
          float var6 = var1 * 0.05F;
          var2.pushPose();
