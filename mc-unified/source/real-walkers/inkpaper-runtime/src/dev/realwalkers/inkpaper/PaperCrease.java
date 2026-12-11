@@ -31,6 +31,14 @@ final class PaperCrease {
         V seam=new V(a.wall().x()+.5,feet,a.wall().z()+.5).add(old.add(next).scale(.5+gap));
         return new Map(seam,old,next,UP,ease(progress,.5+gap),false,UP.cross(old).dot(next));
     }
+    static Map horizontalSide(WallWalk.Fold f,WallWalk.Face to,double progress,double gap){
+        V old=normal(f.floor()),next=normal(to),original=normal(f.wall());
+        V up=original.scale(-f.floor().y);
+        double sign=UP.cross(original).dot(next);
+        if(Math.abs(sign)!=1)throw new IllegalArgumentException("not a lateral side of the horizontal sheet");
+        V feet=vertical(f,1,gap).point(0,0,false,0);
+        return new Map(feet.add(next.scale(.5+gap)),old,next,up,ease(progress,.5+gap),false,sign);
+    }
     private static double ease(double p,double half){p=Math.clamp(p,0,1);return (2*p*p*(3-2*p)-1)*half;}
     private PaperCrease(){}
 }
