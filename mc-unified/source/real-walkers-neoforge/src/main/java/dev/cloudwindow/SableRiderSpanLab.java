@@ -36,6 +36,7 @@ public final class SableRiderSpanLab {
     static long apertureEpoch;
     static int seamVetoTicks,postStart,postDeck;
     static boolean attemptHandoff;
+    private static final boolean EXTRA_SHADER_BUDGET=Boolean.getBoolean("nativecloud.sableShaderFlightBudgetQa");
     static final boolean SHOWCASE=Boolean.getBoolean("nativecloud.sableLargeShowcase");
     static final boolean PARK_QA=SHOWCASE&&Boolean.getBoolean("nativecloud.sableSeamParkQa");
     private static int parkPhase, stationarySpanTicks, stationaryDeckTicks;
@@ -99,9 +100,10 @@ public final class SableRiderSpanLab {
                     setup=true;
                 }
                 if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
-                expires=server.getTickCount()+(PARK_QA?2200:SHOWCASE?480:SableOccupiedScenePrewarm.ENABLED?240:140);
+                expires=server.getTickCount()+(PARK_QA?2200:SHOWCASE?(EXTRA_SHADER_BUDGET?900:480):SableOccupiedScenePrewarm.ENABLED?240:140);
                 LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}, sourcePlaneY={}, targetPlaneY={}, deltaY={}",
                     blocks.size(),FLOOR.sourcePlane(),FLOOR.targetPlane(),TRANSFER_Y);
+                LOG.info("SABLE_QA_FIXTURE_ID hull={}",craft.getUniqueId());
                 return 1;
             }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
         }));
@@ -179,7 +181,9 @@ public final class SableRiderSpanLab {
                     previousLocal=local;
                 }else previousLocal=null;
                 if(onDeck>=22&&!released&&(!attemptHandoff||SableOccupiedScenePrewarm.ready(rider))){
-                    released=true;for(var p:supports)craft.getLevel().setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    released=true;
+                    if(EXTRA_SHADER_BUDGET&&SHOWCASE&&!PARK_QA)expires=e.getServer().getTickCount()+520;
+                    for(var p:supports)craft.getLevel().setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
                     dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft)
                         .addLinearAndAngularVelocity(new Vector3d(SHOWCASE?0:.6,0,0),new Vector3d(0,SHOWCASE?0:.055,0));
                     LOG.info("SABLE_RIDER_SPAN_RELEASE native contact observed for {} ticks",onDeck);
