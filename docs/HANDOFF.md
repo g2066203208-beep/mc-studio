@@ -61,3 +61,8 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 - 任务分支 `feat/blueprint-creative-play-20261208`：基于 95c31a6676b2 的蓝图库和施工预览，新增 3D 展示区启动按钮、第一人称相机、WASD、飞行/跳跃、碰撞、触屏控制、九格原版方块热栏与拆放。大世界拼装入口也在普通蓝图库启用。
 - 当前加载 NBT/材质复用；游玩修改为临时副本，可导出 JSON 差异，退出恢复原始蓝图和楼层剖面。不是完整 Minecraft Java 客户端、没有原生 Mod 机制、多人联机或无限地形。
 - workspace-test.cjs 新增单栋与大世界的浏览器回归；发布依赖现有 Pages 资源构建和浏览器验收。提交时尚未完成新一轮 CI。
+
+## 2026-12-11：坚守者娘独立网页角色
+- 分支 `feat/werewolf-warden-remodel-20261211`，现有狼人 V6 保留，通过 `viewer/werewolf/?character=warden` 切换。原创 Three.js 网格、像素纹理、层级动画、裙褶、发光感知角、提灯、悬浮巨手；不使用原作者的 YSM 包、贴图或截图作为模型。
+- 造型参考：原作者工房 https://gf.bilibili.com/item/detail/1105216046 ，作者动态 https://www.bilibili.com/opus/1043226833002168322 ，立体手作 https://www.bilibili.com/video/BV167dVBCEYx/ ，实物照片 https://3dgo.app/models/makerworld/2673936 。参考作品作者伊洛是哥斯拉嘛及协作者。此为独立重建的初版，不宣称原模型授权、原版精确还原或 Minecraft YSM 文件兼容。
+- 新增桌面/移动 WebGL 回归：真实三角形、正侧背截图、巨手移动/隐藏、闭眼和特写；提交时未执行浏览器，发布需通过既有 werewolf-quick CI。未触及游戏 Mod、存档和其它网页资源。
