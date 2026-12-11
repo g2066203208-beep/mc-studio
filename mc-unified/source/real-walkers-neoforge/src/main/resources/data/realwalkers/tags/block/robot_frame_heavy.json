@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:iron_block",
+    {
+      "id": "create:brass_casing",
+      "required": false
+    },
+    {
+      "id": "create:railway_casing",
+      "required": false
+    }
+  ]
+}

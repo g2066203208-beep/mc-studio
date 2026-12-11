@@ -1,0 +1,70 @@
+plugins {
+  id 'java'
+  id 'net.neoforged.moddev' version '2.0.148'
+}
+group = 'dev.realwalkers'
+version = '0.11.28-source-alpha.1'
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+def modDir = providers.gradleProperty('modDependenciesDir').orElse(providers.environmentVariable('REALWALKERS_MODS_DIR'))
+def dependencyNames = [
+  'create-1.21.1-6.0.10.jar',
+  'better_mob_combat_reimagined-1.1.22.jar',
+  'bettercombat-neoforge-2.4.0+1.21.1.jar',
+  'touch_n_motion_neoforge_1.21.1_1.0.5.jar',
+  'entity_model_features-3.3.16-1.21-neoforge.jar',
+  'iris-neoforge-1.8.14-beta.1+mc1.21.1.jar',
+  'sodium-neoforge-0.8.13+mc1.21.1.jar',
+]
+repositories { maven { url='https://maven.neoforged.net/releases' }; mavenCentral() }
+tasks.register('unpackCreateCompileDependencies', Sync) {
+  if (modDir.isPresent()) {
+    def create = new File(modDir.get(), dependencyNames[0])
+    from({ create.isFile() ? zipTree(create).matching { include 'META-INF/jarjar/*.jar' } : [] }) {
+      eachFile { path = name }
+      includeEmptyDirs = false
+    }
+  }
+  into(layout.buildDirectory.dir('third-party/create'))
+}
+dependencies {
+  compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+  if (modDir.isPresent()) compileOnly files(dependencyNames.collect { new File(modDir.get(), it) })
+  compileOnly files(tasks.named('unpackCreateCompileDependencies').map { it.destinationDir }).asFileTree.matching { include '*.jar' }
+}
+neoForge {
+  version = project.neo_version
+  mods { realwalkers { sourceSet sourceSets.main } }
+  addModdingDependenciesTo sourceSets.test
+}
+tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8' }
+// This repository verifies source only; never assemble a distribution jar or archive.
+tasks.withType(AbstractArchiveTask).configureEach { enabled=false }
+
+tasks.register('sharedCharacterCheck', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'dev.realwalkers.SharedCharacterProfileTest'
+}
+tasks.named('check') { dependsOn tasks.named('sharedCharacterCheck') }
+tasks.named('compileJava') {
+  dependsOn tasks.named('unpackCreateCompileDependencies')
+  doFirst {
+    if (!modDir.isPresent()) throw new GradleException('Set -PmodDependenciesDir to the folder with the locked third-party jars. Do not include a Real Walkers jar.')
+    def absent = dependencyNames.findAll { !new File(modDir.get(), it).isFile() }
+    if (absent) throw new GradleException('Missing locked build dependencies: ' + absent.join(', '))
+  }
+}
+// These two executable checks are intentionally not JUnit-discovered tests.
+tasks.named('test') { failOnNoDiscoveredTests=false }
+tasks.register('workInventoryCheck', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'dev.realwalkers.work.WorkInventoryCheck'
+}
+tasks.register('verifySourceOnly') {
+  doLast {
+    if (!fileTree(layout.buildDirectory.dir('libs')).matching { include '*.jar', '*.zip' }.isEmpty())
+      throw new GradleException('Source-only policy violated: an archive was generated')
+  }
+}
+tasks.named('check') { dependsOn tasks.named('workInventoryCheck'), tasks.named('verifySourceOnly') }

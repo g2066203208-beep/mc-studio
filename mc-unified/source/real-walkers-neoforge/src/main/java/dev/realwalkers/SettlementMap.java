@@ -1,0 +1,274 @@
+package dev.realwalkers;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.Map.Entry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedData.Factory;
+
+public final class SettlementMap extends SavedData {
+   private static final Factory<SettlementMap> FACTORY = new Factory<>(SettlementMap::new, SettlementMap::load);
+   private final Map<String, LinkedHashSet<ChunkPos>> towns = new LinkedHashMap<>();
+   private final Map<String, SettlementMap.Road> roads = new LinkedHashMap<>();
+   private final Set<String> shelters = new LinkedHashSet<>();
+   static final int MAX_TOWNS = 128;
+   static final int MAX_ROADS = 128;
+   static final int MAX_TOWN_CHUNKS = 64;
+   static final int MAX_ROAD_CHUNKS = 96;
+   static final int MAX_CHUNK_COORD = 1875000;
+   static final String STARTER_A = "starter";
+   static final String STARTER_B = "wayfarer";
+   static final String STARTER_ROAD = "starter_lane";
+   private List<BlockPos> starterNodes = List.of();
+
+   public static SettlementMap get(ServerLevel var0) {
+      return (SettlementMap)var0.getDataStorage().computeIfAbsent(FACTORY, "realwalkers_settlements");
+   }
+
+   public Optional<String> settlementAt(ChunkPos var1) {
+      return this.towns.entrySet().stream().filter(var1x -> var1x.getValue().contains(var1)).map(Entry::getKey).findFirst();
+   }
+
+   public static boolean isSheltered(ServerLevel var0, ChunkPos var1) {
+      SettlementMap var2 = get(var0);
+      return var2.settlementAt(var1).filter(var2.shelters::contains).isPresent();
+   }
+
+   boolean flagShelter(String var1, boolean var2) {
+      if (!this.towns.containsKey(var1)) {
+         return false;
+      } else {
+         if (var2) {
+            this.shelters.add(var1);
+         } else {
+            this.shelters.remove(var1);
+         }
+
+         this.setDirty();
+         return true;
+      }
+   }
+
+   public int civilizationLevel(String var1) {
+      int var2 = this.town(var1).size();
+      return var2 >= 49 ? 3 : (var2 >= 25 ? 2 : (var2 >= 9 ? 1 : 0));
+   }
+
+   public int nextCivilizationThreshold(String var1) {
+      return switch (this.civilizationLevel(var1)) {
+         case 0 -> 9;
+         case 1 -> 25;
+         case 2 -> 49;
+         default -> 49;
+      };
+   }
+
+   Set<ChunkPos> town(String var1) {
+      LinkedHashSet var2 = this.towns.get(var1);
+      return var2 == null ? Set.of() : Collections.unmodifiableSet(var2);
+   }
+
+   List<BlockPos> nodes(String var1) {
+      return "starter_lane".equals(var1) ? this.starterNodes : List.of();
+   }
+
+   boolean hasDefaultLayout() {
+      return this.starterNodes.size() >= 2;
+   }
+
+   void installDefaults(ChunkPos var1, ChunkPos var2, List<BlockPos> var3) {
+      for (Entry var5 : List.of(Map.entry("starter", var1), Map.entry("wayfarer", var2))) {
+         ChunkPos var6 = (ChunkPos)var5.getValue();
+
+         for (int var7 = -1; var7 <= 1; var7++) {
+            for (int var8 = -1; var8 <= 1; var8++) {
+               if (!this.addTownChunk((String)var5.getKey(), new ChunkPos(var6.x + var8, var6.z + var7))) {
+                  throw new IllegalStateException("Overlapping default settlements");
+               }
+            }
+         }
+
+         this.flagShelter((String)var5.getKey(), true);
+      }
+
+      ArrayList var9 = new ArrayList();
+
+      for (BlockPos var11 : var3) {
+         ChunkPos var12 = new ChunkPos(var11);
+         if (var9.isEmpty() || !((ChunkPos)var9.getLast()).equals(var12)) {
+            var9.add(var12);
+         }
+      }
+
+      this.roads.put("starter_lane", new SettlementMap.Road("starter", "wayfarer", var9));
+      this.starterNodes = List.copyOf(var3);
+      this.setDirty();
+   }
+
+   SettlementMap.Road road(String var1) {
+      return this.roads.get(var1);
+   }
+
+   static boolean validName(String var0) {
+      return var0.matches("[a-z0-9_-]{1,32}");
+   }
+
+   static boolean adjacent(ChunkPos var0, ChunkPos var1) {
+      return Math.abs((long)var0.x - (long)var1.x) + Math.abs((long)var0.z - (long)var1.z) == 1L;
+   }
+
+   static boolean validChunk(ChunkPos var0) {
+      return Math.abs((long)var0.x) <= 1875000L && Math.abs((long)var0.z) <= 1875000L;
+   }
+
+   boolean addTownChunk(String var1, ChunkPos var2) {
+      if (validName(var1) && validChunk(var2) && !this.settlementAt(var2).isPresent()) {
+         LinkedHashSet<ChunkPos> var3 = this.towns.get(var1);
+         if (var3 == null) {
+            if (this.towns.size() >= 128) {
+               return false;
+            }
+
+            var3 = new LinkedHashSet();
+            this.towns.put(var1, var3);
+         }
+
+         if (var3.size() < 64 && (var3.isEmpty() || !var3.stream().noneMatch(var1x -> adjacent(var2, var1x)))) {
+            var3.add(var2);
+            this.setDirty();
+            return true;
+         } else {
+            return false;
+         }
+      } else {
+         return false;
+      }
+   }
+
+   boolean startRoad(String var1, String var2, String var3, ChunkPos var4) {
+      if (validName(var1)
+         && !this.roads.containsKey(var1)
+         && this.roads.size() < 128
+         && !var2.equals(var3)
+         && this.town(var2).contains(var4)
+         && !this.town(var3).isEmpty()) {
+         this.roads.put(var1, new SettlementMap.Road(var2, var3, new ArrayList<>(List.of(var4))));
+         this.setDirty();
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   boolean appendRoad(String var1, ChunkPos var2) {
+      SettlementMap.Road var3 = this.roads.get(var1);
+      if (var3 != null
+         && validChunk(var2)
+         && !this.complete(var3)
+         && var3.chunks.size() < 96
+         && !var3.chunks.contains(var2)
+         && adjacent(var3.chunks.getLast(), var2)) {
+         var3.chunks.add(var2);
+         this.setDirty();
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   boolean complete(SettlementMap.Road var1) {
+      return var1 != null && var1.chunks.size() >= 2 && this.town(var1.b).contains(var1.chunks.getLast());
+   }
+
+   String overview() {
+      return "Towns " + this.towns.keySet() + " | roads " + this.roads.keySet();
+   }
+
+   public CompoundTag save(CompoundTag var1, Provider var2) {
+      CompoundTag var3 = new CompoundTag();
+      CompoundTag var4 = new CompoundTag();
+      this.towns.forEach((var1x, var2x) -> var3.putLongArray(var1x, var2x.stream().mapToLong(ChunkPos::toLong).toArray()));
+      this.roads.forEach((var1x, var2x) -> {
+         CompoundTag var3x = new CompoundTag();
+         var3x.putString("A", var2x.a);
+         var3x.putString("B", var2x.b);
+         var3x.putLongArray("Chunks", var2x.chunks.stream().mapToLong(ChunkPos::toLong).toArray());
+         var4.put(var1x, var3x);
+      });
+      var1.put("Towns", var3);
+      var1.put("Roads", var4);
+      ListTag var5 = new ListTag();
+      this.shelters.forEach(var1x -> var5.add(StringTag.valueOf(var1x)));
+      var1.put("Shelters", var5);
+      var1.putLongArray("StarterNodes", this.starterNodes.stream().mapToLong(BlockPos::asLong).toArray());
+      return var1;
+   }
+
+   private static SettlementMap load(CompoundTag var0, Provider var1) {
+      SettlementMap var2 = new SettlementMap();
+      CompoundTag var3 = var0.getCompound("Towns");
+      CompoundTag var4 = var0.getCompound("Roads");
+
+      for (String var6 : var3.getAllKeys()) {
+         if (validName(var6)) {
+            for (long var10 : var3.getLongArray(var6)) {
+               if (!var2.addTownChunk(var6, new ChunkPos(var10))) {
+                  break;
+               }
+            }
+         }
+      }
+
+      ListTag var13 = var0.getList("Shelters", 8);
+
+      for (int var14 = 0; var14 < var13.size(); var14++) {
+         var2.flagShelter(var13.getString(var14), true);
+      }
+
+      for (String var16 : var4.getAllKeys()) {
+         CompoundTag var17 = var4.getCompound(var16);
+         long[] var18 = var17.getLongArray("Chunks");
+         if (var18.length != 0 && var18.length <= 96 && var2.startRoad(var16, var17.getString("A"), var17.getString("B"), new ChunkPos(var18[0]))) {
+            if ("starter_lane".equals(var16) && "starter".equals(var17.getString("A")) && "wayfarer".equals(var17.getString("B"))) {
+               long[] var19 = var0.getLongArray("StarterNodes");
+               if (var19.length >= 2 && var19.length <= 96) {
+                  List var11 = Arrays.stream(var19).mapToObj(BlockPos::of).toList();
+                  List var12 = Arrays.stream(var18).mapToObj(ChunkPos::new).toList();
+                  if (var2.town("starter").contains(new ChunkPos((BlockPos)var11.getFirst()))
+                     && var2.town("wayfarer").contains(new ChunkPos((BlockPos)var11.getLast()))) {
+                     var2.roads.put(var16, new SettlementMap.Road("starter", "wayfarer", new ArrayList<>(var12)));
+                     var2.starterNodes = var11;
+                     continue;
+                  }
+               }
+            }
+
+            for (int var20 = 1; var20 < var18.length; var20++) {
+               if (!var2.appendRoad(var16, new ChunkPos(var18[var20]))) {
+                  var2.roads.remove(var16);
+                  break;
+               }
+            }
+         }
+      }
+
+      return var2;
+   }
+
+   static record Road(String a, String b, List<ChunkPos> chunks) {
+   }
+}
