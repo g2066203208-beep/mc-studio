@@ -22,6 +22,49 @@ def skinmat(filename,overlay):
         t.links.new(tex.outputs['Alpha'],mix.inputs[0]);t.links.new(clear.outputs[0],mix.inputs[1]);t.links.new(skin.outputs[0],mix.inputs[2])
         t.links.new(mix.outputs[0],t.nodes.get('Material Output').inputs['Surface'])
     return m
+GRID=1/16
+def grid_asset(name,source_x,items,materials):
+    palette=dict(items);V=[];faces=[];ids=[];seen={}
+    # Face order retains outward normals. Only exposed faces are emitted.
+    sides=[
+       ((-1,0,0),[(0,0,0),(0,0,1),(0,1,1),(0,1,0)]),((1,0,0),[(1,0,0),(1,1,0),(1,1,1),(1,0,1)]),
+       ((0,-1,0),[(0,0,0),(1,0,0),(1,0,1),(0,0,1)]),((0,1,0),[(0,1,0),(0,1,1),(1,1,1),(1,1,0)]),
+       ((0,0,-1),[(0,0,0),(0,1,0),(1,1,0),(1,0,0)]),((0,0,1),[(0,0,1),(1,0,1),(1,1,1),(0,1,1)])]
+    for q,k in sorted(palette.items()):
+        for direction,loop in sides:
+            if tuple(q[i]+direction[i] for i in range(3)) in palette:continue
+            indexes=[]
+            for j in loop:
+                key=tuple(q[i]+j[i] for i in range(3))
+                if key not in seen:
+                    seen[key]=len(V);V.append((source_x+key[0]*GRID,key[1]*GRID,key[2]*GRID))
+                indexes.append(seen[key])
+            faces.append(tuple(indexes));ids.append(k)
+    o=mesh('ADDON • '+name,V,faces,materials[0]);o['grid_world_blocks']=GRID;o['grid_local_origin_x']=source_x
+    for m in materials[1:]:o.data.materials.append(m)
+    for f,k in zip(o.data.polygons,ids):f.material_index=k
+def branches(x,slim):
+    stem=mat('Aged seed stem',(.23,.126,.045))
+    green1=mat('Young healthy leaves',(.19,.40,.07))
+    green2=mat('Sunny tips' if not slim else 'Spring golden tips',(.34,.54,.11) if not slim else (.46,.52,.15))
+    side=-1 if slim else 1
+    sprout={(side,0,30):0,(side,0,31):0,(side,0,32):1,(2*side,0,31):1,(3*side,0,31):1,(3*side,0,32):2,
+      (0,0,32):1,(-side,0,33):2,(0,-1,32):1,(0,-2,33):2}
+    twig={(side*6,0,22):0,(side*6,0,23):0,(side*7,0,23):0,(side*7,0,24):1,(side*8,0,24):1,(side*8,0,25):2,(side*7,-1,24):2}
+    flank=-side; fx=5 if slim else 6
+    # Sparse steps fall outside the original arm, leaving its colored texels in place.
+    ivy={(flank*(fx+1),-2,17):1,(flank*(fx+1),-2,18):1,(flank*fx,-3,18):1,(flank*(fx-1),-3,19):2,
+         (flank*(fx-1),-3,20):1,(flank*fx,-3,20):1,(flank*(fx+1),-2,20):2,
+         (flank*(fx+1),-1,19):1,(flank*(fx+1),0,20):1}
+    for label,vox in [('seedling stepped pixels',sprout),('shoulder wood and leaf cubes',twig),('spiral forearm leaf cubes',ivy)]:
+        grid_asset(label,x,vox.items(),[stem,green1,green2])
+def ears(x,slim):
+    m=fur2 if slim else fur1
+    for side in (-1,1):
+        xx=lambda k: (k if side>0 else -k-1)
+        q={(xx(2),0,30):0,(xx(3),0,30):0,(xx(3),1,30):0,(xx(3),0,31):1,(xx(3),1,31):0,(xx(4),0,31):0,
+           (xx(4),0,32):0,(xx(2),-1,30):1}
+        grid_asset('stepped outer and inner ear',x,q.items(),[m,earPink])
 def compose(model,x,addon):
     f=model=='slim'; filename='alex.png' if f else 'steve.png'
     data=json.loads((OUT/(model+'-model.json')).read_text())
@@ -40,17 +83,8 @@ def compose(model,x,addon):
         for pp,uvs in zip(ob.data.polygons,UV):
             for i,a in zip(pp.loop_indices,uvs):uv.data[i].uv=a
         ob['vanilla_part']=n;ob['model_px_pivot']=p['pivot']
-    if addon and MODE=='beast':
-        for s in (-1,1):
-            x1=x+s*.191
-            vv=[(x1-s*.040,.008,H-.037),(x1+s*.040,.012,H-.039),(x1+s*.025,.025,H+.079),
-                (x1-s*.035,.053,H-.043),(x1+s*.037,.058,H-.038),(x1+s*.025,.049,H+.074)]
-            mesh('ADDON • young outer ear',vv,[(0,1,2),(3,5,4),(0,3,4,1),(1,4,5,2),(0,2,5,3)],fur2 if f else fur1)
-            mesh('ADDON • inner ear',[(x1-s*.019,.007,H-.020),(x1+s*.024,.005,H-.020),(x1+s*.021,.020,H+.061)],[(0,1,2),(2,1,0)],earPink)
-    if addon and MODE=='plant':
-        ctx={'Vector':Vector,'mat':mat,'tube':tube,'line':line,'mesh':mesh}
-        source=base.with_name('build_skin_identity_pair.py').read_text().split('def grow(x,H,slim):',1)[1].split('def character(',1)[0]
-        exec('def grow(x,H,slim):'+source,ctx);ctx['grow'](x,H,f)
+    if addon and MODE=='beast':ears(x,f)
+    if addon and MODE=='plant':branches(x,f)
     c=bpy.data.collections.new(('Alex' if f else 'Steve')+' / '+('tier one' if addon else 'original only'))
     scene.collection.children.link(c)
     for o in made[first:]:
@@ -78,6 +112,7 @@ bpy.ops.object.camera_add(location=(.01,-8,2.12));cam=bpy.context.object;aim(cam
 scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1
 scene.render.engine='CYCLES';scene.cycles.samples=38;scene.cycles.use_denoising=False
 scene.render.resolution_x=1600;scene.render.resolution_y=900;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG'
+scene['attachment_grid_unit']=GRID
 scene['source']='Minecraft 1.21.1: vanilla PlayerModel.createMesh + default Steve/Alex PNG. Official images local, never published to source repo.'
 scene.render.filepath=str(OUT/(MODE+'-vanilla.png'));bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(MODE+'-vanilla-tier1.blend')))
 bpy.ops.render.render(write_still=True)
