@@ -55,6 +55,15 @@ final class SableOccupiedCrossing {
             if(le>.001||ae>.001||dst.logicalPose().position().distance(expectedHull)>.001
                 ||Math.abs(dst.logicalPose().orientation().dot(hull.logicalPose().orientation()))<.9999)
                 throw new IllegalStateException("destination changed ship pose or momentum");
+            // Plot registration and a new hull's world-space collision bounds are separate.
+            // Prime the native current/previous poses before routing the player.
+            dst.updateLastPose();
+            dst.updateBoundingBox();
+            dst.forceUpdateGlobalBounds();
+            var probeBox=new dev.ryanhcode.sable.companion.math.BoundingBox3d(rider.getBoundingBox().move(offset).inflate(.0625));
+            boolean indexed=false;
+            for(var entity:next.queryIntersecting(probeBox))if(entity==dst){indexed=true;break;}
+            if(!indexed)throw new IllegalStateException("native destination collision query did not find the staged hull: "+dst.boundingBox()+" / "+probeBox);
             var moved=rider.changeDimension(new DimensionTransition(to,finish,motion,yaw,pitch,DimensionTransition.DO_NOTHING));
             if(moved!=rider||rider.serverLevel()!=to)throw new IllegalStateException("rider did not arrive");
             // This is the player's own velocity. Sable resumes delivery of deck motion on native contact.
