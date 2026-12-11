@@ -77,6 +77,16 @@ public final class NationSurvey {
             .then(Commands.literal("local").then(distance)));
     }
 
+    static List<Cell> regionalCells(ServerLevel level,int index) {
+        Plan plan=LATEST.get(level);
+        return plan!=null&&index>=1&&index<=plan.roads().size()
+            ? List.copyOf(plan.roads().get(index-1).waypoints()) : List.of();
+    }
+
+    static boolean collectorBusy(MinecraftServer server) {
+        return ACTIVE.containsKey(server)||CHECKS.containsKey(server)||PROBES.containsKey(server);
+    }
+
     private static int regionalRoad(CommandSourceStack source, int index) {
         Plan plan = LATEST.get(source.getLevel());
         if (plan == null || index > plan.roads().size()) {
@@ -100,7 +110,7 @@ public final class NationSurvey {
     private static int startRoad(CommandSourceStack source, List<Cell> cells, int x1, int z1, int x2, int z2, boolean walker, Registration registration) {
         ServerLevel level = source.getLevel();
         if (!level.dimension().equals(Level.OVERWORLD) || CHECKS.containsKey(level.getServer()) ||
-                ACTIVE.containsKey(level.getServer()) || PROBES.containsKey(level.getServer()) || cells.size() > RoadFootpath.MAX_CORRIDOR_CHUNKS) {
+                ACTIVE.containsKey(level.getServer()) || PROBES.containsKey(level.getServer()) || NationRoadStage.busy(level.getServer()) || cells.size() > RoadFootpath.MAX_CORRIDOR_CHUNKS) {
             source.sendFailure(Component.literal("Road check requires Overworld, no active survey, and at most 96 chunks."));
             return 0;
         }
@@ -180,7 +190,7 @@ public final class NationSurvey {
 
     private static int replayArchive(CommandSourceStack source) {
         ServerLevel level=source.getLevel();
-        if(!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer()) || CHECKS.containsKey(level.getServer())){
+        if(!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer()) || CHECKS.containsKey(level.getServer()) || NationRoadStage.busy(level.getServer())){
             source.sendFailure(Component.literal("Archive replay needs the Overworld and no survey in progress."));
             return 0;
         }
@@ -211,7 +221,7 @@ public final class NationSurvey {
 
     private static int start(CommandSourceStack source, int radius) {
         ServerLevel level = source.getLevel();
-        if (!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer()) || CHECKS.containsKey(level.getServer())) {
+        if (!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer()) || CHECKS.containsKey(level.getServer()) || NationRoadStage.busy(level.getServer())) {
             source.sendFailure(Component.literal("Nation survey needs the Overworld and one survey at a time."));
             return 0;
         }
