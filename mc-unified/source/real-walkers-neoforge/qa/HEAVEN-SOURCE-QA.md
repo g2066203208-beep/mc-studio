@@ -93,3 +93,10 @@ approach, and logs measured minimum, maximum and midpoint, plus actual and
 requested vertical speed to distinguish a wrong reference from braking lag.
 The R48 source client started; result pending. Official QA input save: all 87
 baseline checksums match. Project mod binary: unchanged.
+
+R48 result: real hull bounds and physical braking worked. Same 26×37 hull
+held two stationary straddles (600 consecutive ticks each, rider contacted all
+600 each); in between the whole vessel retreated to source, then approached
+again. Forward transfer occurred, but destination contact was 23/24, so the
+suite correctly exited 43. The 116.2 s uncut no-shader video had long sky-only
+segments and was delivered as requested, not as compositing acceptance.
