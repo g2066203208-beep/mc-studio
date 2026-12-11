@@ -23,7 +23,7 @@ grep -q 'opened via actual survival break.*y=127' "$D/live.log" || exit 41
 cmd 'fill 13 131 -2 20 136 2 air replace angel_cloud_gate:cloud_block'
 cmd 'fill 14 132 -2 24 132 2 minecraft:smooth_stone'
 # Start on real dock; a shallower angle clears its front lip rather than pointing at the floor.
-cmd 'tp @s 17.9 133 0.5 90 49'
+cmd 'tp @s 17.9 133 0.5 90 66'
 # Remove the temporary glass-breaking step after moving to the dock; it sits under the hull keel.
 cmd 'execute in angel_cloud_gate:heaven if block 1 126 0 minecraft:smooth_stone run setblock 1 126 0 minecraft:air'
 sleep 1
@@ -44,7 +44,7 @@ sleep 2
 photo edge-preview || true
 # Return the view toward the horizon and stage only the vessel, not the player.
 # Turn using pointer input; do not send a teleport packet inside the recorded route.
-python "$Q" rel:0,-110 wait:1.2
+python "$Q" rel:0,-150 wait:1.2
 cmd 'sablerspanlab'
 if ! grep -q 'SABLE_SHOWCASE_HULL width=26 length=37' "$D/live.log"; then sleep 2; fi
 photo full-vessel || true
