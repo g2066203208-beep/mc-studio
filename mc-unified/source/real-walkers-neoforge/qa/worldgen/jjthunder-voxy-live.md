@@ -68,3 +68,25 @@ from just outside vanilla view to 25 chunks in the cardinal look direction.
 It progresses near to far and suppresses repeated scheduling on the same
 anchor and heading. This still does not fill the entire landscape or switch
 on the official instance. It uses no second save or alternate LOD renderer.
+
+### Live automatic-corridor result
+
+On the same QA save and pose (X711.416/Y1900/Z1038.864), the job chose north
+autonomously after stabilization. No preparation command or teleport occurred
+in this run. All 57 unique targets were accepted, exactly
+X-chunks 43..45 and Z-chunks 57 down to 39, in near-to-far order, with zero
+failures. The list of drawn sections settled at 610 (498/495 values from
+the previous test are not this run's baseline); after world join this run
+showed 473 before the automatic job. The full 81.708s capture shows a connected
+narrow strip along the view axis and large blank side areas. Max extent is
+25 chunks along this strip, not across the full view. Both existing generated
+data and new chunks can be submitted; the previous 3×3 experiment separately
+proved absent-on-disk generation.
+
+The completed-state F3 snapshot at 1280×720 showed 7 FPS and a server tick
+time of about 9.6 ms. This is a snapshot, not a benchmark distribution; it
+does show the current cloud llvmpipe path is not smooth even after that
+generation job ends. Before increasing width, compare coarser *far* geometry
+and warming versus a clean same-camera cached frame, separate from worldgen
+timing. No shader pack was active. The QA save logged all dimensions saved and
+was closed normally; the production save was unchanged.
