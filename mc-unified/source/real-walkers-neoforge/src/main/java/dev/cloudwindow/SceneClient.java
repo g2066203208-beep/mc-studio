@@ -282,6 +282,12 @@ public final class SceneClient {
       if(candidate.detached.liveBlock(packet.pos(),net.minecraft.world.level.block.Block.stateById(id))){
          // The serialized starting snapshot no longer proves equivalence for this column.
          candidate.payloads.remove(ChunkPos.asLong(packet.pos().getX()>>4,packet.pos().getZ()>>4));
+         if(candidate.pairedFace()){
+            var section=net.minecraft.core.SectionPos.of(packet.pos());
+            var prepared=PortalLevelRendererQa.preparedFor(candidate.detached.level);
+            if(prepared!=null)prepared.setSectionDirtyWithNeighbors(section.x(),section.y(),section.z());
+            PortalDestinationIris.invalidateSection(candidate.detached.level,section);
+         }
          LOG.info("PORTAL_LIVE_BLOCK applied destination={} pos={} state={} while active={}",packet.dimension(),
             packet.pos(),id,mc.level.dimension().location());
       }

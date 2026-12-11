@@ -72,6 +72,11 @@ public final class SplitAxisFlightQa {
         final SplitAxisMobFixture mobs=new SplitAxisMobFixture();
         int pieces;
         boolean ready,padReady;
+        final java.util.LinkedHashMap<BlockPos,Integer> remoteDeltas=new java.util.LinkedHashMap<>();
+        boolean remoteOverflow;
+        void resetScene(){
+            scene=UUID.randomUUID();pieces=0;ready=false;remoteDeltas.clear();remoteOverflow=false;
+        }
         PairedFaces.Pair faces=new PairedFaces.Pair(0,0);
         net.minecraft.world.phys.Vec3 previous;
         long lastBreak=-100;
@@ -231,6 +236,21 @@ public final class SplitAxisFlightQa {
         }
     }
 
+    /** Subscribe only the real opposite dimension of the one authorized paired test. */
+    static void destinationBlockChanged(ServerLevel level,BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
+        var s=run;
+        if(!SIX_FACES||s==null||s.pieces==0)return;
+        var p=level.getServer().getPlayerList().getPlayer(s.player);
+        if(p==null||(p.serverLevel()!=s.origin&&p.serverLevel()!=s.nether))return;
+        boolean targetNether=p.serverLevel()==s.origin;
+        if(level!=(targetNether?s.nether:s.origin))return;
+        int x=pos.getX()>>4,z=pos.getZ()>>4,anchor=targetNether?TARGET_Y:s.floor;
+        if(!HeavenReturnWindow.contains(FIRST+(s.seamX>>4),x,WIDTH)||
+            !HeavenReturnWindow.contains(FIRST,z,WIDTH)||Math.abs((pos.getY()>>4)-(anchor>>4))>1)return;
+        if(s.remoteDeltas.size()>=192&&!s.remoteDeltas.containsKey(pos)){s.remoteOverflow=true;return;}
+        s.remoteDeltas.put(pos.immutable(),net.minecraft.world.level.block.Block.getId(state));
+    }
+
     static void acknowledge(ServerPlayer player,ScenePackets.Ready ready){
         var s=run;
         if(s!=null&&s.player.equals(player.getUUID())&&s.scene.equals(ready.gate())){
@@ -266,9 +286,7 @@ public final class SplitAxisFlightQa {
             s.changedAt=elapsed;
             s.planeDirty=false;
             if((old>>4)!=(s.seamX>>4)){
-                s.scene=UUID.randomUUID();
-                s.pieces=0;
-                s.ready=false;
+                s.resetScene();
             }
             LOG.info("X0_AUTHORITY_PLANE oldX={} realX={} firstChunkX={} actualRangeWidth={}",
                old,s.seamX,FIRST+(s.seamX>>4),WIDTH);
@@ -284,6 +302,18 @@ public final class SplitAxisFlightQa {
             if(MOB_FIXTURE&&s.padReady)s.mobs.tick(s.origin,s.nether,s.link,s.floor);
             tryMobs(s,s.origin,true,s.floor);
             tryMobs(s,s.nether,false,TARGET_Y);
+        }
+        if(SIX_FACES&&NativeCloud.LIVE_BLOCK_QA){
+            if(s.remoteOverflow){
+                // Never authorize crossing using a preview whose change stream was truncated.
+                s.resetScene();
+                publishView(s,p,onNether,true);
+                LOG.warn("X0_LIVE_BLOCK queue overflow; refreshing destination before crossing");
+            }else if(s.ready&&!s.remoteDeltas.isEmpty()){
+                for(var change:s.remoteDeltas.entrySet())PacketDistributor.sendToPlayer(p,
+                    new ScenePackets.VisibleBlock(s.scene,target.dimension().location(),change.getKey(),change.getValue()));
+                s.remoteDeltas.clear();
+            }
         }
         if(SIX_FACES){
             var current=p.getEyePosition();
@@ -316,7 +346,7 @@ public final class SplitAxisFlightQa {
                         var motion=p.getDeltaMovement();
                         if(PortalCommitQa.changeFace(p,s.scene,new DimensionTransition(target,request.target().position(),motion,p.getYRot(),p.getXRot(),
                             DimensionTransition.DO_NOTHING))!=null&&p.serverLevel()==target){
-                            s.lastCross=elapsed;s.previous=null;s.scene=UUID.randomUUID();s.pieces=0;s.ready=false;
+                            s.lastCross=elapsed;s.previous=null;s.resetScene();
                             publishView(s,p,!onNether,true);
                             LOG.info("X0_FACE_CROSS face={} next={} pos={}",hit.face(),target.dimension().location(),p.position());
                             return;

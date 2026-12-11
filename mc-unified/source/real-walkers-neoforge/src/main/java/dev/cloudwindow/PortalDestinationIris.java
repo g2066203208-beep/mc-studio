@@ -196,6 +196,10 @@ public final class PortalDestinationIris {
         return level!=null&&boundWorld==level&&destinationTerrainProven&&outputLogged&&!failed;
     }
 
+    static void invalidateSection(ClientLevel level,net.minecraft.core.SectionPos s){
+        if(level==boundWorld&&worldRenderer!=null)worldRenderer.setSectionDirtyWithNeighbors(s.x(),s.y(),s.z());
+    }
+
     static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz){
         if(!ENABLED||inDestinationPass()||failed||!destination.previewReady())return null;
         var mc=Minecraft.getInstance();

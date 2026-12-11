@@ -1,6 +1,9 @@
 allprojects { p ->
   p.pluginManager.withPlugin('net.neoforged.moddev') {
     p.neoForge.runs.named('client'){
+      if (System.getenv('QA_SPLIT_LIVE_BLOCKS') == '1') {
+        jvmArguments.add('-Dnativecloud.liveBlockDeltaQa=true')
+      }
       if (System.getenv('QA_SPLIT_WARM_IRIS') == '1') {
         jvmArguments.add('-Dnativecloud.portalAdoptWarmIrisQa=true')
         jvmArguments.add('-Dnativecloud.portalSwitchTrace=true')

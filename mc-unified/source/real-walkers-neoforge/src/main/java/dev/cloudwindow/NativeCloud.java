@@ -123,7 +123,9 @@ public final class NativeCloud {
 
    // Captured from the same ServerLevel callback used to notify ordinary chunk watchers.
    public static void destinationBlockChanged(ServerLevel level,BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
-      if(!LIVE_BLOCK_QA||active.isEmpty()||!level.getServer().isSameThread())return;
+      if(!LIVE_BLOCK_QA||!level.getServer().isSameThread())return;
+      SplitAxisFlightQa.destinationBlockChanged(level,pos,state);
+      if(active.isEmpty())return;
       for(var aperture:active.values()){
          if(aperture.dst!=level||!level.hasChunkAt(pos))continue;
          int width=coverage(aperture),x=pos.getX()>>4,z=pos.getZ()>>4,sy=pos.getY()>>4;

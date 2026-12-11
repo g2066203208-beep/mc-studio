@@ -38,3 +38,29 @@ The current implementation must not treat a ticket, chunk count, list of visible
 3. **Window frame to authorized crossing:** only activate the same destination runtime after server authorization and verified readiness. Restore the origin state if a transfer is not ready; do not silently accept vanilla reloading as seamless. CE: [player and renderer transition](https://github.com/UpperMoon0/ImmersivePortals/blob/ad2e7ee5d73e4ff78bd0befade4f797265e65939/src/main/java/qouteall/imm_ptl/core/teleportation/ClientTeleportationManager.java#L493-L536). The moving hull, its occupants and authoritative physical identity are a separate acceptance condition.
 
 R83 received 100 destination chunks and marked 64 Sodium columns ready. R84 reported 45 visible sections; neither proved the destination on screen. R85 compared actual target G-buffer main/alternate and composed output; the first eligible captured frame had no recognizable terrain even before the mask. R86 changes the directly invoked world-renderer experiment to the complete native GameRenderer with a scoped, transformed camera and light texture, restoring the source fields on exit. R86 is a candidate, not a passed test. The cloud test reuses one scene; it does not install a new jar, turn off the shader, move the authoritative player during the preview, or substitute old footage.
+
+### Paired seam: continuously updated far side (opt-in)
+
+The web reference owns two ready scenes and changes player ownership, rather
+than treating crossing as a load request. NeoForge keeps independent authoritative
+dimensions and ordinary saves. This opt-in step reuses the aperture's real
+destination chunks and sends authoritative destination block changes while the
+player remains in the source world. Both destination renderers invalidate the
+changed section; correct near-plane block/material samples then use the same
+updated state as the far terrain. A bounded, coalescing queue is flushed before
+a move is accepted, and overflow starts a fresh scene instead of using stale data.
+There is still a bounded preview volume; this is not a claim of live entity,
+block-entity or fluid simulation across the seam.
+
+For the single existing test world, use `QA_SPLIT_NETHER_OPEN_CAVE=1
+QA_SPLIT_LIVE_BLOCKS=1` with the existing source launch, and separately
+`QA_SPLIT_WARM_IRIS=1` to retain the proven target shader pipeline. In one
+continuous recording, hold the player in the Overworld, observe the Nether
+through the open west face, then change an existing unobstructed, non-collision
+marker beyond the exit and remove it again. Read the material both ways in the
+video and match each real block change to `PORTAL_LIVE_BLOCK` while the player
+is still in the source world. Then fly through and return without recording
+cuts. A cached/retransmitted picture, changed time of day alone, or a successful
+server move without the first drawn frame is not sufficient. The production
+milestone still requires retaining both render scenes over immediate reversal
+and checking avatar, frame time, interactions and leaked fluid separately.
