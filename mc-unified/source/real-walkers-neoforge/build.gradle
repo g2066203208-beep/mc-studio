@@ -148,3 +148,10 @@ tasks.register('checkPortalPreviewFog', JavaExec) {
 tasks.named('check') { dependsOn tasks.named('checkPortalPreviewFog') }
 
 apply from: 'qa/camera-bridge-source.gradle'
+
+tasks.register('rotatingSeamCheck', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'dev.cloudwindow.RotatingSeamCheck'
+}
+tasks.named('check') { dependsOn 'rotatingSeamCheck' }
