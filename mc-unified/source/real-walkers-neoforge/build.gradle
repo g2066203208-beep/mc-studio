@@ -162,3 +162,20 @@ tasks.register('checkPortalLodPyramid', JavaExec) {
     mainClass = 'dev.cloudwindow.PortalLodPyramidCheck'
 }
 tasks.named('check') { dependsOn 'checkPortalLodPyramid' }
+
+// Resolve the installed Sodium wrapper's own classes for the pinned Iris ABI.
+// Compile only; this does not modify or redistribute the upstream wrapper.
+def sodiumWrapper = modDir.map { new File(it,'sodium-neoforge-0.8.13+mc1.21.1.jar') }
+def sodiumApi = tasks.register('stagePortalSodiumApi', Sync) {
+    from({ zipTree(sodiumWrapper.get()).matching {
+        include 'META-INF/jarjar/net.caffeinemc.sodium-neoforge-0.8.13+mc1.21.1-mod.jar'
+    } }) {
+        eachFile { path=name }
+        includeEmptyDirs=false
+    }
+    into(layout.buildDirectory.dir('third-party/portal-sodium'))
+}
+dependencies {
+    compileOnly files(sodiumApi.map { it.destinationDir }).asFileTree.matching { include '*.jar' }
+}
+tasks.named('compileJava') { dependsOn sodiumApi }
