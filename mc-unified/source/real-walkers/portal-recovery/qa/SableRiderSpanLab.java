@@ -34,7 +34,8 @@ public final class SableRiderSpanLab {
     static List<BlockPos> blocks=List.of();
     static boolean before;
     static long apertureEpoch;
-    static int seamVetoTicks;
+    static int seamVetoTicks,postStart,postDeck;
+    static boolean attemptHandoff;
     static final ShipPortalSpan.Aperture FLOOR=new ShipPortalSpan.Aperture(ShipPortalSpan.Axis.Y,127.5,-1,
         new ShipPortalSpan.V(0,192,0));
     @SubscribeEvent public static void register(RegisterCommandsEvent e){
@@ -66,6 +67,7 @@ public final class SableRiderSpanLab {
                 craft=SablePlotLab.craft(level,anchor,false);
                 start=server.getTickCount();
                 apertureEpoch=start;
+                attemptHandoff=Boolean.getBoolean("nativecloud.sableOccupiedTransferQa");
                 var b=craft.getPlot().getBoundingBox();var local=new ArrayList<BlockPos>();
                 for(int x=b.minX();x<=b.maxX();x++)for(int y=b.minY();y<=b.maxY();y++)for(int z=b.minZ();z<=b.maxZ();z++){
                     var p=new BlockPos(x,y,z);if(!level.getBlockState(p).isAir())local.add(p);
@@ -80,6 +82,15 @@ public final class SableRiderSpanLab {
         }));
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
+        if(postStart!=0){
+            var sample=SableNativeDeck.sample(rider,craft);
+            if(sample.evidence()==SableNativeDeck.Evidence.FRESH_DECK)postDeck++;
+            if(e.getServer().getTickCount()-postStart>=8){
+                LOG.info("SABLE_OCCUPIED_POST destination={} nativeDeckTicks={}/8 stillAlive={}",
+                    rider.serverLevel().dimension().location(),postDeck,rider.isAlive());
+                postStart=0;
+            }
+        }
         if(expires==0)return;
         if(e.getServer().getTickCount()>=expires){expires=0;LOG.error("SABLE_RIDER_SPAN_FAIL no fully crossing hull sequence");return;}
         try{
@@ -140,7 +151,13 @@ public final class SableRiderSpanLab {
                 if(DeckSeamGateLease.veto(rider))throw new IllegalStateException("tail-clear unexpectedly vetoed");
                 DeckSeamGateLease.discard(rider);
                 if(!before||sharedFrames<2||!released)throw new IllegalStateException("no sustained native hull overlap");
-                LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred=false",sharedFrames,groundedInSpan,seamVetoTicks,one);
+                if(attemptHandoff){
+                    var move=SableOccupiedCrossing.commit(craft,other,rider,new net.minecraft.world.phys.Vec3(0,192,0),state);
+                    craft=move.destination();postStart=e.getServer().getTickCount();
+                    LOG.info("SABLE_OCCUPIED_TRANSFER target={} sameHullAndPlayer=true positionError={} velocityError={} hullLinearError={} hullAngularError={} seamlessClaim=false",
+                        other.dimension().location(),move.positionError(),move.velocityError(),move.linearError(),move.angularError());
+                }
+                LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred={}",sharedFrames,groundedInSpan,seamVetoTicks,one,attemptHandoff);
             }
         }catch(RuntimeException x){expires=0;DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
     }
