@@ -17,7 +17,18 @@ public final class PaperCreaseCheck {
  public static void main(String... args){
   var c=new Cell(1,2,3);
   for(var f:Face.values())if(f.y==0)for(int side:new int[]{-1,1})for(int i=0;i<=100;i++){
-   check(PaperCrease.vertical(new Fold(c,f,side>0?Face.UP:Face.DOWN),i/100.,.013));
+   for(var vertical:new Face[]{Face.UP,Face.DOWN}){
+    var fold=new Fold(c,f,vertical);
+    check(PaperCrease.vertical(fold,i/100.,.013));
+    var sideways=PaperCrease.horizontalSide(fold,f.tangent(side),i/100.,.013);
+    check(sideways);
+    eq(sideways.crossAxis().y(),0);
+    for(double x:new double[]{-.5,0,.5})if(i==0) {
+     var p=PaperCrease.vertical(fold,1,.013).point(x,1,false,0);
+     var q=sideways.point(x,1,true,0);
+     eq(p.x(),q.x());eq(p.y(),q.y());eq(p.z(),q.z());
+    }
+   }
    check(PaperCrease.lateral(new Anchor(c,f),new Anchor(c,f.tangent(side)),2,i/100.,.013));
   }
   System.out.println("PaperCreaseCheck: both sheet pieces meet at crease and stay on the two support planes at all sampled steps");
