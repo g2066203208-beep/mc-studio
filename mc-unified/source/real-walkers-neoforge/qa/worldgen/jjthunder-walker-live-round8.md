@@ -1,0 +1,7 @@
+# JJThunder: first live terrain walk by the real Walker
+
+- Minecraft 1.21.1 / NeoForge 21.1.268, JJThunder 0.4.0 and seed 162601. Source revision 87b08e023903367a2a38f13c34a8614ad3273af6. Iris was installed but shaders were off.
+- In the same JJ QA save, the local 24-block eastward survey again calculated a 32-step walking line across three chunks. One QA Walker spawned at X=-136, Y=1174, Z=456 and used the existing native path navigation via the commute interface. The camera was placed independently; the Walker did not teleport after spawning.
+- The server independently recorded the NPC entering and standing on all 32 expected cells in order. Logged physical positions matched every planned target column and height. It reached X=-112, Y=1186, Z=456 with a 12-block net climb. The walk took approximately 20 seconds in the log; the recording also shows approach/setup and the final result.
+- The test placed no road blocks, registered no towns and imported no other test data. Normal saving completed after the probe; a scan of the saved Overworld entity chunks did not find the probe name or UUID. The production save's level.dat hash was unchanged.
+- This is one NPC following a verified snow trail under test control. It is not automatic faction settlement, regular NPC employment/schedules, paved roads, or cross-country traffic. Next: save a verified path in the settlement system and verify normal autonomous travel in both directions after reload.
