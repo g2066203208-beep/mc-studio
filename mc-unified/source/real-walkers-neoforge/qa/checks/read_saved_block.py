@@ -51,8 +51,7 @@ def tag(f, kind, depth=0):
     raise ValueError(f"unsupported NBT type {kind}")
 
 
-def saved_block(region_dir, x, y, z):
-    cx, cz = x // 16, z // 16
+def read_chunk(region_dir, cx, cz):
     region = region_dir / f"r.{cx//32}.{cz//32}.mca"
     with region.open("rb") as f:
         f.seek(4 * ((cx & 31) + (cz & 31) * 32))
@@ -71,7 +70,11 @@ def saved_block(region_dir, x, y, z):
     if kind != 10:
         raise ValueError("chunk root is not compound")
     utf(stream)
-    chunk = tag(stream, kind)
+    return tag(stream, kind)
+
+
+def saved_block(region_dir, x, y, z):
+    chunk = read_chunk(region_dir, x // 16, z // 16)
     section = next((s for s in chunk["sections"] if s["Y"] == y // 16), None)
     if section is None or "block_states" not in section:
         return "minecraft:air"
