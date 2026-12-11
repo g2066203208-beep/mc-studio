@@ -75,10 +75,11 @@ public final class SableRiderSpanLab {
                 blocks=List.copyOf(local);
                 if(blocks.size()!=9)throw new IllegalStateException("expected nine deck blocks");
                 deck=new BlockPos((b.minX()+b.maxX())/2,b.maxY(),(b.minZ()+b.maxZ())/2);
-                expires=server.getTickCount()+140;
+                if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
+                expires=server.getTickCount()+(SableOccupiedScenePrewarm.ENABLED?240:140);
                 LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}",blocks.size());
                 return 1;
-            }catch(RuntimeException x){expires=0;LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
+            }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
         }));
     }
     public static void traceNativeMove(net.minecraft.server.level.ServerPlayer player,
@@ -103,9 +104,10 @@ public final class SableRiderSpanLab {
             }
         }
         if(expires==0)return;
-        if(e.getServer().getTickCount()>=expires){expires=0;LOG.error("SABLE_RIDER_SPAN_FAIL no fully crossing hull sequence");return;}
+        if(e.getServer().getTickCount()>=expires){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL no fully crossing hull sequence");return;}
         try{
             int age=e.getServer().getTickCount()-start;
+            if(attemptHandoff)SableOccupiedScenePrewarm.pump(rider);
             if(age==6){
                 var p=craft.logicalPose().transformPosition(new Vector3d(deck.getX()+.5,deck.getY()+1.09,deck.getZ()+.5));
                 rider.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -135,7 +137,7 @@ public final class SableRiderSpanLab {
                     }
                     previousLocal=local;
                 }else previousLocal=null;
-                if(onDeck>=22&&!released){
+                if(onDeck>=22&&!released&&(!attemptHandoff||SableOccupiedScenePrewarm.ready(rider))){
                     released=true;for(var p:supports)craft.getLevel().setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
                     dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft)
                         .addLinearAndAngularVelocity(new Vector3d(.6,0,0),new Vector3d(0,.055,0));
@@ -163,14 +165,17 @@ public final class SableRiderSpanLab {
                 DeckSeamGateLease.discard(rider);
                 if(!before||sharedFrames<2||!released)throw new IllegalStateException("no sustained native hull overlap");
                 if(attemptHandoff){
+                    if(!SableOccupiedScenePrewarm.validArrival(rider,rider.position().add(0,192,0)))
+                        throw new IllegalStateException("occupied crossing has no acknowledged destination terrain for arrival");
                     var move=SableOccupiedCrossing.commit(craft,other,rider,new net.minecraft.world.phys.Vec3(0,192,0),state);
+                    SableOccupiedScenePrewarm.discard(rider);
                     craft=move.destination();postStart=e.getServer().getTickCount();
                     LOG.info("SABLE_OCCUPIED_TRANSFER target={} sameHullAndPlayer=true positionError={} velocityError={} hullLinearError={} hullAngularError={} resolvedGroundSettle={} seamlessClaim=false",
                         other.dimension().location(),move.positionError(),move.velocityError(),move.linearError(),move.angularError(),move.deckSettle());
                 }
                 LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred={}",sharedFrames,groundedInSpan,seamVetoTicks,one,attemptHandoff);
             }
-        }catch(RuntimeException x){expires=0;DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
+        }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
     }
     private static DeckSeamGateLease.Probe liveLeaseProbe(net.minecraft.server.level.ServerPlayer p){
         if(craft==null||!released||expires==0||p.serverLevel()!=craft.getLevel())return null;
