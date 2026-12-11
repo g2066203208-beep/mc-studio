@@ -92,15 +92,26 @@ public final class PaperPaintClient {
         int v=cell(face.getAxis()==Direction.Axis.Y?a.z-b.getZ():a.y-b.getY());
         var now=new Mark(b.immutable(),face,u,v);
         if(now.equals(last))return;
-        if(last!=null&&last.block.equals(now.block)&&last.face==now.face){
-            int steps=Math.max(Math.abs(last.u-u),Math.abs(last.v-v));
-            for(int i=1;i<=steps;i++){
-                double s=i/(double)steps;
-                mark(new Mark(now.block,face,(int)Math.round(last.u+(u-last.u)*s),(int)Math.round(last.v+(v-last.v)*s)));
-            }
-        }else mark(now);
+        if(last==null||last.face!=now.face||plane(last)!=plane(now)||
+            !PaperStroke.raster(globalU(last),globalV(last),globalU(now),globalV(now),GRID*2,(uu,vv)->{
+                var q=globalToMark(now,uu,vv);
+                if(m.level.hasChunkAt(q.block)&&m.level.getBlockState(q.block).isFaceSturdy(m.level,q.block,q.face))mark(q);
+            }))mark(now);
         if(last==null)LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER brush start selected={} block={} face={}",chosen,b,face);
         last=now;
+    }
+    private static int plane(Mark m){return switch(m.face.getAxis()){
+        case X->m.block.getX();case Y->m.block.getY();case Z->m.block.getZ();};}
+    private static int globalU(Mark m){return GRID*(m.face.getAxis()==Direction.Axis.X?m.block.getZ():m.block.getX())+m.u;}
+    private static int globalV(Mark m){return GRID*(m.face.getAxis()==Direction.Axis.Y?m.block.getZ():m.block.getY())+m.v;}
+    private static Mark globalToMark(Mark face,int u,int v){
+        int uu=Math.floorDiv(u,GRID),vv=Math.floorDiv(v,GRID),a=plane(face);
+        var pos=switch(face.face.getAxis()){
+            case X->new BlockPos(a,vv,uu);
+            case Y->new BlockPos(uu,a,vv);
+            case Z->new BlockPos(uu,vv,a);
+        };
+        return new Mark(pos,face.face,Math.floorMod(u,GRID),Math.floorMod(v,GRID));
     }
     private static int cell(double v){return Math.clamp((int)Math.floor(v*GRID),0,GRID-1);}
     private static void mark(Mark key){
@@ -139,13 +150,8 @@ public final class PaperPaintClient {
             BOARD_PAINT[y*BOARD_W+x]=0xff000000|RGB[chosen];
             LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER temporary canvas brush start selected={}",chosen);
         }else{
-            int steps=Math.max(1,Math.max(Math.abs(x-previousBoardDot.u),Math.abs(y-previousBoardDot.v)));
-            for(int i=0;i<=steps;i++){
-                double q=i/(double)steps;
-                int a=(int)Math.round(previousBoardDot.u+(x-previousBoardDot.u)*q);
-                int b=(int)Math.round(previousBoardDot.v+(y-previousBoardDot.v)*q);
-                BOARD_PAINT[b*BOARD_W+a]=0xff000000|RGB[chosen];
-            }
+            PaperStroke.raster(previousBoardDot.u,previousBoardDot.v,x,y,Math.max(BOARD_W,BOARD_H),
+                (a,b)->BOARD_PAINT[b*BOARD_W+a]=0xff000000|RGB[chosen]);
         }
         previousBoardDot=new BoardDot(x,y);
     }
@@ -199,6 +205,21 @@ public final class PaperPaintClient {
     }
     private static final class Wheel extends Screen {
         private static final int OUTER=68,INNER=28;
+        private record Band(int from,int to,int y,int swatch){}
+        private static final java.util.List<Band> BANDS=makeBands();
+        private static java.util.List<Band> makeBands(){
+            var rings=new java.util.ArrayList<Band>();
+            for(int y=-OUTER;y<OUTER;y+=2){
+                int start=-OUTER,last=-1;
+                for(int x=-OUTER;x<=OUTER;x+=2){
+                    int value=x==OUTER?-1:swatch(x+1,y+1);
+                    if(value==last)continue;
+                    if(last>=0)rings.add(new Band(start,x,y,last));
+                    start=x;last=value;
+                }
+            }
+            return java.util.List.copyOf(rings);
+        }
         Wheel(){super(Component.literal("颜料调色板"));}
         @Override public boolean isPauseScreen(){return false;}
         private static int swatch(double x,double y){
@@ -210,12 +231,10 @@ public final class PaperPaintClient {
         @Override public void render(GuiGraphics g,int mx,int my,float delta){
             int x0=width/2,y0=height/2;
             int hovered=swatch(mx-x0,my-y0),focus=hovered<0?chosen:hovered;
-            for(int y=-OUTER;y<OUTER;y+=2)for(int x=-OUTER;x<OUTER;x+=2){
-                int pick=swatch(x+1,y+1);
-                if(pick<0)continue;
-                int rgb=RGB[pick];
-                if(pick==focus)rgb=((rgb&0xfefefe)>>>1)+0x727272;
-                g.fill(x0+x,y0+y,x0+x+2,y0+y+2,0xff000000|rgb);
+            for(var band:BANDS){
+                int rgb=RGB[band.swatch];
+                if(band.swatch==focus)rgb=((rgb&0xfefefe)>>>1)+0x727272;
+                g.fill(x0+band.from,y0+band.y,x0+band.to,y0+band.y+2,0xff000000|rgb);
             }
             g.fill(x0-11,y0-14,x0+11,y0+6,0xff000000|RGB[focus]);
             g.drawCenteredString(font,NAMES[focus],x0,y0+11,0xfff4ead8);
