@@ -71,7 +71,7 @@ public final class SceneClient {
          && var8.dimension.equals(var1.location())
          && var8.metadata.biomeSeed() == var6
          && var2.unwrapKey().map(var1x -> var1x.location().equals(var8.metadata.dimensionType())).orElse(false)
-         && System.nanoTime() - var8.created <= 20000000000L) {
+         && (System.nanoTime() - var8.created <= 20000000000L || liveRotationSurvey(var8))) {
          if(!var8.detached.acceptsLiveViewDistance(liveRadius)){
             LOG.info("NATIVE_SCENE adoption left to vanilla: prepared view radius {} != negotiated {}",
                var8.detached.preparedViewDistance(),liveRadius);
@@ -232,8 +232,9 @@ public final class SceneClient {
    private static boolean liveRotationSurvey(Stage stage){
       // A fresh server snapshot renews only the matching authenticated stage.
       // Stop retaining on gate close/connection change and retain the old behavior elsewhere.
-      if(!Boolean.getBoolean("nativecloud.rotatingSeamPreviewQa")||stage.width<6||
-         System.nanoTime()-stage.created>=900_000_000_000L)return false;
+      boolean rotate=Boolean.getBoolean("nativecloud.rotatingSeamPreviewQa")&&stage.width>=6;
+      boolean showcase=Boolean.getBoolean("nativecloud.portalShowcaseCameraQa")&&stage.width>=4;
+      if((!rotate&&!showcase)||System.nanoTime()-stage.created>=(rotate?900_000_000_000L:90_000_000_000L))return false;
       var mc=Minecraft.getInstance();
       return mc.level==stage.source&&mc.getConnection()==stage.connection&&
          PortalCloudAtmosphereQa.get(stage.gate,stage.dimension)!=null;
