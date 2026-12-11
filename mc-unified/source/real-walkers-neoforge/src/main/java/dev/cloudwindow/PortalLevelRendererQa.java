@@ -11,12 +11,13 @@ public final class PortalLevelRendererQa {
     private static final Logger LOG=LoggerFactory.getLogger("portal_native_renderer_qa");
     private static final boolean ACTIVE_PACK_TEST=Boolean.getBoolean("nativecloud.nativeRendererShaderQa");
     private static final String TEST_PACK="ComplementaryReimagined_r5.10.zip";
+    private static final boolean ADOPT_DRAWN=Boolean.getBoolean("nativecloud.portalAdoptDrawnRendererQa");
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.nativeRendererAdoptionQa");
     private static boolean installed;
     private static LevelRenderer original;
     private static Slot prepared,active;
     private static ClientLevel rejected;
-    private record Slot(ClientLevel level, LevelRenderer renderer) {}
+    private record Slot(ClientLevel level, LevelRenderer renderer,boolean nativeDraw) {}
     private PortalLevelRendererQa() {}
 
     public static void installed(){installed=true;}
@@ -32,7 +33,7 @@ public final class PortalLevelRendererQa {
         try{
             renderer.setLevel(target);
             renderer.onResourceManagerReload(mc.getResourceManager());
-            prepared=new Slot(target,renderer);
+            prepared=new Slot(target,renderer,false);
             LOG.info("PORTAL_NATIVE_RENDERER prepared destination={} level={} renderer={}",target.dimension().location(),id(target),id(renderer));
         }catch(RuntimeException|LinkageError incompatible){
             rejected=target;
@@ -48,6 +49,22 @@ public final class PortalLevelRendererQa {
     }
 
     public static boolean activeRenderer(LevelRenderer renderer){return active!=null&&active.renderer()==renderer;}
+
+    /** Replace the speculative renderer only with the same ClientLevel's native preview renderer. */
+    static void preferDrawn(Minecraft mc,ClientLevel target){
+        if(!ADOPT_DRAWN||!SplitAxisFlightQa.SIX_FACES||preparedFor(target)==null)return;
+        var drawn=PortalDestinationIris.takeDrawnRenderer(target);
+        if(drawn==null||drawn==mc.levelRenderer)return;
+        var spare=prepared;
+        prepared=new Slot(target,drawn,true);
+        try{dispose(spare.renderer());}
+        finally{mc.getEntityRenderDispatcher().setLevel(mc.level);}
+        LOG.info("PORTAL_NATIVE_RENDERER retained already-drawn target={} renderer={}",target.dimension().location(),id(drawn));
+    }
+
+    static boolean drawsAdoptedTerrain(ClientLevel level,LevelRenderer renderer) {
+        return active!=null&&active.nativeDraw&&active.level==level&&active.renderer==renderer&&renderer.countRenderedSections()>0;
+    }
 
     public static LevelRenderer transition(Minecraft mc,LevelRenderer current,ClientLevel target){
         if(!ENABLED)return current;

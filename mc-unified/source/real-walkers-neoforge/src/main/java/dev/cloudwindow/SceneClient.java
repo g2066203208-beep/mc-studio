@@ -119,7 +119,13 @@ public final class SceneClient {
       var candidate=stage;
       if(candidate==null||!candidate.gate.equals(gate)||candidate.detached==null||
          PortalLevelRendererQa.preparedFor(candidate.detached.level)==null)return null;
-      return adoptPreparedLevel(connection,info.dimension(),info.dimensionType(),current,radius,simulation,info.isDebug(),info.seed());
+      var level=adoptPreparedLevel(connection,info.dimension(),info.dimensionType(),current,radius,simulation,info.isDebug(),info.seed());
+      if(level!=null&&level instanceof PreparedLevelRendererAccess access){
+         PortalLevelRendererQa.preferDrawn(Minecraft.getInstance(),level);
+         var renderer=PortalLevelRendererQa.preparedFor(level);
+         if(renderer!=null)access.realwalkers$attachLiveRenderer(renderer);
+      }
+      return level;
    }
 
    public static boolean hasPreparedPortalDestination(Minecraft var0, ClientLevel var1) {
@@ -519,6 +525,13 @@ public final class SceneClient {
       Minecraft mc=Minecraft.getInstance();
       if(mc.level!=prepared.scene.level||mc.player==null||mc.player.level()!=mc.level)return;
       PortalSwitchTiming.mark(PortalSwitchTiming.Phase.FIRST_TARGET_STAGE);
+      if(PortalLevelRendererQa.drawsAdoptedTerrain(mc.level,mc.levelRenderer)&&!(mc.screen instanceof ReceivingLevelScreen)){
+         if(!prepared.reportedFirstDraw){
+            prepared.reportedFirstDraw=true;
+            LOG.info("PORTAL_NATIVE_RENDERER skipped duplicate arrival terrain; the retained renderer has live sections");
+         }
+         return;
+      }
       Vec3 eye=event.getCamera().getPosition();
       int cx=(int)Math.floor(eye.x)>>4,cz=(int)Math.floor(eye.z)>>4;
       boolean cameraInside=HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)

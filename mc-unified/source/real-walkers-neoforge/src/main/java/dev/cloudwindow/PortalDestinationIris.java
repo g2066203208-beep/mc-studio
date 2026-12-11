@@ -196,6 +196,14 @@ public final class PortalDestinationIris {
         return level!=null&&boundWorld==level&&destinationTerrainProven&&outputLogged&&!failed;
     }
 
+    static net.minecraft.client.renderer.LevelRenderer takeDrawnRenderer(ClientLevel level){
+        if(inDestinationPass()||!nativeTerrainProven(level)||worldRenderer==null||
+           worldRenderer==Minecraft.getInstance().levelRenderer||worldRenderer.countRenderedSections()==0)return null;
+        var drawn=worldRenderer;
+        worldRenderer=null; // SceneClient transfers sole ownership to the native gameplay renderer.
+        return drawn;
+    }
+
     static void invalidateSection(ClientLevel level,net.minecraft.core.SectionPos s){
         if(level==boundWorld&&worldRenderer!=null)worldRenderer.setSectionDirtyWithNeighbors(s.x(),s.y(),s.z());
     }
