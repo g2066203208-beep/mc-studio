@@ -8,6 +8,7 @@ import hashlib
 import numpy as np
 from PIL import Image
 PUPILLESS = {
+    2861: ('03728425a1b2cdbdfe7cb992d4cca664a680ddc0ddf2487960a14e9d04369cd2', 'blink', [(9,12,2,1,9,10),(13,12,2,1,13,10)], 'confirmed white eyes only: y=11 black brow is not pupil; mouth y=14 unchanged; 240 frames x 2 verified'),
     193: ('26b7b2b534bc4a940a584846d8e35d90398801b45912f707270216c1e3919066', 'blink', [(9,12,2,1,9,11),(13,12,2,1,13,11)], 'white mask eye slits; black surround and suit markings are not pupils'),
     263: ('84d08c0ce6a5d4822c3161c9be3b6201fbbf3ec584225924a0e8c9f269e41eb0', 'blink', [(9,12,2,1,9,11),(13,12,2,1,13,11)], 'Herobrine white eyes; head-top dark motif is not an eye'),
     246: ('0d682f8217a0b6887501e66aa89e367a3cb7cd43247c47ccae7ee45659b075d4', 'protect', [], 'mechanical illuminated visor; boot and armor markings are not pupils'),
@@ -32,9 +33,10 @@ def pupil_free_frames(p, x,y,w,h,lx,ly):
     assert np.all(f>=np.minimum(src,lid)) and np.all(f<=np.maximum(src,lid))
     return f
 
-def apply_pupilless(out):
+def apply_pupilless(out, ids=None, production=False):
     lines=(out/'manifest.tsv').read_text().splitlines(); decisions=[]
     for i,(digest,mode,rects,reason) in PUPILLESS.items():
+        if ids is not None and i not in ids: continue
         p=np.array(Image.open(out/'skin'/f'{i}.png').convert('RGBA'))
         assert hashlib.sha256(p.tobytes()).hexdigest()==digest, f'atlas identity mismatch: {i}'
         row=lines[i+1].split('\t'); assert int(row[0])==i
@@ -44,7 +46,7 @@ def apply_pupilless(out):
             for j,r in enumerate(rects):
                 x,y,w,h,*_=r; f=pupil_free_frames(p,*r)
                 Image.fromarray(f.reshape(16,15,4*h,4*w,4).transpose(0,2,1,3,4).reshape(64*h,60*w,4)).save(folder/f'{j}.png')
-            row[2]='pupilless-blink-reviewed-draft'; row[3]=';'.join(','.join(map(str,r[:4])) for r in rects)
+            row[2]='reviewed:pupilless:'+str(i) if production else 'pupilless-blink-reviewed-draft'; row[3]=';'.join(','.join(map(str,r[:4])) for r in rects)
         else:
             row[2]='protected-mechanical-visor'; row[3]=''
         lines[i+1]='\t'.join(row); decisions.append(f'{i}\t{digest}\t{mode}\t{row[3]}\t{reason}')
@@ -56,6 +58,8 @@ root,qa,out,tmp=map(Path,sys.argv[1:])
 tmp.mkdir(parents=True,exist_ok=True)
 draft=tmp/'draft';first=tmp/'audit';after=first/'after';priority=tmp/'priority';final=tmp/'final'
 auto=importlib.import_module('auto-draft');audit=importlib.import_module('full-audit');repair=importlib.import_module('priority_repair');merge=importlib.import_module('merge_priority')
+# Correct the existing production animation before building either catalog.
+apply_pupilless(root, {2861}, production=True)
 auto.run(root,qa,draft,0,2985)
 audit.audit(draft,first,root,repair=True);audit.audit(draft,after,root,overlay=first/'repaired-patches')
 for p in (first/'repaired-patches').rglob('*.png'):
