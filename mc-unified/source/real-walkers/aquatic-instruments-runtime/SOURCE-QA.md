@@ -12,3 +12,8 @@ Java 21、Gradle 9.2.1、NeoForge 21.1.268。源码入口不装、不解包、�
 首音故意按错阀、整段持续按住左键三局。每局等十条判定完再退出乐器，录制独立游戏声轨。
 `python3 tests/verify_horn_live.py <这一趟专用的客户端日志>` 检查十音顺序、累计分数、对照被拒、
 起音和停音成对。脚本通过只证明客户端实际音频请求和评分，还需听验/测量游戏音轨，不能当作乐器已验收。
+
+同时保留未后配的游戏音轨。在录音上记录每个有效音和两处休止的内部时间段，CSV 表头为
+`cue,from_s,to_s`，cue 为 MIDI 或 `rest`。运行
+`python3 tests/verify_horn_audio.py game.wav horn-windows.csv`（FFmpeg、NumPy）。这与客户端日志检查分开；
+测的是音高和相对静音，不代替整段录像，时间段不要包含还在衰减的起止边缘或背景音乐。
