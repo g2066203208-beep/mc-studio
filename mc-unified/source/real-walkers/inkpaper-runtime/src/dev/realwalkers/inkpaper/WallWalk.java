@@ -34,6 +34,14 @@ final class WallWalk {
             return new Step(Change.OUTER_CORNER,new Anchor(a.wall,tangent));
         return new Step(Change.BLOCKED,a);
     }
+    static Step vertical(World world,Anchor a,int direction){
+        if(direction!=1&&direction!=-1)throw new IllegalArgumentException("up or down required");
+        if(!holds(world,a.wall,a.normal)||!empty(world,a.wall.add(a.normal)))return new Step(Change.DETACHED,a);
+        var under=new Cell(a.wall.x,a.wall.y+direction,a.wall.z);
+        if(holds(world,under,a.normal)&&empty(world,under.add(a.normal)))
+            return new Step(Change.STRAIGHT,new Anchor(under,a.normal));
+        return new Step(Change.BLOCKED,a);
+    }
     private static boolean holds(World world,Cell w,Face f){
         return world.loaded(w)&&world.loaded(w.up())&&world.supports(w,f)&&world.supports(w.up(),f);
     }
