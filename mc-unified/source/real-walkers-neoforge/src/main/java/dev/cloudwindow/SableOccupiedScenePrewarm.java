@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 public final class SableOccupiedScenePrewarm {
     public static final boolean ENABLED=Boolean.getBoolean("nativecloud.sableOccupiedPreparedSceneQa");
     private static final boolean ADOPT=Boolean.getBoolean("nativecloud.detachedAdoptTest");
-    private static final long LIFE=240;
+    private static final long LIFE=Boolean.getBoolean("nativecloud.sableSeamParkQa")?2050:240;
     static final int WIDTH=Boolean.getBoolean("nativecloud.sableLargeShowcase")?4:2;
     static final int COUNT=WIDTH*WIDTH;
     private static final int MAX_PACKET_BYTES=900_000;

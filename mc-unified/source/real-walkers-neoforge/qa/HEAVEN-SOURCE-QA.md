@@ -66,3 +66,21 @@ rider alive, and actual movement after the contact window. First prepared
 destination frame callback at 300 ms; do not call it no-stall. The 25 s
 uncut recording still shows the dock/glass obscuring the panorama and an
 obvious light change at the seam. Forward-only without a shader pack.
+
+### R46 active animation stack, R47 repeated stationary overlap
+R46 verified both resource packs and the independent source-built camera bridge
+in the same client session; native aircraft transfer retained deck 24/24. Its
+unobstructed dock still shows predominantly sky before crossing, not an approved
+panorama. Natural native lighting differences are not a failure. No binary
+managed by this project was built or replaced.
+
+R47 adds the opt-in `nativecloud.sableSeamParkQa` physical throttle and
+`nativecloud.portalComparisonLongGate` for a disposable test. Expect
+SABLE_PARK_HELD at phases 0 and 2 for 600 consecutive server ticks each (with
+measured low movement, geometry straddling and a single hull UUID), around a
+full source-side retreat, before any handoff. After 24/24 native destination
+contact the caller may walk. The control sends Sable velocity corrections,
+not a hull position override, player teleport, forced attachment, or pause.
+Long gate/prewarm windows are QA-only, not a production occupancy lease.
+This test is not a claim of remote half rendering, a real commanded round trip
+after transfer, cargo or non-player entity preservation; those still need tests.

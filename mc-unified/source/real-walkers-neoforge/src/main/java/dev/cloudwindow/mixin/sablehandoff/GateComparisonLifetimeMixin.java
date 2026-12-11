@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 abstract class GateComparisonLifetimeMixin {
     @ModifyConstant(method="opened", constant=@Constant(longValue=230L), require=1)
     private static long realwalkers$holdComparisonWindow(long normalLifetime) {
-        return Boolean.getBoolean("nativecloud.portalComparisonLongGate") ? 1200L : normalLifetime;
+        if(!Boolean.getBoolean("nativecloud.portalComparisonLongGate"))return normalLifetime;
+        return Boolean.getBoolean("nativecloud.sableSeamParkQa")?2400L:1200L;
     }
 }

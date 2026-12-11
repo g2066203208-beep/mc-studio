@@ -37,6 +37,10 @@ public final class SableRiderSpanLab {
     static int seamVetoTicks,postStart,postDeck;
     static boolean attemptHandoff;
     static final boolean SHOWCASE=Boolean.getBoolean("nativecloud.sableLargeShowcase");
+    static final boolean PARK_QA=SHOWCASE&&Boolean.getBoolean("nativecloud.sableSeamParkQa");
+    private static int parkPhase, stationarySpanTicks, stationaryDeckTicks;
+    private static boolean reachedSourceAfterRetreat;
+    private static final int PARK_DURATION_TICKS=600;
     static long lastShowcaseNativeTouch;
     static final int TRANSFER_Y=SHOWCASE?97:192;
     static final ShipPortalSpan.Aperture FLOOR=new ShipPortalSpan.Aperture(ShipPortalSpan.Axis.Y,127.5,-1,
@@ -86,7 +90,7 @@ public final class SableRiderSpanLab {
                     setup=true;
                 }
                 if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
-                expires=server.getTickCount()+(SHOWCASE?480:SableOccupiedScenePrewarm.ENABLED?240:140);
+                expires=server.getTickCount()+(PARK_QA?2200:SHOWCASE?480:SableOccupiedScenePrewarm.ENABLED?240:140);
                 LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}",blocks.size());
                 return 1;
             }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
@@ -172,8 +176,9 @@ public final class SableRiderSpanLab {
                 }
             }
             if(SHOWCASE&&released&&craft.getLevel()==rider.serverLevel()){
-                controlShowcaseDescent(craft);
-                if(age%30==0){
+                double targetSpeed=PARK_QA?parkSpeed(craft,deckContact): -4;
+                controlShowcaseDescent(craft,targetSpeed);
+                if(age%(PARK_QA?100:30)==0){
                     var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft);
                     LOG.info("SABLE_SHOWCASE_DESCENT age={} center={} velocity={}",age,craft.logicalPose().position(),body.getLinearVelocity());
                     if(age==120||age==180) {
@@ -194,10 +199,12 @@ public final class SableRiderSpanLab {
                 boolean veto=DeckSeamGateLease.veto(rider);
                 if(veto)seamVetoTicks++;
                 var center=observedLocal==null?null:new Vector3d(observedLocal).sub(deck.getX()+.5,deck.getY()+1,deck.getZ()+.5);
-                LOG.info("SABLE_RIDER_SPAN_CONTACT playerInSource={} freshDeck={} walked={} scopedVeto={} evidence={} onGround={} feetFromDeck={} verticalBlocksPerTick={}",
+                if(!PARK_QA||sharedFrames%100==0)LOG.info("SABLE_RIDER_SPAN_CONTACT playerInSource={} freshDeck={} walked={} scopedVeto={} evidence={} onGround={} feetFromDeck={} verticalBlocksPerTick={}",
                     ownsWorld,deckContact,walking,veto,observedEvidence,observedGround,center,observedVerticalVelocity);
             }
             if(state.mayHandOff()){
+                if(PARK_QA&&(parkPhase!=3||!reachedSourceAfterRetreat))
+                    throw new IllegalStateException("hull crossed before two held stops and a physical retreat");
                 expires=0;
                 if(DeckSeamGateLease.veto(rider))throw new IllegalStateException("tail-clear unexpectedly vetoed");
                 DeckSeamGateLease.discard(rider);
@@ -236,13 +243,55 @@ public final class SableRiderSpanLab {
             age,level.dimension().location(),missing,counts,examples);
     }
     // Use velocity/torque through Sable, not pose overrides or scripted player movement.
-    private static void controlShowcaseDescent(ServerSubLevel hull){
+    // Test-only throttle. Uses a bounded, native velocity correction, never a pose assignment.
+    private static double parkSpeed(ServerSubLevel hull,boolean deckContact){
+        var box=hull.getPlot().getBoundingBox();
+        double low=Double.POSITIVE_INFINITY, high=Double.NEGATIVE_INFINITY;
+        for(int x:new int[]{box.minX(),box.maxX()+1})
+            for(int y:new int[]{box.minY(),box.maxY()+1})
+                for(int z:new int[]{box.minZ(),box.maxZ()+1}){
+                    double by=hull.logicalPose().transformPosition(new Vector3d(x,y,z)).y;
+                    low=Math.min(low,by);high=Math.max(high,by);
+                }
+        double midpoint=(low+high)*.5, boundary=127.5;
+        // Allow a clean retreat so both source and target portions demonstrably disappear/reappear.
+        if(parkPhase==1){
+            if(low<=boundary+.35)return 4;
+            reachedSourceAfterRetreat=spanNow().target().isEmpty();
+            if(!reachedSourceAfterRetreat)return 3;
+            LOG.info("SABLE_PARK_RETREAT hull={} returnedFullyToSource=true",hull.getUniqueId());
+            parkPhase=2;
+        }
+        if(parkPhase==3)return -4;
+        var handle=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(hull);
+        double speed=handle.getLinearVelocity().length();
+        if(Math.abs(midpoint-boundary)<.6&&speed<.5&&spanNow().straddles()){
+            stationarySpanTicks++;
+            if(deckContact)stationaryDeckTicks++;
+            if(stationarySpanTicks==1||stationarySpanTicks%100==0)
+                LOG.info("SABLE_PARK_HOLD phase={} ticks={} deck={} speed={} hull={}",
+                    parkPhase,stationarySpanTicks,stationaryDeckTicks,speed,hull.getUniqueId());
+            if(stationarySpanTicks>=PARK_DURATION_TICKS){
+                LOG.info("SABLE_PARK_HELD phase={} ticks={} deck={} hull={}",
+                    parkPhase,stationarySpanTicks,stationaryDeckTicks,hull.getUniqueId());
+                stationarySpanTicks=stationaryDeckTicks=0;
+                parkPhase=parkPhase==0?1:3;
+            }
+        }else if(stationarySpanTicks!=0){
+            stationarySpanTicks=stationaryDeckTicks=0;
+        }
+        // Correct the steady fall from gravity in the bounded physical controller.
+        if(parkPhase==1)return 4;
+        if(parkPhase==3)return -4;
+        return Math.clamp((boundary-midpoint)*2.2+1.1,-4,4);
+    }
+    private static void controlShowcaseDescent(ServerSubLevel hull,double targetSpeed){
         var handle=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(hull);
         if(!handle.isValid())return;
         var v=handle.getLinearVelocity(); var omega=new Vector3d(handle.getAngularVelocity());
         var up=hull.logicalPose().orientation().transform(new Vector3d(0,1,0));
         var correction=up.cross(new Vector3d(0,1,0),new Vector3d()).mul(2.4);
-        var dv=new Vector3d(-v.x()*.20,Math.clamp((-4-v.y())*.32,-.65,.65),-v.z()*.20);
+        var dv=new Vector3d(-v.x()*.20,Math.clamp((targetSpeed-v.y())*.32,-.65,.65),-v.z()*.20);
         var dw=correction.sub(omega.mul(.58)).mul(.43);
         handle.addLinearAndAngularVelocity(dv,dw);
     }
