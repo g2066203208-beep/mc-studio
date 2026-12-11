@@ -1,0 +1,17 @@
+--- a/mc-unified/source/real-walkers/portal-recovery/src/dev/cloudwindow/DetachedDestination.java
++++ b/mc-unified/source/real-walkers/portal-recovery/src/dev/cloudwindow/DetachedDestination.java
+@@ -344,6 +344,14 @@
+          super(var1, var1.getEntityRenderDispatcher(), var1.getBlockEntityRenderDispatcher(), var1.renderBuffers());
+       }
+ 
++      // Hydrating a spawner during snapshot receipt triggers blockChanged. This
++      // renderer has no live Sodium section manager; the detached compiler builds
++      // every section after all snapshot chunks finish hydrating.
++      @Override public void blockChanged(net.minecraft.world.level.BlockGetter world,BlockPos pos,
++         net.minecraft.world.level.block.state.BlockState oldState,
++         net.minecraft.world.level.block.state.BlockState newState,int flags) {}
++      @Override public void setBlockDirty(BlockPos pos,net.minecraft.world.level.block.state.BlockState oldState,
++         net.minecraft.world.level.block.state.BlockState newState) {}
+       public void onChunkLoaded(ChunkPos var1) {
+       }
+ 
