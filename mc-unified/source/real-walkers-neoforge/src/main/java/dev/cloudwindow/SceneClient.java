@@ -89,6 +89,7 @@ public final class SceneClient {
             PortalSwitchTiming.arm(var8.dimension.toString());
             PortalIrisReuse.arm(var8.source.dimension().location().toString(),var8.dimension.toString());
             armPreparedArrival(var8);
+            transferSurveyToCarry(var8);
             LOG.info("NATIVE_SCENE reused detached world during authoritative transition to {} radius={}", var8.dimension,liveRadius);
             return var10;
          } else {
@@ -135,6 +136,23 @@ public final class SceneClient {
          carry = new SceneClient.Carry(var0.detached, eyeAnchor, var1.getX(), var1.getZ(),var0.width,eyeAnchor!=var0.anchorY);
          arrival = new SceneClient.Arrival(var0.dimension, carry.armedAt, carry.paneCx, carry.paneCz,var0.width);
       }
+   }
+
+   private static void transferSurveyToCarry(Stage destination) {
+      Stage survey=preservedSurvey;
+      if(!Boolean.getBoolean("nativecloud.portalCarryWideSurveyQa")||carry==null
+         ||carry.scene!=destination.detached||survey==null||!liveRotationSurvey(survey)
+         ||survey.source!=destination.source||survey.connection!=destination.connection
+         ||!survey.dimension.equals(destination.dimension)||survey.metadata.biomeSeed()!=destination.metadata.biomeSeed()
+         ||survey.metadata.flat()!=destination.metadata.flat()
+         ||!survey.metadata.dimensionType().equals(destination.metadata.dimensionType())
+         ||survey.metadata.cx()!=destination.metadata.cx()||survey.metadata.cz()!=destination.metadata.cz()
+         ||survey.detached==null||!survey.detached.modelReady())return;
+      // Move mesh ownership only. The narrow verified destination remains the live ClientLevel.
+      carry.farSurvey=survey.detached;
+      survey.detached=null;
+      discardSurvey();
+      LOG.info("NATIVE_SCENE retained {}x{} far mesh through destination adoption",survey.width,survey.width);
    }
 
    static DetachedDestination preparedFor(Preview preview) {
@@ -355,6 +373,7 @@ public final class SceneClient {
 
    private static void releaseCarry() {
       if (carry != null) {
+         if(carry.farSurvey!=null)carry.farSurvey.close();
          carry.scene.close();
          carry = null;
       }
@@ -423,18 +442,33 @@ public final class SceneClient {
                visible[0]++;
                return !mc.levelRenderer.isSectionCompiled(from);
             }));
-            if(submitted==0&&visible[0]>0){
-               if(++prepared.liveStableFrames>=3){
-                  LOG.info("NATIVE_SCENE wide carry settled after {} frames",prepared.mergeFrames);
-                  releaseCarry();return;
-               }
-            }else prepared.liveStableFrames=0;
+            if(submitted==0&&visible[0]>0)prepared.liveStableFrames++;
+            else prepared.liveStableFrames=0;
             prepared.mergeFrames++;
          }else submitted=prepared.scene.drawSubmittedLayers(event,0,0,0);
          if(prepared.skyDeckQa&&!prepared.reportedEligible){
             prepared.reportedEligible=true;
             LOG.info("NATIVE_SCENE sky-deck first draw attempt eye={} layers={} screen={}",eye,submitted,mc.screen==null?"none":mc.screen.getClass().getSimpleName());
          }
+         // The pre-crossing survey never replaces live geometry or the verified near core.
+         if(prepared.farSurvey!=null){
+            int far=prepared.farSurvey.drawSubmittedLayers(event,0,0,0,section->{
+               if(!RenderHandoffLease.outsideCore(prepared.paneCx,prepared.paneCz,prepared.width,section.x(),section.z()))return false;
+               var from=section.origin();
+               if(mc.levelRenderer.isSectionCompiled(from))return false;
+               return event.getFrustum()==null||event.getFrustum().isVisible(new net.minecraft.world.phys.AABB(from.getX(),from.getY(),from.getZ(),from.getX()+16,from.getY()+16,from.getZ()+16));
+            });
+            if(far>0&&!prepared.reportedFarSurvey){
+               prepared.reportedFarSurvey=true;
+               LOG.info("NATIVE_SCENE submitted {} retained far layers in the live destination",far);
+            }
+            if(far>0)prepared.liveStableFrames=0;
+         }
+         if(prepared.liveStableFrames>=3){
+            LOG.info("NATIVE_SCENE wide carry settled after {} frames",prepared.mergeFrames);
+            releaseCarry();return;
+         }
+         // Far-only data must not satisfy the readiness condition.
          prepared.lease.submittedDestinationLayers(submitted);
          if(submitted>0){
             PortalFrameTelemetry.submitted();
@@ -486,7 +520,8 @@ public final class SceneClient {
       final long armedAt = System.nanoTime();
       final RenderHandoffLease lease;
       final boolean skyDeckQa;
-      boolean reportedFirstDraw,reportedOutside,reportedEligible,reportedRearCapture;
+      DetachedDestination farSurvey;
+      boolean reportedFirstDraw,reportedOutside,reportedEligible,reportedRearCapture,reportedFarSurvey;
       int liveStableFrames,mergeFrames;
 
       Carry(DetachedDestination var1, int var2, int var3, int var4,int width,boolean skyDeckQa) {
