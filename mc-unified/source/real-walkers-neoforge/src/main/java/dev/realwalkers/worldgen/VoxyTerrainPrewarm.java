@@ -10,9 +10,11 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -36,6 +38,8 @@ import org.slf4j.Logger;
 public final class VoxyTerrainPrewarm {
     private static final Logger LOG = LogUtils.getLogger();
     private static final boolean ENABLED = Boolean.getBoolean("realwalkers.qaVoxyPrewarm");
+    private static final boolean AUTO_FRONT = Boolean.getBoolean("realwalkers.qaVoxyAutoFront");
+    private static final int FRONT_END = 25, STABLE_TICKS = 300;
     private static final int CHUNK_TIMEOUT = 440, ISSUE_GAP = 10, MAX_VOXY_QUEUE = 256;
     private static final int MIN_GAP = 10, MAX_GAP = 72, MAX_RADIUS = 2, MAX_JOB_TICKS = 3600;
     private static final TicketType<Long> TICKET =
@@ -44,6 +48,9 @@ public final class VoxyTerrainPrewarm {
     private static volatile Bridge bridge;
     private static volatile boolean unavailable;
     private static Job job;
+    private static AutoView lastView, lastIssued;
+    private static long stableSince;
+    private record AutoView(MinecraftServer server, UUID owner, ChunkPos origin, Direction heading) {}
 
     private record ClientScene(MinecraftServer server, Object id) {}
     private record Bridge(Method identify, Method ingest, Method instance, Method service, Method count) {}
@@ -161,10 +168,11 @@ public final class VoxyTerrainPrewarm {
         return 1;
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
-        Job j=job;
-        if (j==null || j.level.getServer()!=event.getServer()) return;
         MinecraftServer server=event.getServer();
         long now=server.getTickCount();
+        if(job==null && ENABLED && AUTO_FRONT && now%10==0) considerFront(server,now);
+        Job j=job;
+        if (j==null || j.level.getServer()!=server) return;
         var player=server.getPlayerList().getPlayer(j.owner);
         ClientScene c=scene;
         if(!allowed(j.level)||player==null||player.serverLevel()!=j.level||distance(player.chunkPosition(),j.origin)>1
@@ -207,6 +215,36 @@ public final class VoxyTerrainPrewarm {
             finish("ingest API error");
         }
     }
+    private static void considerFront(MinecraftServer server,long now) {
+        ClientScene c=scene;
+        if(c==null || c.server!=server || server.getPlayerList().getPlayers().size()!=1) return;
+        ServerPlayer player=server.getPlayerList().getPlayers().getFirst();
+        ServerLevel level=player.serverLevel();
+        if(!allowed(level) || player.getDeltaMovement().horizontalDistanceSqr()>0.005) {
+            lastView=null; return;
+        }
+        AutoView next=new AutoView(server,player.getUUID(),player.chunkPosition(),player.getDirection());
+        if(!next.equals(lastView)) {
+            lastView=next; stableSince=now; return;
+        }
+        if(now-stableSince<STABLE_TICKS || (lastIssued!=null && lastIssued.server==server &&
+            next.owner.equals(lastIssued.owner) && next.heading==lastIssued.heading &&
+            distance(next.origin,lastIssued.origin)<4)) return;
+        int first=Math.max(2,server.getPlayerList().getViewDistance()+1);
+        if(first>FRONT_END) return;
+        int dx=next.heading.getStepX(),dz=next.heading.getStepZ();
+        var pending=new ArrayDeque<ChunkPos>();
+        // Fill three adjacent lanes from the already visible edge outwards, not isolated far islands.
+        for(int step=first;step<=FRONT_END;step++) for(int side : new int[]{0,-1,1}) {
+            var p=new ChunkPos(next.origin.x+dx*step-dz*side,next.origin.z+dz*step+dx*side);
+            if(level.getWorldBorder().isWithinBounds(p)) pending.addLast(p);
+        }
+        if(pending.isEmpty()) return;
+        lastIssued=next;
+        job=new Job(level,next.owner,next.origin,pending,now);
+        LOG.info("[Voxy Prewarm] automatic {} corridor: {} chunks, {} to {} ahead, viewer {}",
+            next.heading,pending.size(),first,FRONT_END,next.origin);
+    }
     private static void release(Job j) {
         if(j.active==null) return;
         ChunkPos p=j.active;
@@ -225,5 +263,7 @@ public final class VoxyTerrainPrewarm {
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent e) {
         if (job!=null && job.level.getServer()==e.getServer()) finish("server stopping");
+        if(lastView!=null && lastView.server==e.getServer()) lastView=null;
+        if(lastIssued!=null && lastIssued.server==e.getServer()) lastIssued=null;
     }
 }

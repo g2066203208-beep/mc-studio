@@ -46,3 +46,25 @@ method only if the client and server Voxy world identifiers match. It backs
 off under load and releases the ticket on timeout, cancellation, dimension
 change, or shutdown. This source builds; the full-horizon policy and shader
 compatibility are not enabled or represented as complete.
+
+### Result: previously ungenerated tile accepted
+
+In the same JJ QA save, all nine region header entries in [43..45, 39..41]
+were absent before the run and present after saving. With the player fixed
+at X711.416/Y1900/Z1038.864 (chunk [44,64]), the center [44,40] was generated
+first, 24 chunks away. The nine requested chunks were all accepted by Voxy
+with zero failures; the first took about ten seconds. Same-camera section
+count went from a stable 436 to 495, and the new small terrain is visible.
+The too-near test [44,64] was refused. Daylight progression was restored and
+the QA save shut down normally; production save hash was unchanged.
+This is not continuous far coverage: the testing tile and older gaps are
+visibly disconnected. The capture is an in-game 38.667-second private clip.
+
+### Automatic viewing corridor candidate
+
+Combining `-PqaVoxyPrewarm` and `-PqaVoxyAutoFront` lets the integrated
+QA client schedule one three-chunk-wide corridor after 300 stable ticks,
+from just outside vanilla view to 25 chunks in the cardinal look direction.
+It progresses near to far and suppresses repeated scheduling on the same
+anchor and heading. This still does not fill the entire landscape or switch
+on the official instance. It uses no second save or alternate LOD renderer.
