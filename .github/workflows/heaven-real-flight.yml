@@ -1,0 +1,55 @@
+name: Heaven real shader occupied flight capture
+on:
+  push:
+    branches: [qa/heaven-10min-stress-preflight]
+    paths:
+      - 'mc-unified/source/real-walkers-neoforge/**'
+      - '.github/workflows/heaven-real-flight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      DISPLAY: ':99'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Prepare virtual display, native audio and video encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth xdotool libgl1-mesa-dri libxtst6 libopenal1 ffmpeg
+          mkdir -p "$GITHUB_WORKSPACE/flight-evidence"
+      - name: Download actual mods and resource packs from upstream
+        run: |
+          set -o pipefail
+          p=mc-unified/source/real-walkers-neoforge
+          python3 "$p/qa/heaven-stress-dependencies.py" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/$p/live-qa" "$GITHUB_WORKSPACE/flight-evidence" | tee flight-evidence/download.log
+      - name: Compile source and run the actual client with recording
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$GITHUB_WORKSPACE/mc-unified/source/real-walkers-neoforge"
+          export D="$GITHUB_WORKSPACE/flight-evidence"
+          Xvfb :99 -screen 0 1280x720x24 -nolisten tcp >"$D/xvfb.log" 2>&1 &
+          sleep 2
+          cd "$p"
+          bash qa/heaven-stress-capture.sh
+      - name: Upload uncut video and actual execution evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heaven-real-flight-evidence
+          path: flight-evidence/
+          if-no-files-found: error
+          retention-days: 14
