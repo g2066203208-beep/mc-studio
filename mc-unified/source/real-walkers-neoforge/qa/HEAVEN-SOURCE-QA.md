@@ -59,3 +59,10 @@ require checking the camera projection, stencil coverage and section selection;
 this is not a terrain visibility pass, and the diagnostic frame is not usable
 as a performance benchmark. No shader-pack path changed. Do not hand out this
 instrumented run as the final visual deliverable.
+
+R44 live result: manual board of the same 26×37 aircraft, straddle 30/30,
+tail clear, exact transfer position and momentum, destination deck 24/24,
+rider alive, and actual movement after the contact window. First prepared
+destination frame callback at 300 ms; do not call it no-stall. The 25 s
+uncut recording still shows the dock/glass obscuring the panorama and an
+obvious light change at the seam. Forward-only without a shader pack.
