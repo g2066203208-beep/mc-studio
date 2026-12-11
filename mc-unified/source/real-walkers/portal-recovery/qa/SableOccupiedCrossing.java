@@ -17,7 +17,7 @@ import java.util.List;
 /** Single-rider test fixture only, using vanilla dimension transition. Not a seamless presentation path. */
 final class SableOccupiedCrossing {
     record Result(ServerSubLevel destination,double positionError,double velocityError,
-                  double linearError,double angularError) {}
+                  double linearError,double angularError,double deckSettle) {}
     static Result commit(ServerSubLevel hull,ServerLevel to,ServerPlayer rider,Vec3 offset,ShipPortalSpan.Span span){
         var from=hull.getLevel();
         var old=SubLevelContainer.getContainer(from);
@@ -62,11 +62,20 @@ final class SableOccupiedCrossing {
             var pos=rider.position().distanceTo(finish);
             var vel=rider.getDeltaMovement().distanceTo(motion);
             if(pos>.001||vel>.001)throw new IllegalStateException("rider position or velocity changed");
+            // Let Sable solve one ordinary grounded downward step on the destination
+            // before releasing the source plot. No forced tracking ID or stand-on-air flag.
+            double mappedY=rider.getY();
+            rider.move(net.minecraft.world.entity.MoverType.SELF,new Vec3(0,-.03125,0));
+            var landed=SableNativeDeck.sample(rider,dst).evidence()==SableNativeDeck.Evidence.FRESH_DECK;
+            double settle=mappedY-rider.getY();
+            if(!landed||settle < -1e-6||settle>.03125+1e-6)
+                throw new IllegalStateException("destination deck did not take the actual downward collision step, movement="+settle);
+            rider.setDeltaMovement(motion);rider.hurtMarked=true;
             destinationReady=true;
             old.removeSubLevel(hull,SubLevelRemovalReason.REMOVED);
             if(old.getSubLevel(id)!=null||next.getSubLevel(id)!=dst)
                 throw new IllegalStateException("two hull owners after server handoff");
-            return new Result(dst,pos,vel,le,ae);
+            return new Result(dst,pos,vel,le,ae,settle);
         }catch(RuntimeException|Error error){
             // Never delete a possible sole copy. If rider was moved but commit is still incomplete,
             // recover source membership before discarding staging; preserve evidence if recovery fails.
