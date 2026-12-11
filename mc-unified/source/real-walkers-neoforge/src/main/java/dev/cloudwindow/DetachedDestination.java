@@ -20,7 +20,6 @@ import net.minecraft.client.multiplayer.ClientLevel.ClientLevelData;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.chunk.RenderChunkRegion;
 import net.minecraft.client.renderer.chunk.RenderRegionCache;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
@@ -34,7 +33,6 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -47,9 +45,25 @@ import org.slf4j.LoggerFactory;
 
 final class DetachedDestination implements AutoCloseable {
    private static final Logger LOG = LoggerFactory.getLogger("native_cloud_detached");
-   static final boolean VERIFY = Boolean.getBoolean("nativecloud.detachedDestinationTest") || Boolean.getBoolean("nativecloud.detachedAdoptTest");
+   static final boolean VERIFY = Boolean.getBoolean("nativecloud.detachedDestinationTest")
+      || Boolean.getBoolean("nativecloud.detachedAdoptTest");
    final ClientLevel level;
    private final LevelRenderer renderer;
+   private final java.util.UUID cloudScene;
+   private boolean firstCloudDraw;
+   private PortalCloudSheetQa cloudSheet;
+   private static final String CLOUD_TEST_OFF = System.getProperty("nativecloud.cloudQaOffFile");
+   private long cloudTestCheck;
+   private boolean cloudTestOff;
+   private boolean cloudSuppressedForComparison() {
+      if(CLOUD_TEST_OFF==null)return false;
+      long now=System.nanoTime();
+      if(now-cloudTestCheck>=200_000_000L){
+         cloudTestOff=java.nio.file.Files.exists(java.nio.file.Path.of(CLOUD_TEST_OFF));
+         cloudTestCheck=now;
+      }
+      return cloudTestOff;
+   }
    private final SectionCompiler compiler;
    private final RenderRegionCache regions = new RenderRegionCache();
    private final ArrayDeque<SectionPos> pending = new ArrayDeque<>();
@@ -58,64 +72,72 @@ final class DetachedDestination implements AutoCloseable {
    private int installed;
    private final int viewDistance;
    private boolean closed;
+   private final boolean reuseCompileBuffers;
+   private SectionBufferBuilderPack compileBuffers;
+   private int packAllocations, compiledSections;
 
-   DetachedDestination(Minecraft var1, ScenePackets.Piece var2, Collection<ClientboundLevelChunkWithLightPacket> var3) {
+   DetachedDestination(Minecraft var1, ScenePackets.Piece var2, Collection<ClientboundLevelChunkWithLightPacket> var3,int width,int anchorY) {
+      this.cloudScene=var2.gate();
+      this.reuseCompileBuffers=width>=HeavenReturnWindow.VIEWPORT;
       ClientPacketListener var4 = var1.getConnection();
       ClientLevel var5 = var1.level;
       if (var4 != null && var5 != null) {
-         int var6 = var4 instanceof PreparedPortalCapacity var7 ? var7.realwalkers$portalViewDistance() : -1;
-         this.viewDistance = var6 >= 2 && var6 <= 32 ? var6 : 3;
-         ResourceKey var28 = ResourceKey.create(Registries.DIMENSION, var2.dimension());
-         ResourceKey var8 = ResourceKey.create(Registries.DIMENSION_TYPE, var2.dimensionType());
-         Reference var9 = var4.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).getHolderOrThrow(var8);
-         ClientLevelData var10 = var5.getLevelData();
-         ClientLevelData var11 = new ClientLevelData(var10.getDifficulty(), var10.isHardcore(), var2.flat());
+         int negotiated=var4 instanceof PreparedPortalCapacity source?source.realwalkers$portalViewDistance():-1;
+         // Reserve vanilla cache capacity while the destination is still detached. No outer
+         // chunk payloads are copied here; this merely makes the slots accept live streaming.
+         // Beyond our budget the preview remains usable, but adoption stays disabled.
+         this.viewDistance=negotiated>=2&&negotiated<=32?negotiated:3;
+         ResourceKey<net.minecraft.world.level.Level> var6 = ResourceKey.create(Registries.DIMENSION, var2.dimension());
+         ResourceKey<net.minecraft.world.level.dimension.DimensionType> var7 = ResourceKey.create(Registries.DIMENSION_TYPE, var2.dimensionType());
+         Reference<net.minecraft.world.level.dimension.DimensionType> var8 = var4.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).getHolderOrThrow(var7);
+         ClientLevelData var9 = var5.getLevelData();
+         ClientLevelData var10 = new ClientLevelData(var9.getDifficulty(), var9.isHardcore(), var2.flat());
          this.renderer = new DetachedDestination.InactiveRenderer(var1);
          this.compiler = new SectionCompiler(var1.getBlockRenderer(), var1.getBlockEntityRenderDispatcher());
 
          try {
-            this.level = new ClientLevel(var4, var11, var28, var9, this.viewDistance, 3, var1::getProfiler, this.renderer, false, var2.biomeSeed());
-            ClientChunkCache var12 = this.level.getChunkSource();
-            var12.updateViewCenter(var2.cx(), var2.cz());
-            LevelLightEngine var13 = var12.getLightEngine();
-            BlockPos var14 = null;
-            boolean var15 = Boolean.getBoolean("realwalkers.heaven.prewarmReturn")
-               && var2.dimension().equals(Level.OVERWORLD.location())
-               && var2.anchorY() >= this.level.getMaxBuildHeight();
+            this.level = new ClientLevel(var4, var10, var6, var8, this.viewDistance, 3, var1::getProfiler, this.renderer, false, var2.biomeSeed());
+            ClientChunkCache var11 = this.level.getChunkSource();
+            var11.updateViewCenter(var2.cx()+(width-1)/2, var2.cz()+(width-1)/2);
+            LevelLightEngine var12 = var11.getLightEngine();
+            BlockPos var13 = null;
+            boolean highAltitudeReturn=Boolean.getBoolean("realwalkers.heaven.prewarmReturn")
+               && var2.dimension().equals(net.minecraft.world.level.Level.OVERWORLD.location())
+               && anchorY>=this.level.getMaxBuildHeight();
 
-            for (ClientboundLevelChunkWithLightPacket var17 : var3) {
-               ClientboundLevelChunkPacketData var18 = var17.getChunkData();
-               LevelChunk var19 = var12.replaceWithPacketData(
-                  var17.getX(), var17.getZ(), var18.getReadBuffer(), var18.getHeightmaps(), var18.getBlockEntitiesTagsConsumer(var17.getX(), var17.getZ())
+            for (ClientboundLevelChunkWithLightPacket var15 : var3) {
+               ClientboundLevelChunkPacketData var16 = var15.getChunkData();
+               LevelChunk var17 = var11.replaceWithPacketData(
+                  var15.getX(), var15.getZ(), var16.getReadBuffer(), var16.getHeightmaps(), var16.getBlockEntitiesTagsConsumer(var15.getX(), var15.getZ())
                );
-               if (var19 != null) {
-                  ChunkPos var20 = var19.getPos();
-                  ClientboundLightUpdatePacketData var21 = var17.getLightData();
-                  installLight(var13, var20, LightLayer.SKY, var21.getSkyYMask(), var21.getEmptySkyYMask(), var21.getSkyUpdates());
-                  installLight(var13, var20, LightLayer.BLOCK, var21.getBlockYMask(), var21.getEmptyBlockYMask(), var21.getBlockUpdates());
-                  int var22 = Integer.MIN_VALUE;
-                  if (var15) {
-                     for (int var23 = var19.getSectionsCount() - 1; var23 >= 0; var23--) {
-                        if (!var19.getSection(var23).hasOnlyAir()) {
-                           var22 = var19.getSectionYFromSectionIndex(var23);
-                           break;
+               if (var17 != null) {
+                  ChunkPos var18 = var17.getPos();
+                  ClientboundLightUpdatePacketData var19 = var15.getLightData();
+                  installLight(var12, var18, LightLayer.SKY, var19.getSkyYMask(), var19.getEmptySkyYMask(), var19.getSkyUpdates());
+                  installLight(var12, var18, LightLayer.BLOCK, var19.getBlockYMask(), var19.getEmptyBlockYMask(), var19.getBlockUpdates());
+
+                  int surfaceSection=Integer.MIN_VALUE;
+                  if(highAltitudeReturn){
+                     for(int j=var17.getSectionsCount()-1;j>=0;j--){
+                        if(!var17.getSection(j).hasOnlyAir()){
+                           surfaceSection=var17.getSectionYFromSectionIndex(j);break;
                         }
                      }
                   }
-
-                  for (int var29 = 0; var29 < var19.getSectionsCount(); var29++) {
-                     int var24 = var19.getSectionYFromSectionIndex(var29);
-                     SectionPos var25 = SectionPos.of(var20, var24);
-                     boolean var26 = var19.getSection(var29).hasOnlyAir();
-                     var13.updateSectionStatus(var25, var26);
-                     if (!var26 && (Math.abs(var24 - (var2.anchorY() >> 4)) <= 1 || var15 && var22 != Integer.MIN_VALUE && var24 >= var22 - 2)) {
-                        this.pending.add(var25);
+                  for (int var20 = 0; var20 < var17.getSectionsCount(); var20++) {
+                     int var21 = var17.getSectionYFromSectionIndex(var20);
+                     SectionPos var22 = SectionPos.of(var18, var21);
+                     boolean var23 = var17.getSection(var20).hasOnlyAir();
+                     var12.updateSectionStatus(var22, var23);
+                     if (!var23 && (Math.abs(var21 - (anchorY >> 4)) <= 1
+                            ||highAltitudeReturn&&surfaceSection!=Integer.MIN_VALUE&&var21>=surfaceSection-(width>=HeavenReturnWindow.VIEWPORT?0:width>2?1:2))) {
+                        this.pending.add(var22);
                      }
                   }
 
-                  var13.setLightEnabled(var20, true);
-                  if (var14 == null) {
-                     var14 = var20.getBlockAt(0, this.level.getSeaLevel(), 0);
+                  var12.setLightEnabled(var18, true);
+                  if (var13 == null) {
+                     var13 = var18.getBlockAt(0, this.level.getSeaLevel(), 0);
                   }
 
                   this.installed++;
@@ -125,129 +147,167 @@ final class DetachedDestination implements AutoCloseable {
             LOG.info(
                "NATIVE_DETACHED built {} real chunks in {} while active world stayed {}; sample={}",
                new Object[]{
-                  this.installed, this.level.dimension().location(), var5.dimension().location(), var14 == null ? "none" : this.level.getBlockState(var14)
+                  this.installed, this.level.dimension().location(), var5.dimension().location(), var13 == null ? "none" : this.level.getBlockState(var13)
                }
             );
-            if (this.installed == 4 && var1.level == var5) {
-               var13.runLightUpdates();
+            if (this.installed == width*width && var1.level == var5) {
+               var12.runLightUpdates();
             } else {
                throw new IllegalStateException("Destination isolation or chunk count failed");
             }
-         } catch (RuntimeException | LinkageError var27) {
-            this.renderer.close();
-            throw var27;
+         } catch (LinkageError | RuntimeException var24) {
+            if(cloudSheet!=null)cloudSheet.close();
+      this.renderer.close();
+            throw var24;
          }
       } else {
          throw new IllegalStateException("Cannot prebuild without a live client");
       }
    }
 
-   boolean acceptsLiveViewDistance(int var1) {
-      return var1 >= 2 && var1 <= 32 && this.viewDistance == var1;
+   boolean acceptsLiveViewDistance(int required){
+      return required>=2&&required<=32&&viewDistance==required;
+   }
+   int preparedViewDistance(){return viewDistance;}
+
+   private SectionBufferBuilderPack newCompileBuffers() {
+      packAllocations++;
+      return new SectionBufferBuilderPack();
    }
 
-   int preparedViewDistance() {
-      return this.viewDistance;
+   private void closeCompileBuffers() {
+      if(compileBuffers!=null){compileBuffers.close();compileBuffers=null;}
    }
 
    void prepareNextMesh() {
-      if (!this.pending.isEmpty() && !this.failed) {
-         SectionPos var1 = this.pending.removeFirst();
-         RenderChunkRegion var2 = this.regions.createRegion(this.level, var1);
-         if (var2 != null) {
-            try {
-               SectionBufferBuilderPack var3 = new SectionBufferBuilderPack();
-
-               try {
-                  Results var4 = this.compiler.compile(var1, var2, VertexSorting.DISTANCE_TO_ORIGIN, var3);
-
-                  try {
-                     Iterator var5 = var4.renderedLayers.entrySet().iterator();
-
-                     while (var5.hasNext()) {
-                        Entry var6 = (Entry)var5.next();
-                        RenderType var7 = (RenderType)var6.getKey();
-                        MeshData var8 = (MeshData)var6.getValue();
-                        VertexBuffer var9 = new VertexBuffer(Usage.STATIC);
-                        var5.remove();
-
-                        try {
-                           var9.bind();
-                           var9.upload(var8);
-                           this.gpuMeshes.add(new DetachedDestination.Compiled(var1, var7, var9));
-                        } catch (RuntimeException var26) {
-                           var9.close();
-                           throw var26;
-                        } finally {
-                           VertexBuffer.unbind();
-                        }
-                     }
-                  } finally {
-                     var4.release();
-                  }
-
-                  if (this.pending.isEmpty()) {
-                     LOG.info("NATIVE_DETACHED uploaded {} genuine 3D layer meshes for {}", this.gpuMeshes.size(), this.level.dimension().location());
-                  }
-               } catch (Throwable var29) {
-                  try {
-                     var3.close();
-                  } catch (Throwable var25) {
-                     var29.addSuppressed(var25);
-                  }
-
-                  throw var29;
+      if(this.pending.isEmpty()||this.failed||this.closed)return;
+      SectionPos section=this.pending.removeFirst();
+      try {
+         RenderChunkRegion region=this.regions.createRegion(this.level,section);
+         if(region!=null) {
+            if(reuseCompileBuffers){
+               if(compileBuffers==null)compileBuffers=newCompileBuffers();
+               // Upload consumes the MeshData on the render thread. Results.release
+               // closes all unsubmitted meshes before the builders can be reused.
+               compileSection(section,region,compileBuffers);
+               compileBuffers.clearAll();
+            }else{
+               try(SectionBufferBuilderPack scoped=newCompileBuffers()){
+                  compileSection(section,region,scoped);
                }
+            }
+            compiledSections++;
+         }
+         if(this.pending.isEmpty()) {
+            closeCompileBuffers();
+            LOG.info("NATIVE_DETACHED uploaded {} genuine 3D layer meshes for {}",gpuMeshes.size(),level.dimension().location());
+            if(reuseCompileBuffers)LOG.info("NATIVE_DETACHED compile packs={} sections={}",packAllocations,compiledSections);
+         }
+      } catch (LinkageError | RuntimeException failure) {
+         this.failed=true;
+         try { closeCompileBuffers(); } catch (RuntimeException closeFailure) { failure.addSuppressed(closeFailure); }
+         LOG.warn("Detached destination 3-D mesh preparation failed",failure);
+      }
+   }
 
-               var3.close();
-            } catch (RuntimeException | LinkageError var30) {
-               this.failed = true;
-               LOG.warn("Detached destination 3-D mesh preparation failed", var30);
+   private void compileSection(SectionPos section,RenderChunkRegion region,SectionBufferBuilderPack buffers) {
+      Results result=compiler.compile(section,region,VertexSorting.DISTANCE_TO_ORIGIN,buffers);
+      try {
+         Iterator<Entry<RenderType,MeshData>> it=result.renderedLayers.entrySet().iterator();
+         while(it.hasNext()){
+            Entry<RenderType,MeshData> next=it.next();
+            RenderType layer=next.getKey();
+            MeshData mesh=next.getValue();
+            // Keep ownership in Results if allocating the VertexBuffer fails.
+            VertexBuffer gpu=new VertexBuffer(Usage.STATIC);
+            it.remove();
+            boolean delegated=false;
+            try {
+               gpu.bind();
+               // VertexBuffer.upload owns and closes the MeshData, including on exception.
+               delegated=true;
+               gpu.upload(mesh);
+               gpuMeshes.add(new Compiled(section,layer,gpu));
+            } catch(RuntimeException | LinkageError failure) {
+               gpu.close();
+               throw failure;
+            } finally {
+               if(!delegated)mesh.close();
+               VertexBuffer.unbind();
             }
          }
-      }
+      } finally {result.release();}
    }
 
    boolean modelReady() {
       return !this.closed && !this.failed && this.pending.isEmpty() && !this.gpuMeshes.isEmpty();
    }
 
-   void draw(RenderLevelStageEvent var1, double var2, double var4, double var6) {
-      this.drawSubmittedLayers(var1, var2, var4, var6);
+   // ABI retained for the recovered PreviewClient aperture renderer.
+   void draw(RenderLevelStageEvent event,double dx,double dy,double dz){
+      drawSubmittedLayers(event,dx,dy,dz);
    }
 
-   int drawSubmittedLayers(RenderLevelStageEvent var1, double var2, double var4, double var6) {
-      if (!this.modelReady()) {
-         return 0;
-      } else {
-         Vec3 var8 = var1.getCamera().getPosition();
-         int var9 = 0;
+   int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz){
+      return drawSubmittedLayers(event,dx,dy,dz,section->true);
+   }
 
-         for (DetachedDestination.Compiled var11 : this.gpuMeshes) {
-            RenderType var12 = var11.layer();
-            var12.setupRenderState();
-
-            try {
-               ShaderInstance var13 = RenderSystem.getShader();
-               if (var13 != null && !var11.geometry().isInvalid()) {
-                  Matrix4f var14 = new Matrix4f(var1.getModelViewMatrix())
-                     .translate(
-                        (float)((double)var11.section().minBlockX() + var2 - var8.x),
-                        (float)((double)var11.section().minBlockY() + var4 - var8.y),
-                        (float)((double)var11.section().minBlockZ() + var6 - var8.z)
-                     );
-                  var11.geometry().bind();
-                  var11.geometry().drawWithShader(var14, var1.getProjectionMatrix(), var13);
-                  var9++;
-               }
-            } finally {
-               VertexBuffer.unbind();
-               var12.clearRenderState();
-            }
+   int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,java.util.function.Predicate<SectionPos> needsCarry){
+      if(!modelReady())return 0;
+      Vec3 camera=event.getCamera().getPosition();
+      int submitted=0;
+      for(Compiled mesh:gpuMeshes){
+         if(!needsCarry.test(mesh.section()))continue;
+         var layer=mesh.layer();
+         layer.setupRenderState();
+         try{
+            var shader=RenderSystem.getShader();
+            if(shader==null||mesh.geometry().isInvalid())continue;
+            var translated=new Matrix4f(event.getModelViewMatrix()).translate(
+               (float)(mesh.section().minBlockX()+dx-camera.x),
+               (float)(mesh.section().minBlockY()+dy-camera.y),
+               (float)(mesh.section().minBlockZ()+dz-camera.z));
+            mesh.geometry().bind();
+            mesh.geometry().drawWithShader(translated,event.getProjectionMatrix(),shader);
+            submitted++;
+         }finally{
+            VertexBuffer.unbind();
+            layer.clearRenderState();
          }
-
-         return var9;
       }
+      return submitted;
+   }
+
+   void drawRemoteClouds(RenderLevelStageEvent event,double dx,double dy,double dz) {
+      if(!PortalCloudAtmosphereQa.ENABLED||!modelReady()||cloudSuppressedForComparison()
+         ||Minecraft.getInstance().options.getCloudsType()==net.minecraft.client.CloudStatus.OFF
+         ||!level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD))return;
+      // Iris has a separate composite pipeline. The native stencil experiment is deliberately tested without active shaders.
+      try{
+         if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse())return;
+      }catch(LinkageError ignored){}
+      var state=PortalCloudAtmosphereQa.get(cloudScene,level.dimension().location());
+      if(state==null||Float.isNaN(level.effects().getCloudHeight()))return;
+      var access=(dev.realwalkers.mixin.PortalCloudRendererAccess)(Object)renderer;
+      level.setDayTime(state.daylight()); level.setGameTime(state.tick());
+      level.setRainLevel(state.rain()); level.setThunderLevel(state.thunder());
+      access.realwalkers$portalCloudLevel(level);
+      access.realwalkers$portalCloudTicks((int)state.tick());
+      var camera=event.getCamera().getPosition();
+      float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+      try{
+         if(Boolean.getBoolean("nativecloud.targetCloudSheetQa")) {
+            if(cloudSheet==null)cloudSheet=new PortalCloudSheetQa();
+            if(!cloudSheet.draw(event,camera.x-dx,camera.y-dy,camera.z-dz,
+               level.effects().getCloudHeight(),state.tick(),level.getCloudColor(partial)))return;
+         }else renderer.renderClouds(new com.mojang.blaze3d.vertex.PoseStack(),event.getModelViewMatrix(),
+            event.getProjectionMatrix(),partial,camera.x-dx,camera.y-dy,camera.z-dz);
+         if(!firstCloudDraw){
+            firstCloudDraw=true;
+            LOG.info("NATIVE_TARGET_CLOUD_DRAW destination={} worldCloudY={} transformedEyeY={} day={}",
+               level.dimension().location(),level.effects().getCloudHeight(),camera.y-dy,state.daylight());
+         }
+      }finally{access.realwalkers$portalCloudLevel(null);}
    }
 
    private static void installLight(LevelLightEngine var0, ChunkPos var1, LightLayer var2, BitSet var3, BitSet var4, List<byte[]> var5) {
@@ -263,17 +323,17 @@ final class DetachedDestination implements AutoCloseable {
 
    @Override
    public void close() {
-      if (!this.closed) {
-         this.closed = true;
-
-         for (DetachedDestination.Compiled var2 : this.gpuMeshes) {
-            var2.geometry().close();
-         }
-
-         this.gpuMeshes.clear();
-         this.pending.clear();
-         this.renderer.close();
+      if(this.closed)return;
+      this.closed=true;
+      closeCompileBuffers();
+      for (DetachedDestination.Compiled var2 : this.gpuMeshes) {
+         var2.geometry().close();
       }
+
+      this.gpuMeshes.clear();
+      this.pending.clear();
+      if(cloudSheet!=null)cloudSheet.close();
+      this.renderer.close();
    }
 
    private static record Compiled(SectionPos section, RenderType layer, VertexBuffer geometry) {
@@ -284,6 +344,14 @@ final class DetachedDestination implements AutoCloseable {
          super(var1, var1.getEntityRenderDispatcher(), var1.getBlockEntityRenderDispatcher(), var1.renderBuffers());
       }
 
+      // Hydrating a spawner during snapshot receipt triggers blockChanged. This
+      // renderer has no live Sodium section manager; the detached compiler builds
+      // every section after all snapshot chunks finish hydrating.
+      @Override public void blockChanged(net.minecraft.world.level.BlockGetter world,BlockPos pos,
+         net.minecraft.world.level.block.state.BlockState oldState,
+         net.minecraft.world.level.block.state.BlockState newState,int flags) {}
+      @Override public void setBlockDirty(BlockPos pos,net.minecraft.world.level.block.state.BlockState oldState,
+         net.minecraft.world.level.block.state.BlockState newState) {}
       public void onChunkLoaded(ChunkPos var1) {
       }
 

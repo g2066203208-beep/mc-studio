@@ -117,3 +117,18 @@ def angelWingMesh = tasks.register('stageApprovedAngelMesh', Sync) {
 }
 sourceSets.main.resources.srcDir(raceMaterials)
 if (archivedWing.isPresent()) sourceSets.main.resources.srcDir(angelWingMesh)
+
+// Source QA compiles against the installed upstream Sable API, never a Real Walkers JAR.
+def sable = modDir.map { new File(it, 'sable-neoforge-1.21.1-2.0.6.jar') }
+def sableCompanion = tasks.register('qaSableCompanion', Sync) {
+    from({ zipTree(sable.get()).matching { include 'META-INF/jarjar/sable-companion*.jar' } }) {
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir('third-party/sable-companion'))
+}
+dependencies {
+    compileOnly files(sable)
+    compileOnly files(sableCompanion.map { it.destinationDir }).asFileTree.matching { include '*.jar' }
+}
+tasks.named('compileJava') { dependsOn sableCompanion }

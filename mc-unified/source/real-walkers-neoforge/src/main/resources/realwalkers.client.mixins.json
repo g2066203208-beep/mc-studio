@@ -17,7 +17,12 @@
     "HeavenIrisTimeMixin",
     "AngelElytraInputMixin",
     "PaperShadowMixin",
-    "PaperStarCaptureMixin"
+    "PaperStarCaptureMixin",
+    "IrisPortalTimingMixin",
+    "SodiumPortalTimingMixin",
+    "IrisPortalReuseMixin",
+    "IrisFrameTimingMixin",
+    "PortalCloudRendererAccess"
   ],
   "injectors": {
     "defaultRequire": 0
@@ -34,6 +39,10 @@
     "AngelElytraKeepMixin",
     "RobotFoodMixin",
     "WalkerSharedAttributesMixin",
-    "WalkerWorkInventoryMixin"
+    "WalkerWorkInventoryMixin",
+    "NativeCloudAperturePriorityMixin",
+    "NativeCloudTransportTraceMixin",
+    "NativeCloudSableGuardMixin",
+    "SableHandoffInputTraceMixin"
   ]
 }

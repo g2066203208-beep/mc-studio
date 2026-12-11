@@ -1,0 +1,292 @@
+package dev.cloudwindow;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.joml.Vector3d;
+
+/** Opt-in, disposable save only: measures native contact at a geometric seam; never transports the player. */
+@EventBusSubscriber(modid="realwalkers")
+public final class SableRiderSpanLab {
+    static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("sable_rider_span_qa");
+    static ServerSubLevel craft;
+    static ServerLevel other;
+    static net.minecraft.server.level.ServerPlayer rider;
+    static BlockPos deck;
+    static final List<BlockPos> supports=new ArrayList<>();
+    static int onDeck,groundedInSpan,independentWalkTicks;
+    static boolean setup,released;
+    static Vector3d previousLocal,observedLocal;
+    static SableNativeDeck.Evidence observedEvidence=SableNativeDeck.Evidence.UNRELATED;
+    static double observedVerticalVelocity;
+    static boolean observedGround;
+    static double minDeckX=Double.POSITIVE_INFINITY,maxDeckX=Double.NEGATIVE_INFINITY;
+    static int expires,sharedFrames,start;
+    static List<BlockPos> blocks=List.of();
+    static boolean before;
+    static long apertureEpoch;
+    static int seamVetoTicks,postStart,postDeck;
+    static boolean attemptHandoff;
+    static final boolean SHOWCASE=Boolean.getBoolean("nativecloud.sableLargeShowcase");
+    static long lastShowcaseNativeTouch;
+    static final int TRANSFER_Y=SHOWCASE?97:192;
+    static final ShipPortalSpan.Aperture FLOOR=new ShipPortalSpan.Aperture(ShipPortalSpan.Axis.Y,127.5,-1,
+        new ShipPortalSpan.V(0,TRANSFER_Y,0));
+    @SubscribeEvent public static void register(RegisterCommandsEvent e){
+        if(!Boolean.getBoolean("nativecloud.sableRiderSpanQa"))return;
+        e.getDispatcher().register(Commands.literal("sablerspanlab").requires(c->c.hasPermission(2)).executes(c->{
+            if(craft!=null)return 0;
+            try{
+                var server=c.getSource().getServer();
+                var level=Objects.requireNonNull(server.getLevel(angelgate.Gate.HEAVEN));
+                other=server.overworld();
+                int glass=0;
+                if(!SHOWCASE)for(int y=124;y<=127;y++)for(int x=19;x<=25;x++)for(int z=19;z<=25;z++){
+                    var p=new BlockPos(x,y,z);var state=level.getBlockState(p);
+                    if(state.isAir())continue;
+                    var name=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+                    if(!name.getNamespace().equals("angel_cloud_gate")&&!name.getPath().contains("glass"))
+                        throw new IllegalStateException("unexpected block in fixture aperture: "+name);
+                    level.setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());glass++;
+                }
+                LOG.info("SABLE_RIDER_SPAN_FIXTURE removed {} sky-glass tiles inside the test aperture depth 124-127",glass);
+                rider=c.getSource().getPlayerOrException();
+                var anchor=SHOWCASE?new BlockPos(0,132,0):new BlockPos(22,132,22);
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+                    var p=anchor.offset(SHOWCASE?x*8:x,SHOWCASE?-2:-1,SHOWCASE?z*6:z);
+                    if(!level.getBlockState(p).isAir())throw new IllegalStateException("dock occupied "+p);
+                    supports.add(p);
+                    level.setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState());
+                }
+                craft=SHOWCASE?buildShowcaseHull(level,anchor):SablePlotLab.craft(level,anchor,false);
+                start=server.getTickCount();
+                apertureEpoch=start;
+                attemptHandoff=Boolean.getBoolean("nativecloud.sableOccupiedTransferQa");
+                var b=craft.getPlot().getBoundingBox();var local=new ArrayList<BlockPos>();
+                for(int x=b.minX();x<=b.maxX();x++)for(int y=b.minY();y<=b.maxY();y++)for(int z=b.minZ();z<=b.maxZ();z++){
+                    var p=new BlockPos(x,y,z);if(!level.getBlockState(p).isAir())local.add(p);
+                }
+                blocks=List.copyOf(local);
+                if((!SHOWCASE&&blocks.size()!=9)||(SHOWCASE&&blocks.size()<520))throw new IllegalStateException("deck size mismatch");
+                deck=new BlockPos((b.minX()+b.maxX())/2,SHOWCASE?b.minY()+1:b.maxY(),(b.minZ()+b.maxZ())/2);
+                if(SHOWCASE){
+                    // Real boarding only. All captures use normal grounded survival input.
+                    rider.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    rider.getAbilities().flying=false;
+                    rider.onUpdateAbilities();
+                    setup=true;
+                }
+                if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
+                expires=server.getTickCount()+(SHOWCASE?480:SableOccupiedScenePrewarm.ENABLED?240:140);
+                LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}",blocks.size());
+                return 1;
+            }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);return 0;}
+        }));
+    }
+    public static void traceNativeMove(net.minecraft.server.level.ServerPlayer player,
+                                       net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet,boolean beforeSable){
+        if(!Boolean.getBoolean("nativecloud.sableOccupiedPacketTrace")||postStart==0||player!=rider
+            ||craft==null||player.serverLevel()!=craft.getLevel())return;
+        var helper=dev.ryanhcode.sable.Sable.HELPER;
+        var tracked=helper.getTrackingSubLevel(player);
+        var plot=helper.getContaining(player.serverLevel(),packet.getX(player.getX()),packet.getZ(player.getZ()));
+        LOG.info("SABLE_OCCUPIED_CLIENT_MOVE age={} phase={} packetCoords={} deckTracked={} onGround={}",
+            player.server.getTickCount()-postStart,beforeSable?"incoming":"handled",
+            plot==craft?"expected_plot":plot!=null?"other_plot":"world",tracked==craft,player.onGround());
+    }
+    public static boolean holdEarlyWorldMove(net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet){
+        if(!Boolean.getBoolean("nativecloud.sableEarlyMoveFenceQa")||postStart==0||player!=rider||craft==null
+            ||!player.server.isSameThread()||player.serverLevel()!=craft.getLevel()||!packet.hasPosition()
+            ||player.isPassenger()||!player.isAlive())return false;
+        int age=player.server.getTickCount()-postStart;
+        if(age<0||age>5||!SableOccupiedCrossing.onActualDestinationDeck(player,craft))return false;
+        var helper=dev.ryanhcode.sable.Sable.HELPER;
+        double px=packet.getX(player.getX()),pz=packet.getZ(player.getZ());
+        if(!Double.isFinite(px)||!Double.isFinite(pz)||helper.getContaining(player.serverLevel(),px,pz)!=null
+            ||packet.getY(player.getY())>player.getY()+.24)return false;
+        LOG.info("SABLE_OCCUPIED_MOVE_FENCE held early world packet age={} intactNativeDeck=true",age);
+        return true;
+    }
+    @SubscribeEvent public static void tick(ServerTickEvent.Post e){
+        if(postStart!=0){
+            var sample=SableNativeDeck.sample(rider,craft);
+            if(sample.evidence()==SableNativeDeck.Evidence.FRESH_DECK)postDeck++;
+            if(e.getServer().getTickCount()-postStart>=24){
+                LOG.info("SABLE_OCCUPIED_POST destination={} nativeDeckTicks={}/24 stillAlive={}",
+                    rider.serverLevel().dimension().location(),postDeck,rider.isAlive());
+                postStart=0;
+            }
+        }
+        if(expires==0)return;
+        if(e.getServer().getTickCount()>=expires){expires=0;SableOccupiedScenePrewarm.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL no fully crossing hull sequence");return;}
+        try{
+            int age=e.getServer().getTickCount()-start;
+            if(attemptHandoff)SableOccupiedScenePrewarm.pump(rider);
+            if(age==6&&!SHOWCASE){
+                var p=craft.logicalPose().transformPosition(new Vector3d(deck.getX()+.5,deck.getY()+1.09,deck.getZ()+.5));
+                rider.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                rider.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                rider.fallDistance=0;rider.teleportTo(p.x,p.y,p.z);
+                rider.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);rider.hurtMarked=true;
+                setup=true;
+            }
+            boolean deckContact=false;
+            boolean ownsWorld=setup&&rider.serverLevel()==craft.getLevel();
+            boolean walking=false;
+            if(ownsWorld){
+                var sample=SableNativeDeck.sample(rider,craft);
+                deckContact=sample.evidence()==SableNativeDeck.Evidence.FRESH_DECK;
+                if(SHOWCASE&&age%10==0&&!released)LOG.info("SABLE_SHOWCASE_BOARDING age={} feet={} evidence={} ground={} flying={}",
+                    age,rider.position(),sample.evidence(),rider.onGround(),rider.getAbilities().flying);
+                var local=craft.logicalPose().transformPositionInverse(new Vector3d(rider.getX(),rider.getY(),rider.getZ()));
+                observedLocal=local;
+                observedEvidence=sample.evidence();
+                observedVerticalVelocity=rider.getDeltaMovement().y;
+                observedGround=rider.onGround();
+                if(deckContact){
+                    lastShowcaseNativeTouch=e.getServer().getTickCount();
+                    DeckSeamGateLease.noteNativeContact(rider,craft.getUniqueId(),apertureEpoch,
+                        new net.minecraft.world.phys.Vec3(local.x,local.y,local.z),SableRiderSpanLab::liveLeaseProbe);
+                    onDeck++;minDeckX=Math.min(minDeckX,local.x);maxDeckX=Math.max(maxDeckX,local.x);
+                    if(previousLocal!=null){
+                        double step=Math.hypot(local.x-previousLocal.x,local.z-previousLocal.z);
+                        walking=step>.02&&step<.25;
+                    }
+                    previousLocal=local;
+                }else previousLocal=null;
+                if(onDeck>=22&&!released&&(!attemptHandoff||SableOccupiedScenePrewarm.ready(rider))){
+                    released=true;for(var p:supports)craft.getLevel().setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft)
+                        .addLinearAndAngularVelocity(new Vector3d(SHOWCASE?0:.6,0,0),new Vector3d(0,SHOWCASE?0:.055,0));
+                    LOG.info("SABLE_RIDER_SPAN_RELEASE native contact observed for {} ticks",onDeck);
+                }
+            }
+            if(SHOWCASE&&released&&craft.getLevel()==rider.serverLevel()){
+                controlShowcaseDescent(craft);
+                if(age%30==0){
+                    var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft);
+                    LOG.info("SABLE_SHOWCASE_DESCENT age={} center={} velocity={}",age,craft.logicalPose().position(),body.getLinearVelocity());
+                }
+            }
+            var state=spanNow();
+            boolean one=SubLevelContainer.getContainer(craft.getLevel()).getSubLevel(state.owner())==craft
+                &&SubLevelContainer.getContainer(other).getSubLevel(state.owner())==null;
+            if(!one)throw new IllegalStateException("unexpected identity change in geometry probe");
+            if(state.target().isEmpty())before=true;
+            if(state.straddles()){
+                sharedFrames++;
+                if(deckContact)groundedInSpan++;
+                if(walking)independentWalkTicks++;
+                boolean veto=DeckSeamGateLease.veto(rider);
+                if(veto)seamVetoTicks++;
+                var center=observedLocal==null?null:new Vector3d(observedLocal).sub(deck.getX()+.5,deck.getY()+1,deck.getZ()+.5);
+                LOG.info("SABLE_RIDER_SPAN_CONTACT playerInSource={} freshDeck={} walked={} scopedVeto={} evidence={} onGround={} feetFromDeck={} verticalBlocksPerTick={}",
+                    ownsWorld,deckContact,walking,veto,observedEvidence,observedGround,center,observedVerticalVelocity);
+            }
+            if(state.mayHandOff()){
+                expires=0;
+                if(DeckSeamGateLease.veto(rider))throw new IllegalStateException("tail-clear unexpectedly vetoed");
+                DeckSeamGateLease.discard(rider);
+                if(!before||sharedFrames<2||!released)throw new IllegalStateException("no sustained native hull overlap");
+                if(attemptHandoff){
+                    if(!SableOccupiedScenePrewarm.validArrival(rider,rider.position().add(0,TRANSFER_Y,0)))
+                        throw new IllegalStateException("occupied crossing has no acknowledged destination terrain for arrival");
+                    var move=SableOccupiedCrossing.commit(craft,other,rider,new net.minecraft.world.phys.Vec3(0,TRANSFER_Y,0),state);
+                    SableOccupiedScenePrewarm.discard(rider);
+                    craft=move.destination();postStart=e.getServer().getTickCount();
+                    LOG.info("SABLE_OCCUPIED_TRANSFER target={} sameHullAndPlayer=true positionError={} velocityError={} hullLinearError={} hullAngularError={} resolvedGroundSettle={} seamlessClaim=false",
+                        other.dimension().location(),move.positionError(),move.velocityError(),move.linearError(),move.angularError(),move.deckSettle());
+                }
+                LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred={}",sharedFrames,groundedInSpan,seamVetoTicks,one,attemptHandoff);
+            }
+        }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
+    }
+    // Use velocity/torque through Sable, not pose overrides or scripted player movement.
+    private static void controlShowcaseDescent(ServerSubLevel hull){
+        var handle=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(hull);
+        if(!handle.isValid())return;
+        var v=handle.getLinearVelocity(); var omega=new Vector3d(handle.getAngularVelocity());
+        var up=hull.logicalPose().orientation().transform(new Vector3d(0,1,0));
+        var correction=up.cross(new Vector3d(0,1,0),new Vector3d()).mul(2.4);
+        var dv=new Vector3d(-v.x()*.20,Math.clamp((-4-v.y())*.32,-.65,.65),-v.z()*.20);
+        var dw=correction.sub(omega.mul(.58)).mul(.43);
+        handle.addLinearAndAngularVelocity(dv,dw);
+    }
+    static boolean keepTestRiderWithHull(net.minecraft.world.entity.Entity entity) {
+        if(!SHOWCASE||entity!=rider||craft==null||expires==0||!setup||!released||
+           !rider.isAlive()||rider.isSpectator()||rider.serverLevel()!=craft.getLevel())return false;
+        int tick=rider.server.getTickCount();
+        if(tick<lastShowcaseNativeTouch||tick-lastShowcaseNativeTouch>4)return false;
+        // Broad y=100 fallback must not bypass the active same-hull contract.
+        // This only vetoes individual travel. It cannot move or attach the rider.
+        var at=rider.position();
+        var f=craft.logicalPose().transformPositionInverse(new Vector3d(at.x,at.y,at.z));
+        var box=craft.getPlot().getBoundingBox();
+        return f.x>=box.minX()-.32&&f.x<=box.maxX()+1.32&&
+            f.z>=box.minZ()-.32&&f.z<=box.maxZ()+1.32&&
+            f.y>=box.minY()-.85&&f.y<=box.maxY()+2.3;
+    }
+    private static DeckSeamGateLease.Probe liveLeaseProbe(net.minecraft.server.level.ServerPlayer p){
+        if(craft==null||!released||expires==0||p.serverLevel()!=craft.getLevel())return null;
+        if(!spanNow().straddles())return new DeckSeamGateLease.Probe(craft.getUniqueId(),apertureEpoch,false,false,null);
+        var f=craft.logicalPose().transformPositionInverse(new Vector3d(p.getX(),p.getY(),p.getZ()));
+        boolean inside=SHOWCASE?Math.abs(p.getX()-.5)<20&&Math.abs(p.getZ()-.5)<20&&Math.abs(p.getY()-127.5)<4:p.getX()>19&&p.getX()<26&&p.getZ()>19&&p.getZ()<26&&Math.abs(p.getY()-127.5)<3;
+        return new DeckSeamGateLease.Probe(craft.getUniqueId(),apertureEpoch,true,inside,
+            new net.minecraft.world.phys.Vec3(f.x,f.y,f.z));
+    }
+    private static ServerSubLevel buildShowcaseHull(ServerLevel level,BlockPos anchor){
+        var cells=new java.util.LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        var b=net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState();
+        var hull=net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        var trim=net.minecraft.world.level.block.Blocks.STRIPPED_SPRUCE_WOOD.defaultBlockState();
+        for(int z=-18;z<=18;z++){
+            int w=Math.max(1,12-Math.max(0,Math.abs(z)-8));
+            for(int x=-w;x<=w;x++){
+                cells.put(anchor.offset(x,0,z),Math.abs(x)==w?trim:b);
+                if(Math.abs(x)<=w-2)cells.put(anchor.offset(x,-1,z),hull);
+                if(Math.abs(x)==w&&Math.abs(z)>2)cells.put(anchor.offset(x,1,z),trim);
+                if(z>=9&&z<=14&&Math.abs(x)<=3&&(Math.abs(x)==3||z==14)){
+                    cells.put(anchor.offset(x,1,z),hull);
+                    cells.put(anchor.offset(x,2,z),hull);
+                    cells.put(anchor.offset(x,3,z),trim);
+                }
+            }
+        }
+        // The gangway is part of the real moving vessel: it remains attached on descent.
+        for(int z=-1;z<=1;z++)cells.put(anchor.offset(13,0,z),trim);
+        for(int y=1;y<=6;y++)cells.put(anchor.offset(0,y,-9),trim);
+        for(int x=-3;x<=3;x++)cells.put(anchor.offset(x,6,-9),trim);
+        for(var pos:cells.keySet()){
+            if(!level.hasChunkAt(pos)||!level.isEmptyBlock(pos))
+                throw new IllegalStateException("large vessel assembly berth blocked or not loaded: "+pos);
+        }
+        cells.forEach((pos,state)->level.setBlockAndUpdate(pos,state));
+        var points=new ArrayList<>(cells.keySet());
+        LOG.info("SABLE_SHOWCASE_HULL width=26 length=37 blocks={} boarding=manual",points.size());
+        return dev.ryanhcode.sable.api.SubLevelAssemblyHelper.assembleBlocks(level,anchor,points,
+            dev.ryanhcode.sable.companion.math.BoundingBox3i.from(points));
+    }
+    private static ShipPortalSpan.Span spanNow(){
+            var pose=craft.logicalPose();
+            var parts=new ArrayList<ShipPortalSpan.Box>();
+            for(var b:blocks){
+                Vector3d low=new Vector3d(Double.POSITIVE_INFINITY),high=new Vector3d(Double.NEGATIVE_INFINITY);
+                for(int x=0;x<2;x++)for(int y=0;y<2;y++)for(int z=0;z<2;z++){
+                    var p=pose.transformPosition(new Vector3d(b.getX()+x,b.getY()+y,b.getZ()+z));
+                    low.min(p);high.max(p);
+                }
+                parts.add(new ShipPortalSpan.Box(new ShipPortalSpan.V(low.x,low.y,low.z),new ShipPortalSpan.V(high.x,high.y,high.z)));
+            }
+            return ShipPortalSpan.split(craft.getUniqueId(),parts,FLOOR);
+    }
+}

@@ -2,6 +2,13 @@ package dev.cloudwindow;
 
 import angelgate.Gate;
 import angelgate.PortalBridge;
+import angelgate.PortalBridge.Aperture;
+import dev.cloudwindow.Preview.Cell;
+import dev.cloudwindow.ScenePackets.Piece;
+import dev.cloudwindow.ScenePackets.Ready;
+import dev.cloudwindow.WindowGeometry.Face;
+import dev.cloudwindow.WindowGeometry.Opening;
+import dev.cloudwindow.WindowGeometry.V;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -62,20 +69,26 @@ public final class NativeCloud {
    private static void packets(RegisterPayloadHandlersEvent var0) {
       var0.registrar("5")
          .playToClient(Preview.TYPE, Preview.CODEC, (var0x, var1) -> var1.enqueueWork(() -> PreviewClient.receive(var0x)))
-         .playToClient(ScenePackets.Piece.TYPE, ScenePackets.Piece.CODEC, (var0x, var1) -> var1.enqueueWork(() -> {
+         .playToClient(Piece.TYPE, Piece.CODEC, (var0x, var1) -> var1.enqueueWork(() -> {
                if (SceneClient.receive(var0x)) {
-                  var1.reply(new ScenePackets.Ready(var0x.gate()));
+                  var1.reply(new Ready(var0x.gate()));
                }
             }))
-         .playToServer(ScenePackets.Ready.TYPE, ScenePackets.Ready.CODEC, (var0x, var1) -> var1.enqueueWork(() -> {
-               NativeCloud.Open var2 = active.get(var1.player().getUUID());
-               if (var2 != null && var2.sceneId.equals(var0x.gate()) && var2.nextPiece == 4 && var1.player().level() == var2.a.source()) {
-                  var2.sceneReady = true;
+         .playToServer(Ready.TYPE, Ready.CODEC, (var0x, var1) -> var1.enqueueWork(() -> {
+               if (!(var1.player() instanceof ServerPlayer player)) return;
+               for (Open aperture : active.values()) {
+                  Flight flight = aperture.flights.get(player.getUUID());
+                  if (flight != null && flight.sceneId.equals(var0x.gate())
+                     && flight.nextPiece == coverage(aperture)*coverage(aperture) && player.serverLevel() == aperture.a.source()
+                     && previewDistanceSq(player.position(),aperture.a.origin()) < 256.0) {
+                     flight.sceneReady = true;
+                     break;
+                  }
                }
             }));
    }
 
-   private static Runnable open(PortalBridge.Aperture var0) {
+   private static Runnable open(Aperture var0) {
       if (active.containsKey(var0.owner())) {
          throw new IllegalStateException("Only one open gate per angel");
       } else {
@@ -89,90 +102,112 @@ public final class NativeCloud {
             return () -> {
                active.remove(var0.owner(), var2);
                var1.getChunkSource().removeRegionTicket(VIEW, new ChunkPos(var2.center), 2, var2.center);
-               ServerPlayer var3 = var0.source().getServer().getPlayerList().getPlayer(var0.owner());
-               if (var3 != null) {
-                  PacketDistributor.sendToPlayer(
-                     var3,
-                     new Preview(var0.pane(), false, var2.up(), var0.destination().x, var0.destination().y, var0.destination().z, List.of()),
-                     new CustomPacketPayload[0]
-                  );
+               for (UUID watcher : var2.flights.keySet()) {
+                  ServerPlayer target = var0.source().getServer().getPlayerList().getPlayer(watcher);
+                  if (target != null) closePreview(var2, target);
                }
+               var2.flights.clear();
             };
          }
       }
    }
 
-   private static void tick(Post var0) {
-      if (var0.getServer().getTickCount() % 10 == 0) {
-         warmApproachingPlayers(var0);
-      }
+   private static void closePreview(Open aperture, ServerPlayer player) {
+      Vec3 dst=aperture.a.destination();
+      PacketDistributor.sendToPlayer(player,new Preview(aperture.a.pane(),false,aperture.up(),dst.x,dst.y,dst.z,List.of()));
+   }
 
-      for (NativeCloud.Open var2 : List.copyOf(active.values())) {
-         WindowGeometry.Opening var3 = new WindowGeometry.Opening(vec(var2.a.origin()), var2.up() ? WindowGeometry.Face.DOWN : WindowGeometry.Face.UP, 1.0, 1.0);
-         boolean var4 = chunksReady(var2);
-         if (CROSS_TEST && var4) {
-            passLooseEntities(var2, var3);
+   private static void tick(Post event) {
+      var server=event.getServer();
+      if (server.getTickCount()%10==0) warmApproachingPlayers(event);
+      // The open registry is populated only after the existing pane-break authorization.
+      // One nearest aperture per player, because this client supports one preview at a time.
+      var apertures=List.copyOf(active.values());
+      var chosen=new HashMap<UUID,Open>();
+      for (ServerPlayer player: server.getPlayerList().getPlayers()) {
+         if (player.isSpectator() || !player.isAlive()) continue;
+         Open nearest=null;
+         double distance=256.0;
+         for (Open aperture: apertures) {
+            if (player.serverLevel()!=aperture.a.source()) continue;
+            double candidate=previewDistanceSq(player.position(),aperture.a.origin());
+            if (candidate<distance) { nearest=aperture; distance=candidate; }
          }
-
-         ServerPlayer var5 = var0.getServer().getPlayerList().getPlayer(var2.a.owner());
-         if (var5 != null && var5.serverLevel() == var2.a.source() && !var2.traversed) {
-            Vec3 var6 = var5.position().add(0.0, (double)var5.getEyeHeight(), 0.0);
-            long var7 = var5.serverLevel().getGameTime();
-            boolean var9 = var5.distanceToSqr(var2.a.origin()) < 256.0;
-            if (var9 && var4 && !var2.sceneFailed && var2.nextPiece < 4) {
-               sendNextPiece(var2, var5);
+         if(nearest!=null) chosen.put(player.getUUID(),nearest);
+      }
+      // Clear obsolete previews before sending any new preview this tick.
+      for(Open aperture:apertures) {
+         var it=aperture.flights.entrySet().iterator();
+         while(it.hasNext()) {
+            var f=it.next();
+            if(chosen.get(f.getKey())==aperture)continue;
+            ServerPlayer player=server.getPlayerList().getPlayer(f.getKey());
+            if(player!=null&&player.serverLevel()==aperture.a.source())closePreview(aperture,player);
+            it.remove();
+         }
+      }
+      for(Open aperture: apertures) {
+         Opening surface=new Opening(vec(aperture.a.origin()),aperture.up()?Face.DOWN:Face.UP,1.0,1.0);
+         boolean ready=chunksReady(aperture);
+         if(CROSS_TEST&&ready)passLooseEntities(aperture,surface);
+         List<Preview.Cell> view=null;
+         for(ServerPlayer player:List.copyOf(aperture.a.source().players())){
+            if(chosen.get(player.getUUID())!=aperture||player.serverLevel()!=aperture.a.source())continue;
+            Flight flight=aperture.flights.computeIfAbsent(player.getUUID(),u->new Flight());
+            Vec3 eye=player.getEyePosition();
+            long tick=player.serverLevel().getGameTime();
+            if(ready&&!flight.sceneFailed&&flight.nextPiece<coverage(aperture)*coverage(aperture))sendNextPiece(aperture,flight,player);
+            if(ready&&tick>=flight.next){
+               flight.next=tick+20;
+               if(view==null)view=snapshot(aperture);
+               Vec3 dst=aperture.a.destination();
+               PacketDistributor.sendToPlayer(player,new Preview(aperture.a.pane(),true,aperture.up(),dst.x,dst.y,dst.z,view));
+               if(PortalCloudAtmosphereQa.ENABLED)PortalCloudAtmosphereQa.send(aperture.dst,player,flight.sceneId);
+               if(!flight.sent)LOG.info("NATIVE_CLOUD public preview sent pane={} destination={} opener={} observedWidthQA={}",aperture.a.pane(),aperture.dst.dimension().location(),player.getUUID().equals(aperture.a.owner()),ApertureWidthQa.SIDE);
+               flight.sent=true;
             }
-
-            if (var7 >= var2.next && var9) {
-               var2.next = var7 + (long)(var4 ? 20 : 2);
-               if (var4) {
-                  List var10 = snapshot(var2);
-                  PacketDistributor.sendToPlayer(
-                     var5,
-                     new Preview(var2.a.pane(), true, var2.up(), var2.a.destination().x, var2.a.destination().y, var2.a.destination().z, var10),
-                     new CustomPacketPayload[0]
-                  );
-                  if (!var2.sent) {
-                     LOG.info(
-                        "NATIVE_CLOUD SNAPSHOT world={} cells={} source={} dispatchMs={}",
-                        new Object[]{var2.dst.dimension().location(), var10.size(), var2.a.pane(), (System.nanoTime() - var2.openedNs) / 1000000L}
-                     );
-                  }
-
-                  var2.sent = true;
+            if(CROSS_TEST&&ready&&flight.sent&&flight.sceneReady&&flight.previous!=null
+               &&surface.crossed(vec(flight.previous),vec(eye))
+               &&SableAttachmentGuard.allowCrossing(player,"aperture-player")){
+               Vec3 dst=aperture.a.destination(), movement=player.getDeltaMovement();
+               player.teleportTo(aperture.dst,dst.x+eye.x-aperture.a.origin().x,dst.y-player.getEyeHeight(),
+                  dst.z+eye.z-aperture.a.origin().z,player.getYRot(),player.getXRot());
+               if(player.serverLevel()==aperture.dst){
+                  if(player.getAbilities().mayfly){player.getAbilities().flying=true;player.onUpdateAbilities();}
+                  player.setDeltaMovement(movement);
+                  player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                  LOG.info("NATIVE_CLOUD native transport reached {} opener={}",player.serverLevel().dimension().location(),player.getUUID().equals(aperture.a.owner()));
+                  aperture.flights.remove(player.getUUID());
                }
             }
-
-            if (CROSS_TEST && var2.sent && var2.sceneReady && var2.previous != null && var3.crossed(vec(var2.previous), vec(var6))) {
-               Vec3 var12 = var2.a.destination();
-               Vec3 var11 = var5.getDeltaMovement();
-               var2.traversed = true;
-               var5.teleportTo(
-                  var2.dst,
-                  var12.x + var6.x - var2.a.origin().x,
-                  var12.y - (double)var5.getEyeHeight(),
-                  var12.z + var6.z - var2.a.origin().z,
-                  var5.getYRot(),
-                  var5.getXRot()
-               );
-               if (var5.getAbilities().mayfly) {
-                  var5.getAbilities().flying = true;
-                  var5.onUpdateAbilities();
-               }
-
-               var5.setDeltaMovement(var11);
-               var5.connection.send(new ClientboundSetEntityMotionPacket(var5));
-               LOG.info("NATIVE_CLOUD native transport reached {}", var5.serverLevel().dimension().location());
-            }
-
-            var2.previous = var6;
+            flight.previous=eye;
          }
       }
    }
 
-   private static void sendNextPiece(NativeCloud.Open var0, ServerPlayer var1) {
-      int var2 = (var0.center.getX() - 8 >> 4) + (var0.nextPiece & 1);
-      int var3 = (var0.center.getZ() - 8 >> 4) + (var0.nextPiece >> 1);
+   private static int captureHeight(Open aperture){
+      if(ApertureWidthQa.SIDE<=1||aperture.up())return aperture.center.getY();
+      if(aperture.captureY!=null)return aperture.captureY;
+      var world=aperture.dst;
+      var heights=new java.util.ArrayList<Integer>(8);
+      int top=aperture.center.getY();
+      for(int x:new int[]{-10,0,10})for(int z:new int[]{-10,0,10}){
+         if(x==0&&z==0)continue;
+         BlockPos p=aperture.center.offset(x,0,z);
+         if(!world.hasChunkAt(p))continue;
+         int h=world.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,p.getX(),p.getZ());
+         if(h<top-16 && h>world.getMinBuildHeight())heights.add(h);
+      }
+      heights.sort(Integer::compare);
+      aperture.captureY=heights.isEmpty()?top:heights.get(heights.size()/2);
+      LOG.info("WIDE_OVERVIEW sourcePaneY={} targetCrossingY={} captureAnchorY={} terrainSamples={}",
+          aperture.a.pane().getY(),top,aperture.captureY,heights);
+      return aperture.captureY;
+   }
+   private static void sendNextPiece(NativeCloud.Open var0, Flight flight, ServerPlayer var1) {
+      int width=coverage(var0);
+      int var2 = firstChunk(var0.center.getX(),width) + flight.nextPiece%width;
+      int var3 = firstChunk(var0.center.getZ(),width) + flight.nextPiece/width;
       ServerChunkCache var4 = var0.dst.getChunkSource();
       LevelChunk var5 = var4.getChunkNow(var2, var3);
       if (var5 != null) {
@@ -182,30 +217,30 @@ public final class NativeCloud {
             ClientboundLevelChunkWithLightPacket var7 = new ClientboundLevelChunkWithLightPacket(var5, var4.getLightEngine(), null, null);
             ClientboundLevelChunkWithLightPacket.STREAM_CODEC.encode(var6, var7);
             if (var6.readableBytes() > 900000) {
-               var0.sceneFailed = true;
+               flight.sceneFailed = true;
                LOG.warn("Destination chunk {},{} is too large for portal preload; keeping portal transfer closed", var2, var3);
                return;
             }
 
             Optional var8 = var0.dst.dimensionTypeRegistration().unwrapKey();
             if (!var8.isEmpty()) {
-               ScenePackets.Piece var9 = new ScenePackets.Piece(
-                  var0.sceneId,
+               Piece var9 = new Piece(
+                  flight.sceneId,
                   var0.dst.dimension().location(),
                   ((ResourceKey)var8.get()).location(),
                   BiomeManager.obfuscateSeed(var0.dst.getSeed()),
                   var0.dst.getChunkSource().getGenerator() instanceof FlatLevelSource,
-                  var0.center.getY(),
+                  HeavenReturnWindow.encodeHeight(captureHeight(var0),width),
                   var2,
                   var3,
                   ByteBufUtil.getBytes(var6)
                );
-               var0.nextPiece++;
+               flight.nextPiece++;
                PacketDistributor.sendToPlayer(var1, var9, new CustomPacketPayload[0]);
                return;
             }
 
-            var0.sceneFailed = true;
+            flight.sceneFailed = true;
          } finally {
             var6.release();
          }
@@ -248,7 +283,7 @@ public final class NativeCloud {
       }
    }
 
-   private static void passLooseEntities(NativeCloud.Open var0, WindowGeometry.Opening var1) {
+   private static void passLooseEntities(NativeCloud.Open var0, Opening var1) {
       Vec3 var2 = var0.a.origin();
       AABB var3 = new AABB(var2.x - 5.0, var2.y - 5.0, var2.z - 5.0, var2.x + 5.0, var2.y + 5.0, var2.z + 5.0);
 
@@ -291,14 +326,22 @@ public final class NativeCloud {
          && (var0 instanceof LivingEntity || var0 instanceof ItemEntity || var0 instanceof Projectile || var0 instanceof FallingBlockEntity);
    }
 
-   private static boolean chunksReady(NativeCloud.Open var0) {
-      return var0.dst.hasChunkAt(var0.center.offset(-8, 0, -8))
-         && var0.dst.hasChunkAt(var0.center.offset(8, 0, -8))
-         && var0.dst.hasChunkAt(var0.center.offset(-8, 0, 8))
-         && var0.dst.hasChunkAt(var0.center.offset(8, 0, 8));
+   private static double previewDistanceSq(Vec3 eye,Vec3 origin){
+      return ApertureWidthQa.viewDistanceSquared(eye.x-origin.x,eye.y-origin.y,eye.z-origin.z);
+   }
+   private static int coverage(Open aperture){
+      return Boolean.getBoolean("nativecloud.panoramaFullFootprintQa") && ApertureWidthQa.SIDE>1 && !aperture.up()
+         ?HeavenReturnWindow.VIEWPORT:2;
+   }
+   private static int firstChunk(int coord,int width){return width==2?(coord-8)>>4:(coord>>4)-width/2;}
+   private static boolean chunksReady(Open aperture){
+      int width=coverage(aperture),x=firstChunk(aperture.center.getX(),width),z=firstChunk(aperture.center.getZ(),width);
+      for(int dx=0;dx<width;dx++)for(int dz=0;dz<width;dz++)
+         if(aperture.dst.getChunkSource().getChunkNow(x+dx,z+dz)==null)return false;
+      return true;
    }
 
-   private static List<Preview.Cell> snapshot(NativeCloud.Open var0) {
+   private static List<Cell> snapshot(NativeCloud.Open var0) {
       ArrayList var1 = new ArrayList();
 
       for (int var2 = 0; var2 <= 15; var2++) {
@@ -313,7 +356,7 @@ public final class NativeCloud {
                      var8 = 13755119;
                   }
 
-                  var1.add(new Preview.Cell(var4, var5, var3, var8));
+                  var1.add(new Cell(var4, var5, var3, var8));
                   if (var1.size() >= 768) {
                      return List.copyOf(var1);
                   }
@@ -325,29 +368,29 @@ public final class NativeCloud {
       return List.copyOf(var1);
    }
 
-   static WindowGeometry.V vec(Vec3 var0) {
-      return new WindowGeometry.V(var0.x, var0.y, var0.z);
+   static V vec(Vec3 var0) {
+      return new V(var0.x, var0.y, var0.z);
    }
 
-   private static final class Open {
-      final PortalBridge.Aperture a;
-      final ServerLevel dst;
-      final BlockPos center;
-      final UUID sceneId = UUID.randomUUID();
-      final long openedNs = System.nanoTime();
+   private static final class Flight {
+      final UUID sceneId=UUID.randomUUID();
       Vec3 previous;
       long next;
       int nextPiece;
-      boolean sent;
-      boolean traversed;
-      boolean sceneReady;
-      boolean sceneFailed;
+      boolean sent,sceneReady,sceneFailed;
+   }
+   private static final class Open {
+      final Aperture a;
+      final ServerLevel dst;
+      final BlockPos center;
+      Integer captureY;
+      final HashMap<UUID,Flight> flights=new HashMap<>();
 
       boolean up() {
          return this.a.source().dimension().equals(Level.OVERWORLD);
       }
 
-      Open(PortalBridge.Aperture var1, ServerLevel var2) {
+      Open(Aperture var1, ServerLevel var2) {
          this.a = var1;
          this.dst = var2;
          this.center = BlockPos.containing(var1.destination());

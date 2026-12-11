@@ -42,50 +42,57 @@ public final class SceneClient {
    private static final boolean ADOPT_DETACHED = Boolean.getBoolean("nativecloud.detachedAdoptTest");
    private static final Logger LOG = LoggerFactory.getLogger("native_cloud_scene");
    private static SceneClient.Stage stage;
-   private static final RemoteSceneStore<DetachedDestination> REMOTE = new RemoteSceneStore<>(2, 12000000000L, DetachedDestination::close);
+   private static final RemoteSceneStore<DetachedDestination> REMOTE=
+      new RemoteSceneStore<>(2,12_000_000_000L,DetachedDestination::close);
    private static SceneClient.Arrival arrival;
    private static SceneClient.Carry carry;
 
-   public static ClientLevel adoptPreparedLevel(
-      ClientPacketListener var0, ResourceKey<Level> var1, Holder<DimensionType> var2, LevelRenderer var3, int var4, boolean var5, long var6
-   ) {
+   // Legacy redirect cannot prove the server view radius. Leave vanilla active if an
+   // overlay is installed without its matching respawn mixin.
+   public static ClientLevel adoptPreparedLevel(ClientPacketListener connection,ResourceKey<Level> dimension,
+         Holder<DimensionType> type,LevelRenderer renderer,int simulation,boolean debug,long seed){
       return null;
    }
 
    public static ClientLevel adoptPreparedLevel(
-      ClientPacketListener var0, ResourceKey<Level> var1, Holder<DimensionType> var2, LevelRenderer var3, int var4, int var5, boolean var6, long var7
+      ClientPacketListener var0, ResourceKey<Level> var1, Holder<DimensionType> var2, LevelRenderer var3, int liveRadius, int var4, boolean var5, long var6
    ) {
-      SceneClient.Stage var9 = stage;
-      Minecraft var10 = Minecraft.getInstance();
-      if (!ADOPT_DETACHED
-         || var6
-         || var9 == null
-         || !var9.acknowledged
-         || var9.detached == null
-         || !var9.detached.modelReady()
-         || var10.getConnection() != var0
-         || var9.connection != var0
-         || var10.level != var9.source
-         || !var9.dimension.equals(var1.location())
-         || var9.metadata.biomeSeed() != var7
-         || !var2.unwrapKey().map(var1x -> var1x.location().equals(var9.metadata.dimensionType())).orElse(false)
-         || System.nanoTime() - var9.created > 20000000000L) {
-         return null;
-      } else if (!var9.detached.acceptsLiveViewDistance(var4)) {
-         LOG.info("NATIVE_SCENE adoption left to vanilla: prepared view radius {} != negotiated {}", var9.detached.preparedViewDistance(), var4);
-         return null;
-      } else {
-         ClientLevel var11 = var9.detached.level;
-         if (var11 instanceof PreparedLevelRendererAccess var12) {
-            var12.realwalkers$attachLiveRenderer(var3);
-            var11.setServerSimulationDistance(var5);
-            var9.adopted = true;
-            armPreparedArrival(var9);
-            LOG.info("NATIVE_SCENE reused detached world during authoritative transition to {} radius={}", var9.dimension, var4);
-            return var11;
+      SceneClient.Stage var8 = stage;
+      Minecraft var9 = Minecraft.getInstance();
+      if (ADOPT_DETACHED
+         && !var5
+         && var8 != null
+         && var8.acknowledged
+         && var8.detached != null
+         && var8.detached.modelReady()
+         && var9.getConnection() == var0
+         && var8.connection == var0
+         && var9.level == var8.source
+         && var8.dimension.equals(var1.location())
+         && var8.metadata.biomeSeed() == var6
+         && var2.unwrapKey().map(var1x -> var1x.location().equals(var8.metadata.dimensionType())).orElse(false)
+         && System.nanoTime() - var8.created <= 20000000000L) {
+         if(!var8.detached.acceptsLiveViewDistance(liveRadius)){
+            LOG.info("NATIVE_SCENE adoption left to vanilla: prepared view radius {} != negotiated {}",
+               var8.detached.preparedViewDistance(),liveRadius);
+            return null;
+         }
+         ClientLevel var10 = var8.detached.level;
+         if (var10 instanceof PreparedLevelRendererAccess var11) {
+            var11.realwalkers$attachLiveRenderer(var3);
+            var10.setServerSimulationDistance(var4);
+            var8.adopted = true;
+            PortalFrameTelemetry.adopted(var8.dimension.toString());
+            PortalSwitchTiming.arm(var8.dimension.toString());
+            PortalIrisReuse.arm(var8.source.dimension().location().toString(),var8.dimension.toString());
+            armPreparedArrival(var8);
+            LOG.info("NATIVE_SCENE reused detached world during authoritative transition to {} radius={}", var8.dimension,liveRadius);
+            return var10;
          } else {
             return null;
          }
+      } else {
+         return null;
       }
    }
 
@@ -114,8 +121,16 @@ public final class SceneClient {
       if (var0.detached != null && (carry == null || carry.scene != var0.detached)) {
          releaseCarry();
          ClientboundLevelChunkWithLightPacket var1 = var0.pieces.values().iterator().next();
-         carry = new SceneClient.Carry(var0.detached, var0.metadata.anchorY(), var1.getX(), var1.getZ());
-         arrival = new SceneClient.Arrival(var0.dimension, carry.armedAt, carry.paneCx, carry.paneCz);
+         // In the opt-in one-way sky-deck fixture, terrain is meshed near the surface,
+         // while actual entry is at the sky border. Keep the original aperture bounds for normal travel.
+         int eyeAnchor=var0.anchorY;
+         if(Boolean.getBoolean("nativecloud.sableOccupiedPreparedSceneQa")&&var0.width==2
+            &&var0.dimension.equals(net.minecraft.world.level.Level.OVERWORLD.location())
+            &&var0.source.dimension().location().equals(ResourceLocation.fromNamespaceAndPath("angel_cloud_gate","heaven"))){
+            eyeAnchor=319;
+         }
+         carry = new SceneClient.Carry(var0.detached, eyeAnchor, var1.getX(), var1.getZ(),var0.width,eyeAnchor!=var0.anchorY);
+         arrival = new SceneClient.Arrival(var0.dimension, carry.armedAt, carry.paneCx, carry.paneCz,var0.width);
       }
    }
 
@@ -130,80 +145,69 @@ public final class SceneClient {
    }
 
    static boolean receive(ScenePackets.Piece var0) {
-      Minecraft var1 = Minecraft.getInstance();
-      ClientLevel var2 = var1.level;
-      ClientPacketListener var3 = var1.getConnection();
-      if (var2 != null && var3 != null && !var2.dimension().location().equals(var0.dimension())) {
-         if (stage == null || stage.source != var2 || stage.connection != var3 || !stage.gate.equals(var0.gate())) {
-            if (stage != null) {
-               stage.retire(System.nanoTime());
-            }
+      Minecraft mc=Minecraft.getInstance();
+      ClientLevel source=mc.level;
+      ClientPacketListener connection=mc.getConnection();
+      if(source==null||connection==null||source.dimension().location().equals(var0.dimension()))return false;
+      if (stage == null || stage.source!=source || stage.connection!=connection || !stage.gate.equals(var0.gate())) {
+         if (stage != null) stage.retire(System.nanoTime());
+         stage = new SceneClient.Stage(var0,source,connection);
+      }
 
-            stage = new SceneClient.Stage(var0, var2, var3);
-         }
-
-         if (stage.dimension.equals(var0.dimension())
-            && stage.metadata.dimensionType().equals(var0.dimensionType())
-            && stage.metadata.biomeSeed() == var0.biomeSeed()
-            && stage.metadata.anchorY() == var0.anchorY()
-            && stage.metadata.flat() == var0.flat()
-            && !stage.acknowledged) {
-            ClientLevel var4 = Minecraft.getInstance().level;
-            if (var4 == null) {
+      if (stage.dimension.equals(var0.dimension())
+         && stage.metadata.dimensionType().equals(var0.dimensionType())
+         && stage.metadata.biomeSeed() == var0.biomeSeed()
+         && stage.metadata.anchorY() == var0.anchorY()
+         && stage.metadata.flat() == var0.flat()
+         && !stage.acknowledged) {
+         ClientLevel var1 = Minecraft.getInstance().level;
+         if (var1 == null) {
+            return false;
+         } else {
+            long var2 = ChunkPos.asLong(var0.cx(), var0.cz());
+            if (!stage.containsChunk(var0.cx(),var0.cz()) || stage.pieces.containsKey(Long.valueOf(var2))) {
                return false;
             } else {
-               long var5 = ChunkPos.asLong(var0.cx(), var0.cz());
-               if (stage.containsChunk(var0.cx(), var0.cz()) && !stage.pieces.containsKey(Long.valueOf(var5))) {
-                  RegistryFriendlyByteBuf var7 = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(var0.payload()), var4.registryAccess());
+               RegistryFriendlyByteBuf var4 = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(var0.payload()), var1.registryAccess());
 
-                  try {
-                     ClientboundLevelChunkWithLightPacket var8 = (ClientboundLevelChunkWithLightPacket)ClientboundLevelChunkWithLightPacket.STREAM_CODEC
-                        .decode(var7);
-                     if (var8.getX() != var0.cx() || var8.getZ() != var0.cz() || var7.isReadable()) {
-                        return false;
-                     }
-
-                     stage.pieces.put(Long.valueOf(var5), var8);
-                     if (DetachedDestination.VERIFY) {
-                        stage.payloads.put(Long.valueOf(var5), var0.payload());
-                     }
-                  } catch (RuntimeException var15) {
-                     LOG.warn("Failed to stage a destination chunk; not acknowledging this scene", var15);
+               try {
+                  ClientboundLevelChunkWithLightPacket var5 = (ClientboundLevelChunkWithLightPacket)ClientboundLevelChunkWithLightPacket.STREAM_CODEC
+                     .decode(var4);
+                  if (var5.getX() != var0.cx() || var5.getZ() != var0.cz() || var4.isReadable()) {
                      return false;
-                  } finally {
-                     var7.release();
                   }
 
-                  if (stage.pieces.size() != 4) {
-                     return false;
-                  } else if (DetachedDestination.VERIFY) {
-                     try {
-                        stage.detached = REMOTE.takeMatching(stage.address, stage.connection, stage.stamp(), stage.payloads, System.nanoTime());
-                        if (stage.detached == null) {
-                           stage.detached = new DetachedDestination(Minecraft.getInstance(), stage.metadata, stage.pieces.values());
-                        } else {
-                           LOG.info(
-                              "NATIVE_SCENE retained detached window reused for {} at chunk {},{} y={} (fresh payload match)",
-                              new Object[]{stage.dimension, stage.metadata.cx(), stage.metadata.cz(), stage.metadata.anchorY()}
-                           );
-                        }
+                  stage.pieces.put(Long.valueOf(var2), var5);
+                  if(DetachedDestination.VERIFY)stage.payloads.put(var2,var0.payload());
+               } catch (RuntimeException var12) {
+                  LOG.warn("Failed to stage a destination chunk; not acknowledging this scene", var12);
+                  return false;
+               } finally {
+                  var4.release();
+               }
 
-                        return false;
-                     } catch (RuntimeException | LinkageError var14) {
-                        LOG.error("Detached destination did not prepare", var14);
-                        return false;
+               if (stage.pieces.size() != stage.width*stage.width) {
+                  return false;
+               } else if (DetachedDestination.VERIFY) {
+                  try {
+                     stage.detached=REMOTE.takeMatching(stage.address,stage.connection,stage.stamp(),stage.payloads,System.nanoTime());
+                     if(stage.detached==null){
+                        stage.detached = new DetachedDestination(Minecraft.getInstance(), stage.metadata, stage.pieces.values(),stage.width,stage.anchorY);
+                     }else{
+                        LOG.info("NATIVE_SCENE retained detached window reused for {} at chunk {},{} y={} (fresh payload match)",
+                           stage.dimension,stage.metadata.cx(),stage.metadata.cz(),stage.metadata.anchorY());
                      }
-                  } else {
-                     stage.acknowledged = true;
-                     LOG.info("NATIVE_SCENE client prepared {} chunks for {}", stage.pieces.size(), stage.dimension);
-                     return true;
+                     return false;
+                  } catch (LinkageError | RuntimeException var11) {
+                     LOG.error("Detached destination did not prepare", var11);
+                     return false;
                   }
                } else {
-                  return false;
+                  stage.acknowledged = true;
+                  LOG.info("NATIVE_SCENE client prepared {} chunks for {}", stage.pieces.size(), stage.dimension);
+                  return true;
                }
             }
-         } else {
-            return false;
          }
       } else {
          return false;
@@ -218,12 +222,16 @@ public final class SceneClient {
 
       stage = null;
       REMOTE.clear();
+      PortalFrameTelemetry.reset();
+      PortalSwitchTiming.clear();
+      PortalIrisReuse.clear();
       arrival = null;
       releaseCarry();
    }
 
    @SubscribeEvent
    public static void prepareFrame(Pre var0) {
+      PortalFrameTelemetry.pre();
       REMOTE.expire(System.nanoTime());
       if (carry != null) {
          if (carry.lease.expired(System.nanoTime())) {
@@ -284,10 +292,16 @@ public final class SceneClient {
                   }
                }
 
+
                LOG.info("NATIVE_SCENE injected {} preloaded chunks before rendering {} ({} already live)", new Object[]{var4, var1.dimension, var5});
             }
          }
       }
+   }
+
+   @SubscribeEvent
+   public static void measureFrameEnd(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event){
+      PortalFrameTelemetry.post();
    }
 
    private static void releaseCarry() {
@@ -298,86 +312,106 @@ public final class SceneClient {
    }
 
    @SubscribeEvent
-   public static void drawPrebuiltArrival(RenderLevelStageEvent var0) {
-      if (var0.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
-         SceneClient.Carry var1 = carry;
-         if (var1 != null) {
-            Minecraft var2 = Minecraft.getInstance();
-            if (var2.level == var1.scene.level && var2.player != null && var2.player.level() == var2.level) {
-               Vec3 var3 = var0.getCamera().getPosition();
-               int var4 = (int)Math.floor(var3.x) >> 4;
-               int var5 = (int)Math.floor(var3.z) >> 4;
-               if (var4 >= var1.paneCx
-                  && var4 <= var1.paneCx + 1
-                  && var5 >= var1.paneCz
-                  && var5 <= var1.paneCz + 1
-                  && !(Math.abs(var3.y - (double)var1.anchorY) > 8.0)) {
-                  long var6 = System.nanoTime();
-                  if (var1.lease.expired(var6)) {
-                     releaseCarry();
-                  } else {
-                     var1.lease.arrivedFrame(var6);
-                     if (!(var2.screen instanceof ReceivingLevelScreen)
-                        && var2.levelRenderer.countRenderedSections() > 0
-                        && var2.levelRenderer.isSectionCompiled(var2.player.blockPosition())) {
-                        releaseCarry();
-                     } else {
-                        try {
-                           int var8 = var1.scene.drawSubmittedLayers(var0, 0.0, 0.0, 0.0);
-                           var1.lease.submittedDestinationLayers(var8);
-                           if (var8 > 0 && !var1.reportedFirstDraw) {
-                              var1.reportedFirstDraw = true;
-                              LOG.info(
-                                 "NATIVE_SCENE submitted {} prebuilt destination layers on first eligible render for {}",
-                                 var8,
-                                 var2.level.dimension().location()
-                              );
-                           }
-                        } catch (LinkageError | RuntimeException var9) {
-                           LOG.warn("NATIVE_SCENE destination render did not complete; retaining vanilla loading flow", var9);
-                           releaseCarry();
-                        }
-                     }
-                  }
-               }
-            }
+   public static void drawPrebuiltArrival(RenderLevelStageEvent event){
+      if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
+      Carry prepared=carry;
+      if(prepared==null)return;
+      Minecraft mc=Minecraft.getInstance();
+      if(mc.level!=prepared.scene.level||mc.player==null||mc.player.level()!=mc.level)return;
+      PortalSwitchTiming.mark(PortalSwitchTiming.Phase.FIRST_TARGET_STAGE);
+      Vec3 eye=event.getCamera().getPosition();
+      int cx=(int)Math.floor(eye.x)>>4,cz=(int)Math.floor(eye.z)>>4;
+      if(!HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)
+         ||!HeavenReturnWindow.contains(prepared.paneCz,cz,prepared.width)
+         ||Math.abs(eye.y-prepared.anchorY)>(prepared.width>2?96:8)){
+         if(prepared.skyDeckQa&&!prepared.reportedOutside){
+            prepared.reportedOutside=true;
+            LOG.info("NATIVE_SCENE sky-deck camera out of aperture eye={} anchor={} pane={},{}",eye,prepared.anchorY,prepared.paneCx,prepared.paneCz);
          }
+         return;
+      }
+      long now=System.nanoTime();
+      if(prepared.lease.expired(now)){
+         if(prepared.skyDeckQa)LOG.info("NATIVE_SCENE sky-deck render lease expired before draw={}",!prepared.reportedFirstDraw);
+         releaseCarry(); return;
+      }
+      prepared.lease.arrivedFrame(now);
+      // A compiled player AIR section alone cannot prove the destination terrain drew.
+      // While vanilla is still asking to paint its loading screen, submit the actual
+      // detached geometry and only release early on confirmed live rendering later.
+      boolean loading=mc.screen instanceof ReceivingLevelScreen;
+      boolean wide=prepared.width>2;
+      if(!wide&&!loading&&(!prepared.skyDeckQa||prepared.reportedFirstDraw)&&mc.levelRenderer.countRenderedSections()>0
+         && mc.levelRenderer.isSectionCompiled(mc.player.blockPosition())){
+         releaseCarry();
+         return;
+      }
+      try{
+         int submitted;
+         if(wide&&prepared.reportedFirstDraw&&!loading){
+            // Merge by destination section, not the player's (often empty) section.
+            // Do not overlay the same section after the live renderer has compiled it.
+            var checks=new java.util.HashMap<net.minecraft.core.SectionPos,Boolean>();
+            var visible=new int[1];
+            submitted=prepared.scene.drawSubmittedLayers(event,0,0,0,section->checks.computeIfAbsent(section,ss->{
+               var from=ss.origin();
+               var to=from.offset(16,16,16);
+               if(event.getFrustum()!=null&&!event.getFrustum().isVisible(new net.minecraft.world.phys.AABB(from.getX(),from.getY(),from.getZ(),to.getX(),to.getY(),to.getZ())))return false;
+               visible[0]++;
+               return !mc.levelRenderer.isSectionCompiled(from);
+            }));
+            if(submitted==0&&visible[0]>0){
+               if(++prepared.liveStableFrames>=3){
+                  LOG.info("NATIVE_SCENE wide carry settled after {} frames",prepared.mergeFrames);
+                  releaseCarry();return;
+               }
+            }else prepared.liveStableFrames=0;
+            prepared.mergeFrames++;
+         }else submitted=prepared.scene.drawSubmittedLayers(event,0,0,0);
+         if(prepared.skyDeckQa&&!prepared.reportedEligible){
+            prepared.reportedEligible=true;
+            LOG.info("NATIVE_SCENE sky-deck first draw attempt eye={} layers={} screen={}",eye,submitted,mc.screen==null?"none":mc.screen.getClass().getSimpleName());
+         }
+         prepared.lease.submittedDestinationLayers(submitted);
+         if(submitted>0){
+            PortalFrameTelemetry.submitted();
+            PortalSwitchTiming.mark(PortalSwitchTiming.Phase.FIRST_PREBUILT_LAYERS);
+         }
+         if(submitted>0&&!prepared.reportedFirstDraw){
+            prepared.reportedFirstDraw=true;
+            LOG.info("NATIVE_SCENE submitted {} prebuilt destination layers on first eligible render for {}",submitted,
+               mc.level.dimension().location());
+         }
+      }catch(RuntimeException|LinkageError incompatible){
+         LOG.warn("NATIVE_SCENE destination render did not complete; retaining vanilla loading flow",incompatible);
+         releaseCarry();
       }
    }
 
    @SubscribeEvent
-   public static void finishReadyScreen(net.neoforged.neoforge.client.event.ScreenEvent.Render.Pre var0) {
-      SceneClient.Arrival var1 = arrival;
-      SceneClient.Carry var2 = carry;
-      if (var1 != null && var2 != null && var0.getScreen() instanceof ReceivingLevelScreen) {
-         Minecraft var3 = Minecraft.getInstance();
-         LocalPlayer var4 = var3.player;
-         long var5 = System.nanoTime();
-         if (var2.lease.expired(var5)) {
-            arrival = null;
-         } else if (var3.level == var2.scene.level
-            && var4 != null
-            && var4.level() == var3.level
-            && var1.dimension().equals(var3.level.dimension().location())
-            && var2.lease.hasDestinationFrame()) {
-            BlockPos var7 = var4.blockPosition();
-            int var8 = var7.getX() >> 4;
-            int var9 = var7.getZ() >> 4;
-            if (var8 >= var1.paneCx()
-               && var8 <= var1.paneCx() + 1
-               && var9 >= var1.paneCz()
-               && var9 <= var1.paneCz() + 1
-               && var3.level.getChunkSource().getChunk(var8, var9, ChunkStatus.FULL, false) != null) {
-               arrival = null;
-               var0.setCanceled(true);
-               var3.setScreen(null);
-               LOG.info("NATIVE_SCENE destination frame submitted before loading UI: {} ms, prebuilt draw=true", (var5 - var1.start()) / 1000000L);
-            }
-         }
-      }
+   public static void finishReadyScreen(net.neoforged.neoforge.client.event.ScreenEvent.Render.Pre event){
+      var handoff=arrival;
+      var prepared=carry;
+      if(handoff==null || prepared==null || !(event.getScreen() instanceof ReceivingLevelScreen))return;
+      var mc=Minecraft.getInstance();
+      var player=mc.player;
+      long now=System.nanoTime();
+      if(prepared.lease.expired(now)){arrival=null;return;}
+      if(mc.level!=prepared.scene.level||player==null||player.level()!=mc.level
+         ||!handoff.dimension().equals(mc.level.dimension().location())||!prepared.lease.hasDestinationFrame())return;
+      var feet=player.blockPosition();
+      int cx=feet.getX()>>4,cz=feet.getZ()>>4;
+      if(!HeavenReturnWindow.contains(handoff.paneCx(),cx,handoff.width())
+         ||!HeavenReturnWindow.contains(handoff.paneCz(),cz,handoff.width())
+         ||mc.level.getChunkSource().getChunk(cx,cz,ChunkStatus.FULL,false)==null)return;
+      arrival=null;
+      event.setCanceled(true);
+      mc.setScreen(null);
+      LOG.info("NATIVE_SCENE destination frame submitted before loading UI: {} ms, prebuilt draw=true",
+         (now-handoff.start())/1000000L);
    }
 
-   private static record Arrival(ResourceLocation dimension, long start, int paneCx, int paneCz) {
+   private static record Arrival(ResourceLocation dimension, long start, int paneCx, int paneCz,int width) {
    }
 
    private static final class Carry {
@@ -385,15 +419,21 @@ public final class SceneClient {
       final int anchorY;
       final int paneCx;
       final int paneCz;
+      final int width;
       final long armedAt = System.nanoTime();
-      final RenderHandoffLease lease = new RenderHandoffLease(this.armedAt);
-      boolean reportedFirstDraw;
+      final RenderHandoffLease lease;
+      final boolean skyDeckQa;
+      boolean reportedFirstDraw,reportedOutside,reportedEligible;
+      int liveStableFrames,mergeFrames;
 
-      Carry(DetachedDestination var1, int var2, int var3, int var4) {
+      Carry(DetachedDestination var1, int var2, int var3, int var4,int width,boolean skyDeckQa) {
          this.scene = var1;
          this.anchorY = var2;
          this.paneCx = var3;
          this.paneCz = var4;
+         this.width=width;
+         this.skyDeckQa=skyDeckQa;
+         this.lease=new RenderHandoffLease(armedAt,width>2?2_000_000_000L:RenderHandoffLease.DRAW_CAP_NS);
       }
    }
 
@@ -404,46 +444,47 @@ public final class SceneClient {
       final ClientLevel source;
       final ClientPacketListener connection;
       final RemoteSceneStore.Address address;
-      final LinkedHashMap<Long, byte[]> payloads = new LinkedHashMap<>();
+      final int width,anchorY;
+      final LinkedHashMap<Long,byte[]> payloads=new LinkedHashMap<>();
       final long created = System.nanoTime();
       final LinkedHashMap<Long, ClientboundLevelChunkWithLightPacket> pieces = new LinkedHashMap<>();
       DetachedDestination detached;
       boolean acknowledged;
       boolean adopted;
 
-      Stage(ScenePackets.Piece var1, ClientLevel var2, ClientPacketListener var3) {
-         this.source = var2;
-         this.connection = var3;
+      Stage(ScenePackets.Piece var1,ClientLevel source,ClientPacketListener connection) {
+         this.source=source;
+         this.connection=connection;
          this.gate = var1.gate();
          this.dimension = var1.dimension();
          this.metadata = var1;
-         this.address = new RemoteSceneStore.Address(this.dimension.toString(), var1.cx(), var1.cz(), var1.anchorY());
+         boolean heavenReturn=source.dimension().location().toString().equals("angel_cloud_gate:heaven")
+            && dimension.equals(Level.OVERWORLD.location());
+         this.width=heavenReturn?HeavenReturnWindow.decodeWidth(var1.anchorY()):2;
+         this.anchorY=HeavenReturnWindow.decodeHeight(var1.anchorY(),width);
+         this.address=new RemoteSceneStore.Address(dimension.toString(),var1.cx(),var1.cz(),var1.anchorY());
       }
 
-      boolean containsChunk(int var1, int var2) {
-         return ((long)var1 == (long)this.metadata.cx() || (long)var1 == (long)this.metadata.cx() + 1L)
-            && ((long)var2 == (long)this.metadata.cz() || (long)var2 == (long)this.metadata.cz() + 1L);
+      boolean containsChunk(int x,int z){
+         return HeavenReturnWindow.contains(metadata.cx(),x,width)
+             && HeavenReturnWindow.contains(metadata.cz(),z,width);
       }
 
-      RemoteSceneStore.Stamp stamp() {
-         int var1 = this.connection instanceof PreparedPortalCapacity var2 ? var2.realwalkers$portalViewDistance() : -1;
-         return new RemoteSceneStore.Stamp(this.metadata.dimensionType().toString(), this.metadata.biomeSeed(), this.metadata.flat(), var1);
+      RemoteSceneStore.Stamp stamp(){
+         int radius=connection instanceof PreparedPortalCapacity access?access.realwalkers$portalViewDistance():-1;
+         return new RemoteSceneStore.Stamp(metadata.dimensionType().toString(),metadata.biomeSeed(),metadata.flat(),radius);
       }
 
-      void retire(long var1) {
-         if (this.detached != null
-            && !this.adopted
-            && this.payloads.size() == 4
-            && this.detached.modelReady()
-            && (SceneClient.carry == null || SceneClient.carry.scene != this.detached)) {
-            RemoteSceneStore.Stamp var3 = this.stamp();
-            if (this.detached.acceptsLiveViewDistance(var3.viewDistance())) {
-               SceneClient.REMOTE.retain(this.address, this.connection, var3, this.payloads, this.detached, var1);
-               this.detached = null;
+      void retire(long now){
+         if(detached!=null&&!adopted&&payloads.size()==width*width&&detached.modelReady()
+            && (carry==null||carry.scene!=detached)){
+            var currentStamp=stamp();
+            if(detached.acceptsLiveViewDistance(currentStamp.viewDistance())){
+               REMOTE.retain(address,connection,currentStamp,payloads,detached,now);
+               detached=null;
             }
          }
-
-         this.dispose();
+         dispose();
       }
 
       void dispose() {

@@ -16,6 +16,30 @@ allprojects { p ->
                 jvmArguments.add('-Xmx3g')
                 if (chestQa) jvmArguments.add('-Drealwalkers.workerChestQA=true')
                 if (p.providers.gradleProperty('qaInk').isPresent()) jvmArguments.add('-Drealwalkers.inkPaperPreviewLab=true')
+                if (p.providers.gradleProperty('qaWideHeaven').isPresent()) {
+                    jvmArguments.addAll('-Dangelgate.altitude=224',
+                        '-Dnativecloud.widePreviewQa=true',
+                        '-Dnativecloud.sableRiderSpanQa=true',
+                        '-Dnativecloud.sableLargeShowcase=true',
+                        '-Dnativecloud.sableOccupiedTransferQa=true',
+                        '-Dnativecloud.sableClientHandoffQa=true',
+                        '-Dnativecloud.sableOccupiedPacketTrace=true',
+                        '-Dnativecloud.sableEarlyMoveFenceQa=true',
+                        '-Dnativecloud.sableOccupiedPreparedSceneQa=true',
+                        '-Dnativecloud.portalComparisonLongGate=true',
+                        '-Dnativecloud.previewWidthQa=40',
+                        '-Dnativecloud.wideTargetCloudsQa=true',
+                        '-Dnativecloud.targetCloudSheetQa=true',
+                        '-Dnativecloud.panoramaFullFootprintQa=true',
+                        '-Dnativecloud.panoramaWideSurveyQa=true',
+                        '-Dnativecloud.detachedAdoptTest=true',
+                        '-Dnativecloud.detachedPreviewTest=true',
+                        '-Dnativecloud.portalFrameTrace=true',
+                        '-Dnativecloud.aperturePriorityLab=true',
+                        '-Drealwalkers.heaven.prewarmReturn=false',
+                        '-Drealwalkers.heaven.wideReturn=true',
+                        '-Drealwalkers.heaven.viewportReturn=true')
+                }
                 programArguments.addAll('--width','1280','--height','720')
                 if (qaWorld.isPresent()) programArguments.addAll('--quickPlaySingleplayer',qaWorld.get())
             }

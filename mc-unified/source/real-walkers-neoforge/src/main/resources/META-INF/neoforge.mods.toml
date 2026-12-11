@@ -28,3 +28,6 @@ type="required"
 versionRange="[6.0.10,6.1)"
 ordering="AFTER"
 side="BOTH"
+
+[[mixins]]
+config="realwalkers.sable-handoff-qa.mixins.json"

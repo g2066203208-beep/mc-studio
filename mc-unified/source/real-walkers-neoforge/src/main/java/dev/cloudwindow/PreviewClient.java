@@ -9,6 +9,10 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import dev.cloudwindow.Preview.Cell;
+import dev.cloudwindow.WindowGeometry.Face;
+import dev.cloudwindow.WindowGeometry.Opening;
+import dev.cloudwindow.WindowGeometry.V;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -115,9 +119,8 @@ public final class PreviewClient {
       Minecraft var1 = Minecraft.getInstance();
       if (var0.getStage() == Stage.AFTER_ENTITIES
          && var1.level != null
-         && var1.player != null
-         && var1.player.getTeam() != null
-         && var1.player.getTeam().getName().equals("angel")) {
+         && var1.player != null) {
+         // Open previews are issued by the server only after an authorized break.
          if (LEGACY_COVER && recent != null && targetWorld(var1, recent) && System.nanoTime() - lastOpen < 1200000000L) {
             long var2 = System.nanoTime();
             if (firstArrival == 0L) {
@@ -133,26 +136,26 @@ public final class PreviewClient {
 
          if (current != null && !targetWorld(var1, current)) {
             BlockPos var23 = current.pane();
-            WindowGeometry.V var3 = new WindowGeometry.V((double)var23.getX() + 0.5, (double)var23.getY() + 0.124, (double)var23.getZ() + 0.5);
-            WindowGeometry.V var4 = NativeCloud.vec(var0.getCamera().getPosition());
-            WindowGeometry.V var5 = var3.sub(var4);
-            if (!(var5.dot(var5) > 256.0)) {
+            V var3 = new V((double)var23.getX() + 0.5, (double)var23.getY() + 0.124, (double)var23.getZ() + 0.5);
+            V var4 = NativeCloud.vec(var0.getCamera().getPosition());
+            V var5 = var3.sub(var4);
+            if (!(ApertureWidthQa.viewDistanceSquared(var5.x(),var5.y(),var5.z()) > 256.0)) {
                double var6 = current.upward() ? -1.0 : 1.0;
-               WindowGeometry.V var8 = targetBase(current).sub(new WindowGeometry.V(current.targetX(), current.targetY(), current.targetZ())).add(var3);
+               V var8 = targetBase(current).sub(new V(current.targetX(), current.targetY(), current.targetZ())).add(var3);
                if ((var4.y() - var3.y()) * var6 <= 0.0) {
-                  if (Math.abs(var4.y() - var3.y()) < 0.85 && Math.abs(var4.x() - var3.x()) < 0.53 && Math.abs(var4.z() - var3.z()) < 0.53) {
+                  if (Math.abs(var4.y() - var3.y()) < 0.85 && Math.abs(var4.x() - var3.x()) < ApertureWidthQa.HALF+.03 && Math.abs(var4.z() - var3.z()) < ApertureWidthQa.HALF+.03) {
                      drawWorldMesh(current, var4, var8);
                   }
                } else {
-                  WindowGeometry.Opening var9 = new WindowGeometry.Opening(var3, current.upward() ? WindowGeometry.Face.DOWN : WindowGeometry.Face.UP, 1.0, 1.0);
+                  Opening var9 = new Opening(var3, current.upward() ? Face.DOWN : Face.UP, ApertureWidthQa.SIDE, ApertureWidthQa.SIDE);
                   Vec3 var10 = var1.player.getLookAngle();
-                  if (!(var5.dot(new WindowGeometry.V(var10.x, var10.y, var10.z)) < 0.0)) {
+                  if (!(var5.dot(new V(var10.x, var10.y, var10.z)) < 0.0)) {
                      DetachedDestination var11 = SceneClient.preparedFor(current);
                      if (var11 == null || !drawRealAperture(var0, var1, var11, var9, var4, var3, current)) {
                         VertexConsumer var12 = BUFFERS.getBuffer(MATERIAL);
                         quad(
                            var12,
-                           List.of(var9.from(-0.5, -0.5, 0.0), var9.from(0.5, -0.5, 0.0), var9.from(0.5, 0.5, 0.0), var9.from(-0.5, 0.5, 0.0)),
+                           List.of(var9.from(-ApertureWidthQa.HALF, -ApertureWidthQa.HALF, 0.0), var9.from(ApertureWidthQa.HALF, -ApertureWidthQa.HALF, 0.0), var9.from(ApertureWidthQa.HALF, ApertureWidthQa.HALF, 0.0), var9.from(-ApertureWidthQa.HALF, ApertureWidthQa.HALF, 0.0)),
                            var4,
                            -9397561
                         );
@@ -160,22 +163,22 @@ public final class PreviewClient {
                         VertexConsumer var13 = BUFFERS.getBuffer(MATERIAL);
                         List var14 = WindowGeometry.planes(var4, var9);
 
-                        for (Preview.Cell var16 : current.cells()) {
-                           WindowGeometry.V var17 = var8.add(new WindowGeometry.V((double)var16.x(), (double)var16.y(), (double)var16.z()));
-                           WindowGeometry.V[] var18 = new WindowGeometry.V[8];
+                        for (Cell var16 : current.cells()) {
+                           V var17 = var8.add(new V((double)var16.x(), (double)var16.y(), (double)var16.z()));
+                           V[] var18 = new V[8];
 
                            for (int var19 = 0; var19 < 8; var19++) {
-                              var18[var19] = var17.add(new WindowGeometry.V((double)(var19 & 1), (double)(var19 >> 1 & 1), (double)(var19 >> 2 & 1)));
+                              var18[var19] = var17.add(new V((double)(var19 & 1), (double)(var19 >> 1 & 1), (double)(var19 >> 2 & 1)));
                            }
 
                            for (int var24 = 0; var24 < 6; var24++) {
                               int[] var20 = FACES[var24];
-                              List<WindowGeometry.V> var21 = WindowGeometry.clipToWindow(List.of(var18[var20[0]], var18[var20[1]], var18[var20[2]], var18[var20[3]]), var14);
+                              List<V> var21 = WindowGeometry.clipToWindow(List.of(var18[var20[0]], var18[var20[1]], var18[var20[2]], var18[var20[3]]), var14);
                               if (var21.size() > 2) {
-                                 List var22 = var21.stream().map(var4x -> {
+                                 List<V> var22 = var21.stream().map(var4x -> {
                                     double var5x = (var3.y() - var4.y()) / (var4x.y() - var4.y());
-                                    WindowGeometry.V var7 = var4.add(var4x.sub(var4).mul(var5x));
-                                    return var7.add(new WindowGeometry.V(0.0, var6 * 0.002 / (1.0 + Math.abs(var4x.y() - var3.y())), 0.0));
+                                    V var7 = var4.add(var4x.sub(var4).mul(var5x));
+                                    return var7.add(new V(0.0, var6 * 0.002 / (1.0 + Math.abs(var4x.y() - var3.y())), 0.0));
                                  }).toList();
                                  quad(var13, var22, var4, shade(var16.color(), SHADE[var24]));
                               }
@@ -191,15 +194,7 @@ public final class PreviewClient {
       }
    }
 
-   private static boolean drawRealAperture(
-      RenderLevelStageEvent var0,
-      Minecraft var1,
-      DetachedDestination var2,
-      WindowGeometry.Opening var3,
-      WindowGeometry.V var4,
-      WindowGeometry.V var5,
-      Preview var6
-   ) {
+   private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6) {
       RenderTarget var7 = var1.getMainRenderTarget();
       if (var7.isStencilEnabled() && GL11.glGetInteger(36006) == var7.frameBufferId && !GL11.glIsEnabled(2960)) {
          GL11.glEnable(2960);
@@ -212,13 +207,14 @@ public final class PreviewClient {
             GL11.glStencilFunc(519, 128, 128);
             GL11.glStencilOp(7680, 7680, 7681);
             VertexConsumer var8 = BUFFERS.getBuffer(STENCIL_MASK);
-            quad(var8, List.of(var3.from(-0.5, -0.5, 0.0), var3.from(0.5, -0.5, 0.0), var3.from(0.5, 0.5, 0.0), var3.from(-0.5, 0.5, 0.0)), var4, -1);
+            quad(var8, List.of(var3.from(-ApertureWidthQa.HALF, -ApertureWidthQa.HALF, 0.0), var3.from(ApertureWidthQa.HALF, -ApertureWidthQa.HALF, 0.0), var3.from(ApertureWidthQa.HALF, ApertureWidthQa.HALF, 0.0), var3.from(-ApertureWidthQa.HALF, ApertureWidthQa.HALF, 0.0)), var4, -1);
             BUFFERS.endBatch(STENCIL_MASK);
             GL11.glStencilMask(0);
             GL11.glStencilFunc(514, 128, 128);
             GL11.glStencilOp(7680, 7680, 7680);
             double var9 = var6.upward() ? 127.125 : Math.ceil(var6.targetY()) + 0.125;
             var2.draw(var0, var5.x() - var6.targetX(), var5.y() - var9, var5.z() - var6.targetZ());
+            var2.drawRemoteClouds(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
             var11 = true;
          } finally {
             GL11.glStencilMask(128);
@@ -240,19 +236,19 @@ public final class PreviewClient {
       return var0.level != null && (var1.upward() ? var0.level.dimension().location().equals(HEAVEN) : var0.level.dimension() == Level.OVERWORLD);
    }
 
-   private static WindowGeometry.V targetBase(Preview var0) {
-      return new WindowGeometry.V(Math.floor(var0.targetX()), Math.floor(var0.targetY()), Math.floor(var0.targetZ()));
+   private static V targetBase(Preview var0) {
+      return new V(Math.floor(var0.targetX()), Math.floor(var0.targetY()), Math.floor(var0.targetZ()));
    }
 
-   private static void drawWorldMesh(Preview var0, WindowGeometry.V var1, WindowGeometry.V var2) {
+   private static void drawWorldMesh(Preview var0, V var1, V var2) {
       VertexConsumer var3 = BUFFERS.getBuffer(MATERIAL);
 
-      for (Preview.Cell var5 : var0.cells()) {
-         WindowGeometry.V var6 = var2.add(new WindowGeometry.V((double)var5.x(), (double)var5.y(), (double)var5.z()));
-         WindowGeometry.V[] var7 = new WindowGeometry.V[8];
+      for (Cell var5 : var0.cells()) {
+         V var6 = var2.add(new V((double)var5.x(), (double)var5.y(), (double)var5.z()));
+         V[] var7 = new V[8];
 
          for (int var8 = 0; var8 < 8; var8++) {
-            var7[var8] = var6.add(new WindowGeometry.V((double)(var8 & 1), (double)(var8 >> 1 & 1), (double)(var8 >> 2 & 1)));
+            var7[var8] = var6.add(new V((double)(var8 & 1), (double)(var8 >> 1 & 1), (double)(var8 >> 2 & 1)));
          }
 
          for (int var10 = 0; var10 < 6; var10++) {
@@ -269,26 +265,26 @@ public final class PreviewClient {
       int var3 = var0.guiHeight();
       var0.fill(0, 0, var2, var3, -6307348);
       Camera var4 = var1.gameRenderer.getMainCamera();
-      WindowGeometry.V var5 = NativeCloud.vec(var4.getPosition());
+      V var5 = NativeCloud.vec(var4.getPosition());
       if (Math.abs(var5.y() - recent.targetY()) > 8.0) {
          var5 = NativeCloud.vec(var1.player.getEyePosition());
       }
 
-      WindowGeometry.V var6 = NativeCloud.vec(var1.player.getViewVector(1.0F));
-      WindowGeometry.V var7 = var6.cross(new WindowGeometry.V(0.0, 1.0, 0.0));
+      V var6 = NativeCloud.vec(var1.player.getViewVector(1.0F));
+      V var7 = var6.cross(new V(0.0, 1.0, 0.0));
       double var8 = Math.sqrt(var7.dot(var7));
       if (!(var8 < 1.0E-5)) {
-         WindowGeometry.V var10 = var7.mul(1.0 / var8);
-         WindowGeometry.V var11 = var10.cross(var6);
+         V var10 = var7.mul(1.0 / var8);
+         V var11 = var10.cross(var6);
          double var12 = (double)var3 / (2.0 * Math.tan(Math.toRadians((double)((Integer)var1.options.fov().get()).intValue()) / 2.0));
-         ArrayList<PreviewClient.ScreenFace> var14 = new ArrayList<>();
+         ArrayList<PreviewClient.ScreenFace> var14 = new ArrayList();
 
-         for (Preview.Cell var16 : recent.cells()) {
-            WindowGeometry.V var17 = targetBase(recent).add(new WindowGeometry.V((double)var16.x(), (double)var16.y(), (double)var16.z()));
-            WindowGeometry.V[] var18 = new WindowGeometry.V[8];
+         for (Cell var16 : recent.cells()) {
+            V var17 = targetBase(recent).add(new V((double)var16.x(), (double)var16.y(), (double)var16.z()));
+            V[] var18 = new V[8];
 
             for (int var19 = 0; var19 < 8; var19++) {
-               var18[var19] = var17.add(new WindowGeometry.V((double)(var19 & 1), (double)(var19 >> 1 & 1), (double)(var19 >> 2 & 1)));
+               var18[var19] = var17.add(new V((double)(var19 & 1), (double)(var19 >> 1 & 1), (double)(var19 >> 2 & 1)));
             }
 
             for (int var36 = 0; var36 < 6; var36++) {
@@ -298,7 +294,7 @@ public final class PreviewClient {
                boolean var24 = true;
 
                for (int var25 = 0; var25 < 4; var25++) {
-                  WindowGeometry.V var26 = var18[FACES[var36][var25]].sub(var5);
+                  V var26 = var18[FACES[var36][var25]].sub(var5);
                   double var27 = var26.dot(var6);
                   if (var27 < 0.08) {
                      var24 = false;
@@ -346,18 +342,18 @@ public final class PreviewClient {
       return 0xFF000000 | (int)((float)(var0 >>> 16 & 0xFF) * var1) << 16 | (int)((float)(var0 >>> 8 & 0xFF) * var1) << 8 | (int)((float)(var0 & 0xFF) * var1);
    }
 
-   private static void quad(VertexConsumer var0, List<WindowGeometry.V> var1, WindowGeometry.V var2, int var3) {
+   private static void quad(VertexConsumer var0, List<V> var1, V var2, int var3) {
       if (var1.size() >= 3) {
          for (int var4 = 1; var4 < var1.size() - 1; var4++) {
-            vert(var0, (WindowGeometry.V)var1.getFirst(), var2, var3);
-            vert(var0, (WindowGeometry.V)var1.get(var4), var2, var3);
-            vert(var0, (WindowGeometry.V)var1.get(var4 + 1), var2, var3);
+            vert(var0, (V)var1.getFirst(), var2, var3);
+            vert(var0, (V)var1.get(var4), var2, var3);
+            vert(var0, (V)var1.get(var4 + 1), var2, var3);
          }
       }
    }
 
-   private static void vert(VertexConsumer var0, WindowGeometry.V var1, WindowGeometry.V var2, int var3) {
-      WindowGeometry.V var4 = var1.sub(var2);
+   private static void vert(VertexConsumer var0, V var1, V var2, int var3) {
+      V var4 = var1.sub(var2);
       var0.addVertex((float)var4.x(), (float)var4.y(), (float)var4.z()).setColor(var3);
    }
 
