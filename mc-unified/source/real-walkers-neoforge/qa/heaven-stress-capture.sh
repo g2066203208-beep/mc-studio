@@ -16,20 +16,16 @@ for i in $(seq 1 900); do
     kill -0 "$client" 2>/dev/null || { tail -100 "$D/live.log"; exit 10; }
     sleep 1
 done
-sleep 25
-photo title
-# GUI scale 2. Start singleplayer, create a fresh world (no existing save or personal account).
-python3 "$Q" click:640,276 wait:3
-photo world-select
-# The fresh client normally opens the Create New World screen directly. Enable commands through
-# an isolated generated level rather than copying any private save. This click sequence is a
-# first-run GUI probe: screenshots and failure video are retained if the layout differs.
-python3 "$Q" wait:2
-photo create-world
-# New world Game tab: game mode and Allow Commands controls; choose creative/commands for setup.
-python3 "$Q" click:640,286 wait:.5 click:640,340 wait:.5 click:515,684 wait:3
-for i in $(seq 1 180); do
+# The previous capture proved the first-run accessibility welcome obscured the title.
+# Set the onboarding option before launch; additionally handle the real observed welcome screen.
+# Source QA uses the vanilla CreateWorldScreen lifecycle rather than fixed creation coordinates.
+for i in $(seq 1 360); do
     grep -q 'joined the game' "$D/live.log" && break
+    kill -0 "$client" 2>/dev/null || { tail -120 "$D/live.log"; exit 10; }
+    if grep -q 'HEAVEN_QA_SCREEN .*AccessibilityOnboardingScreen' "$D/live.log" && ! grep -q 'HEAVEN_QA_OPEN_FRESH' "$D/live.log" && [[ "$i" -ge 10 ]]; then
+        python3 "$Q" click:640,688 wait:1
+    fi
+    if (( i % 15 == 0 )); then photo "startup-$i"; fi
     sleep 1
 done
 photo entered-world
@@ -37,6 +33,7 @@ ffmpeg -hide_banner -loglevel warning -nostdin -y -thread_queue_size 128 -f x11g
 rec=$!
 if ! grep -q 'joined the game' "$D/live.log"; then
     sleep 15
+    tail -150 "$D/live.log" >&2
     echo 'Client world entry not verified; recording is a failed diagnostic, not flight.' >&2
     exit 11
 fi

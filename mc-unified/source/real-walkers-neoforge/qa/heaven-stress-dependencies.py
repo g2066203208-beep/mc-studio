@@ -95,6 +95,6 @@ install_version(api('version/eqPgdlCz'),'resourcepacks')
 (evidence/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
 names=[n for n,v in lock.items() if v['directory']=='resourcepacks']
 names.sort(key=lambda x: 'detail' in x.lower())
-(game/'options.txt').write_text('version:3955\nguiScale:2\nfullscreen:false\nrenderDistance:8\nsimulationDistance:6\nmaxFps:30\npauseOnLostFocus:false\nresourcePacks:'+json.dumps(['vanilla']+['file/'+n for n in names])+'\nincompatibleResourcePacks:'+json.dumps(['file/'+n for n in names])+'\n')
+(game/'options.txt').write_text('version:3955\nonboardAccessibility:false\nguiScale:2\nfullscreen:false\nrenderDistance:8\nsimulationDistance:6\nmaxFps:30\npauseOnLostFocus:false\nresourcePacks:'+json.dumps(['vanilla']+['file/'+n for n in names])+'\nincompatibleResourcePacks:'+json.dumps(['file/'+n for n in names])+'\n')
 (game/'config/iris.properties').write_text('enableShaders=true\nshaderPack=ComplementaryReimagined_r5.10.zip\n')
 print('HEAVEN_STACK_READY',len(lock))
