@@ -34,6 +34,7 @@ public final class SettlementMap extends SavedData {
    static final String STARTER_B = "wayfarer";
    static final String STARTER_ROAD = "starter_lane";
    static final int MAX_VERIFIED_NODES = 4096;
+   private final Map<String, NationSite> nationSites = new LinkedHashMap<>();
    private final Map<String, List<BlockPos>> verifiedNodes = new LinkedHashMap<>();
    private List<BlockPos> starterNodes = List.of();
 
@@ -89,6 +90,75 @@ public final class SettlementMap extends SavedData {
    }
 
    boolean hasVerifiedNodes(String name) { return verifiedNodes.containsKey(name); }
+
+   public record NationSite(String town, String country, boolean capital, BlockPos center) {}
+   public record NationRoad(String name, String from, String to,List<ChunkPos> chunks,List<BlockPos> nodes) {
+      public NationRoad {
+         chunks=List.copyOf(chunks);
+         nodes=nodes.stream().map(BlockPos::immutable).toList();
+      }
+   }
+
+   public Optional<NationSite> nationSite(String town){return Optional.ofNullable(nationSites.get(town));}
+
+   /** Install complete, connected and already ground-verified plans without partial writes or terrain edits. */
+   public boolean installNationRegion(List<NationSite> sites,List<NationRoad> links) {
+      if(sites.size()<2 || sites.size()>MAX_TOWNS-towns.size()
+         || links.size()<sites.size()-1 || links.size()>MAX_ROADS-roads.size())return false;
+      var byTown=new LinkedHashMap<String,NationSite>();
+      var capitals=new ArrayList<NationSite>();
+      var countries=new LinkedHashSet<String>();
+      var usedCountries=new LinkedHashSet<String>();
+      nationSites.values().forEach(v->usedCountries.add(v.country));
+      var staged=new SettlementMap();
+      for(var entry:towns.entrySet())staged.towns.put(entry.getKey(),new LinkedHashSet<>(entry.getValue()));
+      for(NationSite site:sites){
+         if(!validName(site.town)||!validName(site.country)||usedCountries.contains(site.country)
+            ||towns.containsKey(site.town)||byTown.containsKey(site.town)
+            ||!BlockPos.of(site.center.asLong()).equals(site.center)
+            ||!staged.addTownChunk(site.town,new ChunkPos(site.center)))return false;
+         var fixed=new NationSite(site.town,site.country,site.capital,site.center.immutable());
+         byTown.put(site.town,fixed);
+         if(site.capital){
+            if(!countries.add(site.country))return false;
+            for(NationSite other:capitals){
+               long dx=(long)site.center.getX()-other.center.getX();
+               long dz=(long)site.center.getZ()-other.center.getZ();
+               if(dx*dx+dz*dz<480L*480L)return false;
+            }
+            capitals.add(fixed);
+         }
+      }
+      if(capitals.size()<2 || capitals.size()>16 || byTown.values().stream().anyMatch(v->!countries.contains(v.country)))
+         return false;
+      var neighbors=new LinkedHashMap<String,Set<String>>();
+      for(String name:byTown.keySet())neighbors.put(name,new LinkedHashSet<>());
+      for(NationRoad link:links){
+         var from=byTown.get(link.from);
+         var to=byTown.get(link.to);
+         if(from==null || to==null || roads.containsKey(link.name)
+            || (!from.capital&&!to.capital)
+            || (!(from.capital&&to.capital)&&!from.country.equals(to.country))
+            || link.nodes.size()-1>(from.capital&&to.capital?1500:560)
+            || link.nodes.isEmpty() || !link.nodes.getFirst().equals(from.center) || !link.nodes.getLast().equals(to.center)
+            || !neighbors.get(link.from).add(link.to) || !neighbors.get(link.to).add(link.from)
+            || !staged.installVerifiedRoad(link.name,link.from,link.to,link.chunks,link.nodes))return false;
+      }
+      var connected=new LinkedHashSet<String>();
+      var pending=new java.util.ArrayDeque<String>();
+      pending.add(byTown.keySet().iterator().next());
+      while(!pending.isEmpty()){
+         String name=pending.removeFirst();
+         if(connected.add(name))pending.addAll(neighbors.get(name));
+      }
+      if(connected.size()!=sites.size())return false;
+      for(String name:byTown.keySet())towns.put(name,staged.towns.get(name));
+      nationSites.putAll(byTown);
+      roads.putAll(staged.roads);
+      verifiedNodes.putAll(staged.verifiedNodes);
+      setDirty();
+      return true;
+   }
 
    /** Atomically registers one complete road; does not load chunks or place blocks. */
    public boolean installVerifiedRoad(String name, String a, String b, List<ChunkPos> chunks, List<BlockPos> nodes) {
@@ -247,6 +317,13 @@ public final class SettlementMap extends SavedData {
       });
       var1.put("Towns", var3);
       var1.put("Roads", var4);
+      CompoundTag origins=new CompoundTag();
+      nationSites.forEach((name,site)->{
+         var tag=new CompoundTag();tag.putString("Country",site.country);
+         tag.putBoolean("Capital",site.capital);tag.putLong("Center",site.center.asLong());
+         origins.put(name,tag);
+      });
+      var1.put("NationSites",origins);
       ListTag var5 = new ListTag();
       this.shelters.forEach(var1x -> var5.add(StringTag.valueOf(var1x)));
       var1.put("Shelters", var5);
@@ -310,6 +387,15 @@ public final class SettlementMap extends SavedData {
          }
       }
 
+      var origins=var0.getCompound("NationSites");
+      for(String name:origins.getAllKeys()){
+         var tag=origins.getCompound(name);
+         String country=tag.getString("Country");
+         if(!validName(name)||!validName(country)||!tag.contains("Center",4))continue;
+         var center=BlockPos.of(tag.getLong("Center"));
+         if(var2.town(name).contains(new ChunkPos(center)))
+            var2.nationSites.put(name,new NationSite(name,country,tag.getBoolean("Capital"),center));
+      }
       return var2;
    }
 
