@@ -11,7 +11,7 @@ while read -r run sha; do
   [ -n "$run" ] || continue
   git cat-file -e "$sha^{commit}" 2>/dev/null || continue
   # Compare every tracked path except skin-only code, assets and CI configuration.
-  if git diff --name-only "$sha" "$GITHUB_SHA" | grep -Ev '^(viewer/living-skin/|assets/living-skin-corpus/|\.github/workflows/|scripts/reuse-pages-site\.sh$|scripts/actions-queue-cleanup\.py$|docs/ci-queue\.md$)' | grep -q .; then continue; fi
+  if git diff --name-only "$sha" "$GITHUB_SHA" | grep -Ev '^(viewer/living-skin/|viewer/werewolf/|assets/living-skin-corpus/|\.github/workflows/|scripts/reuse-pages-site\.sh$|scripts/actions-queue-cleanup\.py$|docs/ci-queue\.md$)' | grep -q .; then continue; fi
   if ! gh run download "$run" --repo "$repo" -n github-pages -D "$tmp/artifact"; then continue; fi
   [ -f "$tmp/artifact/artifact.tar" ] || continue
   mkdir -p "$tmp/site"
@@ -23,6 +23,11 @@ while read -r run sha; do
   # Never overwrite current skin sources with old asset data.
   rm -rf "$tmp/site/living-skin"
   cp -a viewer/living-skin "$tmp/site/living-skin"
+  # Overlay this independent source-only character viewer without rebuilding unrelated blueprints.
+  if [ -d viewer/werewolf ]; then
+    rm -rf "$tmp/site/werewolf"
+    cp -a viewer/werewolf "$tmp/site/werewolf"
+  fi
   python3 - "$tmp/site" "$GITHUB_SHA" <<'PY'
 import pathlib,re,sys
 site=pathlib.Path(sys.argv[1]);rev=sys.argv[2][:12]
