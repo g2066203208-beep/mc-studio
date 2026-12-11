@@ -34,6 +34,9 @@ final class RenderHandoffLease {
         return width>=4&&attachedCamera&&loadedPlayerColumn&&Double.isFinite(tetherDistanceSquared)
             &&tetherDistanceSquared>=0&&tetherDistanceSquared<=26.0*26.0;
     }
+    static boolean outsideCore(int firstX,int firstZ,int width,int x,int z){
+        return x<firstX||z<firstZ||x>=firstX+width||z>=firstZ+width;
+    }
     boolean expired(long now){
         return started?now-firstArrivalFrame>=drawCap:now-armedAt>=STARTUP_CAP_NS;
     }
