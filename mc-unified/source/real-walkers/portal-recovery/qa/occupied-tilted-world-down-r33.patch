@@ -1,0 +1,48 @@
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/SableOccupiedCrossing.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/SableOccupiedCrossing.java
+@@ -127,21 +127,32 @@
+             a,src.y,dst.y);
+     }
+     private static net.minecraft.world.level.block.state.BlockState supportBlock(ServerSubLevel craft,Vector3d feet){
+-        var up=craft.logicalPose().orientation().transform(new Vector3d(0,1,0));
+-        if(up.y<.9999)throw new IllegalStateException("fixture verifies upright flat decks only");
+-        var p=BlockPos.containing(feet.x,feet.y-.02,feet.z);
++        var pose=craft.logicalPose();
++        var up=pose.orientation().transform(new Vector3d(0,1,0));
++        if(up.y<.55)throw new IllegalStateException("deck is tilted too far to support a standing rider");
++        var worldFoot=pose.transformPosition(new Vector3d(feet));
++        var end=pose.transformPositionInverse(new Vector3d(worldFoot).sub(0,.90,0));
++        var upper=pose.transformPositionInverse(new Vector3d(worldFoot).add(0,.08,0));
++        var from=new Vec3(upper.x,upper.y,upper.z);
++        var to=new Vec3(end.x,end.y,end.z);
+         var level=craft.getLevel();
+-        var state=level.getBlockState(p);
+-        var shape=state.getCollisionShape(level,p);
+-        boolean supports=false;
+-        double x=feet.x-p.getX(),z=feet.z-p.getZ(),y=feet.y-p.getY();
+-        for(var box:shape.toAabbs()){
+-            if(x>=box.minX&&x<=box.maxX&&z>=box.minZ&&z<=box.maxZ&&
+-                y>=box.maxY-.003&&y<=box.maxY+.025){supports=true;break;}
++        var bounds=craft.getPlot().getBoundingBox();
++        net.minecraft.world.level.block.state.BlockState match=null;
++        double closest=Double.POSITIVE_INFINITY;
++        int fx=BlockPos.containing(feet.x,feet.y,feet.z).getX(),fy=BlockPos.containing(feet.x,feet.y,feet.z).getY(),
++            fz=BlockPos.containing(feet.x,feet.y,feet.z).getZ();
++        for(int x=fx-1;x<=fx+1;x++)for(int y=fy-2;y<=fy+1;y++)for(int z=fz-1;z<=fz+1;z++){
++            if(x<bounds.minX()||x>bounds.maxX()||y<bounds.minY()||y>bounds.maxY()||z<bounds.minZ()||z>bounds.maxZ())continue;
++            var block=new BlockPos(x,y,z); var state=level.getBlockState(block);
++            for(var shape:state.getCollisionShape(level,block).toAabbs()){
++                var hit=shape.move(block).clip(from,to).orElse(null);
++                if(hit==null)continue;
++                double dist=from.distanceToSqr(hit);
++                if(dist<closest){closest=dist;match=state;}
++            }
+         }
+-        if(!supports)throw new IllegalStateException("actual plot block does not support mapped feet: "+state+
+-            " local fractions x="+x+" y="+y+" z="+z+" plot="+p);
+-        return state;
++        if(match==null)throw new IllegalStateException("no actual deck under mapped world-down ray: "+feet);
++        return match;
+     }
+     private SableOccupiedCrossing(){}
+ }
