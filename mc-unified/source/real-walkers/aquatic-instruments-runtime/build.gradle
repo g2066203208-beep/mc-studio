@@ -25,6 +25,10 @@ neoForge {
             client()
             gameDirectory = providers.gradleProperty('orchestraQaRunDir').map { file(it) }.getOrElse(layout.projectDirectory.dir('live-qa').asFile)
             jvmArguments.add('-Xmx3g')
+            // Forward the practice trace to the game JVM, not only to Gradle.
+            if (providers.gradleProperty('hornTrace').isPresent()) {
+                jvmArguments.add('-Daquaticorchestra.hornTrace=true')
+            }
             def qaWorld = providers.gradleProperty('qaWorld')
             if (qaWorld.isPresent()) programArguments.addAll('--quickPlaySingleplayer',qaWorld.get())
         }
