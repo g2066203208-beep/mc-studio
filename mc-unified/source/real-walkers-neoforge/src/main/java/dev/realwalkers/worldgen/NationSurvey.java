@@ -30,7 +30,7 @@ public final class NationSurvey {
     private static final Map<MinecraftServer, Survey> ACTIVE = new WeakHashMap<>();
 
     private record Survey(CommandSourceStack source, ServerLevel level, Cell center, int radius,
-                          Map<Cell, Ground> survey, int cursor, CompletableFuture<Plan> result) {}
+                          Map<Cell, Ground> survey, int cursor, int coverageCount, CompletableFuture<Plan> result) {}
     private NationSurvey() {}
 
     @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
@@ -49,8 +49,8 @@ public final class NationSurvey {
         }
         BlockPos pos = BlockPos.containing(source.getPosition());
         ACTIVE.put(level.getServer(), new Survey(source,level,new Cell(pos.getX() >> 4,pos.getZ() >> 4),
-            radius,new HashMap<>(),0,null));
-        source.sendSuccess(() -> Component.literal("Surveying loaded chunks only; no terrain or entities will be changed."), false);
+            radius,new HashMap<>(),0,0,null));
+        source.sendSuccess(() -> Component.literal("Surveying loaded chunks only and keeping observations for the next survey; no terrain or entities will be changed."), false);
         return 1;
     }
 
@@ -65,12 +65,12 @@ public final class NationSurvey {
             try {
                 Plan plan = batch.result.join();
                 batch.source.sendSuccess(() -> Component.literal("Surveyed " + batch.survey.size() +
-                    " loaded chunks; placed no blocks. Suggested " + plan.places().size() + " sites, " +
+                    " loaded chunks this pass; " + batch.coverageCount + " recorded in the region; placed no blocks. Suggested " + plan.places().size() + " sites, " +
                     plan.roads().size() + " regional corridors; missing capitals/towns: " +
                     plan.missingCapitals() + "/" + plan.missingTowns()), false);
                 plan.places().forEach(site -> batch.source.sendSuccess(() -> Component.literal(site.id() + " " +
                     site.country() + " at x=" + (site.at().x() * 16 + 8) + " z=" + (site.at().z() * 16 + 8)), false));
-                LogUtils.getLogger().info("[Nation Survey] {}", plan);
+                LogUtils.getLogger().info("[Nation Survey] fresh={}, region={}, plan={}", batch.survey.size(),batch.coverageCount,plan);
             } catch (RuntimeException error) {
                 LogUtils.getLogger().warn("Nation survey solver failed", error);
                 batch.source.sendFailure(Component.literal("Nation survey failed without terrain edits."));
@@ -84,12 +84,16 @@ public final class NationSurvey {
             batch.survey.put(c,sampleLoaded(batch.level,c));
         }
         CompletableFuture<Plan> future = null;
+        int coverageCount = 0;
         if (end == width * width) {
-            var snapshot = Map.copyOf(batch.survey);
+            var coverage = NationSurveyCoverage.get(batch.level);
+            coverage.record(batch.survey);
+            var snapshot = coverage.window(batch.center,batch.radius);
+            coverageCount = snapshot.size();
             long seed = batch.level.getSeed();
             future = CompletableFuture.supplyAsync(() -> NationLayoutPlanner.plan(snapshot,batch.center,Rules.firstRegion(),seed));
         }
-        ACTIVE.put(server,new Survey(batch.source,batch.level,batch.center,batch.radius,batch.survey,end,future));
+        ACTIVE.put(server,new Survey(batch.source,batch.level,batch.center,batch.radius,batch.survey,end,coverageCount,future));
     }
 
     private static Ground sampleLoaded(ServerLevel level, Cell cell) {
