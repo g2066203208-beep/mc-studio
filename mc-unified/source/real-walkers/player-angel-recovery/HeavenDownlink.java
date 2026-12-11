@@ -3,6 +3,7 @@ package dev.realwalkers;
 import angelgate.Gate;
 import dev.cloudwindow.HeavenReturnScene;
 import dev.cloudwindow.HeavenAperturePriority;
+import dev.cloudwindow.SableAttachmentGuard;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +33,7 @@ public final class HeavenDownlink {
             ||!(e.level() instanceof ServerLevel source)||!source.dimension().equals(Gate.HEAVEN))return;
         ServerLevel target=source.getServer().getLevel(Level.OVERWORLD);
         if(target==null||!e.canChangeDimensions(source,target))return;
+        if(!SableAttachmentGuard.allowCrossing(e,"broad-return-entity"))return;
         var dest=new Vec3(e.getX(),target.getMaxBuildHeight()+2d,e.getZ());
         var motion=e.getDeltaMovement();
         var moved=e.changeDimension(new DimensionTransition(target,dest,motion,e.getYRot(),e.getXRot(),
@@ -57,6 +59,7 @@ public final class HeavenDownlink {
             }
             return;
         }
+        if(!SableAttachmentGuard.allowCrossing(p,"broad-return-player"))return;
         // An actual open aperture owns its eye-plane crossing before the broad floor fallback.
         if(HeavenAperturePriority.preferPhysical(p)){HeavenAperturePriority.deferred();return;}
         // Give nearby falling items a few ticks to follow the last player out.

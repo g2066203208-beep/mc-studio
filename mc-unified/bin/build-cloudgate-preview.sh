@@ -25,6 +25,7 @@ mapfile -d '' tests < <(find "$S/tests" -name '*.java' -print0 | sort -z)
 "$J/javac" -proc:none --release 21 -cp "$O/classes:$CP" -d "$O/tests" "${tests[@]}"
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.HeavenReturnWindowTest
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.HeavenAperturePriorityTest
+"$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.SableAttachmentGuardTest
 cp "$B" "$O/preview.jar"
 python3 - "$B" "$O/classes" <<'PYJSON'
 import json,sys,zipfile
@@ -33,7 +34,7 @@ with zipfile.ZipFile(sys.argv[1]) as base:
     config=json.loads(base.read("realwalkers.client.mixins.json"))
 assert config["package"]=="dev.realwalkers.mixin"
 common=config.setdefault("mixins",[])
-for mixin in ("NativeCloudAperturePriorityMixin","NativeCloudTransportTraceMixin"):
+for mixin in ("NativeCloudAperturePriorityMixin","NativeCloudTransportTraceMixin","NativeCloudSableGuardMixin"):
     if mixin not in common:common.append(mixin)
 for mixin in ("IrisPortalTimingMixin","SodiumPortalTimingMixin","IrisPortalReuseMixin","IrisFrameTimingMixin"):
     if mixin not in config["client"]:config["client"].append(mixin)
