@@ -33,15 +33,15 @@ public final class SableSpanLab {
                 var level=Objects.requireNonNull(server.getLevel(angelgate.Gate.HEAVEN));
                 other=server.overworld();
                 int glass=0;
-                for(int x=19;x<=25;x++)for(int z=19;z<=25;z++){
-                    var p=new BlockPos(x,127,z);var state=level.getBlockState(p);
+                for(int y=124;y<=127;y++)for(int x=19;x<=25;x++)for(int z=19;z<=25;z++){
+                    var p=new BlockPos(x,y,z);var state=level.getBlockState(p);
                     if(state.isAir())continue;
                     var name=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
-                    if(!name.getNamespace().equals("angel_cloud_gate"))
+                    if(!name.getNamespace().equals("angel_cloud_gate")&&!name.getPath().contains("glass"))
                         throw new IllegalStateException("unexpected block in fixture aperture: "+name);
                     level.setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());glass++;
                 }
-                LOG.info("SABLE_SPAN_FIXTURE removed {} sky-glass tiles inside the test aperture",glass);
+                LOG.info("SABLE_SPAN_FIXTURE removed {} sky-glass tiles inside the test aperture depth 124-127",glass);
                 craft=SablePlotLab.craft(level,new BlockPos(22,133,22),true);
                 start=server.getTickCount();
                 var b=craft.getPlot().getBoundingBox();var local=new ArrayList<BlockPos>();
