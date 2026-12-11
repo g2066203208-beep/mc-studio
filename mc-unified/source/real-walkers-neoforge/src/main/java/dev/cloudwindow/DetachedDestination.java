@@ -73,6 +73,9 @@ final class DetachedDestination implements AutoCloseable {
    private final int viewDistance;
    private final int surfaceAnchorY;
    private boolean previewFogReported;
+   private static final boolean TERRAIN_SAMPLE = Boolean.getBoolean("nativecloud.wideTargetTerrainSampleQa");
+   private int previewDepthQuery, previewStencilQuery;
+   private boolean previewTerrainReported;
    private boolean closed;
    private final boolean reuseCompileBuffers;
    private SectionBufferBuilderPack compileBuffers;
@@ -248,6 +251,12 @@ final class DetachedDestination implements AutoCloseable {
 
    // ABI retained for the recovered PreviewClient aperture renderer.
    void draw(RenderLevelStageEvent event,double dx,double dy,double dz){
+      if(TERRAIN_SAMPLE && reuseCompileBuffers && level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)){
+         try{
+            if(!net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse())
+               probePortalTerrain(event,dx,dy,dz);
+         }catch(LinkageError ignored){}
+      }
       if(!Boolean.getBoolean("nativecloud.wideTargetFogQa")){
          drawSubmittedLayers(event,dx,dy,dz);return;
       }
@@ -274,11 +283,53 @@ final class DetachedDestination implements AutoCloseable {
       }
    }
 
+   /** Once per preview, query only real terrain layers with and without source depth;
+    * retain the actual aperture stencil in both cases. Writes are disabled. */
+   private void probePortalTerrain(RenderLevelStageEvent event,double dx,double dy,double dz){
+      if(previewTerrainReported || !modelReady())return;
+      final int samples=org.lwjgl.opengl.GL15.GL_SAMPLES_PASSED;
+      final int available=org.lwjgl.opengl.GL15.GL_QUERY_RESULT_AVAILABLE;
+      final int result=org.lwjgl.opengl.GL15.GL_QUERY_RESULT;
+      if(previewDepthQuery!=0){
+         if(org.lwjgl.opengl.GL15.glGetQueryObjecti(previewDepthQuery,available)==0 ||
+            org.lwjgl.opengl.GL15.glGetQueryObjecti(previewStencilQuery,available)==0)return;
+         int withDepth=org.lwjgl.opengl.GL15.glGetQueryObjectui(previewDepthQuery,result);
+         int stencilOnly=org.lwjgl.opengl.GL15.glGetQueryObjectui(previewStencilQuery,result);
+         LOG.info("NATIVE_PORTAL_TERRAIN_SAMPLES depth={} stencilOnly={} camera={} targetEyeY={} surfaceY={}",
+            withDepth,stencilOnly,event.getCamera().getPosition(),event.getCamera().getPosition().y-dy,surfaceAnchorY);
+         deleteTerrainQueries();
+         previewTerrainReported=true;
+         return;
+      }
+      if(org.lwjgl.opengl.GL15.glGetQueryi(samples,org.lwjgl.opengl.GL15.GL_CURRENT_QUERY)!=0)return;
+      previewDepthQuery=org.lwjgl.opengl.GL15.glGenQueries();
+      previewStencilQuery=org.lwjgl.opengl.GL15.glGenQueries();
+      for(boolean useDepth:new boolean[]{true,false}){
+         org.lwjgl.opengl.GL15.glBeginQuery(samples,useDepth?previewDepthQuery:previewStencilQuery);
+         try{
+            drawSubmittedLayers(event,dx,dy,dz,
+               section->section.minBlockY()>=surfaceAnchorY-32&&section.minBlockY()<=surfaceAnchorY+48,
+               useDepth?1:2);
+         }finally{org.lwjgl.opengl.GL15.glEndQuery(samples);}
+      }
+   }
+
+   private void deleteTerrainQueries(){
+      if(previewDepthQuery!=0)org.lwjgl.opengl.GL15.glDeleteQueries(previewDepthQuery);
+      if(previewStencilQuery!=0)org.lwjgl.opengl.GL15.glDeleteQueries(previewStencilQuery);
+      previewDepthQuery=previewStencilQuery=0;
+   }
+
    int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz){
       return drawSubmittedLayers(event,dx,dy,dz,section->true);
    }
 
    int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,java.util.function.Predicate<SectionPos> needsCarry){
+      return drawSubmittedLayers(event,dx,dy,dz,needsCarry,0);
+   }
+
+   private int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz,
+         java.util.function.Predicate<SectionPos> needsCarry,int probe){
       if(!modelReady())return 0;
       Vec3 camera=event.getCamera().getPosition();
       int submitted=0;
@@ -289,6 +340,11 @@ final class DetachedDestination implements AutoCloseable {
          try{
             var shader=RenderSystem.getShader();
             if(shader==null||mesh.geometry().isInvalid())continue;
+            if(probe!=0){
+               RenderSystem.colorMask(false,false,false,false);
+               RenderSystem.depthMask(false);
+               if(probe==2)RenderSystem.disableDepthTest();
+            }
             var translated=new Matrix4f(event.getModelViewMatrix()).translate(
                (float)(mesh.section().minBlockX()+dx-camera.x),
                (float)(mesh.section().minBlockY()+dy-camera.y),
@@ -297,6 +353,11 @@ final class DetachedDestination implements AutoCloseable {
             mesh.geometry().drawWithShader(translated,event.getProjectionMatrix(),shader);
             submitted++;
          }finally{
+            if(probe!=0){
+               RenderSystem.colorMask(true,true,true,true);
+               RenderSystem.depthMask(true);
+               if(probe==2)RenderSystem.enableDepthTest();
+            }
             VertexBuffer.unbind();
             layer.clearRenderState();
          }
@@ -351,6 +412,7 @@ final class DetachedDestination implements AutoCloseable {
    public void close() {
       if(this.closed)return;
       this.closed=true;
+      deleteTerrainQueries();
       closeCompileBuffers();
       for (DetachedDestination.Compiled var2 : this.gpuMeshes) {
          var2.geometry().close();

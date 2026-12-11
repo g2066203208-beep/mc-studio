@@ -47,3 +47,15 @@ R44 keeps the destination UUID, bounded timeout, no-snap handshake and actual
 same-column collision test. It separates horizontal departure from bounded
 vertical movement while the receiving ship descends; the branch rejects jumps
 before taking ownership. Fog trial disabled for regression. Live verdict pending.
+
+### R45 reproduction tool (opt-in; no change to normal rendering)
+Use `-Dnativecloud.wideTargetTerrainSampleQa=true` for the isolated stock
+renderer. Once per prepared wide Overworld scene it queries samples from
+real terrain section meshes near the terrain anchor using the live aperture
+stencil, once with source depth and once without. Both queries disable color
+and depth writes and are read only when available. A positive stencil-only
+result and zero depth result points to source depth occlusion. Two zeros
+require checking the camera projection, stencil coverage and section selection;
+this is not a terrain visibility pass, and the diagnostic frame is not usable
+as a performance benchmark. No shader-pack path changed. Do not hand out this
+instrumented run as the final visual deliverable.
