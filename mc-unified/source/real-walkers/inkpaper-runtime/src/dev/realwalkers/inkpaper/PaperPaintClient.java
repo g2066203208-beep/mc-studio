@@ -40,6 +40,7 @@ public final class PaperPaintClient {
     private static final double HALF_WIDTH=.76,HALF_HEIGHT=.456;
     private static final int[] BOARD_PAINT=new int[BOARD_W*BOARD_H];
     private static Board board;
+    private static Vec3 previousAir;
     private static BoardDot previousBoardDot;
     private record Board(Vec3 center,Vec3 normal,Vec3 right){}
     private record BoardDot(int u,int v){}
@@ -75,15 +76,21 @@ public final class PaperPaintClient {
         boolean deploy=CANVAS_HOLD.tick(dual&&m.options.keyShift.isDown());
         if(deploy&&board==null){
             board=boardInFront(m);
+            if(board!=null){
+                var b=board; server(m,(p)->PaperScene.unfold(p,b.center,b.right,b.normal));
+            }
             if(board!=null)LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER temporary canvas unfolded after 10 crouch ticks");
         }else if(!deploy&&board!=null){
             board=null;previousBoardDot=null;last=null;
+            server(m,p->PaperScene.fold(p.getUUID()));
             LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER temporary canvas folded on crouch release");
         }
-        if(m.screen==null&&m.options.keyAttack.isDown()&&dual)paint(m);else{last=null;previousBoardDot=null;}
+        if(m.screen==null&&m.options.keyAttack.isDown()&&dual)paint(m);else{last=null;previousBoardDot=null;previousAir=null;}
     }
     private static void paint(Minecraft m){
         if(board!=null){paintBoard(m);return;}
+        if(Screen.hasAltDown()){paintAir(m);return;}
+        previousAir=null;
         if(!(m.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK){last=null;return;}
         var b=hit.getBlockPos();
         if(!m.level.getBlockState(b).isFaceSturdy(m.level,b,hit.getDirection())){last=null;return;}
@@ -99,6 +106,26 @@ public final class PaperPaintClient {
             }))mark(now);
         if(last==null)LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER brush start selected={} block={} face={}",chosen,b,face);
         last=now;
+    }
+    private static void server(Minecraft m,java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> change){
+        var server=m.getSingleplayerServer();if(server==null||m.player==null)return;
+        var owner=m.player.getUUID();var world=m.player.level().dimension();
+        server.execute(()->{var p=server.getPlayerList().getPlayer(owner);
+            if(p!=null&&p.serverLevel().dimension().equals(world))change.accept(p);
+        });
+    }
+    private static void paintAir(Minecraft m){
+        last=null;
+        var start=m.player.getEyePosition();var raw=start.add(m.player.getLookAngle().scale(2.3));
+        if(m.level.clip(new ClipContext(start,raw,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,m.player)).getType()!=HitResult.Type.MISS){previousAir=null;return;}
+        var snap=new Vec3(Math.rint(raw.x*16)/16,Math.rint(raw.y*16)/16,Math.rint(raw.z*16)/16);
+        if(snap.equals(previousAir))return;
+        final int paint=chosen;var old=previousAir;previousAir=snap;
+        server(m,p->{
+            if(old==null||old.distanceToSqr(snap)>.25){PaperScene.dot(p,snap,paint);return;}
+            int steps=(int)Math.ceil(old.distanceTo(snap)*16);
+            for(int i=1;i<=steps;i++)PaperScene.dot(p,old.lerp(snap,i/(double)steps),paint);
+        });
     }
     private static int plane(Mark m){return switch(m.face.getAxis()){
         case X->m.block.getX();case Y->m.block.getY();case Z->m.block.getZ();};}
@@ -165,13 +192,12 @@ public final class PaperPaintClient {
     }
     private static void renderBoard(PoseStack p,com.mojang.blaze3d.vertex.VertexConsumer buf){
         if(board==null)return;
-        boardQuad(p,buf,board,-.80,-.496,.80,.496,0,0x794c3b);
-        boardQuad(p,buf,board,-HALF_WIDTH,-HALF_HEIGHT,HALF_WIDTH,HALF_HEIGHT,.002,0xf1e4c9);
+
         for(int y=0;y<BOARD_H;y++)for(int x=0;x<BOARD_W;x++){
             int color=BOARD_PAINT[y*BOARD_W+x];
             if(color==0)continue;
             double u=HALF_WIDTH*(2.*x/BOARD_W-1),v=HALF_HEIGHT*(2.*y/BOARD_H-1);
-            boardQuad(p,buf,board,u,v,u+2*HALF_WIDTH/BOARD_W,v+2*HALF_HEIGHT/BOARD_H,.004,color);
+            boardQuad(p,buf,board,u,v,u+2*HALF_WIDTH/BOARD_W,v+2*HALF_HEIGHT/BOARD_H,.009,color);
         }
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
