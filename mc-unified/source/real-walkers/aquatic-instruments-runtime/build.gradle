@@ -1,0 +1,55 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+group = 'dev.realwalkers'
+version = '0.5.17-alpha'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+sourceSets {
+    main {
+        java.setSrcDirs(['src'])
+        resources.setSrcDirs(['resources'])
+    }
+    test {
+        java.setSrcDirs(['tests'])
+    }
+}
+
+neoForge {
+    version = '21.1.268'
+    addModdingDependenciesTo sourceSets.test
+    mods { aquaticorchestra { sourceSet sourceSets.main } }
+    runs {
+        client {
+            client()
+            gameDirectory = layout.projectDirectory.dir('live-qa').asFile
+            jvmArguments.add('-Xmx3g')
+            def qaWorld = providers.gradleProperty('qaWorld')
+            if (qaWorld.isPresent()) programArguments.addAll('--quickPlaySingleplayer',qaWorld.get())
+        }
+    }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8' }
+tasks.withType(AbstractArchiveTask).configureEach { enabled=false }
+
+// Licensed audio stays external. Never consume the historical mod JAR to resolve these files.
+def localAudioDir = providers.gradleProperty('orchestraAudioResources')
+if (localAudioDir.isPresent()) sourceSets.main.resources.srcDir(localAudioDir.map { file(it) })
+['Input','Guide','Performance'].each { name ->
+    def hornTest = tasks.register("checkHorn${name}", JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "dev.realwalkers.aquaticorchestra.HornEcho${name}Check"
+    }
+    tasks.named('check') { dependsOn hornTest }
+}
+tasks.named('test') { failOnNoDiscoveredTests=false }
+tasks.register('verifySourceOnly') {
+    doLast {
+        if (!fileTree(layout.buildDirectory.dir('libs')).matching { include '*.jar', '*.zip' }.isEmpty()) {
+            throw new GradleException('Source-only QA: an archive exists in build/libs.')
+        }
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifySourceOnly') }

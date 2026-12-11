@@ -1,0 +1,9 @@
+# Aquatic Orchestra: 验收只从源码运行
+
+Java 21、Gradle 9.2.1、NeoForge 21.1.268。源码入口不装、不解包、不修改旧 Aquatic Orchestra JAR；工程的分发归档任务关闭。
+
+- `gradle clean check` 只编译和跑检查，不启动游戏。
+- `gradle -PorchestraAudioResources=/path/to/local-audio -PqaWorld=OrchestraQA runClient` 直接运行编译目录。只在隔离 QA 游戏目录 `live-qa` 放现有演示世界的副本；不放旧 Orchestra JAR，不要并开 Minecraft。所有素材按原授权，音频、存档和验收原片不进入代码库。
+- `local-audio` 下提供 `assets/aquaticorchestra/sounds.json` 和音频文件，不要把模组模型资源重复复制进去。可在已有合法的本地音频副本上执行 `python3 stage_horn_notes.py /path/to/iowa-horn-full /path/to/local-audio`，用逐音 SHA-256 的清单和原压缩档生成 44 条强吹直音的本地试听素材，不改公开资源。
+- 2026-12-11 ModDevGradle `clean check` 和独立 javac 编译均通过，共 49 个主要 Java 文件及 21 个检查源文件。圆号输入门控、4 小节 10 个音和休止、错误阀位及长按不通关三项通过；从本地音源重新转出 44 条、均可解码。之前三音手动实机不当成这版完整跟谱。此次不与无缝天堂争抢游戏实例。
+- 实机完整验收：逐个按 10 个谱音吹响，记录阀位、音高、持续、两次休止和最终成绩；录游戏原声音轨，并另跑错阀与长按不应通关的对照。
