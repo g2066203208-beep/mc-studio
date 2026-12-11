@@ -20,9 +20,22 @@ public final class HeavenWorldBootQa {
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("heaven_world_boot_qa");
     private static int phase;
     private static Object seen;
+    private static String readyDimension="";
+    private static final String FLAG=System.getProperty("nativecloud.heavenCaptureReady","");
     @SubscribeEvent public static void tick(ClientTickEvent.Post event){
-        if(!ENABLED||phase>=3)return;
+        if(!ENABLED)return;
         var mc=Minecraft.getInstance();
+        if(!FLAG.isEmpty()&&mc.level!=null&&mc.player!=null&&mc.screen==null){
+            var dim=mc.level.dimension().location().toString();
+            if(!dim.equals(readyDimension)){
+                try{
+                    java.nio.file.Files.writeString(java.nio.file.Path.of(FLAG+".client-dimension"),dim);
+                    readyDimension=dim;
+                    LOG.info("HEAVEN_CAPTURE_CLIENT_READY {}",dim);
+                }catch(java.io.IOException ex){LOG.error("HEAVEN_CAPTURE_CLIENT_READY_FAILED",ex);}
+            }
+        }
+        if(phase>=3)return;
         if(mc.level!=null&&mc.player!=null){
             if(mc.screen==null){
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);

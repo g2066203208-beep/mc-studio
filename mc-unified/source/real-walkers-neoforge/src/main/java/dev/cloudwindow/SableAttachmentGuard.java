@@ -40,7 +40,7 @@ public final class SableAttachmentGuard {
     }
 
     public static boolean allowCrossing(Entity entity,String route){
-        boolean seamVeto=DeckSeamGateLease.veto(entity)||SableRiderSpanLab.keepTestRiderWithHull(entity);
+        boolean seamVeto=DeckSeamGateLease.veto(entity)||SableRiderSpanLab.keepTestRiderWithHull(entity)||dev.realwalkers.DeckCombatQa.owns(entity);
         if(!seamVeto&&canTravelIndividually(entity))return true;
         if(Boolean.getBoolean("nativecloud.sableGuardQa")&&entity.getTags().contains("dot_gate_sable_qa")){
             org.slf4j.LoggerFactory.getLogger("native_cloud_sable_qa").info(

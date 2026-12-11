@@ -267,7 +267,10 @@ public final class SceneClient {
       Minecraft mc=Minecraft.getInstance();
       ClientLevel source=mc.level;
       ClientPacketListener connection=mc.getConnection();
-      if(source==null||connection==null||source.dimension().location().equals(var0.dimension()))return false;
+      if(source==null||connection==null||source.dimension().location().equals(var0.dimension())){
+         if(Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa"))LOG.info("SABLE_SCENE_CLIENT_IGNORE token={} current={} target={} chunk={},{}",var0.gate(),source==null?null:source.dimension().location(),var0.dimension(),var0.cx(),var0.cz());
+         return false;
+      }
       if (stage == null || stage.source!=source || stage.connection!=connection || !stage.gate.equals(var0.gate())) {
          var incoming=new SceneClient.Stage(var0,source,connection);
          if(stage!=null){
@@ -288,6 +291,7 @@ public final class SceneClient {
             }else stage.retire(System.nanoTime());
          }
          stage=incoming;
+         if(Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa"))LOG.info("SABLE_SCENE_CLIENT_BEGIN token={} source={} target={} width={} anchor={}",incoming.gate,source.dimension().location(),incoming.dimension,incoming.width,incoming.anchorY);
       }
 
       if (stage.dimension.equals(var0.dimension())
@@ -322,6 +326,7 @@ public final class SceneClient {
                   var4.release();
                }
 
+               if(Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa"))LOG.info("SABLE_SCENE_CLIENT_CHUNK token={} count={}/{}",stage.gate,stage.pieces.size(),stage.width*stage.width);
                if (stage.pieces.size() != stage.width*stage.width) {
                   return false;
                } else if (DetachedDestination.VERIFY) {
@@ -399,7 +404,7 @@ public final class SceneClient {
 
       SceneClient.Stage var1 = stage;
       if (var1 != null) {
-         if (System.nanoTime() - var1.created > 20000000000L && !liveRotationSurvey(var1)) {
+         if (System.nanoTime() - var1.created > (Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa")?180_000_000_000L:20_000_000_000L) && !liveRotationSurvey(var1)) {
             stage = null;
             var1.retire(System.nanoTime());
          } else {

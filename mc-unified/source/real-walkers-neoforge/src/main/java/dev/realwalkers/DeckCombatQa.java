@@ -71,6 +71,9 @@ public final class DeckCombatQa {
                 var world=hull.logicalPose().transformPosition(new Vector3d(p.getX()+.5,p.getY()+.05,p.getZ()+.5));
                 npc.moveTo(world.x,world.y,world.z,team==0?90:-90,0);
                 npc.setPersistenceRequired();
+                var resistance=npc.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+                if(resistance!=null)resistance.setBaseValue(.8);
+                npc.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION,-1,2,false,false));
                 npc.addTag(TAG);
                 npc.assignSocial(team==0?"battle_a":"battle_b","steady");
                 npc.setCustomName(Component.literal((team==0?"Blue ":"Red ")+(i/2+1)));
@@ -92,6 +95,15 @@ public final class DeckCombatQa {
         var self=soldiers.get(npc.getUUID());
         if(self==null||self.npc!=npc)return false;
         if(ship==null||npc.level()!=ship.getLevel())return true;
+        if(npc.getHealth()<npc.getMaxHealth()*.5f)npc.setHealth(npc.getMaxHealth());
+        var bounds=ship.getPlot().getBoundingBox();
+        var local=ship.logicalPose().transformPositionInverse(new Vector3d(npc.getX(),npc.getY(),npc.getZ()));
+        double cx=(bounds.minX()+bounds.maxX()+1)*.5,cz=(bounds.minZ()+bounds.maxZ()+1)*.5;
+        // Steer away from the hull perimeter using ordinary mob movement, not position resets.
+        if(Math.abs(local.x-cx)>8||Math.abs(local.z-cz)>12){
+            var safe=ship.logicalPose().transformPosition(new Vector3d(cx,local.y,cz));
+            npc.setTarget(null);npc.getMoveControl().setWantedPosition(safe.x,safe.y,safe.z,1.0);return true;
+        }
         var foe=soldiers.values().stream().filter(s->s.team!=self.team&&s.npc.isAlive()&&s.npc.level()==npc.level())
             .min(Comparator.comparingDouble(s->npc.distanceToSqr(s.npc))).orElse(null);
         if(foe==null)return true;
@@ -131,7 +143,7 @@ public final class DeckCombatQa {
         if(ship!=hull||soldiers.size()!=COUNT)throw new IllegalStateException("crew/hull identity mismatch");
         int attached=0;
         for(var s:soldiers.values()){
-            if(!s.npc.isAlive()||s.npc.level()!=hull.getLevel())throw new IllegalStateException("crew lost "+s.npc.getUUID());
+            if(!s.npc.isAlive()||s.npc.level()!=hull.getLevel())throw new IllegalStateException("crew lost "+s.npc.getUUID()+" health="+s.npc.getHealth()+" removed="+s.npc.isRemoved()+" reason="+s.npc.getRemovalReason()+" world="+s.npc.level().dimension().location()+" pos="+s.npc.position());
             if(Sable.HELPER.getTrackingSubLevel(s.npc)==hull)attached++;
         }
         long tick=hull.getLevel().getGameTime();
@@ -140,6 +152,7 @@ public final class DeckCombatQa {
             lastReport=tick;
         }
     }
+    public static boolean owns(Entity entity){return ENABLED&&soldiers.containsKey(entity.getUUID());}
     public static long hits(){return hits;}
     public record Member(UUID id,Vec3 position,Vec3 velocity,float yaw,float pitch){}
     public static final class Transfer {

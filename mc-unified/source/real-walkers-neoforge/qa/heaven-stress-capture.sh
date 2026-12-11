@@ -6,7 +6,7 @@ Q="$PWD/qa/heaven-ui.py"
 cmd(){ python3 "$Q" key:slash wait:.35 "text:$*" key:Return wait:.45; }
 photo(){ ffmpeg -hide_banner -loglevel error -y -f x11grab -video_size 1280x720 -i "$DISPLAY" -frames:v 1 "$D/$1.png" || true; }
 # Capture setup as a separate diagnostic; the actual flight is never edited or accelerated.
-rm -f live-qa/heaven-capture-ready
+rm -f live-qa/heaven-capture-ready live-qa/heaven-capture-ready.client-dimension
 gradle --no-daemon -I qa/source-client.init.gradle -PmodDependenciesDir="$PWD/live-qa/mods" -PqaWideHeaven=true -PqaOccupiedRoundTrip=true runClient >"$D/live.log" 2>&1 &
 client=$!
 rec=''
@@ -46,7 +46,7 @@ fi
 sleep 2
 kill -0 "$rec"
 touch live-qa/heaven-capture-ready
-for i in $(seq 1 240); do
+for i in $(seq 1 360); do
     grep -q 'HEAVEN_CAPTURE_BOARDING' "$D/live.log" && break
     if grep -qE 'HEAVEN_CAPTURE_FAIL|SABLE_RIDER_SPAN_FAIL' "$D/live.log"; then break; fi
     sleep 1

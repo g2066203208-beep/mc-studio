@@ -378,7 +378,7 @@ public final class SableRiderSpanLab {
         var v=handle.getLinearVelocity(); var omega=new Vector3d(handle.getAngularVelocity());
         var up=hull.logicalPose().orientation().transform(new Vector3d(0,1,0));
         var correction=up.cross(new Vector3d(0,1,0),new Vector3d()).mul(2.4);
-        var dv=new Vector3d(-v.x()*.20,PARK_QA?Math.clamp((targetSpeed-v.y())*.52,-.8,1.6):Math.clamp((targetSpeed-v.y())*.32,-.65,.65),-v.z()*.20);
+        var dv=new Vector3d(-v.x()*.20,(PARK_QA||ROUND_TRIP)?Math.clamp((targetSpeed-v.y())*.52,-.8,1.6):Math.clamp((targetSpeed-v.y())*.32,-.65,.65),-v.z()*.20);
         var dw=correction.sub(omega.mul(.58)).mul(.43);
         handle.addLinearAndAngularVelocity(dv,dw);
     }
@@ -415,6 +415,10 @@ public final class SableRiderSpanLab {
                 cells.put(anchor.offset(x,0,z),Math.abs(x)==w?trim:b);
                 if(Math.abs(x)<=w-2)cells.put(anchor.offset(x,-1,z),hull);
                 if(Math.abs(x)==w&&Math.abs(z)>2)cells.put(anchor.offset(x,1,z),trim);
+                if(ROUND_TRIP&&(Math.abs(x)==w||Math.abs(z)==18)){
+                    cells.put(anchor.offset(x,1,z),trim);
+                    cells.put(anchor.offset(x,2,z),net.minecraft.world.level.block.Blocks.SPRUCE_FENCE.defaultBlockState());
+                }
                 if(z>=9&&z<=14&&Math.abs(x)<=3&&(Math.abs(x)==3||z==14)){
                     cells.put(anchor.offset(x,1,z),hull);
                     cells.put(anchor.offset(x,2,z),hull);
@@ -424,6 +428,7 @@ public final class SableRiderSpanLab {
         }
         // The gangway is part of the real moving vessel: it remains attached on descent.
         for(int z=-1;z<=1;z++)cells.put(anchor.offset(13,0,z),trim);
+        if(ROUND_TRIP)for(int z:new int[]{-1,1})cells.put(anchor.offset(13,1,z),net.minecraft.world.level.block.Blocks.SPRUCE_FENCE.defaultBlockState());
         for(int y=1;y<=6;y++)cells.put(anchor.offset(0,y,-9),trim);
         for(int x=-3;x<=3;x++)cells.put(anchor.offset(x,6,-9),trim);
         for(var pos:cells.keySet()){

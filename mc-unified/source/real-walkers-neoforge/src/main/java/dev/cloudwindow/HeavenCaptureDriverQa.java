@@ -58,6 +58,7 @@ public final class HeavenCaptureDriverQa {
                 cmd("execute in angel_cloud_gate:heaven run forceload add -48 -48 47 47");
                 cmd("execute in minecraft:overworld run time set noon");
                 cmd("gamerule doDaylightCycle false");
+                cmd("execute in angel_cloud_gate:heaven run time set noon");
                 phase=1;LOG.info("HEAVEN_CAPTURE_WAIT_CHUNKS");
             }else if(phase==1){
                 if(!loaded(overworld,4)||!loaded(heaven,3))return;
@@ -75,6 +76,9 @@ public final class HeavenCaptureDriverQa {
                 phase=2;started=server.getTickCount();
                 LOG.info("HEAVEN_CAPTURE_PLAYER_AT_GATE {}",player.position());
             }else if(phase==2&&server.getTickCount()-started>=20){
+                var marker=Path.of(FLAG+".client-dimension");
+                if(!Files.isRegularFile(marker)||!Files.readString(marker).equals(Gate.HEAVEN.location().toString()))return;
+                LOG.info("HEAVEN_CAPTURE_CLIENT_SYNC confirmed Heaven render world before opening and staging");
                 if(player.serverLevel()!=heaven)throw new IllegalStateException("setup player not in Heaven");
                 var pane=new BlockPos(0,Gate.HEAVEN_FLOOR,0);
                 if(!player.gameMode.destroyBlock(pane)||!heaven.isEmptyBlock(pane)||!overworld.isEmptyBlock(new BlockPos(0,Gate.ALTITUDE,0)))

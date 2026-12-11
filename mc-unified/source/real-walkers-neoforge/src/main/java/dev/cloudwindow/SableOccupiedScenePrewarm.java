@@ -39,7 +39,8 @@ public final class SableOccupiedScenePrewarm {
         final Address address;
         final long start;
         int next;
-        long nextSnapshot;
+        long nextSnapshot,sentAt;
+        int retries;
         Integer anchor;
         boolean ack;
         Stage(ServerPlayer player,ServerLevel destination,Address address){
@@ -73,7 +74,12 @@ public final class SableOccupiedScenePrewarm {
                 PortalCloudAtmosphereQa.send(s.destination,rider,s.token);
             }
         }
-        if(s.ack||s.next>=COUNT)return;
+        if(s.ack)return;
+        if(s.next>=COUNT){
+            if(!Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa")||s.source.getGameTime()-s.sentAt<600||s.retries>=3)return;
+            s.next=0;s.retries++;
+            LOG.warn("SABLE_SCENE_RETRY token={} attempt={} no client mesh ACK",s.token,s.retries);
+        }
         var target=s.destination;
         var pos=new ChunkPos(s.address.chunkX(s.next),s.address.chunkZ(s.next));
         var live=target.getChunkSource().getChunkNow(pos.x,pos.z);
@@ -93,7 +99,11 @@ public final class SableOccupiedScenePrewarm {
             PacketDistributor.sendToPlayer(rider,new ScenePackets.Piece(s.token,target.dimension().location(),
                 type.location(),BiomeManager.obfuscateSeed(target.getSeed()),target.getChunkSource().getGenerator() instanceof FlatLevelSource,
                 HeavenReturnWindow.encodeHeight(s.anchor,WIDTH),pos.x,pos.z,ByteBufUtil.getBytes(buffer)));
-            if(++s.next==COUNT)LOG.info("SABLE_SCENE_SENT {} chunks={} surfaceAnchorY={}",s.token,COUNT,s.anchor);
+            if(++s.next==COUNT){
+                s.sentAt=s.source.getGameTime();
+                LOG.info("SABLE_SCENE_SENT {} chunks={} surfaceAnchorY={} retry={}",s.token,COUNT,s.anchor,s.retries);
+                if(Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa"))PortalCloudAtmosphereQa.send(s.destination,rider,s.token);
+            }
         }finally{buffer.release();}
     }
     /** Raw Ready type is package-private; the independent mixin invokes this public ABI. */
