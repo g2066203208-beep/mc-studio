@@ -84,3 +84,12 @@ not a hull position override, player teleport, forced attachment, or pause.
 Long gate/prewarm windows are QA-only, not a production occupancy lease.
 This test is not a claim of remote half rendering, a real commanded round trip
 after transfer, cargo or non-player entity preservation; those still need tests.
+
+R47 result: native contact released the 26×37 hull after 28 support ticks,
+but the tail cleared before even the first 600-tick hold. Test aborted (43);
+the 116 s QA capture is not a maneuvering or lighting acceptance video.
+R48 uses extents measured from the assembled non-air cells, commands a slower
+approach, and logs measured minimum, maximum and midpoint, plus actual and
+requested vertical speed to distinguish a wrong reference from braking lag.
+The R48 source client started; result pending. Official QA input save: all 87
+baseline checksums match. Project mod binary: unchanged.
