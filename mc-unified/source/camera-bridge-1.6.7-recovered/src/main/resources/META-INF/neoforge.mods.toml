@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="rc_motion_minimal"
+version="1.6.7"
+displayName="Real Camera: Native Touch Motion"
+description="Native Touch Motion bridge with one-time automatic head binding and player resource pack setup."
+[[mixins]]
+config="rcmotion.mixins.json"
+[[dependencies.rc_motion_minimal]]
+modId="realcamera"
+type="required"
+versionRange="[0.7.8-beta,0.8)"
+ordering="AFTER"
+side="CLIENT"
+[[dependencies.rc_motion_minimal]]
+modId="emf_compat_core"
+type="required"
+versionRange="[2.4.0,2.5)"
+ordering="AFTER"
+side="CLIENT"
+[[dependencies.rc_motion_minimal]]
+modId="touch_n_motion"
+type="required"
+versionRange="[1.0.5,1.1)"
+ordering="AFTER"
+side="CLIENT"

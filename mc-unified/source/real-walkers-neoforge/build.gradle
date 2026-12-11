@@ -146,3 +146,5 @@ tasks.register('checkPortalPreviewFog', JavaExec) {
     mainClass = 'dev.cloudwindow.PortalPreviewFogCheck'
 }
 tasks.named('check') { dependsOn tasks.named('checkPortalPreviewFog') }
+
+apply from: 'qa/camera-bridge-source.gradle'

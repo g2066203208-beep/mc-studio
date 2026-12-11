@@ -1,0 +1,27 @@
+// Optional first-party NeoForge mod, loaded directly from classes/resources.
+def bridgeDir = providers.gradleProperty('cameraBridgeSourceDir')
+if (bridgeDir.isPresent()) {
+    def bridge = file(bridgeDir.get())
+    if (!new File(bridge,'src/main/resources/META-INF/neoforge.mods.toml').isFile())
+        throw new GradleException('Missing first-party camera bridge source directory')
+    sourceSets {
+        cameraBridge {
+            java.srcDir new File(bridge, 'src/main/java')
+            resources.srcDir new File(bridge, 'src/main/resources')
+        }
+    }
+    neoForge.addModdingDependenciesTo(sourceSets.cameraBridge)
+    neoForge.mods.create('rc_motion_minimal') { sourceSet sourceSets.cameraBridge }
+    def depDir = providers.gradleProperty('modDependenciesDir')
+    if (!depDir.isPresent()) throw new GradleException('Camera bridge needs -PmodDependenciesDir')
+    dependencies {
+        cameraBridgeCompileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+        cameraBridgeCompileOnly files([
+            'realcamera-1.21.1-neoforge-0.7.8-beta.jar',
+            'emf_compat_core_neoforge_1.21.1_2.4.0.jar',
+            'touch_n_motion_neoforge_1.21.1_1.0.5.jar',
+            'entity_model_features-3.3.16-1.21-neoforge.jar',
+            'entity_texture_features-7.2.9-1.21-neoforge.jar'
+        ].collect { new File(depDir.get(), it) })
+    }
+}
