@@ -33,6 +33,8 @@ public final class SableRiderSpanLab {
     static int expires,sharedFrames,start;
     static List<BlockPos> blocks=List.of();
     static boolean before;
+    static long apertureEpoch;
+    static int seamVetoTicks;
     static final ShipPortalSpan.Aperture FLOOR=new ShipPortalSpan.Aperture(ShipPortalSpan.Axis.Y,127.5,-1,
         new ShipPortalSpan.V(0,192,0));
     @SubscribeEvent public static void register(RegisterCommandsEvent e){
@@ -63,6 +65,7 @@ public final class SableRiderSpanLab {
                 }
                 craft=SablePlotLab.craft(level,anchor,false);
                 start=server.getTickCount();
+                apertureEpoch=start;
                 var b=craft.getPlot().getBoundingBox();var local=new ArrayList<BlockPos>();
                 for(int x=b.minX();x<=b.maxX();x++)for(int y=b.minY();y<=b.maxY();y++)for(int z=b.minZ();z<=b.maxZ();z++){
                     var p=new BlockPos(x,y,z);if(!level.getBlockState(p).isAir())local.add(p);
@@ -101,6 +104,8 @@ public final class SableRiderSpanLab {
                 observedVerticalVelocity=rider.getDeltaMovement().y;
                 observedGround=rider.onGround();
                 if(deckContact){
+                    DeckSeamGateLease.noteNativeContact(rider,craft.getUniqueId(),apertureEpoch,
+                        new net.minecraft.world.phys.Vec3(local.x,local.y,local.z),SableRiderSpanLab::liveLeaseProbe);
                     onDeck++;minDeckX=Math.min(minDeckX,local.x);maxDeckX=Math.max(maxDeckX,local.x);
                     if(previousLocal!=null){
                         double step=Math.hypot(local.x-previousLocal.x,local.z-previousLocal.z);
@@ -115,6 +120,39 @@ public final class SableRiderSpanLab {
                     LOG.info("SABLE_RIDER_SPAN_RELEASE native contact observed for {} ticks",onDeck);
                 }
             }
+            var state=spanNow();
+            boolean one=SubLevelContainer.getContainer(craft.getLevel()).getSubLevel(state.owner())==craft
+                &&SubLevelContainer.getContainer(other).getSubLevel(state.owner())==null;
+            if(!one)throw new IllegalStateException("unexpected identity change in geometry probe");
+            if(state.target().isEmpty())before=true;
+            if(state.straddles()){
+                sharedFrames++;
+                if(deckContact)groundedInSpan++;
+                if(walking)independentWalkTicks++;
+                boolean veto=DeckSeamGateLease.veto(rider);
+                if(veto)seamVetoTicks++;
+                var center=observedLocal==null?null:new Vector3d(observedLocal).sub(deck.getX()+.5,deck.getY()+1,deck.getZ()+.5);
+                LOG.info("SABLE_RIDER_SPAN_CONTACT playerInSource={} freshDeck={} walked={} scopedVeto={} evidence={} onGround={} feetFromDeck={} verticalBlocksPerTick={}",
+                    ownsWorld,deckContact,walking,veto,observedEvidence,observedGround,center,observedVerticalVelocity);
+            }
+            if(state.mayHandOff()){
+                expires=0;
+                if(DeckSeamGateLease.veto(rider))throw new IllegalStateException("tail-clear unexpectedly vetoed");
+                DeckSeamGateLease.discard(rider);
+                if(!before||sharedFrames<2||!released)throw new IllegalStateException("no sustained native hull overlap");
+                LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred=false",sharedFrames,groundedInSpan,seamVetoTicks,one);
+            }
+        }catch(RuntimeException x){expires=0;DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
+    }
+    private static DeckSeamGateLease.Probe liveLeaseProbe(net.minecraft.server.level.ServerPlayer p){
+        if(craft==null||!released||expires==0||p.serverLevel()!=craft.getLevel())return null;
+        if(!spanNow().straddles())return new DeckSeamGateLease.Probe(craft.getUniqueId(),apertureEpoch,false,false,null);
+        var f=craft.logicalPose().transformPositionInverse(new Vector3d(p.getX(),p.getY(),p.getZ()));
+        boolean inside=p.getX()>19&&p.getX()<26&&p.getZ()>19&&p.getZ()<26&&Math.abs(p.getY()-127.5)<3;
+        return new DeckSeamGateLease.Probe(craft.getUniqueId(),apertureEpoch,true,inside,
+            new net.minecraft.world.phys.Vec3(f.x,f.y,f.z));
+    }
+    private static ShipPortalSpan.Span spanNow(){
             var pose=craft.logicalPose();
             var parts=new ArrayList<ShipPortalSpan.Box>();
             for(var b:blocks){
@@ -125,29 +163,6 @@ public final class SableRiderSpanLab {
                 }
                 parts.add(new ShipPortalSpan.Box(new ShipPortalSpan.V(low.x,low.y,low.z),new ShipPortalSpan.V(high.x,high.y,high.z)));
             }
-            if(age%10==0)LOG.info("SABLE_RIDER_SPAN_SAMPLE age={} y={} low={} high={}",age,pose.position().y,
-                parts.stream().mapToDouble(p->p.min().y()).min().orElseThrow(),parts.stream().mapToDouble(p->p.max().y()).max().orElseThrow());
-            var state=ShipPortalSpan.split(craft.getUniqueId(),parts,FLOOR);
-            boolean one=SubLevelContainer.getContainer(craft.getLevel()).getSubLevel(state.owner())==craft
-                &&SubLevelContainer.getContainer(other).getSubLevel(state.owner())==null;
-            if(!one)throw new IllegalStateException("unexpected identity change in geometry probe");
-            if(state.target().isEmpty())before=true;
-            if(state.straddles()){
-                sharedFrames++;
-                if(deckContact)groundedInSpan++;
-                if(walking)independentWalkTicks++;
-                var center=observedLocal==null?null:new Vector3d(observedLocal).sub(deck.getX()+.5,deck.getY()+1,deck.getZ()+.5);
-                LOG.info("SABLE_RIDER_SPAN_CONTACT playerInSource={} freshDeck={} walked={} groundedInSpan={} evidence={} onGround={} feetFromDeck={} verticalBlocksPerTick={}",
-                    ownsWorld,deckContact,walking,groundedInSpan,observedEvidence,observedGround,center,observedVerticalVelocity);
-                LOG.info("SABLE_RIDER_SPAN_OVERLAP tick={} fromParts={} toParts={} sourceIsOnlyPhysicsBody={} mayHandOff={}",
-                    e.getServer().getTickCount(),state.source().size(),state.target().size(),one,state.mayHandOff());
-            }
-            if(state.mayHandOff()){
-                expires=0;
-                if(!before||sharedFrames<2||!released)throw new IllegalStateException("did not observe sustained overlap with naturally boarded rider");
-                LOG.info("SABLE_RIDER_SPAN_METRICS groundedInSpan={}/{} walkingInSpan={} deckTicks={} localXTravel={} sourceWorldOnly=true",groundedInSpan,sharedFrames,independentWalkTicks,onDeck,maxDeckX-minDeckX);
-                LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} onePhysicsBody={} tailClear=true rendererInstalled=false collisionBridgeInstalled=false",sharedFrames,one);
-            }
-        }catch(RuntimeException x){expires=0;LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
+            return ShipPortalSpan.split(craft.getUniqueId(),parts,FLOOR);
     }
 }
