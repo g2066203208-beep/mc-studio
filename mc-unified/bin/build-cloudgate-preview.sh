@@ -33,6 +33,7 @@ mapfile -d '' tests < <(find "$S/tests" -name '*.java' -print0 | sort -z)
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.ShipPortalBakedRendererCheck
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.ShipRiderMotionCheck
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.PortalFrameTelemetryCheck
+"$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.PortalStressWindowCheck
 "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.PortalTerrainContactsCheck
  "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.ShipPortalAxisStopCheck
  "$J/java" -cp "$O/tests:$O/classes:$CP" dev.cloudwindow.DeckSeamContinuityCheck
