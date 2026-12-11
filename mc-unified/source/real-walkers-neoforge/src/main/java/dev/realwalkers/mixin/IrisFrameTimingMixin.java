@@ -44,6 +44,7 @@ abstract class IrisFrameTimingMixin {
     @Inject(method="finalizeLevelRendering",at=@At("HEAD"),require=0)
     private void realwalkers$beginfinalizeLevelRendering(CallbackInfo callback){
         PortalSwitchTiming.begin(PortalSwitchTiming.Phase.IRIS_FINAL_LEVEL);
+        dev.cloudwindow.PortalDestinationIris.beforeFinalComposite(this);
     }
 
     @Inject(method="finalizeLevelRendering",at=@At("RETURN"),require=0)

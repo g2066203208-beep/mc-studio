@@ -32,6 +32,8 @@ public final class PortalDestinationIris {
     private static boolean outputLogged, failed;
     private static long pipelineEpoch;
     private static long lastVisibilitySample;
+    private static final String CAPTURE_DIR=System.getProperty("nativecloud.portalTargetBufferCapture");
+    private static boolean capturedBefore,capturedAfter;
     public static String veilFingerprint(){
         return active==null||!NATIVE_WORLD?null:"realwalkers-destination-"+pipelineEpoch;
     }
@@ -56,6 +58,7 @@ public final class PortalDestinationIris {
         failed=false;
         outputLogged=false;
         lastVisibilitySample=0;
+        capturedBefore=false;capturedAfter=false;
     }
 
     static RenderTarget render(RenderLevelStageEvent event,DetachedDestination destination,double dx,double dy,double dz){
@@ -133,6 +136,10 @@ public final class PortalDestinationIris {
                 worldRenderer.renderLevel(mc.getTimer(),false,cameraOverride,mc.gameRenderer,worldLight,
                     event.getModelViewMatrix(),meshMatrices);
                 if(TARGET_DIAGNOSTICS)sampleNativeVisibility(cameraOverride);
+                if(capturedBefore&&!capturedAfter){
+                    capturedAfter=true;
+                    dumpColor("target-composite.png",image.getColorTextureId(),image.viewWidth,image.viewHeight);
+                }
                 if(!outputLogged){
                     LOG.info("PORTAL_DESTINATION_NATIVE finalized target renderer dimension={} daylight={}; active gameplay level restored on exit",
                         boundWorld.dimension().location(),sky.daylight());
@@ -183,6 +190,39 @@ public final class PortalDestinationIris {
             uniforms.setFogColor((float)oldFog.x(),(float)oldFog.y(),(float)oldFog.z());
             sourceTarget.bindWrite(true);
         }
+    }
+
+    /** QA captures both buffers from the same populated native frame, never from source Heaven. */
+    public static void beforeFinalComposite(Object owner){
+        if(CAPTURE_DIR==null||active==null||active!=owner||capturedBefore||worldRenderer==null
+            ||worldRenderer.countRenderedSections()<=0)return;
+        capturedBefore=true;
+        try{
+            var f=IrisRenderingPipeline.class.getDeclaredField("renderTargets");
+            if(!f.trySetAccessible())throw new IllegalAccessException("Iris renderTargets");
+            var buffers=(net.irisshaders.iris.targets.RenderTargets)f.get(active);
+            var albedo=buffers.get(0);
+            if(albedo!=null){
+                dumpColor("target-gbuffer-main.png",albedo.getMainTexture(),albedo.getWidth(),albedo.getHeight());
+                dumpColor("target-gbuffer-alt.png",albedo.getAltTexture(),albedo.getWidth(),albedo.getHeight());
+            }
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){
+            LOG.warn("PORTAL_NATIVE_CAPTURE could not read target G-buffer",failure);
+        }
+    }
+
+    private static void dumpColor(String filename,int texture,int width,int height){
+        if(texture<=0||width<1||height<1||width>4096||height>4096)return;
+        int previous=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+        try(var pixels=new com.mojang.blaze3d.platform.NativeImage(width,height,false)){
+            com.mojang.blaze3d.platform.GlStateManager._bindTexture(texture);
+            pixels.downloadTexture(0,true);
+            pixels.flipY();
+            pixels.writeToFile(java.nio.file.Path.of(CAPTURE_DIR).resolve(filename));
+            LOG.info("PORTAL_NATIVE_CAPTURE saved {} at {}x{}",filename,width,height);
+        }catch(java.io.IOException|RuntimeException failure){
+            LOG.warn("PORTAL_NATIVE_CAPTURE could not save {}",filename,failure);
+        }finally{com.mojang.blaze3d.platform.GlStateManager._bindTexture(previous);}
     }
 
     private static void sampleNativeVisibility(net.minecraft.client.Camera camera){
