@@ -24,3 +24,6 @@ F8 实机复测：人物原地，接缝从 X=0 向负 X、正 X 拖动；两侧�
 20:27 存档直接复读：同一 X/Z 与 Y 下，地狱 (0,62,27) 和 (0,62,28) 两块是真实 `minecraft:gold_block`；主世界同两坐标均为 `minecraft:stone`。用 `qa/checks/read_saved_block.py` 直接只读 Anvil 数据，不将事件回调等同持久化。固定测试基准 Y=74，避免把上一轮摆的测试垫又算进地表高度。
 
 `nativecloud.splitAxisRequireClientReadyQa=true` 新的源码试验：只有目标窗口完整到达、目的地玩家一圈区块存在、视距相容且目标原生的地形通道有正像素证据，才允许服务端交接并尝试接管预备 ClientLevel。默认不改普通流程；这一步不把跳过加载画面当通过，也不宣称 Iris 跨维管线已接管。
+
+R7 接管证据：目的地回执有 100 个真区块，服务端准予跨入，客户端确认复用了已预备的 Nether ClientLevel；随后原生区块包打到了被拒绝并释放的候选 renderer 上，SectionOcclusionGraph 为空，单机游戏断开，未验过。修正是在实际选择 renderer 的同一位置把目标 ClientLevel 的区块通知重新绑定到最终采用的 renderer；不能据此宣称已经无缝。仅对正在接管的测试场景加绑。用于恢复断开后滞留地狱角色的指令动作发生在录制前。
+`nativecloud.splitAxisMobFixtureQa` 另加最小村民+Walker 测试：目的地必须没有玩家，原版移动/碰撞跨过真实接缝，若抵达记录同一 UUID、主手两枚绿宝石、源侧移除和目的地存在。这个受控侧移与 NPC 自己寻路是不同的验收。

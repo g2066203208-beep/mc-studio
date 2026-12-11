@@ -42,6 +42,7 @@ public final class SplitAxisFlightQa {
     static final boolean PHYSICAL=Boolean.getBoolean("nativecloud.splitAxisPhysicalQa");
     static final boolean REQUIRE_CLIENT_READY=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisRequireClientReadyQa");
     static final boolean MOBS=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisMobQa");
+    private static final boolean MOB_FIXTURE=MOBS&&Boolean.getBoolean("nativecloud.splitAxisMobFixtureQa");
     static final int WIDTH=10, FIRST=-5, TARGET_Y=56;
     private static final TicketType<UUID> TICKET=TicketType.create("realwalkers_split_axis",UUID::compareTo,3800);
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_x0_flight");
@@ -53,6 +54,7 @@ public final class SplitAxisFlightQa {
         final ServerLevel origin,nether;
         final int floor,opened;
         final AxisSeamLink link;
+        final SplitAxisMobFixture mobs=new SplitAxisMobFixture();
         int pieces;
         boolean ready,padReady;
         long lastCross=-100;
@@ -83,8 +85,17 @@ public final class SplitAxisFlightQa {
         event.getDispatcher().register(Commands.literal("qasplitaxis").requires(s->s.hasPermission(2)).executes(ctx->{
             var p=ctx.getSource().getPlayerOrException();
             var server=p.server;
-            if(!server.isSingleplayer()||!WORLD_NAME.equals(server.getWorldData().getLevelName())||
-               p.serverLevel()!=server.overworld()||run!=null)return 0;
+            if(!server.isSingleplayer()||!WORLD_NAME.equals(server.getWorldData().getLevelName())||run!=null)return 0;
+            if(p.serverLevel()!=server.overworld()){
+                // A failed client handoff can leave only this QA avatar in the Nether.
+                // Recover before recording, never as part of the crossing under test.
+                if(p.serverLevel().dimension()!=Level.NETHER)return 0;
+                var origin=server.overworld();
+                var safe=origin.getSharedSpawnPos();
+                p.teleportTo(origin,safe.getX()+.5,safe.getY()+2,safe.getZ()+.5,p.getYRot(),p.getXRot());
+                LOG.info("X0_AXIS_RECOVERED returned QA avatar after a prior failure; issue test command again");
+                return 1;
+            }
             var nether=server.getLevel(Level.NETHER);
             if(nether==null)return 0;
             // Bounded course through the actual surface; one edge of the lowered
@@ -140,9 +151,11 @@ public final class SplitAxisFlightQa {
             var type=entity.getType();
             var moved=entity.changeDimension(new DimensionTransition(t.level(),t.position(),entity.getDeltaMovement(),
                 entity.getYRot(),entity.getXRot(),DimensionTransition.DO_NOTHING));
-            if(moved!=null&&moved.level()==t.level())
+            if(moved!=null&&moved.level()==t.level()){
+                if(MOB_FIXTURE&&moved instanceof Mob living)s.mobs.arrived(level,t.level(),living,id);
                 LOG.info("X0_REAL_MOB type={} uuid={} retainedUuid={} {} -> {} pos={}",
                     type,id,id.equals(moved.getUUID()),level.dimension().location(),t.level().dimension().location(),moved.position());
+            }
         }
     }
 
@@ -182,6 +195,7 @@ public final class SplitAxisFlightQa {
             s.padReady=true;
         }
         if(MOBS){
+            if(MOB_FIXTURE&&s.padReady)s.mobs.tick(s.origin,s.nether,s.link,s.floor);
             tryMobs(s,s.origin,true,s.floor);
             tryMobs(s,s.nether,false,TARGET_Y);
         }

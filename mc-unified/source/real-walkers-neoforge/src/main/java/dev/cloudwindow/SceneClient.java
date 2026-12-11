@@ -130,6 +130,12 @@ public final class SceneClient {
          && !var2.lease.expired(System.nanoTime());
    }
 
+   /** Valid while vanilla binds the authoritative level, before it accepts its first chunk bundle. */
+   public static boolean isAdoptingPreparedLevel(ClientLevel target){
+      var pending=stage;
+      return target!=null&&pending!=null&&pending.adopted&&pending.detached!=null&&pending.detached.level==target;
+   }
+
    public static boolean wantsRetainedNativeRenderer(ClientLevel target,LevelRenderer candidate){
       return carry!=null&&carry.ownsWideLevel&&carry.scene.level==target
          && PortalLevelRendererQa.preparedFor(target)==candidate;

@@ -40,6 +40,11 @@ abstract class PreparedPortalForcedTickMixin implements PortalCommitClientAccess
       PortalLevelRendererQa.installed();
       Minecraft mc=(Minecraft)(Object)this;
       LevelRenderer selected=PortalLevelRendererQa.transition(mc,current,target);
+      if(SceneClient.isAdoptingPreparedLevel(target)&&target instanceof PreparedLevelRendererAccess access){
+         // Chunk callbacks must address the exact renderer actually installed by
+         // Minecraft. A rejected speculative renderer may already be closed.
+         access.realwalkers$attachLiveRenderer(selected==null?current:selected);
+      }
       if(selected==null)return;
       this.levelRenderer=selected;
       if(PortalLevelRendererQa.activeRenderer(selected)){
