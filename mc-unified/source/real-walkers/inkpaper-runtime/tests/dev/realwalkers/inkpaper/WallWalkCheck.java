@@ -11,7 +11,7 @@ public final class WallWalkCheck{
  }
  static void require(boolean ok){if(!ok)throw new AssertionError();}
  public static void main(String[] argv){
-  for(var facing:Face.values())for(int side:new int[]{-1,1}){
+  for(var facing:Face.values())if(facing.y==0)for(int side:new int[]{-1,1}){
    var g=new Grid(); var block=new Cell(0,2,0);var a=new Anchor(block,facing);
    require(advance(g,a,side).change()==Change.DETACHED);
    g.addWall(block);
@@ -36,6 +36,28 @@ public final class WallWalkCheck{
   require(vertical(g,a,1).anchor().wall().y()==11);
   require(vertical(g,a,-1).anchor().wall().y()==9);
   g.unloaded.add(start.up().up());require(vertical(g,a,1).change()==Change.BLOCKED);
-  System.out.println("WallWalkCheck: eight left/right directions and up/down; supported straight travel, outward arc, blocked, unloaded, detached OK");
+  for(var facing:Face.values())if(facing.y==0)for(int dir:new int[]{-1,1}){
+   var scene=new Grid();var base=new Cell(0,4,0);var wall=new Anchor(base,facing);
+   scene.addWall(base);
+   var end=dir==1?base.up():base;var inside=end.add(facing.opposite());
+   require(fold(scene,wall,dir)==null);
+   scene.solid.add(inside);
+   var f=fold(scene,wall,dir);require(f!=null&&supportsFold(scene,f));
+   var edge=end.add(f.floor());var dest=inside.add(f.floor());
+   for(var block:new Cell[]{edge,dest,edge.add(facing)}){
+    scene.solid.add(block);require(fold(scene,wall,dir)==null);scene.solid.remove(block);
+    scene.unloaded.add(block);require(fold(scene,wall,dir)==null);scene.unloaded.remove(block);
+   }
+   for(int i=0;i<=1000;i++){
+    var q=foldPose(f,i/1000.,.013);
+    require(Math.abs(q.nx()*q.ux()+q.ny()*q.uy()+q.nz()*q.uz())<1e-8);
+    for(double d=-1;d<=1.001;d+=.05){
+     double x=q.x()+d*q.ux(), y=q.y()+d*q.uy(), z=q.z()+d*q.uz();
+     require(!scene.solid.contains(new Cell((int)Math.floor(x),(int)Math.floor(y),(int)Math.floor(z))));
+    }
+   }
+   var b=foldPose(f,1,.013);require(b.ny()==dir&&(dir>0?b.y()>6:b.y()<4));
+  }
+  System.out.println("WallWalkCheck: eight left/right directions and eight floor/ceiling folds; supported straight travel, outward arc, blocked, unloaded, detached OK");
  }
 }
