@@ -71,6 +71,8 @@ final class DetachedDestination implements AutoCloseable {
    private boolean failed;
    private int installed;
    private final int viewDistance;
+   private final int surfaceAnchorY;
+   private boolean previewFogReported;
    private boolean closed;
    private final boolean reuseCompileBuffers;
    private SectionBufferBuilderPack compileBuffers;
@@ -78,6 +80,7 @@ final class DetachedDestination implements AutoCloseable {
 
    DetachedDestination(Minecraft var1, ScenePackets.Piece var2, Collection<ClientboundLevelChunkWithLightPacket> var3,int width,int anchorY) {
       this.cloudScene=var2.gate();
+      this.surfaceAnchorY=anchorY;
       this.reuseCompileBuffers=width>=HeavenReturnWindow.VIEWPORT;
       ClientPacketListener var4 = var1.getConnection();
       ClientLevel var5 = var1.level;
@@ -245,7 +248,30 @@ final class DetachedDestination implements AutoCloseable {
 
    // ABI retained for the recovered PreviewClient aperture renderer.
    void draw(RenderLevelStageEvent event,double dx,double dy,double dz){
-      drawSubmittedLayers(event,dx,dy,dz);
+      if(!Boolean.getBoolean("nativecloud.wideTargetFogQa")){
+         drawSubmittedLayers(event,dx,dy,dz);return;
+      }
+      try{
+         if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse()){
+            drawSubmittedLayers(event,dx,dy,dz);return;
+         }
+      }catch(LinkageError ignored){}
+      float originalStart=RenderSystem.getShaderFogStart(), originalEnd=RenderSystem.getShaderFogEnd();
+      double eyeY=event.getCamera().getPosition().y-dy;
+      var range=PortalPreviewFog.forTerrain(originalStart,originalEnd,eyeY,surfaceAnchorY);
+      try{
+         RenderSystem.setShaderFogStart(range.start());
+         RenderSystem.setShaderFogEnd(range.end());
+         int drawn=drawSubmittedLayers(event,dx,dy,dz);
+         if(drawn>0&&!previewFogReported){
+            previewFogReported=true;
+            LOG.info("NATIVE_PORTAL_TARGET_FOG eyeY={} surfaceY={} sourceEnd={} portalEnd={} submitted={}",
+               eyeY,surfaceAnchorY,originalEnd,range.end(),drawn);
+         }
+      }finally{
+         RenderSystem.setShaderFogStart(originalStart);
+         RenderSystem.setShaderFogEnd(originalEnd);
+      }
    }
 
    int drawSubmittedLayers(RenderLevelStageEvent event,double dx,double dy,double dz){

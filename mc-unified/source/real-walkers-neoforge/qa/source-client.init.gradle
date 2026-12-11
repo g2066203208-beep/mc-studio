@@ -14,6 +14,7 @@ allprojects { p ->
                 client()
                 gameDirectory = p.layout.projectDirectory.dir('live-qa').asFile
                 jvmArguments.add('-Xmx3g')
+                if (p.providers.gradleProperty('qaWideTargetFog').isPresent()) jvmArguments.add('-Dnativecloud.wideTargetFogQa=true')
                 if (chestQa) jvmArguments.add('-Drealwalkers.workerChestQA=true')
                 if (p.providers.gradleProperty('qaInk').isPresent()) jvmArguments.add('-Drealwalkers.inkPaperPreviewLab=true')
                 if (p.providers.gradleProperty('qaWideHeaven').isPresent()) {

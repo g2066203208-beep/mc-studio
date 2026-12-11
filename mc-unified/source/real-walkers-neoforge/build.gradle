@@ -139,3 +139,10 @@ tasks.register('checkWidePortalVerticalArrival', JavaExec) {
     mainClass = 'dev.cloudwindow.RenderHandoffVerticalCheck'
 }
 tasks.named('check') { dependsOn tasks.named('checkWidePortalVerticalArrival') }
+
+tasks.register('checkPortalPreviewFog', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.cloudwindow.PortalPreviewFogCheck'
+}
+tasks.named('check') { dependsOn tasks.named('checkPortalPreviewFog') }
