@@ -5,13 +5,21 @@
   "source": "用户本轮提供的十六色总览与淡灰候选提案；音乐为本轮设计方案",
   "runtimeMappingNote": "旧营地 starter=light_blue, wayfarer=orange；仅颜色映射，不重命名ID、不修改存档。",
   "mainTheme": {
-    "style": "抒情爵士芭乐",
+    "style": "抒情室内乐爵士 × 奇幻游戏配乐 × 芭乐",
     "instruments": [
       "grand",
       "cello",
+      "flute",
+      "violin",
+      "horn",
+      "harp",
       "drums"
     ],
-    "motifStatus": "候选，待用户确认最终旋律后提取统一动机"
+    "motifStatus": "选曲已确认；共同动机尚未转录，不能假定两首同旋律",
+    "title": "万物归一 / All Things Are One",
+    "status": "user_approved_recordings",
+    "instrumentNote": "目标配器；实际生成含可能的额外乐器",
+    "manifest": "one-god-main-theme.json"
   },
   "factions": [
     {

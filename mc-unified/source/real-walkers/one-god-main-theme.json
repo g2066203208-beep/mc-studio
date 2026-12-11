@@ -1,0 +1,78 @@
+{
+  "title": "唯一神 · 万物归一 / All Things Are One",
+  "status": "user_approved_recordings",
+  "selectionDate": "2026-12-12",
+  "selectionNote": "用户确认两首均采用，一首白天一首晚上；A=夜、B=昼由助手按听感分析分配，用户可交换。",
+  "narrative": "从企图独占世界，到孤王发现真正的唯一是全体生命共同构成的世界；从孤傲、孤独到觉醒与雨过天晴。",
+  "provider": "Suno",
+  "model": "v6-mini",
+  "generation": {
+    "mode": "custom",
+    "instrumental": true,
+    "targetDurationSeconds": 270,
+    "durationStrict": false,
+    "advancedControlsApplied": false,
+    "creditsSpent": 10,
+    "stylePrompt": "Original instrumental fantasy RPG main theme; lyrical cinematic chamber jazz, elegant 1960s cool jazz, romantic classical counterpoint, memorable Japanese game-score melody, cathartic pop-jazz ballad. Acoustic concert grand piano leads throughout; cello, transverse flute, solo violin, French horn, harp, brushed acoustic drum kit only. 96 BPM, 4/4, elastic phrasing, restrained swing opening, intimate half-time middle, broad flowing ballad finale. Sophisticated consonant jazz voicings, 6/9, maj9, m9, moving inner voices, lyrical bass, clear voice leading, natural chromatic resolutions. Human legato touch, broken chords, syncopated comping, expressive rubato, conversational ensemble, wide dynamics, warm acoustic room. A distinctive singable eight-bar leitmotif from the first phrase, developed throughout. Complete through-composed narrative, full reprise and composed coda, natural sustained final chord and decay. Piano virtuosity serves melody and emotion, never mechanical.",
+    "arrangementPrompt": "[Instrumental only — no singing, speech, humming or choir]\n[Opening — The Crown — solo concert grand, immediate theme]\nBegin with a ravishing, fully voiced jazz piano phrase, not an ambient introduction. Introduce an original 8-bar melodic hook in the first 10 seconds: memorable rhythmic pickup, distinctive ascending gesture, yearning sustained note, answering descending phrase. Repeat with a subtle reharmonization. Classical sensitivity, sophisticated cool-jazz voicings, lucid top melody and independent inner voices. Confident, beautiful, aristocratic, quietly dangerous. Do not copy existing music.\n[Theme A — The World Belongs to Me — cool jazz, 16 bars]\nSteady 96 BPM, supple light swing. Piano remains foreground; pizzicato cello and delicate brushes enter. Develop the same hook through lyrical variations, broken tenths and offbeat comping. Rich but consonant harmony: major ninths, minor ninths, sixth/ninths, inversions, secondary dominants with audible resolutions. Continuous fluid phrases, not isolated chord strikes. Elegant confident forward motion. Harp may add a few delicate answers.\n[Theme B — The Empty Throne — intimate nocturnal jazz, 8 bars]\nGradually withdraw accompaniment. Same melody in minor/modal colors, cold air around a solitary grand piano, sparse low register, unresolved longing, long legato line and meaningful silence between phrases. No arbitrary pauses, no sudden tempo collapse. One soft bowed cello answer only. The conqueror has won everything and lost everyone.\n[Development — The Question — expressive piano solo, 16 bars]\nReal melodic improvisation over a coherent harmonic progression. Develop the original motif through rhythmic displacement, sequence, counterpoint and fluid eighth-note lines. Delicate bebop approach notes resolve clearly into chord tones. Left hand varies between broken voicings, melodic bass and syncopated comping. Build intensity then breathe naturally. No aimless scale runs or random clashes; virtuosity means expressive control.\n[Bridge — Recognition — 8 bars]\nCello sings an answer to the piano; flute replies in a luminous upper register. Piano changes the original hook from minor longing into warm major color without a jarring key change. Harp punctuates phrase endings; brushes return quietly. Solo violin introduces a counter-melody. Each instrument is an individual voice, not a doubled pad. The discovery: the only god is not one person standing alone, but all life sharing one world.\n[Finale — All Things Are One — cathartic lyrical pop-jazz ballad, 16 bars]\nThe unforgettable original hook returns in a broad, beautiful, singable chorus. Keep pulse flowing and jazz harmony intact. First statement intimate, second full chamber septet: piano prominent, cello bass and lyrical replies, flute soaring, violin counterpoint, French horn noble sustained support, harp selective punctuation, drums build with brushes and restrained cymbal swells. Each voice has a distinct melodic function and rests. A single earned emotional peak like sunlight breaking through rain; no trailer percussion, no huge synthetic orchestra, no generic four-chord pop progression. Piano remains audible and expressive even at peak.\n[Coda — One World — 8 bars, natural complete ending]\nGradually remove rhythmic weight, restate the opening hook on grand piano with cello or flute answering. The former lonely phrase now feels grateful and at peace. Finish the last melodic sentence, allow a gentle plagal color and open tonic 6/9 or major ninth, sustain and let real room resonance decay into silence. No abrupt cutoff, no fade during active playing, no unfinished phrase, no emphatic routine V-I. Compose the ending before the recording ends. Prioritize finishing the complete musical arc over repeating any section. Approximate total length 4–5 minutes; shorten development if needed rather than sacrifice the finale or coda."
+  },
+  "tracks": [
+    {
+      "variant": "night",
+      "take": "A",
+      "title": "All Things Are One — Night",
+      "sourceTitle": "All Things Are One",
+      "sunoId": "b64ce4a1-ec0a-48dc-a3cd-2d46e36c4922",
+      "sourceUrl": "https://suno.com/song/b64ce4a1-ec0a-48dc-a3cd-2d46e36c4922",
+      "createdAt": "2026-12-11T16:10:14Z",
+      "durationSeconds": 262.8,
+      "providerStatus": "complete",
+      "approvedByUser": true,
+      "originalAudio": {
+        "status": "pending_download_credit_approval",
+        "format": "mp3",
+        "repositoryPath": null,
+        "sha256": null
+      },
+      "audioReview": {
+        "method": "Suno automated audio listening",
+        "naturalEnding": true,
+        "instrumental": true,
+        "observations": "Classical/cinematic opening rather than clear cool jazz; piano leads, with orchestral strings, possible woodwinds/brass and light percussion; returning theme and quiet piano coda. Exact instruments uncertain."
+      }
+    },
+    {
+      "variant": "day",
+      "take": "B",
+      "title": "All Things Are One — Day",
+      "sourceTitle": "All Things Are One",
+      "sunoId": "1da5a8e7-2d39-4785-9113-0cf9ff8a9dbf",
+      "sourceUrl": "https://suno.com/song/1da5a8e7-2d39-4785-9113-0cf9ff8a9dbf",
+      "createdAt": "2026-12-11T16:10:14Z",
+      "durationSeconds": 269.96,
+      "providerStatus": "complete",
+      "approvedByUser": true,
+      "originalAudio": {
+        "status": "pending_download_credit_approval",
+        "format": "mp3",
+        "repositoryPath": null,
+        "sha256": null
+      },
+      "audioReview": {
+        "method": "Suno automated audio listening",
+        "naturalEnding": true,
+        "instrumental": true,
+        "observations": "Reflective piano ballad opening; piano prominent, strings, woodwinds, brass, apparent guitar, bass and drums; recurring lyrical theme, cathartic climax, sparse piano coda. Exact instruments uncertain."
+      }
+    }
+  ],
+  "rights": {
+    "accountPlanAtGeneration": "Free",
+    "commercialRelease": "not_cleared",
+    "note": "免费计划生成；商业发布或分发前需核对适用的授权，当前仅记录选曲和链接。"
+  },
+  "implementation": {
+    "status": "not_integrated",
+    "notes": "不修改运行时。下载原始音频需用户另行确认2个下载额度；实际音频、校验值、OGG和游戏内播放测试均未完成。两曲为同提示词独立生成，不保证共享相同旋律。"
+  }
+}
