@@ -48,7 +48,7 @@ public final class SplitAxisControls {
             ||!angelgate.Gate.angel(m.player)||m.player.isSpectator())return;
         if(m.level.dimension()!=Level.OVERWORLD&&m.level.dimension()!=Level.NETHER)return;
         var eye=m.player.getEyePosition();
-        var hit=PairedFaces.enter(SplitAxisFlightQa.cubeCenter(view.seamX(),view.sourceGround()),
+        var hit=PairedFaces.enter(SplitAxisFlightQa.cubeCenter(view.seamX(),view.sourceGround(),m.level.dimension()==Level.NETHER),
             NativeCloud.vec(eye),NativeCloud.vec(m.player.getLookAngle()),
             Math.min(6,m.player.blockInteractionRange()),PairedFaces.ALL);
         if(hit==null||(view.faceMask()&PairedFaces.bit(hit.face()))!=0)return;

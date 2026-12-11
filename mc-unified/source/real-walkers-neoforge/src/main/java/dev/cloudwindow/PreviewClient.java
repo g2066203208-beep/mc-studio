@@ -311,8 +311,9 @@ public final class PreviewClient {
 
    private static void drawPaired(RenderLevelStageEvent event,Minecraft mc,SplitAxisFlightQa.View view){
       if(view.faceMask()==0)return;
-      V source=SplitAxisFlightQa.cubeCenter(view.seamX(),view.sourceGround());
-      V target=SplitAxisFlightQa.cubeCenter(view.seamX(),view.targetGround());
+      boolean onNether=mc.level.dimension()==Level.NETHER;
+      V source=SplitAxisFlightQa.cubeCenter(view.seamX(),view.sourceGround(),onNether);
+      V target=SplitAxisFlightQa.cubeCenter(view.seamX(),view.targetGround(),!onNether);
       V eye=NativeCloud.vec(event.getCamera().getPosition());
       if(source.sub(eye).dot(source.sub(eye))>64*64)return;
       var panes=new ArrayList<Opening>(3);

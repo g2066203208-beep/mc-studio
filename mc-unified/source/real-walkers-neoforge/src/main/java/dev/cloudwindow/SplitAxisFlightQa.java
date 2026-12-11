@@ -47,9 +47,16 @@ public final class SplitAxisFlightQa {
     static final boolean MOBS=PHYSICAL&&Boolean.getBoolean("nativecloud.splitAxisMobQa");
     private static final boolean MOB_FIXTURE=MOBS&&Boolean.getBoolean("nativecloud.splitAxisMobFixtureQa");
     static final int CUBE_Z=26, CUBE_RISE=8;
-    static WindowGeometry.V cubeCenter(int x,int floor){return new WindowGeometry.V(x,floor+CUBE_RISE,CUBE_Z);}
-    static final int WIDTH=10, FIRST=-5, TARGET_Y=56;
-    private static final TicketType<UUID> TICKET=TicketType.create("realwalkers_split_axis",UUID::compareTo,3800);
+    private static final int NETHER_FACE_Z=SIX_FACES
+        ?net.minecraft.util.Mth.clamp(Integer.getInteger("nativecloud.splitAxisNetherFaceZQa",CUBE_Z),-64,64):CUBE_Z;
+    static WindowGeometry.V cubeCenter(int x,int floor,boolean nether){
+        return new WindowGeometry.V(x,floor+CUBE_RISE,nether?NETHER_FACE_Z:CUBE_Z);
+    }
+    static final int WIDTH=10, FIRST=-5;
+    private static final int TARGET_Y=SIX_FACES
+        ?net.minecraft.util.Mth.clamp(Integer.getInteger("nativecloud.splitAxisNetherFloorQa",56),24,104):56;
+    private static final int RUN_TICKS=SIX_FACES?14400:3600;
+    private static final TicketType<UUID> TICKET=TicketType.create("realwalkers_split_axis",UUID::compareTo,RUN_TICKS+200);
     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("portal_x0_flight");
     private static Run run;
     static View client;
@@ -78,7 +85,7 @@ public final class SplitAxisFlightQa {
             seamX=x;
             link=new AxisSeamLink(origin.dimension(),nether.dimension(),
                 new AxisSeamGrid(new AxisSeamGrid.GridAnchor(x,floor,0),
-                new AxisSeamGrid.GridAnchor(x,TARGET_Y,0),true,.14));
+                new AxisSeamGrid.GridAnchor(x,TARGET_Y,NETHER_FACE_Z-CUBE_Z),true,.14));
         }
     }
 
@@ -120,7 +127,7 @@ public final class SplitAxisFlightQa {
             var eye=p.getEyePosition();
             var direction=p.getLookAngle();
             double reach=Math.min(6.0,p.blockInteractionRange());
-            var hit=PairedFaces.enter(cubeCenter(s.seamX,nether?TARGET_Y:s.floor),NativeCloud.vec(eye),
+            var hit=PairedFaces.enter(cubeCenter(s.seamX,nether?TARGET_Y:s.floor,nether),NativeCloud.vec(eye),
                 NativeCloud.vec(direction),reach,PairedFaces.ALL);
             if(hit==null)return;
             var line=p.serverLevel().clip(new net.minecraft.world.level.ClipContext(eye,eye.add(direction.scale(hit.time())),
@@ -192,6 +199,7 @@ public final class SplitAxisFlightQa {
             }else p.teleportTo(s.origin,-0.35,floor+5,30,180,8);
             LOG.info("X0_AXIS_START trueSource={} trueDestination={} seamX=0 floorY={} targetBaseY={} awaitVisual=true",
                 s.origin.dimension().location(),nether.dimension().location(),floor,TARGET_Y);
+            if(SIX_FACES)LOG.info("X0_FACE_FIXTURE sourceZ={} destinationZ={} runTicks={}",CUBE_Z,NETHER_FACE_Z,RUN_TICKS);
             return 1;
         }));
     }
@@ -237,7 +245,7 @@ public final class SplitAxisFlightQa {
         var server=event.getServer();
         var p=server.getPlayerList().getPlayer(s.player);
         int elapsed=server.getTickCount()-s.opened;
-        if(p==null||(p.serverLevel()!=s.origin&&(!PHYSICAL||p.serverLevel()!=s.nether))||elapsed>3600){
+        if(p==null||(p.serverLevel()!=s.origin&&(!PHYSICAL||p.serverLevel()!=s.nether))||elapsed>RUN_TICKS){
             for(int z=FIRST;z<FIRST+WIDTH;z++)for(int x=MUTABLE_PLANE?FIRST-1:FIRST;x<FIRST+WIDTH;x++)
                {
                    s.nether.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(x,z),1,s.ticket);
@@ -283,12 +291,12 @@ public final class SplitAxisFlightQa {
             s.previous=current;
             if(previous!=null&&elapsed-s.lastCross>7){
                 var delta=current.subtract(previous);
-                var hit=delta.lengthSqr()<=64?PairedFaces.enter(cubeCenter(s.seamX,leaveAnchor),NativeCloud.vec(previous),
+                var hit=delta.lengthSqr()<=64?PairedFaces.enter(cubeCenter(s.seamX,leaveAnchor,onNether),NativeCloud.vec(previous),
                     NativeCloud.vec(delta),1,s.faces.mask(onNether)):null;
                 if(hit!=null){
                     // The grid supplies center alignment; the paired surface supplies the
                     // exact face-to-face offset also used by the destination camera.
-                    var offset=PairedFaces.translation(cubeCenter(s.seamX,leaveAnchor),cubeCenter(s.seamX,leaveAnchor),hit.face());
+                    var offset=PairedFaces.translation(cubeCenter(s.seamX,leaveAnchor,onNether),cubeCenter(s.seamX,leaveAnchor,onNether),hit.face());
                     var request=s.link.prepare(server,p,new net.minecraft.world.phys.Vec3(offset.x(),offset.y(),offset.z()));
                     if((!s.ready||request.check()!=AxisSeamLink.Check.READY)&&elapsed-s.lastBlockedReport>=20){
                         s.lastBlockedReport=elapsed;
