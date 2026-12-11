@@ -14,6 +14,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.ClipContext;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,6 +35,14 @@ public final class PaperPaintClient {
     private static final LinkedHashMap<Mark,Integer> MARKS=new LinkedHashMap<>();
     private static Object level,localPlayer;
     private static Mark last;
+    private static final PaperCanvasLatch CANVAS_HOLD=new PaperCanvasLatch();
+    private static final int BOARD_W=40,BOARD_H=24;
+    private static final double HALF_WIDTH=.76,HALF_HEIGHT=.456;
+    private static final int[] BOARD_PAINT=new int[BOARD_W*BOARD_H];
+    private static Board board;
+    private static BoardDot previousBoardDot;
+    private record Board(Vec3 center,Vec3 normal,Vec3 right){}
+    private record BoardDot(int u,int v){}
     private static int chosen;
     private record Mark(BlockPos block,Direction face,int u,int v) {}
     private static boolean held(Minecraft m){
@@ -59,11 +68,22 @@ public final class PaperPaintClient {
         if(!LAB)return;
         var m=Minecraft.getInstance();
         if(level!=m.level||localPlayer!=m.player){
-            MARKS.clear();last=null;chosen=0;level=m.level;localPlayer=m.player;
+            MARKS.clear();java.util.Arrays.fill(BOARD_PAINT,0);last=null;chosen=0;level=m.level;localPlayer=m.player;
+            CANVAS_HOLD.tick(false);board=null;previousBoardDot=null;
         }
-        if(m.screen==null&&m.options.keyAttack.isDown()&&held(m))paint(m);else last=null;
+        boolean dual=held(m);
+        boolean deploy=CANVAS_HOLD.tick(dual&&m.options.keyShift.isDown());
+        if(deploy&&board==null){
+            board=boardInFront(m);
+            if(board!=null)LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER temporary canvas unfolded after 10 crouch ticks");
+        }else if(!deploy&&board!=null){
+            board=null;previousBoardDot=null;last=null;
+            LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER temporary canvas folded on crouch release");
+        }
+        if(m.screen==null&&m.options.keyAttack.isDown()&&dual)paint(m);else{last=null;previousBoardDot=null;}
     }
     private static void paint(Minecraft m){
+        if(board!=null){paintBoard(m);return;}
         if(!(m.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK){last=null;return;}
         var b=hit.getBlockPos();
         if(!m.level.getBlockState(b).isFaceSturdy(m.level,b,hit.getDirection())){last=null;return;}
@@ -87,8 +107,69 @@ public final class PaperPaintClient {
         MARKS.put(key,RGB[chosen]);
         if(MARKS.size()>MAX_MARKS)MARKS.pollFirstEntry();
     }
+    private static Board boardInFront(Minecraft m){
+        double yaw=Math.toRadians(m.player.getYRot());
+        var f=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
+        var eye=m.player.getEyePosition();
+        var center=eye.add(f.scale(1.6)).add(0,-.06,0);
+        var n=f.reverse();var right=new Vec3(n.z,0,-n.x);
+        for(double u:new double[]{-.80,0,.80})for(double v:new double[]{-.50,0,.50}){
+            var corner=center.add(right.scale(u)).add(0,v,0);
+            if(!m.level.hasChunkAt(BlockPos.containing(corner)))return null;
+            if(m.level.clip(new ClipContext(eye,corner,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,m.player)).getType()!=HitResult.Type.MISS)
+                return null;
+        }
+        return new Board(center,n,right);
+    }
+    private static void paintBoard(Minecraft m){
+        var eye=m.player.getEyePosition();var f=m.player.getLookAngle();
+        double den=f.dot(board.normal);
+        if(den>=-.05){previousBoardDot=null;return;}
+        double t=board.center.subtract(eye).dot(board.normal)/den;
+        if(t<=0||t>4){previousBoardDot=null;return;}
+        var hit=eye.add(f.scale(t));
+        if(m.level.clip(new ClipContext(eye,hit,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,m.player)).getType()!=HitResult.Type.MISS){
+            previousBoardDot=null;return;
+        }
+        var offset=hit.subtract(board.center);
+        double u=offset.dot(board.right)/HALF_WIDTH,v=offset.y/HALF_HEIGHT;
+        if(Math.abs(u)>=1||Math.abs(v)>=1){previousBoardDot=null;return;}
+        int x=(int)((u+1)*.5*BOARD_W),y=(int)((v+1)*.5*BOARD_H);
+        if(previousBoardDot==null){
+            BOARD_PAINT[y*BOARD_W+x]=0xff000000|RGB[chosen];
+            LoggerFactory.getLogger("ink_paper_qa").info("INK_PAPER temporary canvas brush start selected={}",chosen);
+        }else{
+            int steps=Math.max(1,Math.max(Math.abs(x-previousBoardDot.u),Math.abs(y-previousBoardDot.v)));
+            for(int i=0;i<=steps;i++){
+                double q=i/(double)steps;
+                int a=(int)Math.round(previousBoardDot.u+(x-previousBoardDot.u)*q);
+                int b=(int)Math.round(previousBoardDot.v+(y-previousBoardDot.v)*q);
+                BOARD_PAINT[b*BOARD_W+a]=0xff000000|RGB[chosen];
+            }
+        }
+        previousBoardDot=new BoardDot(x,y);
+    }
+    private static void boardQuad(PoseStack p,com.mojang.blaze3d.vertex.VertexConsumer buf,Board page,
+                                  double u1,double v1,double u2,double v2,double depth,int color){
+        var c=page.center.add(page.normal.scale(depth));
+        for(var v:new Vec3[]{c.add(page.right.scale(u1)).add(0,v1,0),c.add(page.right.scale(u2)).add(0,v1,0),
+            c.add(page.right.scale(u2)).add(0,v2,0),c.add(page.right.scale(u1)).add(0,v2,0)}){
+            buf.addVertex(p.last(),(float)v.x,(float)v.y,(float)v.z).setColor(color>>16&255,color>>8&255,color&255,255);
+        }
+    }
+    private static void renderBoard(PoseStack p,com.mojang.blaze3d.vertex.VertexConsumer buf){
+        if(board==null)return;
+        boardQuad(p,buf,board,-.80,-.496,.80,.496,0,0x794c3b);
+        boardQuad(p,buf,board,-HALF_WIDTH,-HALF_HEIGHT,HALF_WIDTH,HALF_HEIGHT,.002,0xf1e4c9);
+        for(int y=0;y<BOARD_H;y++)for(int x=0;x<BOARD_W;x++){
+            int color=BOARD_PAINT[y*BOARD_W+x];
+            if(color==0)continue;
+            double u=HALF_WIDTH*(2.*x/BOARD_W-1),v=HALF_HEIGHT*(2.*y/BOARD_H-1);
+            boardQuad(p,buf,board,u,v,u+2*HALF_WIDTH/BOARD_W,v+2*HALF_HEIGHT/BOARD_H,.004,color);
+        }
+    }
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(!LAB||MARKS.isEmpty()||e.getStage()!=RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)return;
+        if(!LAB||(MARKS.isEmpty()&&board==null)||e.getStage()!=RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)return;
         var m=Minecraft.getInstance();
         if(m.level!=level||m.level==null)return;
         var eye=e.getCamera().getPosition();var p=new PoseStack();
@@ -104,6 +185,7 @@ public final class PaperPaintClient {
             var vertices=bb.subtract(a).cross(d.subtract(a)).dot(n)>0?new Vec3[]{a,bb,c,d}:new Vec3[]{d,c,bb,a};
             for(var k:vertices)buf.addVertex(p.last(),(float)k.x,(float)k.y,(float)k.z).setColor(rgb>>16&255,rgb>>8&255,rgb&255,255);
         }
+        renderBoard(p,buf);
         b.endBatch(type);
     }
     private static Vec3 point(Mark q,double u,double v){
