@@ -54,6 +54,8 @@ import org.slf4j.LoggerFactory;
 public final class NativeCloud {
    private static final Logger LOG = LoggerFactory.getLogger("native_cloud_window");
    private static final HashMap<UUID, NativeCloud.Open> active = new HashMap<>();
+   private static final boolean LIVE_INTEREST=Boolean.getBoolean("nativecloud.liveDestinationInterestQa");
+   private static final TicketType<UUID> DESTINATION_INTEREST=TicketType.create("native_cloud_live_interest",UUID::compareTo);
    private static final TicketType<BlockPos> VIEW = TicketType.create("native_cloud_preview", Vec3i::compareTo, 240);
    private static final TicketType<BlockPos> APPROACH = TicketType.create("native_cloud_approach", Vec3i::compareTo, 65);
    private static final BlockPos MAIN_PANE = new BlockPos(0, Gate.ALTITUDE, 0);
@@ -102,11 +104,12 @@ public final class NativeCloud {
             throw new IllegalArgumentException("Heaven missing");
          } else {
             NativeCloud.Open var2 = new NativeCloud.Open(var0, var1);
-            var1.getChunkSource().addRegionTicket(VIEW, new ChunkPos(var2.center), 2, var2.center);
+            if(!liveInterest(var2))var1.getChunkSource().addRegionTicket(VIEW, new ChunkPos(var2.center), 2, var2.center);
             active.put(var0.owner(), var2);
             return () -> {
                active.remove(var0.owner(), var2);
-               var1.getChunkSource().removeRegionTicket(VIEW, new ChunkPos(var2.center), 2, var2.center);
+               if(liveInterest(var2))releaseInterest(var2);
+               else var1.getChunkSource().removeRegionTicket(VIEW, new ChunkPos(var2.center), 2, var2.center);
                for (UUID watcher : var2.flights.keySet()) {
                   ServerPlayer target = var0.source().getServer().getPlayerList().getPlayer(watcher);
                   if (target != null) closePreview(var2, target);
@@ -173,7 +176,13 @@ public final class NativeCloud {
       }
       for(Open aperture: apertures) {
          Opening surface=new Opening(vec(aperture.a.origin()),aperture.up()?Face.DOWN:Face.UP,1.0,1.0);
-         boolean ready=chunksReady(aperture);
+         boolean watched=chosen.containsValue(aperture);
+         if(liveInterest(aperture))tickInterest(aperture,watched,server.getTickCount());
+         boolean ready=(!liveInterest(aperture)||watched)&&chunksReady(aperture);
+         if(ready&&watched&&liveInterest(aperture)&&!aperture.reportedInterestReady){
+            aperture.reportedInterestReady=true;
+            LOG.info("PORTAL_LIVE_INTEREST {} real destination chunks ready; targetForcedChunks={}",coverage(aperture)*coverage(aperture),aperture.dst.getForcedChunks().size());
+         }
          if(CROSS_TEST&&ready)passLooseEntities(aperture,surface);
          List<Preview.Cell> view=null;
          for(ServerPlayer player:List.copyOf(aperture.a.source().players())){
@@ -367,6 +376,35 @@ public final class NativeCloud {
          ?HeavenReturnWindow.VIEWPORT:2;
    }
    private static int firstChunk(int coord,int width){return width==2?(coord-8)>>4:(coord>>4)-width/2;}
+   private static boolean liveInterest(Open aperture){return LIVE_INTEREST&&coverage(aperture)>=4;}
+   private static void tickInterest(Open aperture,boolean watched,int tick){
+      if(!watched){
+         if(aperture.installedInterest>0&&tick-aperture.lastWatchTick>=80)releaseInterest(aperture);
+         return;
+      }
+      aperture.lastWatchTick=tick;
+      if(aperture.interest==null){
+         aperture.interest=PortalInterestWindow.centered(aperture.center.getX()>>4,aperture.center.getZ()>>4,coverage(aperture));
+         LOG.info("PORTAL_LIVE_INTEREST begin destination={} chunks={}",aperture.dst.dimension().location(),aperture.interest.size());
+      }
+      var chunks=aperture.dst.getChunkSource();
+      for(int budget=8;budget>0&&aperture.installedInterest<aperture.interest.size();budget--){
+         var c=aperture.interest.get(aperture.installedInterest++);
+         chunks.addRegionTicket(DESTINATION_INTEREST,new ChunkPos(c.x(),c.z()),c.ticketRadius(),aperture.a.owner());
+      }
+   }
+   private static void releaseInterest(Open aperture){
+      if(aperture.interest==null)return;
+      var chunks=aperture.dst.getChunkSource();
+      int removed=aperture.installedInterest;
+      while(aperture.installedInterest>0){
+         var c=aperture.interest.get(--aperture.installedInterest);
+         chunks.removeRegionTicket(DESTINATION_INTEREST,new ChunkPos(c.x(),c.z()),c.ticketRadius(),aperture.a.owner());
+      }
+      aperture.interest=null;
+      aperture.reportedInterestReady=false;
+      LOG.info("PORTAL_LIVE_INTEREST released {} destination tickets",removed);
+   }
    private static boolean chunksReady(Open aperture){
       int width=coverage(aperture),x=firstChunk(aperture.center.getX(),width),z=firstChunk(aperture.center.getZ(),width);
       for(int dx=0;dx<width;dx++)for(int dz=0;dz<width;dz++)
@@ -419,6 +457,9 @@ public final class NativeCloud {
       final ServerLevel dst;
       final BlockPos center;
       Integer captureY;
+      java.util.List<PortalInterestWindow.Column> interest;
+      int lastWatchTick,installedInterest;
+      boolean reportedInterestReady;
       final HashMap<UUID,Flight> flights=new HashMap<>();
 
       boolean up() {
