@@ -56,7 +56,11 @@ public final class SableNativeDeckLab {
         int age=rider.server.getTickCount()-start;
         if(age==6&&!setup){
             var world=hull.logicalPose().transformPosition(new Vector3d(localCenter.getX()+.5,localCenter.getY()+1.09,localCenter.getZ()+.5));
-            rider.setGameMode(GameType.SURVIVAL);rider.teleportTo(world.x,world.y,world.z);
+            rider.setGameMode(GameType.SURVIVAL);
+            rider.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);rider.fallDistance=0;
+            rider.teleportTo(world.x,world.y,world.z);
+            rider.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);rider.hurtMarked=true;
+            LOG.info("SABLE_RIDER_FIXTURE worldSpot={} platformPose={} plotTop={}",world,hull.logicalPose().position(),localCenter.getY());
             setup=true;LOG.info("SABLE_RIDER_READY natural collision expected, did not set tracking");
         }
         if(!setup)return;
