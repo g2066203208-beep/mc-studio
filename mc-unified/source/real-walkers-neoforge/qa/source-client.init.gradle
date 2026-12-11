@@ -41,6 +41,17 @@ allprojects { p ->
                         '-Drealwalkers.heaven.wideReturn=true',
                         '-Drealwalkers.heaven.viewportReturn=true')
                 }
+                if (p.providers.gradleProperty('qaOccupiedRoundTrip').isPresent()) {
+                    if (!p.providers.gradleProperty('qaWideHeaven').isPresent()) throw new GradleException('qaOccupiedRoundTrip requires qaWideHeaven')
+                    jvmArguments.addAll('-Dnativecloud.sableOccupiedRoundTripQa=true',
+                        '-Dnativecloud.nativeRendererAdoptionQa=true',
+                        '-Dnativecloud.portalDirectCommitQa=true',
+                        '-Dnativecloud.portalShowcaseCameraQa=true',
+                        '-Dnativecloud.portalKeepWideSurveyQa=true',
+                        '-Dnativecloud.portalReuseSurveyLevelQa=true',
+                        '-Dnativecloud.retainWarmingPortalSurveyQa=true',
+                        '-Dnativecloud.nativeRendererShaderQa=true')
+                }
                 programArguments.addAll('--width','1280','--height','720')
                 if (qaWorld.isPresent()) programArguments.addAll('--quickPlaySingleplayer',qaWorld.get())
             }

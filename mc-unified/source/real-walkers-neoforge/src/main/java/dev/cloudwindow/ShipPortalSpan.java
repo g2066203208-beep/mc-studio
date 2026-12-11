@@ -34,6 +34,9 @@ final class ShipPortalSpan {
         double targetPlane(){return sourcePlane+axis.value(targetOffset);}
         double depth(V p){return forward*(axis.value(p)-sourcePlane);}
     }
+    static Aperture reverse(Aperture gate){
+        return new Aperture(gate.axis(),gate.targetPlane(),-gate.forward(),new V(0,0,0).minus(gate.targetOffset()));
+    }
     record Piece(UUID owner,int hullPart,Side side,Box bounds){}
     record Span(UUID owner,List<Piece> source,List<Piece> target){
         Span{source=List.copyOf(source);target=List.copyOf(target);}

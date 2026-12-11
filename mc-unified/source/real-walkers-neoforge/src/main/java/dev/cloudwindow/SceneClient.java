@@ -653,9 +653,10 @@ public final class SceneClient {
          this.gate = var1.gate();
          this.dimension = var1.dimension();
          this.metadata = var1;
-         boolean heavenReturn=source.dimension().location().toString().equals("angel_cloud_gate:heaven")
-            && dimension.equals(Level.OVERWORLD.location());
-         this.width=heavenReturn?HeavenReturnWindow.decodeWidth(var1.anchorY()):2;
+         boolean paired=HeavenReturnWindow.isPairedRoute(
+            source.dimension().equals(Gate.HEAVEN),source.dimension().equals(Level.OVERWORLD),
+            dimension.equals(Gate.HEAVEN.location()),dimension.equals(Level.OVERWORLD.location()));
+         this.width=paired?HeavenReturnWindow.decodeWidth(var1.anchorY()):2;
          this.anchorY=HeavenReturnWindow.decodeHeight(var1.anchorY(),width);
          this.address=new RemoteSceneStore.Address(dimension.toString(),var1.cx(),var1.cz(),var1.anchorY());
       }

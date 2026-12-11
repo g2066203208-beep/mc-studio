@@ -50,9 +50,14 @@ public final class SableOccupiedScenePrewarm {
     static void begin(ServerPlayer rider,ServerLevel destination,int x,int z){
         if(!ENABLED)return;
         if(!ADOPT)throw new IllegalStateException("Sable occupied scene QA additionally requires nativecloud.detachedAdoptTest");
-        if(rider.serverLevel()==destination||!rider.serverLevel().dimension().equals(angelgate.Gate.HEAVEN)
-            ||!destination.dimension().equals(net.minecraft.world.level.Level.OVERWORLD))
-            throw new IllegalStateException("fixture currently only verifies Heaven-to-Overworld occupied crossing");
+        boolean fromHeaven=rider.serverLevel().dimension().equals(angelgate.Gate.HEAVEN);
+        boolean fromOverworld=rider.serverLevel().dimension().equals(net.minecraft.world.level.Level.OVERWORLD);
+        boolean toHeaven=destination.dimension().equals(angelgate.Gate.HEAVEN);
+        boolean toOverworld=destination.dimension().equals(net.minecraft.world.level.Level.OVERWORLD);
+        if(!HeavenReturnWindow.isPairedRoute(fromHeaven,fromOverworld,toHeaven,toOverworld))
+            throw new IllegalStateException("occupied scene requires the Heaven/Overworld pair");
+        if(fromOverworld&&!Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa"))
+            throw new IllegalStateException("reverse occupied scene is an explicit round-trip QA mode");
         stage=new Stage(rider,destination,new Address((x>>4)-(WIDTH==4?2:0),(z>>4)-(WIDTH==4?2:0)));
         LOG.info("SABLE_SCENE_PREPARE {} destination={} minChunk={},{}",stage.token,destination.dimension().location(),stage.address.cx(),stage.address.cz());
     }

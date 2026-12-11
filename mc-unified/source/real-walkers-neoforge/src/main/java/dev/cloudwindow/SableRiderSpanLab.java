@@ -39,6 +39,16 @@ public final class SableRiderSpanLab {
     private static final boolean EXTRA_SHADER_BUDGET=Boolean.getBoolean("nativecloud.sableShaderFlightBudgetQa");
     static final boolean SHOWCASE=Boolean.getBoolean("nativecloud.sableLargeShowcase");
     static final boolean PARK_QA=SHOWCASE&&Boolean.getBoolean("nativecloud.sableSeamParkQa");
+    static final boolean ROUND_TRIP=SHOWCASE&&!PARK_QA&&Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa");
+    private static final long ROUND_TRIP_NS=600_000_000_000L;
+    private static long roundTripStarted;
+    private static int downLegs,upLegs,departUntil;
+    private static boolean finishAfterContact;
+    private static ShipPortalSpan.Aperture flightGate(){
+        if(!ROUND_TRIP||craft==null||craft.getLevel().dimension().equals(angelgate.Gate.HEAVEN))return FLOOR;
+        return ShipPortalSpan.reverse(FLOOR);
+    }
+    private static double flightDeltaY(){return flightGate().targetOffset().y();}
     private static int parkPhase, stationarySpanTicks, stationaryDeckTicks;
     private static boolean reachedSourceAfterRetreat;
     private static BlockPos parkLocalMin,parkLocalMax;
@@ -77,6 +87,9 @@ public final class SableRiderSpanLab {
                 start=server.getTickCount();
                 apertureEpoch=start;
                 attemptHandoff=Boolean.getBoolean("nativecloud.sableOccupiedTransferQa");
+                if(ROUND_TRIP&&(!attemptHandoff||!SableOccupiedScenePrewarm.ENABLED))
+                    throw new IllegalStateException("round-trip needs occupied transfer and destination scene prewarm");
+                roundTripStarted=0;downLegs=upLegs=departUntil=0;finishAfterContact=false;
                 var b=craft.getPlot().getBoundingBox();var local=new ArrayList<BlockPos>();
                 for(int x=b.minX();x<=b.maxX();x++)for(int y=b.minY();y<=b.maxY();y++)for(int z=b.minZ();z<=b.maxZ();z++){
                     var p=new BlockPos(x,y,z);if(!level.getBlockState(p).isAir())local.add(p);
@@ -141,6 +154,16 @@ public final class SableRiderSpanLab {
                 LOG.info("SABLE_OCCUPIED_POST destination={} nativeDeckTicks={}/24 stillAlive={}",
                     rider.serverLevel().dimension().location(),postDeck,rider.isAlive());
                 postStart=0;
+                if(ROUND_TRIP&&(postDeck!=24||!rider.isAlive())){
+                    expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);
+                    LOG.error("SABLE_ROUND_TRIP_FAIL native deck contact {}/24",postDeck);return;
+                }
+                if(ROUND_TRIP&&finishAfterContact){
+                    expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);
+                    LOG.info("SABLE_ROUND_TRIP_PHYSICAL_COMPLETE hull={} down={} up={} seconds={} visualPass=false npcPass=false",
+                        craft.getUniqueId(),downLegs,upLegs,(System.nanoTime()-roundTripStarted)/1_000_000_000L);
+                    return;
+                }
             }
         }
         if(expires==0)return;
@@ -182,7 +205,8 @@ public final class SableRiderSpanLab {
                 }else previousLocal=null;
                 if(onDeck>=22&&!released&&(!attemptHandoff||SableOccupiedScenePrewarm.ready(rider))){
                     released=true;
-                    if(EXTRA_SHADER_BUDGET&&SHOWCASE&&!PARK_QA)expires=e.getServer().getTickCount()+520;
+                    if(ROUND_TRIP){roundTripStarted=System.nanoTime();expires=e.getServer().getTickCount()+1200;}
+                    if(!ROUND_TRIP&&EXTRA_SHADER_BUDGET&&SHOWCASE&&!PARK_QA)expires=e.getServer().getTickCount()+520;
                     for(var p:supports)craft.getLevel().setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
                     dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft)
                         .addLinearAndAngularVelocity(new Vector3d(SHOWCASE?0:.6,0,0),new Vector3d(0,SHOWCASE?0:.055,0));
@@ -191,11 +215,19 @@ public final class SableRiderSpanLab {
             }
             if(SHOWCASE&&released&&craft.getLevel()==rider.serverLevel()){
                 double targetSpeed=PARK_QA?parkSpeed(craft,deckContact,age): -4;
+                if(ROUND_TRIP){
+                    // Depart the plane for forty actual ticks after transfer; only then reverse.
+                    int forward=flightGate().forward();
+                    targetSpeed=(e.getServer().getTickCount()<departUntil||finishAfterContact)?-forward*4:forward*4;
+                    // A fresh target mesh ACK is required before moving back toward the plane.
+                    if(e.getServer().getTickCount()>=departUntil&&!finishAfterContact&&!SableOccupiedScenePrewarm.ready(rider))
+                        targetSpeed=0;
+                }
                 controlShowcaseDescent(craft,targetSpeed);
                 if(age%(PARK_QA?100:30)==0){
                     var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft);
                     LOG.info("SABLE_SHOWCASE_DESCENT age={} center={} velocity={}",age,craft.logicalPose().position(),body.getLinearVelocity());
-                    if(age==120||age==180) {
+                    if(!ROUND_TRIP&&(age==120||age==180)) {
                         reportWitness(craft.getLevel(),age,0);
                         reportWitness(other,age,TRANSFER_Y);
                     }
@@ -224,13 +256,41 @@ public final class SableRiderSpanLab {
                 DeckSeamGateLease.discard(rider);
                 if(!before||sharedFrames<2||!released)throw new IllegalStateException("no sustained native hull overlap");
                 if(attemptHandoff){
-                    if(!SableOccupiedScenePrewarm.validArrival(rider,rider.position().add(0,TRANSFER_Y,0)))
+                    double dy=flightDeltaY();
+                    if(!SableOccupiedScenePrewarm.validArrival(rider,rider.position().add(0,dy,0)))
                         throw new IllegalStateException("occupied crossing has no acknowledged destination terrain for arrival");
-                    var move=SableOccupiedCrossing.commit(craft,other,rider,new net.minecraft.world.phys.Vec3(0,TRANSFER_Y,0),state);
+                    var former=craft.getLevel();
+                    var oldBounds=craft.getPlot().getBoundingBox();
+                    int oldX=oldBounds.minX(),oldY=oldBounds.minY(),oldZ=oldBounds.minZ();
+                    var move=SableOccupiedCrossing.commit(craft,other,rider,new net.minecraft.world.phys.Vec3(0,dy,0),state);
                     SableOccupiedScenePrewarm.discard(rider);
-                    craft=move.destination();postStart=e.getServer().getTickCount();
+                    craft=move.destination();postStart=e.getServer().getTickCount();postDeck=0;
                     LOG.info("SABLE_OCCUPIED_TRANSFER target={} sameHullAndPlayer=true positionError={} velocityError={} hullLinearError={} hullAngularError={} resolvedGroundSettle={} seamlessClaim=false",
                         other.dimension().location(),move.positionError(),move.velocityError(),move.linearError(),move.angularError(),move.deckSettle());
+                    if(ROUND_TRIP){
+                        if(former.dimension().equals(angelgate.Gate.HEAVEN))downLegs++;else upLegs++;
+                        // Sable may choose another plot slot. Refresh actual hull-local geometry
+                        // rather than applying the old plot's coordinates to the new pose.
+                        var nextBounds=craft.getPlot().getBoundingBox();
+                        int dx=nextBounds.minX()-oldX,by=nextBounds.minY()-oldY,dz=nextBounds.minZ()-oldZ;
+                        var movedBlocks=new ArrayList<BlockPos>();
+                        for(var b:blocks){
+                            var p=b.offset(dx,by,dz);
+                            if(craft.getLevel().getBlockState(p).isAir())
+                                throw new IllegalStateException("relocated hull cell missing "+p);
+                            movedBlocks.add(p);
+                        }
+                        blocks=List.copyOf(movedBlocks);deck=deck.offset(dx,by,dz);
+                        other=former;before=false;sharedFrames=groundedInSpan=seamVetoTicks=0;
+                        previousLocal=null;apertureEpoch++;
+                        departUntil=e.getServer().getTickCount()+40;
+                        expires=e.getServer().getTickCount()+1200;
+                        finishAfterContact=System.nanoTime()-roundTripStarted>=ROUND_TRIP_NS&&downLegs>0&&upLegs>0;
+                        if(!finishAfterContact)SableOccupiedScenePrewarm.begin(rider,other,rider.getBlockX(),rider.getBlockZ());
+                        LOG.info("SABLE_ROUND_TRIP_LEG hull={} down={} up={} next={} elapsedNs={}",
+                            craft.getUniqueId(),downLegs,upLegs,other.dimension().location(),System.nanoTime()-roundTripStarted);
+                        return;
+                    }
                 }
                 LOG.info("SABLE_RIDER_SPAN_RESULT liveCrossing=true sharedTicks={} freshDeck={} scopedVeto={} sameHull={} tailClear=true transferred={}",sharedFrames,groundedInSpan,seamVetoTicks,one,attemptHandoff);
             }
@@ -330,7 +390,7 @@ public final class SableRiderSpanLab {
         if(craft==null||!released||expires==0||p.serverLevel()!=craft.getLevel())return null;
         if(!spanNow().straddles())return new DeckSeamGateLease.Probe(craft.getUniqueId(),apertureEpoch,false,false,null);
         var f=craft.logicalPose().transformPositionInverse(new Vector3d(p.getX(),p.getY(),p.getZ()));
-        boolean inside=SHOWCASE?Math.abs(p.getX()-.5)<20&&Math.abs(p.getZ()-.5)<20&&Math.abs(p.getY()-127.5)<4:p.getX()>19&&p.getX()<26&&p.getZ()>19&&p.getZ()<26&&Math.abs(p.getY()-127.5)<3;
+        boolean inside=SHOWCASE?Math.abs(p.getX()-.5)<20&&Math.abs(p.getZ()-.5)<20&&Math.abs(p.getY()-flightGate().sourcePlane())<4:p.getX()>19&&p.getX()<26&&p.getZ()>19&&p.getZ()<26&&Math.abs(p.getY()-127.5)<3;
         return new DeckSeamGateLease.Probe(craft.getUniqueId(),apertureEpoch,true,inside,
             new net.minecraft.world.phys.Vec3(f.x,f.y,f.z));
     }
@@ -377,6 +437,6 @@ public final class SableRiderSpanLab {
                 }
                 parts.add(new ShipPortalSpan.Box(new ShipPortalSpan.V(low.x,low.y,low.z),new ShipPortalSpan.V(high.x,high.y,high.z)));
             }
-            return ShipPortalSpan.split(craft.getUniqueId(),parts,FLOOR);
+            return ShipPortalSpan.split(craft.getUniqueId(),parts,flightGate());
     }
 }

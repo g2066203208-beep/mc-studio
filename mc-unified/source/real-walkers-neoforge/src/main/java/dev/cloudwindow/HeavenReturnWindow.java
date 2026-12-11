@@ -17,6 +17,10 @@ public final class HeavenReturnWindow {
     public static int decodeHeight(int wireY,int width) {
         return width==SURVEY ? -SURVEY_OFFSET-wireY : width==VIEWPORT ? -VIEWPORT_OFFSET-wireY : height(wireY,width==WIDE);
     }
+    static boolean isPairedRoute(boolean fromHeaven,boolean fromOverworld,boolean toHeaven,boolean toOverworld) {
+        return (fromHeaven&&!fromOverworld&&toOverworld&&!toHeaven)
+            || (fromOverworld&&!fromHeaven&&toHeaven&&!toOverworld);
+    }
     private HeavenReturnWindow() {}
     public static int anchor(int y, boolean wide) { return wide ? -OFFSET-y : y; }
     public static boolean wideAnchor(int wireY) { return wireY<=-OFFSET+4096 && wireY>=-OFFSET-4096; }

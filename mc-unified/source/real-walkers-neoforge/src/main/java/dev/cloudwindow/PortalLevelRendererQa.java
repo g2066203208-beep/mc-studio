@@ -12,6 +12,7 @@ public final class PortalLevelRendererQa {
     private static final boolean ACTIVE_PACK_TEST=Boolean.getBoolean("nativecloud.nativeRendererShaderQa");
     private static final String TEST_PACK="ComplementaryReimagined_r5.10.zip";
     private static final boolean ENABLED=Boolean.getBoolean("nativecloud.nativeRendererAdoptionQa");
+    private static final boolean ROUND_TRIP=Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa");
     private static boolean installed;
     private static LevelRenderer original;
     private static Slot prepared,active;
@@ -21,7 +22,7 @@ public final class PortalLevelRendererQa {
 
     public static void installed(){installed=true;}
     static void prepare(Minecraft mc,ClientLevel target){
-        if(!ENABLED||!installed||target==mc.level||active!=null||rejected==target
+        if(!ENABLED||!installed||target==mc.level||(!ROUND_TRIP&&active!=null)||rejected==target
             ||prepared!=null&&prepared.level()==target)return;
         try {
             if(net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse()
@@ -53,10 +54,14 @@ public final class PortalLevelRendererQa {
         if(!ENABLED)return current;
         if(active!=null&&active.level()==target&&active.renderer()==current)return null;
         var ready=preparedFor(target);
-        if(ready!=null&&current!=ready&&active==null&&SceneClient.wantsRetainedNativeRenderer(target,ready)){
-            original=current;
+        if(ready!=null&&current!=ready&&(ROUND_TRIP||active==null)&&SceneClient.wantsRetainedNativeRenderer(target,ready)){
+            var previous=active;
+            if(previous==null)original=current;
             active=prepared;
             prepared=null;
+            // This is a repeatable prepared-slot promotion, not yet a persistent dual-world
+            // renderer cache. The old experimental renderer must not remain allocated.
+            if(previous!=null&&previous.renderer()!=ready)dispose(previous.renderer());
             LOG.info("PORTAL_NATIVE_RENDERER adopted destination={} level={} renderer={} without setLevel",target.dimension().location(),id(target),id(ready));
             return ready;
         }
@@ -64,6 +69,7 @@ public final class PortalLevelRendererQa {
             var restore=original;
             var previous=active.renderer();
             original=null;active=null;
+            discardPrepared();
             dispose(previous);
             return restore;
         }
