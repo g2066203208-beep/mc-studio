@@ -109,6 +109,14 @@ final class SableOccupiedCrossing {
             throw error;
         }
     }
+    /** Validate the authoritative deck shape without relying on a pre-transition collision cache. */
+    static boolean onActualDestinationDeck(ServerPlayer player,ServerSubLevel hull){
+        if(player.serverLevel()!=hull.getLevel()||!player.onGround()||player.getDeltaMovement().y>.14||
+           dev.ryanhcode.sable.Sable.HELPER.getTrackingSubLevel(player)!=hull)return false;
+        var pos=player.position();
+        var local=hull.logicalPose().transformPositionInverse(new Vector3d(pos.x,pos.y,pos.z));
+        try{supportBlock(hull,local);return true;}catch(IllegalStateException unsupported){return false;}
+    }
     private static void assertMatchingSupport(ServerSubLevel from,ServerSubLevel to,Vec3 start,Vec3 finish){
         var src=from.logicalPose().transformPositionInverse(new Vector3d(start.x,start.y,start.z));
         var dst=to.logicalPose().transformPositionInverse(new Vector3d(finish.x,finish.y,finish.z));
