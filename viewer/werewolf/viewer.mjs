@@ -29,27 +29,29 @@ const coord=([x,y,z])=>new THREE.Vector3(x/16,z/16,-y/16);
 const texture=new THREE.CanvasTexture(atlas);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;
 const material=new THREE.MeshLambertMaterial({map:texture});
 const group=new THREE.Group(), joints={};
+// Convert source XYZ (height Z) to Three.js basis, keeping editable rotations as transforms.
+const basis=new THREE.Matrix4().makeRotationX(-Math.PI/2),basisInv=basis.clone().invert();
+function rotationFor(r){return new THREE.Quaternion().setFromRotationMatrix(basis.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r.map(x=>x*Math.PI/180),'ZYX'))).multiply(basisInv));}
 for(const [name,[parent,pivot]] of Object.entries(bones)){
  const node=new THREE.Group();node.name=name;node.position.copy(coord(pivot));if(parent){node.position.sub(coord(bones[parent][1]));joints[parent].add(node)}else group.add(node);joints[name]=node;
 }
 let cx=1,cy=1,row=0;
 const eyePatches=[],namedMeshes={};
 for(const p of parts){
- const rot=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...p.rot.map(v=>v*Math.PI/180),'ZYX'));
- const local=corners.map(c=>new THREE.Vector3(...c.map((v,i)=>v*p.s[i]/2)).applyMatrix4(rot));
+ const local=corners.map(c=>new THREE.Vector3(...c.map((v,i)=>v*p.s[i]/2)));
  const pos=[],norm=[],uv=[],idx=[];
  for(let fi=0;fi<faces.length;fi++){
   const [ids,n]=faces[fi];const q=ids.map(i=>local[i]);const w=Math.max(2,R(q[0].distanceTo(q[1])*2)),h=Math.max(2,R(q[0].distanceTo(q[3])*2));
   if(cx+w+2>=S){cx=1;cy+=row+2;row=0}if(cy+h+2>=S)throw Error('atlas overflow');
   if(p.detail.startsWith('eye')&&fi===2)eyePatches.push({x:cx,y:cy,w,h,side:p.detail==='eyeL'?-1:1});
   const img=patch(w,h,p.mat,fi,p.detail);ctx.drawImage(img,cx,cy);ctx.drawImage(img,0,0,1,h,cx-1,cy,1,h);ctx.drawImage(img,w-1,0,1,h,cx+w,cy,1,h);ctx.drawImage(img,0,0,w,1,cx,cy-1,w,1);ctx.drawImage(img,0,h-1,w,1,cx,cy+h,w,1);
-  const start=pos.length/3;const normal=new THREE.Vector3(...n).transformDirection(rot);const n2=[normal.x,normal.z,-normal.y];
+  const start=pos.length/3;const normal=new THREE.Vector3(...n);const n2=[normal.x,normal.z,-normal.y];
   const t=[[cx+.01,cy+h-.01],[cx+w-.01,cy+h-.01],[cx+w-.01,cy+.01],[cx+.01,cy+.01]];
   for(let j=0;j<4;j++){pos.push(q[j].x/16,q[j].z/16,-q[j].y/16);norm.push(...n2);uv.push(t[j][0]/S,1-t[j][1]/S);}
   idx.push(start,start+1,start+2,start,start+2,start+3);cx+=w+3;row=Math.max(row,h);
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
- const mesh=new THREE.Mesh(g,material);mesh.name=p.name;namedMeshes[p.name]=mesh;mesh.position.copy(coord(p.c).sub(coord(bones[p.bone][1])));joints[p.bone].add(mesh);
+ const mesh=new THREE.Mesh(g,material);mesh.name=p.name;namedMeshes[p.name]=mesh;mesh.quaternion.copy(rotationFor(p.rot));mesh.userData.part=p;mesh.position.copy(coord(p.c).sub(coord(bones[p.bone][1])));joints[p.bone].add(mesh);
 }
 texture.needsUpdate=true;
 const canvas=document.querySelector('#canvas'),stage=document.querySelector('#stage'),renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
@@ -118,7 +120,8 @@ function tick(t){
    joints['ear_'+s].rotation.z=state.animate?Math.sin(f*1.5+s)*.038+(state.expression==='angry'?s*.09:0):0;
    joints['arm_'+s].rotation.z=state.animate?s*Math.sin(f*1.7)*.009:0;
  }
- joints.body.scale.set(1,1+(state.animate?.005*Math.sin(f*2.1):0),1);
+ joints.body.scale.set(1,1,1); // Avoid nonuniform scaling of rotated child limbs.
+ joints.body.rotation.x=state.animate?.003*Math.sin(f*2.1):0;
  joints.head.rotation.y=state.animate?gx*.025+.028*Math.sin(f*.8):0;
  joints.head.rotation.x=state.animate?gy*.015:0;
  for(let i=0;i<4;i++)joints['tail_'+i].rotation.y=state.animate?Math.sin(f*2.2-i*.65)*(.06+i*.018):0;
@@ -126,6 +129,22 @@ function tick(t){
  controls.update();renderer.render(scene,camera);
 }
 renderer.setAnimationLoop(tick);
-document.querySelector('#status').textContent='V3 · 动态表情 / 真实 3D 网格';
+document.querySelector('#status').textContent='V4 · 独立体块三轴旋转';
+const select=document.querySelector('#part-select'), sliders=[...document.querySelectorAll('[data-axis]')];
+const defaultRot=new Map(parts.map(p=>[p.name,[...p.rot]]));
+for(const p of parts){const o=document.createElement('option');o.value=p.name;o.textContent=p.name;select.append(o);}
+let helper=null,selected=null;
+function pickPart(name){selected=namedMeshes[name];if(!selected)return;select.value=name;sliders.forEach((s,i)=>{s.value=selected.userData.part.rot[i];s.nextElementSibling.value=s.value+'°';});if(helper){helper.removeFromParent();helper.geometry.dispose();helper.material.dispose();}helper=new THREE.BoxHelper(selected,0xe8c694);scene.add(helper);}
+function setPartRotation(i,value){if(!selected)return;const p=selected.userData.part;p.rot[i]=Number(value);selected.quaternion.copy(rotationFor(p.rot));if(p.name.startsWith('brow '))baseBrow[p.name.endsWith('-1')?-1:1]=selected.quaternion.clone();if(helper)helper.update();}
+select.onchange=()=>pickPart(select.value);
+sliders.forEach((s,i)=>s.oninput=()=>{s.nextElementSibling.value=s.value+'°';setPartRotation(i,s.value)});
+document.querySelector('#part-reset').onclick=()=>{if(selected){const r=defaultRot.get(selected.name);r.forEach((v,i)=>setPartRotation(i,v));pickPart(selected.name);}};
+document.querySelector('#part-hide').onclick=()=>{if(helper){helper.removeFromParent();helper.geometry.dispose();helper.material.dispose();helper=null;}selected=null;select.value='';};
+const ray=new THREE.Raycaster();let down=null;
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+canvas.addEventListener('pointerup',e=>{if(!document.querySelector('#editor').open||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),camera);const hit=ray.intersectObject(group,true).find(x=>x.object.userData.part);if(hit)pickPart(hit.object.name);});
+renderer.setAnimationLoop(t=>{tick(t);if(helper){helper.update();renderer.render(scene,camera);}});
+window.partEditor={pickPart,setPartRotation,namedMeshes};
+
 document.querySelector('#count').textContent=parts.length+' 方块';
 window.werewolfQA={parts:parts.length,joints:Object.keys(joints).length,view,renderer,scene,camera,controls,state,setExpression,blink,drawEyes,tick,eyes:eyePatches,atlas,get blinkValue(){return blinkValue},get jawValue(){return jawValue},get signature(){return eyeSignature},rig:joints};

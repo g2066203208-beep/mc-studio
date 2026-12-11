@@ -7,10 +7,10 @@ const fs=require('fs'),assert=require('node:assert/strict');
  for(const [label,viewport] of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}]]){
   const page=await browser.newPage({viewport,deviceScaleFactor:1,hasTouch:label==='mobile',isMobile:label==='mobile'});
   page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
-  await page.goto((process.env.WEREWOLF_URL||'http://127.0.0.1:8768/werewolf/'),{waitUntil:'networkidle',timeout:90000});
+  await page.goto((process.env.WEREWOLF_URL||'http://130.0.0.1:8768/werewolf/'),{waitUntil:'networkidle',timeout:90000});
   await page.waitForFunction(()=>window.werewolfQA?.renderer.info.render.triangles>100,{timeout:90000});
   const info=await page.evaluate(()=>({parts:werewolfQA.parts,joints:werewolfQA.joints,triangles:werewolfQA.renderer.info.render.triangles,eyes:werewolfQA.eyes.length}));
-  assert.equal(info.parts,127);assert.equal(info.joints,26);assert.equal(info.eyes,2);assert(info.triangles>=127*12);
+  assert.equal(info.parts,130);assert.equal(info.joints,26);assert.equal(info.eyes,2);assert(info.triangles>=130*12);
   await page.locator('#motion').click();await page.locator('[data-view=front]').click();await page.waitForTimeout(600);
   await page.screenshot({path:'werewolf-qa/'+label+'-front.png'});
   const initial=await page.evaluate(()=>werewolfQA.signature);
@@ -26,6 +26,11 @@ const fs=require('fs'),assert=require('node:assert/strict');
   const jaws=[];for(let i=0;i<9;i++){jaws.push(await page.evaluate(()=>werewolfQA.jawValue));await page.waitForTimeout(120);}
   assert(Math.max(...jaws)-Math.min(...jaws)>2,'talk jaw movement');
   await page.locator('#talk').click();await page.locator('[data-view=side]').click();await page.waitForTimeout(300);await page.screenshot({path:'werewolf-qa/'+label+'-side.png'});
+  await page.evaluate(()=>{partEditor.pickPart('fringe lock 0');partEditor.setPartRotation(0,20);partEditor.setPartRotation(1,32);partEditor.setPartRotation(2,-17);});
+  const rotation=await page.evaluate(()=>partEditor.namedMeshes['fringe lock 0'].userData.part.rot);
+  assert.deepEqual(rotation,[20,32,-17]);
+  await page.evaluate(()=>document.querySelector('#part-reset').click());
+  await page.evaluate(()=>document.querySelector('#part-hide').click());
   await page.locator('[data-view=back]').click();await page.waitForTimeout(300);
   const camera=await page.evaluate(()=>werewolfQA.camera.position.z);assert(camera<0,'back view');
   await page.close();console.log('WEREWOLF_BROWSER_PASS',label,info,jaws);

@@ -123,5 +123,117 @@ for(const p of parts){
 box('mouth interior','jaw',[0,-4.12,27.05],[3.25,2.31,.12],'black');
 box('tongue','jaw',[0,-4.64,27.13],[1.48,1.32,.12],'ear');
 for(const s of [-1,1])box('upper canine '+s,'head',[s*1.36,-4.93,27.03],[.28,.36,.58],'claw');
+// V4 sculpt pass: silhouette first, distinct large masses, restrained layered hair.
+const part=n=>parts.find(p=>p.name===n);
+function shape(n,c,s,rot,mat,detail){const p=part(n);if(!p)throw Error(n);Object.assign(p,{c,s,rot});if(mat)p.mat=mat;if(detail!==undefined)p.detail=detail;}
+// Anatomical segment defined from two joint positions, not independently placed blocks.
+function segment(n,a,b,w,d,overlap,mat,detail=''){
+ const D=b.map((x,i)=>x-a[i]),len=Math.hypot(...D),u=D.map(x=>x/len);
+ const rx=-Math.asin(u[1])*180/Math.PI,ry=Math.atan2(u[0],u[2])*180/Math.PI;
+ shape(n,a.map((x,i)=>(x+b[i])/2),[w,d,len+overlap],[rx,ry,0],mat,detail);
+}
+// Taller, slim adventurer silhouette. Large masses meet; no floating shoulder rectangles.
+shape('pelvis',[0,.15,15.4],[6.3,4.1,3.8],[0,0,0],'cloth');
+shape('waist',[0,.03,18.55],[5.75,4.05,3.9],[0,0,0],'fur','');
+shape('ribcage',[0,.12,21.8],[7.3,4.65,5.4],[0,0,0],'fur','');
+shape('shoulder bridge',[0,.12,23.7],[8.35,4.5,2.05],[0,0,0],'fur','');
+shape('neck',[0,.08,25.55],[3.7,3.6,2.85],[0,0,0],'mane','');
+shape('chest blaze',[0,-2.235,21.55],[3.35,.1,4.75],[0,0,0],'cream','blaze');
+shape('abdomen blaze',[0,-2.02,18.55],[2.65,.1,2.75],[0,0,0],'cream','blaze');
+shape('vest back',[0,2.48,21.05],[7.5,.28,7.15],[0,0,0],'cloth','jacket');
+shape('waist sash',[0,.1,16.75],[6.3,4.32,.83],[0,0,0],'leather','belt');
+shape('brass clasp',[0,-2.12,16.75],[1.15,.21,1.03],[0,0,0],'metal','buckle');
+shape('scarf collar',[0,.04,25.1],[4.4,3.98,.87],[0,0,0],'red','fold');
+shape('scarf fold',[.2,-2.1,24.82],[3.65,.38,.75],[0,-4,2],'red','fold');
+shape('scarf knot',[-1.45,-2.08,25.04],[1.0,.67,.84],[8,-20,10],'red','');
+shape('scarf tail upper',[-1.55,2.68,22.8],[1.5,.24,4.35],[-9,0,8],'red','fold');
+shape('scarf tail tip',[-1.9,3.02,19.5],[1.4,.24,2.95],[-9,-6,8],'lining','fold');
+// Refine wolf head, softer cheek silhouette and nose profile; eyes remain animated.
+shape('head volume',[0,.05,29.82],[7.35,5.55,6.1],[0,0,0],'fur','face');
+shape('lower cheek volume',[0,-.05,27.45],[5.95,4.95,1.45],[0,0,0],'muzzle','');
+shape('brow bridge',[0,-2.76,30.19],[1.2,.28,1.13],[0,0,0],'fur','');
+shape('muzzle root',[0,-3.0,27.98],[4.45,1.25,1.93],[-5,0,0],'muzzle','snout');
+shape('muzzle tip',[0,-4.04,28.08],[3.26,1.55,1.56],[-7,0,0],'cream','snout');
+shape('nose',[0,-4.92,28.4],[1.95,.38,.62],[5,0,0],'nose','nose');
+shape('mouth shadow',[0,-3.65,27.19],[3.30,2.15,.16],[0,0,0],'black','');
+shape('jaw',[0,-3.64,26.94],[3.36,2.18,.48],[0,0,0],'cream','snout');
+shape('mouth interior',[0,-3.61,27.19],[2.88,1.96,.085],[0,0,0],'black','');
+shape('tongue',[0,-3.95,27.25],[1.13,1.02,.07],[0,0,0],'ear','');
+bones.jaw[1]=[0,-2.38,27.12];
+for(const s of [-1,1]){
+ shape('eye '+s,[s*1.83,-2.82,30.02],[2.39,.105,1.68],[0,0,0],'eye',s<0?'eyeL':'eyeR');
+ shape('brow '+s,[s*1.84,-2.94,31.0],[2.44,.18,.25],[0,s*8,0],'dark','');
+ shape('lower eyelid '+s,[s*1.83,-2.9,29.13],[2.36,.13,.14],[0,0,0],'muzzle','');
+ shape('cheek tuft root '+s,[s*3.0,-.30,28.32],[1.4,3.86,2.10],[7,-s*23,s*7],'silver','');
+ shape('cheek tuft end '+s,[s*3.28,.53,27.58],[1.1,2.8,1.22],[14,-s*31,s*12],'mane','');
+ shape('upper canine '+s,[s*1.17,-4.20,27.30],[.25,.30,.43],[0,0,0],'claw','');
+ shape('fang '+s,[s*1.18,-4.10,27.13],[.22,.25,.25],[0,0,0],'claw','');
+ // Tapered ears: a single deliberate oblique axis and recessed inner plane.
+ shape('ear root '+s,[s*2.62,.51,33.58],[2.18,1.65,2.48],[9,s*18,s*10],'dark','');
+ shape('ear upper '+s,[s*2.98,.67,34.85],[1.53,1.31,1.58],[9,s*18,s*10],'mane','');
+ shape('ear tip '+s,[s*3.18,.77,35.6],[.73,.88,.93],[9,s*18,s*10],'silver','');
+ shape('inner ear '+s,[s*2.73,-.27,33.93],[1.10,.11,2.22],[9,s*18,s*10],'ear','inner');
+ bones['ear_'+s][1]=[s*2.25,.44,32.5];
+ shape('temple hair '+s,[s*3.27,.15,30.86],[.77,4.2,3.00],[8,s*13,s*12],'mane','hair');
+ shape('nape lock '+s,[s*1.93,2.78,28.87],[1.82,.45,2.66],[-13,s*17,s*7],'silver','hair');
+ shape('vest side '+s,[s*3.50,.07,21.11],[.29,4.75,6.0],[0,s*5,0],'cloth','jacket');
+ shape('vest front '+s,[s*2.62,-2.34,21.07],[1.94,.19,5.96],[0,s*5,0],'cloth','jacket');
+ shape('lapel '+s,[s*1.91,-2.52,23.05],[.67,.16,2.87],[6,-s*17,s*4],'lining','lapel');
+ shape('hip coat panel '+s,[s*2.82,.48,14.05],[.73,3.88,3.8],[-6,-s*6,s*3],'cloth','jacket');
+ // Connected arms taper from shoulder to wrist. Put joints at the shared segment endpoints.
+ const a=[s*4.36,.12,23.45],el=[s*5.77,.06,18.42],wr=[s*6.05,-.58,13.96],palm=[s*6.07,-.78,12.53];
+ bones['arm_'+s][1]=a;bones['forearm_'+s][1]=el;bones['hand_'+s][1]=wr;
+ shape('shoulder '+s,[s*4.34,.12,23.07],[2.75,3.72,2.65],[3,-s*12,s*3],'fur','');
+ segment('upper arm '+s,[s*4.51,.12,22.7],el,2.45,3.06,.52,'fur','');
+ segment('forearm '+s,el,wr,2.36,2.83,.65,'dark','');
+ shape('forearm mane '+s,[s*6.66,.32,17.14],[.55,1.69,1.65],[-9,-s*16,s*7],'mane','');
+ shape('wrist wrap '+s,[s*6.04,-.58,13.93],[2.46,2.82,.71],[8,0,0],'leather','belt');
+ shape('palm '+s,palm,[2.40,2.64,2.26],[7,0,0],'dark','');
+ for(let j=0;j<3;j++){
+ const x=s*(5.30+j*.77),z=11.25-(j===1?.19:0);
+ shape('finger '+s+'.'+j,[x,-.98,z],[.70,1.73,1.14],[10,0,0],'dark','');
+ shape('claw '+s+'.'+j,[x,-1.29,z-.65],[.42,.64,.62],[19,0,0],'claw','');
+ }
+ shape('thumb '+s,[s*4.89,-1.32,12.45],[.75,1.26,1.23],[9,s*22,0],'fur','');
+ shape('thumb claw '+s,[s*4.7,-1.67,11.74],[.40,.51,.60],[12,s*18,0],'claw','');
+ // Smooth-connected digitigrade chain: hip -> knee -> hock -> metatarsal.
+ const hip=[s*1.81,.10,14.84],knee=[s*1.96,-1.12,8.83],hock=[s*2.05,1.35,4.24],foot=[s*2.11,.26,1.48];
+ bones['thigh_'+s][1]=hip;bones['shin_'+s][1]=knee;bones['foot_'+s][1]=hock;
+ shape('trousers '+s,[s*1.83,-.17,13.49],[3.18,3.96,3.6],[-7,0,0],'cloth','cloth');
+ segment('thigh '+s,[s*1.86,-.27,12.56],knee,2.77,3.1,.63,'fur','');
+ shape('knee '+s,knee,[2.64,2.67,2.13],[0,0,0],'mane','');
+ segment('hock '+s,knee,hock,2.17,2.52,.56,'dark','');
+ segment('ankle '+s,hock,foot,1.83,2.0,.42,'fur','');
+ shape('paw '+s,[s*2.11,-.79,.84],[2.94,3.72,1.6],[0,0,0],'dark','');
+ for(let j=0;j<3;j++){
+ const x=s*(1.17+j*.92);
+ shape('toe '+s+'.'+j,[x,-2.56,.66],[.86,.96,1.21],[0,0,0],'fur','');
+ shape('toe claw '+s+'.'+j,[x,-3.13,.46],[.43,.56,.58],[0,0,0],'claw','');
+ }
+}
+for(let j=0;j<3;j++)shape('left bracer band '+j,[-5.98,-.18,15.05+j*.60],[2.46,2.92,.27],[8,0,0],'leather','belt');
+// Hair is sculpted as individually pitched, yawed and rolled strips, not flat diagonal boards.
+shape('hair cap',[0,.26,32.77],[7.35,5.44,1.22],[0,0,0],'mane','hair');
+shape('crown swept volume',[-.57,.30,33.42],[4.85,4.95,1.02],[8,-10,-8],'mane','hair');
+shape('nape hair',[0,2.54,30.59],[6.48,1.13,4.05],[-7,0,0],'mane','hair');
+[
+ [-2.75,-2.61,31.75,1.12,2.22,[-19,-15,-19]],
+ [-1.76,-2.84,32.05,1.22,2.17,[-16,-21,-13]],
+ [-.62,-2.88,32.49,1.26,2.09,[-23,-23,-7]],
+ [.56,-2.66,32.88,1.30,1.90,[-26,-27,7]],
+ [2.24,-2.44,32.45,1.26,2.14,[-14,17,18]]
+].forEach(([x,y,z,w,l,r],i)=>shape('fringe lock '+i,[x,y,z],[w,.43,l],r,i===1?'silver':'mane','hair'));
+// Add tapered top swept locks, aligned to the large head mass.
+for(let i=0;i<3;i++)box('crown lock '+i,'head',[-1.55+i*1.1,.45+i*.19,33.9-i*.13],[1.35,3.9,.55],[7+i*4,-9-i*3,-15+i*7],'mane','hair');
+const ts=[[0,2.0,15.7],[0,4.15,14.55],[0,6.55,13.42],[0,8.86,13.4],[0,10.42,14.18],[0,11.4,14.84]];
+const tn=['tail root','tail mid 1','tail mid 2','tail end','tail point'];
+for(let i=0;i<5;i++){segment(tn[i],ts[i],ts[i+1],[2.12,2.8,2.94,2.05,1.12][i],[2.15,2.68,2.75,2.02,1.1][i],.42,['dark','fur','mane','silver','cream'][i],'');}
+for(let i=0;i<4;i++)bones['tail_'+i][1]=ts[i];
+// Use quieter textile/fur shades, with crisp controlled accents.
+for(const [k,colors] of Object.entries({
+ fur:'3d404a 4c5260 616c79 75818d 9faab0',dark:'222733 303846 414b58 586373 75818e',
+ mane:'333943 424c59 596674 74818e 9ba7ae',silver:'5a6572 7b8792 929da4 b4bbbd d8d9d5',
+ cream:'918679 a99c8b c8b9a5 e0d0b9 f0e1cb',cloth:'171d29 222c39 303e4d 46596a 697c8e',
+ red:'502831 753b45 9a4e53 b86a6a db9290'}))palette[k]=colors.split(' ').map(x=>'#'+x);
 export const geometryCount=parts.length;
-if(Object.keys(bones).length!==26||parts.length!==127)throw Error('V3 geometry count mismatch '+parts.length);
+if(Object.keys(bones).length!==26||parts.length!==130)throw Error('V3 geometry count mismatch '+parts.length);
