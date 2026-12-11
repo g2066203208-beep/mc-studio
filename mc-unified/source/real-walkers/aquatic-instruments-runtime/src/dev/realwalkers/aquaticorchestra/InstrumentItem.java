@@ -46,7 +46,7 @@ public final class InstrumentItem extends Item {
         // The saxophone has an explicit local input-driven practice surface,
         // never fall back to its old prerecorded automatic performance.
         var itemId=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(this);
-        if(itemId.getNamespace().equals(AquaticOrchestra.ID)&&(itemId.getPath().equals("saxophone")||itemId.getPath().equals("trumpet")||itemId.getPath().equals("theremin")||itemId.getPath().equals("trombone")||itemId.getPath().equals("handpan")||itemId.getPath().equals("cello")||itemId.getPath().equals("harp")||itemId.getPath().equals("sampler")||itemId.getPath().equals("recorder")||itemId.getPath().equals("flute")||itemId.getPath().equals("violin")))
+        if(itemId.getNamespace().equals(AquaticOrchestra.ID)&&(itemId.getPath().equals("saxophone")||itemId.getPath().equals("trumpet")||itemId.getPath().equals("theremin")||itemId.getPath().equals("trombone")||itemId.getPath().equals("horn")||itemId.getPath().equals("handpan")||itemId.getPath().equals("cello")||itemId.getPath().equals("harp")||itemId.getPath().equals("sampler")||itemId.getPath().equals("recorder")||itemId.getPath().equals("flute")||itemId.getPath().equals("violin")))
             return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
         int keyboard=PianoSession.kind(stack);
         if (keyboard>=0) {
