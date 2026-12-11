@@ -8,6 +8,7 @@ import com.mojang.logging.LogUtils;
 import dev.realwalkers.worldgen.NationLayoutPlanner.*;
 import dev.realwalkers.NationWalkerProbe;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
@@ -37,7 +38,8 @@ public final class NationSurvey {
     private static final Map<MinecraftServer, Survey> ACTIVE = new WeakHashMap<>();
 
     private record Survey(CommandSourceStack source, ServerLevel level, Cell center, int radius,
-                          Map<Cell, Ground> survey, int cursor, int coverageCount, CompletableFuture<Plan> result) {}
+                          Map<Cell, Ground> survey, int cursor, int coverageCount, CompletableFuture<SurveyResult> result) {}
+    private record SurveyResult(Plan plan, Map.Entry<Cell,Ground> lowestFooting) {}
     private static final Map<ServerLevel, Plan> LATEST = new WeakHashMap<>();
     private static final Map<MinecraftServer, RoadCheck> CHECKS = new WeakHashMap<>();
     private record Probe(ServerLevel level, NationWalkerProbe runner) {}
@@ -53,6 +55,7 @@ public final class NationSurvey {
         if (!ENABLED) return;
         event.getDispatcher().register(Commands.literal("nationplan")
             .requires(s -> s.hasPermission(2))
+            .then(Commands.literal("archive").executes(c->replayArchive(c.getSource())))
             .then(Commands.argument("radius_chunks", IntegerArgumentType.integer(24, 64))
                 .executes(c -> start(c.getSource(), IntegerArgumentType.getInteger(c,"radius_chunks")))));
         var distance=Commands.argument("east_blocks",IntegerArgumentType.integer(4,48))
@@ -175,6 +178,37 @@ public final class NationSurvey {
             check.x1,check.z1,check.x2,check.z2);
     }
 
+    private static int replayArchive(CommandSourceStack source) {
+        ServerLevel level=source.getLevel();
+        if(!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer()) || CHECKS.containsKey(level.getServer())){
+            source.sendFailure(Component.literal("Archive replay needs the Overworld and no survey in progress."));
+            return 0;
+        }
+        var coverage=NationSurveyCoverage.get(level).snapshot();
+        if(coverage.isEmpty()){
+            source.sendFailure(Component.literal("Nothing recorded yet. Use /nationplan 24 first."));
+            return 0;
+        }
+        BlockPos origin=BlockPos.containing(source.getPosition());
+        var center=new Cell(origin.getX()>>4,origin.getZ()>>4);
+        long seed=level.getSeed();
+        var future=CompletableFuture.supplyAsync(()->solve(coverage,center,seed));
+        ACTIVE.put(level.getServer(),new Survey(source,level,center,0,Map.of(),0,coverage.size(),future));
+        source.sendSuccess(()->Component.literal("Replaying "+coverage.size()+
+            " archived terrain observations. No chunk loading, block placement or population changes."),false);
+        return 1;
+    }
+
+    private static SurveyResult solve(Map<Cell,Ground> snapshot, Cell center, long seed){
+        var plan=NationLayoutPlanner.plan(snapshot,center,Rules.firstRegion(),seed);
+        var low=snapshot.entrySet().stream()
+            .filter(e->e.getValue().dry()&&e.getValue().clear()&&e.getValue().buildableFraction()>=.68)
+            .min(Comparator.<Map.Entry<Cell,Ground>>comparingInt(e->e.getValue().elevation())
+                .thenComparingDouble(e->e.getKey().distance(center))
+                .thenComparingInt(e->e.getKey().x()).thenComparingInt(e->e.getKey().z())).orElse(null);
+        return new SurveyResult(plan,low);
+    }
+
     private static int start(CommandSourceStack source, int radius) {
         ServerLevel level = source.getLevel();
         if (!level.dimension().equals(Level.OVERWORLD) || ACTIVE.containsKey(level.getServer()) || CHECKS.containsKey(level.getServer())) {
@@ -200,15 +234,21 @@ public final class NationSurvey {
             if (!batch.result.isDone()) return;
             ACTIVE.remove(server);
             try {
-                Plan plan = batch.result.join();
+                SurveyResult report=batch.result.join();
+                Plan plan=report.plan;
                 LATEST.put(batch.level, plan);
-                batch.source.sendSuccess(() -> Component.literal("Surveyed " + batch.survey.size() +
-                    " loaded chunks this pass; " + batch.coverageCount + " recorded in the region; placed no blocks. Suggested " + plan.places().size() + " sites, " +
+                batch.source.sendSuccess(() -> Component.literal((batch.radius==0?"Archive replay: "+batch.coverageCount+
+                    " recorded chunks; ":"Surveyed "+batch.survey.size()+" loaded chunks this pass; "+
+                    batch.coverageCount+" recorded in the region; ")+"placed no blocks. Suggested " + plan.places().size() + " sites, " +
                     plan.roads().size() + " regional corridors; missing capitals/towns: " +
                     plan.missingCapitals() + "/" + plan.missingTowns()), false);
                 plan.places().forEach(site -> batch.source.sendSuccess(() -> Component.literal(site.id() + " " +
                     site.country() + " at x=" + (site.at().x() * 16 + 8) + " z=" + (site.at().z() * 16 + 8)), false));
-                LogUtils.getLogger().info("[Nation Survey] fresh={}, region={}, plan={}", batch.survey.size(),batch.coverageCount,plan);
+                var low=report.lowestFooting;
+                if(low!=null)batch.source.sendSuccess(()->Component.literal("Lowest dry, reasonably flat footing in sample: "+
+                    (low.getKey().x()*16+8)+", "+low.getValue().elevation()+", "+(low.getKey().z()*16+8)),false);
+                LogUtils.getLogger().info("[Nation Survey] fresh={}, region={}, mode={}, low={}, plan={}",
+                    batch.survey.size(),batch.coverageCount,batch.radius==0?"archive":"local",low,plan);
             } catch (RuntimeException error) {
                 LogUtils.getLogger().warn("Nation survey solver failed", error);
                 batch.source.sendFailure(Component.literal("Nation survey failed without terrain edits."));
@@ -221,7 +261,7 @@ public final class NationSurvey {
             if (!batch.level.getChunkSource().hasChunk(c.x(),c.z())) continue;
             batch.survey.put(c,sampleLoaded(batch.level,c));
         }
-        CompletableFuture<Plan> future = null;
+        CompletableFuture<SurveyResult> future = null;
         int coverageCount = 0;
         if (end == width * width) {
             var coverage = NationSurveyCoverage.get(batch.level);
@@ -229,7 +269,7 @@ public final class NationSurvey {
             var snapshot = coverage.window(batch.center,batch.radius);
             coverageCount = snapshot.size();
             long seed = batch.level.getSeed();
-            future = CompletableFuture.supplyAsync(() -> NationLayoutPlanner.plan(snapshot,batch.center,Rules.firstRegion(),seed));
+            future = CompletableFuture.supplyAsync(() -> solve(snapshot,batch.center,seed));
         }
         ACTIVE.put(server,new Survey(batch.source,batch.level,batch.center,batch.radius,batch.survey,end,coverageCount,future));
     }

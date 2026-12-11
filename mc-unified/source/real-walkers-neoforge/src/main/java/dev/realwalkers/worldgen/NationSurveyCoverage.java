@@ -34,6 +34,7 @@ final class NationSurveyCoverage extends SavedData {
         }
         setDirty();
     }
+    Map<Cell, Ground> snapshot() { return Map.copyOf(cells); }
     Map<Cell, Ground> window(Cell center, int radius) {
         var answer = new HashMap<Cell, Ground>();
         cells.forEach((cell, ground) -> {
