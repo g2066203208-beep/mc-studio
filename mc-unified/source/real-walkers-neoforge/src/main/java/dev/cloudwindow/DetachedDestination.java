@@ -69,6 +69,8 @@ final class DetachedDestination implements AutoCloseable {
    private final ArrayDeque<SectionPos> pending = new ArrayDeque<>();
    private final ArrayList<DetachedDestination.Compiled> gpuMeshes = new ArrayList<>();
    private boolean failed;
+   private boolean firstModelReady;
+   private final java.util.LinkedHashSet<SectionPos> dirtyLive=new java.util.LinkedHashSet<>();
    private int installed;
    private final int viewDistance;
    private final int surfaceAnchorY;
@@ -186,10 +188,13 @@ final class DetachedDestination implements AutoCloseable {
    }
 
    void prepareNextMesh() {
-      if(this.pending.isEmpty()||this.failed||this.closed)return;
-      SectionPos section=this.pending.removeFirst();
+      if(this.failed||this.closed)return;
+      boolean refresh=this.pending.isEmpty();
+      if(refresh&&dirtyLive.isEmpty())return;
+      SectionPos section=refresh?dirtyLive.removeFirst():this.pending.removeFirst();
       try {
-         RenderChunkRegion region=this.regions.createRegion(this.level,section);
+         RenderChunkRegion region=(refresh?new RenderRegionCache():this.regions).createRegion(this.level,section);
+         java.util.List<Compiled> toReplace=refresh?gpuMeshes.stream().filter(m->m.section().equals(section)).toList():java.util.List.of();
          if(region!=null) {
             if(reuseCompileBuffers){
                if(compileBuffers==null)compileBuffers=newCompileBuffers();
@@ -204,7 +209,13 @@ final class DetachedDestination implements AutoCloseable {
             }
             compiledSections++;
          }
-         if(this.pending.isEmpty()) {
+         if(refresh){
+            gpuMeshes.removeAll(toReplace);
+            toReplace.forEach(m->m.geometry().close());
+            if(dirtyLive.isEmpty())closeCompileBuffers();
+            LOG.info("PORTAL_LIVE_BLOCK rebuilt visible section={} while detached",section);
+         }else if(this.pending.isEmpty()) {
+            firstModelReady=true;
             closeCompileBuffers();
             LOG.info("NATIVE_DETACHED uploaded {} genuine 3D layer meshes for {}",gpuMeshes.size(),level.dimension().location());
             if(reuseCompileBuffers)LOG.info("NATIVE_DETACHED compile packs={} sections={}",packAllocations,compiledSections);
@@ -245,8 +256,21 @@ final class DetachedDestination implements AutoCloseable {
       } finally {result.release();}
    }
 
+   boolean liveBlock(BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
+      if(!modelReady()||!level.hasChunkAt(pos)||Math.abs((pos.getY()>>4)-(surfaceAnchorY>>4))>1)return false;
+      var center=SectionPos.of(pos);
+      if(dirtyLive.size()>128||!level.setBlock(pos,state,net.minecraft.world.level.block.Block.UPDATE_CLIENTS))return false;
+      dirtyLive.add(center);
+      for(var direction:net.minecraft.core.Direction.values()){
+         BlockPos neighbor=pos.relative(direction);
+         SectionPos section=SectionPos.of(neighbor);
+         if(!section.equals(center)&&level.hasChunkAt(neighbor)&&Math.abs(section.y()-(surfaceAnchorY>>4))<=1)dirtyLive.add(section);
+      }
+      return true;
+   }
+
    boolean modelReady() {
-      return !this.closed && !this.failed && this.pending.isEmpty() && !this.gpuMeshes.isEmpty();
+      return !this.closed && !this.failed && firstModelReady && !this.gpuMeshes.isEmpty();
    }
 
    // ABI retained for the recovered PreviewClient aperture renderer.
@@ -434,6 +458,7 @@ final class DetachedDestination implements AutoCloseable {
 
       this.gpuMeshes.clear();
       this.pending.clear();
+      this.dirtyLive.clear();
       if(cloudSheet!=null)cloudSheet.close();
       this.renderer.close();
    }

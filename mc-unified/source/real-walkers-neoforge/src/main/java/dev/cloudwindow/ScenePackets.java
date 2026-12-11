@@ -45,6 +45,14 @@ final class ScenePackets {
       }
    }
 
+   record VisibleBlock(UUID gate,ResourceLocation dimension,net.minecraft.core.BlockPos pos,int state) implements CustomPacketPayload {
+      static final Type<VisibleBlock> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("native_cloud_window","visible_block"));
+      static final StreamCodec<RegistryFriendlyByteBuf,VisibleBlock> CODEC=StreamCodec.of(
+         (b,v)->{b.writeUUID(v.gate);b.writeResourceLocation(v.dimension);b.writeBlockPos(v.pos);b.writeVarInt(v.state);},
+         b->new VisibleBlock(b.readUUID(),b.readResourceLocation(),b.readBlockPos(),b.readVarInt()));
+      @Override public Type<VisibleBlock> type(){return TYPE;}
+   }
+
    static record Ready(UUID gate) implements CustomPacketPayload {
       static final Type<ScenePackets.Ready> TYPE = new Type(ResourceLocation.fromNamespaceAndPath("native_cloud_window", "scene_ready"));
       static final StreamCodec<RegistryFriendlyByteBuf, ScenePackets.Ready> CODEC = StreamCodec.of(

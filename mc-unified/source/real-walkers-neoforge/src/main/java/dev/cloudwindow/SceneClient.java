@@ -228,6 +228,24 @@ public final class SceneClient {
       reportedPreservedUse=false;
    }
 
+   static void receiveVisibleBlock(ScenePackets.VisibleBlock packet){
+      if(!NativeCloud.LIVE_BLOCK_QA)return;
+      var mc=Minecraft.getInstance();
+      Stage candidate=preservedSurvey!=null&&preservedSurvey.gate.equals(packet.gate())?preservedSurvey:stage;
+      if(candidate==null||candidate.detached==null||candidate.connection!=mc.getConnection()
+         ||candidate.source!=mc.level||!candidate.gate.equals(packet.gate())||!candidate.dimension.equals(packet.dimension())
+         ||candidate.adopted||!candidate.acknowledged
+         ||!candidate.containsChunk(packet.pos().getX()>>4,packet.pos().getZ()>>4))return;
+      int id=packet.state();
+      if(id<0||id>=net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.size())return;
+      if(candidate.detached.liveBlock(packet.pos(),net.minecraft.world.level.block.Block.stateById(id))){
+         // The serialized starting snapshot no longer proves equivalence for this column.
+         candidate.payloads.remove(ChunkPos.asLong(packet.pos().getX()>>4,packet.pos().getZ()>>4));
+         LOG.info("PORTAL_LIVE_BLOCK applied destination={} pos={} state={} while active={}",packet.dimension(),
+            packet.pos(),id,mc.level.dimension().location());
+      }
+   }
+
    static boolean receive(ScenePackets.Piece var0) {
       Minecraft mc=Minecraft.getInstance();
       ClientLevel source=mc.level;
@@ -342,7 +360,10 @@ public final class SceneClient {
       REMOTE.expire(System.nanoTime());
       if(preservedSurvey!=null){
          if(!liveRotationSurvey(preservedSurvey))discardSurvey();
-         else if(preservedSurvey.detached!=null)PortalLevelRendererQa.prepare(Minecraft.getInstance(),preservedSurvey.detached.level);
+         else if(preservedSurvey.detached!=null){
+            PortalLevelRendererQa.prepare(Minecraft.getInstance(),preservedSurvey.detached.level);
+            preservedSurvey.detached.prepareNextMesh();
+         }
       }
       if (carry != null) {
          if (carry.lease.expired(System.nanoTime())) {

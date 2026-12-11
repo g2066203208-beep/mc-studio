@@ -43,6 +43,7 @@
     "NativeCloudAperturePriorityMixin",
     "NativeCloudTransportTraceMixin",
     "NativeCloudSableGuardMixin",
+    "PortalLiveBlockUpdateMixin",
     "SableHandoffInputTraceMixin"
   ]
 }

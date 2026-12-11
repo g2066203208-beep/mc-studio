@@ -58,6 +58,7 @@ public final class NativeCloud {
    private static final TicketType<BlockPos> APPROACH = TicketType.create("native_cloud_approach", Vec3i::compareTo, 65);
    private static final BlockPos MAIN_PANE = new BlockPos(0, Gate.ALTITUDE, 0);
    private static final BlockPos HEAVEN_PANE = new BlockPos(0, 127, 0);
+   static final boolean LIVE_BLOCK_QA=Boolean.getBoolean("nativecloud.liveBlockDeltaQa");
    private static final boolean CROSS_TEST = Boolean.getBoolean("nativecloud.nativeTransportTest");
 
    public NativeCloud(IEventBus var1) {
@@ -74,6 +75,7 @@ public final class NativeCloud {
                   var1.reply(new Ready(var0x.gate()));
                }
             }))
+         .playToClient(ScenePackets.VisibleBlock.TYPE,ScenePackets.VisibleBlock.CODEC,(p,c)->c.enqueueWork(()->SceneClient.receiveVisibleBlock(p)))
          .playToServer(Ready.TYPE, Ready.CODEC, (var0x, var1) -> var1.enqueueWork(() -> {
                if (!(var1.player() instanceof ServerPlayer player)) return;
                for (Open aperture : active.values()) {
@@ -108,6 +110,26 @@ public final class NativeCloud {
                }
                var2.flights.clear();
             };
+         }
+      }
+   }
+
+   // Captured from the same ServerLevel callback used to notify ordinary chunk watchers.
+   public static void destinationBlockChanged(ServerLevel level,BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
+      if(!LIVE_BLOCK_QA||active.isEmpty()||!level.getServer().isSameThread())return;
+      for(var aperture:active.values()){
+         if(aperture.dst!=level||!level.hasChunkAt(pos))continue;
+         int width=coverage(aperture),x=pos.getX()>>4,z=pos.getZ()>>4,sy=pos.getY()>>4;
+         if(!HeavenReturnWindow.contains(firstChunk(aperture.center.getX(),width),x,width)||
+            !HeavenReturnWindow.contains(firstChunk(aperture.center.getZ(),width),z,width)||
+            Math.abs(sy-(captureHeight(aperture)>>4))>1)continue;
+         for(var entry:aperture.flights.entrySet()){
+            var flight=entry.getValue();
+            if(!flight.sceneReady)continue;
+            // A bounded set coalesces multiple updates to the same position per server tick.
+            if(flight.liveBlocks.size()<64||flight.liveBlocks.containsKey(pos))
+               flight.liveBlocks.put(pos.immutable(),net.minecraft.world.level.block.Block.getId(state));
+            else flight.liveOverflow=true;
          }
       }
    }
@@ -154,6 +176,14 @@ public final class NativeCloud {
          for(ServerPlayer player:List.copyOf(aperture.a.source().players())){
             if(chosen.get(player.getUUID())!=aperture||player.serverLevel()!=aperture.a.source())continue;
             Flight flight=aperture.flights.computeIfAbsent(player.getUUID(),u->new Flight());
+            if(flight.liveOverflow){
+               LOG.warn("PORTAL_LIVE_BLOCK subscription throttled: scene {} must revalidate before crossing",flight.sceneId);
+               flight.liveBlocks.clear();flight.sceneReady=false;flight.liveOverflow=false;
+            }else if(!flight.liveBlocks.isEmpty()){
+               for(var change:flight.liveBlocks.entrySet())PacketDistributor.sendToPlayer(player,
+                  new ScenePackets.VisibleBlock(flight.sceneId,aperture.dst.dimension().location(),change.getKey(),change.getValue()));
+               flight.liveBlocks.clear();
+            }
             Vec3 eye=player.getEyePosition();
             long tick=player.serverLevel().getGameTime();
             if(ready&&!flight.sceneFailed&&flight.nextPiece<coverage(aperture)*coverage(aperture))sendNextPiece(aperture,flight,player);
@@ -373,6 +403,8 @@ public final class NativeCloud {
    }
 
    private static final class Flight {
+      final java.util.LinkedHashMap<BlockPos,Integer> liveBlocks=new java.util.LinkedHashMap<>();
+      boolean liveOverflow;
       final UUID sceneId=UUID.randomUUID();
       Vec3 previous;
       long next;
