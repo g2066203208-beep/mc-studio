@@ -59,6 +59,17 @@ const fs=require('fs'),assert=require('node:assert/strict');
   await warden.locator('#closeup').click();await warden.locator('[data-expr=sleep]').click();await warden.waitForTimeout(200);assert(await warden.evaluate(()=>wardenQA.lids.every(l=>l.visible)));await warden.locator('#canvas').screenshot({path:'werewolf-qa/'+label+'-warden-face.png'});
   await warden.getByRole('button',{name:'巨手显隐'}).click();assert(await warden.evaluate(()=>wardenQA.guardians.every(g=>!g.visible)));
   await warden.close();console.log('WARDEN_BROWSER_PASS',label,infoW);
+  const v3=await browser.newPage({viewport,deviceScaleFactor:1,hasTouch:label==='mobile',isMobile:label==='mobile'});
+  v3.on('pageerror',e=>errors.push(e.message));
+  await v3.goto(new URL('warden-v3.html',wardenUrl).href,{waitUntil:'networkidle',timeout:90000});
+  await v3.waitForFunction(()=>window.modelReady===true&&window.modelTriangles===5844,null,{timeout:20000});
+  const cv=v3.locator('#view');await v3.locator('[data-a="0"]').click();await v3.waitForTimeout(250);
+  const front=await cv.screenshot({path:'werewolf-qa/'+label+'-warden-v3-front.png'});
+  await v3.locator('[data-a="180"]').click();await v3.waitForTimeout(250);
+  const back=await cv.screenshot({path:'werewolf-qa/'+label+'-warden-v3-back.png'});
+  assert.notEqual(front.toString('base64'),back.toString('base64'),'V3 front and rear mesh must render differently');
+  await v3.locator('#head').click();await v3.waitForTimeout(250);await cv.screenshot({path:'werewolf-qa/'+label+'-warden-v3-head.png'});
+  await v3.close();console.log('WARDEN_V3_BROWSER_PASS',label,5844);
 
  }
  await browser.close();assert.deepEqual(errors,[]);

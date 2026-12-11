@@ -40,10 +40,10 @@ jobs:
           tar -xf /tmp/verified-pages/artifact.tar -C viewer
           for f in index.html minecraft-buildings/index.html living-skin/index.html aero-world/vendor/three.module.js aero-world/vendor/addons/controls/OrbitControls.js; do test -s "viewer/$f"; done
           echo "RECOVERED_VERIFIED_SITE run=$run"
-          # Preserve unrelated existing public output. Only overlay the character's four files.
+          # Preserve unrelated existing public output. Only overlay the character viewer and V3 editable assets.
           rm -rf viewer/werewolf
           mkdir -p viewer/werewolf
-          for f in index.html model.mjs viewer.mjs browser-test.cjs; do
+          for f in index.html model.mjs viewer.mjs browser-test.cjs warden-v3.html warden-v3-model.zip; do
             gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/viewer/werewolf/$f?ref=$GITHUB_SHA" > "viewer/werewolf/$f"
             test -s "viewer/werewolf/$f"
           done
@@ -337,4 +337,9 @@ jobs:
           grep -q 'function drawEyes' /tmp/werewolf-public-viewer.mjs
           node --check /tmp/werewolf-public-model.mjs
           node --check /tmp/werewolf-public-viewer.mjs
+          curl -fsSL --retry 5 --retry-all-errors "${url}warden-v3.html?rev=$GITHUB_SHA" -o /tmp/warden-v3-public.html
+          grep -Fq "window.modelTriangles" /tmp/warden-v3-public.html
+          curl -fsSL --retry 5 --retry-all-errors "${url}warden-v3-model.zip?rev=$GITHUB_SHA" -o /tmp/warden-v3-public.zip
+          unzip -t /tmp/warden-v3-public.zip
+          echo "WARDEN_V3_PUBLIC_HTTP_VERIFIED $url"
           echo "WEREWOLF_PUBLIC_HTTP_VERIFIED $url"
