@@ -81,6 +81,15 @@ final class SableOccupiedCrossing {
                 throw new IllegalStateException("Sable rejected checked deck association");
             double settle=0;
             destinationReady=true;
+            // The source removal packet stores only its plot slot, no dimension. The old
+            // client world is already discarded for this rider after changeDimension;
+            // sending this to the destination may untrack an unrelated hull on that slot.
+            // Only drop the migrated rider from this hull's source audience. Everyone
+            // still in the source level receives Sable's unchanged native removal.
+            boolean removedOldRecipient=hull.getTrackingPlayers().remove(rider.getUUID());
+            org.slf4j.LoggerFactory.getLogger("sable_rider_span_qa").info(
+                "SABLE_OCCUPIED_PACKET_ORDER departedRecipientRemoved={} remainingSourceObservers={}",
+                removedOldRecipient,hull.getTrackingPlayers().size());
             old.removeSubLevel(hull,SubLevelRemovalReason.REMOVED);
             if(old.getSubLevel(id)!=null||next.getSubLevel(id)!=dst)
                 throw new IllegalStateException("two hull owners after server handoff");
