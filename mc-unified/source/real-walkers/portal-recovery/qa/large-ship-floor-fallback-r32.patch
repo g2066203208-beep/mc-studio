@@ -1,0 +1,99 @@
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/SableRiderSpanLab.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/SableRiderSpanLab.java
+@@ -37,6 +37,7 @@
+     static int seamVetoTicks,postStart,postDeck;
+     static boolean attemptHandoff;
+     static final boolean SHOWCASE=Boolean.getBoolean("nativecloud.sableLargeShowcase");
++    static long lastShowcaseNativeTouch;
+     static final int TRANSFER_Y=SHOWCASE?97:192;
+     static final ShipPortalSpan.Aperture FLOOR=new ShipPortalSpan.Aperture(ShipPortalSpan.Axis.Y,127.5,-1,
+         new ShipPortalSpan.V(0,TRANSFER_Y,0));
+@@ -61,7 +62,7 @@
+                 rider=c.getSource().getPlayerOrException();
+                 var anchor=SHOWCASE?new BlockPos(0,132,0):new BlockPos(22,132,22);
+                 for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+-                    var p=anchor.offset(x,SHOWCASE?-2:-1,z);
++                    var p=anchor.offset(SHOWCASE?x*8:x,SHOWCASE?-2:-1,SHOWCASE?z*6:z);
+                     if(!level.getBlockState(p).isAir())throw new IllegalStateException("dock occupied "+p);
+                     supports.add(p);
+                     level.setBlockAndUpdate(p,net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState());
+@@ -145,6 +146,7 @@
+                 observedVerticalVelocity=rider.getDeltaMovement().y;
+                 observedGround=rider.onGround();
+                 if(deckContact){
++                    lastShowcaseNativeTouch=e.getServer().getTickCount();
+                     DeckSeamGateLease.noteNativeContact(rider,craft.getUniqueId(),apertureEpoch,
+                         new net.minecraft.world.phys.Vec3(local.x,local.y,local.z),SableRiderSpanLab::liveLeaseProbe);
+                     onDeck++;minDeckX=Math.min(minDeckX,local.x);maxDeckX=Math.max(maxDeckX,local.x);
+@@ -194,6 +196,20 @@
+             }
+         }catch(RuntimeException x){expires=0;SableOccupiedScenePrewarm.discard(rider);DeckSeamGateLease.discard(rider);LOG.error("SABLE_RIDER_SPAN_FAIL",x);}
+     }
++    static boolean keepTestRiderWithHull(net.minecraft.world.entity.Entity entity) {
++        if(!SHOWCASE||entity!=rider||craft==null||expires==0||!setup||!released||
++           !rider.isAlive()||rider.isSpectator()||rider.serverLevel()!=craft.getLevel())return false;
++        int tick=rider.server.getTickCount();
++        if(tick<lastShowcaseNativeTouch||tick-lastShowcaseNativeTouch>4)return false;
++        // Broad y=100 fallback must not bypass the active same-hull contract.
++        // This only vetoes individual travel. It cannot move or attach the rider.
++        var at=rider.position();
++        var f=craft.logicalPose().transformPositionInverse(new Vector3d(at.x,at.y,at.z));
++        var box=craft.getPlot().getBoundingBox();
++        return f.x>=box.minX()-.32&&f.x<=box.maxX()+1.32&&
++            f.z>=box.minZ()-.32&&f.z<=box.maxZ()+1.32&&
++            f.y>=box.minY()-.85&&f.y<=box.maxY()+2.3;
++    }
+     private static DeckSeamGateLease.Probe liveLeaseProbe(net.minecraft.server.level.ServerPlayer p){
+         if(craft==null||!released||expires==0||p.serverLevel()!=craft.getLevel())return null;
+         if(!spanNow().straddles())return new DeckSeamGateLease.Probe(craft.getUniqueId(),apertureEpoch,false,false,null);
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/SableOccupiedScenePrewarm.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/SableOccupiedScenePrewarm.java
+@@ -19,7 +19,7 @@
+     public static final boolean ENABLED=Boolean.getBoolean("nativecloud.sableOccupiedPreparedSceneQa");
+     private static final boolean ADOPT=Boolean.getBoolean("nativecloud.detachedAdoptTest");
+     private static final long LIFE=240;
+-    static final int WIDTH=2;
++    static final int WIDTH=Boolean.getBoolean("nativecloud.sableLargeShowcase")?4:2;
+     static final int COUNT=WIDTH*WIDTH;
+     private static final int MAX_PACKET_BYTES=900_000;
+     private static final org.slf4j.Logger LOG=LoggerFactory.getLogger("sable_occupied_scene_qa");
+@@ -51,7 +51,7 @@
+         if(rider.serverLevel()==destination||!rider.serverLevel().dimension().equals(angelgate.Gate.HEAVEN)
+             ||!destination.dimension().equals(net.minecraft.world.level.Level.OVERWORLD))
+             throw new IllegalStateException("fixture currently only verifies Heaven-to-Overworld occupied crossing");
+-        stage=new Stage(rider,destination,new Address(x>>4,z>>4));
++        stage=new Stage(rider,destination,new Address((x>>4)-(WIDTH==4?2:0),(z>>4)-(WIDTH==4?2:0)));
+         LOG.info("SABLE_SCENE_PREPARE {} destination={} minChunk={},{}",stage.token,destination.dimension().location(),stage.address.cx(),stage.address.cz());
+     }
+     static void pump(ServerPlayer rider){
+@@ -77,7 +77,7 @@
+             if(buffer.readableBytes()>MAX_PACKET_BYTES)throw new IllegalStateException("occupied QA scene packet too large");
+             PacketDistributor.sendToPlayer(rider,new ScenePackets.Piece(s.token,target.dimension().location(),
+                 type.location(),BiomeManager.obfuscateSeed(target.getSeed()),target.getChunkSource().getGenerator() instanceof FlatLevelSource,
+-                s.anchor,pos.x,pos.z,ByteBufUtil.getBytes(buffer)));
++                HeavenReturnWindow.encodeHeight(s.anchor,WIDTH),pos.x,pos.z,ByteBufUtil.getBytes(buffer)));
+             if(++s.next==COUNT)LOG.info("SABLE_SCENE_SENT {} chunks={} surfaceAnchorY={}",s.token,COUNT,s.anchor);
+         }finally{buffer.release();}
+     }
+@@ -93,7 +93,9 @@
+     static boolean ready(ServerPlayer p){var s=stage;return !ENABLED||s!=null&&s.player==p&&s.ack&&valid(s);}
+     static boolean validArrival(ServerPlayer p,net.minecraft.world.phys.Vec3 expected){
+         var s=stage;
+-        return !ENABLED||ready(p)&&s.address.contains(expected.x,expected.z);
++        boolean valid=!ENABLED||ready(p)&&s.address.contains(expected.x,expected.z);
++        if(!valid)LOG.warn("SABLE_SCENE_INVALID active={} ack={} source={} position={} address={}",s!=null,s!=null&&s.ack,p.serverLevel().dimension().location(),expected,s==null?null:s.address);
++        return valid;
+     }
+     static void discard(ServerPlayer rider){if(stage!=null&&stage.player==rider)stage=null;}
+     private static boolean valid(Stage s){return s.player.serverLevel()==s.source&&!s.player.hasDisconnected()&&s.source.getGameTime()-s.start<=LIFE;}
+--- a/mc-unified/source/real-walkers/portal-recovery/src/dev/cloudwindow/SableAttachmentGuard.java
++++ b/mc-unified/source/real-walkers/portal-recovery/src/dev/cloudwindow/SableAttachmentGuard.java
+@@ -40,7 +40,7 @@
+     }
+ 
+     public static boolean allowCrossing(Entity entity,String route){
+-        boolean seamVeto=DeckSeamGateLease.veto(entity);
++        boolean seamVeto=DeckSeamGateLease.veto(entity)||SableRiderSpanLab.keepTestRiderWithHull(entity);
+         if(!seamVeto&&canTravelIndividually(entity))return true;
+         if(Boolean.getBoolean("nativecloud.sableGuardQa")&&entity.getTags().contains("dot_gate_sable_qa")){
+             org.slf4j.LoggerFactory.getLogger("native_cloud_sable_qa").info(
