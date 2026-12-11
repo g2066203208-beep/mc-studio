@@ -1,0 +1,85 @@
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/ApertureWidthQa.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/ApertureWidthQa.java
+@@ -4,5 +4,13 @@
+ public final class ApertureWidthQa {
+     static final int SIDE=Boolean.getBoolean("nativecloud.widePreviewQa")?Math.max(9,Math.min(40,Integer.getInteger("nativecloud.previewWidthQa",9))):1;
+     static final double HALF=SIDE*.5;
++    static double viewDistanceSquared(double dx,double dy,double dz) {
++        // The 40-block disk test must cover the 40-block square footprint.
++        // Retain the old center-distance policy for an ordinary one-block opening.
++        if(SIDE<=1)return dx*dx+dy*dy+dz*dz;
++        double shortX=Math.max(0,Math.abs(dx)-HALF);
++        double shortZ=Math.max(0,Math.abs(dz)-HALF);
++        return shortX*shortX+dy*dy+shortZ*shortZ;
++    }
+     private ApertureWidthQa(){}
+ }
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/NativeCloud.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/NativeCloud.java
+@@ -80,7 +80,7 @@
+                   Flight flight = aperture.flights.get(player.getUUID());
+                   if (flight != null && flight.sceneId.equals(var0x.gate())
+                      && flight.nextPiece == coverage(aperture)*coverage(aperture) && player.serverLevel() == aperture.a.source()
+-                     && player.distanceToSqr(aperture.a.origin()) < 256.0) {
++                     && previewDistanceSq(player.position(),aperture.a.origin()) < 256.0) {
+                      flight.sceneReady = true;
+                      break;
+                   }
+@@ -130,7 +130,7 @@
+          double distance=256.0;
+          for (Open aperture: apertures) {
+             if (player.serverLevel()!=aperture.a.source()) continue;
+-            double candidate=player.distanceToSqr(aperture.a.origin());
++            double candidate=previewDistanceSq(player.position(),aperture.a.origin());
+             if (candidate<distance) { nearest=aperture; distance=candidate; }
+          }
+          if(nearest!=null) chosen.put(player.getUUID(),nearest);
+@@ -326,6 +326,9 @@
+          && (var0 instanceof LivingEntity || var0 instanceof ItemEntity || var0 instanceof Projectile || var0 instanceof FallingBlockEntity);
+    }
+ 
++   private static double previewDistanceSq(Vec3 eye,Vec3 origin){
++      return ApertureWidthQa.viewDistanceSquared(eye.x-origin.x,eye.y-origin.y,eye.z-origin.z);
++   }
+    private static int coverage(Open aperture){
+       return Boolean.getBoolean("nativecloud.panoramaFullFootprintQa") && ApertureWidthQa.SIDE>1 && !aperture.up()
+          ?HeavenReturnWindow.VIEWPORT:2;
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/PreviewClient.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/PreviewClient.java
+@@ -139,7 +139,7 @@
+             V var3 = new V((double)var23.getX() + 0.5, (double)var23.getY() + 0.124, (double)var23.getZ() + 0.5);
+             V var4 = NativeCloud.vec(var0.getCamera().getPosition());
+             V var5 = var3.sub(var4);
+-            if (!(var5.dot(var5) > 256.0)) {
++            if (!(ApertureWidthQa.viewDistanceSquared(var5.x(),var5.y(),var5.z()) > 256.0)) {
+                double var6 = current.upward() ? -1.0 : 1.0;
+                V var8 = targetBase(current).sub(new V(current.targetX(), current.targetY(), current.targetZ())).add(var3);
+                if ((var4.y() - var3.y()) * var6 <= 0.0) {
+--- a/mc-unified/source/real-walkers/portal-recovery/qa/SableRiderSpanLab.java
++++ b/mc-unified/source/real-walkers/portal-recovery/qa/SableRiderSpanLab.java
+@@ -78,7 +78,13 @@
+                 blocks=List.copyOf(local);
+                 if((!SHOWCASE&&blocks.size()!=9)||(SHOWCASE&&blocks.size()<520))throw new IllegalStateException("deck size mismatch");
+                 deck=new BlockPos((b.minX()+b.maxX())/2,SHOWCASE?b.minY()+1:b.maxY(),(b.minZ()+b.maxZ())/2);
+-                if(SHOWCASE)setup=true; // Real boarding only; no teleport or forced tracking on the origin side.
++                if(SHOWCASE){
++                    // Real boarding only. All captures use normal grounded survival input.
++                    rider.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
++                    rider.getAbilities().flying=false;
++                    rider.onUpdateAbilities();
++                    setup=true;
++                }
+                 if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
+                 expires=server.getTickCount()+(SHOWCASE?480:SableOccupiedScenePrewarm.ENABLED?240:140);
+                 LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}",blocks.size());
+@@ -140,8 +146,8 @@
+             if(ownsWorld){
+                 var sample=SableNativeDeck.sample(rider,craft);
+                 deckContact=sample.evidence()==SableNativeDeck.Evidence.FRESH_DECK;
+-                if(SHOWCASE&&age%10==0&&!released)LOG.info("SABLE_SHOWCASE_BOARDING age={} feet={} evidence={} ground={}",
+-                    age,rider.position(),sample.evidence(),rider.onGround());
++                if(SHOWCASE&&age%10==0&&!released)LOG.info("SABLE_SHOWCASE_BOARDING age={} feet={} evidence={} ground={} flying={}",
++                    age,rider.position(),sample.evidence(),rider.onGround(),rider.getAbilities().flying);
+                 var local=craft.logicalPose().transformPositionInverse(new Vector3d(rider.getX(),rider.getY(),rider.getZ()));
+                 observedLocal=local;
+                 observedEvidence=sample.evidence();
