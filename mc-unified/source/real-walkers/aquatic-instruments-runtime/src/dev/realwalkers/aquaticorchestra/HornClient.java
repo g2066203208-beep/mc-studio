@@ -33,6 +33,7 @@ public final class HornClient {
     private static Note tone;
     private static int band,valves,countdown;
     private static float yaw;
+    private static boolean paused, traceReleasePending;
     private static ResourceLocation id(String path){return ResourceLocation.fromNamespaceAndPath(AquaticOrchestra.ID,path);}
 
     @SubscribeEvent public static void mouse(InputEvent.MouseButton.Pre e){
@@ -84,17 +85,41 @@ public final class HornClient {
     private static int key(Minecraft mc,int glfw,int bit){
         return GLFW.glfwGetKey(mc.getWindow().getWindow(),glfw)==GLFW.GLFW_PRESS?bit:0;
     }
-    private static void close(){if(input!=null)input.suspend();input=null;stack=null;level=null;tone=null;}
+    private static void close(){
+        if(input!=null){
+            input.suspend();
+            if(TRACE)System.out.println("AQUA_HORN close");
+        }
+        input=null;stack=null;level=null;tone=null;
+        paused=false;traceReleasePending=false;
+    }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         if(input==null)return;
         var mc=Minecraft.getInstance();
         if(mc.player==null||mc.level!=level||mc.player.getMainHandItem()!=stack||!mc.player.isAlive()||mc.player.isSpectator()){
             close();return;
         }
-        if(mc.screen!=null||!mc.isWindowActive()){input.suspend();return;}
+        if(mc.screen!=null||!mc.isWindowActive()){
+            if(!paused){
+                paused=true;
+                if(TRACE)System.out.println("AQUA_HORN suspend");
+                input.suspend();
+            }
+            return;
+        }
+        boolean attackDown=breath(mc);
+        if(paused){
+            paused=false;
+            traceReleasePending=TRACE&&attackDown;
+            if(TRACE)System.out.println("AQUA_HORN resume held="+attackDown);
+        }
+        if(traceReleasePending&&!attackDown){
+            traceReleasePending=false;
+            System.out.println("AQUA_HORN release-after-resume");
+        }
         valves=key(mc,GLFW.GLFW_KEY_Z,1)|key(mc,GLFW.GLFW_KEY_X,2)|key(mc,GLFW.GLFW_KEY_C,4);
-        if(countdown>0){if(--countdown==0&&breath(mc))input.suspend();return;}
-        var result=input.tick(band,valves,breath(mc));
+        if(countdown>0){if(--countdown==0&&attackDown)input.suspend();return;}
+        var result=input.tick(band,valves,attackDown);
         if(TRACE&&result!=HornEchoPerformance.Result.NONE)
             System.out.println("AQUA_HORN judged="+result+" hits="+input.hits());
     }
