@@ -1,4 +1,8 @@
-# 阵营国家地形 v1
+# 阵营国家地形
+
+现行底座是 [JJThunder 国家主世界](jjthunder-nations.md)，不与其他地形包叠加。见[第 14 轮实机地形与勘测](jjthunder-flyover-round14.md)。
+
+## 历史方案：Tectonic v1
 
 底座：[Tectonic 3.0.28，Minecraft 1.21.1 / NeoForge](https://modrinth.com/mod/tectonic/version/n4iyW7aB)。
 先只装一个主世界地形生成器；不叠 Terralith 或 Lithosphere，避免把地形问题、群系问题和 NPC 放置问题同时混进第一轮。
