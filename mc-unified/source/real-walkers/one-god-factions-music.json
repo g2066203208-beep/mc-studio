@@ -150,7 +150,7 @@
         "mood": "精准、效率、生产力；机械咬合、强劲贝斯。",
         "culturalConflict": "鄙视自然派的不规则与奥术派的不可预测。",
         "note": "工业合成器及机械音色需验收。",
-        "status": "direction_proposal_not_generated",
+        "status": "theme_candidates_generated_pending_user_selection",
         "primaryGenre": "Funk",
         "fusionGenres": [
           "Industrial Electro",
@@ -162,7 +162,9 @@
           "electric keys",
           "sampler",
           "drums"
-        ]
+        ],
+        "themeManifest": "one-god-industry-theme.json",
+        "firstThemeDirection": "1970s Funk × Jazz-Funk × early 1980s Boogie; melody first; industrial electronic music remains a possible variation, not required."
       }
     },
     {

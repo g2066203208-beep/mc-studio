@@ -1,0 +1,47 @@
+{
+  "title": "世界的引擎 / The Engine of the World",
+  "faction": "orange",
+  "status": "two_candidates_pending_user_selection",
+  "generation": {
+    "model": "v6-mini",
+    "instrumental": true,
+    "targetDurationSeconds": 240,
+    "durationStrict": false,
+    "creditsSpent": 10,
+    "stylePrompt": "Unforgettably melodic late-1970s funk and early-1980s boogie, soulful jazz-funk, instrumental. Immediate irresistible original melodic hook, a beautiful singable tune that works even on solo guitar, joyful confidence with a touch of yearning. Warm live electric bass, clean rhythm guitar, Rhodes electric piano, tight acoustic drums, selective soulful brass replies. Around 112 BPM, deep pocket, syncopated sixteenth notes, warm analog studio sound. Strong human groove, memorable uplifting chorus, exquisite melodic phrasing throughout, natural dynamic contrast. Melody and emotional beauty above virtuosity. No vocals, cinematic orchestra, anime scoring, harsh industrial noise, EDM drops or endless repetitive vamp. Complete natural ending.",
+    "arrangementPrompt": "[Instrumental]\n[Opening hook] Start immediately with an irresistible original bass-and-guitar phrase and a beautiful answering lead melody. Make the very first phrase memorable.\n[Theme] Develop a genuinely moving, singable melody over a deep warm funk pocket. Confident and inventive, like building something wonderful with your own hands. Let each phrase be as beautiful as the last.\n[Contrast] A more tender soulful melodic passage, then a natural return to the hook. Rich harmony only where it makes the melody more expressive. Keep the arrangement spacious and human.\n[Final theme] Bring the unforgettable melody back with an earned emotional lift and tasteful brass answers, not a wall of sound. Finish with a satisfying composed ending, complete the last phrase and allow the final chord to decay naturally. No premature fade or hard cutoff."
+  },
+  "tracks": [
+    {
+      "take": "A",
+      "sunoId": "806816df-9b24-45d5-bf1a-4b435a0aaf56",
+      "url": "https://suno.com/song/806816df-9b24-45d5-bf1a-4b435a0aaf56",
+      "durationSeconds": 239.96,
+      "providerStatus": "complete",
+      "downloaded": false,
+      "review": {
+        "method": "Suno automated listening",
+        "naturalEnding": true,
+        "openingHook": "Groove first; melody arrives around 17 seconds",
+        "observations": "Buoyant funk/boogie, bass, drums, guitar/keyboard, synth and horn-like timbres. Later repeated vamp. Both instrument identification and boundaries uncertain."
+      }
+    },
+    {
+      "take": "B",
+      "sunoId": "c9de4bd7-bc9c-4f71-bbb6-bd228b3cdad2",
+      "url": "https://suno.com/song/c9de4bd7-bc9c-4f71-bbb6-bd228b3cdad2",
+      "durationSeconds": 239.6,
+      "providerStatus": "complete",
+      "downloaded": false,
+      "review": {
+        "method": "Suno automated listening",
+        "naturalEnding": true,
+        "openingHook": "Immediate flute-like synth melody over bass motif",
+        "observations": "Upbeat funk/boogie, bright keyboard, synth layers, bass, crisp drums and faint guitar chops. Variations on central theme; repetitive groove near ending."
+      }
+    }
+  ],
+  "recommendation": "B for immediate melodic hook; subjective beauty and final choice require user listening.",
+  "rights": "Free plan generation; commercial use not cleared",
+  "notes": "未下载、未实装。保留两首候选；不自动消耗更多积分。"
+}

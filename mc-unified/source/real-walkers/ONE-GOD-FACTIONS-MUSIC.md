@@ -68,6 +68,8 @@ V3 · 基础阵营融合音乐与隐藏阵营独立音乐 · 设计记录（非�
 
 制作备注：工业合成器及机械音色需验收。
 
+首曲《世界的引擎》采用70s Funk × Jazz-Funk × 80s Boogie，旋律优先；两首候选已生成，待用户试听选择。[完整提示词与听感记录](one-god-industry-theme.json)。工业电子保留为辅助变奏。
+
 ## 04 奥术派（cyan / cyan）
 状态：active_direction
  
