@@ -34,6 +34,14 @@ public final class NationLayoutPlannerCheck {
         }
         Plan blocked=NationLayoutPlanner.plan(islands,new Cell(5,5),rules,162601);
         require(blocked.missingCapitals()==1 && blocked.roads().stream().noneMatch(r -> r.waypoints().stream().anyMatch(c -> c.x()>11)), "does not fake an isolated capital");
+        Map<Cell,Ground> braided = new HashMap<>();
+        for (int x=0;x<9;x++) for(int z=0;z<9;z++)
+            braided.put(new Cell(x,z),new Ground(125,1,true,true));
+        for (int x=22;x<66;x++) for(int z=0;z<9;z++)
+            braided.put(new Cell(x,z),new Ground(74,.95,true,true));
+        Plan paired=NationLayoutPlanner.plan(braided,new Cell(4,4),rules,162601);
+        require(paired.missingCapitals()==0 && paired.places().getFirst().at().x()>=22,
+            "prefer a valley with a real sister-city route over the preferred isolated plateau");
         System.out.println("Nation survey: spacing, connected dry corridors, deterministic selection and disconnected-island rejection passed.");
     }
     private static void require(boolean yes,String reason){if(!yes)throw new AssertionError(reason);}

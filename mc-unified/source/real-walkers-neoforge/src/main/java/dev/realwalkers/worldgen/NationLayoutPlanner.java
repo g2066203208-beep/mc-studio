@@ -5,6 +5,7 @@ import java.util.*;
 /** Plans regional links on a bounded terrain survey; never edits blocks on its own. */
 public final class NationLayoutPlanner {
     private static final int MAX_SURVEY_CELLS = 65_536;
+    private static final int CAPITAL_START_ATTEMPTS = 12;
     private static final int[][] NEIGHBORS = {{1,0},{0,1},{-1,0},{0,-1}};
     private NationLayoutPlanner() {}
 
@@ -48,12 +49,10 @@ public final class NationLayoutPlanner {
         List<Candidate> cities = candidates(terrain, true);
         List<Candidate> villages = candidates(terrain, false);
         if (cities.isEmpty()) return new Plan(List.of(), List.of(), rules.capitals, rules.towns);
-        Candidate first = cities.stream().max(Comparator.comparingDouble(
-            c -> c.quality * 2 - c.at.distance(surveyOrigin) / 64 + tie(c.at, seed))).orElseThrow();
         List<Place> places = new ArrayList<>();
         List<Route> roads = new ArrayList<>();
         Map<Cell, Tree> trees = new HashMap<>();
-        places.add(new Place("capital_1", "nation_1", true, first.at));
+        places.add(firstCapital(terrain,cities,surveyOrigin,rules,seed,trees));
         for (int i = 2; i <= rules.capitals; i++) {
             Choice pick = pick(terrain, cities, places, trees, rules, true, seed);
             if (pick == null) break;
@@ -68,6 +67,31 @@ public final class NationLayoutPlanner {
             connect(places, roads, town, pick);
         }
         return new Plan(places, roads, rules.capitals - actualCapitals, rules.towns - (places.size() - actualCapitals));
+    }
+
+    private static Place firstCapital(Map<Cell, Ground> terrain, List<Candidate> cities, Cell origin,
+                                      Rules rules, long seed, Map<Cell, Tree> cache) {
+        var ranked = new ArrayList<>(cities);
+        ranked.sort(Comparator.comparingDouble((Candidate c) ->
+            c.quality * 2 - c.at.distance(origin) / 64 + tie(c.at,seed)).reversed());
+        var fallback = new Place("capital_1","nation_1",true,ranked.getFirst().at);
+        if (rules.capitals == 1 || ranked.size() == 1) return fallback;
+        // Search only one high-ranked anchor per tile. Otherwise a nearby isolated
+        // plateau can consume the search budget on virtually identical starts.
+        Set<Cell> checkedTiles = new HashSet<>();
+        for (Candidate candidate : ranked) {
+            var tile = new Cell(Math.floorDiv(candidate.at.x,12),Math.floorDiv(candidate.at.z,12));
+            if (!checkedTiles.add(tile)) continue;
+            var city = new Place("capital_1","nation_1",true,candidate.at);
+            Map<Cell,Tree> trial = new HashMap<>();
+            if (pick(terrain,cities,List.of(city),trial,rules,true,seed) != null) {
+                cache.putAll(trial);
+                return city;
+            }
+            if (city.equals(fallback)) cache.putAll(trial);
+            if (checkedTiles.size() >= CAPITAL_START_ATTEMPTS) break;
+        }
+        return fallback;
     }
 
     private static List<Candidate> candidates(Map<Cell, Ground> terrain, boolean city) {
