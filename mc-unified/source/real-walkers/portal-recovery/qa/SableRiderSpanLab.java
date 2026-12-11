@@ -93,6 +93,20 @@ public final class SableRiderSpanLab {
             player.server.getTickCount()-postStart,beforeSable?"incoming":"handled",
             plot==craft?"expected_plot":plot!=null?"other_plot":"world",tracked==craft,player.onGround());
     }
+    public static boolean holdEarlyWorldMove(net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet){
+        if(!Boolean.getBoolean("nativecloud.sableEarlyMoveFenceQa")||postStart==0||player!=rider||craft==null
+            ||!player.server.isSameThread()||player.serverLevel()!=craft.getLevel()||!packet.hasPosition()
+            ||player.isPassenger()||!player.isAlive())return false;
+        int age=player.server.getTickCount()-postStart;
+        if(age<0||age>5||SableNativeDeck.sample(player,craft).evidence()!=SableNativeDeck.Evidence.FRESH_DECK)return false;
+        var helper=dev.ryanhcode.sable.Sable.HELPER;
+        double px=packet.getX(player.getX()),pz=packet.getZ(player.getZ());
+        if(!Double.isFinite(px)||!Double.isFinite(pz)||helper.getContaining(player.serverLevel(),px,pz)!=null
+            ||packet.getY(player.getY())>player.getY()+.24)return false;
+        LOG.info("SABLE_OCCUPIED_MOVE_FENCE held early world packet age={} intactNativeDeck=true",age);
+        return true;
+    }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         if(postStart!=0){
             var sample=SableNativeDeck.sample(rider,craft);
