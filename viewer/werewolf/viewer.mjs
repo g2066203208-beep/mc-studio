@@ -452,7 +452,7 @@ function initWarden() {
  box('staff shaft',staff,0,0,0,.07,1.45,.07,'leather');
  for(const y of [-.63,.62])box('staff ferrule '+y,staff,0,y,0,.10,.13,.10,'stone');
  const lantern=joint('lantern',root,.67,1.04,.48);
- for(let i=0;i<4;i++)box('chain '+i,lantern,0,.49-i*.08,0,.05,.08,.065,'stone',0,i*Math.PI/2);
+ for(let i=0;i<10;i++)box('chain '+i,lantern,-.06*(1-i/9),.96-i*.08,0,.045,.09,.06,'stone',0,i*Math.PI/2);
  box('lantern cap',lantern,0,.15,0,.33,.075,.33,'black');box('lantern base',lantern,0,-.23,0,.34,.085,.34,'black');
  box('lantern light core',lantern,0,-.04,0,.24,.31,.24,'glow');
  for(const x of [-.15,.15])for(const z of [-.15,.15])box('cage post '+x+' '+z,lantern,x,-.035,z,.045,.36,.045,'dark');
