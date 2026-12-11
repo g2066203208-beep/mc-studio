@@ -100,3 +100,10 @@ held two stationary straddles (600 consecutive ticks each, rider contacted all
 again. Forward transfer occurred, but destination contact was 23/24, so the
 suite correctly exited 43. The 116.2 s uncut no-shader video had long sky-only
 segments and was delivered as requested, not as compositing acceptance.
+
+R52: rear third-person, solid berth, the exact same 26×37 hull and rider did
+reach the Overworld. Native deck contact was 294/294 straddle ticks and
+24/24 initial destination ticks. Recorded 59.63 s uncut; real ocean becomes
+visible after passing, but the portal preview still lacks a clear destination
+scene and the camera later clips into the character. This was not a two-way,
+rotating, shader-pack, or visual seamlessness pass.
