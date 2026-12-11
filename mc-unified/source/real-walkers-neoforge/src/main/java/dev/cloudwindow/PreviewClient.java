@@ -279,15 +279,22 @@ public final class PreviewClient {
       }
       boolean legacy=var7.isStencilEnabled()&&drawFramebuffer==var7.frameBufferId;
       if(shader){
-         int stencilBits=GL11.glGetInteger(GL11.GL_STENCIL_BITS);
+         // Inspect the attachment of the actual draw FBO, not the legacy
+         // context-wide stencil query (which can disagree with the bound FBO).
+         int stencilObject=drawFramebuffer==0?GL11.GL_NONE:
+            org.lwjgl.opengl.GL30.glGetFramebufferAttachmentParameteri(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER,
+               org.lwjgl.opengl.GL30.GL_STENCIL_ATTACHMENT,org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
+         int stencilBits=stencilObject==GL11.GL_NONE?0:
+            org.lwjgl.opengl.GL30.glGetFramebufferAttachmentParameteri(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER,
+               org.lwjgl.opengl.GL30.GL_STENCIL_ATTACHMENT,org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE);
          if(drawFramebuffer!=lastShaderFramebuffer||stencilBits!=lastShaderStencilBits){
             lastShaderFramebuffer=drawFramebuffer;lastShaderStencilBits=stencilBits;
-            SHADER_LOG.info("PORTAL_SHADER_APERTURE drawFramebuffer={} main={} stencilBits={} existingStencil={} prebuiltScene={}",
-               drawFramebuffer,var7.frameBufferId,stencilBits,GL11.glIsEnabled(2960),var2.modelReady());
+            SHADER_LOG.info("PORTAL_SHADER_APERTURE drawFramebuffer={} main={} stencilObject={} stencilBits={} existingStencil={} prebuiltScene={}",
+               drawFramebuffer,var7.frameBufferId,stencilObject,stencilBits,GL11.glIsEnabled(2960),var2.modelReady());
          }
          // The active Iris draw target is often not Minecraft.mainRenderTarget.
          // Only use the existing stencil attachment; never replace Iris's depth buffer.
-         legacy|=drawFramebuffer!=0&&stencilBits>=8;
+         legacy=drawFramebuffer!=0&&stencilBits>=8;
       }
       if (legacy && !GL11.glIsEnabled(2960)) {
          GL11.glEnable(2960);
