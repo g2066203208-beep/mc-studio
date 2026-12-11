@@ -1,4 +1,6 @@
-# Real Walkers（真人行人）项目入口
+# Real Walkers（真人行人）历史验收索引
+
+> **当前维护入口：[NeoForge 源码工程](../real-walkers-neoforge/README.md)。** 新版可从公开源码独立编译。本页以下为迁移前状态，只保留作历史证据，不再通过修改 JAR 开发。
 
 目标版本：Minecraft 1.21.1 / Java 21 / NeoForge 21.1.268 / Create 6.0.10 系列。已核对的原正式测试底座为 Real Walkers 0.11.27。开发测试包不是正式版。
 
