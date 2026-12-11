@@ -41,3 +41,20 @@ Heaven connection or an occupied aircraft crossing.
 - See CE's [dual world registry](https://github.com/UpperMoon0/ImmersivePortals/blob/v6.1.3.1/src/main/java/qouteall/imm_ptl/core/ClientWorldLoader.java#L50-L59),
   [render context](https://github.com/UpperMoon0/ImmersivePortals/blob/v6.1.3.1/src/main/java/qouteall/imm_ptl/core/render/MyGameRenderer.java#L154-L178),
   and [existing-player handoff](https://github.com/UpperMoon0/ImmersivePortals/blob/v6.1.3.1/src/main/java/qouteall/imm_ptl/core/teleportation/ClientTeleportationManager.java#L474-L512).
+
+
+## Third-person and return (after warm-up)
+
+With the same versions above, once the portal view was already rendering, F5
+showed the test avatar in the Overworld, the dark Nether, and back in the
+Overworld during an ordinary keyboard traversal. The same hair/clothing are
+clearly visible in light on both Overworld sides of the test. The Nether lighting
+is too dark for an exact color comparison. This does not test a logged-in
+player's custom skin or the full RealWalkers modpack.
+
+The reference log reports both dimension handoffs but no new world creation,
+renderer reload or Iris pipeline creation/destruction at those two handoffs.
+The return still visibly jumps; this does not identify the cause or prove that
+chunk/lighting updates do no work. Keep cold-start, door-opening and crossing
+measurements separate. Capture the next controlled comparison with and without
+temporal accumulation, and do not mark visual continuity passed merely from logs.
