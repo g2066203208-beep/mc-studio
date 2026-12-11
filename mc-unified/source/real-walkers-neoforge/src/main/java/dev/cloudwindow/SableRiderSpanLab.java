@@ -40,6 +40,7 @@ public final class SableRiderSpanLab {
     static final boolean PARK_QA=SHOWCASE&&Boolean.getBoolean("nativecloud.sableSeamParkQa");
     private static int parkPhase, stationarySpanTicks, stationaryDeckTicks;
     private static boolean reachedSourceAfterRetreat;
+    private static BlockPos parkLocalMin,parkLocalMax;
     private static final int PARK_DURATION_TICKS=600;
     static long lastShowcaseNativeTouch;
     static final int TRANSFER_Y=SHOWCASE?97:192;
@@ -80,6 +81,14 @@ public final class SableRiderSpanLab {
                     var p=new BlockPos(x,y,z);if(!level.getBlockState(p).isAir())local.add(p);
                 }
                 blocks=List.copyOf(local);
+                if(PARK_QA){
+                    var xs=local.stream().mapToInt(BlockPos::getX).summaryStatistics();
+                    var ys=local.stream().mapToInt(BlockPos::getY).summaryStatistics();
+                    var zs=local.stream().mapToInt(BlockPos::getZ).summaryStatistics();
+                    parkLocalMin=new BlockPos(xs.getMin(),ys.getMin(),zs.getMin());
+                    parkLocalMax=new BlockPos(xs.getMax()+1,ys.getMax()+1,zs.getMax()+1);
+                    LOG.info("SABLE_PARK_ACTUAL_HULL_BOUNDS min={} max={}",parkLocalMin,parkLocalMax);
+                }
                 if((!SHOWCASE&&blocks.size()!=9)||(SHOWCASE&&blocks.size()<520))throw new IllegalStateException("deck size mismatch");
                 deck=new BlockPos((b.minX()+b.maxX())/2,SHOWCASE?b.minY()+1:b.maxY(),(b.minZ()+b.maxZ())/2);
                 if(SHOWCASE){
@@ -176,7 +185,7 @@ public final class SableRiderSpanLab {
                 }
             }
             if(SHOWCASE&&released&&craft.getLevel()==rider.serverLevel()){
-                double targetSpeed=PARK_QA?parkSpeed(craft,deckContact): -4;
+                double targetSpeed=PARK_QA?parkSpeed(craft,deckContact,age): -4;
                 controlShowcaseDescent(craft,targetSpeed);
                 if(age%(PARK_QA?100:30)==0){
                     var body=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(craft);
@@ -244,12 +253,11 @@ public final class SableRiderSpanLab {
     }
     // Use velocity/torque through Sable, not pose overrides or scripted player movement.
     // Test-only throttle. Uses a bounded, native velocity correction, never a pose assignment.
-    private static double parkSpeed(ServerSubLevel hull,boolean deckContact){
-        var box=hull.getPlot().getBoundingBox();
+    private static double parkSpeed(ServerSubLevel hull,boolean deckContact,int age){
         double low=Double.POSITIVE_INFINITY, high=Double.NEGATIVE_INFINITY;
-        for(int x:new int[]{box.minX(),box.maxX()+1})
-            for(int y:new int[]{box.minY(),box.maxY()+1})
-                for(int z:new int[]{box.minZ(),box.maxZ()+1}){
+        for(int x:new int[]{parkLocalMin.getX(),parkLocalMax.getX()})
+            for(int y:new int[]{parkLocalMin.getY(),parkLocalMax.getY()})
+                for(int z:new int[]{parkLocalMin.getZ(),parkLocalMax.getZ()}){
                     double by=hull.logicalPose().transformPosition(new Vector3d(x,y,z)).y;
                     low=Math.min(low,by);high=Math.max(high,by);
                 }
@@ -283,7 +291,11 @@ public final class SableRiderSpanLab {
         // Correct the steady fall from gravity in the bounded physical controller.
         if(parkPhase==1)return 4;
         if(parkPhase==3)return -4;
-        return Math.clamp((boundary-midpoint)*2.2+1.1,-4,4);
+        double requested=Math.clamp((boundary-midpoint)*2.4+1.1,-3,4);
+        if(age%12==0&&stationarySpanTicks==0)
+            LOG.info("SABLE_PARK_APPROACH phase={} low={} high={} center={} speed={} target={}",
+                parkPhase,low,high,midpoint,handle.getLinearVelocity().y(),requested);
+        return requested;
     }
     private static void controlShowcaseDescent(ServerSubLevel hull,double targetSpeed){
         var handle=dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(hull);
@@ -291,7 +303,7 @@ public final class SableRiderSpanLab {
         var v=handle.getLinearVelocity(); var omega=new Vector3d(handle.getAngularVelocity());
         var up=hull.logicalPose().orientation().transform(new Vector3d(0,1,0));
         var correction=up.cross(new Vector3d(0,1,0),new Vector3d()).mul(2.4);
-        var dv=new Vector3d(-v.x()*.20,Math.clamp((targetSpeed-v.y())*.32,-.65,.65),-v.z()*.20);
+        var dv=new Vector3d(-v.x()*.20,PARK_QA?Math.clamp((targetSpeed-v.y())*.52,-.8,1.6):Math.clamp((targetSpeed-v.y())*.32,-.65,.65),-v.z()*.20);
         var dw=correction.sub(omega.mul(.58)).mul(.43);
         handle.addLinearAndAngularVelocity(dv,dw);
     }
