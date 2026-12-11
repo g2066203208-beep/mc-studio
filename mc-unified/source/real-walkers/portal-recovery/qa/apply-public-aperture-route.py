@@ -73,7 +73,9 @@ s=s[:a]+'''   private static void closePreview(Open aperture, ServerPlayer playe
                if(!flight.sent)LOG.info("NATIVE_CLOUD public preview sent pane={} destination={} opener={}",aperture.a.pane(),aperture.dst.dimension().location(),player.getUUID().equals(aperture.a.owner()));
                flight.sent=true;
             }
-            if(CROSS_TEST&&ready&&flight.sent&&flight.sceneReady&&flight.previous!=null&&surface.crossed(vec(flight.previous),vec(eye))){
+            if(CROSS_TEST&&ready&&flight.sent&&flight.sceneReady&&flight.previous!=null
+               &&surface.crossed(vec(flight.previous),vec(eye))
+               &&SableAttachmentGuard.allowCrossing(player,"aperture-player")){
                Vec3 dst=aperture.a.destination(), movement=player.getDeltaMovement();
                player.teleportTo(aperture.dst,dst.x+eye.x-aperture.a.origin().x,dst.y-player.getEyeHeight(),
                   dst.z+eye.z-aperture.a.origin().z,player.getYRot(),player.getXRot());
@@ -111,5 +113,6 @@ p=root/'PreviewClient.java';s=p.read_text();old='''         && var1.player != nu
          && var1.player.getTeam() != null
          && var1.player.getTeam().getName().equals("angel")) {'''
 assert s.count(old)==1
+s=s.replace('List var21 = WindowGeometry.clipToWindow','List<V> var21 = WindowGeometry.clipToWindow').replace('List var22 = var21.stream()','List<V> var22 = var21.stream()').replace('ArrayList var14 = new ArrayList','ArrayList<PreviewClient.ScreenFace> var14 = new ArrayList')
 p.write_text(s.replace(old,'''         && var1.player != null) {
          // Open previews are issued by the server only after an authorized break.'''))
