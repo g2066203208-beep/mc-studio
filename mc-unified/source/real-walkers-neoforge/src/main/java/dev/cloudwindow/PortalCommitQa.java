@@ -1,6 +1,7 @@
 package dev.cloudwindow;
 
 import dev.realwalkers.mixin.PortalClientEntityAccess;
+import dev.realwalkers.mixin.PortalClientMapAccess;
 import dev.realwalkers.mixin.PortalClientPlayerLevelAccess;
 import dev.realwalkers.mixin.PortalPacketWorldAccess;
 import net.minecraft.client.Minecraft;
@@ -96,7 +97,7 @@ public final class PortalCommitQa {
                 LOG.warn("PORTAL_DIRECT_COMMIT destination join rejected, ordinary fallback");
                 connection.handleRespawn(packet);return;
             }
-            destination.addMapData(source.getAllMapData());
+            ((PortalClientMapAccess)(Object)destination).realwalkers$addPortalMaps(((PortalClientMapAccess)(Object)source).realwalkers$getPortalMaps());
             network.realwalkers$setTrackedWorld(destination);
             network.realwalkers$setTrackedWorldData(destination.getLevelData());
             engine.realwalkers$bindOccupiedPortalWorld(destination);

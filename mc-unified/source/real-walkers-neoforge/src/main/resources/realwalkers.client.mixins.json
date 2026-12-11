@@ -7,6 +7,7 @@
     "TouchDrawnEntityMixin",
     "PreparedLevelRendererAccess",
     "PortalClientEntityAccess",
+    "PortalClientMapAccess",
     "PortalClientPlayerLevelAccess",
     "PortalPacketWorldAccess",
     "PreparedPortalRespawnMixin",
