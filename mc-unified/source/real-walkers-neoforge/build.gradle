@@ -132,3 +132,10 @@ dependencies {
     compileOnly files(sableCompanion.map { it.destinationDir }).asFileTree.matching { include '*.jar' }
 }
 tasks.named('compileJava') { dependsOn sableCompanion }
+
+tasks.register('checkWidePortalVerticalArrival', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.cloudwindow.RenderHandoffVerticalCheck'
+}
+tasks.named('check') { dependsOn tasks.named('checkWidePortalVerticalArrival') }

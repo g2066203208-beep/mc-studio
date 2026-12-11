@@ -20,6 +20,16 @@ final class RenderHandoffLease {
         if(started&&actualSubmissions>0)destinationSubmittedThisFrame=true;
     }
     boolean hasDestinationFrame(){return destinationSubmittedThisFrame;}
+    /**
+     * Wide scenes mesh their visible terrain at surface height, not at the incoming
+     * player's height. The caller has already matched the authoritative client level
+     * and horizontal chunk window. Permit a normal camera near that real player.
+     */
+    static boolean cameraWithinVerticalWindow(int width,int terrainY,double actualEyeY,double cameraY){
+        if(!Double.isFinite(cameraY)||!Double.isFinite(actualEyeY))return false;
+        if(width<=2)return Math.abs(cameraY-terrainY)<=8;
+        return Math.abs(cameraY-terrainY)<=96 || Math.abs(cameraY-actualEyeY)<=12;
+    }
     boolean expired(long now){
         return started?now-firstArrivalFrame>=drawCap:now-armedAt>=STARTUP_CAP_NS;
     }

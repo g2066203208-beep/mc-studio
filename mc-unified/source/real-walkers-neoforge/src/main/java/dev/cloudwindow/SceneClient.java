@@ -323,7 +323,7 @@ public final class SceneClient {
       int cx=(int)Math.floor(eye.x)>>4,cz=(int)Math.floor(eye.z)>>4;
       if(!HeavenReturnWindow.contains(prepared.paneCx,cx,prepared.width)
          ||!HeavenReturnWindow.contains(prepared.paneCz,cz,prepared.width)
-         ||Math.abs(eye.y-prepared.anchorY)>(prepared.width>2?96:8)){
+         ||!RenderHandoffLease.cameraWithinVerticalWindow(prepared.width,prepared.anchorY,mc.player.getEyeY(),eye.y)){
          if(prepared.skyDeckQa&&!prepared.reportedOutside){
             prepared.reportedOutside=true;
             LOG.info("NATIVE_SCENE sky-deck camera out of aperture eye={} anchor={} pane={},{}",eye,prepared.anchorY,prepared.paneCx,prepared.paneCz);
