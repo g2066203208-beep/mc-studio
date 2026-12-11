@@ -1,0 +1,9 @@
+# JJThunder: a distant candidate and the missing corridor
+
+Minecraft 1.21.1 / NeoForge 21.1.268, unchanged JJThunder 0.4.0 QA save and seed 162601. The video shows a developer camera move to X700/Z970 followed by two real southeast flight legs, settling near X819/Z1077. Iris installed, shaders off. It is a terrain scout, not seamless portal or flight performance certification.
+
+- The three moving local windows yielded 62, 172 and 204 fresh observations; the final local window retained 270. The complete saved archive grew from 1,190 to 1,460 chunks. The initial fresh-area generation also produced server backlog warnings of 9.246, 5.351 and 6.465 seconds.
+- Archive planning at the new observation center suggested one city-width site at X824/Z1112, surveyed Y1719. Earlier scans suggested X168/Z376, Y1330. The centers are approximately 985.9 blocks apart. That clears the minimum separation but does not establish a connected pair: there is no approved walking corridor or generated city. The lowest dry fairly level point seen inside the new window was X888/Z1016 at Y1565.
+- Normal test world save completed and the production save hash remained unchanged.
+- Independent source 4515fa9f8d608cb16860b2a864f7fddf310103aa can keep the complete loaded parts of a pinned walking corridor across several separate sampling windows. The synthetic regression joined three individually sampled pieces, rejected gaps/expired/older/foreign samples, and treated a freshly obstructed chunk as impassable. The new code was not part of this video and is not yet a user-facing world-generation or building action.
+- Next: connect the staged samples to opt-in route commands, test staged collection in real ground, then survey the previously unobserved valley between the two candidates. Prefer that gap over another unrelated terrain flyover.
