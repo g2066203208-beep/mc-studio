@@ -136,3 +136,13 @@ transfer state, 24/24 native contact after crossing. All frames in 27–34 s
 were reviewed: no terrain-loading UI, but a short gap in target hull drawing
 remains; the far portion of the gate is not filled by target scenery. 38.6 s
 uncut QA recording and source-side capture delivered to owner, diagnostics only.
+
+R54 logs explain visual reloading: gate viewport compiled 10x10 chunks
+(425 real layers); then ship prep installed a separate 4x4 arrival stage
+(70 layers). Same Overworld ClientLevel was reused on crossing, but Iris
+reinitialized render pipeline and Sable rebuilt destination rendering.
+R55 makes the wide survey a distinct, bounded render-only owner when a real
+matching narrow arrival streams. Only use it while authenticated current
+gate snapshots are fresh, with matching connection, source and target, and
+coverage. Dispose after gate close/source change. Test uses Y120; it does
+not yet promise stable ship mesh on first destination frame.
