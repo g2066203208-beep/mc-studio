@@ -118,3 +118,13 @@ R52 preceding capture did show it around 49.9 s, not a visual pass. R53 still
 shows a short destination hull draw gap and inadequate gate-side terrain
 view; this is therefore a no-loading-screen check, not a seamless route pass.
 Only the third-person QA path exercised, shader pack off.
+
+R54 changes the isolated third-person Heaven descent to a real Overworld Y120
+aperture, with source and target pane heights driving the exact same hull
+translation (-7), rather than a handoff at a stale Y224/Y319. A narrowly
+scoped camera eligibility check uses the tethered player's distance to the
+aperture, so a 23-block camera boom alone cannot make a truly visible aperture
+ineligible. Test flags include -Dangelgate.altitude=120; no production save
+or default changed. Inspect true pre-crossing terrain, followed by the aircraft
+and player arriving near Y120. This change is not a claim that visual overlap
+or aircraft rendering across both dimensions now passes.
