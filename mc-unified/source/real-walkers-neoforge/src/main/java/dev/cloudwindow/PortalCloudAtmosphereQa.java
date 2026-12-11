@@ -16,7 +16,7 @@ import java.util.UUID;
 @EventBusSubscriber(modid="realwalkers")
 public final class PortalCloudAtmosphereQa {
     static final boolean ENABLED=Boolean.getBoolean("nativecloud.wideTargetCloudsQa");
-    private static Sample active;
+    private static final java.util.LinkedHashMap<UUID, Sample> active = new java.util.LinkedHashMap<>();
     record Sky(UUID scene,ResourceLocation destination,long tick,long daylight,float rain,float thunder)
         implements CustomPacketPayload{
         static final Type<Sky> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","wide_target_clouds_qa"));
@@ -29,8 +29,13 @@ public final class PortalCloudAtmosphereQa {
     private record Sample(Sky sky,Object connection,long received) {}
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
         event.registrar("1").optional().playToClient(Sky.TYPE,Sky.CODEC,(sky,ctx)->ctx.enqueueWork(()->{
-            if(ENABLED&&Minecraft.getInstance().getConnection()!=null&&Float.isFinite(sky.rain)&&Float.isFinite(sky.thunder))
-                active=new Sample(sky,Minecraft.getInstance().getConnection(),System.nanoTime());
+            var connection=Minecraft.getInstance().getConnection();
+            if(ENABLED&&connection!=null&&Float.isFinite(sky.rain)&&Float.isFinite(sky.thunder)){
+                long now=System.nanoTime();
+                active.values().removeIf(sample->sample.connection!=connection||now-sample.received>=3_000_000_000L);
+                active.put(sky.scene,new Sample(sky,connection,now));
+                while(active.size()>8)active.pollFirstEntry();
+            }
         }));
     }
     static void send(ServerLevel target,ServerPlayer player,UUID scene){
@@ -38,7 +43,7 @@ public final class PortalCloudAtmosphereQa {
             target.getDayTime(),target.getRainLevel(1f),target.getThunderLevel(1f)));
     }
     static Sky get(UUID scene,ResourceLocation target){
-        var a=active; return a!=null&&a.connection==Minecraft.getInstance().getConnection()&&System.nanoTime()-a.received<3_000_000_000L
+        var a=active.get(scene); return a!=null&&a.connection==Minecraft.getInstance().getConnection()&&System.nanoTime()-a.received<3_000_000_000L
             &&a.sky.scene.equals(scene)&&a.sky.destination.equals(target)?a.sky:null;
     }
     private PortalCloudAtmosphereQa(){}
