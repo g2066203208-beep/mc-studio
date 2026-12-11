@@ -45,8 +45,10 @@ public final class SableApertureRenderStaging {
             ||net.minecraft.client.renderer.GameRenderer.getRendertypeSolidShader()==null||SubLevelRenderer.getDispatcher().getClass()!=VanillaSubLevelRenderDispatcher.class)return current;
         var mc=Minecraft.getInstance();
         Preview preview=currentPreview();
-        if(preview==null||!preview.open()||mc.level==null||mc.player==null||mc.player.getTeam()==null
-            ||!mc.player.getTeam().getName().equals("angel")||SceneClient.preparedFor(preview)==null||!stencilAvailable(mc.getMainRenderTarget()))return current;
+        // A server-announced OPEN preview is public. Team checks belong to
+        // intact pane discovery/breaking, not to viewing ships through an open aperture.
+        if(preview==null||!preview.open()||mc.level==null||mc.player==null
+            ||SceneClient.preparedFor(preview)==null||!stencilAvailable(mc.getMainRenderTarget()))return current;
         if(preview.upward()!=mc.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD))return current;
         var pane=preview.pane();
         double px=pane.getX()+.5,py=pane.getY()+.124,pz=pane.getZ()+.5;
