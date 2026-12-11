@@ -226,7 +226,7 @@ public final class Gate {
                return;
             }
 
-            OPEN.put(var1.immutable(), new Gate.Opening(var0, var1.immutable(), var6, var7, var8, var2.getUUID(), var0.getGameTime() + 230L));
+            OPEN.put(var1.immutable(), new Gate.Opening(var0, var1.immutable(), var6, var7, var8, var2.getUUID(), var0.getGameTime() + (Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa") ? 36000L : 230L)));
             LOG.info(
                "ANGEL_GATE opened via actual survival break owner={} source={} entry={} exit={}",
                new Object[]{var2.getGameProfile().getName(), var1, var0.dimension().location(), var5.location()}

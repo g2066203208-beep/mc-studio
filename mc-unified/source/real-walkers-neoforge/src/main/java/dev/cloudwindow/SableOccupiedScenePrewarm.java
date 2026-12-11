@@ -19,7 +19,7 @@ public final class SableOccupiedScenePrewarm {
     public static final boolean ENABLED=Boolean.getBoolean("nativecloud.sableOccupiedPreparedSceneQa");
     private static final boolean ADOPT=Boolean.getBoolean("nativecloud.detachedAdoptTest");
     private static final boolean SHOWCASE_LEASE=Boolean.getBoolean("nativecloud.portalShowcaseCameraQa");
-    private static final long LIFE=Boolean.getBoolean("nativecloud.sableSeamParkQa")?2050:SHOWCASE_LEASE?1500:240;
+    private static final long LIFE=Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa")?3000:Boolean.getBoolean("nativecloud.sableSeamParkQa")?2050:SHOWCASE_LEASE?1500:240;
     static final int WIDTH=Boolean.getBoolean("nativecloud.sableLargeShowcase")?4:2;
     static final int COUNT=WIDTH*WIDTH;
     private static final int MAX_PACKET_BYTES=900_000;
@@ -105,6 +105,7 @@ public final class SableOccupiedScenePrewarm {
         s.ack=true;
     }
     static boolean ackMatches(UUID route,UUID token,int sent){return sent==COUNT&&route!=null&&route.equals(token);}
+    static boolean ownsScene(ServerPlayer p,ServerLevel target){return ENABLED&&stage!=null&&stage.player==p&&stage.destination==target&&valid(stage);}
     static boolean ready(ServerPlayer p){var s=stage;return !ENABLED||s!=null&&s.player==p&&s.ack&&valid(s);}
     static boolean validArrival(ServerPlayer p,net.minecraft.world.phys.Vec3 expected){
         var s=stage;

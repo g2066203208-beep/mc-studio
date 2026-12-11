@@ -115,7 +115,7 @@ public final class SableRiderSpanLab {
                 }
                 if(ROUND_TRIP)dev.realwalkers.DeckCombatQa.start(craft,blocks);
                 if(attemptHandoff)SableOccupiedScenePrewarm.begin(rider,other,anchor.getX(),anchor.getZ());
-                expires=server.getTickCount()+(PARK_QA?2200:SHOWCASE?(EXTRA_SHADER_BUDGET?900:480):SableOccupiedScenePrewarm.ENABLED?240:140);
+                expires=server.getTickCount()+(ROUND_TRIP?2400:PARK_QA?2200:SHOWCASE?(EXTRA_SHADER_BUDGET?900:480):SableOccupiedScenePrewarm.ENABLED?240:140);
                 LOG.info("SABLE_RIDER_SPAN_BEGIN original ship governed by native physics, hullBlocks={}, sourcePlaneY={}, targetPlaneY={}, deltaY={}",
                     blocks.size(),FLOOR.sourcePlane(),FLOOR.targetPlane(),TRANSFER_Y);
                 LOG.info("SABLE_QA_FIXTURE_ID hull={}",craft.getUniqueId());

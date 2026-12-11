@@ -23,7 +23,14 @@ public final class HeavenWorldBootQa {
     @SubscribeEvent public static void tick(ClientTickEvent.Post event){
         if(!ENABLED||phase>=3)return;
         var mc=Minecraft.getInstance();
-        if(mc.level!=null){phase=3;return;}
+        if(mc.level!=null&&mc.player!=null){
+            if(mc.screen==null){
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                phase=3;
+                LOG.info("HEAVEN_CAPTURE_CAMERA third-person rear");
+            }
+            return;
+        }
         var screen=mc.screen;
         if(screen==null)return;
         if(screen!=seen){seen=screen;LOG.info("HEAVEN_QA_SCREEN {} title={}",screen.getClass().getName(),screen.getTitle().getString());}

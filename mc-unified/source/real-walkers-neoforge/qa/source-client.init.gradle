@@ -45,6 +45,7 @@ allprojects { p ->
                     if (!p.providers.gradleProperty('qaWideHeaven').isPresent()) throw new GradleException('qaOccupiedRoundTrip requires qaWideHeaven')
                     jvmArguments.addAll('-Dnativecloud.sableOccupiedRoundTripQa=true',
                         '-Dnativecloud.heavenWorldBootQa=true',
+                        '-Dnativecloud.heavenCaptureReady='+new File(p.projectDir,'live-qa/heaven-capture-ready').absolutePath,
                         '-Drealwalkers.deckCombatQa=true',
                         '-Drealwalkers.enableDuel=true',
                         '-Dnativecloud.nativeRendererAdoptionQa=true',

@@ -54,6 +54,8 @@ import org.slf4j.LoggerFactory;
 public final class NativeCloud {
    private static final Logger LOG = LoggerFactory.getLogger("native_cloud_window");
    private static final HashMap<UUID, NativeCloud.Open> active = new HashMap<>();
+   private static final HashMap<UUID, NativeCloud.Open> qaReverse = new HashMap<>();
+   private static List<Open> apertures(){var result=new ArrayList<Open>(active.values());result.addAll(qaReverse.values());return result;}
    private static final boolean LIVE_INTEREST=Boolean.getBoolean("nativecloud.liveDestinationInterestQa");
    private static final TicketType<UUID> DESTINATION_INTEREST=TicketType.create("native_cloud_live_interest",UUID::compareTo);
    private static final TicketType<BlockPos> VIEW = TicketType.create("native_cloud_preview", Vec3i::compareTo, 240);
@@ -84,7 +86,7 @@ public final class NativeCloud {
    private static void acceptSceneReady(net.neoforged.neoforge.network.handling.IPayloadContext ctx,Ready ready) {
       if (!(ctx.player() instanceof ServerPlayer player)) return;
       SableOccupiedScenePrewarm.acknowledge(player,ready);
-      for (Open aperture : active.values()) {
+      for (Open aperture : apertures()) {
          Flight flight = aperture.flights.get(player.getUUID());
          if (flight != null && flight.sceneId.equals(ready.gate())
             && flight.nextPiece == coverage(aperture)*coverage(aperture) && player.serverLevel() == aperture.a.source()
@@ -106,8 +108,28 @@ public final class NativeCloud {
             NativeCloud.Open var2 = new NativeCloud.Open(var0, var1);
             if(!liveInterest(var2))var1.getChunkSource().addRegionTicket(VIEW, new ChunkPos(var2.center), 2, var2.center);
             active.put(var0.owner(), var2);
+            if(Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa")){
+               var reversePane=var2.up()?HEAVEN_PANE:MAIN_PANE;
+               var reverseOrigin=new Vec3(reversePane.getX()+.5,reversePane.getY()+.125,reversePane.getZ()+.5);
+               var reverseTarget=new Vec3(var0.origin().x,var2.up()?Gate.ALTITUDE-.24:129.62,var0.origin().z);
+               var back=new Open(new Aperture(var1,reversePane,var0.owner(),reverseOrigin,
+                   new Vec3(1,0,0),new Vec3(0,0,var2.up()?-1:1),var0.source().dimension(),reverseTarget),var0.source());
+               qaReverse.put(var0.owner(),back);
+               if(!liveInterest(back))back.dst.getChunkSource().addRegionTicket(VIEW,new ChunkPos(back.center),2,back.center);
+               LOG.info("HEAVEN_CAPTURE_REVERSE_APERTURE source={} target={}",var1.dimension().location(),back.dst.dimension().location());
+            }
             return () -> {
                active.remove(var0.owner(), var2);
+               var back=qaReverse.remove(var0.owner());
+               if(back!=null){
+                  if(liveInterest(back))releaseInterest(back);
+                  else back.dst.getChunkSource().removeRegionTicket(VIEW,new ChunkPos(back.center),2,back.center);
+                  for(UUID watcher:back.flights.keySet()){
+                      var target=var0.source().getServer().getPlayerList().getPlayer(watcher);
+                      if(target!=null)closePreview(back,target);
+                  }
+                  back.flights.clear();
+               }
                if(liveInterest(var2))releaseInterest(var2);
                else var1.getChunkSource().removeRegionTicket(VIEW, new ChunkPos(var2.center), 2, var2.center);
                for (UUID watcher : var2.flights.keySet()) {
@@ -123,7 +145,7 @@ public final class NativeCloud {
    // Captured from the same ServerLevel callback used to notify ordinary chunk watchers.
    public static void destinationBlockChanged(ServerLevel level,BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
       if(!LIVE_BLOCK_QA||active.isEmpty()||!level.getServer().isSameThread())return;
-      for(var aperture:active.values()){
+      for(var aperture:apertures()){
          if(aperture.dst!=level||!level.hasChunkAt(pos))continue;
          int width=coverage(aperture),x=pos.getX()>>4,z=pos.getZ()>>4,sy=pos.getY()>>4;
          if(!HeavenReturnWindow.contains(firstChunk(aperture.center.getX(),width),x,width)||
@@ -150,7 +172,7 @@ public final class NativeCloud {
       if (server.getTickCount()%10==0) warmApproachingPlayers(event);
       // The open registry is populated only after the existing pane-break authorization.
       // One nearest aperture per player, because this client supports one preview at a time.
-      var apertures=List.copyOf(active.values());
+      var apertures=apertures();
       var chosen=new HashMap<UUID,Open>();
       for (ServerPlayer player: server.getPlayerList().getPlayers()) {
          if (player.isSpectator() || !player.isAlive()) continue;
@@ -198,13 +220,14 @@ public final class NativeCloud {
             }
             Vec3 eye=player.getEyePosition();
             long tick=player.serverLevel().getGameTime();
-            if(ready&&!flight.sceneFailed&&flight.nextPiece<coverage(aperture)*coverage(aperture))sendNextPiece(aperture,flight,player);
+            boolean occupiedScene=Boolean.getBoolean("nativecloud.sableOccupiedRoundTripQa")&&SableOccupiedScenePrewarm.ownsScene(player,aperture.dst);
+            if(ready&&!occupiedScene&&!flight.sceneFailed&&flight.nextPiece<coverage(aperture)*coverage(aperture))sendNextPiece(aperture,flight,player);
             if(ready&&tick>=flight.next){
                flight.next=tick+20;
                if(view==null)view=snapshot(aperture);
                Vec3 dst=aperture.a.destination();
                PacketDistributor.sendToPlayer(player,new Preview(aperture.a.pane(),true,aperture.up(),dst.x,dst.y,dst.z,view));
-               if(PortalCloudAtmosphereQa.ENABLED)PortalCloudAtmosphereQa.send(aperture.dst,player,flight.sceneId);
+               if(PortalCloudAtmosphereQa.ENABLED&&!occupiedScene)PortalCloudAtmosphereQa.send(aperture.dst,player,flight.sceneId);
                if(!flight.sent)LOG.info("NATIVE_CLOUD public preview sent pane={} destination={} opener={} observedWidthQA={}",aperture.a.pane(),aperture.dst.dimension().location(),player.getUUID().equals(aperture.a.owner()),ApertureWidthQa.SIDE);
                flight.sent=true;
             }
