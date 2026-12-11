@@ -45,6 +45,10 @@ import org.lwjgl.opengl.GL11;
    value = {Dist.CLIENT}
 )
 public final class PreviewClient {
+   private static final boolean SHADER_APERTURE=Boolean.getBoolean("nativecloud.shaderBoundApertureQa");
+   private static int lastShaderFramebuffer=-1,lastShaderStencilBits=-1;
+   private static boolean shaderTerrainReported;
+   private static final org.slf4j.Logger SHADER_LOG=org.slf4j.LoggerFactory.getLogger("portal_shader_aperture");
    private static final boolean LEGACY_COVER = Boolean.getBoolean("nativecloud.legacyTransitionCover");
    private static Preview current;
    private static final boolean ROTATING_QA=Boolean.getBoolean("nativecloud.rotatingSeamPreviewQa");
@@ -267,7 +271,25 @@ public final class PreviewClient {
 
    private static boolean drawRealAperture(RenderLevelStageEvent var0, Minecraft var1, DetachedDestination var2, Opening var3, V var4, V var5, Preview var6) {
       RenderTarget var7 = var1.getMainRenderTarget();
-      if (var7.isStencilEnabled() && GL11.glGetInteger(36006) == var7.frameBufferId && !GL11.glIsEnabled(2960)) {
+      int drawFramebuffer=GL11.glGetInteger(36006);
+      boolean shader=false;
+      if(SHADER_APERTURE){
+         try{shader=net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse();}
+         catch(LinkageError ignored){}
+      }
+      boolean legacy=var7.isStencilEnabled()&&drawFramebuffer==var7.frameBufferId;
+      if(shader){
+         int stencilBits=GL11.glGetInteger(GL11.GL_STENCIL_BITS);
+         if(drawFramebuffer!=lastShaderFramebuffer||stencilBits!=lastShaderStencilBits){
+            lastShaderFramebuffer=drawFramebuffer;lastShaderStencilBits=stencilBits;
+            SHADER_LOG.info("PORTAL_SHADER_APERTURE drawFramebuffer={} main={} stencilBits={} existingStencil={} prebuiltScene={}",
+               drawFramebuffer,var7.frameBufferId,stencilBits,GL11.glIsEnabled(2960),var2.modelReady());
+         }
+         // The active Iris draw target is often not Minecraft.mainRenderTarget.
+         // Only use the existing stencil attachment; never replace Iris's depth buffer.
+         legacy|=drawFramebuffer!=0&&stencilBits>=8;
+      }
+      if (legacy && !GL11.glIsEnabled(2960)) {
          GL11.glEnable(2960);
 
          boolean var11;
@@ -284,7 +306,13 @@ public final class PreviewClient {
             GL11.glStencilFunc(514, 128, 128);
             GL11.glStencilOp(7680, 7680, 7680);
             double var9 = var6.upward() ? 127.125 : Math.ceil(var6.targetY()) + 0.125;
-            var2.draw(var0, var5.x() - var6.targetX(), var5.y() - var9, var5.z() - var6.targetZ());
+            if(shader){
+               int submitted=var2.drawSubmittedLayers(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
+               if(submitted>0&&!shaderTerrainReported){
+                  SHADER_LOG.info("PORTAL_SHADER_APERTURE submitted {} real destination land layers to the bound framebuffer",submitted);
+                  shaderTerrainReported=true;
+               }
+            }else var2.draw(var0, var5.x() - var6.targetX(), var5.y() - var9, var5.z() - var6.targetZ());
             var2.drawRemoteClouds(var0,var5.x()-var6.targetX(),var5.y()-var9,var5.z()-var6.targetZ());
             var11 = true;
          } finally {
