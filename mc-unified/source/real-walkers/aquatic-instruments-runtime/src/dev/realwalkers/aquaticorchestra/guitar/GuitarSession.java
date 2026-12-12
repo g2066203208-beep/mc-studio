@@ -27,7 +27,7 @@ public final class GuitarSession {
         final long start;
         final Object level;
         final long[] lastLane=new long[6];
-        int next,hit,graded;
+        int hit,graded;
         long last=Long.MIN_VALUE;
         State(ServerPlayer p,ItemStack stack,int kind) {
             this.stack=stack;this.kind=kind;id=++nonce;start=p.level().getGameTime();level=p.level();
@@ -70,22 +70,20 @@ public final class GuitarSession {
             (p.getMainHandItem()!=s.stack&&p.getOffhandItem()!=s.stack)){stop(p,false);return;}
         long age=p.level().getGameTime()-s.start;
         var score=GuitarChart.score(s.kind);
-        while(s.next<score.size()&&score.get(s.next).tick()<=age){
-            var cue=score.get(s.next++);
-            // Always play the actual score, even on a missed cursor prompt.
-            // Chord voicing is supplied by the chart, never the gameplay lane.
+        while(s.graded<score.size()){
+            var cue=score.get(s.graded);
+            var outcome=GuitarCueGate.check(age,cue.tick(),s.lastLane[cue.lane()]);
+            if(outcome==GuitarCueGate.Outcome.WAIT)break;
+            s.graded++;
+            if(outcome==GuitarCueGate.Outcome.MISS)continue;
+            s.hit++;
             for(var n:cue.notes()){
                 int shortFlag=cue.shortNote()?1:0;
                 var id=ResourceLocation.fromNamespaceAndPath("aquaticorchestra","guitarnote."+s.kind+"."+n.midi()+"."+shortFlag);
                 p.level().playSound(null,p.getX(),p.getY()+1,p.getZ(),Holder.direct(SoundEvent.createVariableRangeEvent(id)),
                     SoundSource.PLAYERS,(float)(.55/Math.pow(cue.notes().length,.55)),1f);
             }
-            System.out.println("AQUA_GUITAR cue tick="+cue.tick()+" lane="+cue.lane()+" notes="+cue.notes().length);
-        }
-        while(s.graded<score.size()&&score.get(s.graded).tick()+2<=age){
-            var cue=score.get(s.graded++);
-            long cursor=s.lastLane[cue.lane()];
-            if(cursor>=cue.tick()-2&&cursor<=cue.tick()+2)s.hit++;
+            System.out.println("AQUA_GUITAR hit tick="+cue.tick()+" lane="+cue.lane()+" notes="+cue.notes().length);
         }
         if(age>=GuitarChart.END)stop(p,true);
     }

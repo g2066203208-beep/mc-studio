@@ -14,6 +14,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -53,6 +55,16 @@ public final class GuitarClient {
         var m=Minecraft.getInstance();
         if(GuitarPackets.clientStage!=null&&m.player!=null&&m.screen==null)tab=!tab;
     }
+    private static String missingSample(Minecraft m,int kind){
+        var resources=m.getResourceManager();
+        for(var cue:GuitarChart.score(kind))for(var note:cue.notes()){
+            int length=cue.shortNote()?1:0;
+            var event=ResourceLocation.fromNamespaceAndPath("aquaticorchestra","guitarnote."+kind+"."+note.midi()+"."+length);
+            var file=ResourceLocation.fromNamespaceAndPath("aquaticorchestra","sounds/guitarnote/"+kind+"/"+note.midi()+"_"+length+".ogg");
+            if(m.getSoundManager().getSoundEvent(event)==null||resources.getResource(file).isEmpty())return event.getPath();
+        }
+        return null;
+    }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         var m=Minecraft.getInstance();var s=GuitarPackets.clientStage;
         if(m.player==null||m.level==null||m.getConnection()==null){
@@ -61,6 +73,13 @@ public final class GuitarClient {
         if(s==null){session=-1;tab=false;lastLane=-1;return;}
         if(session!=s.nonce()){
             session=s.nonce();lastLane=-1;
+            var missing=missingSample(m,s.instrument());
+            if(missing!=null){
+                m.player.displayClientMessage(Component.literal("吉他谱缺少实录音源："+missing),false);
+                GuitarPackets.clientStage=null;
+                PacketDistributor.sendToServer(new GuitarPackets.Aim(s.nonce(),-1));
+                return;
+            }
             if(TRACE)com.mojang.logging.LogUtils.getLogger().info("AQUA_GUITAR render session {} intro {} yaw {}",session,s.at(),s.yaw()/100f);
         }
         int lane=m.screen==null?aimLane(project(Mth.wrapDegrees(m.player.getYRot()-s.yaw()/100f),m.player.getXRot())):0;

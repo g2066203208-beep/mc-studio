@@ -68,3 +68,10 @@ tasks.register('verifySourceOnly') {
     }
 }
 tasks.named('check') { dependsOn tasks.named('verifySourceOnly') }
+
+tasks.register('checkGuitarCueGate', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "dev.realwalkers.aquaticorchestra.guitar.GuitarCueGateCheck"
+}
+tasks.named('check') { dependsOn tasks.named('checkGuitarCueGate') }
