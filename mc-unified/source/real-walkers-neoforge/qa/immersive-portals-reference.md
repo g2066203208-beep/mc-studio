@@ -58,3 +58,29 @@ The return still visibly jumps; this does not identify the cause or prove that
 chunk/lighting updates do no work. Keep cold-start, door-opening and crossing
 measurements separate. Capture the next controlled comparison with and without
 temporal accumulation, and do not mark visual continuity passed merely from logs.
+
+## Cold Iris pipeline: do not prewarm by forcing a second full view
+
+The existing cold Heaven log separates four events: the CE radius-2 loader was
+added at 17:37:48, the target client world existed by about 17:38:00, Iris first
+created the Heaven pipeline at 17:39:48, and CE replayed the deferred renderer
+reload at 17:39:59. This is past evidence from the same test, not a new run.
+The installed `6.1.3.1` jar exposes the official
+[`GuiPortalRendering.submitNextFrameRendering`](https://github.com/UpperMoon0/ImmersivePortals/blob/v6.1.3.1/src/main/java/qouteall/imm_ptl/core/render/GuiPortalRendering.java),
+but it resizes the target to the main viewport and draws a second world
+on the render thread. It does not provide a small off-thread Iris compiler.
+CE's [deferred reload implementation](https://github.com/UpperMoon0/ImmersivePortals/blob/v6.1.3.1/src/main/java/qouteall/imm_ptl/core/compat/iris_compatibility/IrisDeferredRendererReloads.java)
+replays on a safe frame for the owning world and invalidates stale provider
+settings. Don't bypass it with direct `allChanged`, a fake portal view,
+or an unconditional pre-render every tick.
+
+To choose a fix, compare the first real Heaven opening with a separate first
+Nether opening under the same CE/Iris/Complementary build and render distance.
+Record initial login, pipeline creation, first real target image, deferred
+reload and first crossing as separate measurements. Moving the identical stall
+earlier is not an overall speedup. The CE live reference list includes Sable
+2.0.6 but no Create Aeronautics mod; the formal run directory has both. Existing
+CE visual tests therefore cannot certify the real Aeronautics pack or
+an occupied aircraft. Upstream's
+[stated Sable coverage](https://github.com/UpperMoon0/ImmersivePortals/blob/v6.1.3.1/README.md)
+is a starting point, not a substitute for our pack's test. No binaries or defaults were changed.
