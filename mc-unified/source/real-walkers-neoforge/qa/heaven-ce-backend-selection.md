@@ -20,3 +20,13 @@ The open gate log distinguishes `installed-verified-default` and
 arrival, shader frame pacing, reverse travel, and real paired Sable plane
 physics before updating a production world. Voxy's JJ terrain cache is
 independent; both renderers together need their own opt-in test.
+
+## QA repro with the default setting
+
+The CE 6.1.3.1 dependency and Complementary Reimagined r5.10 loaded without
+the backend override. A cold input overlapped shader warmup. After the
+flight check was corrected, the aiming shot still failed to open the pane.
+There is no backend-selection-by-aperture or dimensional transition log
+for this run; it is not a seamless-travel pass. Prior recorded tours are
+not reused as new evidence. The existing CE QA world saved normally,
+and the production save/mod installation was not changed.

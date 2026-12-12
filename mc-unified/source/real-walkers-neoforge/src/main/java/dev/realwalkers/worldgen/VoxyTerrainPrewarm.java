@@ -6,6 +6,9 @@ import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
@@ -38,6 +41,8 @@ import org.slf4j.Logger;
 public final class VoxyTerrainPrewarm {
     private static final Logger LOG = LogUtils.getLogger();
     private static final boolean ENABLED = Boolean.getBoolean("realwalkers.qaVoxyPrewarm");
+    private static final boolean AUTO_FAN = Boolean.getBoolean("realwalkers.qaVoxyAutoFan");
+    private static final int FAN_BATCH=24, FAN_COOLDOWN=10, FAN_HISTORY_LIMIT=4096;
     private static final boolean AUTO_FRONT = Boolean.getBoolean("realwalkers.qaVoxyAutoFront");
     private static final int FRONT_END = 25, STABLE_TICKS = 300;
     private static final int CHUNK_TIMEOUT = 440, ISSUE_GAP = 10, MAX_VOXY_QUEUE = 256;
@@ -48,6 +53,22 @@ public final class VoxyTerrainPrewarm {
     private static volatile Bridge bridge;
     private static volatile boolean unavailable;
     private static Job job;
+    private static Fan fan;
+    private static FanView fanCandidate, fanStopped;
+    private static long fanStableSince;
+    private static final LinkedHashSet<Long> covered = new LinkedHashSet<>();
+    private record FanView(MinecraftServer server, UUID owner, ChunkPos origin, int heading) {}
+    private static final class Fan {
+        final FanView view;
+        final Deque<ChunkPos> remaining;
+        final Map<Long,Integer> failures = new HashMap<>();
+        final int total;
+        long next;
+        int completed, unresolved, batch;
+        Fan(FanView view,Deque<ChunkPos> remaining) {
+            this.view=view; this.remaining=remaining; total=remaining.size();
+        }
+    }
     private static AutoView lastView, lastIssued;
     private static long stableSince;
     private record AutoView(MinecraftServer server, UUID owner, ChunkPos origin, Direction heading) {}
@@ -60,6 +81,7 @@ public final class VoxyTerrainPrewarm {
         final ChunkPos origin;
         final Deque<ChunkPos> pending;
         final long start;
+        Fan parentFan;
         ChunkPos active;
         long requested, next;
         int accepted, failed;
@@ -131,7 +153,12 @@ public final class VoxyTerrainPrewarm {
                 .executes(c->start(c.getSource(), IntegerArgumentType.getInteger(c,"chunkX"),
                     IntegerArgumentType.getInteger(c,"chunkZ"),IntegerArgumentType.getInteger(c,"radius")))))))
             .then(Commands.literal("cancel").executes(c->{
-                if(job==null || !job.owner.equals(c.getSource().getPlayer().getUUID())) return 0;
+                UUID owner=c.getSource().getPlayer().getUUID();
+                if(fan!=null && fan.view.owner.equals(owner)) {
+                    fanStopped=fan.view;
+                    fan=null;
+                }
+                if(job==null || !job.owner.equals(owner)) return 0;
                 finish("cancelled"); return 1;
             }))
             .then(Commands.literal("status").executes(c->say(c.getSource(),job==null ? "Idle" :
@@ -170,7 +197,10 @@ public final class VoxyTerrainPrewarm {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         MinecraftServer server=event.getServer();
         long now=server.getTickCount();
-        if(job==null && ENABLED && AUTO_FRONT && now%10==0) considerFront(server,now);
+        if(job==null && ENABLED && now%10==0) {
+            if(AUTO_FAN) considerFan(server,now);
+            else if(AUTO_FRONT) considerFront(server,now);
+        }
         Job j=job;
         if (j==null || j.level.getServer()!=server) return;
         var player=server.getPlayerList().getPlayer(j.owner);
@@ -188,7 +218,10 @@ public final class VoxyTerrainPrewarm {
             Object instance=api.instance.invoke(null);
             if(instance==null) {finish("Voxy engine stopped"); return;}
             int outstanding=(Integer)api.count.invoke(api.service.invoke(instance));
-            boolean busy=outstanding>=MAX_VOXY_QUEUE || server.getCurrentSmoothedTickTime()>47;
+            Runtime memory=Runtime.getRuntime();
+            boolean heapPressure=j.parentFan!=null &&
+                memory.totalMemory()-memory.freeMemory()>memory.maxMemory()*0.90;
+            boolean busy=outstanding>=MAX_VOXY_QUEUE || server.getCurrentSmoothedTickTime()>47 || heapPressure;
             if(j.active!=null) {
                 ChunkPos p=j.active;
                 // Never request a synchronously resolved future or read incomplete generation data.
@@ -196,10 +229,20 @@ public final class VoxyTerrainPrewarm {
                 if(loaded!=null && loaded.isLightCorrect() && !busy &&
                     Boolean.TRUE.equals(api.ingest.invoke(null,c.id,loaded))) {
                     ++j.accepted;
+                    if (j.parentFan!=null) {
+                        ++j.parentFan.completed;
+                        covered.add(p.toLong());
+                        if(covered.size()>FAN_HISTORY_LIMIT) covered.remove(covered.getFirst());
+                    }
                     LOG.info("[Voxy Prewarm] ingested {} outside player view; accepted={}",p,j.accepted);
                     release(j); j.next=now+ISSUE_GAP;
                 } else if(now-j.requested>=CHUNK_TIMEOUT) {
                     ++j.failed;
+                    if(j.parentFan!=null) {
+                        int attempts=j.parentFan.failures.merge(p.toLong(),1,Integer::sum);
+                        if(attempts<2) j.parentFan.remaining.addLast(p);
+                        else ++j.parentFan.unresolved;
+                    }
                     LOG.warn("[Voxy Prewarm] timed out waiting for terrain, light or capacity at {}",p);
                     release(j); j.next=now+ISSUE_GAP;
                 }
@@ -215,6 +258,48 @@ public final class VoxyTerrainPrewarm {
             finish("ingest API error");
         }
     }
+    private static void considerFan(MinecraftServer server,long now) {
+        ClientScene c=scene;
+        if(c==null || c.server!=server || server.getPlayerList().getPlayers().size()!=1) return;
+        ServerPlayer player=server.getPlayerList().getPlayers().getFirst();
+        ServerLevel level=player.serverLevel();
+        if(!allowed(level) || player.getDeltaMovement().horizontalDistanceSqr()>0.005) {
+            fanCandidate=null; return;
+        }
+        FanView view=new FanView(server,player.getUUID(),player.chunkPosition(),VoxyFanPlanner.heading(player.getYRot()));
+        if(!view.equals(fanCandidate)) {
+            fanCandidate=view; fanStableSince=now; return;
+        }
+        if(now-fanStableSince<STABLE_TICKS || view.equals(fanStopped)) return;
+        if(fan==null || !fan.view.equals(view)) {
+            int near=server.getPlayerList().getViewDistance();
+            if(near<1||near>=FRONT_END) return;
+            var pending=new ArrayDeque<ChunkPos>();
+            for(var offset:VoxyFanPlanner.plan(near,FRONT_END,view.heading)) {
+                ChunkPos p=new ChunkPos(view.origin.x+offset.x(),view.origin.z+offset.z());
+                if(!covered.contains(p.toLong())&&level.getWorldBorder().isWithinBounds(p)) pending.add(p);
+            }
+            fan=new Fan(view,pending);
+            LOG.info("[Voxy Prewarm] automatic fan: {} chunks, heading {}, radius {}, viewer {}",
+                fan.total,view.heading,FRONT_END,view.origin);
+        }
+        Fan current=fan;
+        if(current.remaining.isEmpty()) {
+            LOG.info("[Voxy Prewarm] fan exhausted: accepted={}, unresolved={}, planned={}",
+                current.completed,current.unresolved,current.total);
+            fanStopped=current.view; fan=null;
+            return;
+        }
+        if(now<current.next) return;
+        var pending=new ArrayDeque<ChunkPos>();
+        while(pending.size()<FAN_BATCH&&!current.remaining.isEmpty()) pending.add(current.remaining.removeFirst());
+        Job batch=new Job(level,view.owner,view.origin,pending,now);
+        batch.parentFan=current;
+        job=batch;
+        LOG.info("[Voxy Prewarm] fan batch {} submitted: size={}, already accepted={}, still queued={}",
+            ++current.batch,pending.size(),current.completed,current.remaining.size());
+    }
+
     private static void considerFront(MinecraftServer server,long now) {
         ClientScene c=scene;
         if(c==null || c.server!=server || server.getPlayerList().getPlayers().size()!=1) return;
@@ -256,6 +341,16 @@ public final class VoxyTerrainPrewarm {
         if(j==null) return;
         job=null;
         release(j);
+        if(j.parentFan!=null) {
+            if("done".equals(reason)) j.parentFan.next=j.level.getServer().getTickCount()+FAN_COOLDOWN;
+            else {
+                // Re-plan only when a new stationary view is observed; never loop on a failing view.
+                fanStopped=j.parentFan.view;
+                if(fan==j.parentFan) fan=null;
+            }
+            LOG.info("[Voxy Prewarm] batch result: whole fan accepted={}, unresolved={}, waiting={}",
+                j.parentFan.completed,j.parentFan.unresolved,j.parentFan.remaining.size());
+        }
         String text="ended: "+reason+", accepted="+j.accepted+", failed="+j.failed+", remaining="+j.pending.size();
         LOG.info("[Voxy Prewarm] {}",text);
         var player=j.level.getServer().getPlayerList().getPlayer(j.owner);
@@ -265,5 +360,9 @@ public final class VoxyTerrainPrewarm {
         if (job!=null && job.level.getServer()==e.getServer()) finish("server stopping");
         if(lastView!=null && lastView.server==e.getServer()) lastView=null;
         if(lastIssued!=null && lastIssued.server==e.getServer()) lastIssued=null;
+        if(fanCandidate!=null && fanCandidate.server==e.getServer()) fanCandidate=null;
+        if(fanStopped!=null && fanStopped.server==e.getServer()) fanStopped=null;
+        if(fan!=null && fan.view.server==e.getServer()) fan=null;
+        covered.clear();
     }
 }

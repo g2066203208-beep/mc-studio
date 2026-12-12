@@ -90,3 +90,35 @@ generation job ends. Before increasing width, compare coarser *far* geometry
 and warming versus a clean same-camera cached frame, separate from worldgen
 timing. No shader pack was active. The QA save logged all dimensions saved and
 was closed normally; the production save was unchanged.
+
+## Coarse LOD static test
+
+Same pose X711.416/Y1900/Z1038.864, same save/cache, 1280×720, vanilla six
+chunks, no shaderpack, no prewarm during sampling. Seven F3 snapshots,
+two seconds apart after warm-up and before encoding: Subdivision size 64,
+9/11/9/11/11/11/10 FPS; size 128, 11/13/11/13/14/13/12 FPS. Medians
+11→13, at about 610 versus 243 list sections. Gross scene extent retained,
+surface details simplified, and coverage gaps remained. Static software-only
+test, not a hardware or minimum-FPS benchmark. Both saves closed normally.
+Keep 128 in QA only.
+
+## Automatic view sector
+
+[Voxygen](https://modrinth.com/mod/voxy-worldgen) separates generation from
+Voxy's LOD drawing. Its official [2.4.2 release](https://modrinth.com/mod/voxy-worldgen/version/PzNUZlWw)
+lists Minecraft 1.21.1 NeoForge and was obtained with published digest
+verification. It needs a separate compatibility run with our exact Voxy
+0.6.0, not simultaneous worldgen with the source bridge. The Voxy
+[0.6.0 port](https://github.com/xiaoancute/voxy-neoforge/releases/tag/v0.6.0)
+remains our LOD renderer. Distant Horizons is not part of the chosen setup.
+
+`-PqaVoxyPrewarm -PqaVoxyAutoFan` uses real JJ terrain automatically in the
+existing integrated QA save. It grows a 55°-per-side sector to radius 25,
+retains 16 heading choices, leaves the normal view square alone, and
+delivers nearest-first independent 24-chunk batches. A single expiring
+ticket, real light, matched world identity, tick/heap/ingest backpressure,
+one retry and overlap suppression bound the work. The 16-direction unit
+check gives 545 unique targets at yaw 179° with normal radius six. Live at
+the same unmoving camera, first two batches submitted 48/545 with no
+failures; 43.133s source footage shows the area widening. Not complete
+coverage yet; do not count queued work as rendered.

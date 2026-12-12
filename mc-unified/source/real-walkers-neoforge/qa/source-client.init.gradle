@@ -27,6 +27,7 @@ allprojects { p ->
                 if (p.providers.gradleProperty('qaVoxyPrewarm').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyPrewarm=true')
                 if (p.providers.gradleProperty('qaVoxyAutoFront').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyAutoFront=true')
                 if (p.providers.gradleProperty('qaCeFlightStart').isPresent()) jvmArguments.add('-Dangelgate.testFlyingStart=true')
+                if (p.providers.gradleProperty('qaVoxyAutoFan').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyAutoFan=true')
                 if (p.providers.gradleProperty('qaWideTargetFog').isPresent()) jvmArguments.add('-Dnativecloud.wideTargetFogQa=true')
                 if (chestQa) jvmArguments.add('-Drealwalkers.workerChestQA=true')
                 if (p.providers.gradleProperty('qaInk').isPresent()) jvmArguments.add('-Drealwalkers.inkPaperPreviewLab=true')
