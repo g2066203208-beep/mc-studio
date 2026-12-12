@@ -124,3 +124,36 @@ lock. Formal save checksum unchanged; no runtime code, mod binary, config or
 production package changed. Create Aeronautics and Voxy were not in this
 test case. Frame-start intervals on software rendering are not GPU
 presentation measurements or a hardware FPS claim.
+
+
+## Real cloud-pane cold open: shader build and first draw are separate costs
+
+17:00 China time round, fresh Minecraft JVM starting in Overworld, same CE
+6.1.3.1 / Iris / Sodium / Complementary r5.10 and llvmpipe. With the QA player
+set up under the glass, actual break input opened the cloud gate at 01:56:52
+(test clock UTC−07). First target Iris pipeline began 01:56:53, CE deferred
+target renderer reload at 01:56:59, real gate expired and both panes restored
+01:57:03, replay logged 01:57:04. The largest client interval was 11,949.931 ms
+in that window, distinct from login's 13,021.912 ms. Real flight input did not
+complete crossing. No longer gate lifetime, shader downgrade or extra prewarm
+was used.
+
+Use 20 ms JFR execution and native samples, filter the identified render
+thread, and align with second-resolution game timestamps. From pipeline start
+to defer, 48 of 49 observed stacks were in Iris preparation, with 36 leaf
+samples at GL program linking and six at shader compilation. From defer
+until replay, 33 of 43 observed samples were in the native draw call
+under CE Iris portal rendering; seven leaves were shader compile/link.
+This distinguishes initial program construction from the first portal draw
+and gives higher priority to those stages than to the late deferred reload.
+JFR samples indicate stack hotspots, not exact millisecond allocations, and
+do not prove a hardware GPU stall. The preceding 10-second steady source
+window had P95 bucket 161 ms and worst 222.727 ms on software graphics.
+
+Next: measure both the first visible frame and the whole player journey in
+a same-settings baseline/candidate A/B. Investigate bounded preparation or
+legitimate pipeline/driver caching first; avoid reloading renderers by hand,
+forcing a second render on every tick, or shifting the whole freeze earlier
+and calling it faster. Preserve real destination imagery and pane timing.
+This was a single real gate, not a passenger/ship or full pack test. Normal
+QA save/exit and shared lock release confirmed; production save unchanged.
