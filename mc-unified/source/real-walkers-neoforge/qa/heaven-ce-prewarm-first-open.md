@@ -1,0 +1,9 @@
+# First-open shader diagnosis with CE destination pre-streaming
+
+Source candidate 1a87a407742b02a7617c04c2eee20f9cb35a14f4, Minecraft 1.21.1 NeoForge 21.1.268, Immersive Portals CE 6.1.3.1, Iris + Complementary Reimagined r5.10, 1280×720 Mesa llvmpipe. Same dedicated QA world; no release pack/save edits. Source run only. Enable via `-Dangelgate.cePrewarmTrial=true` and `-Dnativecloud.portalStressTrace=true`. No production default change.
+
+- 08:37:48 CST server assigned a CE player chunk loader, 2-chunk radius (5×5 square).
+- 08:38:00 client created the Heaven world before a single pane was broken. Overworld pipeline reinitialization during login was associated with a separate worst frame-start interval of 14,241 ms. No data proving that the new loader caused that login spike.
+- 08:39:48 real survival pane break; CE opened the live pair. Iris first began creating the *Heaven* pipeline at the same second, not when the remote world was created.
+- 08:39:59 the unmodified opening expired and the deferred Heaven renderer reload replayed. The event window's longest frame-start interval was 11,466 ms (not a GPU present-time metric); no traversal logged. Ordinary steady samples earlier in this run showed p95 about 171–209 ms. Histogram reports cap bucket values at 2,000 ms; do not mistake them for exact tail times. A continuous 18.6 s capture retained.
+- The trial proves that CE can pre-stream the remote world before opening, and that pre-streaming alone is insufficient to prepare Iris. Do not enable the trial by default or assume that moving this stall into login is a fix. A follow-up should isolate shader pipeline warm-up in CE's own Iris portal render context, run cold-vs-warm controls and separate first-world creation, shader setup, and true crossing. Same client entry, same camera, same render settings. Do not simply extend the opening expiry or disable Complementary.
