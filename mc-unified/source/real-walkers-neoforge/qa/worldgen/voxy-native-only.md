@@ -83,3 +83,9 @@ standard Voxy fog settings. Do not add an independent terrain renderer again.
 - 同一测试存档和固定机位，SeedGen 仍不加载，未重置缓存，原配置不动。第二个 3×3 以区块 (-560,-192) 为中心，9/9 原版区块约 15 秒送入 Voxy、0 失败。原图第二个取样窗 x995–1032/y470–481 的 456 像素，之前全部露出背景色，之后两次抽帧都是 0；第一片的取样窗也继续覆盖。大缺口仍存在，不能报全景修复；本轮未测 FPS 提升。
 - 对**替换前**备份做只读解码，按 [v0.6.0 区段键格式](https://github.com/xiaoancute/voxy-neoforge/blob/v0.6.0/src/main/java/me/cortex/voxy/common/world/WorldEngine.java) 与 [存储结构](https://github.com/xiaoancute/voxy-neoforge/blob/v0.6.0/src/main/java/me/cortex/voxy/common/world/SaveLoadSystem3.java) 校验区段地址及本地映射。两实景采样列 (-8997,Y62,-2999) 和 (-8952,Y62,-3064)，补前的 LOD1–4 **已经有水**，无 LOD0。补后两处都有 LOD0 水。不能把「看见天空」解释为「该处的任意层缓存都缺水」，否则会误把全部远景重算。抽查仅是两个坐标，不证明所有粗层数据都正确，也不能仅凭这里指认遮挡、半透明水网格或 LOD 切换哪一个是根因。
 - 下一对照优先核验：完全相同的粗层缓存中，是否只在细分/遮挡路径切换时丢掉已存在的水。用固定相机和单变量对照，及原生 Voxy 发行版；不要部署关闭显示效果或扩大实区块生成半径来掩盖。目前未改正式存档，已正常退出单客户端。
+
+## 原生刷新对照与缓存体素取样（13:25 CST）
+
+- 同一机位、缓存和渲染设置，不加载 SeedGen，不请求远处真实区块。手动 `/voxy refresh` 确实重建渲染器；回执显示 Sodium 同步 0 个区段。刷新前绘制约 2,286 个区段，刷新后日志显示 0，约 12 秒回到 1,479；这只是区段绘制数，不是 FPS。未修补的固定取样窗（x1030–1094、y475–499）在前、约 20 秒后、约 48 秒后各有 1,259/1,625 个背景色像素；另外两个已补取样窗始终是 0。刷新原渲染器未修复大洞，不建议自动反复刷新。仅高空一处、云端软件渲染；Sodium 同步为 0 不能单独证明是原因。
+- `qa/checks/ReadVoxyValues.java` 和 `qa/checks/voxy_surface_voxel.py` 为**离线只读**工具，从实际缓存输出指定世界坐标的方块名、LOD、子节点位图，区分「没存」「空气」「水」，不会把水平索引计作有效地表。只在 Minecraft 正常退出后使用。在 Linux 安装系统 libzstd，编译 Java 时把本地 rocksdbjni 10.9.1 放进 classpath，再用 Python 传入 `--java`、`--classpath` 和该存档的 voxy 目录；负坐标前加 `--`。在备份和现有库上实测了两点：原缓存 Y62 的 LOD1–4 都解码为水，LOD0 不存在；Y64 的粗层为空气，LOD1 不存在。补真实区块后，Y62 的 LOD0 为水、Y63 为气。仍需区分水面在建网格阶段被省略，还是后续选择可见网格时被剔除。
+- 下一步在同一存档和渲染设置下，用着重水面区段及 Sodium 边界的测试；若测版本差异，只换同一环境中一个已核实兼容的 Sodium 发行版，回来恢复原文件。不清缓存、不修改 Voxy JAR、正式存档不动。
