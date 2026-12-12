@@ -31,6 +31,10 @@ go=[];verify=['scoreboard objectives add jjsavcheck dummy','scoreboard players s
 undo=[]
 for (x,y,z),(expected,original) in block.items():
     go.append(f'execute if block {x} {y} {z} {original} run setblock {x} {y} {z} minecraft:{expected}')
+    # A plant can disappear from passive block updates before its turn.
+    # Air at that exact expected plant column is also safe; never replace any new solid.
+    if original!='minecraft:air':
+        go.append(f'execute if block {x} {y} {z} minecraft:air run setblock {x} {y} {z} minecraft:{expected}')
     verify.append(f'execute if block {x} {y} {z} minecraft:{expected} run scoreboard players add JJSavFloor jjsavcheck 1')
     undo.append(f'execute if block {x} {y} {z} minecraft:{expected} run setblock {x} {y} {z} {original}')
 verify.extend(['tellraw @s [{"text":"JJ_SAVANNA_VERIFIED "},{"score":{"name":"JJSavFloor","objective":"jjsavcheck"}}]','scoreboard objectives remove jjsavcheck'])
