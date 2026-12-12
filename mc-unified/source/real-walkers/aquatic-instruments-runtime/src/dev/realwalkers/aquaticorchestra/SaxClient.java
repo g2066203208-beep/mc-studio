@@ -32,6 +32,7 @@ import org.lwjgl.glfw.GLFW;
 public final class SaxClient {
     private static final ResourceLocation TAGS=id("performance/cue-tags.png");
     private static final double LEAD=39, TRAVEL=.054, Z=2.38, RULER=.060;
+    private static int tracedCue=-1;
     private static final boolean TRACE=Boolean.getBoolean("aquaticorchestra.saxTrace");
     private static boolean playing,manual,chart=true,waiting,released,spent;
     private static int voice=1,hits,cue=-1,lastMask,soundMask,soundMidi=-1;
@@ -78,7 +79,7 @@ public final class SaxClient {
             SaxKeyBindings.clear();FINGERS.reset();
             if(manual)KeyMapping.releaseAll();
             waiting=true;released=false;spent=false;lastMask=0;
-            hits=0;cue=-1; start=m.level.getGameTime();
+            hits=0;cue=-1;tracedCue=-1; start=m.level.getGameTime();
             yaw=m.player.getYRot();pitch=m.player.getXRot();
             if(TRACE)System.out.println("AQUA_SAX open chart="+chart+" manual="+manual);
         }
@@ -148,7 +149,14 @@ public final class SaxClient {
         }else if(chart){
             for(int i=0;i<SaxChart.CUES.size();i++){
                 SaxChart.Cue c=SaxChart.CUES.get(i);
-                if(age>=c.at()-2&&age<=c.at()+3){target=i;break;}
+                if(age>=c.at()-2&&age<=c.at()+3){
+                    target=i;
+                    if(TRACE&&tracedCue!=i){
+                        tracedCue=i;
+                        System.out.println("AQUA_SAX window="+i+" buttons="+c.buttons()+" midi="+c.midi()+" age="+age);
+                    }
+                    break;
+                }
             }
             if(audio!=null&&(now & soundMask)!=soundMask)stopAudio(m);
             if(audio!=null&&cue>=0){
@@ -310,7 +318,7 @@ public final class SaxClient {
                 var e=SaxFingering.Key.values()[key];
                 boolean aim=bits>=0&&(bits&(1<<key))!=0,pressed=manual?(SaxKeyBindings.fingers()&(1<<key))!=0:down&&aim;
                 nameAt(m,p,buf,manual?e.label+" "+SaxKeyBindings.display(key):e.label,padX(h,rows[r].length,j),padY(r)-(pressed?.017:0),
-                    bay()-(pressed?.007:.038),manual?.0041f:.0057f,0xff0c2430);
+                    bay()-(pressed?.007:.038),manual?.0047f:.0057f,pressed||aim?0xff0c2430:0xffe2eee9);
             }
         }
         if(midi>=0)nameAt(m,p,buf,"指法 "+SaxFingering.noteName(SaxFingering.written(voice,midi))+
