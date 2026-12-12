@@ -35,3 +35,6 @@
 
 ## 第五届会议候选
 [第五届文明危机](./GOD-ONE-COUNCIL-005-CIVILIZATION-CRISIS-DRAFT.md)：八案40赞24反8缺席；五通过三否决。法案改革与执行缺口共同影响[第一次主世界大战](./GOD-ONE-AGE-004-FIRST-INTERNAL-WORLD-WAR-DRAFT.md)，第六届停战会议尚待设计。
+
+## 第五、六届及玩家时代历史索引（候选）
+[第五届文明危机](./GOD-ONE-COUNCIL-005-CIVILIZATION-CRISIS-DRAFT.md) R100五案通过三案否决；[第六届战后改革](./GOD-ONE-COUNCIL-006-POSTWAR-REFORM-DRAFT.md) R134紧急会议，47赞17反8缺席，六部一般法、一项入席决议通过，一项否决；第七届R200常规会议仍待完整逐神表决。候选常规周期不因紧急会议重置。第六届S001非普遍法案，不占L025。第六届拟下届加入村镇、机械、奥术三神，正式十二席，引力持续昏迷。具体表决和席位未定稿。[通史至玩家时代](./GOD-ONE-HISTORY-TO-PLAYER-ERA-DRAFT.md)与[地方历史总档](./GOD-ONE-WORLD-HISTORICAL-ATLAS-DRAFT.md)统一记录。
