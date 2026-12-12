@@ -50,8 +50,10 @@ public final class FarHorizonQaClient {
     private static ClientLevel scene;
     private static Future<FarHorizonGrid> pending;
     private static VertexBuffer mesh;
-    private static FarHorizonGrid.Key key;
-    private static boolean started, reported, visible=true;
+    private static FarHorizonGrid.Key key, lastDrawn, lastPendingDraw;
+    private static FarHorizonGrid resident;
+    private static long nextRequest;
+    private static boolean visible=true;
     private FarHorizonQaClient() {}
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
@@ -59,10 +61,10 @@ public final class FarHorizonQaClient {
         var mc=Minecraft.getInstance();
         if (scene!=mc.level) {
             if (pending!=null) pending.cancel(true);
-            pending=null; started=false; reported=false; visible=true; scene=mc.level;
+            pending=null; resident=null; key=null; lastDrawn=null; lastPendingDraw=null; nextRequest=0; visible=true; scene=mc.level;
             if(mesh!=null) {mesh.close();mesh=null;}
         }
-        if (started || mc.player==null || scene==null || mc.getSingleplayerServer()==null ||
+        if (pending!=null || System.nanoTime()<nextRequest || mc.player==null || scene==null || mc.getSingleplayerServer()==null ||
             !Level.OVERWORLD.equals(scene.dimension())) return;
         var server=mc.getSingleplayerServer();
         if (!"Voxy Seed Preview QA".equals(server.getWorldData().getLevelName())) return;
@@ -75,12 +77,18 @@ public final class FarHorizonQaClient {
         var biomeSource=gen.getBiomeSource();
         int px=mc.player.getBlockX(), pz=mc.player.getBlockZ();
         var origin=new FarHorizonGrid.Key(Math.floorDiv(px,128)*128,Math.floorDiv(pz,128)*128);
-        started=true;
+        if(key!=null && Math.max(Math.abs(px-key.x()),Math.abs(pz-key.z()))<256) return;
+        var previous=resident;
+        nextRequest=System.nanoTime()+250_000_000L;
+        lastPendingDraw=null;
+        if(previous!=null) LOG.info("JJ_HORIZON_RECENTER old={} requested={}",previous.key(),origin);
         pending=WORKER.submit(() -> {
             long start=System.nanoTime();
             var random=RandomState.create(settings,noises,162601L);
             var query=new JjInterpolatedFarSurface(random.router().finalDensity(),settings.noiseSettings(),gen.getSeaLevel());
-            var result=FarHorizonGrid.build(origin,(x,z) -> {
+            var count=new int[1];
+            var result=FarHorizonGrid.build(origin,previous,(x,z) -> {
+                count[0]++;
                 var y=query.at(x,z);
                 int color;
                 if(y.floor()<gen.getSeaLevel()) color=0x395a79;
@@ -92,8 +100,9 @@ public final class FarHorizonQaClient {
                 }
                 return new FarHorizonGrid.Sample((float)y.surface(),(float)y.floor(),color);
             });
-            LOG.info("JJ_HORIZON_CPU_COMPLETE origin={} reach={} samples={} elapsed_ms={}",origin,
-                FarHorizonGrid.REACH,FarHorizonGrid.side()*FarHorizonGrid.side(),(System.nanoTime()-start)/1_000_000);
+            LOG.info("JJ_HORIZON_CPU_COMPLETE origin={} reach={} total={} new={} elapsed_ms={}",origin,
+                FarHorizonGrid.REACH,FarHorizonGrid.side()*FarHorizonGrid.side(),count[0],
+                (System.nanoTime()-start)/1_000_000);
             return result;
         });
     }
@@ -109,13 +118,20 @@ public final class FarHorizonQaClient {
         if (!ENABLED || event.getStage()!=RenderLevelStageEvent.Stage.AFTER_SKY || scene==null ||
             Minecraft.getInstance().level!=scene || Minecraft.getInstance().getSingleplayerServer()==null) return;
         if (pending!=null && pending.isDone()) {
-            try { var snapshot=pending.get(); upload(snapshot); key=snapshot.key(); }
-            catch(Exception ex) { LOG.warn("JJ_HORIZON_FAILED",ex); }
+            try {
+                var snapshot=pending.get();
+                upload(snapshot);
+                key=snapshot.key();
+                resident=snapshot;
+            } catch(Exception ex) {
+                nextRequest=System.nanoTime()+5_000_000_000L;
+                LOG.warn("JJ_HORIZON_FAILED",ex);
+            }
             finally { pending=null; }
         }
         if (!visible || mesh==null || key==null) return;
         var cam=event.getCamera().getPosition();
-        if (Math.abs(cam.x-key.x())>256 || Math.abs(cam.z-key.z())>256) return; // fixed fixture, not flight streaming
+        if (Math.abs(cam.x-key.x())>2048 || Math.abs(cam.z-key.z())>2048) return; // no stale background after a distant teleport
         Matrix4f view=new Matrix4f(event.getModelViewMatrix()).translate((float)(key.x()-cam.x),(float)-cam.y,
                                                                         (float)(key.z()-cam.z));
         Matrix4f projection=new Matrix4f(event.getProjectionMatrix());
@@ -129,7 +145,14 @@ public final class FarHorizonQaClient {
             var shader=RenderSystem.getShader();
             if(shader==null) return;
             mesh.bind(); mesh.drawWithShader(view,projection,shader);
-            if(!reported){ reported=true;LOG.info("JJ_HORIZON_DRAW origin={} extent={} camera={}",key,FarHorizonGrid.REACH,cam); }
+            if(!key.equals(lastDrawn)){
+                lastDrawn=key;
+                LOG.info("JJ_HORIZON_DRAW origin={} extent={} camera={}",key,FarHorizonGrid.REACH,cam);
+            }
+            if(pending!=null && !key.equals(lastPendingDraw)){
+                lastPendingDraw=key;
+                LOG.info("JJ_HORIZON_RETAINED origin={} camera={}",key,cam);
+            }
         } finally { VertexBuffer.unbind();BACKGROUND.clearRenderState(); }
     }
     private static void upload(FarHorizonGrid grid) {

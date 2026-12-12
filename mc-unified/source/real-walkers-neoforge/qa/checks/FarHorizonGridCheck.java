@@ -8,7 +8,9 @@ public final class FarHorizonGridCheck {
     }
     public static void main(String[] args){
         var a=FarHorizonGrid.build(new FarHorizonGrid.Key(-7936,-2432),FarHorizonGridCheck::terrain);
-        var b=FarHorizonGrid.build(new FarHorizonGrid.Key(-8064,-2432),FarHorizonGridCheck::terrain);
+        var sampled=new int[1];
+        var b=FarHorizonGrid.build(new FarHorizonGrid.Key(-8064,-2432),a,(x,z)->{sampled[0]++;return terrain(x,z);});
+        if(sampled[0]!=65)throw new AssertionError("overlap was regenerated");
         int side=FarHorizonGrid.side(), same=0;
         if(side!=65||a.worldX(side-1)-a.worldX(0)!=8192||a.worldZ(side-1)-a.worldZ(0)!=8192)
             throw new AssertionError("footprint");

@@ -32,7 +32,7 @@ The test has a reserved square center (±384 blocks) and ordinary native/Voxy
 depth remains separate. Drawing behind native terrain is useful for validating
 silhouette coverage, but this coarse mesh approximates soil and water, does
 not preserve caves, trees, buildings, or edits, and can leave a near/mid-range
-gap where the two paths do not meet. It is deliberately locked to the fixed
+gap where the two paths do not meet. This first test is deliberately locked to the fixed
 view fixture. F8 toggles only the QA background so that Voxy configuration and
 camera can be kept constant. Shader compatibility is not validated, and the
 feature is off by default.
@@ -49,3 +49,19 @@ compare the background on/off; Voxy itself keeps running/caching in both.
 The coarse coastline and distant hills are visible beyond the detailed region.
 Color/detail mismatches remain at the junction. Do not ship or label this as
 native 256-chunk Voxy coverage; align the detail transition and retest first.
+
+## Moving the camera anchor without discarding the previous snapshot
+
+The second QA round removes the former fixed-camera cutoff. Requests remain
+single-worker and bounded; a new origin is considered after 256 blocks, while
+the old VBO remains drawable. Matching world coordinates reuse old samples
+only for the same live world. A fully uploaded replacement is published before
+the old VBO is released. The old silhouette is suppressed for a relocation
+more than 2,048 blocks away; this is not a teleport-coverage claim.
+
+In the same game fixture, controlled spectator reposition by 272 blocks to
+(-8207.5,414,-2431.5) moved the aligned anchor 384 blocks. The renderer logged
+drawing the old anchor after the move while the new snapshot was pending.
+It reused 4,030 of 4,225 samples, sampled 195 new coordinates in 1,029 ms,
+then published and drew the new mesh. This is a single QA reposition, not
+sustained flying, a frame-time gain, or a proof of invisible seams.

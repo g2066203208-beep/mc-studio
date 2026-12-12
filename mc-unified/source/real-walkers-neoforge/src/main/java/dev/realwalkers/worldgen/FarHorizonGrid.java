@@ -28,13 +28,20 @@ public final class FarHorizonGrid {
         return samples[row * side() + col];
     }
     public static FarHorizonGrid build(Key key, Sampler fetch) {
+        return build(key,null,fetch);
+    }
+    /** Prior must be from the same immutable seed and sampler definitions. */
+    public static FarHorizonGrid build(Key key, FarHorizonGrid prior, Sampler fetch) {
         Objects.requireNonNull(key); Objects.requireNonNull(fetch);
         int side = side();
         Sample[] data = new Sample[side * side];
         for (int z = 0; z < side; ++z) {
             if (Thread.currentThread().isInterrupted()) throw new CancellationException();
             for (int x = 0; x < side; ++x) {
-                Sample s = Objects.requireNonNull(fetch.at(key.x()-REACH+x*STEP,key.z()-REACH+z*STEP));
+                int wx=key.x()-REACH+x*STEP,wz=key.z()-REACH+z*STEP;
+                int ax=prior==null?-1:(wx-prior.worldX(0))/STEP,az=prior==null?-1:(wz-prior.worldZ(0))/STEP;
+                Sample s = ax>=0&&ax<side&&az>=0&&az<side ? prior.point(ax,az) :
+                    Objects.requireNonNull(fetch.at(wx,wz));
                 if (!Float.isFinite(s.height()) || !Float.isFinite(s.floor()) || s.floor() > s.height())
                     throw new IllegalArgumentException("invalid surface sample");
                 data[z * side + x] = s;
