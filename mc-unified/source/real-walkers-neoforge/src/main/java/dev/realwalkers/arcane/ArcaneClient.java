@@ -107,45 +107,72 @@ public final class ArcaneClient {
     }
     private static final class Selector extends Screen {
         int e=element,r=rune;
+        double crossX,crossY;
         Selector(){super(Component.literal("奥术选择"));}
         @Override public boolean isPauseScreen(){return false;}
-        private int step(){return Math.max(27,Math.min(38,(height-55)/7));}
-        private int ey(int i){return height/2+(i<3?i-3:i-2)*step();}
-        private int rx(int i){return width/2+(i<2?i-2:i-1)*step();}
-        private void tile(GuiGraphics g,int x,int y,String label,String[] bits,int color,boolean active){
+        private int step(){return Math.max(24,Math.min(38,Math.min((height-88)/6,(width-42)/5)));}
+        // Fixed coordinate on each selection axis, moving perpendicular coordinate.
+        private int ey(int i){return height/2+Math.round((i-2.5f)*step());}
+        private int rx(int i){return width/2+(i-2)*step();}
+        private void snapToSelection(){crossX=rx(r);crossY=ey(e);}
+        @Override protected void init(){
+            snapToSelection();
+            var w=Minecraft.getInstance().getWindow();
+            GLFW.glfwSetCursorPos(w.getWindow(),crossX*w.getScreenWidth()/width,crossY*w.getScreenHeight()/height);
+        }
+        private void selectAt(double mx,double my){
+            crossX=Math.max(rx(0),Math.min(rx(4),mx));
+            crossY=Math.max(ey(0),Math.min(ey(5),my));
+            int oldE=e,oldR=r;
+            e=Math.max(0,Math.min(5,(int)Math.round((crossY-ey(0))/step())));
+            r=Math.max(0,Math.min(4,(int)Math.round((crossX-rx(0))/step())));
+            if(oldE!=e||oldR!=r)LogUtils.getLogger().info("ARCANE_CROSS_MOVE element={} rune={}",ArcaneRules.Element.values()[e],ArcaneRules.Rune.values()[r]);
+        }
+        @Override public void mouseMoved(double mx,double my){selectAt(mx,my);}
+        private void tile(GuiGraphics g,int x,int y,String label,String[] bits,int color){
             int w=step()-4;
-            g.fill(x-w/2,y-w/2,x+w/2,y+w/2,active?0xeb1c343d:0xcf0e1920);
-            g.renderOutline(x-w/2,y-w/2,w,w,active?0xffe4cc88:0xff477884);
-            glyph(g,bits,x-7,y-10,color);g.drawCenteredString(font,label,x,y+6,0xffe4e9df);
+            g.fill(x-w/2,y-w/2,x+w/2,y+w/2,0xde0e1920);
+            g.renderOutline(x-w/2,y-w/2,w,w,0xff477884);
+            glyph(g,bits,x-7,y-10,color);
+            g.drawCenteredString(font,label,x,y+6,0xffe4e9df);
         }
         @Override public void render(GuiGraphics g,int mx,int my,float dt){
-            int x=width/2,y=height/2,s=step();
-            g.fill(x-1,y-3*s,x+1,y+3*s,0x8a74bdc3);
-            g.fill(x-2*s,y-1,x+3*s,y+1,0x8a74bdc3);
-            for(int i=0;i<ArcaneRules.Element.values().length;i++){var v=ArcaneRules.Element.values()[i];tile(g,x,ey(i),v.label,ELEMENT_PIXELS[i],v.color,i==e);}
-            for(int i=0;i<ArcaneRules.Rune.values().length;i++){var v=ArcaneRules.Rune.values()[i];tile(g,rx(i),y,v.label,RUNE_PIXELS[i],0xffa4dce3,i==r);}
+            int x=(int)Math.round(crossX),y=(int)Math.round(crossY),s=step();
+            // Entire horizontal strip follows Y; entire vertical strip follows X.
+            g.fill(x-1,ey(0)-s/2,x+1,ey(5)+s/2,0xab74bdc3);
+            g.fill(rx(0)-s/2,y-1,rx(4)+s/2,y+1,0xab74bdc3);
+            for(int i=0;i<ArcaneRules.Element.values().length;i++){
+                if(i==e)continue;
+                var v=ArcaneRules.Element.values()[i];
+                tile(g,x,ey(i),v.label,ELEMENT_PIXELS[i],v.color);
+            }
+            for(int i=0;i<ArcaneRules.Rune.values().length;i++){
+                if(i==r)continue;
+                var v=ArcaneRules.Rune.values()[i];
+                tile(g,rx(i),y,v.label,RUNE_PIXELS[i],0xffa4dce3);
+            }
             var spell=ArcaneRules.select(e,r);
-            g.fill(x-18,y-18,x+18,y+18,0xf21b2b34);g.renderOutline(x-18,y-18,36,36,0xffdec082);
-            glyph(g,ELEMENT_PIXELS[e],x-7,y-12,spell.element().color);glyph(g,RUNE_PIXELS[r],x-7,y+3,0xffe6f3e6);
-            g.fill(x-105,13,x+105,41,0xbf101820);
-            g.drawCenteredString(font,spell.name(),x,17,spell.element().color);
-            g.drawCenteredString(font,"魔力 "+spell.cost()+"  ·  右键确认",x,28,0xffb7d5db);
-            g.drawCenteredString(font,"↑↓ 元素   ←→ 符文   左键施法",x,height-17,0xffe2e6df);
+            // The selected pair shares the crossing, never two competing center tiles.
+            int half=Math.max(12,s/2-1);
+            g.fill(x-half,y-half,x+half,y+half,0xf21b2b34);
+            g.renderOutline(x-half,y-half,2*half,2*half,0xffdec082);
+            glyph(g,ELEMENT_PIXELS[e],x-14,y-7,spell.element().color);
+            glyph(g,RUNE_PIXELS[r],x+1,y-7,0xffe6f3e6);
+            g.fill(width/2-105,13,width/2+105,41,0xbf101820);
+            g.drawCenteredString(font,spell.name(),width/2,17,spell.element().color);
+            g.drawCenteredString(font,"魔力 "+spell.cost()+"  ·  右键确认",width/2,28,0xffb7d5db);
+            g.drawCenteredString(font,"鼠标上下选元素 · 左右选符文 · 左键施法",width/2,height-17,0xffe2e6df);
         }
         private void confirm(){element=e;rune=r;LogUtils.getLogger().info("ARCANE_SELECT element={} rune={}",ArcaneRules.Element.values()[e],ArcaneRules.Rune.values()[r]);onClose();}
         @Override public boolean mouseClicked(double mx,double my,int button){
-            if(button==1){confirm();return true;}
-            if(button!=0)return false;
-            int s=step()/2,x=width/2,y=height/2;
-            for(int i=0;i<6;i++)if(Math.abs(mx-x)<s&&Math.abs(my-ey(i))<s){e=i;return true;}
-            for(int i=0;i<5;i++)if(Math.abs(my-y)<s&&Math.abs(mx-rx(i))<s){r=i;return true;}
-            return true;
+            if(button==1||button==0){selectAt(mx,my);confirm();return true;}
+            return false;
         }
         @Override public boolean keyPressed(int key,int scan,int mods){
-            if(key==GLFW.GLFW_KEY_UP){e=Math.floorMod(e-1,6);return true;}
-            if(key==GLFW.GLFW_KEY_DOWN){e=(e+1)%6;return true;}
-            if(key==GLFW.GLFW_KEY_LEFT){r=Math.floorMod(r-1,5);return true;}
-            if(key==GLFW.GLFW_KEY_RIGHT){r=(r+1)%5;return true;}
+            if(key==GLFW.GLFW_KEY_UP){e=Math.floorMod(e-1,6);snapToSelection();return true;}
+            if(key==GLFW.GLFW_KEY_DOWN){e=(e+1)%6;snapToSelection();return true;}
+            if(key==GLFW.GLFW_KEY_LEFT){r=Math.floorMod(r-1,5);snapToSelection();return true;}
+            if(key==GLFW.GLFW_KEY_RIGHT){r=(r+1)%5;snapToSelection();return true;}
             if(key==GLFW.GLFW_KEY_ENTER){confirm();return true;}
             return super.keyPressed(key,scan,mods);
         }
