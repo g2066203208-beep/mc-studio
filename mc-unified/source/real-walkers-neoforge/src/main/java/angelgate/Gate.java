@@ -244,6 +244,7 @@ public final class Gate {
 
    static void timer(Post var0) {
       ServerLevel var1 = var0.getServer().overworld();
+      CeGatePrewarm.tick(var0.getServer());
 
       for (ServerPlayer var3 : var0.getServer().getPlayerList().getPlayers()) {
          Abilities var4 = var3.getAbilities();
@@ -316,6 +317,7 @@ public final class Gate {
    }
 
    static void stop() {
+      CeGatePrewarm.stop();
       for (Gate.Opening var1 : OPEN.values()) {
          close(var1, "shutdown");
       }
