@@ -12,10 +12,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 
-/** Optional CE owner for a real pair opened by the existing angel gate. */
+/** CE owns traversal for the real pair opened by our angel gate when the verified dependency is installed. */
 public final class CeHeavenBridge {
-    static final boolean ENABLED = Boolean.getBoolean("angelgate.ceBackend");
+    static final String CE_MOD_ID = "immersive_portals_core";
+    static final String VERIFIED_CE_VERSION = "6.1.3.1";
+    private static final String BACKEND_OVERRIDE = System.getProperty("angelgate.ceBackend");
+    static final boolean ENABLED = BACKEND_OVERRIDE == null ? verifiedCeInstalled()
+        : Boolean.parseBoolean(BACKEND_OVERRIDE);
+
+    private static boolean verifiedCeInstalled() {
+        return ModList.get().getModContainerById(CE_MOD_ID)
+            .map(container -> VERIFIED_CE_VERSION.equals(container.getModInfo().getVersion().toString()))
+            .orElse(false);
+    }
+
     private static final ResourceLocation ID = ResourceLocation.parse("immersive_portals:portal");
     private static final Map<UUID, Opening> OPENINGS = new HashMap<>();
     private record Opening(ServerLevel heaven, Vec3 plane, Entity outward, Entity inward) {}
@@ -98,8 +110,10 @@ public final class CeHeavenBridge {
             if (inward == null || inward.level() != target || !source.addFreshEntity(outward) || !target.addFreshEntity(inward)) {
                 throw new IllegalStateException("CE did not publish both sides of the cloud gate");
             }
-            org.slf4j.LoggerFactory.getLogger("ce_heaven_portal").info("CE_HEAVEN_PORTAL opened {} -> {} via actual angel gate",
-                source.dimension().location(), target.dimension().location());
+            org.slf4j.LoggerFactory.getLogger("ce_heaven_portal").info(
+                "CE_HEAVEN_PORTAL opened {} -> {} via actual angel gate; selected={}",
+                source.dimension().location(), target.dimension().location(),
+                BACKEND_OVERRIDE == null ? "installed-verified-default" : "explicit-override");
             boolean sourceIsHeaven = source.dimension().equals(angelgate.Gate.HEAVEN);
             var opening = new Opening(sourceIsHeaven ? source : target,
                 sourceIsHeaven ? gate.origin() : remote, outward, inward);
