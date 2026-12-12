@@ -8,7 +8,7 @@
 @media(max-width:850px){body{overflow:hidden}header{height:50px;min-height:50px;padding:6px 14px}header strong{font-size:16px;letter-spacing:1.6px}header div small{display:block;font-size:10px}main{height:calc(100dvh - 50px);display:grid;grid-template-columns:1fr;grid-template-rows:minmax(190px,53%) 44px minmax(0,1fr);overflow:hidden}#viewport{grid-column:1;grid-row:1;height:auto;min-height:0}#mobileTabs{display:flex;grid-column:1;grid-row:2;background:#171d1e;border-top:1px solid #465052;padding:3px 10px;gap:6px}#mobileTabs button{flex:1;min-height:36px;padding:4px}aside{grid-column:1;grid-row:3;min-height:0;overflow:auto;border:0!important;padding:10px 12px max(12px,env(safe-area-inset-bottom));display:none}main[data-tab="parts"] aside:first-child,main[data-tab="info"] aside:last-child{display:block}#toolbar{left:8px;right:8px;top:8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#toolbar button{padding:5px 2px;font-size:11px;min-height:40px;white-space:nowrap}#hint{bottom:8px;left:10px;font-size:10px}h2{margin:3px 0 8px}#slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#slots button{margin:0;min-width:0;padding:7px;display:block}#slots small{display:block;text-align:left;font-size:10px;margin-top:2px}#catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.module{margin:0;padding:8px;min-height:57px}.module small{font-size:10px}#info p{margin:5px 0}.stat{padding:6px 0}aside h2[style]{margin-top:14px!important}}
 @media(max-height:480px) and (max-width:850px) and (orientation:landscape){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr)}#viewport{grid-column:1;grid-row:1/3}#mobileTabs{grid-column:2;grid-row:1}aside{grid-column:2;grid-row:2}}
 header>small:last-child{display:block!important;white-space:nowrap}#templateSwitch{border-color:#9b855d} @media(max-width:420px){header strong{font-size:14px;letter-spacing:1px}header>small:last-child{font-size:0}#templateSwitch{font-size:11px!important}} </style></head><body>
-<header><div><strong>VICTORIAN ARMS</strong><br><small>通用构造系统 / 三维工坊</small></div><small>V0.6 · <button id="templateSwitch" style="min-height:32px;padding:4px 10px;font-size:12px">切换：以太枪</button></small></header>
+<header><div><strong>VICTORIAN ARMS</strong><br><small>通用构造系统 / 三维工坊</small></div><small>V0.7 · <button id="templateSwitch" style="min-height:32px;padding:4px 10px;font-size:12px">切换：以太枪</button></small></header>
 <main data-tab="parts"><aside><h2>01 / 构造节点</h2><div id="slots"></div><h2 style="margin-top:22px">02 / 可用模块</h2><div id="catalog"></div></aside><section id="viewport"><div id="toolbar"><button id="explode">爆炸视图</button><button id="mode">形态切换</button><button id="preview">动作预览</button><button id="reset">复位视角</button></div><div id="hint">单指旋转 · 双指缩放 · 点选零件 · 选择模块替换</div><div id="error"></div></section><nav id="mobileTabs" aria-label="工作台面板"><button id="tabParts" class="active">构造模块</button><button id="tabInfo">能力分析</button></nav><aside><h2>03 / 实时构造分析</h2><div id="info"></div><div id="stats"></div><div class="actions"><button id="remove">拆卸选中件</button><button id="restore">恢复默认</button><button id="exportBB">导出 BBModel</button></div><p class="note">材料与功能模板完全分离。当前为低多边形网格与独立像素贴图预览；人力为隐式驱动，功能体可不安装。材料变化不计入模块数量。</p></aside></main>
 <script type="importmap">{"imports":{"three":"../aero-world/vendor/three.module.js","three/addons/":"../aero-world/vendor/addons/"}}</script>
 <script type="module">
@@ -21,7 +21,7 @@ const data=[
 [{id:'edge',n:'刃形作用端',d:'近战切割',m:2,k:'slash'},{id:'orb',n:'以太投射端',d:'虚构远程能量',m:1.6,k:'project'},{id:'hammer',n:'震荡作用端',d:'近战范围震荡',m:3,k:'impact'},{id:'shield',n:'防御作用端',d:'主动格挡',m:2.5,k:'block'}],
 [{id:'human',n:'人力驱动（隐式）',d:'玩家动作直接驱动 · 无额外实体零件',m:0,k:'stamina'},{id:'ether',n:'以太核心',d:'消耗虚构能量',m:1.4,k:'energy'},{id:'spring',n:'发条核心',d:'主动蓄能后释放',m:1.8,k:'charge'}],
 [{id:'return',n:'回响功能体',d:'作用后触发回响',m:.8,k:'echo'},{id:'absorb',n:'吸收功能体',d:'格挡储存虚构能量',m:1,k:'absorb'},{id:'shift',n:'形态转换体',d:'切换近战与能量模式',m:1.1,k:'switch'},{id:'crossguard',n:'护手',d:'提供独立的招架机制',m:.5,k:'parry'}]];
-const defaults=[0,0,0,0,3];let template='sword',gunState=[0,0,0];let state=[...defaults],sel=2,exploded=false,alt=false,anim=-1,hover=-1;
+const defaults=[0,0,0,0,3];let template='sword',gunState=[0,0,0,0];let state=[...defaults],sel=2,exploded=false,alt=false,anim=-1,hover=-1;
 const scene=new T.Scene();scene.background=new T.Color(0x171d1d);scene.fog=new T.Fog(0x171d1d,12,25);
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true});}catch(e){$('error').style.display='block';$('error').textContent='此设备无法初始化 WebGL。';throw e}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.NoToneMapping;renderer.toneMappingExposure=1;$('viewport').prepend(renderer.domElement);
@@ -59,30 +59,73 @@ return g}
 // A fictional arc-light game prop. Physical nodes and game capabilities are independent.
 // Solid exterior fantasy meshes only; no real firearm mechanism.
 const gunParts=[
- {name:'弧形持握主体',tags:'操控 · 传导',description:'一体雕塑式外壳；点击检视时随主体旋转。',options:[{name:'单手弧握',desc:'短促节奏的虚构光波操作'},{name:'双手承托',desc:'持续引导的虚构光束操作'}]},
- {name:'光波作用端',tags:'作用 · 功能',description:'独立的实心幻想晶体造型。',options:[{name:'聚光棱晶',desc:'点按触发光波演出'},{name:'环形共鸣',desc:'持续扩散的光环演出'}]},
- {name:'以太晶石',tags:'驱动 · 储能',description:'外露的幻想发光晶石，不是现实武器结构。',options:[{name:'脉冲晶石',desc:'一次短促明灭'},{name:'共鸣晶石',desc:'循环光亮变化'}]}
+ {name:'持握主体',tags:'操控 · 传导',description:'参考图的深色雕塑外壳与棕色斜握柄。',options:[{name:'基础持握主体',desc:'单手检视姿态'}]},
+ {name:'聚能前端',tags:'作用 · 功能',description:'带双黄铜箍与青色光纹的实心幻想外壳。',options:[{name:'基础聚能前端',desc:'光纹动画预览'}]},
+ {name:'动力晶核',tags:'驱动 · 储能',description:'可见的青色多面晶石与两端金色外饰。',options:[{name:'基础晶核',desc:'晶石脉冲明灭'}]},
+ {name:'辅助机构',tags:'功能',description:'参考图的八边形环状外饰与悬浮十字标记。',options:[{name:'环形辅助机构',desc:'独立检视与拆装'}]}
 ];
-const gunPos=[[-.55,.18,0],[.98,.35,0],[-.03,.62,0]],gunSpread=[[-.70,0,0],[.72,0,0],[0,.65,0]];
+const gunPos=[[.95,.32,0],[-1.20,.32,0],[-.12,.32,0],[.82,.91,0]],gunSpread=[[.80,0,0],[-.75,0,0],[0,.88,0],[.18,1.0,0]];
 const neutralDark=mat(0x4f595d,.28,.55),neutralWarm=mat(0x9b978b,.3,.52);
+const gunGraphite=mat(0x55515f),gunHighlight=mat(0x7d7380),gunGold=mat(0xc49b56),gunWood=mat(0x81513e),gunDeep=mat(0x272631);
+const chamferProfile=[[1,.62],[.64,1],[-.64,1],[-1,.62],[-1,-.62],[-.64,-1],[.64,-1],[1,-.62]];
+// Authored silhouettes for a solid fictional exterior game asset. No internal mechanism.
+function silhouette(g,points,depth,ma,x=0,y=0,z=0,bevel=.025){
+ const sh=new T.Shape();points.forEach(([px,py],i)=>i?sh.lineTo(px,py):sh.moveTo(px,py));sh.closePath();
+ const geo=new T.ExtrudeGeometry(sh,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:1,steps:1,curveSegments:1});geo.translate(0,0,-depth/2);return add(g,geo,ma,x,y,z)
+}
+function bar(g,x1,y1,x2,y2,width,depth,ma,z=0){let dx=x2-x1,dy=y2-y1;return box(g,Math.hypot(dx,dy),width,depth,ma,(x1+x2)/2,(y1+y2)/2,z,Math.atan2(dy,dx))}
+function octRing(g,x,y,r,w,depth,ma,z=0){
+ const v=[];for(let j=0;j<8;j++){let t=(j+.5)*Math.PI/4;v.push([x+Math.cos(t)*r,y+Math.sin(t)*r])}
+ for(let j=0;j<8;j++)bar(g,...v[j],...v[(j+1)%8],w,depth,ma,z)
+}
 function gunBuild(i,id){const g=new T.Group();g.userData.slot=i;
  if(i===0){
- loft(g,[[-1.65,.26,.15,-.16],[-1.45,.31,.22,-.12],[-1.10,.18,.16,.01],[-.76,.15,.14,.04],[-.48,.25,.22,.02],[-.18,.35,.27,.03],[.20,.32,.25,.05],[.48,.22,.19,.06],[.62,.15,.15,.06]],oct,[neutralDark,steel,faceMid],(a,b)=>a<3?(b%3===0?2:0):(b===0||b===1?2:1));
- loft(g,[[-.66,.10,.12,-.14],[-.52,.13,.15,-.27],[-.36,.14,.15,-.46],[-.26,.115,.12,-.55]],oct,[gripTone,neutralDark],(a,b)=>b%3===0?1:0,0);
- if(id===1)loft(g,[[.06,.13,.13,-.28],[.28,.16,.16,-.36],[.48,.12,.12,-.32]],oct,[gripTone,faceMid],(a,b)=>b===0?1:0);
- for(const z of [-1,1]){const badge=add(g,new T.OctahedronGeometry(.13,0),neutralWarm,-.04,.09,z*.255);badge.scale.set(1.4,1,.25)}
+ // main sculpted silhouette, layered colored panels and chamfered grip
+ silhouette(g,[[-.62,.19],[-.49,.34],[.47,.34],[.63,.22],[.60,-.11],[.42,-.23],[-.47,-.23],[-.65,-.09]],.43,gunGraphite);
+ silhouette(g,[[.12,-.13],[.49,-.13],[.68,-.34],[.87,-.92],[.72,-1.01],[.40,-.98],[.12,-.34]],.28,gunWood,0,0,0,.037);
+ silhouette(g,[[.40,-.89],[.82,-.87],[.89,-1.01],[.76,-1.10],[.39,-1.06],[.34,-.99]],.36,gunGraphite,0,0,0,.02);
+ for(const z of [-.234,.234]){
+ silhouette(g,[[-.48,.12],[-.34,.24],[.27,.24],[.42,.08],[.33,-.13],[-.42,-.13]],.025,gunHighlight,0,0,z,.014);
+ silhouette(g,[[-.38,.09],[-.28,.16],[.25,.16],[.32,.06],[.26,-.06],[-.34,-.06]],.018,gunGraphite,0,0,z*1.09,.008);
+ for(let k=0;k<3;k++)box(g,.055,.055,.018,gunGold,-.02+k*.055,.03,z*1.16);
+ box(g,.052,.16,.018,gunGold,.035,.03,z*1.16);
+ }
+ for(const z of [-.16,.16]){
+ silhouette(g,[[.30,-.35],[.45,-.32],[.62,-.85],[.51,-.89]],.018,gunWood,0,0,z,.009);
+ box(g,.08,.10,.025,gunGold,.56,-.74,z*1.1,Math.PI/4)
+ }
+ box(g,.19,.085,.30,gunDeep,.31,.40);box(g,.17,.11,.29,gunGold,.50,.36);
+ bar(g,-.19,-.23,-.23,-.44,.075,.19,gunGold);bar(g,-.23,-.44,.17,-.44,.075,.19,gunGold);bar(g,.17,-.44,.23,-.24,.075,.19,gunGold);
  }
  if(i===1){
- loft(g,[[-.90,.15,.14],[-.72,.22,.20],[-.50,.16,.17],[.28,.11,.13],[.56,.18,.16]],oct,[steel,faceMid,neutralDark],(a,b)=>a===0||a===3?1:b===2||b===6?2:0);
- if(id===0){const m=add(g,new T.IcosahedronGeometry(.25,0),glow,.66);m.scale.set(.9,1,1)}
- else{add(g,new T.TorusGeometry(.23,.055,5,10),neutralWarm,.62,0,0,0,Math.PI/2);add(g,new T.OctahedronGeometry(.15,0),glow,.62)}
+ loft(g,[[-.88,.22,.21],[-.71,.27,.25],[-.55,.25,.24],[.28,.24,.23],[.48,.19,.19]],chamferProfile,[gunGraphite,gunHighlight,gunDeep],(a,j)=>j===0||j===7?1:j===3?2:0);
+ for(const x of [-.44,-.20])loft(g,[[x-.055,.28,.265],[x+.055,.28,.265]],chamferProfile,[gunGold],()=>0);
+ for(const z of [-.247,.247]){
+ silhouette(g,[[-.70,-.06],[-.49,-.13],[.11,-.13],[.25,-.06],[.11,.03],[-.55,.03]],.024,gunDeep,0,0,z,.012);
+ for(let k=0;k<3;k++)silhouette(g,[[-.10,-.045],[-.02,.045],[.07,.045],[-.01,-.045]],.015,glow,-.26+k*.15,-.045,z*1.12,0);
  }
- if(i===2){loft(g,[[-.32,.09,.10],[-.23,.13,.15],[.24,.13,.15],[.33,.09,.10]],oct,[neutralWarm,steel],(a,b)=>a===1?1:0);const c=add(g,new T.IcosahedronGeometry(.21,0),glow,0,.16);c.scale.set(id===0?1.55:.85,id===0?.75:1.18,.8)}
+ bar(g,-.51,.27,-.30,.45,.10,.22,gunGraphite);bar(g,-.30,.45,.20,.45,.10,.22,gunGraphite);bar(g,.20,.45,.32,.27,.10,.22,gunGraphite);
+ silhouette(g,[[-.94,.16],[-.82,.28],[-.65,.20],[-.72,.08],[-.72,-.08],[-.65,-.20],[-.82,-.28],[-.94,-.16]],.48,gunGraphite,0,0,0,.018);
+ box(g,.028,.12,.15,glow,-.966,0,0);
+ }
+ if(i===2){
+ loft(g,[[-.59,.13,.13],[-.40,.235,.235],[.38,.235,.235],[.60,.13,.13]],oct,[glow],()=>0);
+ for(const x of [-.50,.50])loft(g,[[x-.075,.29,.285],[x+.075,.29,.285]],chamferProfile,[gunGold],()=>0);
+ for(const z of [-.24,.24]){bar(g,-.49,.22,.49,.22,.075,.08,gunDeep,z);bar(g,-.49,-.22,.49,-.22,.075,.08,gunDeep,z)}
+ for(const x of [-.49,.49])for(const z of [-.25,.25])box(g,.14,.13,.08,gunGold,x,0,z);
+ }
+ if(i===3){
+ box(g,.40,.11,.34,gunGraphite,0,-.11);box(g,.17,.22,.16,gunGold,0,.04);
+ octRing(g,0,.39,.29,.083,.14,gunGold);
+ box(g,.028,.36,.025,glow,0,.39,0);box(g,.30,.028,.025,glow,0,.39,0);
+ for(const x of [-.27,.27])box(g,.10,.12,.19,gunGold,x,.39);
+ }
  return g
 }
 // Pixel art display palettes, independent from functional template identities.
 // Authored clusters: no photo textures, no random noise, no PBR reflections.
 const artPalettes={
+ graphite:['#25232c','#383440','#47434f','#585260','#6e6875','#8a8290'],highlight:['#3b3542','#504958','#675f6e','#807687','#938999','#b5aebc'],gold:['#614326','#865d32','#b17b41','#cda05a','#e7bd76','#f5d99e'],timber:['#35251f','#533326','#744531','#8b553c','#a76846','#c28b59'],deep:['#17151d','#211e28','#2a2731','#36323d','#46404c','#635967'],
  iron:['#303941','#414c54','#53616a','#687780','#87959b','#b3bfc1'],
  trim:['#483e32','#60503b','#836b49','#aa8957','#c6a975','#e0c997'],
  grip:['#322923','#49372c','#654735','#80563e','#a27350','#bd926a'],
@@ -90,6 +133,7 @@ const artPalettes={
  crystal:['#244449','#315c60','#3d777a','#5ca5a0','#8bc6bc','#bce4cf']
 };
 const paintPatterns={
+ graphite:['22222223','22333333','22333333','22233333','22223333','12222333','12222223','11122222'],highlight:['23333334','34444444','33334444','33333344','33333344','33333334','23333334','22222223'],gold:['23333334','34444445','34444445','23334444','23334444','23333344','23333334','12222223'],timber:['12233333','22333334','22223333','12222334','12223333','22333334','22223333','12222223'],deep:['11122222','11222222','11222222','11222222','11122222','11122222','11112222','11111122'],
  iron:['11122222','12223332','12222232','12221232','12221232','12222232','12233332','01111111'],
  trim:['01111112','12333334','12344434','12334334','12333334','12223334','12233334','01111112'],
  grip:['11112223','12223332','12221112','12322222','12221112','12333332','12222222','01112221'],
@@ -102,7 +146,7 @@ const artTextures={};for(const [kind,palette] of Object.entries(artPalettes)){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;tex.wrapS=tex.wrapT=T.RepeatWrapping;artTextures[kind]=tex
 }
 const artMat={};for(const [kind,tex] of Object.entries(artTextures))artMat[kind]=new T.MeshStandardMaterial({map:tex,color:0xffffff,metalness:0,roughness:1,flatShading:true,...(kind==='crystal'?{emissive:0x316b65,emissiveIntensity:.24}: {})});
-const artKinds=new Map([[brass,'trim'],[steel,'iron'],[edge,'blade'],[wood,'grip'],[dark,'iron'],[glow,'crystal'],[faceLight,'blade'],[faceMid,'iron'],[faceShade,'iron'],[gripTone,'grip'],[neutralWarm,'trim'],[neutralDark,'iron']]);
+const artKinds=new Map([[brass,'trim'],[steel,'iron'],[edge,'blade'],[wood,'grip'],[dark,'iron'],[glow,'crystal'],[faceLight,'blade'],[faceMid,'iron'],[faceShade,'iron'],[gripTone,'grip'],[neutralWarm,'trim'],[neutralDark,'iron'],[gunGraphite,'graphite'],[gunHighlight,'highlight'],[gunGold,'gold'],[gunWood,'timber'],[gunDeep,'deep']]);
 function applyPixelArt(g){
  g.traverse(o=>{if(!o.isMesh)return;const old=o.material;const kinds=(Array.isArray(old)?old:[old]).map(m=>artKinds.get(m)||'iron');
  o.material=Array.isArray(old)?kinds.map(k=>artMat[k]):artMat[kinds[0]];
@@ -130,7 +174,7 @@ function saveBBModel(){
  const url=URL.createObjectURL(new Blob([JSON.stringify(model,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=model.name+'.bbmodel';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 const outlines=[]; const outlineMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.BackSide,depthWrite:false});
-function rebuild(){for(const g of [...root.children]){root.remove(g);g.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}nodes.length=0;outlines.length=0;for(let i=0;i<(template==='gun'?3:5);i++){let j=template==='gun'?gunState[i]:state[i];if(j===null){nodes.push(null);outlines.push(null);continue}let g=template==='gun'?gunBuild(i,j):build(i,data[i][j].id);applyPixelArt(g);g.position.set(...(template==='gun'?gunPos[i]:pos[i]));root.add(g);nodes.push(g);if(!g.children.length){outlines.push(null);continue}let h=new T.Group();g.traverse(o=>{if(o.isMesh){let m=new T.Mesh(o.geometry,outlineMaterial.clone());m.position.copy(o.position);m.quaternion.copy(o.quaternion);m.scale.copy(o.scale).multiplyScalar(1.045);h.add(m)}});h.visible=false;root.add(h);outlines.push(h)}renderUI()}
+function rebuild(){for(const g of [...root.children]){root.remove(g);g.traverse(o=>{if(o.isMesh)o.geometry.dispose()})}nodes.length=0;outlines.length=0;for(let i=0;i<(template==='gun'?gunParts.length:5);i++){let j=template==='gun'?gunState[i]:state[i];if(j===null){nodes.push(null);outlines.push(null);continue}let g=template==='gun'?gunBuild(i,j):build(i,data[i][j].id);applyPixelArt(g);g.position.set(...(template==='gun'?gunPos[i]:pos[i]));root.add(g);nodes.push(g);if(!g.children.length){outlines.push(null);continue}let h=new T.Group();g.traverse(o=>{if(o.isMesh){let m=new T.Mesh(o.geometry,outlineMaterial.clone());m.position.copy(o.position);m.quaternion.copy(o.quaternion);m.scale.copy(o.scale).multiplyScalar(1.045);h.add(m)}});h.visible=false;root.add(h);outlines.push(h)}renderUI()}
 function cleanRebuild(){for(let h of outlines)if(h){root.remove(h);h.traverse(o=>{if(o.isMesh)o.material.dispose()})}rebuild()}
 function select(i){sel=i;renderUI()}
 function renderGunUI(){
@@ -140,12 +184,12 @@ function renderGunUI(){
  document.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>select(+b.dataset.slot));
  document.querySelectorAll('[data-module]').forEach(b=>b.onclick=()=>{gunState[sel]=+b.dataset.module;cleanRebuild()});
  $('info').innerHTML='<div class="tag">'+part.tags+'</div><h3>'+(v===null?'未安装':part.options[v].name)+'</h3><p>'+part.description+'</p>';
- $('stats').innerHTML='<div class="stat"><span>实体部件</span><b>'+gunState.filter(x=>x!==null).length+' / 3</b></div><h2>功能预览</h2><p>'+gunParts.map((p,i)=>gunState[i]===null?'':p.options[gunState[i]].desc).filter(Boolean).join(' · ')+'</p><p>五类功能并非五个固定实体。此为虚构光波道具的模型及交互演示。</p>';
+ $('stats').innerHTML='<div class="stat"><span>实体部件</span><b>'+gunState.filter(x=>x!==null).length+' / '+gunParts.length+'</b></div><h2>功能预览</h2><p>'+gunParts.map((p,i)=>gunState[i]===null?'':p.options[gunState[i]].desc).filter(Boolean).join(' · ')+'</p><p>五类功能并非五个固定实体。此为虚构光波道具的模型及交互演示。</p>';
  $('remove').disabled=v===null;$('mode').disabled=true;$('preview').disabled=gunState.some(x=>x===null);
 }
 function renderUI(){if(template==='gun'){renderGunUI();return} $('slots').innerHTML=names.map((n,i)=>'<button class="slot '+(sel===i?'active':'')+'" data-slot="'+i+'"><span>'+n+'</span><small>'+(state[i]===null?'空':data[i][state[i]].n)+'</small></button>').join('');$('catalog').innerHTML=data[sel].map((v,i)=>'<button class="module '+(state[sel]===i?'active':'')+'" data-module="'+i+'">'+v.n+'<small>'+v.d+'</small></button>').join('');document.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>select(+b.dataset.slot));document.querySelectorAll('[data-module]').forEach(b=>b.onclick=()=>{state[sel]=+b.dataset.module;cleanRebuild()});let v=state[sel]===null?null:data[sel][state[sel]], mods=state.map((j,i)=>j===null?null:data[i][j]).filter(Boolean), keys=mods.map(v=>v.k), mass=mods.reduce((a,v)=>a+v.m,0);$('info').innerHTML='<div class="tag">'+names[sel]+'</div><h3>'+(v?v.n:'未安装')+'</h3><p>'+(v?v.d:'从左侧选择兼容模块。')+'</p>';let capabilities=[];if(keys.includes('slash'))capabilities.push('近战切割');if(keys.includes('impact'))capabilities.push('范围震荡');if(keys.includes('project'))capabilities.push('能量投射');if(keys.includes('block'))capabilities.push('格挡');if(keys.includes('parry'))capabilities.push('招架');if(keys.includes('switch')&&keys.includes('energy')&&state[2]!==null)capabilities.push('双形态能量作用');if(keys.includes('rebound')&&keys.includes('echo'))capabilities.push('回弹回响');if(keys.includes('absorb')&&keys.includes('block'))capabilities.push('防御储能');$('stats').innerHTML='<div class="stat"><span>已装模块</span><b>'+mods.length+' / 5</b></div><div class="stat"><span>虚拟重量</span><b>'+mass.toFixed(1)+'</b></div><div class="bar"><i style="width:'+Math.min(100,mass*9)+'%"></i></div><div class="stat"><span>操控</span><b>'+(state[0]===null?'未连接':data[0][state[0]].n)+'</b></div><div class="stat"><span>资源</span><b>'+(state[3]===null?'无':data[3][state[3]].n)+'</b></div><div class="stat"><span>状态</span><b>'+(state.slice(0,3).every(x=>x!==null)?'可用':'装配未完成')+'</b></div><h2 style="margin-top:20px">生成能力</h2><p>'+(capabilities.join(' · ')||'无')+'</p>';$('remove').disabled=state[sel]===null;$('mode').disabled=!(keys.includes('transform')||keys.includes('switch'));$('preview').disabled=!state.slice(0,3).every(x=>x!==null)}
-$('exportBB').onclick=saveBBModel;$('templateSwitch').onclick=()=>{template=template==='sword'?'gun':'sword';$('templateSwitch').textContent=template==='sword'?'切换：以太枪':'切换：基础剑';sel=template==='gun'?0:2;exploded=false;alt=false;anim=-1;$('explode').classList.remove('active');$('mode').classList.remove('active');cleanRebuild()};$('remove').onclick=()=>{if(template==='gun')gunState[sel]=null;else state[sel]=null;cleanRebuild()};$('restore').onclick=()=>{if(template==='gun')gunState=[0,0,0];else state=[...defaults];alt=false;exploded=false;$('explode').classList.remove('active');$('mode').classList.remove('active');cleanRebuild()};$('explode').onclick=()=>{exploded=!exploded;$('explode').classList.toggle('active',exploded)};$('mode').onclick=()=>{alt=!alt;$('mode').classList.toggle('active',alt)};$('preview').onclick=()=>anim=performance.now();$('reset').onclick=()=>{camera.position.set(3.4,2.7,8.6);controls.target.set(0,.4,0);controls.update()};
+$('exportBB').onclick=saveBBModel;$('templateSwitch').onclick=()=>{template=template==='sword'?'gun':'sword';$('templateSwitch').textContent=template==='sword'?'切换：以太枪':'切换：基础剑';sel=template==='gun'?0:2;exploded=false;alt=false;anim=-1;$('explode').classList.remove('active');$('mode').classList.remove('active');cleanRebuild()};$('remove').onclick=()=>{if(template==='gun')gunState[sel]=null;else state[sel]=null;cleanRebuild()};$('restore').onclick=()=>{if(template==='gun')gunState=[0,0,0,0];else state=[...defaults];alt=false;exploded=false;$('explode').classList.remove('active');$('mode').classList.remove('active');cleanRebuild()};$('explode').onclick=()=>{exploded=!exploded;$('explode').classList.toggle('active',exploded)};$('mode').onclick=()=>{alt=!alt;$('mode').classList.toggle('active',alt)};$('preview').onclick=()=>anim=performance.now();$('reset').onclick=()=>{camera.position.set(-2.4,2.3,8.6);controls.target.set(0,.4,0);controls.update()};
 const ray=new T.Raycaster(),pointer=new T.Vector2();function hit(e){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);let h=ray.intersectObjects(nodes.filter(Boolean),true)[0];if(!h)return -1;let o=h.object;while(o&&o.userData.slot===undefined)o=o.parent;return o?o.userData.slot:-1}let down;renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);renderer.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){let i=hit(e);if(i>=0)select(i)}down=null});renderer.domElement.addEventListener('pointermove',e=>hover=hit(e));renderer.domElement.addEventListener('pointerleave',()=>hover=-1);
-const size=()=>{let w=$('viewport').clientWidth,h=$('viewport').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};new ResizeObserver(size).observe($('viewport'));size();if(new URLSearchParams(location.search).get('template')==='gun'){$('templateSwitch').click()}else rebuild();
-function tick(t){requestAnimationFrame(tick);let phase=anim>=0?(t-anim)/1100:0;if(phase>=1){anim=-1;phase=0}root.rotation.z=anim>=0&&template==='sword'?Math.sin(phase*Math.PI*2)*.25:0;artMat.crystal.emissiveIntensity=template==='gun'&&anim>=0?.24+(gunState[2]===1?Math.pow(Math.sin(phase*Math.PI*3),2):Math.sin(phase*Math.PI))*.9:.24;for(let i=0;i<nodes.length;i++){let g=nodes[i];if(!g)continue;let p=new T.Vector3(...(template==='gun'?gunPos[i]:pos[i]));if(exploded)p.add(new T.Vector3(...(template==='gun'?gunSpread[i]:spread[i])));if(template==='gun'&&anim>=0&&i===1&&gunState[1]===1)g.rotation.x=phase*Math.PI*2;else g.rotation.x=0;if(i===4&&state[i]!==3)p.y+=.7;if(alt&&i===2){p.y+=.23;p.x-=.15}g.position.lerp(p,.13);g.rotation.z=T.MathUtils.lerp(g.rotation.z,alt&&i===2?-.85:0,.13);let h=outlines[i];if(!h)continue;h.visible=i===sel||i===hover;if(h.visible){h.position.copy(g.position);h.quaternion.copy(g.quaternion);h.traverse(o=>{if(o.isMesh)o.material.color.set(i===hover?0xffffff:0xd5ad67)})}}controls.update();renderer.render(scene,camera)}requestAnimationFrame(tick);
+const size=()=>{let w=$('viewport').clientWidth,h=$('viewport').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<1?Math.min(70,36/Math.max(.55,camera.aspect)):36;camera.updateProjectionMatrix()};new ResizeObserver(size).observe($('viewport'));size();if(new URLSearchParams(location.search).get('template')==='gun'){$('templateSwitch').click()}else rebuild();
+function tick(t){requestAnimationFrame(tick);let phase=anim>=0?(t-anim)/1100:0;if(phase>=1){anim=-1;phase=0}root.rotation.z=anim>=0&&template==='sword'?Math.sin(phase*Math.PI*2)*.25:0;artMat.crystal.emissiveIntensity=template==='gun'&&anim>=0?.24+(Math.sin(phase*Math.PI))*.9:.24;for(let i=0;i<nodes.length;i++){let g=nodes[i];if(!g)continue;let p=new T.Vector3(...(template==='gun'?gunPos[i]:pos[i]));if(exploded)p.add(new T.Vector3(...(template==='gun'?gunSpread[i]:spread[i])));g.rotation.x=0;if(i===4&&state[i]!==3)p.y+=.7;if(alt&&i===2){p.y+=.23;p.x-=.15}g.position.lerp(p,.13);g.rotation.z=T.MathUtils.lerp(g.rotation.z,alt&&i===2?-.85:0,.13);let h=outlines[i];if(!h)continue;h.visible=i===sel||i===hover;if(h.visible){h.position.copy(g.position);h.quaternion.copy(g.quaternion);h.traverse(o=>{if(o.isMesh)o.material.color.set(i===hover?0xffffff:0xd5ad67)})}}controls.update();renderer.render(scene,camera)}requestAnimationFrame(tick);
 </script></body></html>
