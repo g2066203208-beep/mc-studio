@@ -33,12 +33,17 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class NationBorderPreview {
     private static final String FILE = System.getProperty("realwalkers.qaNationBoundaryFile");
     private static final ResourceLocation GRID = ResourceLocation.withDefaultNamespace("textures/misc/forcefield.png");
-    private static final int LIMIT = 512, OPACITY_BUCKETS = 8;
+    private static final int LIMIT = 16_384, OPACITY_BUCKETS = 8;
     private static final double PREVIEW_RANGE = 64.0;
     private static final float PEAK_OPACITY = 0.58f;
-    private record Edge(int x1,int z1,int x2,int z2,int rgb) {}
+    private record Edge(int x1,int z1,int x2,int z2,int negativeRgb,int positiveRgb) {
+        int visibleColor(Vec3 eye) {
+            boolean negative = x1 == x2 ? eye.x < x1 : eye.z < z1;
+            return negative ? negativeRgb : positiveRgb;
+        }
+    }
     private static ClientLevel world;
-    private static Map<Integer,List<Edge>> edges = Map.of();
+    private static List<Edge> edges = List.of();
     private static boolean firstDraw;
 
     @SubscribeEvent
@@ -48,16 +53,13 @@ public final class NationBorderPreview {
         var server = mc.getSingleplayerServer();
         if (server == null || !"JJ Nations QA".equals(server.getWorldData().getLevelName()) ||
                 mc.level == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
-            world = null; edges = Map.of(); return;
+            world = null; edges = List.of(); return;
         }
         if (world == mc.level) return;
         world = mc.level;
         firstDraw = true;
-        List<Edge> loaded = read(Path.of(FILE));
-        var colors = new LinkedHashMap<Integer,List<Edge>>();
-        for (Edge e : loaded) colors.computeIfAbsent(e.rgb, ignored -> new ArrayList<>()).add(e);
-        edges = colors;
-        LogUtils.getLogger().info("JJ_FORCEFIELD loaded {} edges and {} colors without world edits", loaded.size(), edges.size());
+        edges = read(Path.of(FILE));
+        LogUtils.getLogger().info("JJ_FORCEFIELD loaded {} exterior edges without world edits",edges.size());
     }
 
     @SubscribeEvent
@@ -74,23 +76,25 @@ public final class NationBorderPreview {
         float scroll = (Util.getMillis() % 3000L) / 3000.0f;
         float vTop = scroll - (float)Mth.frac(eye.y * 0.5);
         int drawn = 0;
-        for (var color : edges.entrySet()) {
-            var levels = new ArrayList<List<Edge>>(OPACITY_BUCKETS + 1);
-            for (int i = 0; i <= OPACITY_BUCKETS; i++) levels.add(null);
-            for (Edge edge : color.getValue()) {
-                double distance = distanceSquared(edge, eye);
-                if (distance >= rangeSquared) continue;
-                double fraction = 1.0 - Math.sqrt(distance) / range;
-                int level = (int)Math.round(OPACITY_BUCKETS * fraction * fraction * fraction);
-                if (level == 0) continue;
-                if (levels.get(level) == null) levels.set(level,new ArrayList<>());
-                levels.get(level).add(edge);
-            }
-            if (levels.stream().allMatch(java.util.Objects::isNull)) continue;
+        var colors = new LinkedHashMap<Integer,Map<Integer,List<Edge>>>();
+        for (Edge edge : edges) {
+            double distance = distanceSquared(edge,eye);
+            if (distance >= rangeSquared) continue;
+            double fraction = 1.0 - Math.sqrt(distance) / range;
+            int level = (int)Math.round(OPACITY_BUCKETS * fraction * fraction * fraction);
+            if (level == 0) continue;
+            colors.computeIfAbsent(edge.visibleColor(eye), ignored -> new LinkedHashMap<>())
+                .computeIfAbsent(level, ignored -> new ArrayList<>()).add(edge);
+        }
+        for (var color : colors.entrySet()) {
             int rgb = color.getKey();
             RenderSystem.enableBlend();
             RenderSystem.enableDepthTest();
-            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
+            // An additive near-black texture would vanish. Keep the same scrolling
+            // asset, but use standard alpha compositing for the black faction.
+            boolean dark = Math.max(rgb >> 16 & 255, Math.max(rgb >> 8 & 255,rgb & 255)) <= 48;
+            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                    dark ? GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA : GlStateManager.DestFactor.ONE,
                     GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
             RenderSystem.setShaderTexture(0, GRID);
             RenderSystem.depthMask(Minecraft.useShaderTransparency());
@@ -102,7 +106,7 @@ public final class NationBorderPreview {
                 // Attenuate each edge instead of using the nearest edge for all of them.
                 // At concave turns that would add several bright grids over the same snow.
                 for (int i = 1; i <= OPACITY_BUCKETS; i++) {
-                    var batch = levels.get(i);
+                    var batch = color.getValue().get(i);
                     if (batch == null) continue;
                     float alpha = i * PEAK_OPACITY / OPACITY_BUCKETS;
                     RenderSystem.setShaderColor((rgb >> 16 & 255) / 255f,(rgb >> 8 & 255) / 255f,(rgb & 255) / 255f,alpha);
@@ -150,16 +154,17 @@ public final class NationBorderPreview {
     private static List<Edge> read(Path file) {
         var result = new ArrayList<Edge>();
         try {
-            if (Files.size(file)>48_000) return List.of();
+            if (Files.size(file)>1_048_576) return List.of();
             for (String line : Files.readAllLines(file)) {
                 if (line.isBlank()) continue;
                 var t = line.strip().split("\\s+");
-                if (t.length!=5 || result.size()==LIMIT) return List.of();
+                if ((t.length!=5 && t.length!=6) || result.size()==LIMIT) return List.of();
                 var e = new Edge(Integer.parseInt(t[0]),Integer.parseInt(t[1]),
-                    Integer.parseInt(t[2]),Integer.parseInt(t[3]),Integer.parseUnsignedInt(t[4],16));
+                    Integer.parseInt(t[2]),Integer.parseInt(t[3]),Integer.parseUnsignedInt(t[4],16),
+                    Integer.parseUnsignedInt(t[t.length-1],16));
                 if (Math.abs((long)e.x2-e.x1)+Math.abs((long)e.z2-e.z1)!=16 ||
                     e.x1%16!=0 || e.z1%16!=0 || e.x2%16!=0 || e.z2%16!=0 ||
-                    (e.rgb & 0xff000000)!=0) return List.of();
+                    ((e.negativeRgb | e.positiveRgb) & 0xff000000)!=0) return List.of();
                 result.add(e);
             }
         } catch (Exception e) {
