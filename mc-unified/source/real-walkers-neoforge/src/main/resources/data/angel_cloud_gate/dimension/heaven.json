@@ -1,1 +1,1 @@
-{"type":"minecraft:overworld","generator":{"type":"minecraft:flat","settings":{"biome":"minecraft:the_void","features":false,"lakes":false,"layers":[{"block":"minecraft:air","height":190},{"block":"angel_cloud_gate:cloud_block","height":2}],"structure_overrides":[]}}}
+{"type":"angel_cloud_gate:heaven_dusk","generator":{"type":"minecraft:flat","settings":{"biome":"minecraft:the_void","features":false,"lakes":false,"layers":[{"block":"minecraft:air","height":190},{"block":"angel_cloud_gate:cloud_block","height":2}],"structure_overrides":[]}}}
