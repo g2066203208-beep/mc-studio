@@ -1,0 +1,63 @@
+# 原生 Voxy｜安装、设置与验收
+
+The independent horizon renderer was rejected and removed. This fixture only
+uses the released Voxy 0.6.0 NeoForge renderer and Voxy SeedGen 0.3.1's normal
+LOD input path. No shader replacement, extra terrain layers, JAR editing or
+production-save changes. Verify these package versions and the exact cached
+camera before comparing with past runs.
+
+- [Pinned Voxy fork](https://github.com/xiaoancute/voxy-neoforge/releases/tag/v0.6.0).
+  In its installed config, one section-render-distance unit is 32 chunks.
+  The previous value 16 meant 512 chunks of renderer reach, so the visible
+  cliff could not be explained by a 16-chunk renderer setting.
+- [Pinned SeedGen build](https://modrinth.com/mod/voxy-seedgen/version/d4Wve2GS).
+  Its fill radius covers input generation, not pixels. Keep the incompatible
+  experimental extended-ring path off; retain real-chunk generation for
+  nearby vanilla gameplay only. Do not run Voxygen at the same time.
+
+
+## 怎么用（Minecraft 1.21.1 / NeoForge）
+
+1. 先退出游戏，备份实例里的 Voxy 配置。下载 [Voxy NeoForge 0.6.0](https://github.com/xiaoancute/voxy-neoforge/releases/tag/v0.6.0) 与 [Voxy SeedGen 0.3.1 的 NeoForge 1.21.1 版](https://modrinth.com/mod/voxy-seedgen/version/d4Wve2GS)，放到实例的 mods 目录。不要混装另一个 Voxy 版本，也不要同时跑 Voxygen。Sodium、Forgified Fabric API 等按 [Voxy 兼容说明](https://github.com/xiaoancute/voxy-neoforge/blob/neoforge-1.21.1/README.md)配套；已经正常工作的模组不要为了试远景一并升级。
+2. 启动一次生成配置，退出后编辑 config/voxy-client.toml。确保 enableRendering=true、ingestEnabled=true。想给 256 区块留余量，可把 sectionRenderDistance 设为 9（配置半径 288 区块）；这是渲染上限，不会替你生成远景。Minecraft 原版游戏视距可保持 6–10，避免同时要求原版渲染远处的完整区块。
+3. 在 config/voxyseedgen.json 中设置 fillRadius=256、threads=3、extendedDistance=false、realChunks=false、serverGeneration=false。从 3 个种子计算线程起步，硬件和帧时间合适再试更高，不要直接把原版视距也拉满。不加任何自绘地形，不需要添加旧的测试 JVM 参数。平常先保留 Voxy 环境雾；关闭雾仅用于排查缺块有没有被掩盖。
+4. 进 JJ 测试存档，在无遮挡高处停住等 SeedGen 完成，再看海岸和最远山脊。区分三个指标：配置半径、缓存地址覆盖、**屏幕上连续无洞的距离**。只有最后一项过了，才能报「看到了 256 区块」。先在测试档验，不清空原来的 Voxy 缓存和正式世界。
+
+## QA test profile, not a release preset
+
+Reuse current JJ seed 162601 save, camera (-8207.5,414,-2431.5), vanilla
+view 6, simulation 5, shader pack unselected, Mesa llvmpipe. Use unmodified
+Voxy 0.6.0 (check pinned artifact SHA-256) with Sodium and Iris in place.
+Voxy config: sectionRenderDistance=9 (288-chunk configured reach), workers=4,
+vanilla seam overlap=2 blocks, environmental fog disabled for this diagnostic,
+stats enabled. SeedGen: fillRadius=256, workers=3, realChunks=false,
+serverGeneration=false, extendedDistance=false. Same cached QA world was
+already used before; this is not a cold performance comparison and not a
+GPU benchmark.
+
+Use VoxyNativeCacheAudit after game exit, with the bundled upstream RocksDB
+JNI 10.9.1 provided as a local dependency. The script opens the store
+read-only and counts indexed horizontal footprints by ring and finest stored
+LOD. An entry can be blank/AIR or only cover a Y layer unrelated to the
+surface; **stored footprint is not visible terrain and not full world chunks**.
+Do not judge visual coverage from this count alone.
+
+## Native 256 test outcome
+
+At fixed camera (-8207.5,414,-2431.5), SeedGen reported completion in
+118.6 s with 3 workers. Its 212,608 chunk equivalents include alignment
+padding and are not native Anvil FULL chunks. The closed-world, read-only
+RocksDB probe found indexed horizontal addresses for 205,861/205,861
+chunk positions inside the target disk, including 48,276 of 48,276 in
+the 224–256 ring. This only rules out missing **horizontal index addresses**
+at all mip levels; it does not establish surface-bearing geometry, valid
+light/water, correct child meshes or an unoccluded view. Some keys can be AIR.
+The approximately 2.5-minute native-only capture still shows clear water and
+land holes. Thus even waiting for this generator to finish does not pass
+visual coverage. SeedGen reported 2 average FPS on cloud software rendering;
+not a hardware target or a cold A/B performance gain.
+
+Next isolate whether a region in a visible hole has a valid surface mesh at
+the expected Y: compare the pinned input with a small native complete-chunk
+ingest at the same coordinates, then repeat from the same camera with the
+standard Voxy fog settings. Do not add an independent terrain renderer again.
