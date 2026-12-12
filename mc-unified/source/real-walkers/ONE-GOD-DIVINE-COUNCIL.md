@@ -32,3 +32,6 @@
 
 ## 第四届会议及第四时代文明史候选
 第四届完整候选纪要见 [诸界新秩序](./GOD-ONE-COUNCIL-004-INTERWORLD-ORDER-DRAFT.md)，八项提案七通过一否决；奥术神作为友善外神传播知识。第四时代社会矛盾、封建、奴隶、劳动剥削、人与自然、灾害、外神渗透与恶魔暗线见 [第四时代文明与内战](./GOD-ONE-AGE-004-CIVILIZATION-AND-INTERNAL-WAR-DRAFT.md)。第五届讨论凡人社会制度及神域冲突，具体席位和表决待定。
+
+## 第五届会议候选
+[第五届文明危机](./GOD-ONE-COUNCIL-005-CIVILIZATION-CRISIS-DRAFT.md)：八案40赞24反8缺席；五通过三否决。法案改革与执行缺口共同影响[第一次主世界大战](./GOD-ONE-AGE-004-FIRST-INTERNAL-WORLD-WAR-DRAFT.md)，第六届停战会议尚待设计。
