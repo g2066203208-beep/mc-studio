@@ -1,0 +1,853 @@
+{
+  "title": "GOD ONE",
+  "status": "draft",
+  "calendar": {
+    "W": "war relative years",
+    "R": "fourth council reconstruction relative years",
+    "absolute": "unresolved",
+    "player": "R260 provisional"
+  },
+  "regions": [
+    {
+      "id": "RG01",
+      "name": "长河粮原",
+      "environment": "河流、冲积耕地、粮仓、渡口",
+      "history": "庇护区临时托管转为世袭领地；自由村镇从同一制度内部兴起",
+      "conflict": "公共土地、粮食、水利、自治"
+    },
+    {
+      "id": "RG02",
+      "name": "龙脊山地",
+      "environment": "矿脉、山泉、龙巢、山道",
+      "history": "龙族保护山河和古巢，部分工匠迁入，矿业城市与龙族并存",
+      "conflict": "开采、山河保护、运输、巢域"
+    },
+    {
+      "id": "RG03",
+      "name": "西部古林",
+      "environment": "森林、野生生灵、蜂群、菌类、水源",
+      "history": "战时避难地成为开发前沿；自然生灵和虫群各自适应",
+      "conflict": "栖地、木材、授粉、农业扩张"
+    },
+    {
+      "id": "RG04",
+      "name": "工坊城带",
+      "environment": "动力、矿料加工、工坊、货运设施",
+      "history": "商团、工匠、劳工从封建税役下争取自治，又产生内部劳资矛盾",
+      "conflict": "资本、劳动、技术、安全、污染"
+    },
+    {
+      "id": "RG05",
+      "name": "沿海诸港",
+      "environment": "渔业、海运、学院、乐器",
+      "history": "鱼人奥术学派与其他海民发展音乐文化；不同港口不由一神统一",
+      "conflict": "贸易、文化独立、救援、港口控制"
+    },
+    {
+      "id": "RG06",
+      "name": "外海群岛",
+      "environment": "海岛、沉船、深海异常",
+      "history": "远海探险者、渔民及音乐施法者逐步建立联系，未知外神间歇影响",
+      "conflict": "海难、异常、孤立、知识伦理"
+    },
+    {
+      "id": "RG07",
+      "name": "北方边地",
+      "environment": "牧场、边贸、道路、堡寨",
+      "history": "流亡者分化为自治居民、商旅护卫、地方武装及少数掠夺集团",
+      "conflict": "迁徙、贫困、契约、掠夺、贸易"
+    },
+    {
+      "id": "RG08",
+      "name": "裂隙荒地",
+      "environment": "跨界遗迹、污染生境、异常材料",
+      "history": "战后边防、研究、异变群体与隐秘外神接触交织",
+      "conflict": "研究自由、污染、偏见、外患"
+    }
+  ],
+  "events": [
+    {
+      "id": "H001",
+      "year": "W00",
+      "region": "RG08",
+      "title": "赤渊入侵",
+      "cause": "跨界不稳使敌对外神取得立足点；亡灵组织反抗，混沌旁观",
+      "trace": "破损界碑与战争通道",
+      "status": "draft"
+    },
+    {
+      "id": "H002",
+      "year": "W02",
+      "region": "RG01",
+      "title": "庇护区形成",
+      "cause": "守护神应激诞生候选，地方共同管理粮仓、避难地，留下战后治理雏形",
+      "trace": "第一批避难遗址",
+      "status": "draft"
+    },
+    {
+      "id": "H003",
+      "year": "W03",
+      "region": "RG02",
+      "title": "山路迁徙",
+      "cause": "龙族维持山河通道，部分家庭在矿山和山谷落户",
+      "trace": "山间迁徙石刻",
+      "status": "draft"
+    },
+    {
+      "id": "H004",
+      "year": "W04",
+      "region": "RG05",
+      "title": "海岸救援",
+      "cause": "沿海聚落接纳外地难民，海运遭遇未知异常",
+      "trace": "废弃救援码头",
+      "status": "draft"
+    },
+    {
+      "id": "H005",
+      "year": "W05",
+      "region": "RG01",
+      "title": "疫区复苏",
+      "cause": "外神污染已经孕育疾病杂交神，治愈神应激诞生候选；救治而非复活死者",
+      "trace": "旧医疗所",
+      "status": "draft"
+    },
+    {
+      "id": "H006",
+      "year": "W06",
+      "region": "RG03",
+      "title": "林中避难",
+      "cause": "野生生灵与难民共同依赖森林，产生互助及资源争端",
+      "trace": "废弃林屋",
+      "status": "draft"
+    },
+    {
+      "id": "H007",
+      "year": "W09",
+      "region": "RG01",
+      "title": "耕地复苏",
+      "cause": "饥饿杂交神已存在，丰饶神应激诞生候选；恢复生产不解决所有权",
+      "trace": "古种子仓",
+      "status": "draft"
+    },
+    {
+      "id": "H008",
+      "year": "W11",
+      "region": "RG08",
+      "title": "污染定着",
+      "cause": "外神污染与本土规律交融的证据被保存，外神离开不等于影响消失",
+      "trace": "污染封存遗迹",
+      "status": "draft"
+    },
+    {
+      "id": "H009",
+      "year": "W14",
+      "region": "RG02",
+      "title": "联合反攻",
+      "cause": "战争神应激诞生候选，跨族抵抗力量形成，非一战立即获胜",
+      "trace": "各族纪念碑",
+      "status": "draft"
+    },
+    {
+      "id": "H010",
+      "year": "W19",
+      "region": "RG07",
+      "title": "战时边贸",
+      "cause": "边民交换食物、护送、劳力，形成边境服务传统",
+      "trace": "商队驿站",
+      "status": "draft"
+    },
+    {
+      "id": "H011",
+      "year": "W24",
+      "region": "RG05",
+      "title": "诸港再通航",
+      "cause": "地方航运恢复有限供给，不能推导虚空神主动帮助",
+      "trace": "早期港口账簿",
+      "status": "draft"
+    },
+    {
+      "id": "H012",
+      "year": "W31",
+      "region": "RG08",
+      "title": "敌盟松动",
+      "cause": "外神扩大战争的收益下降，亡灵联盟出现不同停战意愿",
+      "trace": "战场废墟",
+      "status": "draft"
+    },
+    {
+      "id": "H013",
+      "year": "W36",
+      "region": "ALL",
+      "title": "第三届众神会议与停战",
+      "cause": "主世界自卫胜利；引力仍沉睡，亡灵仍蒙冤，外神撤军不消灭杂交神",
+      "trace": "停战碑",
+      "status": "draft"
+    },
+    {
+      "id": "H014",
+      "year": "R00",
+      "region": "ALL",
+      "title": "第四届众神会议",
+      "cause": "讨论杂交神、应激神、诸界邦交与防御；奥术传教开始制度化",
+      "trace": "法典副本",
+      "status": "draft"
+    },
+    {
+      "id": "H015",
+      "year": "R03",
+      "region": "RG05",
+      "title": "第一批公开讲学",
+      "cause": "奥术神及学徒向多族开放基础知识",
+      "trace": "旧课堂、初级卷轴",
+      "status": "draft"
+    },
+    {
+      "id": "H016",
+      "year": "R06",
+      "region": "RG01",
+      "title": "共同粮仓修复",
+      "cause": "丰饶协助恢复土地，村民修建水利；管理者拥有实际控制权",
+      "trace": "公仓账册",
+      "status": "draft"
+    },
+    {
+      "id": "H017",
+      "year": "R09",
+      "region": "RG08",
+      "title": "边境巡查常态化",
+      "cause": "守护负责有限防线；异常仍可能绕过或发生于本土",
+      "trace": "失效边界碑",
+      "status": "draft"
+    },
+    {
+      "id": "H018",
+      "year": "R12",
+      "region": "RG01",
+      "title": "临时领地固化",
+      "cause": "战时管理人将部分托管权转为世袭权，形成地方封建制度",
+      "trace": "地契、租簿",
+      "status": "draft"
+    },
+    {
+      "id": "H019",
+      "year": "R16",
+      "region": "RG02",
+      "title": "第一批山间工坊",
+      "cause": "工匠改良水力与加工，机械不必依赖奥术施法",
+      "trace": "旧水车房",
+      "status": "draft"
+    },
+    {
+      "id": "H020",
+      "year": "R20",
+      "region": "RG05",
+      "title": "声音学派形成",
+      "cause": "鱼人学徒把共鸣研究变成可重复音乐实验",
+      "trace": "音律手稿",
+      "status": "draft"
+    },
+    {
+      "id": "H021",
+      "year": "R24",
+      "region": "RG03",
+      "title": "林缘迁居",
+      "cause": "农业需求扩大，森林居民接受交换或拒绝开发",
+      "trace": "古林边界记号",
+      "status": "draft"
+    },
+    {
+      "id": "H022",
+      "year": "R28",
+      "region": "RG01",
+      "title": "领地赋役制度化",
+      "cause": "不同领地开始固定租税、徭役和迁徙限制；自由村社仍存在",
+      "trace": "领主账本",
+      "status": "draft"
+    },
+    {
+      "id": "H023",
+      "year": "R32",
+      "region": "RG07",
+      "title": "债役转卖兴起",
+      "cause": "部分商团把战俘和债务人商品化，非所有商旅参与",
+      "trace": "旧契券",
+      "status": "draft"
+    },
+    {
+      "id": "H024",
+      "year": "R36",
+      "region": "RG05",
+      "title": "学院分歧",
+      "cause": "部分学院限制入学；坚持开放知识的教师出走",
+      "trace": "公开课传单",
+      "status": "draft"
+    },
+    {
+      "id": "H025",
+      "year": "R40",
+      "region": "RG04",
+      "title": "加工商团形成",
+      "cause": "工坊融资、货运和生产结合；劳动者与业主利益开始分离",
+      "trace": "工坊合伙账",
+      "status": "draft"
+    },
+    {
+      "id": "H026",
+      "year": "R43",
+      "region": "RG07",
+      "title": "逃亡者村社",
+      "cause": "部分奴役受害者建立互助聚落，部分求助边贸组织",
+      "trace": "自由村遗址",
+      "status": "draft"
+    },
+    {
+      "id": "H027",
+      "year": "R44",
+      "region": "RG01",
+      "title": "旱灾",
+      "cause": "粮产降低且存粮分布不均，丰饶修复不能自动分配粮食",
+      "trace": "干涸水井",
+      "status": "draft"
+    },
+    {
+      "id": "H028",
+      "year": "R45",
+      "region": "RG02",
+      "title": "山洪",
+      "cause": "山地水源与运输中断，矿镇与农业区交换受阻",
+      "trace": "洪水刻线",
+      "status": "draft"
+    },
+    {
+      "id": "H029",
+      "year": "R47",
+      "region": "RG04",
+      "title": "疫病与伤病",
+      "cause": "城市拥挤加剧疾病压力，治愈服务分布不均",
+      "trace": "救治账册",
+      "status": "draft"
+    },
+    {
+      "id": "H030",
+      "year": "R48",
+      "region": "RG01",
+      "title": "粮租争议",
+      "cause": "灾年部分领主仍征粮租，失地者增多",
+      "trace": "联名请愿",
+      "status": "draft"
+    },
+    {
+      "id": "H031",
+      "year": "R51",
+      "region": "RG07",
+      "title": "护送契约",
+      "cause": "商旅需要可靠护卫，形成按委托付酬的传统",
+      "trace": "早期委托簿",
+      "status": "draft"
+    },
+    {
+      "id": "H032",
+      "year": "R54",
+      "region": "RG07",
+      "title": "堡寨分化",
+      "cause": "一部分流亡武装靠掠夺发展，其他人继续生产或受雇，非一族天然强盗",
+      "trace": "弃置哨塔",
+      "status": "draft"
+    },
+    {
+      "id": "H033",
+      "year": "R58",
+      "region": "RG04",
+      "title": "工坊集中",
+      "cause": "规模制造提升产量；工资、工时、住房及矿难引发争议",
+      "trace": "工资牌与工坊名册",
+      "status": "draft"
+    },
+    {
+      "id": "H034",
+      "year": "R63",
+      "region": "RG03",
+      "title": "授粉合作",
+      "cause": "农田与部分蜂群形成互利协作，虫群非同一王国",
+      "trace": "蜂农交换记录",
+      "status": "draft"
+    },
+    {
+      "id": "H035",
+      "year": "R67",
+      "region": "RG02",
+      "title": "龙巢矿权争议",
+      "cause": "采矿威胁山泉与巢域，龙族内部也有贸易派与保护派",
+      "trace": "山道协约",
+      "status": "draft"
+    },
+    {
+      "id": "H036",
+      "year": "R71",
+      "region": "RG06",
+      "title": "外海共同梦境",
+      "cause": "多个孤立聚落出现难解的相似梦境；来源未明，非默认虚空或恶魔",
+      "trace": "梦境日志",
+      "status": "draft"
+    },
+    {
+      "id": "H037",
+      "year": "R76",
+      "region": "RG04",
+      "title": "劳工互助会",
+      "cause": "矿工与工匠建立伤病救助与集体交涉组织",
+      "trace": "互助账本",
+      "status": "draft"
+    },
+    {
+      "id": "H038",
+      "year": "R82",
+      "region": "RG08",
+      "title": "异变村落",
+      "cause": "部分稳定异变血统形成社区，个体有自主选择，非统一怪物军团",
+      "trace": "家谱与医疗手稿",
+      "status": "draft"
+    },
+    {
+      "id": "H039",
+      "year": "R88",
+      "region": "RG05",
+      "title": "音乐传统独立",
+      "cause": "音乐施法者建立自己的教学与仪式，不必宣布新神诞生",
+      "trace": "乐谱遗产",
+      "status": "draft"
+    },
+    {
+      "id": "H040",
+      "year": "R93",
+      "region": "RG01",
+      "title": "凡人代表请愿",
+      "cause": "土地、人身、税役争端进入众神会议议程",
+      "trace": "请愿石碑",
+      "status": "draft"
+    },
+    {
+      "id": "H041",
+      "year": "R100",
+      "region": "ALL",
+      "title": "第五届会议",
+      "cause": "五案通过三否决；废奴与劳动保障，但自治、粮储、联合干预未获多数",
+      "trace": "五届法典",
+      "status": "draft"
+    },
+    {
+      "id": "H042",
+      "year": "R101",
+      "region": "RG07",
+      "title": "自由人口迁徙",
+      "cause": "合法获释者缺乏土地与就业，地方执行不一",
+      "trace": "迁徙登记",
+      "status": "draft"
+    },
+    {
+      "id": "H043",
+      "year": "R103",
+      "region": "RG01",
+      "title": "自由村镇联盟",
+      "cause": "村社共有粮仓、道路与防御，形成真实自治能力",
+      "trace": "联盟盟书",
+      "status": "draft"
+    },
+    {
+      "id": "H044",
+      "year": "R105",
+      "region": "RG04",
+      "title": "工商业联盟",
+      "cause": "城市争取贸易独立，内部仍有劳资冲突",
+      "trace": "商团公约",
+      "status": "draft"
+    },
+    {
+      "id": "H045",
+      "year": "R107",
+      "region": "RG03",
+      "title": "山林冲突",
+      "cause": "开垦及工业开发威胁森林生境，部分地方互助群体反抗",
+      "trace": "废弃林缘工坊",
+      "status": "draft"
+    },
+    {
+      "id": "H046",
+      "year": "R109",
+      "region": "RG01",
+      "title": "自治危机",
+      "cause": "部分领主拒绝承认村镇治理，局部战争升级",
+      "trace": "自治文书",
+      "status": "draft"
+    },
+    {
+      "id": "H047",
+      "year": "R111",
+      "region": "RG06",
+      "title": "深海污染",
+      "cause": "海运受影响，粮食与矿料交换失衡；未知外神不一定有意侵略",
+      "trace": "失踪船日志",
+      "status": "draft"
+    },
+    {
+      "id": "H048",
+      "year": "R113",
+      "region": "RG01",
+      "title": "第二次粮荒",
+      "cause": "旱灾与运输受阻叠加，社会分配扩大饥饿影响",
+      "trace": "粮价簿",
+      "status": "draft"
+    },
+    {
+      "id": "H049",
+      "year": "R115",
+      "region": "ALL",
+      "title": "调停失败",
+      "cause": "公共粮仓、土地权、通行与自治无法同时获得各方认可",
+      "trace": "调停草案",
+      "status": "draft"
+    },
+    {
+      "id": "H050",
+      "year": "R116",
+      "region": "RG01",
+      "title": "长河冲突",
+      "cause": "领地封锁、村镇抵抗与工业供应牵连引发主世界大战",
+      "trace": "旧渡口战场",
+      "status": "draft"
+    },
+    {
+      "id": "H051",
+      "year": "R118",
+      "region": "RG01",
+      "title": "自治村镇保卫",
+      "cause": "长期共同建设与自治孕育村镇神候选，不是单次祈愿造神",
+      "trace": "早期议事厅",
+      "status": "draft"
+    },
+    {
+      "id": "H052",
+      "year": "R120",
+      "region": "RG04",
+      "title": "工坊封锁",
+      "cause": "粮食矿料不足、停产、劳工争取生计",
+      "trace": "停产厂房",
+      "status": "draft"
+    },
+    {
+      "id": "H053",
+      "year": "R122",
+      "region": "RG04",
+      "title": "动力突破",
+      "cause": "凡人工匠长期积累推动制造物流；机械神升格候选",
+      "trace": "原型动力机",
+      "status": "draft"
+    },
+    {
+      "id": "H054",
+      "year": "R124",
+      "region": "RG03",
+      "title": "山林会战",
+      "cause": "资源争端扩大，部分矿区暂停扩张",
+      "trace": "荒废矿场",
+      "status": "draft"
+    },
+    {
+      "id": "H055",
+      "year": "R126",
+      "region": "RG06",
+      "title": "深海灾变",
+      "cause": "局部交战者短暂停火救援；内战未自动结束",
+      "trace": "沉没港区",
+      "status": "draft"
+    },
+    {
+      "id": "H056",
+      "year": "R128",
+      "region": "RG01",
+      "title": "粮运协议",
+      "cause": "村镇与部分工业城市恢复运输，领地改革派分离",
+      "trace": "旧货运合同",
+      "status": "draft"
+    },
+    {
+      "id": "H057",
+      "year": "R130",
+      "region": "RG04",
+      "title": "工坊罢工潮",
+      "cause": "战时负担加重，部分城市改革代表制度",
+      "trace": "工人议会旧址",
+      "status": "draft"
+    },
+    {
+      "id": "H058",
+      "year": "R132",
+      "region": "RG02",
+      "title": "山河调停",
+      "cause": "龙、天使等协调局部停火，守护保留外防",
+      "trace": "停火文书",
+      "status": "draft"
+    },
+    {
+      "id": "H059",
+      "year": "R134",
+      "region": "ALL",
+      "title": "第六届及内部停战",
+      "cause": "多中心自治；战争不以完全征服结束",
+      "trace": "战后协定",
+      "status": "draft"
+    },
+    {
+      "id": "H060",
+      "year": "R138",
+      "region": "RG01",
+      "title": "公地登记试验",
+      "cause": "自治村镇确认共有耕地与水利，旧地主合法财产争议仍在",
+      "trace": "公地界石",
+      "status": "draft"
+    },
+    {
+      "id": "H061",
+      "year": "R143",
+      "region": "RG07",
+      "title": "契约组织改革",
+      "cause": "护卫组织采用公开委托、报酬、违约仲裁；拒绝掠夺合法化",
+      "trace": "委托大厅",
+      "status": "draft"
+    },
+    {
+      "id": "H062",
+      "year": "R149",
+      "region": "RG04",
+      "title": "劳动合作工坊",
+      "cause": "一部分工人共同持有设备，另一些企业保持私人资本制",
+      "trace": "工坊章程",
+      "status": "draft"
+    },
+    {
+      "id": "H063",
+      "year": "R155",
+      "region": "RG05",
+      "title": "海洋乐师传承",
+      "cause": "演奏成为独立文化与实际施法传统；海洋神是否升格待议",
+      "trace": "音乐学院旧谱",
+      "status": "draft"
+    },
+    {
+      "id": "H064",
+      "year": "R160",
+      "region": "RG03",
+      "title": "蜂巢与村社协约",
+      "cause": "授粉、育幼及林地保护形成长期互利关系；不自动产生虫神",
+      "trace": "蜂巢公约",
+      "status": "draft"
+    },
+    {
+      "id": "H065",
+      "year": "R167",
+      "region": "RG08",
+      "title": "异变居留争议",
+      "cause": "部分居民获得合法居留与医疗，另一些地区仍歧视",
+      "trace": "庇护名单",
+      "status": "draft"
+    },
+    {
+      "id": "H066",
+      "year": "R172",
+      "region": "RG02",
+      "title": "山地运输协约",
+      "cause": "龙族、矿镇和工匠协商巢域与运输路线",
+      "trace": "山道驿站",
+      "status": "draft"
+    },
+    {
+      "id": "H067",
+      "year": "R178",
+      "region": "RG04",
+      "title": "长距离铁路萌芽",
+      "cause": "动力、加工、标准件与运输共同进步；非瞬间科技飞跃",
+      "trace": "旧铁路站",
+      "status": "draft"
+    },
+    {
+      "id": "H068",
+      "year": "R184",
+      "region": "RG07",
+      "title": "灾厄寨群扩张",
+      "cause": "部分掠夺集团建立前哨和内部补给，自治民兵和佣兵共同应对",
+      "trace": "废弃寨群",
+      "status": "draft"
+    },
+    {
+      "id": "H069",
+      "year": "R191",
+      "region": "RG08",
+      "title": "跨界贸易试点",
+      "cause": "经同意的下界交换、末地探索与幽界研究分别发展，非各外神统一结盟",
+      "trace": "跨界许可簿",
+      "status": "draft"
+    },
+    {
+      "id": "H070",
+      "year": "R200",
+      "region": "ALL",
+      "title": "第七届会议",
+      "cause": "讨论跨界通商、污染、贸易规则、文明代表及新神准入，具体法案待议",
+      "trace": "七届草案",
+      "status": "draft"
+    },
+    {
+      "id": "H071",
+      "year": "R205",
+      "region": "RG05",
+      "title": "海陆联运",
+      "cause": "港口铁路改善食物和矿物运输，商路依赖加深",
+      "trace": "联运仓库",
+      "status": "draft"
+    },
+    {
+      "id": "H072",
+      "year": "R211",
+      "region": "RG04",
+      "title": "航空运货试验",
+      "cause": "早期飞艇建立特定货运线路，动力和天气限制仍在",
+      "trace": "航空坞",
+      "status": "draft"
+    },
+    {
+      "id": "H073",
+      "year": "R215",
+      "region": "RG03",
+      "title": "森林退化",
+      "cause": "开发造成栖地破碎，蜂群互利和自然迁徙受影响",
+      "trace": "废弃采伐区",
+      "status": "draft"
+    },
+    {
+      "id": "H074",
+      "year": "R219",
+      "region": "RG06",
+      "title": "外海失联",
+      "cause": "一条探险航线出现异常，海洋学者与奥术派调查；不锁定外神身份",
+      "trace": "海图残页",
+      "status": "draft"
+    },
+    {
+      "id": "H075",
+      "year": "R223",
+      "region": "RG04",
+      "title": "资本集中",
+      "cause": "大型商团控制部分运输与设备，工人、独立工坊争取公平条件",
+      "trace": "运输账簿",
+      "status": "draft"
+    },
+    {
+      "id": "H076",
+      "year": "R227",
+      "region": "RG01",
+      "title": "粮食合作网",
+      "cause": "自治村镇建立跨地粮储，部分领地加入、部分拒绝",
+      "trace": "合作粮仓",
+      "status": "draft"
+    },
+    {
+      "id": "H077",
+      "year": "R231",
+      "region": "RG08",
+      "title": "污染研究争议",
+      "cause": "许可实验与秘密研究并存，出现危险事故及对无辜异变者的指责",
+      "trace": "调查档案",
+      "status": "draft"
+    },
+    {
+      "id": "H078",
+      "year": "R236",
+      "region": "RG07",
+      "title": "边贸衰退",
+      "cause": "交通利益重组使旧驿站没落，部分武装转向掠夺，另一些求新契约",
+      "trace": "废驿站",
+      "status": "draft"
+    },
+    {
+      "id": "H079",
+      "year": "R240",
+      "region": "RG02",
+      "title": "山河保护运动",
+      "cause": "龙族与自然生灵及当地工匠争取水源和山地保护",
+      "trace": "协商碑",
+      "status": "draft"
+    },
+    {
+      "id": "H080",
+      "year": "R244",
+      "region": "RG05",
+      "title": "港口竞争",
+      "cause": "各地贸易联盟争夺通商条件，部分音乐学者救援而不参战",
+      "trace": "海关旧册",
+      "status": "draft"
+    },
+    {
+      "id": "H081",
+      "year": "R248",
+      "region": "ALL",
+      "title": "大动荡起点",
+      "cause": "粮食、运输、地方冲突、外神异常及信仰分裂共同扩大；非单一末日事件",
+      "trace": "多地告示",
+      "status": "draft"
+    },
+    {
+      "id": "H082",
+      "year": "R250",
+      "region": "RG08",
+      "title": "边境异常增多",
+      "cause": "引力仍沉睡，守护防线分散，局部世界规律异常；不自动意味着神明死亡",
+      "trace": "受损警戒站",
+      "status": "draft"
+    },
+    {
+      "id": "H083",
+      "year": "R253",
+      "region": "RG04",
+      "title": "贸易与劳资危机",
+      "cause": "供应中断使部分工坊失业、物价上升，地方自治政府出现不同政策",
+      "trace": "工坊关闭通知",
+      "status": "draft"
+    },
+    {
+      "id": "H084",
+      "year": "R255",
+      "region": "RG01",
+      "title": "地方救援网络",
+      "cause": "天堂、治愈、丰饶及自治居民恢复局部供给；非世界全面和平",
+      "trace": "救援任务账",
+      "status": "draft"
+    },
+    {
+      "id": "H085",
+      "year": "R257",
+      "region": "RG07",
+      "title": "道路失序",
+      "cause": "佣兵护送、灾厄劫掠与居民自卫同时活跃",
+      "trace": "新旧路标",
+      "status": "draft"
+    },
+    {
+      "id": "H086",
+      "year": "R259",
+      "region": "RG06",
+      "title": "未知信号",
+      "cause": "外海异常与梦境记录再现，源头未明；恶魔另循欲望线潜伏",
+      "trace": "未完成航海日志",
+      "status": "draft"
+    },
+    {
+      "id": "H087",
+      "year": "R260",
+      "region": "ALL",
+      "title": "玩家时代开始",
+      "cause": "玩家以无阵营流浪者进入，选择生活道路；并非预定救世主或既定唯一神",
+      "trace": "可探索的开放世界",
+      "status": "draft"
+    }
+  ]
+}
