@@ -191,3 +191,23 @@ control against this writable setup, plus repeated first-view/crossing
 measurements to determine remaining first render or context switch cost.
 Both QA processes saved and closed; formal save unchanged. Aircraft, return,
 permission variants and hardware GPU are not certified.
+
+
+### Cache-disabled control and re-enable
+
+A follow-up held the same source dimension, opening, input, Complementary preset,
+view and hardware constant, then set the documented `MESA_SHADER_CACHE_DISABLE=true`
+in the test launcher. The isolated directory stayed empty. The genuine gate was
+opened at 02:56:44 local test time, pipeline at 02:56:45, defer at 02:56:51;
+the longest opening interval was **11,350 ms**. Replay arrived about 12 seconds
+after opening, after the gate expired and restored both glass blocks. No
+Overworld → Heaven transfer occurred. Next, the same QA save (still Overworld)
+and unchanged flight sequence re-enabled the known cache. It recorded
+565 hits / 7 misses, **2,503 ms** worst and genuine Overworld → Heaven transfer
+6 seconds after opening. These runs support a real contribution from writable
+Mesa shader caching on this specific llvmpipe worker. They do not eliminate the
+remaining ~2.5 second spike, prove smooth return, or predict Windows/hardware
+results. Keep this as a test-launch optimization, resample at same settings
+before changing defaults. Normal test save/exit and formal save checksum verified.
+The portal lighting request is tracked separately in [heaven-aperture-light.md](heaven-aperture-light.md);
+shader cache changes do not cast light through a portal.
