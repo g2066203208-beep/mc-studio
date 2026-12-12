@@ -1,4 +1,6 @@
 # JJ long-range silhouette, fixed-camera QA
+ 
+**Retired.** Do not enable or restore this renderer. It was not Voxy output, and the user rejected it. Current QA uses the unmodified Voxy renderer only.
 
 The cold plains test showed the normal Voxy SeedGen fill improving visible terrain,
 but not filling its configured 256-chunk target. The compatibility warning is for
