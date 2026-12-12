@@ -1,0 +1,5 @@
+# Manual saxophone layout: live source retest
+
+2026-12-12 09:09 CST, NeoForge 21.1.268, existing Horn Recording QA, source 157381c2f9f31b0fbb5098c40cff88e4e5cf706f. The in-world manual key decks were raised 0.39 block and supplied with separate dark backing plates. Fish-chart layouts and input rules unchanged. Original 15.60 s visual capture and independent unmodified OpenAL wave retained for development; no third-party samples or binaries published.
+
+At 1280×720 the two groups of physical keys sat above the vanilla chat and hotbar during manual play. Pressed keys could be distinguished by amber caps; small individual inactive labels can use more contrast. Real key input played C4 (264.25 Hz), changed to B-flat3 while blowing (234.00 Hz), and played a soft C4 with two buttons (262.75 Hz). The original client soundtrack verified silence after release and with invalid fingering (both RMS below 0.0000061). The completed-game count stays 11/18: this was not the full fourteen-note chart or four-voice test. All QA dimensions saved, client exited normally; main save unchanged.
