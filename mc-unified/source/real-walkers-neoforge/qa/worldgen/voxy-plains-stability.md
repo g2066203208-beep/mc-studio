@@ -34,3 +34,21 @@ preview save. No official JAR or production world changes.
   Facing west from Y414 the closest 1,024 sampled blocks stay below
   the horizon. This identifies a fixture, not a claim of verified
   unobstructed view or completed Voxy coverage.
+
+## Cold plains: extended rings off, normal 256 target retained
+
+Actual saved QA player pose (-7935.5, 414.0, -2431.5), yaw 90 and
+pitch 12, clear weather and fixed time. There is one uninterrupted
+60-second 960×540 H.264 clip plus an original 1280×720 view; both were
+delivered. No shader pack. extendedDistance=false, fillRadius=256,
+realChunks=false, one SeedGen worker, real view distance 6. The film
+starts before terrain is visible and shows progressively appearing
+terrain with a hard outer edge. Native Voxy telemetry at fixed camera
+was 0, 10, 130, 239, 373, 543, and 558 draw-list sections (selected
+samples in the recorded interval). This proves ordinary fill is
+working, not that the whole 256-chunk disk is drawn, nor that disabling
+the experimental path fixes popping. Compare the same plains fixture
+for future A/B tests. Accept a coarse-first controller only when
+already-visible parent coverage stays until all replacements are ready;
+measure fixed-view silhouette regressions separately from FPS or tile
+generation count. No production save change (checksum matched).
