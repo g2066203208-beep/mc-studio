@@ -31,3 +31,6 @@
 
 ## 第五届及内部大战最新候选
 [第五届会议](./GOD-ONE-COUNCIL-005-CIVILIZATION-CRISIS-DRAFT.md)五案通过三否决，改革与制度缺口并存；[第一次主世界大战](./GOD-ONE-AGE-004-FIRST-INTERNAL-WORLD-WAR-DRAFT.md)细化R101–116升级、五战区、R116–134十八年战争、两位文明新神候选与全神线。村镇、机械先行候选，其他当代阵营不自动登神。具体年份及第六届仍待定。
+
+## 通史和地域事件索引
+[R260玩家时代总纲](./GOD-ONE-HISTORY-TO-PLAYER-ERA-DRAFT.md)、[八地区87条事件总档](./GOD-ONE-WORLD-HISTORICAL-ATLAS-DRAFT.md)、[结构化事件数据](./god-one-world-history-events.json)。R134第六届紧急会议候选、R200第七届常规会议候选。R260暂为玩家时代；不固定时代数量及年代。旧文R116–120仅为叙事窗口，内战候选全程R116–134。第一二时代和外界独立通史仍待详化。
