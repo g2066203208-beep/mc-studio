@@ -12,9 +12,9 @@ from pathlib import Path
 import sys
 
 PALETTE = {
-    "white": 0xF9FFFE, "blue": 0x4059E6, "orange": 0xF9801D,
+    "white": 0xF9FFFE, "blue": 0x244FE7, "orange": 0xF9801D,
     "cyan": 0x169C9C, "yellow": 0xFED83D, "gray": 0x5C6469,
-    "light_blue": 0x3AB3DA, "pink": 0xF38BAA, "magenta": 0xC74EBD,
+    "light_blue": 0x22ADDC, "pink": 0xF14591, "magenta": 0xC74EBD,
     "brown": 0x835432, "lime": 0x80C71F, "green": 0x5E7C16,
     "red": 0xD63232, "purple": 0x8932B8, "black": 0x17131E,
     "light_gray": 0xADAD9F,
