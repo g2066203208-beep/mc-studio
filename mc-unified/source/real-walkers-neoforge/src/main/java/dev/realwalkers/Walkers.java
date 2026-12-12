@@ -31,6 +31,8 @@ public final class Walkers {
       new NativeCloud(var1);
       var1.addListener(this::attributes);
       var1.addListener(ActorSync::register);
+      var1.addListener(dev.realwalkers.arcane.ArcaneCasting::register);
+      NeoForge.EVENT_BUS.addListener(dev.realwalkers.arcane.ArcaneCasting::tick);
       var1.addListener(dev.realwalkers.worldgen.JjThunderQaPack::register);
       NeoForge.EVENT_BUS.addListener(ActorSync::tick);
       NeoForge.EVENT_BUS.addListener(Battle::tick);
