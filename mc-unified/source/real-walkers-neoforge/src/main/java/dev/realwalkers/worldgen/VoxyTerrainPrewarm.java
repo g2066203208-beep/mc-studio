@@ -41,6 +41,7 @@ import org.slf4j.Logger;
 public final class VoxyTerrainPrewarm {
     private static final Logger LOG = LogUtils.getLogger();
     private static final boolean ENABLED = Boolean.getBoolean("realwalkers.qaVoxyPrewarm");
+    private static final boolean CACHE_COMPARISON = Boolean.getBoolean("realwalkers.qaVoxyCacheComparison");
     private static final boolean AUTO_FAN = Boolean.getBoolean("realwalkers.qaVoxyAutoFan");
     private static final int FAN_BATCH=24, FAN_COOLDOWN=10, FAN_HISTORY_LIMIT=4096;
     private static final boolean AUTO_FRONT = Boolean.getBoolean("realwalkers.qaVoxyAutoFront");
@@ -167,7 +168,9 @@ public final class VoxyTerrainPrewarm {
     private static boolean allowed(ServerLevel level) {
         MinecraftServer s=level.getServer();
         return !s.isDedicatedServer() && level.dimension().equals(Level.OVERWORLD)
-            && "JJ Nations QA".equals(s.getWorldData().getLevelName());
+            && (CACHE_COMPARISON
+                ? "Voxy Seed Preview QA".equals(s.getWorldData().getLevelName())
+                : "JJ Nations QA".equals(s.getWorldData().getLevelName()));
     }
     private static int distance(ChunkPos a,ChunkPos b) {
         return Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z));
@@ -197,7 +200,7 @@ public final class VoxyTerrainPrewarm {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         MinecraftServer server=event.getServer();
         long now=server.getTickCount();
-        if(job==null && ENABLED && now%10==0) {
+        if(job==null && ENABLED && !CACHE_COMPARISON && now%10==0) {
             if(AUTO_FAN) considerFan(server,now);
             else if(AUTO_FRONT) considerFront(server,now);
         }

@@ -25,6 +25,7 @@ allprojects { p ->
                         '-Dangelgate.testFlyingStart=true')
                 }
                 if (p.providers.gradleProperty('qaVoxyPrewarm').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyPrewarm=true')
+                if (p.providers.gradleProperty('qaVoxyCacheComparison').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyCacheComparison=true')
                 if (p.providers.gradleProperty('qaVoxyAutoFront').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyAutoFront=true')
                 if (p.providers.gradleProperty('qaCeFlightStart').isPresent()) jvmArguments.add('-Dangelgate.testFlyingStart=true')
                 if (p.providers.gradleProperty('qaVoxyAutoFan').isPresent()) jvmArguments.add('-Drealwalkers.qaVoxyAutoFan=true')
