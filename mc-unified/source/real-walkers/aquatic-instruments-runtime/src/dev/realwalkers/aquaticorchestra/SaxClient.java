@@ -266,12 +266,20 @@ public final class SaxClient {
     private static double padX(int hand,int len,int idx){
         return (hand==0?.62:-.62)+(len/2d-idx-.5)*.181;
     }
-    private static double padY(int row){return 1.14-row*.115;}
+    // Keep the physical manual keyboard above the chat and hotbar. Do not shift
+    // chart fingers into the moving note fish or change any input positions.
+    private static final double MANUAL_LIFT=.39;
+    private static double keyDeckY(double base){return base+(manual?MANUAL_LIFT:0);}
+    private static double padY(int row){return keyDeckY(1.14-row*.115);}
     private static double bay(){return Z-.020;}
     private static void keyPads(PoseStack p,VertexConsumer v,int midi,boolean down){
         int bits=midi<0?0:SaxFingering.keys(voice,midi);
         for(int h=0;h<PAD_ROWS.length;h++){
             int[][] rows=PAD_ROWS[h];
+            if(manual){
+                double x=h==0?.62:-.62,z=bay();
+                box(p,v,0x203142,x-.47,keyDeckY(.86),z+.043,x+.47,keyDeckY(1.285),z+.060);
+            }
             for(int r=0;r<rows.length;r++)for(int j=0;j<rows[r].length;j++){
                 int key=rows[r][j];if(key==9&&voice!=3)continue;
                 double x=padX(h,rows[r].length,j),y=padY(r),z=bay();
@@ -295,7 +303,7 @@ public final class SaxClient {
     private static void keyLabels(Minecraft m,PoseStack p,MultiBufferSource.BufferSource buf,int midi,boolean down){
         int bits=midi<0?0:SaxFingering.keys(voice,midi);
         for(int h=0;h<PAD_ROWS.length;h++){
-            nameAt(m,p,buf,h==0?"左手":"右手",h==0?.62:-.62,1.24,bay()-.041,.0085f,0xffd0eadf);
+            nameAt(m,p,buf,h==0?"左手":"右手",h==0?.62:-.62,keyDeckY(1.24),bay()-.041,.0085f,0xffd0eadf);
             int[][] rows=PAD_ROWS[h];
             for(int r=0;r<rows.length;r++)for(int j=0;j<rows[r].length;j++){
                 int key=rows[r][j];if(key==9&&voice!=3)continue;
@@ -306,8 +314,8 @@ public final class SaxClient {
             }
         }
         if(midi>=0)nameAt(m,p,buf,"指法 "+SaxFingering.noteName(SaxFingering.written(voice,midi))+
-            "  实响 "+SaxFingering.noteName(midi),0,.77,bay()-.041,.0066f,0xffd5ede4);
-        nameAt(m,p,buf,SaxChart.LABELS[voice]+"萨克斯  ·  "+(manual?"手动指法 · 左键吹 / 双键轻吹":chart?hits+"/"+SaxChart.CUES.size()+"  ·  看鱼头纸签":"自由吹奏  ·  左键吹"),0,.69,bay()-.041,.0062f,0xffd5ede4);
+            "  实响 "+SaxFingering.noteName(midi),0,keyDeckY(.77),bay()-.041,.0066f,0xffd5ede4);
+        nameAt(m,p,buf,SaxChart.LABELS[voice]+"萨克斯  ·  "+(manual?"手动指法 · 左键吹 / 双键轻吹":chart?hits+"/"+SaxChart.CUES.size()+"  ·  看鱼头纸签":"自由吹奏  ·  左键吹"),0,keyDeckY(.69),bay()-.041,.0062f,0xffd5ede4);
         if(manual&&midi<0)nameAt(m,p,buf,"此组合不发音",0,.77,bay()-.041,.0066f,0xffd5ede4);
         nameAt(m,p,buf,"滚轮换种  /  中键退出",0,.60,bay()-.041,.0058f,0xffb4cdc8);
         buf.endBatch();
