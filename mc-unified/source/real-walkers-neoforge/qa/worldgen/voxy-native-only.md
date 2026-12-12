@@ -61,3 +61,10 @@ Next isolate whether a region in a visible hole has a valid surface mesh at
 the expected Y: compare the pinned input with a small native complete-chunk
 ingest at the same coordinates, then repeat from the same camera with the
 standard Voxy fog settings. Do not add an independent terrain renderer again.
+
+## 固定机位复开同一缓存（12:25 CST）
+
+- JJ 原测试档、同一机位、Voxy 0.6.0 与 Sodium 0.8.13，配置不变。只在这轮不加载 SeedGen 模组，不清 Voxy 缓存；未开启光影。六张固定机位实机采样各间隔约 10 秒。
+- 游戏退出前后的存储内容用 RocksDB 只读比较。半径 256 的外接正方形里，41,895 个区段键全部保留，新增 0、移除 0；41,820 个压缩值逐字节相同，75 个有变化（48 个 LOD0 的变化全落在玩家周边，其余是覆盖近处的更粗层级）。这不是 41,895 个原版区块。
+- 海面缺口仍在，同一个机位的某些画面内容仍在变化。稳定采样窗口中，两次无待处理几何任务的读数分别绘了 2,499 和 2,457 个区段，顶层节点数 1,265 不变。区段数不同本身并不能定位缺口，但结合画面可以排除「全部区块重新生成」；也可排除「必须有 SeedGen 正在运行才出现」。
+- 仍需区分历史 SeedGen 写入的数据和 Voxy 运行时建网格、选择可见区段的问题。下一次只在某个能从机位投影定位的缺口，换入小片真实 JJ 区块；正式存档不动。
