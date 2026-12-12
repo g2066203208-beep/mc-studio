@@ -84,3 +84,43 @@ CE visual tests therefore cannot certify the real Aeronautics pack or
 an occupied aircraft. Upstream's
 [stated Sable coverage](https://github.com/UpperMoon0/ImmersivePortals/blob/v6.1.3.1/README.md)
 is a starting point, not a substitute for our pack's test. No binaries or defaults were changed.
+
+
+## 2026-12-12: first target shader render, Nether vs Heaven
+
+A diagnostic, not a crossing or a speedup. Two sequential fresh JVMs replayed the same
+one-way 1×1 CE aperture geometry and source view (Overworld x=0.5, y=317,
+z=0.5, looking up), in the same CE test save. The temporary portal was created
+with CE's entity type and removed before saving. Destination was the Nether
+at Y=90 or Heaven at the cloud floor. This does not exercise actual pane breaking,
+its expiry, or traversal. Only the target pipeline was cold in each process;
+the starting dimension differed (first process began in Heaven; second began in
+Overworld), and the OS/driver disk caches were not reset. One run per side.
+
+Same CE 6.1.3.1 / Iris / Sodium / Complementary Reimagined r5.10, render
+distance 4, simulation distance 5, 1280×720, llvmpipe:
+
+| Measure | Nether | Heaven |
+| --- | ---: | ---: |
+| First target pipeline creation to logged deferred reload replay, wall clock (rounded) | ~9 s | ~12 s |
+| Longest frame-start interval in first portal window | 9,581 ms | 11,694 ms |
+| P95 bucket in the third logged post-open window | ≤311 ms | ≤313 ms |
+| Worst interval in that third window | 319 ms | 334 ms |
+
+Both final captures contained visibly distinct destination geometry, not just a
+reload log. Both have a seconds-long first-target stall even with identical
+aperture geometry and without the Heaven pane lifecycle. Creation and replay
+bracket the stall; these logs do not isolate shader compiler, GPU upload, and
+renderer rebuild costs or demonstrate a repeatable Heaven-versus-Nether
+difference. Snapshot source baseline and pipeline markers separately from
+login; a boot-time stall must not be counted as a door stall. Next controlled
+measurement: reverse ordering, always spawn in the Overworld, collect render
+thread stack samples around first target render, deferred replay and warm view;
+then test a real glass opening. Do not lengthen expiry, switch off shaders or
+change view distance to report a speedup.
+
+Both QA processes saved all dimensions, quit normally and released the shared
+lock. Formal save checksum unchanged; no runtime code, mod binary, config or
+production package changed. Create Aeronautics and Voxy were not in this
+test case. Frame-start intervals on software rendering are not GPU
+presentation measurements or a hardware FPS claim.
