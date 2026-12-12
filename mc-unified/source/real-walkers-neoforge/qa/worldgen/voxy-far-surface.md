@@ -34,3 +34,28 @@ density probes missed up to 141 blocks. Use the top-level native density interpo
 on cell boundaries, not those two shortcuts. The test does not cover aquatic layers,
 terrain decoration, structures, modifications made by players, or datapack variants.
 The accelerator is not called by default and has no Voxy output integration yet.
+
+## Fresh fixed-camera game comparison
+An unmodified Voxy SeedGen 0.3.1 artifact (only in this test, no Voxygen) loaded the
+pinned JJ 0.4.0 combination on NeoForge 21.1.268, with Voxy fork 0.6.0, Sodium 0.8.13,
+1280×720 Mesa llvmpipe and Iris installed but shaders off. New save `Voxy Seed Preview QA`,
+seed 162601, vanilla distance 6, SeedGen fill radius 25, `realChunks:false`, one worker.
+The camera moved once to (746.5, 1818, 1030.5), yaw -132, pitch 20, then stayed fixed.
+
+* All 1,961 Anvil entries in the radius-25 circle were absent before the move. About
+  30 seconds after the move, the mod logged 44 new L0 preview tiles, and the renderer
+  had 180 drawn-list sections; the real mountains become visible in the capture.
+* The full save then verified 219 FULL columns of 1,961 (106 beyond the 6-chunk circle;
+  the real-chunk footprint is not itself a circle). Only 14 columns were FULL in an
+  earlier on-disk sample while the image was already visible; use the saved 219 for the
+  reliable end count. No claim that all non-FULL locations were rendered, or that no
+  temporary world-generation work was performed.
+* Cloud software rendering stayed slow (F3 short window min 95 ms / mean 141 ms /
+  max 414 ms), and distant visual gaps remain. No measured hardware FPS, shader
+  acceptance or real near/far approach transition yet. Recorded 75 continuous seconds.
+* SeedGen's current test used L0 output, not our own 4×4/8×8 tiles; the effects are
+  explicitly separate. Next compare coarse rings on a larger range with the same
+  environment, and validate approaching visible landmarks without shape popping
+  before integrating our own geometry into Voxy.
+* QA saved all dimensions and returned to title. The original AeronauticsDev level.dat
+  SHA-256 stayed unchanged.
