@@ -428,8 +428,10 @@ public final class SceneClient {
    @SubscribeEvent
    public static void prepareFrame(Pre var0) {
       PortalFrameTelemetry.pre();
-      REMOTE.expire(System.nanoTime());
-      final long meshDeadline = System.nanoTime()+4_000_000L;
+      long now = System.nanoTime();
+      REMOTE.expire(now);
+      if(preservedSurvey==null && carry==null && stage==null)return;
+      final long meshDeadline = now+4_000_000L;
       if(preservedSurvey!=null){
          if(!liveRotationSurvey(preservedSurvey))discardSurvey();
          else if(preservedSurvey.detached!=null){
