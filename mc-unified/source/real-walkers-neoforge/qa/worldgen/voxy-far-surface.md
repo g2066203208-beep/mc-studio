@@ -21,3 +21,16 @@ be used alongside Voxygen for a cold comparison. Visual acceptance: a different 
 with the same JJ seed, one initial move to the same test camera, then no movement; show
 new-region far terrain while the exact far FULL count stays low. Prove water/mountain continuity
 when moving toward it, and measure only with equivalent pose, software/hardware and settings.
+
+## Native JJ sampling benchmark (seed 162601)
+`qa/checks/JjFarNoiseTileCheck.java` loads the real JJ 0.4.0 registry files, including its
+globally interpolated density and 2096-block noise profile, without a ServerLevel or chunk
+storage. Three aligned 4×4 / 8×8 terrain tiles covered ocean and mountain. On this host,
+227 identical native noise floor queries took 4,632.1 ms (median of 3 warm runs); using
+`JjInterpolatedFarSurface` took 172.9 ms, 26.8 times faster, with 227/227 solid heights equal
+in that sample. This is CPU sampling only, not world loading, mesh timing, disk throughput,
+or FPS. Sampled initial density was wrong by as much as 466 blocks; sparse 32-block final
+density probes missed up to 141 blocks. Use the top-level native density interpolation
+on cell boundaries, not those two shortcuts. The test does not cover aquatic layers,
+terrain decoration, structures, modifications made by players, or datapack variants.
+The accelerator is not called by default and has no Voxy output integration yet.
