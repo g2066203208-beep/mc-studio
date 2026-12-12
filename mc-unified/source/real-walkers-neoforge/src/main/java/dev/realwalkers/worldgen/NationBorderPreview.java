@@ -35,7 +35,9 @@ public final class NationBorderPreview {
     private static final ResourceLocation GRID = ResourceLocation.withDefaultNamespace("textures/misc/forcefield.png");
     private static final int LIMIT = 16_384, OPACITY_BUCKETS = 8;
     private static final double PREVIEW_RANGE = 64.0;
-    private static final float PEAK_OPACITY = 0.58f;
+    // The native asset peaks at 171/255 alpha. A 1.4 multiplier makes
+    // the central stripe strongly colored without filling transparent gaps.
+    private static final float PEAK_OPACITY = 1.40f;
     private record Edge(int x1,int z1,int x2,int z2,int negativeRgb,int positiveRgb) {
         int visibleColor(Vec3 eye) {
             boolean negative = x1 == x2 ? eye.x < x1 : eye.z < z1;
@@ -81,7 +83,7 @@ public final class NationBorderPreview {
             double distance = distanceSquared(edge,eye);
             if (distance >= rangeSquared) continue;
             double fraction = 1.0 - Math.sqrt(distance) / range;
-            int level = (int)Math.round(OPACITY_BUCKETS * fraction * fraction * fraction);
+            int level = (int)Math.round(OPACITY_BUCKETS * fraction * fraction);
             if (level == 0) continue;
             colors.computeIfAbsent(edge.visibleColor(eye), ignored -> new LinkedHashMap<>())
                 .computeIfAbsent(level, ignored -> new ArrayList<>()).add(edge);
@@ -90,12 +92,11 @@ public final class NationBorderPreview {
             int rgb = color.getKey();
             RenderSystem.enableBlend();
             RenderSystem.enableDepthTest();
-            // An additive near-black texture would vanish. Keep the same scrolling
-            // asset, but use standard alpha compositing for the black faction.
-            boolean dark = Math.max(rgb >> 16 & 255, Math.max(rgb >> 8 & 255,rgb & 255)) <= 48;
+            // Vanilla additive light approaches white over snow and clouds.
+            // Alpha-composite the same native scrolling grid to preserve the dye hue.
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                    dark ? GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA : GlStateManager.DestFactor.ONE,
-                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                    GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
             RenderSystem.setShaderTexture(0, GRID);
             RenderSystem.depthMask(Minecraft.useShaderTransparency());
             RenderSystem.setShader(GameRenderer::getPositionTexShader);
@@ -109,12 +110,11 @@ public final class NationBorderPreview {
                     var batch = color.getValue().get(i);
                     if (batch == null) continue;
                     float alpha = i * PEAK_OPACITY / OPACITY_BUCKETS;
-                    RenderSystem.setShaderColor((rgb >> 16 & 255) / 255f,(rgb >> 8 & 255) / 255f,(rgb & 255) / 255f,alpha);
-                    var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX);
-                    for (Edge edge : batch) append(buffer,edge,eye,(float)far,scroll,vTop);
+                    // A one-texel dark rim keeps the white faction distinct over snow.
+                    boolean pale = (rgb >> 16 & 255) > 208 && (rgb >> 8 & 255) > 208 && (rgb & 255) > 208;
+                    if (pale) drawBatch(batch,eye,(float)far,scroll+1f/16f,vTop,0x3C4A5E,alpha*.72f);
+                    drawBatch(batch,eye,(float)far,scroll,vTop,rgb,alpha);
                     drawn += batch.size();
-                    var mesh = buffer.build();
-                    if (mesh != null) BufferUploader.drawWithShader(mesh);
                 }
             } finally {
                 RenderSystem.enableCull();
@@ -130,6 +130,14 @@ public final class NationBorderPreview {
             firstDraw = false;
             LogUtils.getLogger().info("JJ_FORCEFIELD native grid pass drew {} territory edges",drawn);
         }
+    }
+
+    private static void drawBatch(List<Edge> edges,Vec3 eye,float far,float scroll,float vTop,int rgb,float alpha) {
+        RenderSystem.setShaderColor((rgb >> 16 & 255) / 255f,(rgb >> 8 & 255) / 255f,(rgb & 255) / 255f,alpha);
+        var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX);
+        for (Edge edge : edges) append(buffer,edge,eye,far,scroll,vTop);
+        var mesh = buffer.build();
+        if (mesh != null) BufferUploader.drawWithShader(mesh);
     }
 
     private static double distanceSquared(Edge e, Vec3 eye) {
