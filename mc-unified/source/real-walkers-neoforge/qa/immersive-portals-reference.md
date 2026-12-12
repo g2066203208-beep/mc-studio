@@ -157,3 +157,37 @@ forcing a second render on every tick, or shifting the whole freeze earlier
 and calling it faster. Preserve real destination imagery and pane timing.
 This was a single real gate, not a passenger/ship or full pack test. Normal
 QA save/exit and shared lock release confirmed; production save unchanged.
+
+
+## Writable Mesa shader cache: two first-open crossings, still not smooth
+
+Two sequential fresh JVMs started in Overworld from the same QA save, using
+the actual survival glass break and flight sequence. Comparison settings
+unchanged: CE 6.1.3.1, Complementary Reimagined r5.10,
+llvmpipe, 1280×720, render 4, sim 5; no modified pane timeout,
+portal prewarm or third-party binary. Between runs, on the closed QA save only,
+repositioned the test avatar from Heaven back to Overworld before login; neither
+crossing counted for acceptance was a setup move. Both used a separate writable
+[Mesa shader cache directory](https://docs.mesa3d.org/envvars.html#envvar-MESA_SHADER_CACHE_DIR)
+with cache explicitly on; run A began empty, B reused A's files.
+
+| Measure | A: new cache | B: disk replay |
+| --- | ---: | ---: |
+| Process-wide Mesa cache hits / misses | 283 / 286 | 561 / 8 |
+| Longest frame-start interval in the gate/open-or-crossing windows | 2475 ms | 2524 ms |
+| Portal open to client reports actual Overworld → Heaven (time rounded) | 6 s | 6 s |
+| Portal open to CE logged deferred replay (time rounded) | 3 s | 3 s |
+
+A ran CE pipeline creation after gate opening, not at login. B did too.
+Both actual first openings permitted one-way solo flight before natural
+timeout, with distinct Heaven scene in the continuous screen capture; both
+still hiccup. The earlier unmodified cold benchmark's 11,950 ms drop was not
+replicated with this setup, but A/B here tests **reusing vs starting with an
+empty writable cache**, not disabling vs enabling cache. A's disk cache
+already accumulated hits within the process; B's far better process-wide hit
+rate did not produce a faster gate interval. This is one trial per condition,
+not proof of causation or a default recommendation. Next: cache-disabled
+control against this writable setup, plus repeated first-view/crossing
+measurements to determine remaining first render or context switch cost.
+Both QA processes saved and closed; formal save unchanged. Aircraft, return,
+permission variants and hardware GPU are not certified.
