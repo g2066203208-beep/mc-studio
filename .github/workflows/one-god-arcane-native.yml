@@ -169,10 +169,14 @@ jobs:
           sleep 1
           xdotool click 3
           sleep 1
-          # Water row: move vertically with X fixed; Shield column: then move horizontally.
-          xdotool mousemove --window "$win" 488 246
-          sleep .8
-          xdotool mousemove --window "$win" 564 246
+          # Reverse across both seams, then forward across both seams to Water + Shield.
+          xdotool mousemove_relative -- 0 -76
+          sleep .6
+          xdotool mousemove_relative -- -76 0
+          sleep .6
+          xdotool mousemove_relative -- 0 152
+          sleep .6
+          xdotool mousemove_relative -- 152 0
           sleep 1
           xdotool click 3
           sleep .5
@@ -180,10 +184,10 @@ jobs:
           sleep 3
           xdotool click 3
           sleep 1
-          # Chain column first, then Fire row; this exercises both moving strips.
-          xdotool mousemove --window "$win" 640 246
+          # From Water + Shield, move one column right and one row up.
+          xdotool mousemove_relative -- 76 0
           sleep .8
-          xdotool mousemove --window "$win" 640 170
+          xdotool mousemove_relative -- 0 -76
           sleep 1
           xdotool click 3
           sleep .5
@@ -191,7 +195,9 @@ jobs:
           sleep 3
           grep -E 'ARCANE_CROSS_MOVE|ARCANE_SELECT|ARCANE_NATIVE_HAND_RENDER' artifacts/client.log | tee artifacts/client-evidence.txt
           grep -E 'ARCANE_START|ARCANE_RELEASE' artifacts/server.log | tee artifacts/server-evidence.txt
-          grep -q 'ARCANE_CROSS_MOVE element=WATER rune=BOLT' artifacts/client-evidence.txt
+          grep -q 'ARCANE_CROSS_MOVE element=SHADOW rune=BOLT' artifacts/client-evidence.txt
+          grep -q 'ARCANE_CROSS_MOVE element=SHADOW rune=BURST' artifacts/client-evidence.txt
+          grep -q 'ARCANE_CROSS_MOVE element=WATER rune=BURST' artifacts/client-evidence.txt
           grep -q 'ARCANE_CROSS_MOVE element=WATER rune=CHAIN' artifacts/client-evidence.txt
           grep -q 'ARCANE_SELECT element=WATER rune=SHIELD' artifacts/client-evidence.txt
           grep -q 'ARCANE_SELECT element=FIRE rune=CHAIN' artifacts/client-evidence.txt
