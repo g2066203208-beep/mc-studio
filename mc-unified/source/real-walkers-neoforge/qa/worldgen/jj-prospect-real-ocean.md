@@ -1,0 +1,8 @@
+# JJ real deep ocean and underwater plains, seed 162601
+
+JJThunder To The Max 0.4.0, Minecraft 1.21.1, NeoForge 21.1.268. The optional source-only command scanned the Overworld biome noise grid from the existing JJ QA world starting near X746 Z1030. At Y96, stride 256, radius 16,384 sampled 16,641 positions in about eight wall-clock seconds, with a per-tick cap of 96 and server load guard; the sampler did not request chunks. Results are approximate climate candidates:
+- deep ocean X−1302 Z13318, entered and generated in QA. Saved full chunk column WORLD_SURFACE 62, OCEAN_FLOOR 42, surface biome minecraft:deep_ocean. About 20 blocks of water at this column, screenshot shows natural kelp and seabed. This is not the maximum depth of the ocean or proof of a harbor.
+- plains X−1814 Z12038, entered and generated in QA. WORLD_SURFACE 62, OCEAN_FLOOR 17, surface biome minecraft:plains. This is **45-block submerged terrain**, not a usable plain. Biome IDs alone are insufficient for settlement placement.
+- beach X−10006 Z−4602 and mangrove swamp X−7190 Z−3834: noise candidates, not visually checked.
+
+Teleport camera staging was QA only. The two arrivals triggered 3,721 ms and 4,157 ms integrated-server backlog warnings respectively during actual cold world generation; this is not frametime or CE performance, and does not apply to the eight-second query. All dimensions saved and QA client exited normally. No production save changed. Next: shortlist dry candidates using generated surface / ocean-floor height and ground continuity, then physically verify ports and wetlands without broad generation.
