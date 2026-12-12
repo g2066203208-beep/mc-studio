@@ -1,33 +1,45 @@
 package dev.realwalkers.worldgen;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-/** Read-only QA outlines, drawn over real terrain without placing any block or entity. */
+/** QA-only territory forcefields. Reuses vanilla's moving grid without changing the real world border. */
 @EventBusSubscriber(modid = "realwalkers", value = Dist.CLIENT)
 public final class NationBorderPreview {
     private static final String FILE = System.getProperty("realwalkers.qaNationBoundaryFile");
-    private static final int LIMIT = 512, STEP = 4;
+    private static final ResourceLocation GRID = ResourceLocation.withDefaultNamespace("textures/misc/forcefield.png");
+    private static final int LIMIT = 512, OPACITY_BUCKETS = 8;
+    private static final double PREVIEW_RANGE = 64.0;
+    private static final float PEAK_OPACITY = 0.58f;
     private record Edge(int x1,int z1,int x2,int z2,int rgb) {}
-    private record Segment(double x1,double y1,double z1,double x2,double y2,double z2,int rgb) {}
     private static ClientLevel world;
-    private static List<Edge> edges = List.of();
-    private static List<Segment> segments = List.of();
+    private static Map<Integer,List<Edge>> edges = Map.of();
+    private static boolean firstDraw;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -36,53 +48,103 @@ public final class NationBorderPreview {
         var server = mc.getSingleplayerServer();
         if (server == null || !"JJ Nations QA".equals(server.getWorldData().getLevelName()) ||
                 mc.level == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
-            world = null; edges = List.of(); segments = List.of(); return;
+            world = null; edges = Map.of(); return;
         }
-        if (world != mc.level) {
-            world = mc.level;
-            edges = read(Path.of(FILE));
-            LogUtils.getLogger().info("JJ_BORDER_PREVIEW loaded {} terrain edges; no world edits", edges.size());
-        }
-        if (world.getGameTime() % 20 != 0 && !segments.isEmpty()) return;
-        var next = new ArrayList<Segment>();
-        for (var e : edges) {
-            int dx = Integer.signum(e.x2 - e.x1), dz = Integer.signum(e.z2 - e.z1);
-            for (int t = 0; t < 16; t += STEP) {
-                int x1 = e.x1 + t*dx, z1 = e.z1 + t*dz;
-                int x2 = x1 + STEP*dx, z2 = z1 + STEP*dz;
-                if (!world.hasChunkAt(new BlockPos(x1,0,z1)) || !world.hasChunkAt(new BlockPos(x2,0,z2))) continue;
-                double y1 = surface(x1,z1), y2 = surface(x2,z2);
-                if (Math.abs(y1-y2)>12) continue; // avoid a false bridge across a cliff
-                next.add(new Segment(x1,y1,z1,x2,y2,z2,e.rgb));
-            }
-        }
-        segments = List.copyOf(next);
+        if (world == mc.level) return;
+        world = mc.level;
+        firstDraw = true;
+        List<Edge> loaded = read(Path.of(FILE));
+        var colors = new LinkedHashMap<Integer,List<Edge>>();
+        for (Edge e : loaded) colors.computeIfAbsent(e.rgb, ignored -> new ArrayList<>()).add(e);
+        edges = colors;
+        LogUtils.getLogger().info("JJ_FORCEFIELD loaded {} edges and {} colors without world edits", loaded.size(), edges.size());
     }
 
     @SubscribeEvent
     public static void draw(RenderLevelStageEvent event) {
-        if (FILE == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || segments.isEmpty()) return;
+        // This hook is dispatched immediately before the real world-border pass,
+        // still in the world camera transform, including the vanilla weather target.
+        if (FILE == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || edges.isEmpty()) return;
         var mc = Minecraft.getInstance();
         if (mc.level != world) return;
         var eye = event.getCamera().getPosition();
-        var pose = new PoseStack();
-        pose.translate(-eye.x,-eye.y,-eye.z);
-        var type = RenderType.debugQuads();
-        var source = mc.renderBuffers().bufferSource();
-        var vertices = source.getBuffer(type);
-        for (Segment s : segments) {
-            float x = s.x1 == s.x2 ? .75f : 0f, z = s.z1 == s.z2 ? .75f : 0f;
-            int r = s.rgb >> 16, g = s.rgb >> 8 & 255, b = s.rgb & 255;
-            vertices.addVertex(pose.last(),(float)s.x1-x,(float)s.y1,(float)s.z1-z).setColor(r,g,b,230);
-            vertices.addVertex(pose.last(),(float)s.x2-x,(float)s.y2,(float)s.z2-z).setColor(r,g,b,230);
-            vertices.addVertex(pose.last(),(float)s.x2+x,(float)s.y2,(float)s.z2+z).setColor(r,g,b,230);
-            vertices.addVertex(pose.last(),(float)s.x1+x,(float)s.y1,(float)s.z1+z).setColor(r,g,b,230);
+        double range = Math.min(PREVIEW_RANGE, mc.options.getEffectiveRenderDistance() * 16.0);
+        double rangeSquared = range * range;
+        double far = mc.gameRenderer.getDepthFar();
+        float scroll = (Util.getMillis() % 3000L) / 3000.0f;
+        float vTop = scroll - (float)Mth.frac(eye.y * 0.5);
+        int drawn = 0;
+        for (var color : edges.entrySet()) {
+            var levels = new ArrayList<List<Edge>>(OPACITY_BUCKETS + 1);
+            for (int i = 0; i <= OPACITY_BUCKETS; i++) levels.add(null);
+            for (Edge edge : color.getValue()) {
+                double distance = distanceSquared(edge, eye);
+                if (distance >= rangeSquared) continue;
+                double fraction = 1.0 - Math.sqrt(distance) / range;
+                int level = (int)Math.round(OPACITY_BUCKETS * fraction * fraction * fraction);
+                if (level == 0) continue;
+                if (levels.get(level) == null) levels.set(level,new ArrayList<>());
+                levels.get(level).add(edge);
+            }
+            if (levels.stream().allMatch(java.util.Objects::isNull)) continue;
+            int rgb = color.getKey();
+            RenderSystem.enableBlend();
+            RenderSystem.enableDepthTest();
+            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
+                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+            RenderSystem.setShaderTexture(0, GRID);
+            RenderSystem.depthMask(Minecraft.useShaderTransparency());
+            RenderSystem.setShader(GameRenderer::getPositionTexShader);
+            RenderSystem.polygonOffset(-3f,-3f);
+            RenderSystem.enablePolygonOffset();
+            RenderSystem.disableCull();
+            try {
+                // Attenuate each edge instead of using the nearest edge for all of them.
+                // At concave turns that would add several bright grids over the same snow.
+                for (int i = 1; i <= OPACITY_BUCKETS; i++) {
+                    var batch = levels.get(i);
+                    if (batch == null) continue;
+                    float alpha = i * PEAK_OPACITY / OPACITY_BUCKETS;
+                    RenderSystem.setShaderColor((rgb >> 16 & 255) / 255f,(rgb >> 8 & 255) / 255f,(rgb & 255) / 255f,alpha);
+                    var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX);
+                    for (Edge edge : batch) append(buffer,edge,eye,(float)far,scroll,vTop);
+                    drawn += batch.size();
+                    var mesh = buffer.build();
+                    if (mesh != null) BufferUploader.drawWithShader(mesh);
+                }
+            } finally {
+                RenderSystem.enableCull();
+                RenderSystem.polygonOffset(0f,0f);
+                RenderSystem.disablePolygonOffset();
+                RenderSystem.disableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.setShaderColor(1f,1f,1f,1f);
+                RenderSystem.depthMask(Minecraft.useShaderTransparency());
+            }
         }
-        source.endBatch(type);
+        if (drawn > 0 && firstDraw) {
+            firstDraw = false;
+            LogUtils.getLogger().info("JJ_FORCEFIELD native grid pass drew {} territory edges",drawn);
+        }
     }
 
-    private static double surface(int x,int z) {
-        return world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)+.45;
+    private static double distanceSquared(Edge e, Vec3 eye) {
+        double dx = eye.x - Mth.clamp(eye.x,Math.min(e.x1,e.x2),Math.max(e.x1,e.x2));
+        double dz = eye.z - Mth.clamp(eye.z,Math.min(e.z1,e.z2),Math.max(e.z1,e.z2));
+        return dx*dx + dz*dz;
+    }
+
+    private static void append(BufferBuilder buffer,Edge e,Vec3 eye,float far,float scroll,float vTop) {
+        // Each chunk edge advances eight texture repetitions at native density.
+        // Chunk multiples are even, so adjoining straight spans meet without a UV seam.
+        float x1=(float)(e.x1-eye.x), z1=(float)(e.z1-eye.z);
+        float x2=(float)(e.x2-eye.x), z2=(float)(e.z2-eye.z);
+        float u2=scroll + (e.x2-e.x1+e.z2-e.z1)*0.5f;
+        float vBottom=vTop+far;
+        buffer.addVertex(x1,-far,z1).setUv(scroll,vBottom);
+        buffer.addVertex(x2,-far,z2).setUv(u2,vBottom);
+        buffer.addVertex(x2,far,z2).setUv(u2,vTop);
+        buffer.addVertex(x1,far,z1).setUv(scroll,vTop);
     }
 
     private static List<Edge> read(Path file) {
