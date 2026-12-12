@@ -59,3 +59,25 @@ The camera moved once to (746.5, 1818, 1030.5), yaw -132, pitch 20, then stayed 
   before integrating our own geometry into Voxy.
 * QA saved all dimensions and returned to title. The original AeronauticsDev level.dat
   SHA-256 stayed unchanged.
+
+## Larger 256-chunk test at the same fixed camera
+Reopened the same QA save at the previous spectator pose without any motion; it retained
+its inner preview cache. On the same software GL setup and shader settings, configured
+SeedGen fillRadius=256 (4,096 blocks), extendedDistance=true, coarseLevels=4, one worker,
+realChunks=false; vanilla view=6 and simulation=5. The SeedGen render-thread log confirmed
+the ordinary ring budget held at 256. Its experimental extension separately clamps the
+coarse horizon to at least 2,048; that is a plan/config limit, not a measured range here.
+The 90-second run filled visibly more of the snow ridges than the 25-chunk recording.
+At the ~80 s screenshot the SeedGen HUD counted over 11,000 equivalent chunk positions
+out of 212,672 in its padded tile plan. This is neither FULL Anvil count nor proof of
+uniform or gap-free visible coverage. The extra coarse roots (first band begins at
+about 202 chunks) still handed over zero during the 90-second clip.
+Native renderer reported real drawn-list sections, but not the farthest visible block.
+
+Read-only Anvil scan of the 205,861 columns in the radius-256 circle: 466 FULL before,
+536 after normal save. Outside radius 25 the FULL count remained 247; expected parsed
+coordinates, no unsupported/unreadable statuses. Official save was not opened.
+Outcome: credible larger preview with low real-generation footprint, not 256-chunk
+complete/fast render. The next improvement is a coarse-first preview for the far ring
+and independent near-field detail work, so the horizon doesn't wait for intermediate
+columns. Keep user-facing coverage by radius/LOD separate from workload totals.
