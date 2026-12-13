@@ -35,12 +35,15 @@ public final class QichengStreets {
     private static final Path ARM=Path.of(".jj-qicheng-streets.ready");
     private static final Path GO=Path.of(".jj-qicheng-streets.build");
     private static final Path PLAN=Path.of("qicheng-streets.tsv");
-    private static final Path AUDIT=Path.of("qicheng-streets-physical.tsv");
-    private static final Path RESULT=Path.of("qicheng-streets-summary.txt");
+    private static final boolean REPAIR=Boolean.getBoolean("realwalkers.qichengStreetsRepair");
+    private static final Path PRIMARY_AUDIT=Path.of("qicheng-streets-physical.tsv");
+    private static final Path AUDIT=REPAIR?Path.of("qicheng-streets-repair-physical.tsv"):PRIMARY_AUDIT;
+    private static final Path RESULT=Path.of(REPAIR?"qicheng-streets-repair-summary.txt":"qicheng-streets-summary.txt");
     private static final int MIN_X=-4240, MIN_Z=12192, WIDTH=352, AREA=91392;
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final Set<Block> GROUND=Set.of(Blocks.GRASS_BLOCK,Blocks.DIRT,Blocks.COARSE_DIRT,
-        Blocks.STONE,Blocks.ANDESITE,Blocks.DIORITE,Blocks.GRANITE,Blocks.TUFF,Blocks.CALCITE);
+        Blocks.STONE,Blocks.ANDESITE,Blocks.DIORITE,Blocks.GRANITE,Blocks.TUFF,Blocks.CALCITE,
+        Blocks.SAND,Blocks.SANDSTONE,Blocks.RED_SAND,Blocks.RED_SANDSTONE,Blocks.COAL_ORE);
     private static final Set<Block> HERBS=Set.of(Blocks.SHORT_GRASS,Blocks.TALL_GRASS,Blocks.FERN,
         Blocks.LARGE_FERN,Blocks.SUNFLOWER,Blocks.ROSE_BUSH,Blocks.LILAC,Blocks.PEONY);
     private static final ArrayDeque<Row> TODO=new ArrayDeque<>();
@@ -165,6 +168,17 @@ public final class QichengStreets {
         }
         if(TODO.size()<5000||TODO.size()>18000)throw new IOException("unexpected city plan size");
         TODO.addAll(bases);
+        if(REPAIR){
+            var gaps=new BitSet(AREA+5000);
+            for(String line:Files.readAllLines(PRIMARY_AUDIT)){
+                String[] c=line.split("\t");
+                if(c.length!=7)throw new IOException("incomplete original audit");
+                int x=Integer.parseInt(c[0]),z=Integer.parseInt(c[1]);
+                if(inside(x,z)&&!"verified".equals(c[4]))gaps.set(intKey(x,z));
+            }
+            TODO.removeIf(row->!gaps.get(intKey(row.x,row.z)));
+            if(TODO.size()>400)throw new IOException("repair must be limited to logged omissions");
+        }
     }
 
     private static boolean ramp(Row r){return r.kind==5||r.kind==6;}
@@ -235,7 +249,12 @@ public final class QichengStreets {
         }
         // Do not bury, drop or move wildlife, villagers, players or other living entities.
         var occupied=new AABB(r.x-.20,bottom,r.z-.20,r.x+1.20,upper+1,r.z+1.20);
-        if(!l.getEntitiesOfClass(LivingEntity.class,occupied,e->e.isAlive()&&!e.isSpectator()).isEmpty())return -2;
+        var occupiedNow=l.getEntitiesOfClass(LivingEntity.class,occupied,e->e.isAlive()&&!e.isSpectator());
+        if(!occupiedNow.isEmpty()){
+            if(REPAIR)for(var creature:occupiedNow)if(creature instanceof net.minecraft.world.entity.animal.Animal a&&
+               !a.isPassenger()&&!a.isVehicle()&&!a.hasCustomName())guideClear(l,a,r);
+            return -2;
+        }
         var changes=new ArrayList<Edit>(7);
         for(int y=upper;y>=bottom;y--){
             var at=pos.atY(y);var s=l.getBlockState(at);
@@ -264,6 +283,19 @@ public final class QichengStreets {
                 if(l.getBlockState(change.pos)==change.to)l.setBlock(change.pos,change.from,FLAGS);
             }
             return -1;
+        }
+    }
+    private static void guideClear(ServerLevel l,net.minecraft.world.entity.animal.Animal a,Row r){
+        if(a.getType()!=net.minecraft.world.entity.EntityType.COW&&a.getType()!=net.minecraft.world.entity.EntityType.SHEEP&&
+           a.getType()!=net.minecraft.world.entity.EntityType.CHICKEN&&a.getType()!=net.minecraft.world.entity.EntityType.PIG)return;
+        for(int d=4;d<=10;d++)for(int[] v:new int[][]{{d,0},{-d,0},{0,d},{0,-d}}){
+            int x=r.x+v[0],z=r.z+v[1];
+            if(!inside(x,z)||l.getChunkSource().getChunkNow(x>>4,z>>4)==null)continue;
+            int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+            var dest=new BlockPos(x,y,z);
+            if(Math.abs(a.getY()-y)>2||!GROUND.contains(l.getBlockState(dest.below()).getBlock())||
+               !l.getFluidState(dest).isEmpty()||!l.getBlockState(dest).getCollisionShape(l,dest).isEmpty())continue;
+            if(a.getNavigation().moveTo(x+.5,y,z+.5,.9))return;
         }
     }
     private static boolean herb(BlockState b){return HERBS.contains(b.getBlock())||b.is(BlockTags.FLOWERS);}
