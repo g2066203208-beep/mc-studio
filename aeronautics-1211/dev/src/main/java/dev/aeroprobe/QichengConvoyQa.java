@@ -70,16 +70,26 @@ public final class QichengConvoyQa {
         start=t;phase=1;return;
       }
       if(phase==1&&t-start>=140){
-        place(w,A); place(w,B);
         registry=Class.forName("com.warborn.caravansconvoys.trade.DockRegistry");
         dock=Class.forName("com.warborn.caravansconvoys.block.CaravanDockBlockEntity");
         var block=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("caravansconvoys:caravan_dock"));
         var item=BuiltInRegistries.ITEM.get(ResourceLocation.parse("trotting_wagons:conestoga_wagon"));
         if(block==Blocks.AIR||item==Items.AIR)throw new IllegalStateException("dock or covered wagon not registered");
-        w.setBlockAndUpdate(A.west(),Blocks.CHEST.defaultBlockState());
-        w.setBlockAndUpdate(B.west(),Blocks.CHEST.defaultBlockState());
-        w.setBlockAndUpdate(A,block.defaultBlockState());
-        w.setBlockAndUpdate(B,block.defaultBlockState());
+        if(w.getBlockState(A).isAir()&&w.getBlockState(B).isAir()){
+          place(w,A); place(w,B);
+          w.setBlockAndUpdate(A.west(),Blocks.CHEST.defaultBlockState());
+          w.setBlockAndUpdate(B.west(),Blocks.CHEST.defaultBlockState());
+          w.setBlockAndUpdate(A,block.defaultBlockState());
+          w.setBlockAndUpdate(B,block.defaultBlockState());
+        } else {
+          if(!Files.isRegularFile(OUT)||!w.getBlockState(A).is(block)||!w.getBlockState(B).is(block)||
+            !w.getBlockState(A.west()).is(Blocks.CHEST)||!w.getBlockState(B.west()).is(Blocks.CHEST))
+            throw new IllegalStateException("QA won't alter unmarked docks");
+          for(BlockPos q:List.of(A,B)){
+            Object owner=call(w.getBlockEntity(q),"getOwner",new Class<?>[]{});
+            if(!p.getUUID().equals(owner))throw new IllegalStateException("QA dock not owned by same test player");
+          }
+        }
         da=w.getBlockEntity(A);db=w.getBlockEntity(B);
         ca=(Container)w.getBlockEntity(A.west());cb=(Container)w.getBlockEntity(B.west());
         ca.setItem(0,new ItemStack(Items.WHEAT,64));ca.setItem(1,new ItemStack(Items.WHEAT,16));
@@ -93,16 +103,22 @@ public final class QichengConvoyQa {
           var rec=call(r,"record",new Class<?>[]{BlockPos.class},q);
           rec.getClass().getField("selfTrade").setBoolean(rec,true);
           call(de,"setOfferSamples",new Class<?>[]{ItemStack.class,ItemStack.class},new ItemStack(i==0?Items.WHEAT:Items.CARROT,16),new ItemStack(i==0?Items.CARROT:Items.WHEAT,16));
+          rec.getClass().getField("exportId").set(rec,i==0?"minecraft:wheat":"minecraft:carrot");
+          rec.getClass().getField("wantId").set(rec,i==0?"minecraft:carrot":"minecraft:wheat");
+          rec.getClass().getField("exportAmt").setInt(rec,16);
+          rec.getClass().getField("wantAmt").setInt(rec,16);
           if(i==0)ra=rec;else rb=rec;
         }
-        ((Container)call(da,"wagonSlot",new Class<?>[]{})).setItem(0,new ItemStack(item));
+        if(!ra.getClass().getField("operating").getBoolean(ra))
+          ((Container)call(da,"wagonSlot",new Class<?>[]{})).setItem(0,new ItemStack(item));
+        call(r,"setDirty",new Class<?>[]{});
         Files.writeString(OUT,"READY: two native docks, initial A=80 wheat, B=80 carrots\n");
         p.displayClientMessage(Component.literal("Qicheng | Warehouse: 80 wheat / Inn: 80 carrots"),false);
         start=t;phase=2;return;
       }
       if(phase==2&&t-start>=100){
         var types=new Class<?>[]{ServerLevel.class,BlockPos.class,dock,ServerPlayer.class};
-        var ok=call(r,"startOperation",types,w,A,da,p);
+        var ok=ra.getClass().getField("operating").getBoolean(ra)||Boolean.TRUE.equals(call(r,"startOperation",types,w,A,da,p));
         if(!Boolean.TRUE.equals(ok))throw new IllegalStateException("native depot did not deploy");
         var dispatch=call(r,"forceTrade",types,w,A,da,p);
         Files.writeString(OUT,"Native start="+ok+", force trade="+dispatch+"\n",StandardOpenOption.APPEND);
