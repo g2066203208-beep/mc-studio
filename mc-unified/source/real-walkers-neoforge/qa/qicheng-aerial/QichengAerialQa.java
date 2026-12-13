@@ -26,9 +26,16 @@ public final class QichengAerialQa {
     private static boolean done;
     private static int leg;
     private record Key(double x,double y,double z,double tx,double ty,double tz) {}
-    private static final Key TOP = new Key(-4064,425,12328,-4064,100,12328.01);
-    private static final Key SWEEP = new Key(-4055,254,12309,-4060,105,12338);
-    private static final Key DETAIL = new Key(-4019,173,12359,-3966,93,12401);
+    private static final boolean LAKE=Boolean.getBoolean("realwalkers.qichengLakeShowcase");
+    private static final Key TOP = LAKE
+        ? new Key(-4064,425,12328,-4064,100,12327.99)
+        : new Key(-4064,425,12328,-4064,100,12328.01);
+    private static final Key SWEEP = LAKE
+        ? new Key(-4068,278,12325,-4130,100,12310)
+        : new Key(-4055,254,12309,-4060,105,12338);
+    private static final Key DETAIL = LAKE
+        ? new Key(-4128,159,12317,-4182,84,12329)
+        : new Key(-4019,173,12359,-3966,93,12401);
     private static double mix(double a,double b,double t){return a+(b-a)*t;}
     private static void view(Key a,Key b,double t) {
         t=Math.max(0,Math.min(1,t)); t=t*t*(3-2*t);
