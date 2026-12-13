@@ -19,7 +19,7 @@ import com.mojang.logging.LogUtils;
 /** Native wall/gate starter. Only this small approved rectangle; no cloned save or modded-block fallback. */
 @EventBusSubscriber(modid="aeroprobe")
 public final class MechanicalEastGate {
-    private static final int X=-8680, Z=12584, ZA=12568,ZB=12615;
+    private static final int X=-8680, Z=12600, ZA=12586,ZB=12615;
     private static final Path ARM=Path.of(".mechanical-east-gate"), OUT=Path.of("evidence/mechanical-east-gate-proof.txt"),
       JOURNAL=Path.of("evidence/mechanical-east-gate-changes.tsv"), VISIBLE=Path.of(".mechanical-east-view");
     private static final List<ChunkPos> chunks=new ArrayList<>();
@@ -123,7 +123,8 @@ public final class MechanicalEastGate {
                 preflight(w);phase=2;
             }
             if(phase==2){
-                if(!w.getEntitiesOfClass(LivingEntity.class,new AABB(X-9,y-4,ZA,X+10,y+22,ZB+1)).isEmpty()){
+                var living=w.getEntitiesOfClass(LivingEntity.class,new AABB(X-9,y-4,ZA,X+10,y+22,ZB+1));
+                if(living.stream().anyMatch(e->edits.stream().anyMatch(c->!c.after.isAir()&&e.getBoundingBox().intersects(new AABB(c.p))))){
                     if(++shown>180)throw new IllegalStateException("living entity within footprint");
                     return;
                 }
@@ -137,7 +138,7 @@ public final class MechanicalEastGate {
                 for(int x=X-8;x<=X+8;x++)for(int z=Z-4;z<=Z+4;z++)
                     for(int k=1;k<=8;k++){var b=new BlockPos(x,y+k,z);if(!w.getBlockState(b).getCollisionShape(w,b).isEmpty())
                         throw new IllegalStateException("gate blocked "+b);}
-                Files.writeString(OUT,"VERIFIED East gate and 48-block facade, 9 wide x 8 clear, floor Y="+y+", changed="+applied+
+                Files.writeString(OUT,"VERIFIED East gate and 30-block facade, 9 wide x 8 clear, floor Y="+y+", changed="+applied+
                     ", Create Deco="+edits.stream().filter(c->BuiltInRegistries.BLOCK.getKey(c.after.getBlock()).getNamespace().equals("createdeco")).count()+"\n",StandardOpenOption.CREATE_NEW);
                 LogUtils.getLogger().info("MECH_EAST_GATE physical block readback passed: {} changes at Y{}",applied,y);
                 phase=3;
