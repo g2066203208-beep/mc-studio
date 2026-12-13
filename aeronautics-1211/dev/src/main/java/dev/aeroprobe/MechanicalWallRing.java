@@ -27,7 +27,7 @@ public final class MechanicalWallRing {
         READY=Path.of(".mechanical-full-wall-view");
     private static final TicketType<ChunkPos> TICKET=TicketType.create("qicheng_mechanical_ring",Comparator.comparingLong(ChunkPos::toLong));
     private static final Set<String> GROUND=Set.of("grass_block","dirt","coarse_dirt","stone","andesite","granite","diorite","tuff","sand","gravel","mud","clay","moss_block","rooted_dirt","podzol","calcite","dripstone_block","sandstone");
-    private static final Set<String> VEGETATION=Set.of("short_grass","tall_grass","fern","large_fern","dandelion","poppy","azure_bluet","oxeye_daisy","cornflower","seagrass","tall_seagrass","dead_bush","vine","lily_pad","blue_orchid","allium","lilac","rose_bush","peony","sunflower","pink_petals");
+    private static final Set<String> VEGETATION=Set.of("short_grass","tall_grass","fern","large_fern","dandelion","poppy","azure_bluet","oxeye_daisy","cornflower","seagrass","tall_seagrass","dead_bush","vine","lily_pad","blue_orchid","allium","lilac","rose_bush","peony","sunflower","pink_petals","brown_mushroom","red_mushroom","sugar_cane","bamboo_sapling");
     private record Site(int x,int z,int roof,int role) {}
     private record Edit(BlockPos p,BlockState old,BlockState next) {}
     private static final Map<ChunkPos,List<Site>> plan=new LinkedHashMap<>();
@@ -143,7 +143,7 @@ public final class MechanicalWallRing {
                             if(before.hasBlockEntity()||!before.getFluidState().isEmpty())throw new IllegalStateException("protected block or fluid "+id+" "+q);
                             boolean wood=id.getNamespace().equals("minecraft")&&isWood(id.getPath());
                             if(wood&& !id.getPath().endsWith("_leaves"))continue; // keep intact trunks
-                            if(!before.isAir()&&!(id.getNamespace().equals("minecraft")&&(GROUND.contains(id.getPath())||VEGETATION.contains(id.getPath())||wood)))
+                            if(!before.isAir()&&!(id.getNamespace().equals("minecraft")&&(GROUND.contains(id.getPath())||VEGETATION.contains(id.getPath())||before.canBeReplaced()||wood)))
                                 throw new IllegalStateException("protecting existing block "+id+" "+q);
                             var next=y==crown||y==crown-3||p.role==3&&(Math.floorMod(p.x+p.z,5)==0)
                                ?metal:y==crown-4?trim:brick;
