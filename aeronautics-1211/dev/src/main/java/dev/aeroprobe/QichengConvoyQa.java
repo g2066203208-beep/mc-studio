@@ -26,6 +26,9 @@ public final class QichengConvoyQa {
   private static Class<?> registry, dock;
   private static Container ca, cb;
   private static GameType original;
+  private static boolean wasFlying, couldFly, wasInvulnerable;
+  private static Vec3 oldPosition;
+  private static float oldYaw, oldPitch;
   private static Vec3 origin, prev;
   private static Entity wagon;
   private static double travel,maxStep;
@@ -33,6 +36,15 @@ public final class QichengConvoyQa {
   private static int clear, rain;
   private static boolean raining, thunder;
   private static boolean filmed;
+  private static volatile boolean clientScene;
+  @EventBusSubscriber(modid="aeroprobe",value=net.neoforged.api.distmarker.Dist.CLIENT)
+  public static final class CameraReady {
+    @SubscribeEvent public static void frame(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
+      if(!Boolean.getBoolean("realwalkers.qichengConvoyQa"))return;
+      var mc=net.minecraft.client.Minecraft.getInstance();
+      clientScene=mc.player!=null&&mc.level!=null&&mc.screen==null;
+    }
+  }
   private static Object call(Object o,String n,Class<?>[] a,Object... args)throws Exception{
     return o.getClass().getMethod(n,a).invoke(o,args);
   }
@@ -43,7 +55,7 @@ public final class QichengConvoyQa {
       throw new IllegalStateException("QA dock position not a clear paved site: "+q);
   }
   private static void camera(ServerPlayer p,Vec3 target){
-    var v=target.add(7.0,3.1,-6.0);
+    var v=target.add(13.0,5.0,-0.5);
     double dx=target.x-v.x,dz=target.z-v.z,dy=target.y+1-v.y-1.62;
     p.connection.teleport(v.x,v.y,v.z,(float)Math.toDegrees(Math.atan2(-dx,dz)),(float)-Math.toDegrees(Math.atan2(dy,Math.hypot(dx,dz))));
   }
@@ -58,18 +70,22 @@ public final class QichengConvoyQa {
     if(s.isDedicatedServer()||s.getPlayerCount()!=1||t<100||w.getSeed()!=162601||!"Qicheng".equals(s.getWorldData().getLevelName()))return;
     try {
       if(phase==0){
+        if(!clientScene)return;
         if(s.getPlayerList().getPlayers().getFirst().serverLevel()!=w)return;
         p=s.getPlayerList().getPlayers().getFirst(); original=p.gameMode.getGameModeForPlayer();
         if(p.isPassenger())p.stopRiding();
-        p.setGameMode(GameType.SPECTATOR);
+        oldPosition=p.position();oldYaw=p.getYRot();oldPitch=p.getXRot();
+        var a=p.getAbilities();
+        wasFlying=a.flying;couldFly=a.mayfly;wasInvulnerable=a.invulnerable;
+        a.mayfly=true;a.flying=true;a.invulnerable=true;p.onUpdateAbilities();
         originalDay=w.getDayTime();originalGame=w.getGameTime();
         var weather=s.getWorldData().overworldData(); clear=weather.getClearWeatherTime();rain=weather.getRainTime();
         raining=weather.isRaining();thunder=weather.isThundering();
         w.setDayTime(3500);w.setWeatherParameters(2400,0,false,false);
-        camera(p,Vec3.atBottomCenterOf(A));
+        camera(p,Vec3.atBottomCenterOf(A).lerp(Vec3.atBottomCenterOf(B),.5));
         start=t;phase=1;return;
       }
-      if(phase==1&&t-start>=140){
+      if(phase==1&&clientScene&&t-start>=140){
         registry=Class.forName("com.warborn.caravansconvoys.trade.DockRegistry");
         dock=Class.forName("com.warborn.caravansconvoys.block.CaravanDockBlockEntity");
         var block=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("caravansconvoys:caravan_dock"));
@@ -116,7 +132,7 @@ public final class QichengConvoyQa {
         p.displayClientMessage(Component.literal("Qicheng | Warehouse: 80 wheat / Inn: 80 carrots"),false);
         start=t;phase=2;return;
       }
-      if(phase==2&&t-start>=100){
+      if(phase==2&&clientScene&&t-start>=100){
         var types=new Class<?>[]{ServerLevel.class,BlockPos.class,dock,ServerPlayer.class};
         var ok=ra.getClass().getField("operating").getBoolean(ra)||Boolean.TRUE.equals(call(r,"startOperation",types,w,A,da,p));
         if(!Boolean.TRUE.equals(ok))throw new IllegalStateException("native depot did not deploy");
@@ -133,7 +149,7 @@ public final class QichengConvoyQa {
           var q=wagon.position();
           if(origin==null){origin=q;prev=q;}
           double step=q.distanceTo(prev);prev=q;travel+=step;maxStep=Math.max(maxStep,step);
-          if((t-launched)%12==0)camera(p,q);
+
           if(!filmed&&travel>=3&&wagon.getPassengers().stream().anyMatch(e->BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("caravansconvoys"))){
             filmed=true;
             Files.writeString(OUT,"Native coach seated and covered wagon in motion.\n",StandardOpenOption.APPEND);
@@ -156,7 +172,8 @@ public final class QichengConvoyQa {
   private static void restore(ServerLevel w){
     w.setDayTime(originalDay+Math.max(0,w.getGameTime()-originalGame));
     w.setWeatherParameters(clear,rain,raining,thunder);
-    p.setGameMode(original);
+    if(oldPosition!=null)p.connection.teleport(oldPosition.x,oldPosition.y,oldPosition.z,oldYaw,oldPitch);
+    var a=p.getAbilities();a.flying=wasFlying;a.mayfly=couldFly;a.invulnerable=wasInvulnerable;p.onUpdateAbilities();
   }
   @SubscribeEvent public static void stop(net.neoforged.neoforge.event.server.ServerStoppingEvent ev){
     if(p!=null&&original!=null&&phase<9)restore(ev.getServer().overworld());
