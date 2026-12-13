@@ -43,6 +43,8 @@ public final class TerritoryNaturalSpawns {
         }
     }
 
+    static Set<Long> protectedChunks() { return chunks; }
+
     @SubscribeEvent public static void filter(MobSpawnEvent.SpawnPlacementCheck event) {
         if(chunks.isEmpty()||event.getSpawnType()!=MobSpawnType.NATURAL||
                 event.getEntityType().getCategory()!=MobCategory.MONSTER||
