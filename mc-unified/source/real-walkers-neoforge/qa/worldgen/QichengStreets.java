@@ -34,11 +34,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class QichengStreets {
     private static final Path ARM=Path.of(".jj-qicheng-streets.ready");
     private static final Path GO=Path.of(".jj-qicheng-streets.build");
-    private static final Path PLAN=Path.of("qicheng-streets.tsv");
+    private static final boolean DISTRICT=Boolean.getBoolean("realwalkers.qichengStreetsDistrict");
+    private static final Path PLAN=Path.of(DISTRICT?"qicheng-streets-district.tsv":"qicheng-streets.tsv");
     private static final boolean REPAIR=Boolean.getBoolean("realwalkers.qichengStreetsRepair");
     private static final Path PRIMARY_AUDIT=Path.of("qicheng-streets-physical.tsv");
-    private static final Path AUDIT=REPAIR?Path.of("qicheng-streets-repair-physical.tsv"):PRIMARY_AUDIT;
-    private static final Path RESULT=Path.of(REPAIR?"qicheng-streets-repair-summary.txt":"qicheng-streets-summary.txt");
+    private static final Path AUDIT=DISTRICT?Path.of("qicheng-streets-district-physical.tsv"):REPAIR?Path.of("qicheng-streets-repair-physical.tsv"):PRIMARY_AUDIT;
+    private static final Path RESULT=Path.of(DISTRICT?"qicheng-streets-district-summary.txt":REPAIR?"qicheng-streets-repair-summary.txt":"qicheng-streets-summary.txt");
     private static final int MIN_X=-4240, MIN_Z=12192, WIDTH=352, AREA=91392;
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final Set<Block> GROUND=Set.of(Blocks.GRASS_BLOCK,Blocks.DIRT,Blocks.COARSE_DIRT,
@@ -167,7 +168,16 @@ public final class QichengStreets {
             seen.set(intKey(r.x,r.z));TODO.add(r);
         }
         if(TODO.size()<5000||TODO.size()>18000)throw new IOException("unexpected city plan size");
-        TODO.addAll(bases);
+        if(!DISTRICT)TODO.addAll(bases);
+        if(DISTRICT){
+            var older=new BitSet(AREA+5000);
+            for(String line:Files.readAllLines(Path.of("qicheng-streets.tsv"))){
+                String[] c=line.split("\t");
+                int x=Integer.parseInt(c[0]),z=Integer.parseInt(c[1]);
+                if(inside(x,z))older.set(intKey(x,z));
+            }
+            for(var r:TODO)if(older.get(intKey(r.x,r.z)))throw new IOException("existing paved trunk obstructed");
+        }
         if(REPAIR){
             var gaps=new BitSet(AREA+5000);
             for(String line:Files.readAllLines(PRIMARY_AUDIT)){
@@ -251,7 +261,7 @@ public final class QichengStreets {
         var occupied=new AABB(r.x-.20,bottom,r.z-.20,r.x+1.20,upper+1,r.z+1.20);
         var occupiedNow=l.getEntitiesOfClass(LivingEntity.class,occupied,e->e.isAlive()&&!e.isSpectator());
         if(!occupiedNow.isEmpty()){
-            if(REPAIR)for(var creature:occupiedNow)if(creature instanceof net.minecraft.world.entity.animal.Animal a&&
+            if(REPAIR||DISTRICT)for(var creature:occupiedNow)if(creature instanceof net.minecraft.world.entity.animal.Animal a&&
                !a.isPassenger()&&!a.isVehicle()&&!a.hasCustomName())guideClear(l,a,r);
             return -2;
         }
