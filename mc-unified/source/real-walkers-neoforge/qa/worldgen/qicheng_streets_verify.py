@@ -17,11 +17,19 @@ for a in (root/'qicheng-wall-course.tsv').read_text().splitlines():
         assert (x,z) not in plan
         wall[x,z]=(h,114,7)
 plan.update(wall)
+has_district=(root/'qicheng-streets-district-summary.txt').is_file()
+district_plan={}
+if has_district:
+    for ln in (root/'qicheng-streets-district.tsv').read_text().splitlines():
+        x,z,h,y,k=map(int,ln.split())
+        assert (x,z) not in plan
+        district_plan[x,z]=(h,y,k)
+    plan.update(district_plan)
 groups=defaultdict(list); rows=set(); counters=Counter(); skipped=[]; bad=[]; targets={}; profile={}
 by_column={}
-for source in ('qicheng-streets-physical.tsv','qicheng-streets-repair-physical.tsv'):
+for source in ('qicheng-streets-physical.tsv','qicheng-streets-repair-physical.tsv','qicheng-streets-district-physical.tsv'):
     path=root/source
-    if not path.is_file():continue
+    if not path.is_file() or 'district' in source and not has_district:continue
     for line in path.read_text().splitlines():
         cells=line.split();pkey=tuple(map(int,cells[:2]))
         if source.endswith('-repair-physical.tsv'):
@@ -63,6 +71,8 @@ for (cx,cz),grp in groups.items():
             counters['foundation_edit_columns']+=n>0
             continue
         counters['road_columns' if k in (1,2,5,6) else 'floor_columns']+=1
+        if (x,z) in district_plan:
+            counters['district_road_columns' if k in (1,2,5,6) else 'district_floor_columns']+=1
         expected='minecraft:'+('polished_andesite' if k in (2,4,6) else 'stone_bricks' if k==3 else 'smooth_stone')
         if block(x,y,z)!=expected or block(x,y-1,z) in air or block(x,y+2,z) not in air:
             bad.append((x,z,'pavement',k,y,block(x,y,z))); continue
@@ -80,6 +90,9 @@ for (x,z),(y,b) in surface.items():
 value='\n'.join(f'{x},{z},{h}' for (x,z),h in sorted(water.items()) if inside((x+.5,z+.5),RING))
 water_unchanged=hashlib.sha256(value.encode()).hexdigest()==(root/'evidence/city-foundations-protected-water-before.sha256').read_text().strip()
 p=json.loads((root/'evidence/qicheng-streets-whole-plan.json').read_text())
+if has_district:
+    extra=json.loads((root/'evidence/qicheng-streets-district-plan.json').read_text())
+    p['routes'].update(extra['routes'])
 path_counts={}
 for name,d in p['routes'].items():
     coverage=Counter(); prev=None
