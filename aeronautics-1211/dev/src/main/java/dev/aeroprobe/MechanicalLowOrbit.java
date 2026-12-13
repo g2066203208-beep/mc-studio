@@ -18,7 +18,8 @@ public final class MechanicalLowOrbit {
     private static float yaw,pitch;
     private static long day0,time0;
     private static boolean fly,mayfly,invuln;
-    private static volatile boolean prepared;
+    private static volatile boolean prepared,prewarmed;
+    private static int prewarmTick;
     private static int running;
     private static boolean complete,restored;
     private static void camera(double turn){
@@ -45,6 +46,18 @@ public final class MechanicalLowOrbit {
                 w.setDayTime(day0+Math.max(0,w.getGameTime()-time0));
                 restored=true;return;
             }
+            if(!prewarmed){
+                int elapsed=++prewarmTick;
+                if(elapsed%120==0){
+                    int step=elapsed/120;
+                    camera(step<=8?step/8.0:0.0);
+                    if(step==9){
+                      prewarmed=true;
+                      LogUtils.getLogger().info("MECH_LOW_ORBIT native wall sides prewarmed before recording");
+                    }
+                }
+                return;
+            }
             if(complete||!Files.isRegularFile(GO))return;
             if(++running%3==0||running>=TICKS)camera(Math.min(running,TICKS)/(double)TICKS);
             if(running>=TICKS){
@@ -62,7 +75,7 @@ public final class MechanicalLowOrbit {
     public static final class Camera {
         private static int stable;
         @SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post e){
-            if(!prepared||Files.exists(READY))return;
+            if(!prewarmed||Files.exists(READY))return;
             var m=net.minecraft.client.Minecraft.getInstance();
             boolean ok=m.player!=null&&m.screen==null&&Math.abs(m.player.getX()-(X+R))<2&&m.levelRenderer.countRenderedSections()>=28;
             stable=ok?stable+1:0;
