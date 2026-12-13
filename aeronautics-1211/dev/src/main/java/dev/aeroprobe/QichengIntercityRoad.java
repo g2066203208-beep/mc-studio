@@ -10,6 +10,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,7 +45,10 @@ public final class QichengIntercityRoad {
     private record Update(BlockPos p,BlockState old,BlockState newState){}
     private static Row[] rows;
     private static BufferedWriter journal;
-    private static int i,placed,used,rejected,idle;
+    private static int i,placed,used,rejected,idle,passes,examined;
+    private static long retryAfter;
+    private static final List<Row> deferred=new ArrayList<>();
+    private static final Set<Long> protectedRoadFootprint=new HashSet<>();
     private static ChunkPos current;
     private static boolean done;
     private static ServerPlayer view;
@@ -64,6 +72,7 @@ public final class QichengIntercityRoad {
             if(x<-8678||x>-4077||z<12150||z>12864||y<156||y>288||edge<0||edge>1||
                (PILOT&&(x<-4091||x>-4085||z<12467||z>12511))||
                 !unique.add(new BlockPos(x,0,z).asLong()))throw new IllegalArgumentException("road bounds "+line);
+            protectedRoadFootprint.add(new BlockPos(x,0,z).asLong());
             groups.computeIfAbsent(ChunkPos.asLong(x>>4,z>>4),k->new ArrayList<>()).add(new Row(x,z,y,edge==1));
         }
         if(PILOT?(unique.size()<300||unique.size()>330):(unique.size()<32000||unique.size()>36500))throw new IllegalArgumentException("road column count "+unique.size());
@@ -75,7 +84,12 @@ public final class QichengIntercityRoad {
         int x=r.x,z=r.z,top=r.topBlock(),base=r.baseY();
         int ground=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
         if(ground>top+3||ground<base-4)return -1;
-        if(!l.getEntitiesOfClass(LivingEntity.class,new AABB(x,Math.min(base,ground),z,x+1,top+4,z+1)).isEmpty())return -2;
+        var animals=l.getEntitiesOfClass(LivingEntity.class,new AABB(x,Math.min(base,ground),z,x+1,top+4,z+1));
+        if(!animals.isEmpty()){
+            for(var e:animals)if(e instanceof Mob m&&(m instanceof Sheep||m instanceof Cow||m instanceof Pig||m instanceof Chicken)
+                &&!m.hasCustomName()&&!m.isLeashed()&&!m.isPassenger()&&!m.isVehicle())guideAside(l,m);
+            return -2;
+        }
         var support=new BlockPos(x,Math.min(ground,base)-1,z);
         var footing=l.getBlockState(support);
         if((!soil(footing)&&!paving(footing)&&!footing.is(Blocks.TUFF))||!footing.getFluidState().isEmpty())return -3;
@@ -105,6 +119,19 @@ public final class QichengIntercityRoad {
         }
         return applied;
     }
+    private static void guideAside(ServerLevel level,Mob m){
+        if(!m.getNavigation().isDone())return;
+        int x=m.getBlockX(),z=m.getBlockZ();
+        for(int dx:new int[]{-5,5,-6,6})for(int dz:new int[]{0,-4,4}){
+            int a=x+dx,b=z+dz;
+            if(protectedRoadFootprint.contains(new BlockPos(a,0,b).asLong())||level.getChunkSource().getChunkNow(a>>4,b>>4)==null)continue;
+            int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,a,b);
+            var p=new BlockPos(a,y,b);
+            if(!soil(level.getBlockState(p.below()))||!level.getFluidState(p.below()).isEmpty()||
+                !level.getFluidState(p).isEmpty()||Math.abs(y-m.getY())>3)continue;
+            if(m.getNavigation().moveTo(a+.5,y,b+.5,1.0))return;
+        }
+    }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         if(!PILOT&&!MODE.equals("full"))return;
         var s=e.getServer();var l=s.overworld();
@@ -114,7 +141,7 @@ public final class QichengIntercityRoad {
             if(done){if(PILOT&&rejected==0)view(s.getPlayerList().getPlayers().getFirst(),l);return;}
             if(!Files.isRegularFile(ARM)){if(i>0)finish(s,l,false);return;}
             if(rows==null){prepare();LogUtils.getLogger().info("INTERCITY_ROAD {} begin: {} columns",MODE,rows.length);}
-            if(s.getCurrentSmoothedTickTime()>140&&!PILOT)return;
+            if(s.getTickCount()<retryAfter||(s.getCurrentSmoothedTickTime()>140&&!PILOT))return;
             for(int n=0;n<30&&i<rows.length;n++){
                 var r=rows[i];var c=new ChunkPos(r.x>>4,r.z>>4);
                 if(!c.equals(current)){
@@ -122,12 +149,19 @@ public final class QichengIntercityRoad {
                 }
                 if(l.getChunkSource().getChunkNow(c.x,c.z)==null){if(++idle>1800)finish(s,l,false);return;}
                 int result=place(l,r);
+                if(result==-2&&passes<3){deferred.add(r);i++;continue;}
+                examined++;
                 if(result<0)rejected++;else{placed++;used+=result;}
                 journal.write(r.x+"\t"+r.z+"\t"+r.floor2+"\t"+(r.border?1:0)+"\t"+(result<0?"protected_"+result:"verified")+"\t"+Math.max(0,result)+"\n");
                 i++;
             }
             if(i%120<30)journal.flush();
-            if(i==rows.length)finish(s,l,true);
+            if(i==rows.length){
+                if(!deferred.isEmpty()){
+                    rows=deferred.toArray(Row[]::new);
+                    deferred.clear();i=0;passes++;retryAfter=s.getTickCount()+100L;unpin(l);
+                }else finish(s,l,true);
+            }
         }catch(Exception ex){unpin(l);done=true;try{if(journal!=null)journal.close();}catch(Exception ignored){}
             LogUtils.getLogger().error("INTERCITY_ROAD stopped safely mode={} examined={}",MODE,i,ex);}
     }
@@ -135,7 +169,7 @@ public final class QichengIntercityRoad {
         unpin(l);done=true;if(journal!=null)journal.close();
         s.saveEverything(true,true,true);
         String status=all&&rejected==0?"VERIFIED":all?"PARTIAL":"STOPPED";
-        Files.writeString(DONE,status+" "+MODE+" columns="+placed+" edits="+used+" protected="+rejected+" examined="+i+"\n",StandardOpenOption.CREATE_NEW);
+        Files.writeString(DONE,status+" "+MODE+" columns="+placed+" edits="+used+" protected="+rejected+" examined="+examined+"\n",StandardOpenOption.CREATE_NEW);
         LogUtils.getLogger().info("INTERCITY_ROAD {} {} columns={} edits={} protected={}",status,MODE,placed,used,rejected);
     }
     private static void view(ServerPlayer p,ServerLevel l) throws Exception{
