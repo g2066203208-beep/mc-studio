@@ -187,11 +187,17 @@ public final class NationBorderPreview {
             return;
         }
         if(qichengTerritory){
-            float low=(float)(103-eye.y), high=(float)(151-eye.y);
-            buffer.addVertex(x1,low,z1).setUv(scroll,3f);
-            buffer.addVertex(x2,low,z2).setUv(u2,3f);
-            buffer.addVertex(x2,high,z2).setUv(u2,0f);
-            buffer.addVertex(x1,high,z1).setUv(scroll,0f);
+            // Match a native border's continuous vertical plane: extend past
+            // both ends of the visible world frustum, even if the camera flies.
+            // Anchor the original 16-block gear tile at world Y=151, without
+            // stretching it or making the pattern swim as the camera moves.
+            float span=Math.max(16f,far);
+            float phase=(float)Mth.frac((151.0-eye.y)/16.0);
+            float bottomV=phase+span/16f, topV=phase-span/16f;
+            buffer.addVertex(x1,-span,z1).setUv(scroll,bottomV);
+            buffer.addVertex(x2,-span,z2).setUv(u2,bottomV);
+            buffer.addVertex(x2,span,z2).setUv(u2,topV);
+            buffer.addVertex(x1,span,z1).setUv(scroll,topV);
             return;
         }
         float vBottom=vTop+far*0.25f;
