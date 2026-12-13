@@ -29,7 +29,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class QichengIntercityRoad {
     private static final String MODE=System.getProperty("realwalkers.intercityRoad","");
-    private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW,REPAIR=MODE.equals("repair");
+    private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW,REPAIR=Set.of("repair","repair2","repair3","repair4").contains(MODE);
     private static final boolean RESUME=Boolean.getBoolean("realwalkers.intercityRoadResume");
     private static final Path RESUME_INPUT=Path.of("planning/intercity-road-full-resume.tsv");
     private static final Path ARM=Path.of(".intercity-road-"+MODE);
@@ -100,7 +100,7 @@ public final class QichengIntercityRoad {
             if(known.remove(key))continue;
             groups.computeIfAbsent(ChunkPos.asLong(x>>4,z>>4),k->new ArrayList<>()).add(new Row(x,z,y,edge==1,REPAIR&&c[4].equals("1"),REPAIR&&c[5].equals("1")));
         }
-        if(PILOT?(unique.size()<300||unique.size()>330):REPAIR?(unique.isEmpty()||unique.size()>16000):(unique.size()<32000||unique.size()>36500))throw new IllegalArgumentException("road column count "+unique.size());
+        if(PILOT?(unique.size()<300||unique.size()>330):REPAIR?(unique.isEmpty()||unique.size()>19000):(unique.size()<32000||unique.size()>36500))throw new IllegalArgumentException("road column count "+unique.size());
         if(!known.isEmpty())throw new IllegalArgumentException("verified prefix contains cells off the route");
         rows=groups.values().stream().flatMap(List::stream).toArray(Row[]::new);
         placed=examined=savedAt=prior.size();
@@ -111,6 +111,9 @@ public final class QichengIntercityRoad {
     }
     private static int place(ServerLevel l,Row r){
         int x=r.x,z=r.z,top=r.topBlock(),base=r.baseY();
+        boolean wetDeck=r.wetDeck;
+        if(REPAIR&&!wetDeck)for(int y=top-5;y<top;y++)
+            if(l.getFluidState(new BlockPos(x,y,z)).is(net.minecraft.tags.FluidTags.WATER)){wetDeck=true;break;}
         int ground=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
         if(ground>top+3||ground<base-4)return -1;
         var animals=l.getEntitiesOfClass(LivingEntity.class,new AABB(x,Math.min(base,ground),z,x+1,top+4,z+1));
@@ -121,7 +124,7 @@ public final class QichengIntercityRoad {
         }
         var support=new BlockPos(x,Math.min(ground,base)-1,z);
         var footing=l.getBlockState(support);
-        if(!r.wetDeck&&((!soil(footing)&&!paving(footing)&&!footing.is(Blocks.TUFF))||!footing.getFluidState().isEmpty()))return -3;
+        if(!wetDeck&&((!soil(footing)&&!paving(footing)&&!footing.is(Blocks.TUFF))||!footing.getFluidState().isEmpty()))return -3;
         var edits=new ArrayList<Update>();
         boolean slab=top!=base;
         BlockState pavement=(r.border?(slab?Blocks.TUFF_BRICK_SLAB:Blocks.TUFF_BRICKS):
@@ -130,10 +133,10 @@ public final class QichengIntercityRoad {
             var p=new BlockPos(x,y,z);var old=l.getBlockState(p);
             if(old.hasBlockEntity())return -4;
             if(!old.getFluidState().isEmpty()){
-                if(r.wetDeck&&y<top&&old.getFluidState().is(net.minecraft.tags.FluidTags.WATER))continue;
+                if(wetDeck&&y<top&&old.getFluidState().is(net.minecraft.tags.FluidTags.WATER))continue;
                 return -4;
             }
-            if(r.wetDeck&&y<top)continue; // keep the river and bottom untouched
+            if(wetDeck&&y<top)continue; // keep the river and bottom untouched
             if(!old.isAir()&&!soil(old)&&!paving(old)&&!plant(old))return -5;
             if(y>top&&paving(old)&&!r.owned)return -5;
             var next=y==top?pavement:y>top?Blocks.AIR.defaultBlockState():soil(old)||paving(old)?old:Blocks.TUFF.defaultBlockState();

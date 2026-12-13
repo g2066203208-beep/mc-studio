@@ -3,6 +3,9 @@ package dev.aeroprobe;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import java.nio.file.*;
+import java.util.Comparator;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -30,12 +33,20 @@ public final class IntercityWalkStaging {
     private static long oldClock,oldGame;
     private static volatile boolean readyClose;
     private static boolean attempted;
+    private static ChunkPos pin;
+    private static long releaseTick;
+    private static final TicketType<ChunkPos> START_PIN=TicketType.create("intercity_walk_start", Comparator.comparingLong(ChunkPos::toLong));
+    private static void release(ServerLevel w){
+        if(pin!=null)w.getChunkSource().removeRegionTicket(START_PIN,pin,2,pin);
+        pin=null;
+    }
     @SubscribeEvent public static void stage(ServerTickEvent.Post event){
         if(!ON||readyClose)return;
         var s=event.getServer();var l=s.overworld();
         if(s.isDedicatedServer()||s.getPlayerCount()!=1||s.getTickCount()<210||
            l.getSeed()!=162601||!"Qicheng".equals(s.getWorldData().getLevelName()))return;
-        if(Files.isRegularFile(STOP)){restore(l);readyClose=true;return;}
+        if(Files.isRegularFile(STOP)){release(l);restore(l);readyClose=true;return;}
+        if(pin!=null&&attempted&&s.getTickCount()>=releaseTick)release(l);
         if(attempted||!Files.isRegularFile(MANIFEST)||!Files.isRegularFile(Path.of(".intercity-walk-stage"))||
             Files.isRegularFile(RESULT))return;
         try{
@@ -44,10 +55,13 @@ public final class IntercityWalkStaging {
             var a=j.getAsJsonArray("route").get(0).getAsJsonArray();
             int x=a.get(1).getAsInt(),z=a.get(2).getAsInt(),half=a.get(3).getAsInt();
             if(x<-4092||x>-4083||z<12465||z>12472||half<182||half>210)throw new IllegalArgumentException("line isn't outside Qicheng south gate");
-            if(l.getChunkSource().getChunkNow(x>>4,z>>4)==null)return;
+            if(l.getChunkSource().getChunkNow(x>>4,z>>4)==null){
+                if(pin==null){pin=new ChunkPos(x>>4,z>>4);l.getChunkSource().addRegionTicket(START_PIN,pin,2,pin);}
+                return;
+            }
             var sp=s.getPlayerList().getPlayers().getFirst();
             if(sp.isPassenger()||sp.serverLevel()!=l||!sp.isAlive())return;
-            attempted=true;
+            attempted=true;releaseTick=s.getTickCount()+50;
             p=sp;old=p.position();oldYaw=p.getYRot();oldPitch=p.getXRot();gm=p.gameMode.getGameModeForPlayer();
             var ab=p.getAbilities();oldFly=ab.flying;oldMayFly=ab.mayfly;oldInvuln=ab.invulnerable;
             oldClock=l.getDayTime();oldGame=l.getGameTime();
@@ -65,7 +79,7 @@ public final class IntercityWalkStaging {
         l.setDayTime(oldClock+Math.max(0,l.getGameTime()-oldGame));
         p=null;
     }
-    @SubscribeEvent public static void onServerStop(ServerStoppingEvent e){if(ON)restore(e.getServer().overworld());}
+    @SubscribeEvent public static void onServerStop(ServerStoppingEvent e){if(ON){release(e.getServer().overworld());restore(e.getServer().overworld());}}
     @EventBusSubscriber(modid="aeroprobe",value=Dist.CLIENT)
     public static final class Close{
         @SubscribeEvent public static void tick(ClientTickEvent.Post e){
