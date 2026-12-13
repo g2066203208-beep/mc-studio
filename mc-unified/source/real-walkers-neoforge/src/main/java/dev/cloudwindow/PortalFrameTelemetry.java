@@ -26,9 +26,9 @@ final class PortalFrameTelemetry {
             else{
                 var s=STRESS_WINDOW.pre(currentFrame);
                 if(s!=null)LoggerFactory.getLogger("native_cloud_scene").info(
-                    "NATIVE_SCENE STRESS_TRACE elapsedMs={} samples={} p50BucketMs={} p95BucketMs={} p99BucketMs={} worstUs={} over33={} over50={} over100={} longestOver50={} measured=client_frame_start_intervals",
+                    "NATIVE_SCENE STRESS_TRACE elapsedMs={} samples={} p50BucketMs={} p95BucketMs={} p99BucketMs={} worstUs={} over33={} over50={} over100={} longestOver50={} overHistogram2000Ms={} measured=client_frame_start_intervals",
                     s.elapsedMs(),s.samples(),s.p50BucketMs(),s.p95BucketMs(),s.p99BucketMs(),
-                    s.worstUs(),s.over33(),s.over50(),s.over100(),s.longestOver50());
+                    s.worstUs(),s.over33(),s.over50(),s.over100(),s.longestOver50(),s.overHistogram());
             }
         }
         if(!ENABLED)return;
