@@ -1,0 +1,11 @@
+# Qicheng landscape and playability, criteria before adding districts
+
+References:
+- UNESCO, [Cultural Landscape of Honghe Hani Rice Terraces](https://whc.unesco.org/en/list/1111/): actual woodland, settlements, coordinated water management and fields form one system. Here, retain the west basin, obvious low depressions and a vegetation corridor; work shallower benches on the east side without turning the whole site into a plane. Water access and irrigation are Minecraft gameplay to validate, not assumed physical drainage.
+- UNESCO, [Historic Centre of Siena](https://whc.unesco.org/en/list/717/): linked hills and a civic space at their meeting point. Here, let the public forecourt connect the residential rise toward the farm levels; do not reproduce Siena's layout or stamp an unrelated grid on the biome.
+
+1. The main wall stays locked to the approved chunk line. Keep the southwest water basin and existing upper woodland. Any access from plateau to basin needs a safe, visible walk along a dry ridge first, not a column of fill dumped into water.
+2. At each active zone, set heights from the native terrain and limit local treatment. East crop land has two 64×24 benches at Y91 and Y93 with a 14-block untouched transition strip. Use continuous soils, a coherent greenery strip instead of scattered flower islands in finished work areas, and keep the nearest established low line as a possible future water route.
+3. Prefer a visible sequence rather than an empty pad: arrival forecourt → shared city space → overlook of stepped fields → grazing land. Keep buildable crossover positions open across levels without inventing stairs or closing all grass gaps during this earthwork phase.
+4. Playability gates before later acceptance: a player can find supplies, reach working farms, handle animals and trade while remaining in town. Make links broad enough to walk comfortably and verify each with vanilla motion. Do not promise vehicles, boats, mines, resource regeneration, or city-wide self-sufficiency until actually exercised.
+5. Commissioning: map measured terrain and footprint, verify actual blocks after save, record the true game sweep, and separately mark where buildings, crops/water control and crossings are still planned.

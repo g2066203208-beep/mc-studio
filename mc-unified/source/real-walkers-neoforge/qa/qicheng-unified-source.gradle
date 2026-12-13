@@ -1,0 +1,50 @@
+// Single-Qicheng runtime: registered NeoForge source sets, never package the first-party mods.
+def root = file('mc-studio-recovery/mc-unified/source')
+def walkers = new File(root,'real-walkers-neoforge')
+def bridge = new File(root,'real-camera-touch-motion')
+def runtime = file('jj-qicheng-villager-town/mods')
+def nested = new File(walkers,'build/third-party')
+repositories {
+    maven { url = uri('https://maven.neoforged.net/releases') }
+    mavenCentral()
+}
+sourceSets {
+    qichengWalkers {
+        java.srcDir new File(walkers,'src/main/java')
+        // These build/test entry points are supplied by Aeroprobe in this same client.
+        java.exclude 'dev/realwalkers/worldgen/Qicheng*.java'
+        resources.srcDirs new File(walkers,'src/main/resources'),
+                          new File(walkers,'build/generated/ink-resources'),
+                          new File(walkers,'build/generated/race-resources')
+    }
+    qichengCameraBridge {
+        java.srcDir new File(bridge,'src/main/java')
+        resources.srcDir new File(bridge,'src/main/resources')
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.qichengWalkers)
+neoForge.addModdingDependenciesTo(sourceSets.qichengCameraBridge)
+neoForge.mods.create('realwalkers') { sourceSet(sourceSets.qichengWalkers) }
+neoForge.mods.create('rc_motion_minimal') { sourceSet(sourceSets.qichengCameraBridge) }
+def upstream = files(fileTree(runtime) { include '*.jar' }.files.findAll { j ->
+    def name = j.name
+    name.startsWith('create-1.') || name.startsWith('bettercombat') || name.startsWith('better_mob') ||
+    name.startsWith('touch_n_motion') || name.startsWith('entity_') ||
+    name.startsWith('emf_compat') || name.startsWith('realcamera') ||
+    name.startsWith('iris-') || name.startsWith('sable-neoforge') || name.startsWith('sodium-')
+})
+dependencies {
+    qichengWalkersCompileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+    qichengWalkersCompileOnly upstream
+    qichengWalkersCompileOnly fileTree(nested) { include '**/*.jar' }
+    qichengCameraBridgeCompileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+    qichengCameraBridgeCompileOnly upstream
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('compileQichengWalkersJava') {
+    doFirst {
+        if(!new File(walkers,'src/main/resources/META-INF/neoforge.mods.toml').isFile() ||
+           !new File(nested,'sable-companion/sable-companion-common-1.21.1-1.6.0.jar').isFile())
+            throw new GradleException('Missing original Qicheng source dependencies. Do not silently start a minimal profile.')
+    }
+}
