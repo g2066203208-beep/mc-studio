@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.EntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -132,7 +133,7 @@ public final class QichengEastTerraces {
                 if(l.getBlockEntity(p)!=null||!b.getFluidState().isEmpty()||
                     (yy<=h?!GROUND.contains(b.getBlock()):!(b.isAir()||herb(b))))throw new IllegalStateException("protected block "+p);
                 if(yy>h&&yy<=y)for(var entity:l.getEntities((net.minecraft.world.entity.Entity)null,new AABB(p),e->e.isAlive()&&e.isPickable())){
-                    if(entity instanceof Animal a&&!a.hasCustomName()&&!a.isPassenger()&&!a.isVehicle()&&guideToVerge(l,a,p))
+                    if(entity instanceof Animal a&&ordinaryLivestock(a)&&!a.hasCustomName()&&!a.isPassenger()&&!a.isVehicle()&&guideToVerge(l,a,p))
                         throw new WaitForAnimal(p);
                     throw new IllegalStateException("fill path obstructed by "+entity.getType()+" at "+p);
                 }
@@ -142,19 +143,33 @@ public final class QichengEastTerraces {
             }
         }
     }
+    private static boolean ordinaryLivestock(Animal a){
+        return a.getType()==EntityType.COW||a.getType()==EntityType.SHEEP||
+               a.getType()==EntityType.PIG||a.getType()==EntityType.CHICKEN;
+    }
+    private static boolean inPlots(int x,int z) {
+        return x>=MINX&&x<=MAXX&&((z>=12370&&z<=12393)||(z>=12408&&z<=12431));
+    }
     private static boolean guideToVerge(ServerLevel l,Animal a,BlockPos p){
         for(int r=1;r<=20;r++)for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
             if(Math.abs(dx)+Math.abs(dz)!=r)continue;
             int x=p.getX()+dx,z=p.getZ()+dz;
             if(x<MINX-3||x>MAXX+3||z<12366||z>12435||
-               (x>=MINX&&x<=MAXX&&((z>=12370&&z<=12393)||(z>=12408&&z<=12431))))continue;
+               inPlots(x,z)||inPlots(x+1,z)||inPlots(x-1,z)||inPlots(x,z+1)||inPlots(x,z-1))continue;
             if(l.getChunkSource().getChunkNow(x>>4,z>>4)==null)continue;
             int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
             var dst=new BlockPos(x,y,z);
             if(Math.abs(y-a.getY())<=2&&GROUND.contains(l.getBlockState(dst.below()).getBlock())&&
                l.getFluidState(dst).isEmpty()&&l.getBlockState(dst).getCollisionShape(l,dst).isEmpty()&&
                l.getBlockState(dst.above()).getCollisionShape(l,dst.above()).isEmpty()&&
-               a.getNavigation().moveTo(x+.5,y,z+.5,1.05))return true;
+               l.getEntities(a,new AABB(dst).inflate(.3),e->e.isAlive()&&e.isPickable()).isEmpty()){
+                // If an ordinary farm animal repeatedly turns back, move that one living
+                // animal a few blocks onto adjacent retained grass. Never modify named,
+                // mounted or tamed creatures, nor excavate into an occupied fill column.
+                a.getNavigation().stop();a.teleportTo(x+.5,y,z+.5);
+                LogUtils.getLogger().info("QICHENG_TERRACES kept passive {} alive on adjacent grass {}",a.getType(),dst);
+                return true;
+            }
         }
         return false;
     }
