@@ -30,6 +30,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class QichengIntercityRoad {
     private static final String MODE=System.getProperty("realwalkers.intercityRoad","");
     private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW;
+    private static final boolean RESUME=Boolean.getBoolean("realwalkers.intercityRoadResume");
+    private static final Path RESUME_INPUT=Path.of("planning/intercity-road-full-resume.tsv");
     private static final Path ARM=Path.of(".intercity-road-"+MODE);
     private static final Path PLAN=Path.of("planning/intercity-road-"+MODE+".tsv");
     private static final Path AUDIT=Path.of("evidence/intercity-road-"+MODE+"-audit.tsv");
@@ -46,7 +48,8 @@ public final class QichengIntercityRoad {
     private static Row[] rows;
     private static BufferedWriter journal;
     private static int i,placed,used,rejected,idle,passes,examined;
-    private static long retryAfter;
+    private static long retryAfter,lastPinnedTick;
+    private static int savedAt;
     private static final List<Row> deferred=new ArrayList<>();
     private static final Set<Long> protectedRoadFootprint=new HashSet<>();
     private static ChunkPos current;
@@ -68,19 +71,36 @@ public final class QichengIntercityRoad {
         if(!PILOT&&!Files.readString(Path.of("evidence/intercity-road-pilot-proof.txt")).startsWith("VERIFIED"))throw new IllegalStateException("pilot must pass before expansion");
         var groups=new LinkedHashMap<Long,List<Row>>();
         var unique=new HashSet<Long>();
+        var known=new HashSet<Long>();
+        var prior=new ArrayList<String>();
+        if(RESUME&&!PILOT){
+            for(String line:Files.readAllLines(RESUME_INPUT)){
+                var a=line.split("\t");
+                if(a.length!=6||!a[4].equals("verified"))throw new IllegalArgumentException("invalid independently checked prefix");
+                long key=new BlockPos(Integer.parseInt(a[0]),0,Integer.parseInt(a[1])).asLong();
+                if(!known.add(key))throw new IllegalArgumentException("duplicate verified prefix");
+                prior.add(line);
+            }
+        }
         for(String line:Files.readAllLines(PLAN)){
             var c=line.split("\t"); if(c.length!=4)throw new IllegalArgumentException("bad route row");
             int x=Integer.parseInt(c[0]),z=Integer.parseInt(c[1]),y=Integer.parseInt(c[2]),edge=Integer.parseInt(c[3]);
             if(x<-8678||x>-4077||z<12150||z>12864||y<156||y>288||edge<0||edge>1||
                (PILOT&&(x<-4091||x>-4085||z<12467||z>12511))||
                 !unique.add(new BlockPos(x,0,z).asLong()))throw new IllegalArgumentException("road bounds "+line);
-            protectedRoadFootprint.add(new BlockPos(x,0,z).asLong());
+            long key=new BlockPos(x,0,z).asLong();
+            protectedRoadFootprint.add(key);
+            if(known.remove(key))continue;
             groups.computeIfAbsent(ChunkPos.asLong(x>>4,z>>4),k->new ArrayList<>()).add(new Row(x,z,y,edge==1));
         }
         if(PILOT?(unique.size()<300||unique.size()>330):(unique.size()<32000||unique.size()>36500))throw new IllegalArgumentException("road column count "+unique.size());
+        if(!known.isEmpty())throw new IllegalArgumentException("verified prefix contains cells off the route");
         rows=groups.values().stream().flatMap(List::stream).toArray(Row[]::new);
+        placed=examined=savedAt=prior.size();
         journal=Files.newBufferedWriter(AUDIT,StandardOpenOption.CREATE_NEW);
         journal.write("x\tz\tfloor2\tborder\toutcome\tchanges\n");
+        for(String line:prior)journal.write(line+"\n");
+        journal.flush();
     }
     private static int place(ServerLevel l,Row r){
         int x=r.x,z=r.z,top=r.topBlock(),base=r.baseY();
@@ -158,10 +178,11 @@ public final class QichengIntercityRoad {
             if(!Files.isRegularFile(ARM)){if(i>0)finish(s,l,false);return;}
             if(rows==null){prepare();LogUtils.getLogger().info("INTERCITY_ROAD {} begin: {} columns",MODE,rows.length);}
             if(s.getTickCount()<retryAfter||(s.getCurrentSmoothedTickTime()>140&&!PILOT))return;
-            for(int n=0;n<30&&i<rows.length;n++){
+            for(int n=0;n<(PILOT?30:16)&&i<rows.length;n++){
                 var r=rows[i];var c=new ChunkPos(r.x>>4,r.z>>4);
                 if(!c.equals(current)){
-                    unpin(l);current=c;idle=0;l.getChunkSource().addRegionTicket(PIN,c,2,c);
+                    if(!PILOT&&s.getTickCount()-lastPinnedTick<8)return;
+                    unpin(l);current=c;idle=0;l.getChunkSource().addRegionTicket(PIN,c,2,c);lastPinnedTick=s.getTickCount();
                 }
                 if(l.getChunkSource().getChunkNow(c.x,c.z)==null){if(++idle>1800)finish(s,l,false);return;}
                 int result=place(l,r);
@@ -172,6 +193,12 @@ public final class QichengIntercityRoad {
                 i++;
             }
             if(i%120<30)journal.flush();
+            if(!PILOT&&examined-savedAt>=2000){
+                journal.flush();
+                s.saveEverything(true,true,true);
+                savedAt=examined;
+                LogUtils.getLogger().info("INTERCITY_ROAD saved checkpoint: {} columns, {} obstacles kept",placed,rejected);
+            }
             if(i==rows.length){
                 if(!deferred.isEmpty()){
                     rows=deferred.toArray(Row[]::new);
