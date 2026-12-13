@@ -138,7 +138,10 @@ public final class NationBorderPreview {
                     if (batch == null) continue;
                     float alpha = i * PEAK_OPACITY / OPACITY_BUCKETS;
                     boolean heraldry = color.getKey().texture().getPath().contains("/faction_");
-                    if (heraldry) {
+                    if (NativeTerritoryIcons.isNative(color.getKey().texture())) {
+                        alpha=Boolean.getBoolean("realwalkers.mechanicalLowOrbit")
+                            ? Math.min(.73f,Math.max(.34f,alpha*.63f)):Math.min(.98f,Math.max(.46f,alpha));
+                    } else if (heraldry) {
                         if(exhibition)alpha=Math.max(.93f,alpha); else if(qichengTerritory)alpha=Boolean.getBoolean("realwalkers.mechanicalLowOrbit")
                           ? Math.min(.55f,Math.max(.17f,alpha*.44f)):Math.max(.42f,alpha);
                         int luminance=(54*(rgb>>16&255)+183*(rgb>>8&255)+19*(rgb&255))/256;
@@ -219,6 +222,11 @@ public final class NationBorderPreview {
     }
 
     private static Face face(int rgb,String stripe) {
+        if(qichengTerritory){
+            if(stripe.equals("faction_village_emerald"))return new Face(0xffffff,NativeTerritoryIcons.EMERALD);
+            if(stripe.equals("faction_industry")&&NativeTerritoryIcons.gearReady(Minecraft.getInstance()))
+                return new Face(0xffffff,NativeTerritoryIcons.CREATE_GEAR);
+        }
         if (stripe.equals("vanilla")) return new Face(rgb, GRID);
         if (!STRIPES.contains(stripe)) throw new IllegalArgumentException("Unknown territory stripe: "+stripe);
         return new Face(rgb, ResourceLocation.fromNamespaceAndPath("realwalkers","textures/boundary/"+stripe+".png"));
