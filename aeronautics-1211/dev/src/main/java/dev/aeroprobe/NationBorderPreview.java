@@ -128,7 +128,8 @@ public final class NationBorderPreview {
                     float alpha = i * PEAK_OPACITY / OPACITY_BUCKETS;
                     boolean heraldry = color.getKey().texture().getPath().contains("/faction_");
                     if (heraldry) {
-                        if(exhibition)alpha=Math.max(.93f,alpha); else if(qichengTerritory)alpha=Math.max(.42f,alpha);
+                        if(exhibition)alpha=Math.max(.93f,alpha); else if(qichengTerritory)alpha=Boolean.getBoolean("realwalkers.mechanicalLowOrbit")
+                          ? Math.min(.55f,Math.max(.17f,alpha*.44f)):Math.max(.42f,alpha);
                         int luminance=(54*(rgb>>16&255)+183*(rgb>>8&255)+19*(rgb&255))/256;
                         int keyline=luminance<80?0xAFC3D7:0x26323D;
                         // One pixel on either side gives the actual emblem a readable outline,
