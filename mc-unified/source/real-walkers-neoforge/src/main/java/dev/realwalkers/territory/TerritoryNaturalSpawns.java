@@ -20,8 +20,13 @@ public final class TerritoryNaturalSpawns {
 
     @SubscribeEvent public static void load(ServerStartedEvent event) {
         chunks=Set.of();
-        if(!Boolean.getBoolean("godone.territoryNaturalSpawnProtection"))return;
         var path=event.getServer().getWorldPath(LevelResource.ROOT).resolve("data");
+        // Explicit per-save opt-in; never enable protection in unrelated worlds.
+        String override=System.getProperty("godone.territoryNaturalSpawnProtection");
+        boolean enabled=override==null
+            ? Files.isRegularFile(path.resolve("godone-territory-natural-spawns.enabled"))
+            : Boolean.parseBoolean(override);
+        if(!enabled)return;
         var out=new HashSet<Long>();
         try(var stream=Files.list(path)){
             var files=stream.filter(p->p.getFileName().toString().endsWith("-territory.edges")).limit(65).toList();
