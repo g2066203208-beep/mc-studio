@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.GameRules;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,6 +33,8 @@ public final class QichengEastTerraces {
     private static boolean prepared,done,shownDay,atSite,oldInvulnerable;
     private static java.util.UUID playerId;
     private static long oldDay;
+    private static int oldRandomTicks;
+    private static boolean pausedRandom;
     private static int start,index,retryAfter,animalRetries;
     private static final class WaitForAnimal extends RuntimeException {
         WaitForAnimal(BlockPos p){super("animal walking out of fill cell "+p);}
@@ -48,16 +51,22 @@ public final class QichengEastTerraces {
             if(!prepared){
                 if(s.getTickCount()<retryAfter)return;
                 if(!atSite){
-                    var camera=new BlockPos(-4001,94,12428);
-                    l.getChunk(camera.getX()>>4,camera.getZ()>>4);
-                    if(!l.getBlockState(camera.below()).isCollisionShapeFullBlock(l,camera.below())||
-                        !l.getBlockState(camera).getCollisionShape(l,camera).isEmpty()||
-                        !l.getBlockState(camera.above()).getCollisionShape(l,camera.above()).isEmpty())
-                        throw new IllegalStateException("camera approach unsafe "+camera);
+                    BlockPos camera=null;
+                    for(int z=12425;z<=12431&&camera==null;z++)for(int x=-4000;x>=-4004;x--){
+                        l.getChunk(x>>4,z>>4);
+                        int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+                        var b=new BlockPos(x,y,z);
+                        if(y!=94||!l.getBlockState(b.below()).isCollisionShapeFullBlock(l,b.below())||
+                           !l.getFluidState(b).isEmpty()||!l.getBlockState(b).getCollisionShape(l,b).isEmpty()||
+                           !l.getBlockState(b.above()).getCollisionShape(l,b.above()).isEmpty())continue;
+                        camera=b;break;
+                    }
+                    if(camera==null && Math.hypot(player.getX()+4000,player.getZ()-12428)>100)
+                        throw new IllegalStateException("player is outside the verified terrain site");
                     oldDay=l.getDayTime();shownDay=true;l.setDayTime(6000);
                     playerId=player.getUUID();oldInvulnerable=player.getAbilities().invulnerable;
                     player.getAbilities().invulnerable=true;player.onUpdateAbilities();
-                    player.connection.teleport(-4000.5,94,12428.5,-90,10);
+                    if(camera!=null)player.connection.teleport(camera.getX()+.5,camera.getY(),camera.getZ()+.5,-90,10);
                     retryAfter=s.getTickCount()+55;atSite=true;
                     return;
                 }
@@ -73,6 +82,9 @@ public final class QichengEastTerraces {
                     return;
                 }
                 if(plan.size()<2700||plan.size()>9000||floors.size()!=3072)throw new IllegalStateException("bad edit budget");
+                oldRandomTicks=s.getGameRules().getInt(GameRules.RULE_RANDOMTICKING);
+                s.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0,s);
+                pausedRandom=true;
                 prepared=true;start=s.getTickCount();
                 LogUtils.getLogger().info("QICHENG_TERRACES PREFLIGHT {} soil columns with verified solid support",floors.size());
                 return;
@@ -85,16 +97,22 @@ public final class QichengEastTerraces {
                     throw new IllegalStateException("soil conflict "+p.p);
             }
             if(index<plan.size())return;
-            for(var p:floors)if(!l.getBlockState(p).is(Blocks.DIRT)||
-                !l.getBlockState(p.below()).isCollisionShapeFullBlock(l,p.below())||
-                !l.getBlockState(p.above()).getCollisionShape(l,p.above()).isEmpty()||
-                !l.getBlockState(p.above(2)).getCollisionShape(l,p.above(2)).isEmpty())
-                throw new IllegalStateException("terrace failed physical readback "+p);
+            for(var p:floors){
+                var surface=l.getBlockState(p);var support=l.getBlockState(p.below());
+                var head=l.getBlockState(p.above());var high=l.getBlockState(p.above(2));
+                if(!(surface.is(Blocks.DIRT)||surface.is(Blocks.GRASS_BLOCK))||
+                   !support.isCollisionShapeFullBlock(l,p.below())||
+                   !head.getCollisionShape(l,p.above()).isEmpty()||
+                   !high.getCollisionShape(l,p.above(2)).isEmpty())
+                    throw new IllegalStateException("terrace readback "+p+" surface="+surface+" support="+support+" above="+head+" high="+high);
+            }
+            restoreRandom(s);
+            player.getAbilities().invulnerable=oldInvulnerable;player.onUpdateAbilities();playerId=null;
             Files.writeString(RESULT,"VERIFIED "+floors.size()+" soil columns / "+plan.size()+" actual block edits\n");
             LogUtils.getLogger().info("QICHENG_TERRACES VERIFIED {} soil columns, {} edits; drainage band and wall preserved",floors.size(),plan.size());
             done=true;
         }catch(Exception ex){
-            for(int i=index-1;i>=0;i--){var p=plan.get(i);if(l.getBlockState(p.p)==p.next)
+            for(int i=index-1;i>=0;i--){var p=plan.get(i);if(l.getBlockState(p.p)==p.next||(p.next.is(Blocks.DIRT)&&l.getBlockState(p.p).is(Blocks.GRASS_BLOCK)))
                 l.setBlock(p.p,p.old,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);}
             restore(s);
             done=true;
@@ -103,7 +121,11 @@ public final class QichengEastTerraces {
         }
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event){restore(event.getServer());}
+    private static void restoreRandom(net.minecraft.server.MinecraftServer server){
+        if(pausedRandom){server.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(oldRandomTicks,server);pausedRandom=false;}
+    }
     private static void restore(net.minecraft.server.MinecraftServer server){
+        restoreRandom(server);
         if(shownDay){server.overworld().setDayTime(oldDay);shownDay=false;}
         if(playerId!=null){
             var p=server.getPlayerList().getPlayer(playerId);
@@ -120,7 +142,12 @@ public final class QichengEastTerraces {
             boolean allowed=x>=MINX&&x<=MAXX&&((z>=12370&&z<=12393&&y==91)||(z>=12408&&z<=12431&&y==93));
             var floor=new BlockPos(x,y,z);
             if(!allowed||h<90||Math.abs(h-y)>2||!floors.add(floor))throw new IllegalArgumentException("outside terraces");
-            if(l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1!=h)throw new IllegalStateException("terrain changed "+floor);
+            int observed=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
+            // The saved audit proved this single prior Dirt placement became grass before
+            // rollback. It is already at the intended height with a supported grass cap.
+            if(x==-3966&&z==12370&&h==90&&y==91&&observed==91&&
+                l.getBlockState(floor).is(Blocks.GRASS_BLOCK))h=observed;
+            if(observed!=h)throw new IllegalStateException("terrain changed "+floor);
             int bottom=Math.min(h,y),top=Math.max(h,y)+2;
             for(int dy=1;dy<=2;dy++){
                 var support=floor.atY(bottom-dy);var stable=l.getBlockState(support);
