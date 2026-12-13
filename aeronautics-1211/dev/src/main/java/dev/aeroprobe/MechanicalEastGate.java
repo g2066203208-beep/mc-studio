@@ -49,6 +49,10 @@ public final class MechanicalEastGate {
         return w.getChunk(x>>4,z>>4).getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
     }
     private static void set(int x,int yy,int z,BlockState s){target.put(new BlockPos(x,yy,z),s);}
+    private static boolean samePlacement(BlockState seen,BlockState wanted){
+        if(seen==wanted)return true;
+        return seen.getBlock()==wanted.getBlock()&&"createdeco".equals(BuiltInRegistries.BLOCK.getKey(wanted.getBlock()).getNamespace());
+    }
     private static void preflight(ServerLevel w)throws Exception{
         var brick=deco("dusk_bricks");var scarlet=deco("scarlet_bricks");
         var sheet=deco("industrial_iron_sheet_metal");var brass=deco("brass_sheet_metal");
@@ -91,7 +95,7 @@ public final class MechanicalEastGate {
         var note=new StringBuilder("x\ty\tz\told\tnew\n");
         for(var e:target.entrySet()){
             var pos=e.getKey();var before=w.getBlockState(pos);var after=e.getValue();
-            if(before==after)continue;
+            if(samePlacement(before,after))continue;
             var id=BuiltInRegistries.BLOCK.getKey(before.getBlock());
             if(!before.isAir()&&(!id.getNamespace().equals("minecraft")||!NATURAL.contains(id.getPath())||before.hasBlockEntity()||!before.getFluidState().isEmpty()))
                 throw new IllegalStateException("protected original block "+id+" @ "+pos);
@@ -134,7 +138,7 @@ public final class MechanicalEastGate {
                         throw new IllegalStateException("stale placement "+c.p);
                 }
                 if(applied<edits.size())return;
-                for(var c:edits)if(w.getBlockState(c.p)!=c.after)throw new IllegalStateException("readback mismatch "+c.p);
+                for(var b:target.entrySet())if(!samePlacement(w.getBlockState(b.getKey()),b.getValue()))throw new IllegalStateException("readback mismatch "+b.getKey()+" expected "+b.getValue()+" observed "+w.getBlockState(b.getKey()));
                 for(int x=X-8;x<=X+8;x++)for(int z=Z-4;z<=Z+4;z++)
                     for(int k=1;k<=8;k++){var b=new BlockPos(x,y+k,z);if(!w.getBlockState(b).getCollisionShape(w,b).isEmpty())
                         throw new IllegalStateException("gate blocked "+b);}
@@ -154,7 +158,7 @@ public final class MechanicalEastGate {
                 camera=true;phase=4;
             }
         }catch(Exception ex){
-            if(phase<3)for(int i=applied-1;i>=0;i--){var c=edits.get(i);if(w.getBlockState(c.p)==c.after)w.setBlock(c.p,c.before,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);}
+            if(phase<3)for(int i=applied-1;i>=0;i--){var c=edits.get(i);if(samePlacement(w.getBlockState(c.p),c.after))w.setBlock(c.p,c.before,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);}
             phase=5;release(w);
             LogUtils.getLogger().error("MECH_EAST_GATE stopped",ex);
             try{Files.writeString(OUT,"STOPPED "+ex+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(Exception ignored){}
