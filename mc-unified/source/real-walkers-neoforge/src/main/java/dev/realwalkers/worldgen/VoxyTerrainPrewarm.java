@@ -220,16 +220,11 @@ public final class VoxyTerrainPrewarm {
             }
             Object instance=api.instance.invoke(null);
             if(instance==null) {finish("Voxy engine stopped"); return;}
-            int outstanding=(Integer)api.count.invoke(api.service.invoke(instance));
-            Runtime memory=Runtime.getRuntime();
-            boolean heapPressure=j.parentFan!=null &&
-                memory.totalMemory()-memory.freeMemory()>memory.maxMemory()*0.90;
-            boolean busy=outstanding>=MAX_VOXY_QUEUE || server.getCurrentSmoothedTickTime()>47 || heapPressure;
             if(j.active!=null) {
                 ChunkPos p=j.active;
                 // Never request a synchronously resolved future or read incomplete generation data.
                 LevelChunk loaded=chunks.getChunkNow(p.x,p.z);
-                if(loaded!=null && loaded.isLightCorrect() && !busy &&
+                if(loaded!=null && loaded.isLightCorrect() && !underPressure(server,api,instance,j.parentFan!=null) &&
                     Boolean.TRUE.equals(api.ingest.invoke(null,c.id,loaded))) {
                     ++j.accepted;
                     if (j.parentFan!=null) {
@@ -251,7 +246,7 @@ public final class VoxyTerrainPrewarm {
                 }
             }
             if (j.active==null && j.pending.isEmpty()) {finish("done"); return;}
-            if (j.active==null && !busy && now>=j.next) {
+            if (j.active==null && now>=j.next && !underPressure(server,api,instance,j.parentFan!=null)) {
                 j.active=j.pending.removeFirst(); j.requested=now;
                 chunks.addRegionTicket(TICKET,j.active,0,j.active.toLong());
                 LOG.info("[Voxy Prewarm] requested {} at tick {}",j.active,now);
@@ -260,6 +255,17 @@ public final class VoxyTerrainPrewarm {
             LOG.warn("[Voxy Prewarm] stopped safely: {}",error.toString());
             finish("ingest API error");
         }
+    }
+    // A pending ticket needs no Voxy queue or JVM heap poll until it can be
+    // submitted. Keep the same admission limits, timeout and cooldown.
+    private static boolean underPressure(MinecraftServer server,Bridge api,Object instance,boolean fanJob)
+        throws ReflectiveOperationException {
+        if(server.getCurrentSmoothedTickTime()>47) return true;
+        if(fanJob) {
+            Runtime memory=Runtime.getRuntime();
+            if(memory.totalMemory()-memory.freeMemory()>memory.maxMemory()*0.90) return true;
+        }
+        return (Integer)api.count.invoke(api.service.invoke(instance))>=MAX_VOXY_QUEUE;
     }
     private static void considerFan(MinecraftServer server,long now) {
         ClientScene c=scene;
