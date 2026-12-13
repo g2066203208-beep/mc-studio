@@ -11,6 +11,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.phys.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,6 +32,8 @@ public final class MechanicalWallRing {
     private record Edit(BlockPos p,BlockState old,BlockState next) {}
     private static final Map<ChunkPos,List<Site>> plan=new LinkedHashMap<>();
     private static Iterator<Map.Entry<ChunkPos,List<Site>>> it;
+    private static final Set<Long> footprint=new HashSet<>();
+    private static final Set<ChunkPos> completed=new HashSet<>();
     private static List<Edit> edits=List.of();
     private static ChunkPos pin;
     private static int apply,built,count,phase,blockedTicks;
@@ -48,6 +53,26 @@ public final class MechanicalWallRing {
     }
     private static boolean isWood(String name){return name.endsWith("_log")||name.endsWith("_wood")||name.endsWith("_leaves")||name.endsWith("_stem")||name.endsWith("_roots");}
     private static boolean same(BlockState a,BlockState b){return a==b||a.getBlock()==b.getBlock();}
+    private static boolean moveWildMob(ServerLevel w, LivingEntity e){
+        if(!(e instanceof Mob m)||m instanceof AbstractVillager||m.isVehicle()||m.isPassenger()
+          ||m.isLeashed()||m.hasCustomName()||(m instanceof TamableAnimal pet&&pet.isTame()))return false;
+        int cx=e.blockPosition().getX(),cz=e.blockPosition().getZ();
+        for(int r=4;r<=13;r++)for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
+            if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;
+            int x=cx+dx,z=cz+dz;
+            if(footprint.contains(new BlockPos(x,0,z).asLong())||!w.hasChunk(x>>4,z>>4))continue;
+            int y=w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+            var below=new BlockPos(x,y-1,z);var floor=w.getBlockState(below);
+            if(Math.abs(y-e.getY())>8||!GROUND.contains(BuiltInRegistries.BLOCK.getKey(floor.getBlock()).getPath())
+               ||!w.getFluidState(below).isEmpty()||!w.getFluidState(below.above()).isEmpty())continue;
+            var box=e.getBoundingBox().move(x+.5-e.getX(),y-e.getY(),z+.5-e.getZ());
+            if(!w.noCollision(e,box)||!w.getEntitiesOfClass(LivingEntity.class,box,e2->e2!=e).isEmpty())continue;
+            e.teleportTo(x+.5,y,z+.5);
+            LogUtils.getLogger().info("MECH_RING safely moved {} clear of construction",BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()));
+            return true;
+        }
+        return false;
+    }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         if(phase>=5||!Boolean.getBoolean("realwalkers.mechanicalWallRing")||!Files.isRegularFile(ARM))return;
         var s=e.getServer(); var w=s.overworld();
@@ -57,23 +82,42 @@ public final class MechanicalWallRing {
             if(phase==0){
                 if(!Files.readString(Path.of("evidence/mechanical-east-gate-proof.txt")).startsWith("VERIFIED"))
                     throw new IllegalStateException("existing gate not verified");
-                if(Files.exists(DONE)||Files.exists(PROGRESS)||Files.exists(JOURNAL))throw new IllegalStateException("previous ring evidence exists; do not blindly repeat");
-                Files.writeString(PROGRESS,"chunkX\tchunkZ\tverifiedColumns\tnewBlocks\n",StandardOpenOption.CREATE_NEW);
-                Files.writeString(JOURNAL,"x\ty\tz\told\tnew\n",StandardOpenOption.CREATE_NEW);
+                boolean resume=Boolean.getBoolean("realwalkers.mechanicalWallResume");
+                if(Files.exists(DONE))throw new IllegalStateException("previous stop must be archived first");
+                if(resume&&Files.isRegularFile(PROGRESS)&&Files.isRegularFile(JOURNAL)){
+                    for(String l:Files.readAllLines(PROGRESS).stream().skip(1).toList()){
+                        var t=l.split("\t");
+                        var q=new ChunkPos(Integer.parseInt(t[0]),Integer.parseInt(t[1]));
+                        if(!completed.add(q))throw new IllegalStateException("duplicate saved checkpoint "+q);
+                        count+=Integer.parseInt(t[2]);built+=Integer.parseInt(t[3]);
+                    }
+                    var oldLog=Files.readAllLines(JOURNAL);var keep=new StringBuilder(oldLog.getFirst()+"\n");
+                    int n=0;
+                    for(String l:oldLog.stream().skip(1).toList()){
+                        var t=l.split("\t");
+                        var q=new ChunkPos(Integer.parseInt(t[0])>>4,Integer.parseInt(t[2])>>4);
+                        if(completed.contains(q)){keep.append(l).append('\n');n++;}
+                    }
+                    if(n!=built)throw new IllegalStateException("checkpoint journal disagrees");
+                    Files.writeString(JOURNAL,keep.toString(),StandardOpenOption.TRUNCATE_EXISTING);
+                }else{
+                    if(Files.exists(PROGRESS)||Files.exists(JOURNAL))throw new IllegalStateException("previous ring evidence exists; do not blindly repeat");
+                    Files.writeString(PROGRESS,"chunkX\tchunkZ\tverifiedColumns\tnewBlocks\n",StandardOpenOption.CREATE_NEW);
+                    Files.writeString(JOURNAL,"x\ty\tz\told\tnew\n",StandardOpenOption.CREATE_NEW);
+                }
                 brick=deco("dusk_bricks");trim=deco("scarlet_bricks");metal=deco("industrial_iron_sheet_metal");
-                var occupied=new HashSet<Long>();
                 for(String line:Files.readAllLines(Path.of("mechanical-full-wall.tsv"))){
                     var cells=line.split("\t"); if(cells.length!=4)throw new IllegalStateException("unexpected wall row");
                     int x=Integer.parseInt(cells[0]),z=Integer.parseInt(cells[1]),yy=Integer.parseInt(cells[2]),kind=Integer.parseInt(cells[3]);
                     var b=new BlockPos(x,0,z);
                     if(x < -9040||x> -8624||z<12256||z>12720||yy<105||yy>163||kind<1||kind>3||
-                       (-8684<=x&&x<=-8676&&12586<=z&&z<=12615)||!occupied.add(b.asLong()))
+                       (-8684<=x&&x<=-8676&&12586<=z&&z<=12615)||!footprint.add(b.asLong()))
                       throw new IllegalStateException("wall spot outside approved envelope: "+line);
                     plan.computeIfAbsent(new ChunkPos(b),k->new ArrayList<>()).add(new Site(x,z,yy,kind));
                 }
-                if(occupied.size()!=4326||plan.size()>160)throw new IllegalStateException("incomplete city wall manifest");
-                it=plan.entrySet().iterator();phase=1;
-                LogUtils.getLogger().info("MECH_RING started: {} masonry columns in {} native chunks",occupied.size(),plan.size());
+                if(footprint.size()!=4326||plan.size()>160)throw new IllegalStateException("incomplete city wall manifest");
+                it=plan.entrySet().stream().filter(x->!completed.contains(x.getKey())).iterator();phase=1;
+                LogUtils.getLogger().info("MECH_RING started: {} masonry columns in {} native chunks",footprint.size(),plan.size());
             }
             if(phase==1){
                 if(pin==null&&it.hasNext()){
@@ -115,7 +159,8 @@ public final class MechanicalWallRing {
                 if(pin!=null){
                     for(int end=Math.min(apply+260,edits.size());apply<end;apply++){
                         var q=edits.get(apply);
-                        if(!w.getEntitiesOfClass(LivingEntity.class,new AABB(q.p)).isEmpty()){
+                        var eAt=w.getEntitiesOfClass(LivingEntity.class,new AABB(q.p));
+                        if(!eAt.isEmpty()&&!eAt.stream().allMatch(m->moveWildMob(w,m))){
                             if(++blockedTicks>200)throw new IllegalStateException("living mob in wall footprint "+q.p);
                             return;
                         }
