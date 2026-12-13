@@ -1,0 +1,9 @@
+id	rgba_sha256	alpha_min	alpha_max	decision	reason
+472	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
+991	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
+1982	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
+2204	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
+2217	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
+2236	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
+2691	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
+2770	4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe	0	0	verified-static-transparent	64x64 RGBA atlas inspected; every alpha zero; no visible eye or surface; preserve original
