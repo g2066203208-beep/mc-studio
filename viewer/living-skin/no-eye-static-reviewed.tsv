@@ -4,3 +4,8 @@ id	rgba_sha256	nonzero_alpha_pixels	decision	reason
 2030	649572592dd7a5493c1c0e6c7e88dadb95f0e3df87f62167a9edb4e88d4fee90	1	verified-static-no-eye	Single isolated pixel at x11 y51; no eye structure
 2697	3a9da82e37b69285f57d420c7084df8c121eb5ff0425be25610bf69b9538347d	8	verified-static-no-eye	Two isolated four-pixel strips at y47 and y63; no eye structure
 2193	25285e3dbb44a36ee61f3035162fa02220f39aa21fc7ec6fba2fc542c8c17cfe	3264	verified-static-no-eye	Uniform white UV islands with transparent background; no distinct eye markings
+1814	6bd069c457faf756642628ca70f22ee01918428db568a0bdc4886ba876202b4a	49	verified-static-no-eye	Sparse single-color disconnected markings; both front head layers empty
+2108	fcda9f3fbd761f9b63122324f1cb7a801a21faa637a75e68a968c501a7b95694	63	verified-static-no-eye	Sparse disconnected markings; both front head layers empty; no distinct eye
+2660	88acd65dbfbb0d9e23fb6e8e8829add187e02fc3b6ce58f3450dd671bde0dc0b	60	verified-static-no-eye	Sparse single-color disconnected markings; both front head layers empty
+2826	75f8b657c20513f030c2cb63fc431d8c880dd7ecf811ed028222f6e934e4b0eb	123	verified-static-no-eye	Sparse pink disconnected strips; both front head layers empty
+2852	d65aaacaf75d6b2882e5740f0c14ccb1d58119d36f5920687d498cc3964faaa2	39	verified-static-no-eye	Sparse green outlined fragments; both front head layers empty
