@@ -11,7 +11,9 @@ import com.mojang.logging.LogUtils;
 public final class MechanicalLowOrbit {
     private static final Path ARM=Path.of(".mechanical-low-orbit"), GO=Path.of(".mechanical-low-orbit-recording"),
       DONE=Path.of(".mechanical-low-orbit-finished"), STOP=Path.of(".mechanical-low-orbit-stop"), READY=Path.of(".mechanical-low-orbit-ready");
-    private static final double X=-8830.5,Z=12487.5,R=237;
+    private static final boolean VILLAGE=Boolean.getBoolean("realwalkers.villageBorderOrbit");
+    private static final double X=VILLAGE?-4064.5:-8830.5,Z=VILLAGE?12329.5:12487.5,R=VILLAGE?221:237;
+    private static final double CAMERA_Y=VILLAGE?149:171;
     private static final int TICKS=1650;
     private static ServerPlayer p;
     private static Vec3 old;
@@ -25,7 +27,7 @@ public final class MechanicalLowOrbit {
     private static void camera(double turn){
         double a=turn*2*Math.PI, x=X+Math.cos(a)*R,z=Z+Math.sin(a)*R;
         float dir=(float)Math.toDegrees(Math.atan2(x-X,Z-z));
-        p.connection.teleport(x,171,z,dir,12f);
+        p.connection.teleport(x,CAMERA_Y,z,dir,12f);
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         if(!Boolean.getBoolean("realwalkers.mechanicalLowOrbit")||!Files.isRegularFile(ARM)||restored)return;

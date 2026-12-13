@@ -41,7 +41,7 @@ public final class NationBorderPreview {
     private static final java.util.Set<String> STRIPES = java.util.Set.of(
         "vertical","diagonal","reverse","horizontal","chevron","double","ladder","diamond",
         "zigzag","pinstripe","sash","wave","tiles","bracket","herringbone","broken",
-        "faction_heaven","faction_ocean","faction_industry","faction_arcane","faction_town",
+        "faction_heaven","faction_ocean","faction_industry","faction_arcane","faction_town","faction_village_emerald",
         "faction_mercenary","faction_raider","faction_dragon","faction_swarm","faction_undead",
         "faction_anomaly","faction_wild","faction_nether","faction_end","faction_deep","faction_ink");
     private record Face(int rgb,ResourceLocation texture) {}
@@ -70,13 +70,24 @@ public final class NationBorderPreview {
         Path path=mechanical?server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
              .resolve("data").resolve("mechanical-territory.edges"):FILE!=null&&
                  ("JJ Nations QA".equals(levelName)||("Qicheng".equals(levelName)&&exhibit))?Path.of(FILE):null;
-        if(path==null || !Files.isRegularFile(path)){
+        if(path==null || (!mechanical&&!Files.isRegularFile(path))){
             world=null;activeFile=null;qichengTerritory=false;edges=List.of();return;
         }
         if(world==mc.level&&path.equals(activeFile))return;
         world=mc.level;activeFile=path;qichengTerritory=mechanical;firstDraw=true;
-        edges=read(path);
-        LogUtils.getLogger().info("JJ_FORCEFIELD loaded {} exterior edges (mechanical={})",edges.size(),mechanical);
+        if(mechanical){
+            var villagePath=path.resolveSibling("village-territory.edges");
+            var machine=Files.isRegularFile(path)?read(path):List.<Edge>of();
+            var village=Files.isRegularFile(villagePath)?read(villagePath):List.<Edge>of();
+            var both=new ArrayList<Edge>(machine.size()+village.size());
+            both.addAll(machine);
+            both.addAll(village);
+            edges=List.copyOf(both);
+            LogUtils.getLogger().info("JJ_FORCEFIELD combined full-height outer edges: mechanical={} village={}",machine.size(),village.size());
+        }else{
+            edges=read(path);
+            LogUtils.getLogger().info("JJ_FORCEFIELD loaded {} faction exterior edges",edges.size());
+        }
     }
 
     @SubscribeEvent
