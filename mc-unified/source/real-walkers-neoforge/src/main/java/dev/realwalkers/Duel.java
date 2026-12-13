@@ -77,6 +77,11 @@ final class Duel {
       return create(var0, var1, var2, Items.DIAMOND_SWORD, "Diamond Sword", Items.DIAMOND_AXE, "Diamond Axe");
    }
 
+   static String createBasic(CommandSourceStack source, BlockPos first, BlockPos second) {
+      return create(source, first, second, Items.WOODEN_SWORD, "Wooden Sword",
+         Items.STONE_AXE, "Stone Axe", true);
+   }
+
    static String createSimply(CommandSourceStack var0, BlockPos var1, BlockPos var2) {
       Optional var3 = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("simplyswords:diamond_rapier"));
       Optional var4 = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("simplyswords:diamond_greathammer"));
@@ -86,11 +91,15 @@ final class Duel {
    }
 
    private static String create(CommandSourceStack var0, BlockPos var1, BlockPos var2, Item var3, String var4, Item var5, String var6) {
+      return create(var0, var1, var2, var3, var4, var5, var6, false);
+   }
+
+   private static String create(CommandSourceStack var0, BlockPos var1, BlockPos var2, Item var3, String var4, Item var5, String var6, boolean basic) {
       if (ENABLED && initialize()) {
          if (!(var1.distSqr(var2) < 2.25) && !(var1.distSqr(var2) > 144.0)) {
             ServerLevel var7 = var0.getLevel();
-            Walker var8 = make(var7, var1, var3, var4);
-            Walker var9 = make(var7, var2, var5, var6);
+            Walker var8 = make(var7, var1, var3, var4, basic);
+            Walker var9 = make(var7, var2, var5, var6, basic);
             if (var8 != null && var9 != null) {
                try {
                   if (!(Boolean)eligible.invoke(null, var8) || !(Boolean)eligible.invoke(null, var9)) {
@@ -112,7 +121,7 @@ final class Duel {
                   var8.setYRot(var8.getYRot() - 90.0F);
                   var9.setYRot(var9.getYRot() + 90.0F);
                   LOG.info("[Real Walkers Duel] COUNTDOWN {}={} {}={}", new Object[]{var4, var8.getUUID(), var6, var9.getUUID()});
-                  return "Duel starts in 7 seconds: full diamond armour, " + var4 + " vs " + var6 + ".";
+                  return "Duel starts in 7 seconds: " + (basic ? "basic loadout, " : "full diamond armour, ") + var4 + " vs " + var6 + ".";
                }
             } else {
                return "Both positions need solid floor and two clear blocks.";
@@ -125,7 +134,7 @@ final class Duel {
       }
    }
 
-   private static Walker make(ServerLevel var0, BlockPos var1, Item var2, String var3) {
+   private static Walker make(ServerLevel var0, BlockPos var1, Item var2, String var3, boolean basic) {
       Walker var4 = (Walker)Walkers.TYPE.get().create(var0);
       if (var4 != null && var0.getWorldBorder().isWithinBounds(var1) && !var0.getBlockState(var1.below()).getCollisionShape(var0, var1.below()).isEmpty()) {
          var4.moveTo((double)var1.getX() + 0.5, (double)var1.getY(), (double)var1.getZ() + 0.5, 0.0F, 0.0F);
@@ -133,10 +142,15 @@ final class Duel {
             return null;
          } else {
             var4.setCustomName(Component.literal(var3));
-            var4.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
-            var4.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
-            var4.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
-            var4.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            if (basic) {
+               var4.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+               var4.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
+            } else {
+               var4.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+               var4.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+               var4.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+               var4.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            }
             var4.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(var2));
 
             for (EquipmentSlot var8 : EquipmentSlot.values()) {

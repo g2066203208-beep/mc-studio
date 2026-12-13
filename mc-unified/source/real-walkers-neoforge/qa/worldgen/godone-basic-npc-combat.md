@@ -1,0 +1,4 @@
+# Godone NPC starter weapons
+An operator can use `/walker basicweapon <walker> wooden_sword|stone_sword|stone_axe` to equip an idle, empty-handed Godone NPC. It will not overwrite equipment or arm an entire settlement. Combat continues to use the existing native Better Combat / Better Mob Combat integration and its existing goals; equipping a weapon is not an order to attack.
+
+With the existing opt-in duel flag enabled, `/walker basicduel <sword-pos> <axe-pos>` stages a wooden-sword and stone-axe match using leather armor and the installed Better Combat profiles. The original diamond match remains unchanged. Same-save runtime tests observed actual client attack-animation activity for both NPCs and server-side landed damage. A test duel is not validation of all roles, custom weapons, or the attack hit rate of every loadout.

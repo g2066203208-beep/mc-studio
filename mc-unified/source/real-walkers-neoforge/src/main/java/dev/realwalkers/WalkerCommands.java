@@ -10,6 +10,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -216,6 +218,37 @@ final class WalkerCommands {
                   return say((CommandSourceStack)var0x.getSource(), var1);
                })))
          );
+      var basics = Commands.literal("walker").requires(source -> source.hasPermission(2));
+      var weaponChoice = Commands.argument("weapon", StringArgumentType.word())
+         .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+            new String[]{"wooden_sword", "stone_sword", "stone_axe"}, builder))
+         .executes(WalkerCommands::equipBasicWeapon);
+      basics.then(Commands.literal("basicweapon").then(Commands.argument("who", EntityArgument.entity()).then(weaponChoice)));
+
+      var axePosition = Commands.argument("axe", BlockPosArgument.blockPos()).executes(context -> {
+         BlockPos sword = BlockPosArgument.getLoadedBlockPos(context, "sword");
+         BlockPos axe = BlockPosArgument.getLoadedBlockPos(context, "axe");
+         return reply(context, Duel.createBasic(context.getSource(), sword, axe));
+      });
+      basics.then(Commands.literal("basicduel").requires(source -> Duel.ENABLED)
+         .then(Commands.argument("sword", BlockPosArgument.blockPos()).then(axePosition)));
+      var0.getDispatcher().register(basics);
+   }
+
+   private static int equipBasicWeapon(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+      Walker npc = walker(EntityArgument.getEntity(context, "who"));
+      if (!npc.getMainHandItem().isEmpty() || npc.isDuelParticipant()) {
+         throw failed("Equip only an idle Godone NPC with an empty main hand.");
+      }
+      String weapon = StringArgumentType.getString(context, "weapon");
+      Item requested = switch (weapon) {
+         case "wooden_sword" -> Items.WOODEN_SWORD;
+         case "stone_sword" -> Items.STONE_SWORD;
+         case "stone_axe" -> Items.STONE_AXE;
+         default -> throw failed("Choose wooden_sword, stone_sword, or stone_axe.");
+      };
+      npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(requested));
+      return reply(context, "Equipped " + npc.getName().getString() + " with " + weapon + ".");
    }
 
    private static LiteralArgumentBuilder<CommandSourceStack> townCommands() {
