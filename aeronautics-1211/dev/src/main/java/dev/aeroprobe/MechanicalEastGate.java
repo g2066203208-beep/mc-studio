@@ -23,6 +23,12 @@ public final class MechanicalEastGate {
     private static final Path ARM=Path.of(".mechanical-east-gate"), OUT=Path.of("evidence/mechanical-east-gate-proof.txt"),
       JOURNAL=Path.of("evidence/mechanical-east-gate-changes.tsv"), VISIBLE=Path.of(".mechanical-east-view");
     private static final List<ChunkPos> chunks=new ArrayList<>();
+    private static final Set<ChunkPos> pinned=new HashSet<>();
+    private static final TicketType<ChunkPos> GATE_TICKET=TicketType.create("qicheng_mechanical_gate",Comparator.comparingLong(ChunkPos::toLong));
+    private static void release(ServerLevel w){
+        for(var c:pinned)w.getChunkSource().removeRegionTicket(GATE_TICKET,c,2,c);
+        pinned.clear();
+    }
     private static final List<Change> edits=new ArrayList<>();
     private static final Map<BlockPos,BlockState> target=new LinkedHashMap<>();
     private static int phase, load, applied, y, shown;
@@ -40,7 +46,7 @@ public final class MechanicalEastGate {
         return b.defaultBlockState();
     }
     private static int ground(ServerLevel w,int x,int z){
-        return w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
+        return w.getChunk(x>>4,z>>4).getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
     }
     private static void set(int x,int yy,int z,BlockState s){target.put(new BlockPos(x,yy,z),s);}
     private static void preflight(ServerLevel w)throws Exception{
@@ -107,7 +113,13 @@ public final class MechanicalEastGate {
                 phase=1;
             }
             if(phase==1){
-                if(load<chunks.size()){var c=chunks.get(load++);w.getChunk(c.x,c.z);return;}
+                if(load<chunks.size()){
+                    var c=chunks.get(load++);
+                    w.getChunkSource().addRegionTicket(GATE_TICKET,c,2,c);
+                    pinned.add(c);
+                    w.getChunk(c.x,c.z);
+                    return;
+                }
                 preflight(w);phase=2;
             }
             if(phase==2){
@@ -142,7 +154,7 @@ public final class MechanicalEastGate {
             }
         }catch(Exception ex){
             if(phase<3)for(int i=applied-1;i>=0;i--){var c=edits.get(i);if(w.getBlockState(c.p)==c.after)w.setBlock(c.p,c.before,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);}
-            phase=5;
+            phase=5;release(w);
             LogUtils.getLogger().error("MECH_EAST_GATE stopped",ex);
             try{Files.writeString(OUT,"STOPPED "+ex+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(Exception ignored){}
         }
@@ -161,8 +173,8 @@ public final class MechanicalEastGate {
         }
     }
     @SubscribeEvent public static void stop(net.neoforged.neoforge.event.server.ServerStoppingEvent ev){
+        var w=ev.getServer().overworld();release(w);
         if(actor==null||old==null)return;
-        var w=ev.getServer().overworld();
         actor.connection.teleport(old.x,old.y,old.z,yaw,pitch);
         var ab=actor.getAbilities();ab.flying=flight;ab.mayfly=mayfly;ab.invulnerable=invulnerable;actor.onUpdateAbilities();
         w.setDayTime(day+Math.max(0,w.getGameTime()-time));
