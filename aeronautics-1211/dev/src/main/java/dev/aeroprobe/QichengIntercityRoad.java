@@ -29,7 +29,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class QichengIntercityRoad {
     private static final String MODE=System.getProperty("realwalkers.intercityRoad","");
-    private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW;
+    private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW,REPAIR=MODE.equals("repair");
     private static final boolean RESUME=Boolean.getBoolean("realwalkers.intercityRoadResume");
     private static final Path RESUME_INPUT=Path.of("planning/intercity-road-full-resume.tsv");
     private static final Path ARM=Path.of(".intercity-road-"+MODE);
@@ -39,7 +39,7 @@ public final class QichengIntercityRoad {
     private static final TicketType<ChunkPos> PIN=TicketType.create("intercity_road",Comparator.comparingLong(ChunkPos::toLong));
     private static final Set<String> SOIL=Set.of("grass_block","dirt","coarse_dirt","stone","andesite","granite","diorite","tuff","sand","gravel","mud","clay","moss_block","rooted_dirt","podzol","calcite","dripstone_block","sandstone");
     private static final Set<String> HERBS=Set.of("short_grass","tall_grass","fern","large_fern","dandelion","poppy","azure_bluet","oxeye_daisy","cornflower","blue_orchid","allium","lilac","rose_bush","peony","sunflower","pink_petals","brown_mushroom","red_mushroom","dead_bush","snow");
-    private record Row(int x,int z,int floor2,boolean border){
+    private record Row(int x,int z,int floor2,boolean border,boolean wetDeck,boolean owned){
         int baseY(){return Math.floorDiv(floor2,2);}
         int topBlock(){return baseY()+Math.floorMod(floor2,2);}
         double surface(){return 1+floor2/2.0;}
@@ -63,12 +63,19 @@ public final class QichengIntercityRoad {
     private static boolean oldFlying,oldMayFly,oldInvulnerable;
     private static String name(BlockState s){return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();}
     private static boolean soil(BlockState s){String n=name(s);return n.startsWith("minecraft:")&&SOIL.contains(n.substring(10));}
-    private static boolean plant(BlockState s){String n=name(s);return n.startsWith("minecraft:")&&HERBS.contains(n.substring(10));}
+    private static boolean plant(BlockState s){
+        String n=name(s);
+        return n.startsWith("minecraft:")&&(HERBS.contains(n.substring(10))||REPAIR&&(
+            s.is(net.minecraft.tags.BlockTags.LEAVES)||s.is(Blocks.VINE)||s.is(Blocks.LILY_PAD)||
+            s.is(Blocks.SUGAR_CANE)||s.is(Blocks.ORANGE_TULIP)||s.is(Blocks.PINK_TULIP)||
+            s.is(Blocks.RED_TULIP)||s.is(Blocks.WHITE_TULIP)));
+    }
     private static boolean paving(BlockState s){return s.is(Blocks.POLISHED_ANDESITE)||s.is(Blocks.POLISHED_ANDESITE_SLAB)||s.is(Blocks.TUFF_BRICKS)||s.is(Blocks.TUFF_BRICK_SLAB);}
     private static void unpin(ServerLevel l){if(current!=null)l.getChunkSource().removeRegionTicket(PIN,current,2,current);current=null;}
     private static void prepare() throws Exception {
         if(Files.exists(AUDIT)||Files.exists(DONE)||Files.size(PLAN)>1_000_000L)throw new IllegalStateException("Protect prior construction audit");
         if(!PILOT&&!Files.readString(Path.of("evidence/intercity-road-pilot-proof.txt")).startsWith("VERIFIED"))throw new IllegalStateException("pilot must pass before expansion");
+        if(REPAIR&&!Files.isRegularFile(Path.of("evidence/intercity-road-full-proof.txt")))throw new IllegalStateException("finish the existing road pass first");
         var groups=new LinkedHashMap<Long,List<Row>>();
         var unique=new HashSet<Long>();
         var known=new HashSet<Long>();
@@ -83,17 +90,17 @@ public final class QichengIntercityRoad {
             }
         }
         for(String line:Files.readAllLines(PLAN)){
-            var c=line.split("\t"); if(c.length!=4)throw new IllegalArgumentException("bad route row");
+            var c=line.split("\t"); if(c.length!=(REPAIR?6:4))throw new IllegalArgumentException("bad route row");
             int x=Integer.parseInt(c[0]),z=Integer.parseInt(c[1]),y=Integer.parseInt(c[2]),edge=Integer.parseInt(c[3]);
-            if(x<-8678||x>-4077||z<12150||z>12864||y<156||y>288||edge<0||edge>1||
+            if(x<-8678||x>-4077||z<12150||z>12864||y<156||y>(REPAIR?300:288)||edge<0||edge>1||
                (PILOT&&(x<-4091||x>-4085||z<12467||z>12511))||
                 !unique.add(new BlockPos(x,0,z).asLong()))throw new IllegalArgumentException("road bounds "+line);
             long key=new BlockPos(x,0,z).asLong();
             protectedRoadFootprint.add(key);
             if(known.remove(key))continue;
-            groups.computeIfAbsent(ChunkPos.asLong(x>>4,z>>4),k->new ArrayList<>()).add(new Row(x,z,y,edge==1));
+            groups.computeIfAbsent(ChunkPos.asLong(x>>4,z>>4),k->new ArrayList<>()).add(new Row(x,z,y,edge==1,REPAIR&&c[4].equals("1"),REPAIR&&c[5].equals("1")));
         }
-        if(PILOT?(unique.size()<300||unique.size()>330):(unique.size()<32000||unique.size()>36500))throw new IllegalArgumentException("road column count "+unique.size());
+        if(PILOT?(unique.size()<300||unique.size()>330):REPAIR?(unique.isEmpty()||unique.size()>16000):(unique.size()<32000||unique.size()>36500))throw new IllegalArgumentException("road column count "+unique.size());
         if(!known.isEmpty())throw new IllegalArgumentException("verified prefix contains cells off the route");
         rows=groups.values().stream().flatMap(List::stream).toArray(Row[]::new);
         placed=examined=savedAt=prior.size();
@@ -114,17 +121,22 @@ public final class QichengIntercityRoad {
         }
         var support=new BlockPos(x,Math.min(ground,base)-1,z);
         var footing=l.getBlockState(support);
-        if((!soil(footing)&&!paving(footing)&&!footing.is(Blocks.TUFF))||!footing.getFluidState().isEmpty())return -3;
+        if(!r.wetDeck&&((!soil(footing)&&!paving(footing)&&!footing.is(Blocks.TUFF))||!footing.getFluidState().isEmpty()))return -3;
         var edits=new ArrayList<Update>();
         boolean slab=top!=base;
         BlockState pavement=(r.border?(slab?Blocks.TUFF_BRICK_SLAB:Blocks.TUFF_BRICKS):
                                          (slab?Blocks.POLISHED_ANDESITE_SLAB:Blocks.POLISHED_ANDESITE)).defaultBlockState();
         for(int y=Math.min(ground,base);y<=top+4;y++){
             var p=new BlockPos(x,y,z);var old=l.getBlockState(p);
-            if(!old.getFluidState().isEmpty()||old.hasBlockEntity())return -4;
+            if(old.hasBlockEntity())return -4;
+            if(!old.getFluidState().isEmpty()){
+                if(r.wetDeck&&y<top&&old.getFluidState().is(net.minecraft.tags.FluidTags.WATER))continue;
+                return -4;
+            }
+            if(r.wetDeck&&y<top)continue; // keep the river and bottom untouched
             if(!old.isAir()&&!soil(old)&&!paving(old)&&!plant(old))return -5;
-            if(y>top&&paving(old))return -5;
-            var next=y==top?pavement:y>top?Blocks.AIR.defaultBlockState():soil(old)?old:Blocks.TUFF.defaultBlockState();
+            if(y>top&&paving(old)&&!r.owned)return -5;
+            var next=y==top?pavement:y>top?Blocks.AIR.defaultBlockState():soil(old)||paving(old)?old:Blocks.TUFF.defaultBlockState();
             if(!old.equals(next))edits.add(new Update(p,old,next));
         }
         int applied=0;
@@ -165,7 +177,7 @@ public final class QichengIntercityRoad {
         }
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
-        if(!PILOT&&!MODE.equals("full"))return;
+        if(!PILOT&&!REPAIR&&!MODE.equals("full"))return;
         var s=e.getServer();var l=s.overworld();
         if(s.getPlayerCount()!=1||s.isDedicatedServer()||l.getSeed()!=162601||s.getTickCount()<140||
            !"Qicheng".equals(s.getWorldData().getLevelName()))return;
@@ -246,7 +258,7 @@ public final class QichengIntercityRoad {
     @EventBusSubscriber(modid="aeroprobe",value=net.neoforged.api.distmarker.Dist.CLIENT)
     public static final class NativeClose {
         @SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event){
-            if((PILOT||MODE.equals("full"))&&Files.isRegularFile(DONE)&&Files.isRegularFile(Path.of(".intercity-road-close-"+MODE)))
+            if((PILOT||REPAIR||MODE.equals("full"))&&Files.isRegularFile(DONE)&&Files.isRegularFile(Path.of(".intercity-road-close-"+MODE)))
                 net.minecraft.client.Minecraft.getInstance().stop();
         }
     }
