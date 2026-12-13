@@ -1,0 +1,244 @@
+{
+  "complete_manifest_rows": 65733,
+  "surface_counts": {
+    "verified": 65448,
+    "physical_block_edits": 106544,
+    "occupied_or_not_loaded": 285,
+    "verified_replaced_earlier_street_or_floor": 15423
+  },
+  "verified_surface_levels": {
+    "86": 100,
+    "87": 102,
+    "88": 129,
+    "89": 146,
+    "90": 13690,
+    "91": 998,
+    "92": 1238,
+    "93": 1444,
+    "94": 24298,
+    "95": 1390,
+    "96": 753,
+    "97": 1126,
+    "98": 16217,
+    "99": 949,
+    "100": 532,
+    "101": 754,
+    "102": 1430,
+    "103": 77,
+    "104": 67,
+    "105": 8
+  },
+  "verified_chunks": 335,
+  "untouched_water": true,
+  "wall": {
+    "wall_floor_columns": 7344,
+    "outer_wall_columns": 1244,
+    "walk_clear_columns": 4896,
+    "inner_guard_columns": 1204,
+    "lap_trace": false
+  },
+  "mismatches": 0,
+  "exceptions": [
+    [
+      -3997,
+      12206,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3996,
+      12206,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3995,
+      12206,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3997,
+      12207,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3996,
+      12207,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3995,
+      12207,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3954,
+      12204,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3953,
+      12204,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3954,
+      12205,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3953,
+      12205,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3954,
+      12206,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3953,
+      12206,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3952,
+      12204,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3952,
+      12205,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3952,
+      12206,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3906,
+      12204,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3905,
+      12204,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3906,
+      12205,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3905,
+      12205,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4197,
+      12219,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4196,
+      12219,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4197,
+      12220,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4196,
+      12220,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4197,
+      12221,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4196,
+      12221,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4050,
+      12209,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4049,
+      12209,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4051,
+      12210,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4050,
+      12210,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4049,
+      12210,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4051,
+      12211,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4050,
+      12211,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4049,
+      12211,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4061,
+      12217,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4060,
+      12217,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4061,
+      12218,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4060,
+      12218,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4048,
+      12209,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4048,
+      12210,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3997,
+      12208,
+      "occupied_or_not_loaded"
+    ]
+  ],
+  "first_errors": []
+}
