@@ -46,7 +46,7 @@ def test(require_margin):
  # this is geometric clearance only, not proof that a wagon has driven it.
  def margin(q,dx,dz):
   x,z=q
-  return not require_margin or all((x-i*dz,z+i*dx) in saved and abs(saved[x-i*dz,z+i*dx]-saved[q])<=1 for i in (-1,1))
+  return not require_margin or all((x-i*dz,z+i*dx) in saved and abs(saved[x-i*dz,z+i*dx]-saved[q])<=1 for i in (-2,-1,1,2))
  starts=list(start_candidates)
  if not starts or not end_candidates:return None,0
  target=min(end_candidates,key=lambda p:math.dist(p,(-8670,12600)))
@@ -69,7 +69,7 @@ walk,n=test(False);corridor,m=test(True)
 o={'saved_pavement_with_headroom':len(saved),'audited_candidates':len(before),
    'missing_or_protected':len(still),'anvil_conflicts':dict(invalid),
    'pure_pavement_connected_for_walking':bool(walk),'pavement_nodes_reached_walking':n,
-   'three_wide_margin_path_exists':bool(corridor),'margin_nodes_reached':m,
+   'five_wide_margin_path_exists':bool(corridor),'margin_nodes_reached':m,
    'walk_nodes':len(walk or []),'margin_nodes':len(corridor or []),'blocked_examples':still[:60],
    'real_walk_or_cart_test_passed':False}
 (e/'intercity-repaired-saved-surface.json').write_text(json.dumps(o,indent=2)+'\n')
