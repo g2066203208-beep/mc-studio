@@ -1,0 +1,28 @@
+{
+  "scoped_columns": 91392,
+  "planned_columns": 28953,
+  "verified_chunks": 216,
+  "outcomes": {
+    "verified": 28700,
+    "block_edits": 69454,
+    "protected": 49,
+    "occupied_or_not_loaded": 204
+  },
+  "missing_log_rows": 0,
+  "wrong_verified_surface_count": 0,
+  "first_wrong_surfaces": [],
+  "sector_counts": {
+    "north-west": 2842,
+    "north-east": 7599,
+    "south-east": 11453,
+    "south-west": 6806
+  },
+  "water_digest": "4d81e84fe336c674e9691218f1b91f30a8719ccc943e9ca204801803610ea67c",
+  "wall": {
+    "wall_floor_columns": 7344,
+    "outer_wall_columns": 1244,
+    "walk_clear_columns": 4896,
+    "inner_guard_columns": 1204,
+    "lap_trace": false
+  }
+}
