@@ -19,6 +19,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class QichengConvoyQa {
   private static final Path ARM=Path.of(".qicheng-convoy"), OUT=Path.of("evidence/qicheng-convoy-proof.txt");
+  private static final Path CAMERA_READY=Path.of(".qicheng-convoy.camera"), RECORDING=Path.of(".qicheng-convoy.recording");
   private static final BlockPos A=new BlockPos(-4046,95,12315), B=new BlockPos(-4046,95,12334);
   private static int phase, start, launched;
   private static ServerPlayer p;
@@ -36,13 +37,22 @@ public final class QichengConvoyQa {
   private static int clear, rain;
   private static boolean raining, thunder;
   private static boolean filmed;
-  private static volatile boolean clientScene;
+  private static volatile boolean clientScene, cameraPositioned;
+  private static volatile int clearFrames;
+  private static int destWheatBefore, homeCarrotsBefore;
   @EventBusSubscriber(modid="aeroprobe",value=net.neoforged.api.distmarker.Dist.CLIENT)
   public static final class CameraReady {
     @SubscribeEvent public static void frame(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
       if(!Boolean.getBoolean("realwalkers.qichengConvoyQa"))return;
       var mc=net.minecraft.client.Minecraft.getInstance();
       clientScene=mc.player!=null&&mc.level!=null&&mc.screen==null;
+      boolean visible=clientScene&&cameraPositioned&&
+           Math.abs(mc.player.getX()+4032.5)<0.7&&Math.abs(mc.player.getY()-100.0)<0.7&&Math.abs(mc.player.getZ()-12324.5)<0.7&&
+           mc.level.getChunkSource().hasChunk(A.getX()>>4,A.getZ()>>4)&&
+           mc.level.getChunkSource().hasChunk(B.getX()>>4,B.getZ()>>4)&&
+           mc.levelRenderer.isSectionCompiled(A.below())&&mc.levelRenderer.isSectionCompiled(B.below())&&
+           mc.levelRenderer.countRenderedSections()>=24;
+      clearFrames=visible?Math.min(100,clearFrames+1):0;
     }
   }
   private static Object call(Object o,String n,Class<?>[] a,Object... args)throws Exception{
@@ -65,7 +75,7 @@ public final class QichengConvoyQa {
     return total;
   }
   @SubscribeEvent public static void tick(ServerTickEvent.Post ev){
-    if(phase==9||!Boolean.getBoolean("realwalkers.qichengConvoyQa")||!Files.isRegularFile(ARM))return;
+    if(phase==9||!Boolean.getBoolean("realwalkers.qichengConvoyQa")||(phase!=4&&!Files.isRegularFile(ARM)))return;
     var s=ev.getServer();var w=s.overworld();int t=s.getTickCount();
     if(s.isDedicatedServer()||s.getPlayerCount()!=1||t<100||w.getSeed()!=162601||!"Qicheng".equals(s.getWorldData().getLevelName()))return;
     try {
@@ -83,9 +93,9 @@ public final class QichengConvoyQa {
         raining=weather.isRaining();thunder=weather.isThundering();
         w.setDayTime(3500);w.setWeatherParameters(2400,0,false,false);
         camera(p,Vec3.atBottomCenterOf(A).lerp(Vec3.atBottomCenterOf(B),.5));
-        start=t;phase=1;return;
+        cameraPositioned=true;start=t;phase=1;return;
       }
-      if(phase==1&&clientScene&&t-start>=140){
+      if(phase==1&&clearFrames>=45&&t-start>=100){
         registry=Class.forName("com.warborn.caravansconvoys.trade.DockRegistry");
         dock=Class.forName("com.warborn.caravansconvoys.block.CaravanDockBlockEntity");
         var block=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("caravansconvoys:caravan_dock"));
@@ -128,11 +138,18 @@ public final class QichengConvoyQa {
         if(!ra.getClass().getField("operating").getBoolean(ra))
           ((Container)call(da,"wagonSlot",new Class<?>[]{})).setItem(0,new ItemStack(item));
         call(r,"setDirty",new Class<?>[]{});
-        Files.writeString(OUT,"READY: two native docks, initial A=80 wheat, B=80 carrots\n");
-        p.displayClientMessage(Component.literal("Qicheng | Warehouse: 80 wheat / Inn: 80 carrots"),false);
-        start=t;phase=2;return;
+        destWheatBefore=stock(cb,Items.WHEAT);homeCarrotsBefore=stock(ca,Items.CARROT);
+        Files.writeString(OUT,"READY: native docks, initial destination wheat="+destWheatBefore+
+            ", initial home carrots="+homeCarrotsBefore+"\n");
+        Files.writeString(CAMERA_READY,"Terrace, both docks and camera ready\n");
+        start=0;phase=2;return;
       }
-      if(phase==2&&clientScene&&t-start>=100){
+      if(phase==2&&Files.isRegularFile(RECORDING)&&clearFrames>=45){
+        if(start==0){
+          p.displayClientMessage(Component.literal("Qicheng | Covered wagon: wheat outbound, carrots on return"),false);
+          start=t;return;
+        }
+        if(t-start<50)return;
         var types=new Class<?>[]{ServerLevel.class,BlockPos.class,dock,ServerPlayer.class};
         var ok=ra.getClass().getField("operating").getBoolean(ra)||Boolean.TRUE.equals(call(r,"startOperation",types,w,A,da,p));
         if(!Boolean.TRUE.equals(ok))throw new IllegalStateException("native depot did not deploy");
@@ -155,7 +172,7 @@ public final class QichengConvoyQa {
             Files.writeString(OUT,"Native coach seated and covered wagon in motion.\n",StandardOpenOption.APPEND);
           }
         }
-        int dest=stock(cb,Items.WHEAT), returned=stock(ca,Items.CARROT);
+        int dest=stock(cb,Items.WHEAT)-destWheatBefore, returned=stock(ca,Items.CARROT)-homeCarrotsBefore;
         if(dest>=16&&returned>=16&&travel>=12&&t-launched>=280||t-launched>1500){
           p.displayClientMessage(Component.literal("Delivered: "+dest+" wheat / Returned: "+returned+" carrots"),false);
           Files.writeString(OUT,"RESULT delivered="+dest+" returned="+returned+" travel="+travel+" maxTickDisplacement="+maxStep+" coachInMotion="+filmed+" entity="+(wagon==null?"none":BuiltInRegistries.ENTITY_TYPE.getKey(wagon.getType()))+"\n",StandardOpenOption.APPEND);
