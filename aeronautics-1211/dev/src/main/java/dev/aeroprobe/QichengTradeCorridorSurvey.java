@@ -15,12 +15,13 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class QichengTradeCorridorSurvey {
     private static final int X0=-10176,X1=-4224,Z0=12032,Z1=13184,STEP=64;
     private static final int NX=(X1-X0)/STEP+1,COARSE_TOTAL=NX*((Z1-Z0)/STEP+1);
-    private static final boolean FINE=Boolean.getBoolean("realwalkers.qichengTradeSurveyFine");
-    private static final Path REQUEST=Path.of("planning/qicheng-trade-fine-points.csv");
+    private static final boolean DETOURS=Boolean.getBoolean("realwalkers.qichengTradeProbeDetours");
+    private static final boolean FINE=DETOURS||Boolean.getBoolean("realwalkers.qichengTradeSurveyFine");
+    private static final Path REQUEST=Path.of(DETOURS?"planning/cart-grade-detour-native-probe.csv":"planning/qicheng-trade-fine-points.csv");
     private static java.util.List<int[]> points;
     private static int total=COARSE_TOTAL;
-    private static final Path ARM=Path.of(".qicheng-trade-survey"), PART=Path.of(FINE?"evidence/qicheng-trade-fine.partial.csv":"evidence/qicheng-trade-survey.partial.csv"),
-        OUT=Path.of(FINE?"evidence/qicheng-trade-fine.csv":"evidence/qicheng-trade-survey.csv");
+    private static final Path ARM=Path.of(".qicheng-trade-survey"), PART=Path.of(DETOURS?"evidence/qicheng-cart-detours.partial.csv":FINE?"evidence/qicheng-trade-fine.partial.csv":"evidence/qicheng-trade-survey.partial.csv"),
+        OUT=Path.of(DETOURS?"evidence/qicheng-cart-detours.csv":FINE?"evidence/qicheng-trade-fine.csv":"evidence/qicheng-trade-survey.csv");
     private static int next;
     private static boolean started,done;
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
