@@ -10,7 +10,7 @@ for a in csv.DictReader(p.open()):
     x,z,y,h=map(int,(a['x'],a['z'],a['solidFloorY'],a['worldSurfaceY']))
     rows[x,z]=(y,h,a['biome'].split(':')[-1])
 def dry(a):
-    return a is not None and a[0]==a[1] and not any(s in a[2] for s in ('ocean','river','swamp'))
+    return a is not None and a[0]==a[1] and a[0]>=68 and not any(s in a[2] for s in ('ocean','river'))
 def op(a):
     return dry(a) and any(s in a[2] for s in ('plain','savanna','meadow'))
 step=64
@@ -32,7 +32,7 @@ while heap:
         if a and b and (not dry(rows.get((v[0],u[1]))) or not dry(rows.get((u[0],v[1])))):continue
         run=math.dist(u,v);dy=abs(rows[u][0]-n[0])
         if dy>run*.16:continue
-        cost=run+11*dy+(0 if op(n) else 20)
+        cost=run+11*dy+(0 if op(n) else 20)+(36 if 'swamp' in n[2] else 0)
         if d+cost<dist.get(v,float('inf')):
             dist[v]=d+cost;pred[v]=u;heapq.heappush(heap,(d+cost,v))
 results=[]
