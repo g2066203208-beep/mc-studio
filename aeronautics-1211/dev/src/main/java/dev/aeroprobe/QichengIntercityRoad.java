@@ -29,11 +29,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class QichengIntercityRoad {
     private static final String MODE=System.getProperty("realwalkers.intercityRoad","");
-    private static final boolean PILOT=MODE.equals("pilot");
+    private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW;
     private static final Path ARM=Path.of(".intercity-road-"+MODE);
     private static final Path PLAN=Path.of("planning/intercity-road-"+MODE+".tsv");
     private static final Path AUDIT=Path.of("evidence/intercity-road-"+MODE+"-audit.tsv");
-    private static final Path DONE=Path.of("evidence/intercity-road-"+MODE+"-proof.txt");
+    private static final Path DONE=Path.of("evidence/intercity-road-"+(REVIEW?"pilot":MODE)+"-proof.txt");
     private static final TicketType<ChunkPos> PIN=TicketType.create("intercity_road",Comparator.comparingLong(ChunkPos::toLong));
     private static final Set<String> SOIL=Set.of("grass_block","dirt","coarse_dirt","stone","andesite","granite","diorite","tuff","sand","gravel","mud","clay","moss_block","rooted_dirt","podzol","calcite","dripstone_block","sandstone");
     private static final Set<String> HERBS=Set.of("short_grass","tall_grass","fern","large_fern","dandelion","poppy","azure_bluet","oxeye_daisy","cornflower","blue_orchid","allium","lilac","rose_bush","peony","sunflower","pink_petals","brown_mushroom","red_mushroom","dead_bush","snow");
@@ -56,6 +56,8 @@ public final class QichengIntercityRoad {
     private static float yaw,pitch;
     private static long initialClock,initialGame;
     private static boolean startedView,restored;
+    private static net.minecraft.world.level.GameType oldMode;
+    private static boolean oldFlying,oldMayFly,oldInvulnerable;
     private static String name(BlockState s){return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();}
     private static boolean soil(BlockState s){String n=name(s);return n.startsWith("minecraft:")&&SOIL.contains(n.substring(10));}
     private static boolean plant(BlockState s){String n=name(s);return n.startsWith("minecraft:")&&HERBS.contains(n.substring(10));}
@@ -148,6 +150,10 @@ public final class QichengIntercityRoad {
         if(s.getPlayerCount()!=1||s.isDedicatedServer()||l.getSeed()!=162601||s.getTickCount()<140||
            !"Qicheng".equals(s.getWorldData().getLevelName()))return;
         try{
+            if(REVIEW){
+                if(Files.isRegularFile(DONE)&&Files.readString(DONE).startsWith("VERIFIED"))view(s.getPlayerList().getPlayers().getFirst(),l);
+                return;
+            }
             if(done){if(PILOT&&rejected==0)view(s.getPlayerList().getPlayers().getFirst(),l);return;}
             if(!Files.isRegularFile(ARM)){if(i>0)finish(s,l,false);return;}
             if(rows==null){prepare();LogUtils.getLogger().info("INTERCITY_ROAD {} begin: {} columns",MODE,rows.length);}
@@ -185,9 +191,11 @@ public final class QichengIntercityRoad {
     private static void view(ServerPlayer p,ServerLevel l) throws Exception{
         if(restored)return;
         if(!startedView&&Files.isRegularFile(Path.of(".intercity-road-pilot-show"))){
-            if(p.isPassenger()||p.isSpectator()||p.getAbilities().flying)return;
-            view=p; old=p.position(); yaw=p.getYRot();pitch=p.getXRot();
-            initialClock=l.getDayTime(); initialGame=l.getGameTime();l.setDayTime(4000);
+            if(p.isPassenger()||!p.isAlive())return;
+            view=p; old=p.position(); yaw=p.getYRot();pitch=p.getXRot();oldMode=p.gameMode.getGameModeForPlayer();
+            var ab=p.getAbilities();oldFlying=ab.flying;oldMayFly=ab.mayfly;oldInvulnerable=ab.invulnerable;
+            initialClock=l.getDayTime();initialGame=l.getGameTime();l.setDayTime(4000);
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             p.connection.teleport(-4087.5,96,12468.5,0,12);
             startedView=true;return;
         }
@@ -202,6 +210,8 @@ public final class QichengIntercityRoad {
     }
     private static void restore(ServerLevel l){
         if(view!=null&&old!=null&&!restored){
+            view.setGameMode(oldMode);
+            var ab=view.getAbilities();ab.flying=oldFlying;ab.mayfly=oldMayFly;ab.invulnerable=oldInvulnerable;view.onUpdateAbilities();
             view.connection.teleport(old.x,old.y,old.z,yaw,pitch);
             l.setDayTime(initialClock+Math.max(0,l.getGameTime()-initialGame));restored=true;
         }
