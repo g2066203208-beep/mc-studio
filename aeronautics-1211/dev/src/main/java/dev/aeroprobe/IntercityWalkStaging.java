@@ -9,6 +9,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -31,6 +35,11 @@ public final class IntercityWalkStaging {
     private static float oldYaw,oldPitch;
     private static boolean oldFly,oldMayFly,oldInvuln;
     private static long oldClock,oldGame;
+    private static boolean oldDaylight,oldKeepInventory;
+    private static float oldHealth,oldSaturation,oldExhaustion;
+    private static int oldFood;
+    private static final EquipmentSlot[] ARMOR={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
+    private static ItemStack[] formerArmor;
     private static volatile boolean readyClose;
     private static boolean attempted;
     private static ChunkPos pin;
@@ -47,6 +56,7 @@ public final class IntercityWalkStaging {
            l.getSeed()!=162601||!"Qicheng".equals(s.getWorldData().getLevelName()))return;
         if(Files.isRegularFile(STOP)){release(l);restore(l);readyClose=true;return;}
         if(pin!=null&&attempted&&s.getTickCount()>=releaseTick)release(l);
+        if(Boolean.getBoolean("realwalkers.intercityRecoverWalkKit")&&!Files.isRegularFile(Path.of("evidence/intercity-walk-items-recovered.txt")))return;
         if(attempted||!Files.isRegularFile(MANIFEST)||!Files.isRegularFile(Path.of(".intercity-walk-stage"))||
             Files.isRegularFile(RESULT))return;
         try{
@@ -77,6 +87,12 @@ public final class IntercityWalkStaging {
         var ab=p.getAbilities();ab.flying=oldFly;ab.mayfly=oldMayFly;ab.invulnerable=oldInvuln;p.onUpdateAbilities();
         p.connection.teleport(old.x,old.y,old.z,oldYaw,oldPitch);
         l.setDayTime(oldClock+Math.max(0,l.getGameTime()-oldGame));
+        var s=l.getServer();
+        s.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(oldDaylight,s);
+        s.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeepInventory,s);
+        if(formerArmor!=null)for(int i=0;i<4;i++)p.setItemSlot(ARMOR[i],formerArmor[i]);
+        if(p.isAlive())p.setHealth(oldHealth);
+        var food=p.getFoodData();food.setFoodLevel(oldFood);food.setSaturation(oldSaturation);food.setExhaustion(oldExhaustion);
         p=null;
     }
     @SubscribeEvent public static void onServerStop(ServerStoppingEvent e){if(ON){release(e.getServer().overworld());restore(e.getServer().overworld());}}

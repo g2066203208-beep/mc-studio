@@ -17,6 +17,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,6 +42,11 @@ public final class IntercityWagonStaging {
     private static GameType formerMode;
     private static boolean oldFly,oldMayFly,oldInvuln,attempted,started;
     private static long oldDay,oldTick;
+    private static boolean oldDaylight,oldKeepInventory;
+    private static float oldHealth,oldSaturation,oldExhaustion;
+    private static int oldFood;
+    private static final EquipmentSlot[] ARMOR={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
+    private static ItemStack[] formerArmor;
     private static volatile boolean readyClose;
     private static ItemStack hand;
     private static Item whip;
@@ -93,6 +100,13 @@ public final class IntercityWagonStaging {
             p=player;old=p.position();oldYaw=p.getYRot();oldPitch=p.getXRot();formerMode=p.gameMode.getGameModeForPlayer();
             var ab=p.getAbilities();oldFly=ab.flying;oldMayFly=ab.mayfly;oldInvuln=ab.invulnerable;hand=p.getMainHandItem().copy();
             oldDay=l.getDayTime();oldTick=l.getGameTime();l.setDayTime(1000);
+            oldDaylight=s.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT);oldKeepInventory=s.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+            s.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,s);
+            s.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true,s);
+            oldHealth=p.getHealth();var food=p.getFoodData();oldFood=food.getFoodLevel();oldSaturation=food.getSaturationLevel();oldExhaustion=food.getExhaustionLevel();
+            formerArmor=new ItemStack[4];var qa=new Item[]{Items.DIAMOND_HELMET,Items.DIAMOND_CHESTPLATE,Items.DIAMOND_LEGGINGS,Items.DIAMOND_BOOTS};
+            for(int i=0;i<4;i++){formerArmor[i]=p.getItemBySlot(ARMOR[i]).copy();p.setItemSlot(ARMOR[i],new ItemStack(qa[i]));}
+            p.setHealth(p.getMaxHealth());food.setFoodLevel(20);food.setSaturation(20);food.setExhaustion(0);
             p.setGameMode(GameType.SURVIVAL);
             p.connection.teleport(x+.5,y,z+2.5,heading,8);
             p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
@@ -131,7 +145,14 @@ public final class IntercityWagonStaging {
         p.setItemInHand(InteractionHand.MAIN_HAND,hand);p.setGameMode(formerMode);
         var ab=p.getAbilities();ab.flying=oldFly;ab.mayfly=oldMayFly;ab.invulnerable=oldInvuln;p.onUpdateAbilities();
         p.connection.teleport(old.x,old.y,old.z,oldYaw,oldPitch);
-        l.setDayTime(oldDay+Math.max(0,l.getGameTime()-oldTick));p=null;
+        l.setDayTime(oldDay+Math.max(0,l.getGameTime()-oldTick));
+        var s=l.getServer();
+        s.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(oldDaylight,s);
+        s.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeepInventory,s);
+        if(formerArmor!=null)for(int i=0;i<4;i++)p.setItemSlot(ARMOR[i],formerArmor[i]);
+        if(p.isAlive())p.setHealth(oldHealth);
+        var food=p.getFoodData();food.setFoodLevel(oldFood);food.setSaturation(oldSaturation);food.setExhaustion(oldExhaustion);
+        p=null;
     }
     @SubscribeEvent public static void onServerStop(ServerStoppingEvent e){if(ON){release(e.getServer().overworld());restore(e.getServer().overworld());}}
     @EventBusSubscriber(modid="aeroprobe",value=Dist.CLIENT)
