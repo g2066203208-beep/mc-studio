@@ -1,0 +1,28 @@
+{
+  "real_source_surface_columns": 4804,
+  "water_surfaceY": 84,
+  "largest_connected_surface": 4795,
+  "component_sizes": [
+    4795,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "unexpected_water_at_lake_level_outside_approved_bowl": 0,
+  "mismatches": 0,
+  "first_spills": [],
+  "first_mismatches": [],
+  "unchanged_wall": {
+    "wall_floor_columns": 7344,
+    "outer_wall_columns": 1244,
+    "walk_clear_columns": 4896,
+    "inner_guard_columns": 1204,
+    "lap_trace": false
+  }
+}
