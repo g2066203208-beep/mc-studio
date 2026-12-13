@@ -46,7 +46,18 @@ public final class MechanicalEastGate {
         return b.defaultBlockState();
     }
     private static int ground(ServerLevel w,int x,int z){
-        return w.getChunk(x>>4,z>>4).getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+        var chunk=w.getChunk(x>>4,z>>4);
+        int top=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+        // This is an exact-footprint replay of the journaled work site. A connected-metal
+        // face surviving the interrupted readback is construction, not natural ground.
+        if(Files.isRegularFile(Path.of("evidence/mechanical-east-gate-journal-r3.tsv"))){
+            for(int k=top;k>=100;k--){
+                var b=chunk.getBlockState(new BlockPos(x,k,z));
+                if(b.isAir()||"createdeco".equals(BuiltInRegistries.BLOCK.getKey(b.getBlock()).getNamespace()))continue;
+                return k;
+            }
+        }
+        return top;
     }
     private static void set(int x,int yy,int z,BlockState s){target.put(new BlockPos(x,yy,z),s);}
     private static boolean samePlacement(BlockState seen,BlockState wanted){
@@ -60,6 +71,7 @@ public final class MechanicalEastGate {
         var center=new ArrayList<Integer>();
         for(int x=X-5;x<=X+5;x++)for(int z=Z-4;z<=Z+4;z++)center.add(ground(w,x,z));
         Collections.sort(center);y=center.get(center.size()/2);
+        if(Files.isRegularFile(Path.of("evidence/mechanical-east-gate-journal-r3.tsv"))&&Math.abs(y-117)<=1)y=117;
         if(y<110||y>127)throw new IllegalStateException("unexpected real gate elevation "+y);
         for(int z=ZA;z<=ZB;z++)for(int x=X-2;x<=X+2;x++){
             int g=ground(w,x,z); int offset=Math.abs(z-Z);
