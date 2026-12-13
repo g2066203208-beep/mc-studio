@@ -88,7 +88,7 @@ public final class QichengIntercityRoad {
         if(!animals.isEmpty()){
             for(var e:animals)if(e instanceof Mob m&&(m instanceof Sheep||m instanceof Cow||m instanceof Pig||m instanceof Chicken)
                 &&!m.hasCustomName()&&!m.isLeashed()&&!m.isPassenger()&&!m.isVehicle())guideAside(l,m);
-            return -2;
+            if(!l.getEntitiesOfClass(LivingEntity.class,new AABB(x,Math.min(base,ground),z,x+1,top+4,z+1)).isEmpty())return -2;
         }
         var support=new BlockPos(x,Math.min(ground,base)-1,z);
         var footing=l.getBlockState(support);
@@ -120,15 +120,25 @@ public final class QichengIntercityRoad {
         return applied;
     }
     private static void guideAside(ServerLevel level,Mob m){
-        if(!m.getNavigation().isDone())return;
+        boolean finalSafetyMove=PILOT&&passes>=2;
+        if(!finalSafetyMove&&!m.getNavigation().isDone())return;
         int x=m.getBlockX(),z=m.getBlockZ();
-        for(int dx:new int[]{-5,5,-6,6})for(int dz:new int[]{0,-4,4}){
+        for(int dx:new int[]{-5,5,-6,6,-8,8})for(int dz:new int[]{0,-4,4,-7,7}){
             int a=x+dx,b=z+dz;
             if(protectedRoadFootprint.contains(new BlockPos(a,0,b).asLong())||level.getChunkSource().getChunkNow(a>>4,b>>4)==null)continue;
             int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,a,b);
             var p=new BlockPos(a,y,b);
             if(!soil(level.getBlockState(p.below()))||!level.getFluidState(p.below()).isEmpty()||
                 !level.getFluidState(p).isEmpty()||Math.abs(y-m.getY())>3)continue;
+            if(finalSafetyMove){
+                var box=m.getBoundingBox().move(a+.5-m.getX(),y-m.getY(),b+.5-m.getZ());
+                if(!level.noCollision(m,box)||!level.getEntitiesOfClass(LivingEntity.class,box,other->other!=m).isEmpty()||
+                    !level.getBlockState(p).isAir()&&!plant(level.getBlockState(p)))continue;
+                m.getNavigation().stop();
+                m.teleportTo(a+.5,y,b+.5);
+                LogUtils.getLogger().info("INTERCITY_ROAD guided wild {} onto safe grass outside the pilot strip",BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()));
+                return;
+            }
             if(m.getNavigation().moveTo(a+.5,y,b+.5,1.0))return;
         }
     }
@@ -194,6 +204,13 @@ public final class QichengIntercityRoad {
         if(view!=null&&old!=null&&!restored){
             view.connection.teleport(old.x,old.y,old.z,yaw,pitch);
             l.setDayTime(initialClock+Math.max(0,l.getGameTime()-initialGame));restored=true;
+        }
+    }
+    @EventBusSubscriber(modid="aeroprobe",value=net.neoforged.api.distmarker.Dist.CLIENT)
+    public static final class NativeClose {
+        @SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event){
+            if((PILOT||MODE.equals("full"))&&Files.isRegularFile(DONE)&&Files.isRegularFile(Path.of(".intercity-road-close-"+MODE)))
+                net.minecraft.client.Minecraft.getInstance().stop();
         }
     }
     @SubscribeEvent public static void stop(net.neoforged.neoforge.event.server.ServerStoppingEvent e){
