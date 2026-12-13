@@ -1,0 +1,6 @@
+id	rgba_sha256	nonzero_alpha_pixels	decision	reason
+1350	03ceaf10248e9bea479d08d8056ca4babb83b84eb7c2eb8e72e03cfd34aca716	1	verified-static-no-eye	Single isolated pixel at x48 y10; no eye structure; preserve atlas
+1728	9c15fffa4ac5a7ef0533450e52dcad42a3aab9353b5618a7bc78b77ed89be50a	1	verified-static-no-eye	Single isolated pixel at x7 y63; no eye structure
+2030	649572592dd7a5493c1c0e6c7e88dadb95f0e3df87f62167a9edb4e88d4fee90	1	verified-static-no-eye	Single isolated pixel at x11 y51; no eye structure
+2697	3a9da82e37b69285f57d420c7084df8c121eb5ff0425be25610bf69b9538347d	8	verified-static-no-eye	Two isolated four-pixel strips at y47 and y63; no eye structure
+2193	25285e3dbb44a36ee61f3035162fa02220f39aa21fc7ec6fba2fc542c8c17cfe	3264	verified-static-no-eye	Uniform white UV islands with transparent background; no distinct eye markings
