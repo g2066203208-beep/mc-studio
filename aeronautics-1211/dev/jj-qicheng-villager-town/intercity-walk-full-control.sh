@@ -6,7 +6,7 @@ movie=evidence/两城商路-生存步行-全程.mp4
 touch .intercity-walk-stage
 for i in {1..200};do [ -s "$ready" ]&&break;sleep 1;done
 if [ -s "$ready" ];then
- ffmpeg -nostdin -y -loglevel warning -f x11grab -framerate 15 -video_size 1280x720 -i "$DISPLAY" -vf scale=960:540 -pix_fmt yuv420p -c:v libx264 -profile:v baseline -preset ultrafast -maxrate 750k -bufsize 1500k -threads 2 -f mpegts "$raw" >evidence/intercity-walk-recorder.log 2>&1 &
+ ffmpeg -nostdin -y -loglevel warning -f x11grab -framerate 15 -video_size 960x540 -i "$DISPLAY" -vf scale=960:540 -pix_fmt yuv420p -c:v libx264 -profile:v baseline -preset ultrafast -maxrate 750k -bufsize 1500k -threads 2 -f mpegts "$raw" >evidence/intercity-walk-recorder.log 2>&1 &
  cap=$!
  for i in {1..15};do [ -s "$raw" ]&&break;kill -0 "$cap" 2>/dev/null||break;sleep 1;done
  if [ -s "$raw" ];then

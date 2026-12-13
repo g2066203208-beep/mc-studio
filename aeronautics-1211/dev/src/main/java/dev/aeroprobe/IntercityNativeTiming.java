@@ -32,7 +32,8 @@ public final class IntercityNativeTiming {
     private static long firstNano,firstTick,vehicleId=-1;
     private static Vec3 last,checkpoint;
     private static int still,frames;
-    private static double total;
+    private static double total,checkedDistance;
+    private static long checkedTick;
     private static BufferedWriter audit;
     private static boolean validVehicle(Entity who,net.minecraft.world.entity.player.Player p){
         return who!=null&&BuiltInRegistries.ENTITY_TYPE.getKey(who.getType()).getNamespace().equals("trotting_wagons")&&who.getControllingPassenger()==p;
@@ -73,15 +74,25 @@ public final class IntercityNativeTiming {
                 if(!Files.isRegularFile(RUN))return;
                 audit=Files.newBufferedWriter(LOG,StandardOpenOption.CREATE_NEW);
                 audit.write("tick\tseconds\tx\ty\tz\tchainage\tgameTime\n");
-                last=checkpoint=v;firstTick=s.getTickCount();firstNano=System.nanoTime();
+                last=checkpoint=v;firstTick=checkedTick=s.getTickCount();firstNano=System.nanoTime();
                 if(CART)vehicleId=p.getVehicle().getId();
                 begun=true;
                 return;
             }
             if(CART&&p.getVehicle().getId()!=vehicleId){end("wagon changed",s.getTickCount());return;}
             double step=moved(v,last);
-            if(step>(CART?2.25:1.1)){end("unexpected position discontinuity",s.getTickCount());return;}
+            // A lagged integrated client can deliver several legitimate input
+            // packets in one server tick. Allow bounded catch-up, while still
+            // rejecting discontinuities and unrealistically fast intervals.
+            if(step>(CART?6.0:4.0)){
+                LogUtils.getLogger().warn("Intercity movement discontinuity {} -> {} ({} blocks)",last,v,step);
+                end("unexpected position discontinuity",s.getTickCount());return;
+            }
             last=v;total+=step;
+            if(s.getTickCount()-checkedTick>=40){
+                if(!CART&&(total-checkedDistance)>20.0){end("walking movement interval implausibly fast",s.getTickCount());return;}
+                checkedTick=s.getTickCount();checkedDistance=total;
+            }
             int i=current;
             double near=dist(v,route.get(i));int best=i;
             for(int k=i+1;k<Math.min(route.size(),i+20);k++){
