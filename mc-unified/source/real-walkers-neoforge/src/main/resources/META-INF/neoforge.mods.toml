@@ -4,8 +4,8 @@ license="MIT"
 [[mods]]
 modId="realwalkers"
 version="0.11.28-source-alpha.1"
-displayName="Real Walkers"
-description="Original, server-side pedestrian prototype with waypoint and region modes."
+displayName="Godone"
+description="Godone is the original world, factions, NPC and transport mod."
 [[dependencies.realwalkers]]
 modId="neoforge"
 type="required"
@@ -31,3 +31,6 @@ side="BOTH"
 
 [[mixins]]
 config="realwalkers.sable-handoff-qa.mixins.json"
+
+[[mixins]]
+config="godone.transport.mixins.json"

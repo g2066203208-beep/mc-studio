@@ -1,9 +1,15 @@
-# Real Walkers | NeoForge 源码工程
+# Godone | NeoForge 源码工程
 
 > [两个自研工程的统一入口](../README.md) · 相机联动请前往 [Real Camera × Touch’n Motion](../real-camera-touch-motion/README.md)。
 
 Minecraft 1.21.1 · Java 21 · NeoForge 21.1.268 · ModDevGradle 2.0.148。
 本工程只维护源文件和测试；Gradle 禁用归档任务。不修改、引入或交付旧 Real Walkers JAR。
+
+## 名称和兼容边界
+
+正式显示名为 **Godone**。为保留存档、实体、物品和依赖引用，现阶段显示名更新，注册 ID 仍为 `realwalkers`，不移除旧命名空间。视野/相机兼容作为可选独立模组维护；城市、阵营、NPC 与交通规则属于 Godone。
+
+双马篷车二挡目标最高 8 格/秒，并限制在两匹马中较慢者单骑速度的九成；一挡、原生碰撞与转向保持不变，不假定货重减速。Trotting Wagons 兼容是可选功能，先保持关闭；用原档完成原速录像后，才启用 `-Dgodone.conestogaSpeedCompat=true` 实测。
 
 ## 来源
 
