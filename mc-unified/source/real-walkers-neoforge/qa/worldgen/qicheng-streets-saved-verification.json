@@ -1,0 +1,262 @@
+{
+  "connected_with_half_blocks_in_saved_height_model": {
+    "north": true,
+    "south": true,
+    "east": true,
+    "northwest": true,
+    "west_basin": true,
+    "southeast": true,
+    "southwest": true,
+    "west_north_local": true,
+    "north_cross": true,
+    "north_east_local": true,
+    "north_east_loop": true,
+    "east_park_cross": true,
+    "east_inner_loop": true,
+    "east_park_rim": true,
+    "east_park_join": true,
+    "lower_field_link": true,
+    "lower_field_loop": true,
+    "southwest_inner": true,
+    "west_bank_loop": true,
+    "southwest_local": true,
+    "southcentral_link": true
+  },
+  "connected_with_one_block_in_saved_height_model": {
+    "north": true,
+    "south": true,
+    "east": true,
+    "northwest": true,
+    "west_basin": true,
+    "southeast": true,
+    "southwest": true,
+    "west_north_local": true,
+    "north_cross": true,
+    "north_east_local": true,
+    "north_east_loop": true,
+    "east_park_cross": true,
+    "east_inner_loop": true,
+    "east_park_rim": true,
+    "east_park_join": true,
+    "lower_field_link": true,
+    "lower_field_loop": true,
+    "southwest_inner": true,
+    "west_bank_loop": true,
+    "southwest_local": true,
+    "southcentral_link": true
+  },
+  "counts": {
+    "protected": 6,
+    "occupied_or_not_loaded": 14,
+    "blocks_written": 41697,
+    "road_columns": 10240,
+    "ramps": 553,
+    "foundation_columns": 1191,
+    "foundation_edit_columns": 1041,
+    "floor_columns": 5370,
+    "district_floor_columns": 3723,
+    "district_road_columns": 3761
+  },
+  "water_unchanged": true,
+  "checked_wall": {
+    "wall_floor_columns": 7344,
+    "outer_wall_columns": 1244,
+    "walk_clear_columns": 4896,
+    "inner_guard_columns": 1204,
+    "lap_trace": false
+  },
+  "paths": {
+    "north": {
+      "existing_or_outside_new_plan": 23,
+      "checked_paving": 74
+    },
+    "south": {
+      "existing_or_outside_new_plan": 30,
+      "checked_paving": 155
+    },
+    "east": {
+      "existing_or_outside_new_plan": 22,
+      "checked_paving": 151
+    },
+    "northwest": {
+      "existing_or_outside_new_plan": 11,
+      "checked_paving": 130
+    },
+    "west_basin": {
+      "existing_or_outside_new_plan": 20,
+      "checked_paving": 117
+    },
+    "southeast": {
+      "checked_paving": 149
+    },
+    "southwest": {
+      "checked_paving": 145
+    },
+    "west_north_local": {
+      "checked_paving": 69
+    },
+    "north_cross": {
+      "checked_paving": 97
+    },
+    "north_east_local": {
+      "checked_paving": 101
+    },
+    "north_east_loop": {
+      "checked_paving": 61
+    },
+    "east_park_cross": {
+      "checked_paving": 65
+    },
+    "east_inner_loop": {
+      "checked_paving": 113
+    },
+    "east_park_rim": {
+      "checked_paving": 81
+    },
+    "east_park_join": {
+      "checked_paving": 45
+    },
+    "lower_field_link": {
+      "checked_paving": 77
+    },
+    "lower_field_loop": {
+      "checked_paving": 65
+    },
+    "southwest_inner": {
+      "checked_paving": 81
+    },
+    "west_bank_loop": {
+      "checked_paving": 41
+    },
+    "southwest_local": {
+      "checked_paving": 33
+    },
+    "southcentral_link": {
+      "checked_paving": 101
+    }
+  },
+  "unverified_examples": [
+    [
+      -4203,
+      12246,
+      7,
+      "protected"
+    ],
+    [
+      -4203,
+      12247,
+      7,
+      "protected"
+    ],
+    [
+      -4203,
+      12248,
+      7,
+      "protected"
+    ],
+    [
+      -3997,
+      12197,
+      7,
+      "protected"
+    ],
+    [
+      -3996,
+      12197,
+      7,
+      "protected"
+    ],
+    [
+      -3995,
+      12197,
+      7,
+      "protected"
+    ],
+    [
+      -4063,
+      12417,
+      2,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4063,
+      12418,
+      2,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4235,
+      12307,
+      7,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4235,
+      12308,
+      7,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3987,
+      12197,
+      7,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3986,
+      12197,
+      7,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3985,
+      12197,
+      7,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3970,
+      12458,
+      7,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3969,
+      12458,
+      7,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3972,
+      12209,
+      4,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3972,
+      12210,
+      4,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -3972,
+      12211,
+      4,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4052,
+      12414,
+      2,
+      "occupied_or_not_loaded"
+    ],
+    [
+      -4051,
+      12414,
+      2,
+      "occupied_or_not_loaded"
+    ]
+  ],
+  "saved_mismatch_count": 0,
+  "first_mismatches": []
+}
