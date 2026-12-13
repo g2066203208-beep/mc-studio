@@ -33,7 +33,8 @@
     "PortalDestinationVeilFingerprintMixin",
     "PortalSodiumDrawProofMixin",
     "SplitAxisCreateWorldAccess",
-    "PortalCloudRendererAccess"
+    "PortalCloudRendererAccess",
+    "AtlasNationIconMixin"
   ],
   "injectors": {
     "defaultRequire": 0
