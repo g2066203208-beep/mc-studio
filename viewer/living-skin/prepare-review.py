@@ -14,6 +14,31 @@ PUPILLESS = {
     246: ('0d682f8217a0b6887501e66aa89e367a3cb7cd43247c47ccae7ee45659b075d4', 'protect', [], 'mechanical illuminated visor; boot and armor markings are not pupils'),
     277: ('70dd5c8ceae0c8e08a2c8cbbea0cf2e1cd4a5e727ace434f7e0fd103c25376b3', 'protect', [], 'mechanical illuminated visor; chest decoration is not an eye'),
 }
+# Batch 007: 20 whole-atlas reviewed human white-eye skins; 240 frames per eye validated locally.
+# Ambiguous or multi-face bodies excluded. Preserve all pixels outside the two eye regions.
+PUPILLESS_BATCH_007 = {
+    517: ('a618de3fa714455b9aa79ab55eeb3df9e203f55fcf56f4f91542a1efc8f5ac14', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    977: ('41e367ef03a36e004cb173e640c2ebaf5f5d1dda9e1c8295f6b292452e0252ee', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    1602: ('bcb98e220a5fa0b3ed169c0aadc8909c25fe43893e59c9a787ddc3c25630cada', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    1713: ('34c8b94585a90b65d7c58535de33c8bbdea00f7b7d6d8230ce3a1f3335106416', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    1755: ('7fd72442c2b5ca018265ab4e6f7f577dbe793fba252d9ccefcb71d00defa70c5', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    1819: ('80f3c6c7cbe9a86d12b79ed22c6ff2391d63bc32780af57e3c03068e655488e2', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    1962: ('c1d597c2599d1bf8b1ad3b9cbf8e16cc8f9c51964b924bb4b9be7054ac3806e4', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    1996: ('341ded7d977385f5b1611706964b6971ce83b4638c9f9e69b1607fc5fe1cdf19', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2005: ('f2312b85bf4c2bc4c1ec423c16ed5a1c170865deab73512a1c1efe2e63c57c58', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2010: ('c1d597c2599d1bf8b1ad3b9cbf8e16cc8f9c51964b924bb4b9be7054ac3806e4', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2103: ('a618de3fa714455b9aa79ab55eeb3df9e203f55fcf56f4f91542a1efc8f5ac14', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2110: ('c1d597c2599d1bf8b1ad3b9cbf8e16cc8f9c51964b924bb4b9be7054ac3806e4', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2122: ('3c628623951e5cff036aa38388d2ee52cbac22568193e32f3e760f9db68bc9d1', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2134: ('4baa788e359d9c89e405e3049ee1321177b9390cea53e78ac8c47fbe3d501fc3', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2218: ('2707f696b91156a9a33ed89322a31aa977749367d9b9f539da07ac374194e617', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2490: ('ddfa0e43f5d5f79b0b4a2104f2d3767729bafc5d6e6b0125aa688814fe977699', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2666: ('f2312b85bf4c2bc4c1ec423c16ed5a1c170865deab73512a1c1efe2e63c57c58', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2819: ('ca33daf167c73adf991cf86c079f98dab9257dc2cb44d6b5650d3a5a3f5d8ddd', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2893: ('e217d684fc386e3b5995310c302345cdbd7def4c92fda77d42b53ff1f4908dd3', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+    2917: ('53558134e7d3d632eb525d314d809163da1fdcb0cf7566d1791cac7dccd3d0d9', 'blink', [(9,12,2,1,11,12),(13,12,2,1,12,12)], 'white pupil-free human eyes; original bridge skin lids; full atlas and open/mid/closed frames inspected'),
+}
+PUPILLESS.update(PUPILLESS_BATCH_007)
 def pupil_free_frames(p, x,y,w,h,lx,ly):
     src=np.repeat(np.repeat(p[y:y+h,x:x+w],4,0),4,1)
     lid=p[ly,lx].astype(float)
@@ -59,7 +84,7 @@ tmp.mkdir(parents=True,exist_ok=True)
 draft=tmp/'draft';first=tmp/'audit';after=first/'after';priority=tmp/'priority';final=tmp/'final'
 auto=importlib.import_module('auto-draft');audit=importlib.import_module('full-audit');repair=importlib.import_module('priority_repair');merge=importlib.import_module('merge_priority')
 # Correct the existing production animation before building either catalog.
-apply_pupilless(root, {2861}, production=True)
+apply_pupilless(root, {2861} | set(PUPILLESS_BATCH_007), production=True)
 auto.run(root,qa,draft,0,2985)
 audit.audit(draft,first,root,repair=True);audit.audit(draft,after,root,overlay=first/'repaired-patches')
 for p in (first/'repaired-patches').rglob('*.png'):
