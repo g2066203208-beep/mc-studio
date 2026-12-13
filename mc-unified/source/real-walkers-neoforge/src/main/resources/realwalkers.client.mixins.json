@@ -34,7 +34,8 @@
     "PortalSodiumDrawProofMixin",
     "SplitAxisCreateWorldAccess",
     "PortalCloudRendererAccess",
-    "AtlasNationIconMixin"
+    "AtlasNationIconMixin",
+    "AtlasNationMapScaleMixin"
   ],
   "injectors": {
     "defaultRequire": 0
