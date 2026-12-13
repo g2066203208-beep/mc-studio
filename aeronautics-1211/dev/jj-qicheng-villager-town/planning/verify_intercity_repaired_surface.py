@@ -21,15 +21,16 @@ def read(stage):
 before=read('full');after=read('repair');finish=read('repair2') if (e/'intercity-road-repair2-proof.txt').is_file() else {}
 extra=read('repair3') if (e/'intercity-road-repair3-proof.txt').is_file() else {}
 last=read('repair4') if (e/'intercity-road-repair4-proof.txt').is_file() else {}
+shoulder=read('repair5') if (e/'intercity-road-repair5-proof.txt').is_file() else {}
 saved={};invalid=Counter(); still=[]
-for (x,z) in dict.fromkeys([*before,*finish,*extra,*last]):
+for (x,z) in dict.fromkeys([*before,*finish,*extra,*last,*shoulder]):
  row=before.get((x,z))
  q=x,z
  a=after.get(q)
- f=finish.get(q);r3=extra.get(q);r4=last.get(q)
- candidates=[r for r in (r4,r3,f,a,row) if r and r['outcome']=='verified']
+ f=finish.get(q);r3=extra.get(q);r4=last.get(q);r5=shoulder.get(q)
+ candidates=[r for r in (r5,r4,r3,f,a,row) if r and r['outcome']=='verified']
  if not candidates:
-  most=r4 or r3 or f or a or row
+  most=r5 or r4 or r3 or f or a or row
   still.append([x,z,most['outcome']]);continue
  ok=False
  for r in candidates:
@@ -71,7 +72,7 @@ def test(required_shoulder):
    dist[v]=alt;prev[v]=p;heapq.heappush(Q,(alt+math.dist(v,target),v))
  return None,len(dist),min(dist,key=lambda p:p[0])
 walk,n,ahead=test(0);corridor,m,wagenfront=test(2);minimum,small,smallfront=test(1)
-o={'saved_pavement_with_headroom':len(saved),'audited_candidates':len(set(before)|set(finish)|set(extra)|set(last)),
+o={'saved_pavement_with_headroom':len(saved),'audited_candidates':len(set(before)|set(finish)|set(extra)|set(last)|set(shoulder)),
    'missing_or_protected':len(still),'anvil_conflicts':dict(invalid),
    'pure_pavement_connected_for_walking':bool(walk),'pavement_nodes_reached_walking':n,'first_walk_frontier':ahead,
    'five_wide_margin_path_exists':bool(corridor),'three_wide_margin_path_exists':bool(minimum),'three_wide_reached_nodes':small,'three_wide_end_of_reach':smallfront,'margin_nodes_reached':m,'first_cart_clearance_frontier':wagenfront,

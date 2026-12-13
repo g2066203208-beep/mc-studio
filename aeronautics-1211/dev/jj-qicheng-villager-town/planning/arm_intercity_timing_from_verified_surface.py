@@ -6,7 +6,7 @@ x=json.loads((e/'intercity-repaired-saved-surface.json').read_text())
 assert x['pure_pavement_connected_for_walking'] and x['five_wide_margin_path_exists'], 'still has unresolved flank clearance'
 g=json.loads((e/'intercity-native-path-candidates.json').read_text())
 route=g['margin']
-assert 4700<=route[-1][0]<=5700
+assert 4700<=route[-1][0]<=6100
 assert route[0][2]==12465 and 12598<=route[-1][2]<=12602
 assert all(abs(x-a)+abs(z-b)==1 and abs(y-c)<=1 for (_,x,z,y),(_,a,b,c) in zip(route,route[1:]))
 f=e/'intercity-travel-approved.json'

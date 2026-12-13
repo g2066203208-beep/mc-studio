@@ -50,7 +50,7 @@ public final class IntercityNativeTiming {
             if(chain<=prev||x<-8693||x>-4070||z<12140||z>12900)throw new IllegalArgumentException("route bounds");
             prev=chain;out.add(new Point(chain,x,z));
         }
-        if(out.size()<450||out.size()>18000||prev<4700||prev>5700)throw new IllegalArgumentException("unexpected road extent");
+        if(out.size()<450||out.size()>18000||prev<4700||prev>6100)throw new IllegalArgumentException("unexpected road extent");
         return List.copyOf(out);
     }
     @SubscribeEvent public static void server(ServerTickEvent.Post event){

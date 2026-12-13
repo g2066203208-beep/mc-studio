@@ -29,7 +29,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class QichengIntercityRoad {
     private static final String MODE=System.getProperty("realwalkers.intercityRoad","");
-    private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW,REPAIR=Set.of("repair","repair2","repair3","repair4").contains(MODE);
+    private static final boolean REVIEW=MODE.equals("review"),PILOT=MODE.equals("pilot")||REVIEW,REPAIR=Set.of("repair","repair2","repair3","repair4","repair5").contains(MODE);
     private static final boolean RESUME=Boolean.getBoolean("realwalkers.intercityRoadResume");
     private static final Path RESUME_INPUT=Path.of("planning/intercity-road-full-resume.tsv");
     private static final Path ARM=Path.of(".intercity-road-"+MODE);

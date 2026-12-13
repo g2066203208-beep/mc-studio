@@ -8,7 +8,7 @@ w=Path(sys.argv[1]);sys.path.insert(0,sys.argv[2])
 from read_saved_block import read_chunk
 e=w/'evidence';r=w/'saves/Qicheng/region'
 paved={}
-for l in (e/'intercity-verified-paving.tsv').read_text().splitlines():
+for l in (e/(sys.argv[3] if len(sys.argv)>3 else 'intercity-verified-paving.tsv')).read_text().splitlines():
  x,z,h=map(int,l.split());paved[x,z]=h
 @lru_cache(160)
 def c(x,z):
@@ -84,6 +84,9 @@ while queue:
   if px*dx+pz*dz==0:
    lanes.update((u-i*pz,v+i*px) for i in (-1,1))
   for a,b in lanes:
+   radial=max(abs(a-u),abs(b-v))
+   existing=paved.get((a,b))
+   if existing is not None and abs(existing-h)<=radial:continue
    ok=acceptable(a,b,h)
    if ok is None:break
    score,wet=ok
@@ -120,5 +123,6 @@ assert len(fix)<1200, 'proposed widening should be small and local'
 (e/'intercity-shoulder-clearance-plan.json').write_text(json.dumps(dict(
  path_nodes=len(p),repair_cells=len(fix),conflicting_requirements=conflicts,
  note='finishing pass only, geometry not an actual wagon run'),indent=2)+'\n')
-(w/'planning/intercity-road-repair4.tsv').write_text(''.join('\t'.join(map(str,q))+'\n' for q in fix))
+(w/'planning/intercity-road-repair5.tsv').write_text(''.join('\t'.join(map(str,q))+'\n' for q in fix))
+(e/'intercity-wagon-shoulder-guideline.json').write_text(json.dumps([[i,x,z,center_height(x,z)] for i,(x,z) in enumerate(p)],separators=(',',':'))+'\n')
 print(len(p),len(fix),len(conflicts))
