@@ -29,5 +29,8 @@
   "item.realwalkers.angel_coin_4": "4 阶天使币",
   "item.realwalkers.angel_coin_5": "5 阶天使币",
   "item.realwalkers.angel_coin_6": "6 阶天使币",
-  "item.realwalkers.angel_coin.value": "面值：%s 枚 1 阶天使币"
+  "item.realwalkers.angel_coin.value": "面值：%s 枚 1 阶天使币",
+  "item.realwalkers.angel_wallet": "天使币钱包",
+  "item.realwalkers.angel_wallet.empty": "空钱包",
+  "curios.identifier.angel_wallet": "钱包"
 }

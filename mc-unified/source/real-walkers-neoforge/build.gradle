@@ -15,7 +15,7 @@ def dependencyNames = [
   'iris-neoforge-1.8.14-beta.1+mc1.21.1.jar',
   'sodium-neoforge-0.8.13+mc1.21.1.jar',
 ]
-repositories { maven { url='https://maven.neoforged.net/releases' }; mavenCentral() }
+repositories { maven { url='https://maven.neoforged.net/releases' }; maven { url='https://maven.theillusivec4.top/' }; mavenCentral() }
 tasks.register('unpackCreateCompileDependencies', Sync) {
   if (modDir.isPresent()) {
     def create = new File(modDir.get(), dependencyNames[0])
@@ -27,6 +27,9 @@ tasks.register('unpackCreateCompileDependencies', Sync) {
   into(layout.buildDirectory.dir('third-party/create'))
 }
 dependencies {
+  def localCurios = modDir.isPresent() ? new File(modDir.get(), 'curios-neoforge-9.6.1+1.21.1.jar') : null
+  if (localCurios != null && localCurios.isFile()) compileOnly files(localCurios)
+  else compileOnly 'top.theillusivec4.curios:curios-neoforge:9.6.1+1.21.1:api'
   compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
   if (modDir.isPresent()) compileOnly files(dependencyNames.collect { new File(modDir.get(), it) })
   compileOnly files(tasks.named('unpackCreateCompileDependencies').map { it.destinationDir }).asFileTree.matching { include '*.jar' }

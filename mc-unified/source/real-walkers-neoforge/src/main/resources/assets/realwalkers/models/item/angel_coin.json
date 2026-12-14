@@ -1,7 +1,7 @@
 {
   "ambientocclusion": false,
   "textures": {
-    "particle": "#edge"
+    "particle": "#native_metal"
   },
   "elements": [
     {
@@ -23,7 +23,7 @@
             16,
             16
           ],
-          "texture": "#edge"
+          "texture": "#native_metal"
         },
         "down": {
           "uv": [
@@ -32,7 +32,7 @@
             16,
             16
           ],
-          "texture": "#edge"
+          "texture": "#native_metal"
         },
         "east": {
           "uv": [
@@ -41,7 +41,7 @@
             16,
             16
           ],
-          "texture": "#edge"
+          "texture": "#native_metal"
         },
         "west": {
           "uv": [
@@ -50,7 +50,7 @@
             16,
             16
           ],
-          "texture": "#edge"
+          "texture": "#native_metal"
         },
         "north": {
           "uv": [
@@ -59,8 +59,54 @@
             16,
             16
           ],
-          "texture": "#front"
+          "texture": "#native_metal"
         },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#native_metal"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        2,
+        6.99
+      ],
+      "to": [
+        14,
+        14,
+        6.99
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#front"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        2,
+        9.01
+      ],
+      "to": [
+        14,
+        14,
+        9.01
+      ],
+      "faces": {
         "south": {
           "uv": [
             0,

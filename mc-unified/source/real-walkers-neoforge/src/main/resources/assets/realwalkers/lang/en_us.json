@@ -29,5 +29,8 @@
   "item.realwalkers.angel_coin_4": "Angel Coin · Tier 4",
   "item.realwalkers.angel_coin_5": "Angel Coin · Tier 5",
   "item.realwalkers.angel_coin_6": "Angel Coin · Tier 6",
-  "item.realwalkers.angel_coin.value": "Value: %s tier-I coins"
+  "item.realwalkers.angel_coin.value": "Value: %s tier-I coins",
+  "item.realwalkers.angel_wallet": "Angel Wallet",
+  "item.realwalkers.angel_wallet.empty": "Empty",
+  "curios.identifier.angel_wallet": "Wallet"
 }
