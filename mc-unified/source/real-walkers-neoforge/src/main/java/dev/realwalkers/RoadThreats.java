@@ -14,10 +14,11 @@ final class RoadThreats {
     private static final Map<Walker,State> ACTIVE=new WeakHashMap<>();
     private static final class State {long scanAt,retryAt,nextSwing;Mob hostile;boolean defending;}
     private RoadThreats(){}
-    static boolean isEscort(Walker w){return ON&&w.getPersistentData().getBoolean(ESCORT);}
+    static boolean enabled(){return ON||CityGateGuards.active();}
+    static boolean isEscort(Walker w){return enabled()&&w.getPersistentData().getBoolean(ESCORT);}
     static void forget(Walker w){ACTIVE.remove(w);}
     static Mob nearby(ServerLevel level,Walker w,long tick){
-        if(!ON||w.isPassenger())return null;
+        if(!enabled()||w.isPassenger())return null;
         var st=ACTIVE.computeIfAbsent(w,key->new State());
         if(tick>=st.scanAt){
             st.scanAt=tick+18+Math.floorMod(w.getUUID().hashCode(),12);
