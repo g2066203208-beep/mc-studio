@@ -164,7 +164,10 @@ public final class DwarfGrandMineBuild {
                 if(old.is(Blocks.BEDROCK))continue;
                 boolean wet=!old.getFluidState().isEmpty();
                 if(pass==0){
-                    var ore=DwarfOreVeins.oreAt(x,y,z,old,w.getSeed()+41);
+                    var ore=DwarfOreVeins.oreAt(x,y>=82?y+144:y,z,old,w.getSeed()+41);
+                    if(y>4&&ore!=null&&(ore.is(Blocks.DIAMOND_ORE)||ore.is(Blocks.DEEPSLATE_DIAMOND_ORE))) {
+                        ore=old.is(Blocks.STONE)?Blocks.GOLD_ORE.defaultBlockState():Blocks.DEEPSLATE_GOLD_ORE.defaultBlockState();
+                    }
                     if(ore!=null&&w.setBlock(p,ore,flags)){veins++;continue;}
                     if(DwarfGrandMineShape.lampAt(x,y,z)&&w.setBlock(p,Blocks.OCHRE_FROGLIGHT.defaultBlockState(),flags)){lamps++;continue;}
                     if(old.isAir()||wet||!old.blocksMotion()){
