@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class DwarfWallSpiralBuild {
     private static final boolean ON=Boolean.getBoolean("godone.dwarfWallSpiralBuild");
-    private static final Path ARM=Path.of(".dwarf-wall-spiral"), DIR=Path.of("evidence/dwarf-wall-spiral-654");
+    private static final Path ARM=Path.of(".dwarf-wall-spiral"), DIR=Path.of("evidence/dwarf-wall-spiral-655");
     private static final int X=-8608,Y=227,Z=8864,FLOOR=195,RX=84,RY=46,RZ=116;
     private static final TicketType<ChunkPos> LOAD=TicketType.create("godone_dwarf_hall",Comparator.comparingLong(ChunkPos::toLong),1000);
     private static final List<ChunkPos> chunks=new ArrayList<>();
@@ -46,7 +46,7 @@ public final class DwarfWallSpiralBuild {
     private static int minimumTerrain=Integer.MAX_VALUE, minimumCover=Integer.MAX_VALUE;
     private static boolean placing;
     private static final Path RESUME_FILE=DIR.resolve("resume.tsv");
-    private static final Path FILM=Path.of(System.getProperty("godone.dwarfFilm","evidence/dwarf-wall-spiral-654"));
+    private static final Path FILM=Path.of(System.getProperty("godone.dwarfFilm","evidence/dwarf-wall-spiral-655"));
     private static long lastEdit;
     private static volatile boolean closeClient;
     private static int filmPhase;
@@ -120,13 +120,20 @@ public final class DwarfWallSpiralBuild {
                 }
                 if(filmPhase==2){
                     int dt=t-closedAt;
-                    if(dt<400 && dt%2==0){
-                        double u=dt/400.0;
-                        cam.connection.teleport(X+22*Math.cos(u*3.4),231+2*Math.sin(u*Math.PI),Z-57+101*u,
-                                (float)(64+138*u),(float)(-7+13*u));
+                    if(dt<680 && dt%2==0){
+                        if(dt<410){
+                            double u=dt/410.0;
+                            double a=Math.PI*(1.63+2*u);
+                            cam.connection.teleport(X+22*Math.cos(a),231+3*Math.sin(u*6.283),Z+29*Math.sin(a),
+                                    (float)(Math.toDegrees(a)-90),(float)(-5+9*Math.sin(u*6.283)));
+                        }else{
+                            double u=(dt-410)/270.0;
+                            double y=197-246*Math.min(1,u*1.2);
+                            cam.connection.teleport(X+19.5,y,Z+65.5,(float)(100+70*u),(float)(u<.75?72:((1-u)*100)));
+                        }
                         return;
                     }
-                    if(dt>=425){
+                    if(dt>=694){
                         Files.writeString(FILM.resolve("shot-done"),"movement capture complete");
                         closedAt=t;filmPhase=3;return;
                     }

@@ -27,7 +27,7 @@ final class DwarfWallSpiralPlan {
     }
     static Map<BlockPos,BlockState> build(){
         var d=new DwarfWallSpiralPlan();
-        d.spiral(); d.waterworks();
+        d.spiral(); d.gradeSteps(); d.waterworks();
         return d.edits;
     }
     private static double height(double t) {
@@ -62,6 +62,22 @@ final class DwarfWallSpiralPlan {
                 for(int y2=y-5;y2<=y-2;y2++)block(nx,y2,nz,CUT);
             }
             if(i%47==18&&i>28&&i<1380)wallRoom(a,y);
+        }
+    }
+    private void gradeSteps(){
+        for(int i=1;i<=1440;i++){
+            double t=i/720.0;
+            int y=(int)Math.floor(height(t));
+            if(y==(int)Math.floor(height((i-1)/720.0)))continue;
+            double a=angle(t), vx=Math.cos(a), vz=Math.sin(a), k=scale(y);
+            int x=(int)Math.round(vx*84*k*.93),z=(int)Math.round(vz*116*k*.93);
+            Direction face=Math.abs(vx)>=Math.abs(vz)?(vx>0?Direction.SOUTH:Direction.NORTH):(vz>0?Direction.WEST:Direction.EAST);
+            for(int w=-2;w<=2;w++){
+                int xx=x+(face.getAxis()==Direction.Axis.Z?w:0), zz=z+(face.getAxis()==Direction.Axis.X?w:0);
+                var at=new BlockPos(X+xx,y-1,Z+zz);
+                if(edits.get(at)==DARK||edits.get(at)==TUFF)block(xx,y-1,zz,
+                    Blocks.TUFF_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,face));
+            }
         }
     }
     private void wallRoom(double a,int y){
