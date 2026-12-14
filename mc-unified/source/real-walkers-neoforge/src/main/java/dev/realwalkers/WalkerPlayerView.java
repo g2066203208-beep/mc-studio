@@ -153,8 +153,11 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
       return this.source != null && this.source.isZombieAppearance();
    }
 
-   public boolean isModelPartShown(PlayerModelPart var1) {
-      return this.zombieAppearance() || super.isModelPartShown(var1);
+   @Override
+   public boolean isModelPartShown(PlayerModelPart part) {
+      // A render proxy never receives the player's model-customisation packet.
+      // Draw the six skin overlays; their original alpha still controls coverage.
+      return this.zombieAppearance() || part != PlayerModelPart.CAPE || super.isModelPartShown(part);
    }
 
    public boolean isSpectator() {
