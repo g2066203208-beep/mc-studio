@@ -36,6 +36,13 @@ public final class RoadTravelers {
         new Slot("qicheng-walker",.095,1,1,"foot"),new Slot("marsh-friends",.46,2,-1,"foot"),
         new Slot("mech-walker",.90,1,-1,"foot"),new Slot("mech-couriers",.945,2,-1,"foot"),
         new Slot("intercity-quartermaster",.61,1,1,"handcart"),new Slot("mechanical-return-hauler",.96,1,-1,"handcart"));
+    private static final List<Slot> WAYSIDE=List.of(
+        new Slot("wayside-relay-couriers",.948,2,1,"foot"),
+        new Slot("wayside-return",.962,1,-1,"foot"),
+        new Slot("wayside-night-relay",.973,1,-1,"foot"),
+        new Slot("wayside-freight",.949,1,1,"handcart"));
+    private static boolean waysideEnabled;
+    private static List<Slot> activeSchedule=List.of();
     private static final List<Slot> QA=List.of(new Slot("qa-friends",.034,2,1,"foot"),
         new Slot("qa-solitary",.055,1,-1,"foot"),new Slot("qa-hauler",.053,1,-1,"handcart"));
     private record Slot(String key,double start,int size,int dir,String kind) {}
@@ -53,7 +60,7 @@ public final class RoadTravelers {
     public static List<BlockPos> registeredRoad(){return road;}
 
     @SubscribeEvent public static void start(ServerStartedEvent event){
-        road=List.of();live.clear();admitted.clear();retries.clear();obstructions.clear();latestSpawn=0;nextProbePrint=0;pathQueries=0;roundRobin=0;
+        road=List.of();waysideEnabled=false;activeSchedule=schedule;live.clear();admitted.clear();retries.clear();obstructions.clear();latestSpawn=0;nextProbePrint=0;pathQueries=0;roundRobin=0;
         var s=event.getServer();var root=s.getWorldPath(LevelResource.ROOT).resolve("data");
         if(!Boolean.getBoolean("godone.intercityTravelers")&&!Files.isRegularFile(root.resolve("godone-city-gate-posts.tsv")))return;
         roster=root.resolve("godone-intercity-admitted.tsv");
@@ -72,6 +79,11 @@ public final class RoadTravelers {
             if(p.size()<8)throw new IllegalArgumentException("road has too few points");
             if(Files.isRegularFile(roster))for(String row:Files.readAllLines(roster))if(!row.isBlank())admitted.add(UUID.fromString(row));
             road=List.copyOf(p);
+            waysideEnabled=p.size()>=5450&&Boolean.getBoolean("godone.mechanicalWaysideService")
+                &&Files.isRegularFile(root.resolve("godone-road-night-camps.tsv"));
+            if(waysideEnabled){
+                var ordered = new ArrayList<>(WAYSIDE);ordered.addAll(schedule);activeSchedule=List.copyOf(ordered);
+            }
             LogUtils.getLogger().info("GODONE_INTERCITY_TRAFFIC points={} permanent roster={} max paths/tick slice={}",road.size(),admitted.size(),MAX_PATHS);
         }catch(Exception ex){LogUtils.getLogger().warn("Godone intercity travelers disabled",ex);}
     }
@@ -112,7 +124,7 @@ public final class RoadTravelers {
         }
         if(t%60==0 && t-latestSpawn>=(Boolean.getBoolean("godone.intercityTrafficProbe")?60:140) && live.size()<MAX_LIVE &&
                 (server.getCurrentSmoothedTickTime()<48||Boolean.getBoolean("godone.intercityTrafficProbe"))){
-            var table=Boolean.getBoolean("godone.intercityTrafficProbe")?QA:schedule;
+            var table=Boolean.getBoolean("godone.intercityTrafficProbe")?QA:activeSchedule;
             int shift=Boolean.getBoolean("godone.intercityTrafficProbe")?0:level.random.nextInt(table.size());
             for(int i=0;i<table.size();i++){
                 Slot slot=table.get((i+shift)%table.size());
@@ -208,7 +220,10 @@ public final class RoadTravelers {
         }
         var rest=RoadTravelerSocial.rest(w,npc,road.get(at),tick);
         if(rest != RoadTravelerSocial.Rest.PASS) return rest == RoadTravelerSocial.Rest.PATH;
-        if(at==0&&dir<0||at==road.size()-1&&dir>0){
+        boolean wayside=road.size()>=5450&&n.getString(TRIP).startsWith("wayside-");
+        int routeMin=wayside?(int)((road.size()-1)*.938):0;
+        int routeMax=wayside?(int)((road.size()-1)*.977):road.size()-1;
+        if(at<=routeMin&&dir<0||at>=routeMax&&dir>0){
             if("handcart".equals(n.getString(MODE))){nav.stop();return false;} // do not U-turn a coupled cart in a one-block space
             dir=-dir;n.putInt(DIRECTION,dir);
             n.putLong("GodoneIntercityPause",tick+80+25*n.getInt(MEMBER));
@@ -232,7 +247,7 @@ public final class RoadTravelers {
                 }
             }
         }
-        int openIndex=Math.clamp(at+dir*gait.segment(),0,road.size()-1);
+        int openIndex=Math.clamp(at+dir*gait.segment(),routeMin,routeMax);
         boolean wide=leader!=null&&feet(w,openIndex,dir,4.4)!=null&&feet(w,openIndex,dir,2.85)!=null;
         boolean pair=RoadCrowdPolicy.paired(leader!=null,wide,leaderDistance);
         boolean file=leader!=null&&!pair&&leaderDistance<10;
@@ -245,7 +260,7 @@ public final class RoadTravelers {
         // Progressively shorten the segment; keep the preferred shoulder, rather than
         // zigzagging between sides every tick. No detour search beyond the loaded road.
         for(int length=delta;length>=1&&g==null;length-=2){
-            int ii=Math.clamp(at+dir*length,0,road.size()-1);
+            int ii=Math.clamp(at+dir*length,routeMin,routeMax);
             if(ii==at)continue;
             for(double width:new double[]{shoulder,3.35,2.65}){
                 BlockPos p=feet(w,ii,dir,width);
