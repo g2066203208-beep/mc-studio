@@ -37,7 +37,8 @@ def make(base,frames):
     k,closed=max(active,key=lambda p:p[0])
     half=min((x for x in active if x[0]>0),key=lambda p:abs(p[0]-max(1,k/2)))[1]
     carrier=base.copy()
-    for i,h in enumerate((half,closed)):
+    # ETF face1/face3 are fully closed; face2/face4 are half closed.
+    for i,h in enumerate((closed,half)):
         carrier.paste(h.crop(COORDS[0]),DEST[2*i])
         carrier.paste(h.crop(COORDS[1]),DEST[2*i+1])
     for xy in OPT:carrier.putpixel(xy,(0,0,0,0))
