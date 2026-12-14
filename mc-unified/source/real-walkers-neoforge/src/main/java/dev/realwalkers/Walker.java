@@ -508,6 +508,7 @@ public final class Walker extends PathfinderMob {
 
    protected void customServerAiStep() {
       super.customServerAiStep();
+      if (RoadTravelers.ownsMotion(this)) return; // the traffic scheduler owns this walker only
       if (this.level() instanceof ServerLevel level && this.tickCount % 120 == 0 && this.assignedSkinKey().isEmpty()) {
          String skin = dev.realwalkers.skins.NpcSkinReservations.assign(level, this.getUUID());
          if (!skin.isEmpty()) this.entityData.set(NPC_SKIN_KEY, skin);

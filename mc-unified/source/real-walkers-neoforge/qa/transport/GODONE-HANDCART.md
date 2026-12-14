@@ -1,0 +1,9 @@
+# Godone NPC handcart
+
+Implemented as a real, independently persisted `realwalkers:handcart` entity. It uses native collision movement and block atlas art; no third-party cart mod is required. Both the Walker and cart persist the other UUID, and the cart stores a genuine 27-slot accessible inventory. No dummy passengers or stand-ins are spawned.
+
+- Operator: `/godone_handcart hitch <walker>` creates a cart on dry, loaded and clear ground behind one unhitched Walker. Then use a regular Walker navigation job. `/godone_handcart detach <cart>` drops the linkage without destroying cargo; the Walker must be loaded.
+- Optional local example: set both `-Dgodone.roadsideWalkers=true` and `-Dgodone.roadsideHandcartSite=mech-approach` to hitch the existing low-density surveyed pilot Walker, with no separate mob. It parks upon reaching the far endpoint; a cart does not reverse across a one-wide footpath.
+- Integration: `Handcart.hitchNew(level,walker,departureYaw)` checks spawn clearance. `Handcart.towReady(level,walker)` is the route driver's loaded, unblocked linked-cart constraint. Yaw is vanilla 0=south, -90=east.
+- The cart follows the Walker's actual trailing path rather than swiveling behind an abrupt yaw. It moves conservatively over supported corners with a capped pace. Loss of footing, water, obstruction, missing cart/puller, or excess distance causes waiting without teleporting, loading distant chunks, or duplicating carts.
+- Compilation and deterministic trail tests are not live acceptance. Validate real cargo and a sustained coupled drive on the same loaded road, then obstruction stopping, save/reload identity and cargo, and safe handoff. A separate intercity route driver must supply the verified long route; the small known roadside demo by itself does not prove city-to-city travel.

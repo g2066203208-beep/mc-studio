@@ -24,6 +24,11 @@ public final class Walkers {
       () -> Builder.of(Walker::new, MobCategory.MISC).sized(0.6F, 1.8F).eyeHeight(1.62F).clientTrackingRange(8).updateInterval(3).build("realwalkers:walker")
    );
 
+   public static final Supplier<EntityType<dev.realwalkers.transport.Handcart>> HANDCART = ENTITIES.register(
+      "handcart",
+      () -> Builder.of(dev.realwalkers.transport.Handcart::new, MobCategory.MISC).sized(.88F, .87F).clientTrackingRange(10).updateInterval(2).build("realwalkers:handcart")
+   );
+
    public Walkers(IEventBus var1) {
       RestoredUndeadItems.register(var1);
       ENTITIES.register(var1);
