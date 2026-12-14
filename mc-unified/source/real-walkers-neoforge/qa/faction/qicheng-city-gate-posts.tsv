@@ -1,0 +1,5 @@
+# id faction gateX gateY gateZ postX postY postZ (tab separated)
+qicheng_south_west	village	-4088	96	12461	-4097	96	12470
+qicheng_south_east	village	-4088	96	12461	-4079	96	12470
+mechanical_east_south	mechanical	-8680	118	12600	-8673	118	12609
+mechanical_east_north	mechanical	-8680	118	12600	-8672	119	12591
