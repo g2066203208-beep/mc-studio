@@ -47,7 +47,7 @@ public final class Handcart extends Entity {
     /** Route drivers pause rather than leaving an unloaded or blocked cargo entity behind. */
     public static boolean towReady(ServerLevel level,Walker npc) {
         return ownsCart(npc) && level.getEntity(npc.getPersistentData().getUUID(NPC_CART)) instanceof Handcart c
-                && c.attachedTo(npc) && c.blockedTicks<2 && c.distanceToSqr(npc)<=ENVELOPE*ENVELOPE;
+                && c.attachedTo(npc) && c.distanceToSqr(npc)<=ENVELOPE*ENVELOPE;
     }
 
     /** Explicit resource- and terrain-checked spawn. Cart and walker bind each other's UUID. */

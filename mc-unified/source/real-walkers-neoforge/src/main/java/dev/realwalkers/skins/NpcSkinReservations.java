@@ -25,13 +25,29 @@ public final class NpcSkinReservations extends SavedData {
     private static final Factory<NpcSkinReservations> FACTORY =
         new Factory<>(NpcSkinReservations::new, NpcSkinReservations::load);
     private static volatile List<NpcSkinCatalog.Skin> catalog = List.of();
+    private static NpcSkinReservations stagedQa;
     private final Map<UUID, NpcSkinCatalog.Skin> assignments = new HashMap<>();
     private final HashSet<String> used = new HashSet<>();
 
     @SubscribeEvent public static void start(ServerStartedEvent event) {
         catalog = List.of();
         var path = event.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-qualified-npc-skins.tsv");
-        if (!Files.isRegularFile(path)) return;
+        stagedQa = null;
+        if (!Files.isRegularFile(path)) {
+            // Staged previews never become qualified reservations or alter the save journal.
+            if (!Boolean.getBoolean("godone.qa.stagedNpcSkins")) return;
+            var preview = path.resolveSibling("godone-qualified-npc-skins.staging.tsv");
+            if (!Files.isRegularFile(preview)) return;
+            try {
+                if (Files.size(preview) > 2048) throw new IllegalArgumentException("oversized QA skin manifest");
+                catalog = NpcSkinCatalog.decodeStagedQa(Files.readAllLines(preview));
+                stagedQa = new NpcSkinReservations();
+                LogUtils.getLogger().warn("GODONE_NPC_SKIN_QA_UNVERIFIED {} (session only)", catalog.size());
+            } catch (Exception ex) {
+                LogUtils.getLogger().warn("Godone left the staged NPC skin preview inactive", ex);
+            }
+            return;
+        }
         try {
             if (Files.size(path) > 2_000_000) throw new IllegalArgumentException("oversized skin catalog");
             catalog = NpcSkinCatalog.decode(Files.readAllLines(path));
@@ -41,13 +57,14 @@ public final class NpcSkinReservations extends SavedData {
         }
     }
 
-    @SubscribeEvent public static void stop(ServerStoppingEvent event) { catalog = List.of(); }
+    @SubscribeEvent public static void stop(ServerStoppingEvent event) { catalog = List.of(); stagedQa = null; }
 
     public static String assign(ServerLevel level, UUID id) {
         var available = catalog;
         if (available.isEmpty()) return "";
-        var manager = level.getServer().overworld().getDataStorage();
-        var reservations = manager.computeIfAbsent(FACTORY, "godone_npc_skin_reservations");
+        var qa = stagedQa;
+        var reservations = qa != null ? qa : level.getServer().overworld().getDataStorage()
+            .computeIfAbsent(FACTORY, "godone_npc_skin_reservations");
         var old = reservations.assignments.get(id);
         if (old != null) return old.key();
         if (reservations.used.size() >= 16_384) return "";
@@ -55,7 +72,7 @@ public final class NpcSkinReservations extends SavedData {
         if (chosen == null) return "";
         reservations.assignments.put(id, chosen);
         reservations.used.add(chosen.digest());
-        reservations.setDirty();
+        if (qa == null) reservations.setDirty();
         return chosen.key();
     }
 

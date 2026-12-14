@@ -18,14 +18,22 @@ public final class NpcSkinCatalog {
     }
 
     public static List<Skin> decode(List<String> rows) {
-        if (rows.size() > 16_384) throw new IllegalArgumentException("skin catalog size");
+        return parse(rows, "eye-animation-verified", 16_384);
+    }
+
+    static List<Skin> decodeStagedQa(List<String> rows) {
+        return parse(rows, "awaiting-live-npc-verification", 8);
+    }
+
+    private static List<Skin> parse(List<String> rows, String status, int max) {
+        if (rows.size() > max) throw new IllegalArgumentException("skin catalog size");
         var ids = new HashSet<String>();
         var entries = new ArrayList<Skin>();
         for (String row : rows) {
             if (row.isBlank() || row.startsWith("#")) continue;
             String[] columns = row.split("\t", -1);
             if (columns.length != 3 || !validDigest(columns[0])
-                || !Set.of("wide", "slim").contains(columns[1]) || !"eye-animation-verified".equals(columns[2])
+                || !Set.of("wide", "slim").contains(columns[1]) || !status.equals(columns[2])
                 || !ids.add(columns[0])) throw new IllegalArgumentException("unverified or duplicate skin entry");
             entries.add(new Skin(columns[0], columns[1].equals("slim")));
         }

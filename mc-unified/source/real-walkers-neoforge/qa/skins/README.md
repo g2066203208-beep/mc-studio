@@ -30,3 +30,12 @@ Outputs Godone base, sequence textures, and duration metadata, alongside a
 `godone-qualified-npc-skins.staging.tsv` manifest. No runtime-enabling manifest is
 generated. In-game NPC proof is a separate step. Do not commit imported PNGs
 or generated stage folders from restricted material.
+
+
+To prove staged profiles on actual road NPCs, put a maximum of eight staged rows
+into the exact same-save staging path, install their local resource assets, and
+run the intended client with `-Dgodone.qa.stagedNpcSkins=true`. Qualified
+manifest (if present) takes precedence. Staged assignments are session-only and
+do not write the reservation journal. With the default switch off, staged rows
+are never assigned. The preview cannot load instead of malformed production
+qualification, to avoid hiding configuration errors.

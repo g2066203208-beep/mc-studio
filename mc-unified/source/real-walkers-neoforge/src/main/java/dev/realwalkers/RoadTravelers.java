@@ -2,6 +2,8 @@ package dev.realwalkers;
 
 import com.mojang.logging.LogUtils;
 import dev.realwalkers.transport.Handcart;
+import dev.realwalkers.encounter.PrisonerEscort;
+import dev.realwalkers.transport.RoadCrowdPolicy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -33,23 +35,25 @@ public final class RoadTravelers {
     private static final List<Slot> schedule=List.of(new Slot("qicheng-couriers",.035,2,1,"foot"),
         new Slot("qicheng-walker",.095,1,1,"foot"),new Slot("marsh-friends",.46,2,-1,"foot"),
         new Slot("mech-walker",.90,1,-1,"foot"),new Slot("mech-couriers",.945,2,-1,"foot"),
-        new Slot("intercity-quartermaster",.61,1,1,"handcart"));
+        new Slot("intercity-quartermaster",.61,1,1,"handcart"),new Slot("mechanical-return-hauler",.96,1,-1,"handcart"));
     private static final List<Slot> QA=List.of(new Slot("qa-friends",.034,2,1,"foot"),
-        new Slot("qa-solitary",.055,1,-1,"foot"),new Slot("qa-hauler",.050,1,-1,"handcart"));
+        new Slot("qa-solitary",.055,1,-1,"foot"),new Slot("qa-hauler",.053,1,-1,"handcart"));
     private record Slot(String key,double start,int size,int dir,String kind) {}
     private record Goal(int index,BlockPos feet) {}
     private static List<BlockPos> road=List.of();
     private static final Map<UUID,Walker> live=new LinkedHashMap<>();
     private static final Set<UUID> admitted=new HashSet<>();
     private static final Map<UUID,Long> retries=new HashMap<>();
+    private static final Map<UUID,Integer> obstructions=new HashMap<>();
     private static Path roster;
+    private static int roundRobin;
     private static long latestSpawn, nextProbePrint, pathQueries;
     private RoadTravelers(){}
     public static boolean ownsMotion(Walker walker){return !walker.getPersistentData().getString(TRIP).isEmpty();}
     public static List<BlockPos> registeredRoad(){return road;}
 
     @SubscribeEvent public static void start(ServerStartedEvent event){
-        road=List.of();live.clear();admitted.clear();retries.clear();latestSpawn=0;nextProbePrint=0;pathQueries=0;
+        road=List.of();live.clear();admitted.clear();retries.clear();obstructions.clear();latestSpawn=0;nextProbePrint=0;pathQueries=0;roundRobin=0;
         if(!Boolean.getBoolean("godone.intercityTravelers"))return;
         var s=event.getServer();var root=s.getWorldPath(LevelResource.ROOT).resolve("data");
         roster=root.resolve("godone-intercity-admitted.tsv");
@@ -76,7 +80,7 @@ public final class RoadTravelers {
     }
     @SubscribeEvent public static void remove(EntityLeaveLevelEvent event){
         if(event.getLevel() instanceof ServerLevel && event.getEntity() instanceof Walker w&&ownsMotion(w)){
-            live.remove(w.getUUID(),w);retries.remove(w.getUUID());
+            live.remove(w.getUUID(),w);retries.remove(w.getUUID());obstructions.remove(w.getUUID());
         }
     }
     @SubscribeEvent public static void died(LivingDeathEvent event){
@@ -90,8 +94,11 @@ public final class RoadTravelers {
         var server=event.getServer();var level=server.overworld();int t=server.getTickCount();
         if(road.isEmpty()||t%6!=0)return;
         int remaining=MAX_PATHS;
-        for(var w:new ArrayList<>(live.values())){
-            if(!w.isAlive()||w.level()!=level||w.isPassenger())continue;
+        var actors=new ArrayList<>(live.values());
+        int offset=actors.isEmpty()?0:Math.floorMod(roundRobin++,actors.size());
+        for(int i=0;i<actors.size();i++){
+            var w=actors.get((offset+i)%actors.size());
+            if(!w.isAlive()||w.level()!=level||w.isPassenger()||PrisonerEscort.isCaptive(level,w.getUUID()))continue;
             var mode=w.getPersistentData().getString(MODE);
             if(!"foot".equals(mode)&&!"handcart".equals(mode))continue;
             if("handcart".equals(mode)&&!Handcart.towReady(level,w)){w.getNavigation().stop();continue;}
@@ -133,13 +140,20 @@ public final class RoadTravelers {
     }
     private static boolean trySpawn(ServerLevel level,Slot slot){
         int origin=(int)((road.size()-1)*slot.start);
+        if(!"handcart".equals(slot.kind))return trySpawnAt(level,slot,origin);
+        for(int d:new int[]{0,7,-7,14,-14})
+            if(trySpawnAt(level,slot,Math.clamp(origin+d,1,road.size()-2)))return true;
+        return false;
+    }
+    private static boolean trySpawnAt(ServerLevel level,Slot slot,int origin){
         List<Walker> append=new ArrayList<>();
         for(int j=0;j<slot.size;j++){
             UUID id=id(level,slot,j);
             if(admitted.contains(id)||level.getEntity(id)!=null)return false;
             int at=Math.clamp(origin-slot.dir*(j*3),0,road.size()-1);
             int side=slot.dir;
-            var feet=feet(level,at,side,j%2==1?.75:0);
+            var feet=feet(level,at,side, j%2==1?4.0:3.15);
+            if(feet==null)feet=feet(level,at,side,2.65);
             if(feet==null||!hasAudience(level,Vec3.atBottomCenterOf(feet),true))return false;
             for(var earlier:append)if(earlier.blockPosition().distSqr(feet)<2)return false;
             Walker w=Walkers.TYPE.get().create(level);if(w==null)return false;
@@ -172,9 +186,11 @@ public final class RoadTravelers {
         var nav=npc.getNavigation();var n=npc.getPersistentData();
         int raw=n.getInt(INDEX), at=Math.clamp(raw,0,road.size()-1), dir=n.getInt(DIRECTION)<0?-1:1;
         int target=n.getInt(TARGET);
-        if(target>=0 && target<road.size() && closeAlong(npc,road.get(target))){
+        if(target>=0 && target<road.size() && nav.isDone() && closeAlong(npc,road.get(target))){
             n.putInt(INDEX,target);at=target;n.putInt(TARGET,-1);
         }
+        var rest=RoadTravelerSocial.rest(w,npc,road.get(at),tick);
+        if(rest != RoadTravelerSocial.Rest.PASS) return rest == RoadTravelerSocial.Rest.PATH;
         if(at==0&&dir<0||at==road.size()-1&&dir>0){
             if("handcart".equals(n.getString(MODE))){nav.stop();return false;} // do not U-turn a coupled cart in a one-block space
             dir=-dir;n.putInt(DIRECTION,dir);
@@ -184,59 +200,83 @@ public final class RoadTravelers {
         }
         if(n.getLong("GodoneIntercityPause")>tick||!nav.isDone()||!npc.onGround()||
           retries.getOrDefault(npc.getUUID(),0L)>tick)return false;
-        int delta=10;
         int member=n.getInt(MEMBER);
-        if(member>0){
-            for(var lead:live.values()){
-                var t=lead.getPersistentData();
-                if(t.getInt(MEMBER)!=0||!n.getString(TRIP).equals(t.getString(TRIP))||!lead.isAlive())continue;
-                int gap=(t.getInt(INDEX)-at)*dir;
-                if(t.getInt(DIRECTION)==dir&&gap<2&&npc.distanceToSqr(lead)<12)return false;
-                if(gap>0&&gap<14)delta=Math.max(3,Math.min(delta,gap-2));
-                break;
+        boolean cart="handcart".equals(n.getString(MODE));
+        var gait=RoadCrowdPolicy.gait(npc.getUUID());
+        Walker leader=null;
+        int gap=99;
+        double leaderDistance=99;
+        if(member>0&&!cart){
+            for(var other:live.values()){
+                var trip=other.getPersistentData();
+                if(other.isAlive()&&other.level()==w&&trip.getInt(MEMBER)==0
+                   &&trip.getInt(DIRECTION)==dir&&n.getString(TRIP).equals(trip.getString(TRIP))){
+                    leader=other;gap=(trip.getInt(INDEX)-at)*dir;leaderDistance=Math.sqrt(npc.distanceToSqr(other));break;
+                }
             }
         }
+        int openIndex=Math.clamp(at+dir*gait.segment(),0,road.size()-1);
+        boolean wide=leader!=null&&feet(w,openIndex,dir,4.4)!=null&&feet(w,openIndex,dir,2.85)!=null;
+        boolean pair=RoadCrowdPolicy.paired(leader!=null,wide,leaderDistance);
+        boolean file=leader!=null&&!pair&&leaderDistance<10;
+        int delta=RoadCrowdPolicy.hop(gait,gap,file);
+        int backoff=obstructions.getOrDefault(npc.getUUID(),0);
+        if(delta>0)delta=Math.max(1,delta-backoff*2);
+        if(delta==0)return false;
+        double shoulder=pair?4.45:gait.shoulder();
         Goal g=null;
-        for(int length=delta;length>=2&&g==null;length-=2){
+        // Progressively shorten the segment; keep the preferred shoulder, rather than
+        // zigzagging between sides every tick. No detour search beyond the loaded road.
+        for(int length=delta;length>=1&&g==null;length-=2){
             int ii=Math.clamp(at+dir*length,0,road.size()-1);
             if(ii==at)continue;
-            for(int sign:new int[]{dir,-dir}){
-                BlockPos p=feet(w,ii,sign,member%2==1?.7:0);
-                if(p!=null){g=new Goal(ii,p);break;}
+            for(double width:new double[]{shoulder,3.35,2.65}){
+                BlockPos p=feet(w,ii,dir,width);
+                if(p!=null&&!occupied(npc,p)){g=new Goal(ii,p);break;}
             }
         }
-        retries.put(npc.getUUID(),(long)tick+(g==null?48:18)+member*3);
+        retries.put(npc.getUUID(),(long)tick+(g==null?42:gait.cooldown()));
         if(g==null)return false;
         pathQueries++;
         var path=nav.createPath(g.feet,0);
-        if(path==null||!path.canReach())return true;
+        if(path==null||!path.canReach()){blocked(npc);return true;}
         int low=Math.max(0,Math.min(at,g.index)-5),hi=Math.min(road.size()-1,Math.max(at,g.index)+5);
         for(int i=0;i<path.getNodeCount();i++){
             BlockPos p=path.getNodePos(i);
-            if(w.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)==null||!belongs(p,low,hi))return true;
+            if(w.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)==null||(i>0&&!belongs(p,low,hi,cart))){blocked(npc);return true;}
         }
-        if(nav.moveTo(path,"handcart".equals(n.getString(MODE))?.67:member==0?.83:.88))n.putInt(TARGET,g.index);
+        double speed=cart?.67:RoadCrowdPolicy.pace(gait,leader==null?gait.pace():RoadCrowdPolicy.gait(leader.getUUID()).pace(),pair,leaderDistance);
+        if(nav.moveTo(path,speed)){n.putInt(TARGET,g.index);obstructions.remove(npc.getUUID());}
+        else blocked(npc);
         return true;
     }
     private static boolean closeAlong(Walker w,BlockPos p){
         double x=w.getX()-p.getX()-.5,z=w.getZ()-p.getZ()-.5;
-        return x*x+z*z<=27&&Math.abs(w.getY()-p.getY())<=3.1;
+        return x*x+z*z<=26&&Math.abs(w.getY()-p.getY())<=2.35;
     }
-    private static boolean belongs(BlockPos p,int from,int to){
+    private static boolean belongs(BlockPos p,int from,int to,boolean cart){
         double best=100;
         for(int j=from;j<=to;j++){
             var q=road.get(j);double x=p.getX()-q.getX(),z=p.getZ()-q.getZ();
             if(Math.abs(q.getY()-p.getY())<=3)best=Math.min(best,x*x+z*z);
         }
-        return best>=1 && best<=53;
+        return best>=(cart?1:4) && best<=53;
     }
-    private static BlockPos feet(ServerLevel w,int at,int side,double bias){
+    private static void blocked(Walker actor){
+        obstructions.merge(actor.getUUID(),1,(a,b)->(a+b)%5);
+    }
+    private static boolean occupied(Walker actor,BlockPos goal){
+        for(var other:live.values())if(other!=actor&&other.level()==actor.level()&&other.isAlive()
+            &&other.distanceToSqr(goal.getX()+.5,goal.getY(),goal.getZ()+.5)<2.0)return true;
+        return false;
+    }
+    private static BlockPos feet(ServerLevel w,int at,int side,double width){
         var p=road.get(at);var first=road.get(Math.max(0,at-4));var last=road.get(Math.min(road.size()-1,at+4));
         int dx=last.getX()-first.getX(),dz=last.getZ()-first.getZ();
         double len=Math.hypot(dx,dz);if(len<.5)return null;
-        for(double width:new double[]{3.1+bias,2.15+bias,4.15+bias}){
+        {
             int x=p.getX()+(int)Math.round(-dz*width*side/len),z=p.getZ()+(int)Math.round(dx*width*side/len);
-            LevelChunk chunk=w.getChunkSource().getChunkNow(x>>4,z>>4);if(chunk==null)continue;
+            LevelChunk chunk=w.getChunkSource().getChunkNow(x>>4,z>>4);if(chunk==null)return null;
             for(int dv:new int[]{0,1,-1,2,-2,3}){
                 var b=new BlockPos(x,p.getY()+dv,z);
                 if(chunk.getBlockState(b.below()).isFaceSturdy(w,b.below(),Direction.UP)&&
