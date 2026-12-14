@@ -12,8 +12,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -28,7 +26,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class CityGateGuards {
     private static final String POST="GodoneCityGatePost";
-    private static final boolean ON=Boolean.getBoolean("godone.cityGateGuards");
     private static List<Post> posts=List.of();
     private static final Map<Post,Boolean> roadSafe=new HashMap<>();
     private static Object routeVersion;
@@ -36,7 +33,8 @@ public final class CityGateGuards {
     record Post(String id,String faction,BlockPos gate,BlockPos at){
         UUID uuid(long seed){return UUID.nameUUIDFromBytes(("godone/gate/"+seed+"/"+id).getBytes(StandardCharsets.UTF_8));}
     }
-    public static boolean ownsMotion(Walker w){return ON&&w.getPersistentData().contains(POST);}
+    public static boolean ownsMotion(Walker w){return active()&&w.getPersistentData().contains(POST);}
+    static boolean active(){return !posts.isEmpty();}
     static Post parse(String row){
         var p=row.split("\t",-1);
         if(p.length!=8||!p[0].matches("[a-z0-9_-]{1,45}")||!p[1].matches("[a-z0-9_-]{1,24}"))throw new IllegalArgumentException("bad post");
@@ -48,7 +46,6 @@ public final class CityGateGuards {
     }
     @SubscribeEvent public static void start(ServerStartedEvent ev){
         posts=List.of();roadSafe.clear();routeVersion=null;
-        if(!ON)return;
         var f=ev.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-city-gate-posts.tsv");
         try{
             if(!Files.isRegularFile(f)||Files.size(f)>8192)return;
@@ -60,6 +57,7 @@ public final class CityGateGuards {
                 out.add(p);
             }
             posts=List.copyOf(out);
+            LogUtils.getLogger().info("GODONE_GUARD_POSTS count={}",posts.size());
         }catch(Exception ex){LogUtils.getLogger().warn("Godone city guard posts invalid",ex);}
     }
     @SubscribeEvent public static void stop(ServerStoppedEvent e){posts=List.of();roadSafe.clear();routeVersion=null;}
@@ -113,13 +111,9 @@ public final class CityGateGuards {
         if(!w.noCollision(guard,guard.getBoundingBox()))return;
         guard.setPersistenceRequired();guard.assignSocial(p.faction,"reserved");guard.getPersistentData().putString(POST,p.id);
         guard.setCustomName(Component.literal("Gate Guard"));
-        equip(guard,EquipmentSlot.HEAD,new ItemStack(Items.IRON_HELMET));
-        equip(guard,EquipmentSlot.CHEST,new ItemStack(p.faction.equals("mechanical")?Items.IRON_CHESTPLATE:Items.CHAINMAIL_CHESTPLATE));
-        equip(guard,EquipmentSlot.LEGS,new ItemStack(Items.CHAINMAIL_LEGGINGS));equip(guard,EquipmentSlot.FEET,new ItemStack(Items.LEATHER_BOOTS));
-        equip(guard,EquipmentSlot.MAINHAND,new ItemStack(Items.IRON_SWORD));equip(guard,EquipmentSlot.OFFHAND,new ItemStack(Items.SHIELD));
+        NpcUniforms.forGate(guard,p.faction);
         if(w.addFreshEntity(guard))LogUtils.getLogger().info("GODONE_GATE_GUARD post={} npc={} armor={}",p.id,guard.getUUID(),guard.getItemBySlot(EquipmentSlot.CHEST));
     }
-    private static void equip(Walker g,EquipmentSlot slot,ItemStack stack){g.setItemSlot(slot,stack);g.setDropChance(slot,0);}
     private static void hold(ServerLevel w,Post p,Walker g){
         if(g.isPassenger()||!g.onGround())return;
         var home=Vec3.atBottomCenterOf(p.at);
