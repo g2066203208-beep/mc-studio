@@ -21,6 +21,7 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
    static final ResourceLocation STEVE = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
    private static final PlayerSkin SKIN = new PlayerSkin(STEVE, null, null, null, Model.WIDE, true);
    private Walker source;
+   private ResourceLocation nativeEtfSkin;
    private float greetingPartialTick;
    private final GreetingClient greeting = new GreetingClient();
    private int lastFallbackGaitTick = Integer.MIN_VALUE;
@@ -33,6 +34,7 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
 
    void prepare(Walker var1) {
       this.source = var1;
+      this.nativeEtfSkin = NpcNativeBlink.prepare(this,var1);
       this.setPos(var1.getX(), var1.getY(), var1.getZ());
       this.xo = var1.xo;
       this.yo = var1.yo;
@@ -131,7 +133,10 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
    }
 
    public PlayerSkin getSkin() {
-      return this.source == null ? SKIN : walkerSkin(this.source);
+      if(this.source==null)return SKIN;
+      if(this.nativeEtfSkin!=null)
+         return new PlayerSkin(this.nativeEtfSkin,null,null,null,this.source.assignedSkinKey().endsWith(":slim")?Model.SLIM:Model.WIDE,false);
+      return walkerSkin(this.source);
    }
 
    static PlayerSkin walkerSkin(Walker npc) {

@@ -20,7 +20,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class GodoneRoadSkinWitness {
     private static final boolean ON=Boolean.getBoolean("godone.skinMotionWitness");
-    private static final Path OUT=Path.of("evidence/godone-road-skins-678");
+    private static final Path OUT=Path.of(System.getProperty("godone.dwarfFilm","evidence/godone-road-skins-678"));
     private static final Map<UUID,String> seen=new LinkedHashMap<>();
     private static ServerPlayer observer;private static Vec3 origin;private static GameType mode;
     private static float yaw,pitch;private static long day,clock,armed,recorded;
@@ -62,7 +62,7 @@ public final class GodoneRoadSkinWitness {
                 }
             }
             if(ready&&recorded==0&&Files.isRegularFile(OUT.resolve("recording")))recorded=t;
-            if(recorded>0&&t-recorded>=310||t-armed>=890){
+            if(recorded>0&&t-recorded>=390||t-armed>=890){
                 var keys=new HashSet<String>(seen.values());
                 Files.writeString(OUT.resolve("result.txt"),"existing road NPCs="+seen.size()+" unique persistent skin keys="+keys.size()+"\n"+seen);
                 Files.writeString(OUT.resolve("shot-done"),"original road skins observation");shot=true;if(recorded==0)recorded=t;
