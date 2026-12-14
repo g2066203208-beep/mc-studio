@@ -1,5 +1,6 @@
 package dev.realwalkers;
 
+import bmc_re.better_mob_combat.api.MobAnimationAccess;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -19,6 +20,7 @@ import net.minecraft.client.resources.PlayerSkin.Model;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers;
@@ -30,6 +32,17 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderer
    value = {Dist.CLIENT}
 )
 public final class WalkerClient {
+   private static final boolean BMC_PRESENT = ModList.get().isLoaded("better_mob_combat_reimagined");
+
+   private static boolean useNativeAttackPose(Walker npc) {
+      return npc.isDuelVisual() && (!BMC_PRESENT || BmcPose.active(npc));
+   }
+
+   private static final class BmcPose {
+      static boolean active(Walker npc) {
+         return (Object) npc instanceof MobAnimationAccess access && access.bmc$isAttackAnimationActive();
+      }
+   }
    @SubscribeEvent
    static void register(RegisterRenderers var0) {
       var0.registerEntityRenderer(Walkers.TYPE.get(), WalkerClient.Renderer::new);
@@ -66,7 +79,7 @@ public final class WalkerClient {
       }
 
       public ResourceLocation getTextureLocation(Walker var1) {
-         return var1.isZombieAppearance() ? UndeadLook.skin(var1.getUUID(), var1.undeadStage()).texture() : WalkerPlayerView.STEVE;
+         return WalkerPlayerView.walkerSkin(var1).texture();
       }
    }
 
@@ -93,8 +106,8 @@ public final class WalkerClient {
                }
 
                this.skeletonRenderer.render(var1, var2, var3, var4, var5, var6);
-            } else if (var1.isDuelVisual()) {
-               if (var1.isZombieAppearance() && UndeadLook.slim(var1.getUUID())) {
+            } else if (useNativeAttackPose(var1)) {
+               if (WalkerPlayerView.walkerSkin(var1).model() == Model.SLIM) {
                   if (this.slimDuelRenderer == null) {
                      this.slimDuelRenderer = new WalkerClient.DuelRenderer(this.context, true);
                   }

@@ -122,7 +122,17 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
    }
 
    public PlayerSkin getSkin() {
-      return this.source != null && this.source.isZombieAppearance() ? ProceduralWounds.skin(this.source.getUUID(), this.source.undeadStage()) : SKIN;
+      return this.source == null ? SKIN : walkerSkin(this.source);
+   }
+
+   static PlayerSkin walkerSkin(Walker npc) {
+      if (npc.isZombieAppearance()) return ProceduralWounds.skin(npc.getUUID(), npc.undeadStage());
+      String key = npc.assignedSkinKey();
+      if (key.length() != 69 || !(key.endsWith(":slim") || key.endsWith(":wide"))
+         || !dev.realwalkers.skins.NpcSkinCatalog.validDigest(key.substring(0, 64))) return SKIN;
+      ResourceLocation sprite = ResourceLocation.fromNamespaceAndPath("realwalkers", "textures/entity/npc_pool/" + key.substring(0, 64) + ".png");
+      if (net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(sprite).isEmpty()) return SKIN;
+      return new PlayerSkin(NpcSkinMotion.sampled(npc, key.substring(0,64), sprite), null, null, null, key.endsWith(":slim") ? Model.SLIM : Model.WIDE, false);
    }
 
    boolean zombieAppearance() {

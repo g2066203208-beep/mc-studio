@@ -1,0 +1,88 @@
+package dev.realwalkers.skins;
+
+import com.mojang.logging.LogUtils;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+
+/** In-save reservations survive unloading, death and restart; neither pack removal nor a reload recycles a skin. */
+@EventBusSubscriber(modid = "realwalkers")
+public final class NpcSkinReservations extends SavedData {
+    private static final Factory<NpcSkinReservations> FACTORY =
+        new Factory<>(NpcSkinReservations::new, NpcSkinReservations::load);
+    private static volatile List<NpcSkinCatalog.Skin> catalog = List.of();
+    private final Map<UUID, NpcSkinCatalog.Skin> assignments = new HashMap<>();
+    private final HashSet<String> used = new HashSet<>();
+
+    @SubscribeEvent public static void start(ServerStartedEvent event) {
+        catalog = List.of();
+        var path = event.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-qualified-npc-skins.tsv");
+        if (!Files.isRegularFile(path)) return;
+        try {
+            if (Files.size(path) > 2_000_000) throw new IllegalArgumentException("oversized skin catalog");
+            catalog = NpcSkinCatalog.decode(Files.readAllLines(path));
+            LogUtils.getLogger().info("GODONE_NPC_SKIN_QUALIFIED {}", catalog.size());
+        } catch (Exception ex) {
+            LogUtils.getLogger().warn("Godone left the optional NPC skin catalog inactive", ex);
+        }
+    }
+
+    @SubscribeEvent public static void stop(ServerStoppingEvent event) { catalog = List.of(); }
+
+    public static String assign(ServerLevel level, UUID id) {
+        var available = catalog;
+        if (available.isEmpty()) return "";
+        var manager = level.getServer().overworld().getDataStorage();
+        var reservations = manager.computeIfAbsent(FACTORY, "godone_npc_skin_reservations");
+        var old = reservations.assignments.get(id);
+        if (old != null) return old.key();
+        if (reservations.used.size() >= 16_384) return "";
+        var chosen = NpcSkinCatalog.choose(available, reservations.used, id, level.getSeed());
+        if (chosen == null) return "";
+        reservations.assignments.put(id, chosen);
+        reservations.used.add(chosen.digest());
+        reservations.setDirty();
+        return chosen.key();
+    }
+
+    private static NpcSkinReservations load(CompoundTag root, HolderLookup.Provider ignored) {
+        var reservations = new NpcSkinReservations();
+        var items = root.getList("Assignments", Tag.TAG_COMPOUND);
+        if (items.size() > 16_384) throw new IllegalArgumentException("oversized NPC skin journal");
+        for (Tag item : items) {
+            var row = (CompoundTag)item;
+            String digest = row.getString("Digest");
+            if (!row.hasUUID("Npc") || !NpcSkinCatalog.validDigest(digest)) continue;
+            reservations.used.add(digest);
+            reservations.assignments.putIfAbsent(row.getUUID("Npc"), new NpcSkinCatalog.Skin(digest, row.getBoolean("Slim")));
+        }
+        return reservations;
+    }
+
+    @Override public CompoundTag save(CompoundTag root, HolderLookup.Provider ignored) {
+        var rows = new ListTag();
+        for (var entry : assignments.entrySet()) {
+            var row = new CompoundTag();
+            row.putUUID("Npc", entry.getKey());
+            row.putString("Digest", entry.getValue().digest());
+            row.putBoolean("Slim", entry.getValue().slim());
+            rows.add(row);
+        }
+        root.put("Assignments", rows);
+        return root;
+    }
+}

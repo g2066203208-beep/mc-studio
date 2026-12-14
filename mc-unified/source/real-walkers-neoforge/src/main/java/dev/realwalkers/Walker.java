@@ -45,6 +45,7 @@ public final class Walker extends PathfinderMob {
    private static final EntityDataAccessor<Integer> ANGEL_WINGS = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.INT);
    private static final EntityDataAccessor<Integer> UNDEAD_STAGE = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.INT);
    private int characterRank = 1;
+   private static final EntityDataAccessor<String> NPC_SKIN_KEY = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.STRING);
    private static final EntityDataAccessor<Boolean> DUEL_VISUAL = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.BOOLEAN);
    private UUID duelOpponent;
    private long duelAt;
@@ -119,6 +120,7 @@ public final class Walker extends PathfinderMob {
       var1.define(GREET_WAVE_AT, 0L);
       var1.define(GREET_GESTURE, 0);
       var1.define(DUEL_VISUAL, false);
+      var1.define(NPC_SKIN_KEY, "");
       var1.define(ANGEL_WINGS, 0);
       var1.define(UNDEAD_STAGE, 0);
    }
@@ -154,6 +156,8 @@ public final class Walker extends PathfinderMob {
    boolean greetingActive() {
       return this.greeting != null;
    }
+
+   String assignedSkinKey() { return this.entityData.get(NPC_SKIN_KEY); }
 
    boolean isDuelVisual() {
       return (Boolean)this.entityData.get(DUEL_VISUAL);
@@ -504,6 +508,10 @@ public final class Walker extends PathfinderMob {
 
    protected void customServerAiStep() {
       super.customServerAiStep();
+      if (this.level() instanceof ServerLevel level && this.tickCount % 120 == 0 && this.assignedSkinKey().isEmpty()) {
+         String skin = dev.realwalkers.skins.NpcSkinReservations.assign(level, this.getUUID());
+         if (!skin.isEmpty()) this.entityData.set(NPC_SKIN_KEY, skin);
+      }
       if (this.level() instanceof ServerLevel var1 && Battle.step(this, var1)) {
          return;
       }
