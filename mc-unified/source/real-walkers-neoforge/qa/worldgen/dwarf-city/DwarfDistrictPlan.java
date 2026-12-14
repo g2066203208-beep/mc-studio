@@ -30,7 +30,7 @@ final class DwarfDistrictPlan {
         var track=BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create","track"));
         if(track==Blocks.AIR)throw new IllegalStateException("Create track absent");
         var rail=track.getStateDefinition().getPossibleStates().stream()
-            .filter(s->"zo".equals(String.valueOf(s.getValues().entrySet().stream().filter(e->e.getKey().getName().equals("shape")).findFirst().orElseThrow().getValue())))
+            .filter(s->"zo".equals(((net.minecraft.util.StringRepresentable)s.getValues().entrySet().stream().filter(e->e.getKey().getName().equals("shape")).findFirst().orElseThrow().getValue()).getSerializedName()))
             .filter(s->s.getValues().entrySet().stream().noneMatch(e->(e.getKey().getName().equals("waterlogged")||e.getKey().getName().contains("entity"))&&Boolean.TRUE.equals(e.getValue())))
             .findFirst().orElseThrow();
         // Straight and level, with separately supported tracks; pass from rock into cavern and back into rock.

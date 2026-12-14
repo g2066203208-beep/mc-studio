@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="aeroprobe")
 public final class DwarfDistrictBuild {
     private static final boolean ON=Boolean.getBoolean("godone.dwarfDistrictBuild");
-    private static final Path ARM=Path.of(".dwarf-district-build"), DIR=Path.of("evidence/dwarf-city-district-651");
+    private static final Path ARM=Path.of(".dwarf-district-build"), DIR=Path.of("evidence/dwarf-city-district-652");
     private static final int X=-8608,Y=227,Z=8864,FLOOR=195,RX=84,RY=46,RZ=116;
     private static final TicketType<ChunkPos> LOAD=TicketType.create("godone_dwarf_hall",Comparator.comparingLong(ChunkPos::toLong),1000);
     private static final List<ChunkPos> chunks=new ArrayList<>();
@@ -46,7 +46,7 @@ public final class DwarfDistrictBuild {
     private static int minimumTerrain=Integer.MAX_VALUE, minimumCover=Integer.MAX_VALUE;
     private static boolean placing;
     private static final Path RESUME_FILE=DIR.resolve("resume.tsv");
-    private static final Path FILM=Path.of(System.getProperty("godone.dwarfFilm","evidence/dwarf-city-district-651"));
+    private static final Path FILM=Path.of(System.getProperty("godone.dwarfFilm","evidence/dwarf-city-district-652"));
     private static long lastEdit;
     private static volatile boolean closeClient;
     private static int filmPhase;
@@ -190,7 +190,7 @@ public final class DwarfDistrictBuild {
                 LogUtils.getLogger().info("DWARF_DISTRICT COMPLETE removed={} seals={} violations={}",excavated,sealed,violations);
                 done=true;
             }
-        }catch(Exception ex){release(w);restore();done=true;LogUtils.getLogger().error("DWARF_DISTRICT FAILED",ex);}
+        }catch(Exception ex){release(w);restore();done=true;closeClient=true;LogUtils.getLogger().error("DWARF_DISTRICT FAILED",ex);}
     }
     private static void release(ServerLevel w){
         if(ticket!=null)w.getChunkSource().removeRegionTicket(LOAD,ticket,0,ticket);
