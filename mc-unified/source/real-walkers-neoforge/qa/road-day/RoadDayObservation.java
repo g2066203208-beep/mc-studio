@@ -175,33 +175,38 @@ public final class RoadDayObservation {
         private static Vec3 focus=SITE,from=SITE.add(13,5,9);
         private static int n,endWait;
         private static boolean gui;
+        private static net.minecraft.client.CameraType originalView;
         @SubscribeEvent public static void tick(ClientTickEvent.Post e){
             if(!ON)return;
             var mc=Minecraft.getInstance();
             if(ending){
                 if(Files.exists(OUT.resolve("capture-done"))||++endWait>500){
-                    if(eye!=null){mc.setCameraEntity(mc.player);mc.options.hideGui=gui;}
+                    if(eye!=null||originalView!=null){mc.setCameraEntity(mc.player);mc.options.hideGui=gui;}
+                    if(originalView!=null)mc.options.setCameraType(originalView);
                     mc.stop();
                 }
                 return;
             }
             if(!ready||mc.level==null||mc.player==null||mc.screen!=null)return;
+            if(FIXED){
+                if(n==0){
+                    originalView=mc.options.getCameraType();
+                    gui=mc.options.hideGui;
+                    mc.options.hideGui=true;
+                    mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                    // The observer's own first-person view suppresses rendering their own face.
+                    mc.setCameraEntity(mc.player);
+                }
+                mc.player.setYRot(SIDE_YAW);mc.player.setXRot(SIDE_PITCH);
+                mc.player.yRotO=SIDE_YAW;mc.player.xRotO=SIDE_PITCH;
+                if(++n==60)try{out("ready","Stationary player's first-person side view ready.");}
+                    catch(Exception ex){LogUtils.getLogger().warn("Capture signal failed",ex);}
+                return;
+            }
             if(eye==null){
                 gui=mc.options.hideGui;mc.options.hideGui=true;
                 eye=new ArmorStand(mc.level,from.x,from.y,from.z);
                 mc.setCameraEntity(eye);
-            }
-            if(FIXED){
-                if(n++==0){
-                    from=SHOULDER;
-                    eye.setPos(SHOULDER);
-                    eye.xo=SHOULDER.x;eye.yo=SHOULDER.y;eye.zo=SHOULDER.z;
-                    eye.setYRot(SIDE_YAW);eye.setXRot(SIDE_PITCH);
-                    eye.yRotO=SIDE_YAW;eye.xRotO=SIDE_PITCH;
-                }
-                if(n==45)try{out("ready","Fixed roadside view ready; no following or panning.");}
-                    catch(Exception ex){LogUtils.getLogger().warn("Capture signal failed",ex);}
-                return;
             }
             if(++n%12==0){
                 var actors=mc.level.getEntities((Entity)null,new AABB(SITE,SITE).inflate(75,13,75),a->
