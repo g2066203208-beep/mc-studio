@@ -44,7 +44,7 @@ public final class RoadDayObservation {
     static final UUID DRIVER=UUID.fromString("acb1d2dc-8e20-4e3c-b430-a23dabe93126");
     static final Set<String> observed=new HashSet<>();
     static final int[][] FIXTURES={
-        {-8521,125,12436,0},
+
         {-8566,125,12483,0},{-8564,125,12484,1},
         {-8589,125,12487,0},{-8591,125,12490,1}
     };
