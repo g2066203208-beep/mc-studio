@@ -1,6 +1,7 @@
 package dev.realwalkers;
 
 import com.mojang.authlib.GameProfile;
+import dev.realwalkers.mixin.WalkerGaitAccess;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,7 +23,7 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
    private Walker source;
    private float greetingPartialTick;
    private final GreetingClient greeting = new GreetingClient();
-   private int lastSample = Integer.MIN_VALUE;
+   private int lastFallbackGaitTick = Integer.MIN_VALUE;
    private int lastProbe = Integer.MIN_VALUE;
 
    WalkerPlayerView(ClientLevel var1, Walker var2) {
@@ -65,9 +66,17 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
       double var6 = this.getZ() - this.zo;
       this.setDeltaMovement(var2, var4, var6);
       this.deltaMovementOnPreviousTick = this.getDeltaMovement();
-      if (this.lastSample != this.tickCount) {
+      // A render retry may skip client ticks, or render this proxy more than once.
+      // Use the source's limb phase, not an independent clock driven by visibility.
+      if (this.walkAnimation instanceof WalkerGaitAccess gait
+         && var1.walkAnimation instanceof WalkerGaitAccess sourceGait) {
+         this.walkAnimation.setSpeed(var1.walkAnimation.speed());
+         gait.godone$setPreviousSpeed(sourceGait.godone$getPreviousSpeed());
+         gait.godone$setGaitPosition(var1.walkAnimation.position());
+      } else if (this.lastFallbackGaitTick != this.tickCount) {
+         // Preserve the legacy behavior if this optional client mixin is unavailable.
          this.walkAnimation.update(var1.walkAnimation.speed(), 1.0F);
-         this.lastSample = this.tickCount;
+         this.lastFallbackGaitTick = this.tickCount;
       }
    }
 
