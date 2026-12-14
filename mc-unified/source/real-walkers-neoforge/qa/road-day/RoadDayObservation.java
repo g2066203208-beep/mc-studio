@@ -31,6 +31,10 @@ public final class RoadDayObservation {
     static final Path OUT=Path.of(System.getProperty("godone.roadDayDir","evidence/godone-road-one-day"));
     static final Vec3 SITE=new Vec3(-8554.5,125,12465.5);
     static final int DAY=24000;
+    static final boolean FIXED=Boolean.getBoolean("godone.roadFixedSide");
+    // Surveyed stable shoulder: slab/stone deck runs east-west around z=12482.
+    static final Vec3 SHOULDER=new Vec3(-8588.5,126.0,12490.5);
+    static final float SIDE_YAW=180.0f, SIDE_PITCH=13.0f;
     static volatile boolean ready,rolling,ending;
     static ServerPlayer watcher;
     static Vec3 home;
@@ -66,7 +70,8 @@ public final class RoadDayObservation {
                 Files.createDirectories(OUT);
                 home=watcher.position(); yaw=watcher.getYRot(); pitch=watcher.getXRot();
                 flying=watcher.getAbilities().flying; watcher.getAbilities().flying=true;watcher.onUpdateAbilities();
-                watcher.connection.teleport(SITE.x-13,SITE.y+6,SITE.z+19,130,18);
+                if(FIXED)watcher.connection.teleport(SHOULDER.x,SHOULDER.y,SHOULDER.z,SIDE_YAW,SIDE_PITCH);
+                else watcher.connection.teleport(SITE.x-13,SITE.y+6,SITE.z+19,130,18);
                 return;
             }
             if(!ready){
@@ -79,6 +84,14 @@ public final class RoadDayObservation {
                     }
                 }
                 var seat=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("create:brown_seat")).orElseThrow();
+                if(FIXED){
+                    var p=BlockPos.containing(SHOULDER);
+                    if(!l.hasChunkAt(p)||!l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP)||
+                       !l.getBlockState(p).getCollisionShape(l,p).isEmpty()||
+                       !l.getBlockState(p.above()).getCollisionShape(l,p.above()).isEmpty())
+                        throw new IllegalStateException("Fixed camera shoulder is blocked "+p);
+                    out("fixed-camera.tsv",SHOULDER+"\t"+SIDE_YAW+"\t"+SIDE_PITCH);
+                }
                 // Verify the entire fixture list before writing any blocks.
                 for(int[] spec:FIXTURES){
                     var p=new BlockPos(spec[0],spec[1],spec[2]);var block=spec[3]==0?seat:Blocks.CAMPFIRE;
@@ -177,6 +190,18 @@ public final class RoadDayObservation {
                 gui=mc.options.hideGui;mc.options.hideGui=true;
                 eye=new ArmorStand(mc.level,from.x,from.y,from.z);
                 mc.setCameraEntity(eye);
+            }
+            if(FIXED){
+                if(n++==0){
+                    from=SHOULDER;
+                    eye.setPos(SHOULDER);
+                    eye.xo=SHOULDER.x;eye.yo=SHOULDER.y;eye.zo=SHOULDER.z;
+                    eye.setYRot(SIDE_YAW);eye.setXRot(SIDE_PITCH);
+                    eye.yRotO=SIDE_YAW;eye.xRotO=SIDE_PITCH;
+                }
+                if(n==45)try{out("ready","Fixed roadside view ready; no following or panning.");}
+                    catch(Exception ex){LogUtils.getLogger().warn("Capture signal failed",ex);}
+                return;
             }
             if(++n%12==0){
                 var actors=mc.level.getEntities((Entity)null,new AABB(SITE,SITE).inflate(75,13,75),a->
