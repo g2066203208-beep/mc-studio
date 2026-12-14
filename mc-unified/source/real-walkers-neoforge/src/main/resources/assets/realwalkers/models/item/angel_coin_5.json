@@ -1,8 +1,6 @@
 {
-  "parent": "realwalkers:item/angel_coin",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "front": "realwalkers:item/angel_coin_5_front_overlay",
-    "back": "realwalkers:item/angel_coin_5_front_overlay",
-    "native_metal": "minecraft:block/diamond_block"
+    "layer0": "realwalkers:item/angel_coin_5_sprite"
   }
 }
