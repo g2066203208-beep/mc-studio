@@ -22,5 +22,12 @@
   "item.realwalkers.recovered_reaper_scythe": "Reaper Scythe",
   "item.realwalkers.ink_brush": "Ink Brush",
   "item.realwalkers.pigment_palette": "Pigment Palette",
-  "block.realwalkers.god_bone": "God Bone"
+  "block.realwalkers.god_bone": "God Bone",
+  "item.realwalkers.angel_coin_1": "Angel Coin · Tier 1",
+  "item.realwalkers.angel_coin_2": "Angel Coin · Tier 2",
+  "item.realwalkers.angel_coin_3": "Angel Coin · Tier 3",
+  "item.realwalkers.angel_coin_4": "Angel Coin · Tier 4",
+  "item.realwalkers.angel_coin_5": "Angel Coin · Tier 5",
+  "item.realwalkers.angel_coin_6": "Angel Coin · Tier 6",
+  "item.realwalkers.angel_coin.value": "Value: %s tier-I coins"
 }

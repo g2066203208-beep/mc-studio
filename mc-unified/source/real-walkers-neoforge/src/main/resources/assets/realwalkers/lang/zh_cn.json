@@ -22,5 +22,12 @@
   "item.realwalkers.recovered_reaper_scythe": "死神镰刀",
   "item.realwalkers.ink_brush": "画笔",
   "item.realwalkers.pigment_palette": "颜料调色板",
-  "block.realwalkers.god_bone": "神明的骨块"
+  "block.realwalkers.god_bone": "神明的骨块",
+  "item.realwalkers.angel_coin_1": "1 阶天使币",
+  "item.realwalkers.angel_coin_2": "2 阶天使币",
+  "item.realwalkers.angel_coin_3": "3 阶天使币",
+  "item.realwalkers.angel_coin_4": "4 阶天使币",
+  "item.realwalkers.angel_coin_5": "5 阶天使币",
+  "item.realwalkers.angel_coin_6": "6 阶天使币",
+  "item.realwalkers.angel_coin.value": "面值：%s 枚 1 阶天使币"
 }
