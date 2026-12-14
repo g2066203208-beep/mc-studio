@@ -50,6 +50,7 @@ public final class DwarfGrandMineBuild {
     private static MobEffectInstance oldNight;
     private static long excavated,sealed,water,inspected,violations,veins,lake,lamps;
     private static java.util.Map<BlockPos,net.minecraft.world.level.block.state.BlockState> keep;
+    private static java.util.Map<ChunkPos,java.util.List<java.util.Map.Entry<BlockPos,net.minecraft.world.level.block.state.BlockState>>> access;
     private static boolean done, initialized;
     private static ServerPlayer cam;
     private static Vec3 home; private static GameType mode; private static float yaw,pitch;
@@ -70,6 +71,7 @@ public final class DwarfGrandMineBuild {
                 home=cam.position();yaw=cam.getYRot();pitch=cam.getXRot();mode=cam.gameMode.getGameModeForPlayer();
                 keep=new java.util.HashMap<>(DwarfWallSpiralPlan.build());
                 keep.putAll(DwarfDistrictPlan.build());
+                access=DwarfGrandMineAccess.build().entrySet().stream().collect(java.util.stream.Collectors.groupingBy(e->new ChunkPos(e.getKey())));
                 for(int cx=(X-RX)>>4;cx<=(X+RX)>>4;cx++)
                     for(int cz=(Z-RZ)>>4;cz<=(Z+RZ)>>4;cz++) {
                         int nx=Math.clamp(X,cx*16,cx*16+15),nz=Math.clamp(Z,cz*16,cz*16+15);
@@ -78,6 +80,7 @@ public final class DwarfGrandMineBuild {
                 Files.createDirectories(FILM);
                 s.getPlayerList().setViewDistance(5);
                 s.getPlayerList().setSimulationDistance(4);
+                for(var a:access.keySet())if(!chunks.contains(a))chunks.add(a);
                 chunks.sort(Comparator.comparingLong(c->(long)(c.getMiddleBlockX()-X)*(c.getMiddleBlockX()-X)
                             +(long)(c.getMiddleBlockZ()-Z)*(c.getMiddleBlockZ()-Z)));
                 cam.setGameMode(GameType.SPECTATOR);
@@ -188,6 +191,14 @@ public final class DwarfGrandMineBuild {
             }
             if(pass==1){
                 pass=2; return;
+            }
+            for(var e:access.getOrDefault(job,java.util.List.of())){
+                var at=e.getKey();
+                var old=actual.getBlockState(at);
+                var protectedState=keep.get(at);
+                if(old.is(Blocks.BEDROCK)||actual.getBlockEntity(at)!=null||
+                        at.getY()>180&&protectedState!=null&&!protectedState.isAir())continue;
+                if(!old.equals(e.getValue()))w.setBlock(at,e.getValue(),flags);
             }
             pass=0;release(w);index++;
             if(index==1 || index%8==0 || index==chunks.size()){
