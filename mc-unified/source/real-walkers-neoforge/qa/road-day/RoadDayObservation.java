@@ -29,7 +29,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class RoadDayObservation {
     static final boolean ON=Boolean.getBoolean("godone.roadDayObservation");
     static final Path OUT=Path.of(System.getProperty("godone.roadDayDir","evidence/godone-road-one-day"));
-    static final Vec3 SITE=new Vec3(-8566.5,125,12477.5);
+    static final Vec3 SITE=new Vec3(-8554.5,125,12465.5);
     static final int DAY=24000;
     static volatile boolean ready,rolling,ending;
     static ServerPlayer watcher;
@@ -45,6 +45,7 @@ public final class RoadDayObservation {
     static final Set<String> observed=new HashSet<>();
     static final int[][] FIXTURES={
 
+        {-8521,125,12436,0},{-8519,125,12435,1},
         {-8566,125,12483,0},{-8564,125,12484,1},
         {-8589,125,12487,0},{-8591,125,12490,1}
     };
@@ -65,7 +66,7 @@ public final class RoadDayObservation {
                 Files.createDirectories(OUT);
                 home=watcher.position(); yaw=watcher.getYRot(); pitch=watcher.getXRot();
                 flying=watcher.getAbilities().flying; watcher.getAbilities().flying=true;watcher.onUpdateAbilities();
-                watcher.connection.teleport(SITE.x-19,SITE.y+6,SITE.z+10,130,18);
+                watcher.connection.teleport(SITE.x-13,SITE.y+6,SITE.z+19,130,18);
                 return;
             }
             if(!ready){
@@ -105,7 +106,7 @@ public final class RoadDayObservation {
             }
             long elapsed=l.getGameTime()-started;
             var cart=l.getEntity(WAGON);
-            if(elapsed>=60&&elapsed<=600&&!wagonBoarded&&cart!=null&&cart.getTags().contains("intercity_native_wagon")&&!cart.isVehicle()
+            if(Boolean.getBoolean("godone.roadDayWagon")&&elapsed>=60&&elapsed<=600&&!wagonBoarded&&cart!=null&&cart.getTags().contains("intercity_native_wagon")&&!cart.isVehicle()
                 &&l.getEntity(DRIVER) instanceof net.minecraft.world.entity.Mob driver && driver.isAlive() && driver.getVehicle()==null
                 &&driver.distanceToSqr(cart)<20 && cart.getPassengers().isEmpty()){
                 if(driver.startRiding(cart,true)&&cart.getControllingPassenger()==driver){
@@ -179,10 +180,11 @@ public final class RoadDayObservation {
             }
             if(++n%12==0){
                 var actors=mc.level.getEntities((Entity)null,new AABB(SITE,SITE).inflate(75,13,75),a->
-                    id(a).equals("realwalkers:walker")||id(a).equals("trotting_wagons:conestoga_wagon"));
+                    id(a).equals("realwalkers:walker")||id(a).equals("realwalkers:handcart")||id(a).equals("trotting_wagons:conestoga_wagon"));
                 Entity interesting=null;double best=-1e5;
                 for(var a:actors){
                     double weight=a.isPassenger()||a.isVehicle()?7:0;
+                    if(id(a).equals("realwalkers:walker")&&a.walkDist!=a.walkDistO)weight+=20;
                     if(a.getVehicle()!=null&&id(a.getVehicle()).contains("seat")) weight+=10;
                     if(id(a).contains("wagon")&&a.isVehicle()&&a.getDeltaMovement().horizontalDistanceSqr()>.0001)weight+=38;
                     double score=weight-0.16*a.position().distanceTo(SITE)-0.28*a.position().distanceTo(focus);
@@ -191,7 +193,7 @@ public final class RoadDayObservation {
                 if(interesting!=null)focus=focus.lerp(interesting.position().add(0,.85,0),.22);
                 else focus=focus.lerp(SITE,.04);
             }
-            var intended=focus.add(9.5,3.2,8.2);
+            var intended=focus.add(7.3,2.4,7.1);
             // Pick a clear camera approach without editing leaves or hiding parts of the world.
             var cam=from.lerp(intended,.047);
             var ray=mc.level.clip(new net.minecraft.world.level.ClipContext(focus,cam,
