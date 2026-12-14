@@ -2,7 +2,7 @@
   "parent": "realwalkers:item/angel_coin",
   "textures": {
     "front": "realwalkers:item/angel_coin_4_front_overlay",
-    "back": "realwalkers:item/angel_coin_4_back_overlay",
+    "back": "realwalkers:item/angel_coin_4_front_overlay",
     "native_metal": "minecraft:block/emerald_block"
   }
 }
