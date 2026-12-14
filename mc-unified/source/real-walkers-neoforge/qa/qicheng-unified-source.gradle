@@ -31,7 +31,7 @@ def upstream = files(fileTree(runtime) { include '*.jar' }.files.findAll { j ->
     name.startsWith('create-1.') || name.startsWith('bettercombat') || name.startsWith('better_mob') ||
     name.startsWith('touch_n_motion') || name.startsWith('entity_') ||
     name.startsWith('emf_compat') || name.startsWith('realcamera') ||
-    name.startsWith('iris-') || name.startsWith('sable-neoforge') || name.startsWith('sodium-') || name.startsWith('curios-neoforge-')
+    name.startsWith('iris-') || name.startsWith('sable-neoforge') || name.startsWith('sable_player_ragdoll-') || name.startsWith('sodium-') || name.startsWith('curios-neoforge-')
 })
 dependencies {
     qichengWalkersCompileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
