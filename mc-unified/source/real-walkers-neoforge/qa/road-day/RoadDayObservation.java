@@ -70,13 +70,20 @@ public final class RoadDayObservation {
             }
             if(!ready){
                 if(++warm<110 || !l.hasChunkAt(BlockPos.containing(SITE)))return;
+                for(int[] spec:FIXTURES){
+                    var at=new BlockPos(spec[0],spec[1],spec[2]);
+                    if(!l.hasChunkAt(at)){
+                        if(warm>1100)throw new IllegalStateException("Rest fixture chunk did not load "+at);
+                        return;
+                    }
+                }
                 var seat=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("create:brown_seat")).orElseThrow();
                 // Verify the entire fixture list before writing any blocks.
                 for(int[] spec:FIXTURES){
                     var p=new BlockPos(spec[0],spec[1],spec[2]);var block=spec[3]==0?seat:Blocks.CAMPFIRE;
                     if(!l.hasChunkAt(p)||(!l.getBlockState(p).isAir()&&!l.getBlockState(p).is(block))||
                        !l.getBlockState(p.above()).isAir()||!l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP)||
-                       !l.getFluidState(p).isEmpty())throw new IllegalStateException("Rest fixture intersects terrain "+p);
+                       !l.getFluidState(p).isEmpty())throw new IllegalStateException("Rest fixture intersects terrain "+p+" at="+l.getBlockState(p)+" above="+l.getBlockState(p.above())+" below="+l.getBlockState(p.below()));
                 }
                 for(int[] spec:FIXTURES){
                     var p=new BlockPos(spec[0],spec[1],spec[2]);var block=spec[3]==0?seat:Blocks.CAMPFIRE;
