@@ -1,11 +1,13 @@
 """Rank north-ridge cable options from native base terrain. No save writes."""
 from pathlib import Path
 import csv,json,math,sys,heapq
+from functools import lru_cache
 S=64
 with Path(sys.argv[1]).open() as f:
     surface={(int(r["x"]),int(r["z"])):(int(r["baseSolidFloor"]),int(r["baseSurface"])) for r in csv.DictReader(f,delimiter="\t")}
 xgrid=sorted({x for x,z in surface}) 
 zgrid=sorted({z for x,z in surface})
+@lru_cache(maxsize=100000)
 def base_at(x,z):
     x0=xgrid[0]+math.floor((x-xgrid[0])/S)*S
     z0=zgrid[0]+math.floor((z-zgrid[0])/S)*S
@@ -29,41 +31,39 @@ def saddles():
                 out.append((grade-0.35*high-0.1*throat,x,z,y))
                 break
     return sorted(out)
-def route(end):
+def routes(ends):
     start=(-8576,8768,458)
-    # Nominal default wheel span max 256; reserve margin for detailed ground variations.
-    dist={start:0.0};back={};q=[(0,start)]
+    targets={(x,z,min_head(x,z)): (p,y) for p,x,z,y in ends}
+    min_z=min(z for x,z,y in targets)
+    dist={start:0.0};back={};q=[(0,start)]; found=[]
     while q:
         c,u=heapq.heappop(q)
         if c!=dist.get(u):continue
-        if u[:2]==end[:2]:
-            result=[]
-            while u in back:
-                result.append((u,round(math.dist(back[u],u),1)));u=back[u]
-            return list(reversed([(u,0)]+result)),dist.get((end[0],end[1],end[2]+17),c)
+        if u in targets:
+            rank, ground=targets[u]
+            v=u; result=[]
+            while v in back:
+                result.append((v,round(math.dist(back[v],v),1)));v=back[v]
+            result.reverse(); result.insert(0,(start,0))
+            found.append(dict(saddle=[u[0],ground,u[1]],rank=round(c+rank,2),
+                              nodes=[dict(x=p[0],y=p[2],z=p[1],span=l) for p,l in result]))
         x,z,y=u
-        if z<=end[1]:continue
+        if z<=min_z:continue
         for dz in [-64,-128,-192]:
             nz=z+dz
-            if nz<end[1]:continue
+            if nz<min_z:continue
             for dx in [-128,-64,0,64,128]:
                 nx=x+dx
                 if (nx,nz) not in surface:continue
-                if nz==end[1] and nx!=end[0]:continue
-                for extra in ([0] if nz==end[1] else [0,18,36,55]):
+                clear=[(a,base_at(x+dx*a,z+dz*a)+11) for a in [.15,.3,.45,.6,.75,.9]]
+                for extra in [0,18,36,55]:
                     v=(nx,nz,min_head(nx,nz)+extra)
                     length=math.dist(u,v)
                     if not 20<=length<=243 or abs(v[2]-y)>145: continue
-                    if any(y+(v[2]-y)*a<base_at(x+dx*a,z+dz*a)+11 for a in [.15,.3,.45,.6,.75,.9]):continue
+                    if any(y+(v[2]-y)*a<g for a,g in clear):continue
                     score=c+length+26+extra*.22+abs(dx)*.13+abs(v[2]-y)*.08
-                    if score<dist.get(v,1e18):
-                        dist[v]=score;back[v]=u;heapq.heappush(q,(score,v))
-    return None
+                    if score<dist.get(v,1e18):dist[v]=score;back[v]=u;heapq.heappush(q,(score,v))
+    return sorted(found,key=lambda r:r["rank"])
 ends=saddles()
-out=[]
-for quality,x,z,y in ends[:22]:
-    q=route((x,z,y))
-    if not q:continue
-    nodes,c=q;out.append(dict(saddle=[x,y,z],rank=round(c+quality,2),nodes=[dict(x=p[0],y=p[2],z=p[1],span=l) for p,l in nodes]))
-out.sort(key=lambda r:r['rank'])
+out=routes(ends) if ends else []
 print(json.dumps(dict(samples=len(surface),saddle_candidates=len(ends),coarse_routes=out[:3],note="Terrain generator only, not a surveyed catenary or placed route; actual detailed ground clearance, support and powered motion required."),ensure_ascii=False,indent=2))
