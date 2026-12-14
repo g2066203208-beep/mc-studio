@@ -80,7 +80,7 @@ public final class RoadTravelers {
     }
     @SubscribeEvent public static void remove(EntityLeaveLevelEvent event){
         if(event.getLevel() instanceof ServerLevel && event.getEntity() instanceof Walker w&&ownsMotion(w)){
-            live.remove(w.getUUID(),w);retries.remove(w.getUUID());obstructions.remove(w.getUUID());
+            live.remove(w.getUUID(),w);retries.remove(w.getUUID());RoadThreats.forget(w);obstructions.remove(w.getUUID());
         }
     }
     @SubscribeEvent public static void died(LivingDeathEvent event){
@@ -164,6 +164,11 @@ public final class RoadTravelers {
             w.assignSocial(slot.dir>0?"village":"mechanical","reserved");
             var n=w.getPersistentData();n.putString(TRIP,slot.key);n.putString(MODE,slot.kind);n.putInt(MEMBER,j);
             n.putInt(INDEX,at);n.putInt(DIRECTION,slot.dir);n.putInt(TARGET,-1);
+            if(Boolean.getBoolean("godone.roadThreats")&&j==0&&slot.key.endsWith("-couriers")){
+                n.putBoolean(RoadThreats.ESCORT,true);
+                w.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+                w.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHAINMAIL_CHESTPLATE));
+            }
             if(!level.noCollision(w,w.getBoundingBox()))return false;
             append.add(w);
         }
@@ -188,6 +193,14 @@ public final class RoadTravelers {
         int target=n.getInt(TARGET);
         if(target>=0 && target<road.size() && nav.isDone() && closeAlong(npc,road.get(target))){
             n.putInt(INDEX,target);at=target;n.putInt(TARGET,-1);
+        }
+        if("foot".equals(n.getString(MODE))){
+            var threat=RoadThreats.nearby(w,npc,tick);
+            if(threat!=null){
+                if(RoadThreats.holdOff(npc,threat,tick))return false;
+                if(!npc.onGround()||!RoadThreats.beginRetreat(npc,tick))return false;
+                return retreat(w,npc,threat.position(),at,dir);
+            }
         }
         var rest=RoadTravelerSocial.rest(w,npc,road.get(at),tick);
         if(rest != RoadTravelerSocial.Rest.PASS) return rest == RoadTravelerSocial.Rest.PATH;
@@ -264,6 +277,30 @@ public final class RoadTravelers {
     }
     private static void blocked(Walker actor){
         obstructions.merge(actor.getUUID(),1,(a,b)->(a+b)%5);
+    }
+    private static boolean retreat(ServerLevel level,Walker npc,Vec3 threat,int at,int dir){
+        var n=npc.getPersistentData();var nav=npc.getNavigation();Goal choice=null;
+        for(int backwards:new int[]{-dir,dir}){
+            int ix=Math.clamp(at+backwards*7,0,road.size()-1);
+            if(ix==at)continue;
+            for(double lane:new double[]{4.45,3.35,2.65}){
+                var p=feet(level,ix,dir,lane);
+                if(p!=null&&!occupied(npc,p)&&RoadThreats.safer(npc.position(),threat,Vec3.atBottomCenterOf(p))){choice=new Goal(ix,p);break;}
+            }
+            if(choice!=null)break;
+        }
+        nav.stop();n.putInt(TARGET,-1);
+        if(choice==null)return false;
+        pathQueries++;var path=nav.createPath(choice.feet,0);
+        if(path==null||!path.canReach())return true;
+        int lo=Math.max(0,Math.min(at,choice.index)-5),hi=Math.min(road.size()-1,Math.max(at,choice.index)+5);
+        for(int i=0;i<path.getNodeCount();i++){
+            var p=path.getNodePos(i);
+            if(level.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)==null||(i>0&&!belongs(p,lo,hi,false)))return true;
+            if(i>0&&Vec3.atBottomCenterOf(p).distanceToSqr(threat)+1<npc.position().distanceToSqr(threat))return true;
+        }
+        if(nav.moveTo(path,1.03))n.putInt(TARGET,choice.index);
+        return true;
     }
     private static boolean occupied(Walker actor,BlockPos goal){
         for(var other:live.values())if(other!=actor&&other.level()==actor.level()&&other.isAlive()

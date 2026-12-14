@@ -83,12 +83,12 @@ public final class NationBorderPreview {
             var both=new ArrayList<Edge>(machine.size()+village.size());
             both.addAll(machine);
             both.addAll(village);
-            if(DWARF_WITNESS){
-                var dwarf=path.resolveSibling("dwarf-visual-witness.edges");
-                if(Files.isRegularFile(dwarf))both.addAll(read(dwarf));
-            }
+            var dwarfPath=path.resolveSibling("dwarf-territory.edges");
+            if(!Files.isRegularFile(dwarfPath)&&DWARF_WITNESS)dwarfPath=path.resolveSibling("dwarf-visual-witness.edges");
+            var dwarf=Files.isRegularFile(dwarfPath)?read(dwarfPath):List.<Edge>of();
+            both.addAll(dwarf);
             edges=List.copyOf(both);
-            LogUtils.getLogger().info("JJ_FORCEFIELD combined full-height outer edges: mechanical={} village={}",machine.size(),village.size());
+            LogUtils.getLogger().info("JJ_FORCEFIELD combined full-height outer edges: mechanical={} village={} dwarf={}",machine.size(),village.size(),dwarf.size());
         }else{
             edges=read(path);
             LogUtils.getLogger().info("JJ_FORCEFIELD loaded {} faction exterior edges",edges.size());

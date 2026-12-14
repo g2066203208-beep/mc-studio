@@ -1,0 +1,196 @@
+package dev.realwalkers;
+
+import com.mojang.logging.LogUtils;
+import dev.realwalkers.RoadTravelerSocial.Rest;
+import dev.realwalkers.RoadTravelerSocial.Seat;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+
+/** Opt-in authored night rest. No world edits, chunk tickets, or second traffic/path scheduler. */
+@EventBusSubscriber(modid="realwalkers")
+public final class RoadNightCamp {
+    private record Camp(Seat seat,BlockPos watch,BlockPos fire) {}
+    private record Group(Camp camp,Walker watcher,Walker guest,int arrivalDeadline,long night) {
+        BlockPos target(Walker w){return w==watcher?camp.watch():camp.seat().approach();}
+    }
+    private static final boolean ENABLED=Boolean.getBoolean("godone.roadNightCamp");
+    private static final boolean TRACE=Boolean.getBoolean("godone.roadTravelerSocialProbe");
+    private static final String NIGHT="GodoneLastCampNight", MOUNT="GodoneCampNativeSeat";
+    private static final Map<UUID,Group> BY_WALKER=new HashMap<>();
+    private static final Map<Camp,Group> CAMPS=new HashMap<>();
+    private static final org.slf4j.Logger LOG=LogUtils.getLogger();
+    private static List<Camp> definitions=List.of();
+    private RoadNightCamp() {}
+
+    @SubscribeEvent public static void start(ServerStartedEvent e) {
+        definitions=List.of();BY_WALKER.clear();CAMPS.clear();
+        if(!ENABLED)return;
+        var src=e.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-road-night-camps.tsv");
+        if(!Files.isRegularFile(src))return;
+        try {
+            if(Files.size(src)>4096)throw new IllegalArgumentException("camp roster > 4 KiB");
+            var configured=new ArrayList<Camp>();
+            for(String row:Files.readAllLines(src)) {
+                if(row.isBlank()||row.stripLeading().startsWith("#"))continue;
+                var f=row.strip().split("\\s+");
+                if(f.length!=12||configured.size()>=16)throw new IllegalArgumentException("expected 12 coordinates per camp");
+                var p=pos(f,0);var a=pos(f,3);var w=pos(f,6);var fire=pos(f,9);
+                if(p.distSqr(a)<1||p.distSqr(a)>2||p.getY()!=a.getY()||
+                    w.distSqr(a)<4||w.distSqr(a)>36||fire.distSqr(a)<4||fire.distSqr(a)>36||
+                    fire.distSqr(w)<4||fire.distSqr(p)<4||
+                    configured.stream().anyMatch(c->c.watch().distSqr(w)<100))
+                    throw new IllegalArgumentException("unsafe layout or overlapping authored camps");
+                configured.add(new Camp(new Seat(p,a),w,fire));
+            }
+            definitions=List.copyOf(configured);
+            if(TRACE)LOG.info("GODONE_ROAD_CAMP ready authored={}",definitions.size());
+        }catch(Exception ex){LOG.warn("Godone night camps disabled: invalid authored camp file",ex);}
+    }
+
+    private static BlockPos pos(String[] f,int i) {
+        int x=Integer.parseInt(f[i]), y=Integer.parseInt(f[i+1]), z=Integer.parseInt(f[i+2]);
+        if(x<=-29999984||x>=29999984||z<=-29999984||z>=29999984||y< -4096||y>4096)
+            throw new IllegalArgumentException("outside coordinate bounds");
+        return new BlockPos(x,y,z);
+    }
+    @SubscribeEvent public static void leave(EntityLeaveLevelEvent e) {
+        if(e.getLevel() instanceof ServerLevel&&e.getEntity() instanceof Walker w) {
+            var g=BY_WALKER.get(w.getUUID());if(g!=null)release(g,"unloaded");
+        }
+    }
+    @SubscribeEvent public static void stop(ServerStoppingEvent e) {
+        for(Group g:List.copyOf(CAMPS.values()))release(g,"shutdown");
+    }
+    static boolean active(Walker w){return BY_WALKER.containsKey(w.getUUID());}
+    static boolean night(long dayTime) {
+        long phase=Math.floorMod(dayTime,24_000L);
+        return phase>=13_000&&phase<23_000;
+    }
+    private static long nightId(long dayTime){return Math.floorDiv(dayTime,24_000L)+1;}
+    static boolean compatible(Social.Relation relation,boolean threat) {
+        return !threat&&relation!=Social.Relation.AVOID;
+    }
+    private static boolean attempted(Walker w,long night){return w.getPersistentData().getLong(NIGHT)==night;}
+    private static boolean availableActor(Walker w) {
+        return RoadTravelerSocial.eligible(w)&&!w.isPassenger()&&w.onGround()&&!active(w)&&!RoadTravelerSocial.inOrdinaryRest(w);
+    }
+
+    static Rest step(ServerLevel l,Walker w,BlockPos anchor,int tick) {
+        if(!ENABLED||definitions.isEmpty()||l!=l.getServer().overworld())return Rest.PASS;
+        var g=BY_WALKER.get(w.getUUID());
+        if(g!=null)return act(l,w,g,tick);
+        if(!night(l.getDayTime())||!availableActor(w)||!w.getNavigation().isDone()
+           ||attempted(w,nightId(l.getDayTime()))||CAMPS.size()>=3)return Rest.PASS;
+        for(Camp c:definitions) {
+            if(CAMPS.containsKey(c)||anchor.distSqr(c.watch())>100||w.blockPosition().distSqr(c.watch())>64||!site(l,c))continue;
+            if(observedThreat(l,w))continue;
+            var others=l.getEntitiesOfClass(Walker.class,w.getBoundingBox().inflate(6,1.5,6),
+               q->q!=w&&availableActor(q)&&!attempted(q,nightId(l.getDayTime()))&&w.hasLineOfSight(q));
+            for(var friend:others) {
+                if(!compatible(Social.plan(w,friend).relation(),observedThreat(l,friend)))continue;
+                long night=nightId(l.getDayTime());
+                Group pair=new Group(c,w,friend,tick+210,night);
+                CAMPS.put(c,pair);BY_WALKER.put(w.getUUID(),pair);BY_WALKER.put(friend.getUUID(),pair);
+                // Limit to one attempt per camper per night; fleeing isn't followed by immediate re-mount.
+                w.getPersistentData().putLong(NIGHT,night);friend.getPersistentData().putLong(NIGHT,night);
+                if(TRACE)LOG.info("GODONE_ROAD_CAMP pair watcher={} guest={} pos={}",w.getUUID(),friend.getUUID(),c.watch());
+                return act(l,w,pair,tick);
+            }
+        }
+        return Rest.PASS;
+    }
+
+    private static Rest act(ServerLevel l,Walker w,Group g,int tick) {
+        if(!night(l.getDayTime())||!RoadTravelerSocial.eligible(w)||observedThreat(l,w)||!usableFloor(l,g.camp().watch())){
+            release(g,"morning_or_danger");return Rest.WAIT;
+        }
+        BlockPos target=g.target(w);var nav=w.getNavigation();
+        if(w.position().distanceToSqr(Vec3.atBottomCenterOf(target))<=.65) {
+            nav.stop();
+            var other=w==g.watcher()?g.guest():g.watcher();
+            boolean ready=other.position().distanceToSqr(Vec3.atBottomCenterOf(g.target(other)))<=3.5;
+            if(w==g.watcher()) {
+                // A standing watch turns toward alternating forest sectors, not the traffic centreline.
+                double phase=(tick/30L%8)*Math.PI/4;
+                w.getLookControl().setLookAt(w.getX()+Math.cos(phase)*6,w.getEyeY(),w.getZ()+Math.sin(phase)*6,40,25);
+            } else if(ready && RoadTravelerSocial.mount(l,g.camp().seat(),w)) {
+                w.getPersistentData().putBoolean(MOUNT,true);
+                if(TRACE)LOG.info("GODONE_ROAD_CAMP sitting actor={} nativeSeat={}",w.getUUID(),w.getVehicle().getType());
+            }
+            if(tick>g.arrivalDeadline() && !g.guest().getPersistentData().getBoolean(MOUNT))
+                release(g,ready?"seat_unavailable":"companion_missing");
+            return Rest.WAIT;
+        }
+        if(tick>g.arrivalDeadline()||!usableFloor(l,target)){release(g,"approach_failed");return Rest.WAIT;}
+        if(!nav.isDone())return Rest.WAIT;
+        var path=nav.createPath(target,0);
+        if(path!=null&&path.canReach()) {
+            for(int i=0;i<path.getNodeCount();i++){
+                var p=path.getNodePos(i);
+                if(!l.hasChunkAt(p)||p.distSqr(target)>144||RoadTravelerSocial.highwayDistanceSq(p)<6.25){
+                    release(g,"unsafe_path");return Rest.PATH;
+                }
+            }
+            if(nav.moveTo(path,.67))return Rest.PATH;
+        }
+        release(g,"unreachable");return Rest.PATH;
+    }
+
+    @SubscribeEvent public static void tick(EntityTickEvent.Post e) {
+        if(!(e.getEntity() instanceof Walker w)||!(w.level() instanceof ServerLevel l))return;
+        var persistent=w.getPersistentData();
+        var g=BY_WALKER.get(w.getUUID());
+        if(persistent.getBoolean(MOUNT)&&g==null)unmount(w);
+        if(g!=null && (w.tickCount%10==0) && (!night(l.getDayTime())||
+            !RoadTravelerSocial.eligible(w)||w.level()!=g.watcher().level()||w.level()!=g.guest().level()||observedThreat(l,w)||
+            w==g.guest()&&persistent.getBoolean(MOUNT)&&!RoadTravelerSocial.isNativeSeat(w.getVehicle())))
+            release(g,"morning_danger_or_mount_lost");
+    }
+    private static void unmount(Walker w) {
+        if(w.getPersistentData().getBoolean(MOUNT)&&RoadTravelerSocial.isNativeSeat(w.getVehicle()))w.stopRiding();
+        w.getPersistentData().remove(MOUNT);
+    }
+    private static void release(Group g,String reason) {
+        if(!CAMPS.remove(g.camp(),g))return;
+        for(var w:List.of(g.watcher(),g.guest())) {
+            BY_WALKER.remove(w.getUUID(),g);unmount(w);w.getNavigation().stop();
+        }
+        if(TRACE)LOG.info("GODONE_ROAD_CAMP leave watcher={} guest={} reason={}",g.watcher().getUUID(),g.guest().getUUID(),reason);
+    }
+    private static boolean observedThreat(ServerLevel l,Walker w) {
+        return !l.getEntitiesOfClass(Mob.class,w.getBoundingBox().inflate(9,3,9),mob->
+            mob!=w&&mob.isAlive()&&(mob.getType().getCategory()==MobCategory.MONSTER||mob.getTarget()==w)
+                &&w.hasLineOfSight(mob)).isEmpty();
+    }
+    private static boolean site(ServerLevel l,Camp c) {
+        return usableFloor(l,c.watch())&&RoadTravelerSocial.available(l,c.seat())&&
+            l.hasChunkAt(c.fire())&&l.getWorldBorder().isWithinBounds(c.fire())&&
+            l.getBlockState(c.fire()).getBlock() instanceof CampfireBlock&&
+            RoadTravelerSocial.highwayDistanceSq(c.watch())>=16&&RoadTravelerSocial.highwayDistanceSq(c.seat().block())>=16&&
+            RoadTravelerSocial.highwayDistanceSq(c.seat().approach())>=12.25&&RoadTravelerSocial.highwayDistanceSq(c.fire())>=16;
+    }
+    private static boolean usableFloor(ServerLevel l,BlockPos p) {
+        return l.hasChunkAt(p)&&!l.isOutsideBuildHeight(p.above())&&!l.isOutsideBuildHeight(p.below())&&
+            l.getWorldBorder().isWithinBounds(p)&&l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP)&&
+            l.getBlockState(p).getCollisionShape(l,p).isEmpty()&&l.getBlockState(p.above()).getCollisionShape(l,p.above()).isEmpty()&&
+            l.getFluidState(p).isEmpty()&&l.getFluidState(p.above()).isEmpty();
+    }
+}

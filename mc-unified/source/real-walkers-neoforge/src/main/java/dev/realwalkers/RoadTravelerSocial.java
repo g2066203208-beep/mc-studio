@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class RoadTravelerSocial {
     public enum Rest { PASS, WAIT, PATH }
-    private record Seat(BlockPos block,BlockPos approach) {}
+    record Seat(BlockPos block,BlockPos approach) {}
     private record Detour(Seat seat,int until) {}
     private static final String REST_UNTIL="GodoneRoadRestUntil";
     private static final String NEXT_REST="GodoneRoadNextRest";
@@ -45,12 +45,12 @@ public final class RoadTravelerSocial {
         clear();
         if(!ModList.get().isLoaded("create"))return;
         var file=event.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-road-rest-seats.tsv");
-        if(!Files.isRegularFile(file))return;
         try {
-            if(Files.size(file)>4096)throw new IllegalArgumentException("rest roster > 4 KiB");
             var source=Class.forName("com.simibubi.create.content.contraptions.actors.seat.SeatBlock");
             occupied=source.getMethod("isSeatOccupied",Level.class,BlockPos.class);
             sit=source.getMethod("sitDown",Level.class,BlockPos.class,Entity.class);
+            if(!Files.isRegularFile(file))return;
+            if(Files.size(file)>4096)throw new IllegalArgumentException("rest roster > 4 KiB");
             var validated=new ArrayList<Seat>();
             for(String row:Files.readAllLines(file)) {
                 if(row.isBlank()||row.stripLeading().startsWith("#"))continue;
@@ -75,7 +75,7 @@ public final class RoadTravelerSocial {
     }
     private static void clear(){seats=List.of();DETOURS.clear();occupied=null;sit=null;}
 
-    private static boolean eligible(Walker w) {
+    static boolean eligible(Walker w) {
         return w.level() instanceof ServerLevel level && w.isAlive() && !w.isRemoved() && !w.isNoAi() && RoadTravelers.ownsMotion(w) &&
             !PrisonerEscort.isCaptive(level,w.getUUID()) &&
             "foot".equals(w.getPersistentData().getString(RoadTravelers.MODE)) && !w.isInWater()
@@ -92,7 +92,7 @@ public final class RoadTravelerSocial {
             tag.remove(REST_UNTIL);
             if(TRACE)LOG.info("GODONE_ROAD_SOCIAL rest_end actor={} passenger={}",w.getUUID(),w.isPassenger());
         }
-        if((w.tickCount+(w.getId()&31))%20!=0||!eligible(w)||w.isPassenger()||!w.onGround())return;
+        if(RoadNightCamp.active(w)||(w.tickCount+(w.getId()&31))%20!=0||!eligible(w)||w.isPassenger()||!w.onGround())return;
         long before=tag.getLong(LAST_GREETING);
         if((before!=0 && now-before<360L)||w.greetingGesture()!=SocialGesture.NONE &&
             now-w.greetingWaveAt()<w.greetingGesture().ticks+12)return;
@@ -132,6 +132,8 @@ public final class RoadTravelerSocial {
 
     /** Called inside the scheduler path budget, before changing the road index or giving new travel goals. */
     public static Rest rest(ServerLevel level,Walker actor,BlockPos anchor,int tick) {
+        var night=RoadNightCamp.step(level,actor,anchor,tick);
+        if(night!=Rest.PASS)return night;
         if(seats.isEmpty()||level!=level.getServer().overworld())return Rest.PASS;
         var nativeNav=actor.getNavigation(); UUID id=actor.getUUID();
         Detour d=DETOURS.get(id);
@@ -178,9 +180,23 @@ public final class RoadTravelerSocial {
         return Rest.PASS;
     }
 
+    static boolean inOrdinaryRest(Walker actor) {
+        return DETOURS.containsKey(actor.getUUID())||actor.getPersistentData().getLong(REST_UNTIL)!=0;
+    }
+
+    static boolean mount(ServerLevel level,Seat seat,Walker actor) {
+        if(!available(level,seat))return false;
+        try {
+            sit.invoke(null,level,seat.block(),actor);
+            return isNativeSeat(actor.getVehicle());
+        } catch(ReflectiveOperationException|LinkageError ex) {
+            LOG.warn("Godone native camp seat failed",ex);return false;
+        }
+    }
+
     private static void cooldown(Walker a,long now){a.getPersistentData().putLong(NEXT_REST,now+1500);}
-    private static boolean isNativeSeat(Entity v){return v!=null&&v.getClass().getName().equals(SEAT_ENTITY);}
-    private static boolean available(ServerLevel level,Seat seat) {
+    static boolean isNativeSeat(Entity v){return v!=null&&v.getClass().getName().equals(SEAT_ENTITY);}
+    static boolean available(ServerLevel level,Seat seat) {
         BlockPos p=seat.block(),a=seat.approach();
         if(sit==null||occupied==null||level.isOutsideBuildHeight(p.above(2))||level.isOutsideBuildHeight(a.below())||
             !level.hasChunkAt(p)||!level.hasChunkAt(a)||!level.getWorldBorder().isWithinBounds(p)||
@@ -197,7 +213,7 @@ public final class RoadTravelerSocial {
         return l.getFluidState(p).isEmpty()&&l.getBlockState(p).getCollisionShape(l,p).isEmpty();
     }
 
-    private static double highwayDistanceSq(BlockPos pos) {
+    static double highwayDistanceSq(BlockPos pos) {
         double best=Double.MAX_VALUE;
         BlockPos previous=null;
         for(BlockPos p:RoadTravelers.registeredRoad()) {

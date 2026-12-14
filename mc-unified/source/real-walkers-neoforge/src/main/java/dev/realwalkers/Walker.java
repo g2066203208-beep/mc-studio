@@ -67,6 +67,7 @@ public final class Walker extends PathfinderMob {
    public void assignSocial(String var1, String var2) {
       boolean var3 = "angel".equals(this.social.faction);
       this.social.assign(var1, var2);
+      FactionPopulation.membershipChanged(this);
       if (!var3 && "angel".equals(this.social.faction) && this.characterRank == 1) {
          this.characterRank = 2;
       }
@@ -157,7 +158,7 @@ public final class Walker extends PathfinderMob {
       return this.greeting != null;
    }
 
-   String assignedSkinKey() { return this.entityData.get(NPC_SKIN_KEY); }
+   public String assignedSkinKey() { return this.entityData.get(NPC_SKIN_KEY); }
 
    boolean isDuelVisual() {
       return (Boolean)this.entityData.get(DUEL_VISUAL);
@@ -509,8 +510,9 @@ public final class Walker extends PathfinderMob {
    protected void customServerAiStep() {
       super.customServerAiStep();
       if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
+      if (CityGateGuards.ownsMotion(this)) return;
       if (RoadTravelers.ownsMotion(this)) return; // the traffic scheduler owns this walker only
-      if (this.level() instanceof ServerLevel level && this.tickCount % 120 == 0 && this.assignedSkinKey().isEmpty()) {
+      if (this.level() instanceof ServerLevel level && this.tickCount % 120 == 0 && this.assignedSkinKey().isEmpty() && !this.getTags().contains("godone_armor_witness")) {
          String skin = dev.realwalkers.skins.NpcSkinReservations.assign(level, this.getUUID());
          if (!skin.isEmpty()) this.entityData.set(NPC_SKIN_KEY, skin);
       }

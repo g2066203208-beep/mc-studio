@@ -21,6 +21,10 @@ public final class NpcSkinCatalog {
         return parse(rows, "eye-animation-verified", 16_384);
     }
 
+    static List<Skin> decodeSourceReviewed(List<String> rows) {
+        return parse(rows, "source-reviewed", 16_384);
+    }
+
     static List<Skin> decodeStagedQa(List<String> rows) {
         return parse(rows, "awaiting-live-npc-verification", 8);
     }

@@ -48,7 +48,7 @@ public final class DwarfNativeBorderWitness {
                 camera.connection.teleport(-8624.5+34*f,fromY+(toY-fromY)*f,9084.5,180,9);
             }
             if(recorded>0&&t-recorded>=190&&!Files.isRegularFile(OUT.resolve("shot-done"))){
-                Files.writeString(OUT.resolve("result.txt"),"Native anvil preview in original Qicheng; shader disabled; only visual pilot on dwarf valley; no territory policy changes\n");
+                Files.writeString(OUT.resolve("result.txt"),"Native anvil preview in original Qicheng; shader disabled; formal complete edge file; filmed from just outside the southern stretch\n");
                 Files.writeString(OUT.resolve("shot-done"),"dwarf transparent anvil boundary");
             }
             if(Files.isRegularFile(OUT.resolve("capture-done"))||t-armed>1200){restore(w);done=true;}

@@ -33,6 +33,17 @@ public final class NpcSkinReservations extends SavedData {
         catalog = List.of();
         var path = event.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-qualified-npc-skins.tsv");
         stagedQa = null;
+        var reviewed = path.resolveSibling("godone-source-reviewed-npc-skins.tsv");
+        if (!Files.isRegularFile(path) && Files.isRegularFile(reviewed)) {
+            try {
+                if (Files.size(reviewed)>2_000_000) throw new IllegalArgumentException("oversized reviewed skin catalog");
+                catalog = NpcSkinCatalog.decodeSourceReviewed(Files.readAllLines(reviewed));
+                LogUtils.getLogger().info("GODONE_NPC_SKIN_SOURCE_REVIEWED {} (persistent no-reuse pool)", catalog.size());
+            } catch (Exception ex) {
+                LogUtils.getLogger().warn("Godone left the reviewed NPC skin import inactive",ex);
+            }
+            return;
+        }
         if (!Files.isRegularFile(path)) {
             // Staged previews never become qualified reservations or alter the save journal.
             if (!Boolean.getBoolean("godone.qa.stagedNpcSkins")) return;

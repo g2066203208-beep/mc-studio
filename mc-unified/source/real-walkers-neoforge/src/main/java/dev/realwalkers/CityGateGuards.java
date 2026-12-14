@@ -1,0 +1,147 @@
+package dev.realwalkers;
+
+import com.mojang.logging.LogUtils;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** Guards are posted off-lane, not admitted by the traveler scheduler. */
+@EventBusSubscriber(modid="realwalkers")
+public final class CityGateGuards {
+    private static final String POST="GodoneCityGatePost";
+    private static final boolean ON=Boolean.getBoolean("godone.cityGateGuards");
+    private static List<Post> posts=List.of();
+    private static final Map<Post,Boolean> roadSafe=new HashMap<>();
+    private static Object routeVersion;
+    private CityGateGuards(){}
+    record Post(String id,String faction,BlockPos gate,BlockPos at){
+        UUID uuid(long seed){return UUID.nameUUIDFromBytes(("godone/gate/"+seed+"/"+id).getBytes(StandardCharsets.UTF_8));}
+    }
+    public static boolean ownsMotion(Walker w){return ON&&w.getPersistentData().contains(POST);}
+    static Post parse(String row){
+        var p=row.split("\t",-1);
+        if(p.length!=8||!p[0].matches("[a-z0-9_-]{1,45}")||!p[1].matches("[a-z0-9_-]{1,24}"))throw new IllegalArgumentException("bad post");
+        var gate=new BlockPos(Integer.parseInt(p[2]),Integer.parseInt(p[3]),Integer.parseInt(p[4]));
+        var at=new BlockPos(Integer.parseInt(p[5]),Integer.parseInt(p[6]),Integer.parseInt(p[7]));
+        double dx=(double)at.getX()-gate.getX(),dz=(double)at.getZ()-gate.getZ(),delta=dx*dx+dz*dz;
+        if(delta<36||delta>400||Math.abs((long)gate.getY()-at.getY())>6)throw new IllegalArgumentException("post outside apron");
+        return new Post(p[0],p[1],gate,at);
+    }
+    @SubscribeEvent public static void start(ServerStartedEvent ev){
+        posts=List.of();roadSafe.clear();routeVersion=null;
+        if(!ON)return;
+        var f=ev.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-city-gate-posts.tsv");
+        try{
+            if(!Files.isRegularFile(f)||Files.size(f)>8192)return;
+            var out=new ArrayList<Post>();var ids=new HashSet<String>();var locs=new HashSet<BlockPos>();var counts=new HashMap<String,Integer>();
+            for(String line:Files.readAllLines(f)){
+                if(line.isBlank()||line.stripLeading().startsWith("#"))continue;
+                Post p=parse(line);
+                if(out.size()>=32||!ids.add(p.id)||!locs.add(p.at)||counts.merge(p.faction,1,Integer::sum)>2)throw new IllegalArgumentException("post cap/duplicate");
+                out.add(p);
+            }
+            posts=List.copyOf(out);
+        }catch(Exception ex){LogUtils.getLogger().warn("Godone city guard posts invalid",ex);}
+    }
+    @SubscribeEvent public static void stop(ServerStoppedEvent e){posts=List.of();roadSafe.clear();routeVersion=null;}
+    @SubscribeEvent public static void tick(ServerTickEvent.Post e){
+        if(posts.isEmpty())return;
+        var clock=e.getServer();var level=clock.overworld();int t=clock.getTickCount();
+        if(t%10!=0||level.players().isEmpty())return;
+        for(int i=0;i<posts.size();i++){
+            Post p=posts.get(i);
+            if(!level.isPositionEntityTicking(p.at))continue;
+            var actor=level.getEntity(p.uuid(level.getSeed()));
+            if(!audience(level,p.at)){
+                if(actor instanceof Walker guard)settle(guard);
+                continue;
+            }
+            if(actor==null && Math.floorMod(t/10+i,10)==0)spawn(level,p);
+            if(actor instanceof Walker guard&&guard.isAlive()&&p.id.equals(guard.getPersistentData().getString(POST)))hold(level,p,guard);
+        }
+    }
+    private static void settle(Walker guard){
+        if(!guard.getNavigation().isDone())guard.getNavigation().stop();
+        if(guard.getTarget()!=null)guard.setTarget(null);
+        guard.journeyCombatVisual(false);
+    }
+    private static boolean audience(ServerLevel level,BlockPos p){
+        for(var watch:level.players())if(watch.isAlive()&&!watch.isSpectator()&&watch.distanceToSqr(Vec3.atBottomCenterOf(p))<=54*54)return true;
+        return false;
+    }
+    private static boolean safeRoad(Post p){
+        var route=RoadTravelers.registeredRoad();
+        if(route!=routeVersion){routeVersion=route;roadSafe.clear();}
+        return roadSafe.computeIfAbsent(p,k->{
+            for(var q:route)if(Math.abs(p.at.getY()-q.getY())<=2){
+                double dx=q.getX()-p.at.getX(),dz=q.getZ()-p.at.getZ();
+                if(dx*dx+dz*dz<25)return false;
+            }
+            return true;
+        });
+    }
+    private static void spawn(ServerLevel w,Post p){
+        BlockPos at=p.at;int cx=at.getX()>>4,cz=at.getZ()>>4;
+        for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)
+            if(!w.isPositionEntityTicking(new BlockPos((cx+dx)*16+8,at.getY(),(cz+dz)*16+8)))return;
+        if(!safeRoad(p)||!w.getWorldBorder().isWithinBounds(at)||!w.getFluidState(at).isEmpty()||
+                !w.getBlockState(at.below()).isFaceSturdy(w,at.below(),Direction.UP))return;
+        Walker guard=Walkers.TYPE.get().create(w);
+        if(guard==null)return;
+        guard.setUUID(p.uuid(w.getSeed()));Vec3 feet=Vec3.atBottomCenterOf(at);
+        float yaw=(float)Math.toDegrees(Math.atan2(at.getX()-p.gate.getX(),p.gate.getZ()-at.getZ()));
+        guard.moveTo(feet.x,feet.y,feet.z,yaw,0);
+        if(!w.noCollision(guard,guard.getBoundingBox()))return;
+        guard.setPersistenceRequired();guard.assignSocial(p.faction,"reserved");guard.getPersistentData().putString(POST,p.id);
+        guard.setCustomName(Component.literal("Gate Guard"));
+        equip(guard,EquipmentSlot.HEAD,new ItemStack(Items.IRON_HELMET));
+        equip(guard,EquipmentSlot.CHEST,new ItemStack(p.faction.equals("mechanical")?Items.IRON_CHESTPLATE:Items.CHAINMAIL_CHESTPLATE));
+        equip(guard,EquipmentSlot.LEGS,new ItemStack(Items.CHAINMAIL_LEGGINGS));equip(guard,EquipmentSlot.FEET,new ItemStack(Items.LEATHER_BOOTS));
+        equip(guard,EquipmentSlot.MAINHAND,new ItemStack(Items.IRON_SWORD));equip(guard,EquipmentSlot.OFFHAND,new ItemStack(Items.SHIELD));
+        if(w.addFreshEntity(guard))LogUtils.getLogger().info("GODONE_GATE_GUARD post={} npc={} armor={}",p.id,guard.getUUID(),guard.getItemBySlot(EquipmentSlot.CHEST));
+    }
+    private static void equip(Walker g,EquipmentSlot slot,ItemStack stack){g.setItemSlot(slot,stack);g.setDropChance(slot,0);}
+    private static void hold(ServerLevel w,Post p,Walker g){
+        if(g.isPassenger()||!g.onGround())return;
+        var home=Vec3.atBottomCenterOf(p.at);
+        if(g.distanceToSqr(home)>2.25){
+            if(g.getNavigation().isDone())g.getNavigation().moveTo(home.x,home.y,home.z,.74);
+            return;
+        }
+        LivingEntity target=null;double best=16;int seen=0;
+        for(var mob:w.getEntitiesOfClass(LivingEntity.class,new AABB(p.at).inflate(4,2,4),e->e instanceof Enemy&&e.isAlive())){
+            double dist=g.distanceToSqr(mob);
+            if(dist<best&&!g.isAlliedTo(mob)&&++seen<=4&&g.hasLineOfSight(mob)){target=mob;best=dist;}
+        }
+        if(target==null){settle(g);return;}
+        g.setTarget(target);g.lookAt(target,35,30);g.journeyCombatVisual(true);
+        if(Duel.weaponEligible(g)){
+            if(Duel.battlePending(g)==null&&Duel.inRange(g,target)&&Duel.canContact(g,target))Duel.requestAttack(g,target);
+        }else if(best<=4.2){
+            g.swing(InteractionHand.MAIN_HAND);g.doHurtTarget(target);
+        }
+    }
+    @SubscribeEvent public static void protectNeutral(LivingIncomingDamageEvent e){
+        if(e.getSource().getEntity() instanceof Walker g&&(ownsMotion(g)||RoadThreats.isEscort(g))&&
+                (!(e.getEntity() instanceof Enemy)||g.isAlliedTo(e.getEntity())))e.setCanceled(true);
+    }
+}

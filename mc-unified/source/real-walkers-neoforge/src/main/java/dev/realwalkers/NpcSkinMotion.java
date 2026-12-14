@@ -19,6 +19,9 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 /** Optional, local-resource eye frames. Both native render paths share the same frame clock. */
 @EventBusSubscriber(modid = "realwalkers", value = Dist.CLIENT)
 final class NpcSkinMotion {
+    private static final boolean WITNESS = Boolean.getBoolean("godone.skinMotionWitness");
+    private static final Map<String,ResourceLocation> WITNESS_FIRST = new HashMap<>();
+    private static final java.util.Set<String> WITNESS_SHOWN = new HashSet<>();
     private static final int MAX_NEARBY = 4, MAX_FRAMES = 12;
     private static final String PATH = "textures/entity/npc_pool/";
     private static final ResourceLocation[] NONE = new ResourceLocation[0];
@@ -36,7 +39,15 @@ final class NpcSkinMotion {
         long clock = npc.level().getGameTime() + npc.getUUID().getLeastSignificantBits() % 600;
         int phase = Math.floorMod(clock, clip.cycle);
         for (int i = 0; i < clip.textures.length; i++) {
-            if (phase < clip.ticks[i]) return clip.textures[i];
+            if (phase < clip.ticks[i]) {
+                var frame=clip.textures[i];
+                if(WITNESS && WITNESS_FIRST.size()<48 && !WITNESS_SHOWN.contains(digest)){
+                    var old=WITNESS_FIRST.putIfAbsent(digest,frame);
+                    if(old!=null && !old.equals(frame) && WITNESS_SHOWN.add(digest))
+                        com.mojang.logging.LogUtils.getLogger().info("GODONE_NPC_SKIN_NATIVE_EYE_FRAME npc={} digest={} {} -> {}",npc.getUUID(),digest,old,frame);
+                }
+                return frame;
+            }
             phase -= clip.ticks[i];
         }
         return base;
