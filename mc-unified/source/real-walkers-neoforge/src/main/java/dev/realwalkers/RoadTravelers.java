@@ -54,8 +54,8 @@ public final class RoadTravelers {
 
     @SubscribeEvent public static void start(ServerStartedEvent event){
         road=List.of();live.clear();admitted.clear();retries.clear();obstructions.clear();latestSpawn=0;nextProbePrint=0;pathQueries=0;roundRobin=0;
-        if(!Boolean.getBoolean("godone.intercityTravelers"))return;
         var s=event.getServer();var root=s.getWorldPath(LevelResource.ROOT).resolve("data");
+        if(!Boolean.getBoolean("godone.intercityTravelers")&&!Files.isRegularFile(root.resolve("godone-city-gate-posts.tsv")))return;
         roster=root.resolve("godone-intercity-admitted.tsv");
         try {
             var lines=root.resolve("godone-intercity-road.tsv");
@@ -103,6 +103,11 @@ public final class RoadTravelers {
             if(!"foot".equals(mode)&&!"handcart".equals(mode))continue;
             if("handcart".equals(mode)&&!Handcart.towReady(level,w)){w.getNavigation().stop();continue;}
             if(!hasAudience(level,w.position(),false)){if(!w.getNavigation().isDone())w.getNavigation().stop();continue;}
+            var tags=w.getPersistentData();
+            if(RoadThreats.enabled()&&"foot".equals(mode)&&tags.getInt(MEMBER)==0&&tags.getString(TRIP).endsWith("-couriers")&&!tags.getBoolean(RoadThreats.ESCORT)){
+                tags.putBoolean(RoadThreats.ESCORT,true);
+                NpcUniforms.forEscort(w);
+            }
             if(remaining>0&&step(level,w,t))remaining--;
         }
         if(t%60==0 && t-latestSpawn>=(Boolean.getBoolean("godone.intercityTrafficProbe")?60:140) && live.size()<MAX_LIVE &&
@@ -164,10 +169,9 @@ public final class RoadTravelers {
             w.assignSocial(slot.dir>0?"village":"mechanical","reserved");
             var n=w.getPersistentData();n.putString(TRIP,slot.key);n.putString(MODE,slot.kind);n.putInt(MEMBER,j);
             n.putInt(INDEX,at);n.putInt(DIRECTION,slot.dir);n.putInt(TARGET,-1);
-            if(Boolean.getBoolean("godone.roadThreats")&&j==0&&slot.key.endsWith("-couriers")){
+            if(RoadThreats.enabled()&&j==0&&slot.key.endsWith("-couriers")){
                 n.putBoolean(RoadThreats.ESCORT,true);
-                w.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
-                w.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHAINMAIL_CHESTPLATE));
+                NpcUniforms.forEscort(w);
             }
             if(!level.noCollision(w,w.getBoundingBox()))return false;
             append.add(w);
