@@ -1,0 +1,1690 @@
+[
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "hammered crown",
+    "xyz": [
+      -4.5,
+      -8.9,
+      -4.65
+    ],
+    "whd": [
+      9,
+      2,
+      9
+    ],
+    "material": "iron",
+    "uv": [
+      1,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "raised crown ridge",
+    "xyz": [
+      -1.5,
+      -9.6,
+      -3.8
+    ],
+    "whd": [
+      3,
+      1,
+      7
+    ],
+    "material": "iron",
+    "uv": [
+      40,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "brow",
+    "xyz": [
+      -4.7,
+      -7,
+      -5.15
+    ],
+    "whd": [
+      9.4,
+      1.1,
+      1
+    ],
+    "material": "brass",
+    "uv": [
+      63,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "lined rear",
+    "xyz": [
+      -4.5,
+      -7,
+      2.8
+    ],
+    "whd": [
+      9,
+      7.0,
+      1.8
+    ],
+    "material": "iron",
+    "uv": [
+      87,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "central nose bar",
+    "xyz": [
+      -0.55,
+      -5.95,
+      -5.18
+    ],
+    "whd": [
+      1.1,
+      3.45,
+      0.8
+    ],
+    "material": "brass",
+    "uv": [
+      112,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "temple rail 0",
+    "xyz": [
+      -4.65,
+      -7.1,
+      -4.5
+    ],
+    "whd": [
+      1.3,
+      6.25,
+      8
+    ],
+    "material": "iron",
+    "uv": [
+      119,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "stepped cheek 0",
+    "xyz": [
+      -4.21,
+      -4.5,
+      -5.0
+    ],
+    "whd": [
+      2.45,
+      4,
+      1.1
+    ],
+    "material": "iron",
+    "angleZ": 8,
+    "uv": [
+      141,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "lower bend 0",
+    "xyz": [
+      -3.81,
+      -0.6,
+      -4.9
+    ],
+    "whd": [
+      2,
+      1,
+      0.9
+    ],
+    "material": "brass",
+    "uv": [
+      152,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "vent bar 0",
+    "xyz": [
+      -3.75,
+      -2.76,
+      -5.14
+    ],
+    "whd": [
+      1.27,
+      0.43,
+      0.2
+    ],
+    "material": "void",
+    "uv": [
+      161,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "side rivet 0",
+    "xyz": [
+      -4.87,
+      -5.6,
+      -1.6
+    ],
+    "whd": [
+      0.25,
+      0.8,
+      0.8
+    ],
+    "material": "brass",
+    "uv": [
+      167,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "temple rail 1",
+    "xyz": [
+      3.35,
+      -7.1,
+      -4.5
+    ],
+    "whd": [
+      1.3,
+      6.25,
+      8
+    ],
+    "material": "iron",
+    "uv": [
+      173,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "stepped cheek 1",
+    "xyz": [
+      1.76,
+      -4.5,
+      -5.0
+    ],
+    "whd": [
+      2.45,
+      4,
+      1.1
+    ],
+    "material": "iron",
+    "angleZ": -8,
+    "uv": [
+      195,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "lower bend 1",
+    "xyz": [
+      1.76,
+      -0.6,
+      -4.9
+    ],
+    "whd": [
+      2,
+      1,
+      0.9
+    ],
+    "material": "brass",
+    "uv": [
+      206,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "vent bar 1",
+    "xyz": [
+      2.22,
+      -2.76,
+      -5.14
+    ],
+    "whd": [
+      1.27,
+      0.43,
+      0.2
+    ],
+    "material": "void",
+    "uv": [
+      215,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "side rivet 1",
+    "xyz": [
+      4.62,
+      -5.6,
+      -1.6
+    ],
+    "whd": [
+      0.25,
+      0.8,
+      0.8
+    ],
+    "material": "brass",
+    "uv": [
+      221,
+      1
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "brow enamel",
+    "xyz": [
+      -1.8,
+      -8.4,
+      -4.85
+    ],
+    "whd": [
+      3.6,
+      1.35,
+      0.35
+    ],
+    "material": "teal",
+    "uv": [
+      227,
+      1
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "quilted liner",
+    "xyz": [
+      -4.35,
+      0.25,
+      -2.37
+    ],
+    "whd": [
+      8.7,
+      11.6,
+      4.74
+    ],
+    "material": "cloth",
+    "uv": [
+      1,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "rear shell",
+    "xyz": [
+      -3.95,
+      0.45,
+      2.23
+    ],
+    "whd": [
+      7.9,
+      8.1,
+      0.81
+    ],
+    "material": "iron",
+    "uv": [
+      31,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "rear collar",
+    "xyz": [
+      -3.4,
+      0.1,
+      2.8
+    ],
+    "whd": [
+      6.8,
+      1.3,
+      0.7
+    ],
+    "material": "brass",
+    "uv": [
+      52,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "front chest main",
+    "xyz": [
+      -4.1,
+      0.55,
+      -3.15
+    ],
+    "whd": [
+      8.2,
+      5.0,
+      1.15
+    ],
+    "material": "iron",
+    "uv": [
+      70,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "front chest bevel",
+    "xyz": [
+      -3.4,
+      5.1,
+      -2.98
+    ],
+    "whd": [
+      6.8,
+      2.3,
+      0.83
+    ],
+    "material": "iron",
+    "uv": [
+      92,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "front waist plate",
+    "xyz": [
+      -2.9,
+      7.1,
+      -2.72
+    ],
+    "whd": [
+      5.8,
+      2.35,
+      0.66
+    ],
+    "material": "iron",
+    "uv": [
+      111,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "short collar",
+    "xyz": [
+      -2.5,
+      0.37,
+      -3.43
+    ],
+    "whd": [
+      5,
+      1,
+      0.45
+    ],
+    "material": "brass",
+    "uv": [
+      127,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "enamel badge plate",
+    "xyz": [
+      -1.9,
+      2.1,
+      -3.4
+    ],
+    "whd": [
+      3.8,
+      3.15,
+      0.37
+    ],
+    "material": "teal",
+    "uv": [
+      141,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "gate upright -1",
+    "xyz": [
+      -1.15,
+      3.02,
+      -3.61
+    ],
+    "whd": [
+      0.45,
+      1.55,
+      0.28
+    ],
+    "material": "brass",
+    "uv": [
+      153,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "gate upright 1",
+    "xyz": [
+      0.7,
+      3.02,
+      -3.61
+    ],
+    "whd": [
+      0.45,
+      1.55,
+      0.28
+    ],
+    "material": "brass",
+    "uv": [
+      158,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "gate lintel",
+    "xyz": [
+      -1.15,
+      2.54,
+      -3.62
+    ],
+    "whd": [
+      2.3,
+      0.52,
+      0.28
+    ],
+    "material": "brass",
+    "uv": [
+      163,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "gate crown",
+    "xyz": [
+      -0.46,
+      2.13,
+      -3.65
+    ],
+    "whd": [
+      0.92,
+      0.48,
+      0.3
+    ],
+    "material": "brass",
+    "uv": [
+      172,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "waist belt",
+    "xyz": [
+      -4.5,
+      9.37,
+      -2.5
+    ],
+    "whd": [
+      9,
+      1.5,
+      5
+    ],
+    "material": "leather",
+    "uv": [
+      178,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "belt front buckle",
+    "xyz": [
+      -1,
+      9.35,
+      -2.86
+    ],
+    "whd": [
+      2,
+      1.5,
+      0.4
+    ],
+    "material": "brass",
+    "uv": [
+      209,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "buckle center",
+    "xyz": [
+      -0.62,
+      9.74,
+      -2.96
+    ],
+    "whd": [
+      1.24,
+      0.64,
+      0.24
+    ],
+    "material": "void",
+    "uv": [
+      217,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "back folded hanging cloth",
+    "xyz": [
+      1.45,
+      10.65,
+      2.52
+    ],
+    "whd": [
+      2.65,
+      2.3,
+      0.55
+    ],
+    "material": "cloth",
+    "uv": [
+      223,
+      19
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "right_arm",
+    "name": "main shoulder",
+    "xyz": [
+      -3.7,
+      -2.5,
+      -2.8
+    ],
+    "whd": [
+      4.6,
+      2.25,
+      5.6
+    ],
+    "material": "iron",
+    "angleZ": 6,
+    "uv": [
+      1,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "right_arm",
+    "name": "middle shoulder",
+    "xyz": [
+      -3.47,
+      -0.47,
+      -2.65
+    ],
+    "whd": [
+      4.05,
+      1.8,
+      5.35
+    ],
+    "material": "iron",
+    "angleZ": 8,
+    "uv": [
+      25,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "right_arm",
+    "name": "shoulder lower brass binding",
+    "xyz": [
+      -3.2300000000000004,
+      1.14,
+      -2.76
+    ],
+    "whd": [
+      3.55,
+      0.72,
+      5.35
+    ],
+    "material": "brass",
+    "angleZ": 8,
+    "uv": [
+      47,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "right_arm",
+    "name": "elbow padded sleeve",
+    "xyz": [
+      -2.75,
+      1.55,
+      -2.16
+    ],
+    "whd": [
+      4.03,
+      4.4,
+      4.32
+    ],
+    "material": "cloth",
+    "uv": [
+      68,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "right_arm",
+    "name": "three face bracer",
+    "xyz": [
+      -2.8,
+      5.4,
+      -2.54
+    ],
+    "whd": [
+      4.2,
+      4.95,
+      4.72
+    ],
+    "material": "iron",
+    "uv": [
+      88,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "right_arm",
+    "name": "bracer edge",
+    "xyz": [
+      -2.8,
+      9.58,
+      -2.62
+    ],
+    "whd": [
+      4.2,
+      0.66,
+      4.8
+    ],
+    "material": "brass",
+    "uv": [
+      109,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "right_arm",
+    "name": "glove",
+    "xyz": [
+      -2.73,
+      9.9,
+      -2.14
+    ],
+    "whd": [
+      3.97,
+      2.18,
+      4.28
+    ],
+    "material": "leather",
+    "uv": [
+      130,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "left_arm",
+    "name": "main shoulder",
+    "xyz": [
+      -0.9,
+      -2.5,
+      -2.8
+    ],
+    "whd": [
+      4.6,
+      2.25,
+      5.6
+    ],
+    "material": "iron",
+    "angleZ": -6,
+    "uv": [
+      150,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "left_arm",
+    "name": "middle shoulder",
+    "xyz": [
+      -0.67,
+      -0.47,
+      -2.65
+    ],
+    "whd": [
+      4.05,
+      1.8,
+      5.35
+    ],
+    "material": "iron",
+    "angleZ": -8,
+    "uv": [
+      174,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "left_arm",
+    "name": "shoulder lower brass binding",
+    "xyz": [
+      -0.43000000000000005,
+      1.14,
+      -2.76
+    ],
+    "whd": [
+      3.55,
+      0.72,
+      5.35
+    ],
+    "material": "brass",
+    "angleZ": -8,
+    "uv": [
+      196,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "left_arm",
+    "name": "elbow padded sleeve",
+    "xyz": [
+      -1.3,
+      1.55,
+      -2.16
+    ],
+    "whd": [
+      4.03,
+      4.4,
+      4.32
+    ],
+    "material": "cloth",
+    "uv": [
+      217,
+      39
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "left_arm",
+    "name": "three face bracer",
+    "xyz": [
+      -1.35,
+      5.4,
+      -2.54
+    ],
+    "whd": [
+      4.2,
+      4.95,
+      4.72
+    ],
+    "material": "iron",
+    "uv": [
+      1,
+      52
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "left_arm",
+    "name": "bracer edge",
+    "xyz": [
+      -1.35,
+      9.58,
+      -2.62
+    ],
+    "whd": [
+      4.2,
+      0.66,
+      4.8
+    ],
+    "material": "brass",
+    "uv": [
+      22,
+      52
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "left_arm",
+    "name": "glove",
+    "xyz": [
+      -1.22,
+      9.9,
+      -2.14
+    ],
+    "whd": [
+      3.97,
+      2.18,
+      4.28
+    ],
+    "material": "leather",
+    "uv": [
+      43,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "right_leg",
+    "name": "padded breech",
+    "xyz": [
+      -2.25,
+      -0.2,
+      -2.36
+    ],
+    "whd": [
+      4.5,
+      8.1,
+      4.72
+    ],
+    "material": "cloth",
+    "uv": [
+      63,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "right_leg",
+    "name": "overlap waist panel 0",
+    "xyz": [
+      -2.35,
+      0.15,
+      -2.93
+    ],
+    "whd": [
+      4.6,
+      1.44,
+      0.85
+    ],
+    "material": "iron",
+    "uv": [
+      85,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "right_leg",
+    "name": "overlap waist panel 1",
+    "xyz": [
+      -2.23,
+      1.21,
+      -2.8600000000000003
+    ],
+    "whd": [
+      4.369999999999999,
+      1.44,
+      0.85
+    ],
+    "material": "iron",
+    "uv": [
+      99,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "right_leg",
+    "name": "overlap waist panel 2",
+    "xyz": [
+      -2.1100000000000003,
+      2.27,
+      -2.79
+    ],
+    "whd": [
+      4.14,
+      1.44,
+      0.85
+    ],
+    "material": "iron",
+    "uv": [
+      113,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "right_leg",
+    "name": "outer strap",
+    "xyz": [
+      -2.43,
+      2.9,
+      -2.73
+    ],
+    "whd": [
+      0.83,
+      3.24,
+      0.43
+    ],
+    "material": "leather",
+    "uv": [
+      126,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "right_leg",
+    "name": "round stud",
+    "xyz": [
+      -2.35,
+      3.3,
+      -3.04
+    ],
+    "whd": [
+      0.52,
+      0.58,
+      0.32
+    ],
+    "material": "brass",
+    "uv": [
+      132,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "right_leg",
+    "name": "thigh plate",
+    "xyz": [
+      -1.74,
+      4.0,
+      -2.68
+    ],
+    "whd": [
+      3.48,
+      3.8,
+      0.76
+    ],
+    "material": "iron",
+    "uv": [
+      137,
+      52
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "right_leg",
+    "name": "steel ankle",
+    "xyz": [
+      -2.33,
+      7.1,
+      -2.36
+    ],
+    "whd": [
+      4.66,
+      4.4,
+      4.65
+    ],
+    "material": "iron",
+    "uv": [
+      149,
+      52
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "right_leg",
+    "name": "lower knee plate",
+    "xyz": [
+      -1.65,
+      6.71,
+      -2.78
+    ],
+    "whd": [
+      3.3,
+      2.2,
+      0.73
+    ],
+    "material": "iron",
+    "uv": [
+      171,
+      52
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "right_leg",
+    "name": "toe box",
+    "xyz": [
+      -2.38,
+      10.5,
+      -3.28
+    ],
+    "whd": [
+      4.76,
+      1.61,
+      5.64
+    ],
+    "material": "iron",
+    "uv": [
+      183,
+      52
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "right_leg",
+    "name": "toe edging",
+    "xyz": [
+      -2.42,
+      11.62,
+      -3.34
+    ],
+    "whd": [
+      4.84,
+      0.63,
+      5.75
+    ],
+    "material": "brass",
+    "uv": [
+      207,
+      52
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "right_leg",
+    "name": "ankle grip seam",
+    "xyz": [
+      -2.4,
+      8.94,
+      -2.5
+    ],
+    "whd": [
+      4.8,
+      0.42,
+      4.93
+    ],
+    "material": "leather",
+    "uv": [
+      232,
+      52
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "left_leg",
+    "name": "padded breech",
+    "xyz": [
+      -2.25,
+      -0.2,
+      -2.36
+    ],
+    "whd": [
+      4.5,
+      8.1,
+      4.72
+    ],
+    "material": "cloth",
+    "uv": [
+      1,
+      68
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "left_leg",
+    "name": "overlap waist panel 0",
+    "xyz": [
+      -2.35,
+      0.15,
+      -2.93
+    ],
+    "whd": [
+      4.6,
+      1.44,
+      0.85
+    ],
+    "material": "iron",
+    "uv": [
+      23,
+      68
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "left_leg",
+    "name": "overlap waist panel 1",
+    "xyz": [
+      -2.23,
+      1.21,
+      -2.8600000000000003
+    ],
+    "whd": [
+      4.369999999999999,
+      1.44,
+      0.85
+    ],
+    "material": "iron",
+    "uv": [
+      37,
+      68
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "left_leg",
+    "name": "overlap waist panel 2",
+    "xyz": [
+      -2.1100000000000003,
+      2.27,
+      -2.79
+    ],
+    "whd": [
+      4.14,
+      1.44,
+      0.85
+    ],
+    "material": "iron",
+    "uv": [
+      51,
+      68
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "left_leg",
+    "name": "outer strap",
+    "xyz": [
+      1.61,
+      2.9,
+      -2.73
+    ],
+    "whd": [
+      0.83,
+      3.24,
+      0.43
+    ],
+    "material": "leather",
+    "uv": [
+      64,
+      68
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "left_leg",
+    "name": "round stud",
+    "xyz": [
+      1.72,
+      3.3,
+      -3.04
+    ],
+    "whd": [
+      0.52,
+      0.58,
+      0.32
+    ],
+    "material": "brass",
+    "uv": [
+      70,
+      68
+    ]
+  },
+  {
+    "slot": "fauld",
+    "part": "left_leg",
+    "name": "thigh plate",
+    "xyz": [
+      -1.74,
+      4.0,
+      -2.68
+    ],
+    "whd": [
+      3.48,
+      3.8,
+      0.76
+    ],
+    "material": "iron",
+    "uv": [
+      75,
+      68
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "left_leg",
+    "name": "steel ankle",
+    "xyz": [
+      -2.33,
+      7.1,
+      -2.36
+    ],
+    "whd": [
+      4.66,
+      4.4,
+      4.65
+    ],
+    "material": "iron",
+    "uv": [
+      87,
+      68
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "left_leg",
+    "name": "lower knee plate",
+    "xyz": [
+      -1.65,
+      6.71,
+      -2.78
+    ],
+    "whd": [
+      3.3,
+      2.2,
+      0.73
+    ],
+    "material": "iron",
+    "uv": [
+      109,
+      68
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "left_leg",
+    "name": "toe box",
+    "xyz": [
+      -2.38,
+      10.5,
+      -3.28
+    ],
+    "whd": [
+      4.76,
+      1.61,
+      5.64
+    ],
+    "material": "iron",
+    "uv": [
+      121,
+      68
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "left_leg",
+    "name": "toe edging",
+    "xyz": [
+      -2.42,
+      11.62,
+      -3.34
+    ],
+    "whd": [
+      4.84,
+      0.63,
+      5.75
+    ],
+    "material": "brass",
+    "uv": [
+      145,
+      68
+    ]
+  },
+  {
+    "slot": "sabatons",
+    "part": "left_leg",
+    "name": "ankle grip seam",
+    "xyz": [
+      -2.4,
+      8.94,
+      -2.5
+    ],
+    "whd": [
+      4.8,
+      0.42,
+      4.93
+    ],
+    "material": "leather",
+    "uv": [
+      170,
+      68
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "upper bevel left",
+    "xyz": [
+      -4.42,
+      -9.18,
+      -3.87
+    ],
+    "whd": [
+      1.22,
+      1.1,
+      7.42
+    ],
+    "material": "iron",
+    "uv": [
+      193,
+      68
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "upper bevel right",
+    "xyz": [
+      3.2,
+      -9.18,
+      -3.87
+    ],
+    "whd": [
+      1.22,
+      1.1,
+      7.42
+    ],
+    "material": "iron",
+    "uv": [
+      214,
+      68
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "ear hinge left",
+    "xyz": [
+      -4.92,
+      -4.45,
+      1.23
+    ],
+    "whd": [
+      0.66,
+      2.2,
+      2.1
+    ],
+    "material": "iron",
+    "uv": [
+      235,
+      68
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "ear hinge right",
+    "xyz": [
+      4.26,
+      -4.45,
+      1.23
+    ],
+    "whd": [
+      0.66,
+      2.2,
+      2.1
+    ],
+    "material": "iron",
+    "uv": [
+      244,
+      68
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "closed cheek jaw left",
+    "xyz": [
+      -3.69,
+      -0.06,
+      -4.71
+    ],
+    "whd": [
+      1.93,
+      0.64,
+      2.3
+    ],
+    "material": "iron",
+    "uv": [
+      1,
+      84
+    ]
+  },
+  {
+    "slot": "helm",
+    "part": "head",
+    "name": "closed cheek jaw right",
+    "xyz": [
+      1.77,
+      -0.06,
+      -4.71
+    ],
+    "whd": [
+      1.93,
+      0.64,
+      2.3
+    ],
+    "material": "iron",
+    "uv": [
+      13,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "gorget wings",
+    "xyz": [
+      -3.32,
+      -0.27,
+      -2.75
+    ],
+    "whd": [
+      6.64,
+      0.75,
+      5.41
+    ],
+    "material": "iron",
+    "uv": [
+      25,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "narrow stone enamel spine",
+    "xyz": [
+      -0.44,
+      2.02,
+      3.02
+    ],
+    "whd": [
+      0.88,
+      5.9,
+      0.23
+    ],
+    "material": "teal",
+    "uv": [
+      53,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "spine hardware",
+    "xyz": [
+      -0.79,
+      7.65,
+      3.01
+    ],
+    "whd": [
+      1.58,
+      0.73,
+      0.35
+    ],
+    "material": "brass",
+    "uv": [
+      59,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "asymmetric shoulder mantle",
+    "xyz": [
+      1.22,
+      0.29,
+      2.88
+    ],
+    "whd": [
+      2.75,
+      9.14,
+      0.41
+    ],
+    "material": "cloth",
+    "uv": [
+      66,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "folded mantle panel",
+    "xyz": [
+      2.2,
+      1.1,
+      3.24
+    ],
+    "whd": [
+      1.39,
+      8.92,
+      0.24
+    ],
+    "material": "cloth",
+    "uv": [
+      76,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "mantle hem",
+    "xyz": [
+      1.22,
+      9.07,
+      3.07
+    ],
+    "whd": [
+      2.75,
+      0.48,
+      0.32
+    ],
+    "material": "brass",
+    "uv": [
+      83,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "right breast clasp",
+    "xyz": [
+      2.3,
+      1.34,
+      -3.35
+    ],
+    "whd": [
+      0.94,
+      0.94,
+      0.42
+    ],
+    "material": "brass",
+    "uv": [
+      93,
+      84
+    ]
+  },
+  {
+    "slot": "cuirass",
+    "part": "body",
+    "name": "right breast enamel",
+    "xyz": [
+      2.51,
+      1.55,
+      -3.61
+    ],
+    "whd": [
+      0.52,
+      0.52,
+      0.21
+    ],
+    "material": "teal",
+    "uv": [
+      99,
+      84
+    ]
+  }
+]
