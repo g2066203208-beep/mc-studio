@@ -2,7 +2,8 @@ package dev.aeroprobe;
 
 import dev.realwalkers.city.FlatRoadPedestrian;
 import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelLayers;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -17,8 +18,13 @@ final class RoadNpcRenderer extends MobRenderer<FlatRoadPedestrian,PlayerModel<F
         ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png"),
         ResourceLocation.withDefaultNamespace("textures/entity/player/wide/zuri.png")};
     RoadNpcRenderer(EntityRendererProvider.Context c){
-        super(c,new PlayerModel<>(c.bakeLayer(ModelLayers.PLAYER),false),.48f);
+        super(c,new PlayerModel<>(RoadNpcFreshPack.bake(c),false),.48f);
         model.setAllVisible(true);
+    }
+    @Override public void render(FlatRoadPedestrian npc,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light){
+        try(var authored=RoadNpcFreshPack.begin(npc,model)){
+            super.render(npc,yaw,partial,pose,buffers,light);
+        }
     }
     public static void register(IEventBus bus){bus.addListener(RoadNpcRenderer::install);}
     private static void install(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(FlatRoadPedestrian.TYPE.get(),RoadNpcRenderer::new);}
