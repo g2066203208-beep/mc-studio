@@ -40,6 +40,18 @@ public final class GodoneCityPreviewCapture {
         }
         atlasVisibility.clear();
     }
+    @SubscribeEvent public static void groundCameraTilt(RenderFrameEvent.Pre event){
+        if(DIR==null||done||failed||start==0||!GodoneCitySpectator.ready)return;
+        var mc=Minecraft.getInstance();
+        if(mc.player==null||mc.screen!=null)return;
+        double sec=(System.nanoTime()-start)/1_000_000_000.0;
+        double t=Math.max(0,Math.min(1,(sec-4)/8));
+        if(sec>15)t=Math.max(0,Math.min(1,(20-sec)/5));
+        double smooth=t*t*(3-2*t);
+        float pitch=(float)(5-77*smooth);
+        mc.player.setXRot(pitch);
+        mc.player.xRotO=pitch;
+    }
     @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post e) {
         if(DIR==null) return;
         var mc=Minecraft.getInstance();
