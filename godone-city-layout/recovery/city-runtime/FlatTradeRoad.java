@@ -53,6 +53,7 @@ public final class FlatTradeRoad {
             route=plan(y);gates=doors(y,layers.getLast());
         }
     }
+    static int centerX(int z){return z>=-153&&z<=-65?1:0;}
     static List<Work> plan(int y){
         Map<ChunkPos,List<TradePavingPlan.Paver>> grouped=new LinkedHashMap<>();
         var seen=new HashSet<RoadSurfacePlanner.Point>();
@@ -68,7 +69,7 @@ public final class FlatTradeRoad {
         if(seen.size()<simpleTotal||seen.size()>simpleTotal+64||grouped.size()!=496)
             throw new IllegalStateException("Interrupted or incorrect cross-chunk footprint");
         for(int z=-GATE+1;z<GATE;z++){
-            int cx=z>=-153&&z<=-65?1:0;
+            int cx=centerX(z);
             for(int x=cx-HALF_WIDTH;x<=cx+HALF_WIDTH;x++)
                 if(!seen.contains(new RoadSurfacePlanner.Point(x,z)))throw new IllegalStateException("Road seam missing at "+x+","+z);
         }
