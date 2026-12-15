@@ -45,6 +45,13 @@ public final class GodoneHandcart extends Entity {
     public boolean wasCollisionLimited(){return dragged;}
     public int cargoAmount(){int sum=0;for(int i=0;i<cargo.getContainerSize();i++)sum+=cargo.getItem(i).getCount();return sum;}
     SimpleContainer proofCargo(){return cargo;}
+    /** Initializes an empty, newly dispatched trade cart; never overwrites existing cargo. */
+    public boolean loadTradeCargo(ItemStack goods){
+        if(level().isClientSide||goods.isEmpty()||cargoAmount()!=0||operator!=null)return false;
+        cargo.setItem(0,goods.copy());return true;
+    }
+    @Override public boolean shouldBeSaved(){return !getTags().contains("godone-traffic-qa")&&super.shouldBeSaved();}
+    @Override public boolean save(CompoundTag tag){return !getTags().contains("godone-traffic-qa")&&super.save(tag);}
     private static byte modeId(HandcartGeometry.Mode m){return m==HandcartGeometry.Mode.PULL?(byte)1:(byte)2;}
     public boolean grabHandle(LivingEntity user,HandcartGeometry.Mode mode){
         if(level().isClientSide||!isAlive()||!user.isAlive()||level()!=user.level()||user.isPassenger()

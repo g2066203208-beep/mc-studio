@@ -13,7 +13,9 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 final class RoadNpcRenderer extends MobRenderer<FlatRoadPedestrian,PlayerModel<FlatRoadPedestrian>> {
     private static final ResourceLocation[] SKINS={
         ResourceLocation.withDefaultNamespace("textures/entity/player/wide/kai.png"),
-        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/noor.png")};
+        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/noor.png"),
+        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png"),
+        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/zuri.png")};
     RoadNpcRenderer(EntityRendererProvider.Context c){
         super(c,new PlayerModel<>(c.bakeLayer(ModelLayers.PLAYER),false),.48f);
         model.setAllVisible(true);

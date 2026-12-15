@@ -15,7 +15,6 @@ public final class HandcartRegistry {
     static final boolean ENABLED=Boolean.getBoolean("godone.handcartPrototype");
     private HandcartRegistry(){}
     @SubscribeEvent public static void register(RegisterEvent e){
-        if(!ENABLED)return;
         e.register(Registries.ENTITY_TYPE,ID,()-> EntityType.Builder.<GodoneHandcart>of(GodoneHandcart::new,MobCategory.MISC)
             .sized((float)HandcartGeometry.BODY_WIDTH,(float)HandcartGeometry.BODY_HEIGHT).clientTrackingRange(8).updateInterval(2).build(ID.toString()));
     }

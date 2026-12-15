@@ -25,7 +25,8 @@ public final class RoadNpcProof {
     private static final String DIR=System.getProperty("godone.flatRoadPedestrians.proof","");
     private static final boolean REQUIRE_SHADER=Boolean.getBoolean("godone.flatRoadPedestrians.shaderProof");
     private static volatile int frameRequested=-1, frameSaved=-1;
-    private static Camera camera;
+    private static Camera camera,mixedCamera;
+    private static boolean mixedCameraUsed,mixedCaptured;
     private static boolean attempted;
     private static volatile boolean cameraDone,clientReady;
     private static int closeDelay;
@@ -37,6 +38,14 @@ public final class RoadNpcProof {
         if(!CityStartupAdapter.isCanonicalWorld(s)||s.getPlayerCount()!=1||!(l.getChunkSource().getGenerator() instanceof FlatLevelSource))return;
         var p=s.getPlayerList().getPlayers().getFirst();
         if(p.serverLevel()!=l||!p.isAlive())return;
+        if(!mixedCameraUsed&&clientReady&&Files.isRegularFile(Path.of(DIR,"mixed-traffic-qa.started"))){
+            int center=p.getBlockZ();double y=p.getY();
+            var at=new Vec3(23.5,y+7,center+.5);
+            mixedCamera=new Camera(p,p.position(),p.getYRot(),p.getXRot(),p.gameMode.getGameModeForPlayer(),at,center);
+            p.setGameMode(GameType.SPECTATOR);p.teleportTo(l,at.x,at.y,at.z,90,20);
+            p.lookAt(EntityAnchorArgument.Anchor.EYES,new Vec3(.5,y+.9,center+.5));
+            mixedCameraUsed=true;
+        }
         if(camera==null){
             if(attempted||!clientReady||!Files.isRegularFile(Path.of(DIR,"flat-pedestrian-shot.request")))return;
             int center=p.getBlockZ();
@@ -78,6 +87,14 @@ public final class RoadNpcProof {
                 clientReady=true;
             }catch(java.io.IOException bad){System.err.println("GODONE_ROAD_NPC_RENDER_READY_FAILED "+bad);}
         }
+        if(!mixedCaptured&&mixedCamera!=null&&mc.level!=null&&mc.player!=null&&mc.screen==null&&mc.getOverlay()==null
+            &&mc.player.position().distanceToSqr(mixedCamera.at)<2&&Files.isRegularFile(Path.of(DIR,"traffic-motion-frame.request"))){
+            try(var im=Screenshot.takeScreenshot(mc.getMainRenderTarget())){
+                im.writeToFile(Path.of(DIR,"godone-real-road-walk-push-pull.png"));mixedCaptured=true;
+                Files.writeString(Path.of(DIR,"stop-flat-pedestrians.request"),"mixed QA captured");
+                System.out.println("GODONE_TRAFFIC_MIXED_SNAPSHOT real_world=true");
+            }catch(java.io.IOException bad){System.err.println("GODONE_TRAFFIC_MIXED_SNAPSHOT_FAILED "+bad);}
+        }
         if(c==null||frameRequested<0||frameRequested==frameSaved)return;
         if(mc.level==null||mc.player==null||mc.screen!=null||mc.player.position().distanceToSqr(c.at)>2)return;
         if(!mc.level.hasChunk(0,(c.center-14)>>4)||!mc.level.hasChunk(0,(c.center+14)>>4))return;
@@ -102,7 +119,15 @@ public final class RoadNpcProof {
         if(cameraDone&&Files.isRegularFile(Path.of(DIR,"exit-after-pedestrian-shot.request"))
             &&++closeDelay==40)Minecraft.getInstance().stop();
     }
-    @SubscribeEvent public static void stop(ServerStoppingEvent e){restore();}
+    @SubscribeEvent public static void stop(ServerStoppingEvent e){
+        var m=mixedCamera;mixedCamera=null;
+        if(m!=null){
+            m.viewer.teleportTo(m.viewer.serverLevel(),m.old.x,m.old.y,m.old.z,m.yaw,m.pitch);
+            m.viewer.setGameMode(m.mode);
+            System.out.println("GODONE_TRAFFIC_MIXED_CAMERA_RESTORED");
+        }
+        restore();
+    }
     private static void restore(){
         if(camera==null)return;
         var c=camera;camera=null;

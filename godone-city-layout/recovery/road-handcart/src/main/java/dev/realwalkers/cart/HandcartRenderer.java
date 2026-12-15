@@ -20,7 +20,7 @@ public final class HandcartRenderer extends EntityRenderer<GodoneHandcart>{
     private final net.minecraft.client.renderer.block.BlockRenderDispatcher blocks;
     private static final ResourceLocation ATLAS=ResourceLocation.parse("minecraft:textures/atlas/blocks.png");
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
-        if(HandcartRegistry.ENABLED)
+        
             e.registerEntityRenderer((net.minecraft.world.entity.EntityType<GodoneHandcart>) HandcartRegistry.type(),HandcartRenderer::new);
     }
     public HandcartRenderer(EntityRendererProvider.Context c){super(c);blocks=c.getBlockRenderDispatcher();shadowRadius=.48f;}
