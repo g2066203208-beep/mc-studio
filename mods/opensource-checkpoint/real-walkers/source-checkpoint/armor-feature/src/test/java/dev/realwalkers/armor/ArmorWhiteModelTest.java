@@ -77,6 +77,21 @@ public final class ArmorWhiteModelTest {
             new ArmorSeriesNaming.Context(ArmorSeriesNaming.Character.COOPERATIVE,ArmorSeriesNaming.Profession.GUARD,
                 ArmorSeriesNaming.Duty.SUSTAINED_WATCH,ArmorSeriesNaming.Scene.GATE_NIGHT_WATCH),Optional.empty()).isEmpty(),
             "profession and scene alone do not force a title");
+        var core = new Part("core","torso","fixture",Shape.VOLUME,0,0,0,2,2,2,0,-1);
+        var plate = new Part("plate","torso","fixture",Shape.VOLUME,0,0,-.8,1,1,.2,30,-1);
+        var cape = new Part("torso.mantle","torso","fixture",Shape.THIN_SHEET,0,0,.9,2,2,.04,0,-1);
+        var buried = new Part("buried","torso","fixture",Shape.VOLUME,0,0,0,1,1,20,0,-1);
+        var layered=ArmorLayerAssembly.build(List.of(core),List.of(plate,buried),List.of(cape));
+        check(layered.parts().stream().map(Part::id).toList().equals(List.of("core","plate","torso.mantle")),"ordered stages");
+        check(layered.omitted().equals(List.of("buried")),"reject unfittable plates");
+        for(int j=1;j<layered.parts().size();j++) for(int k=0;k<j;k++)
+            check(!ArmorLayerAssembly.blocked(layered.parts().get(j),layered.parts().get(k)),"no admitted add-on overlap");
+        check(c.parts().stream().anyMatch(q->q.id().equals("torso.mantle")),"cold seed accepts real cape");
+        var withPendant=create(a.plan(),HangingOrnament.PENDANT);
+        check(withPendant.parts().stream().anyMatch(q->q.id().equals("torso.pendant") && q.shape()==Shape.THIN_SHEET),
+              "explicit pendant emits separate flat geometry");
+        check(!toObj(a).contains("torso.pendant"),"pendant is opt in");
+        check(!toObj(withPendant).equals(toObj(a)),"pendant changes export");
         Files.createDirectories(Path.of("build/examples"));
         Files.writeString(Path.of("build/examples/language-long-large-fur-no-cape.obj"),toObj(a));
         Files.writeString(Path.of("build/examples/world-cold-forge.obj"),toObj(c));

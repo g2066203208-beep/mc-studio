@@ -107,7 +107,10 @@ public final class ArmorWhiteModel {
                             double x,double y,double z,double dx,double dy,double dz,double angle,int open){
         a.add(new Part(id,slot,purpose,shape,x,y,z,dx,dy,dz,angle,open));
     }
-    public static Model create(Plan p) {
+    public enum HangingOrnament { NONE, PENDANT }
+    public static Model create(Plan p) { return create(p,HangingOrnament.NONE); }
+    public static Model create(Plan p,HangingOrnament ornament) {
+        Objects.requireNonNull(ornament);
         var profile=learningProfile();
         var r=new SplittableRandom(p.seed());
         double fit=0.04+r.nextDouble()*.25, d=0.15+p.weight().ordinal()*.24;
@@ -116,6 +119,8 @@ public final class ArmorWhiteModel {
         double head=8*Double.parseDouble(profile.getProperty("helmetCoreWidthRatio"));
         double torso=8*Double.parseDouble(profile.getProperty("torsoCoreWidthRatio"));
         var a=new ArrayList<Part>();
+        var exterior=new ArrayList<Part>();
+        var hanging=new ArrayList<Part>();
         add(a,"head.shell","head","Outer skull silhouette; open at underside",Shape.OPEN_SHELL,0,28.40,0,head+fit,8.60,8.75+fit,0,2);
         add(a,"head.brow","head","Frames the upper edge of the eye opening",Shape.VOLUME,0,31.69,-4.29,7.90,.85,.70,0,-1);
         if(p.helmet()==Helmet.CREST)
@@ -125,40 +130,41 @@ public final class ArmorWhiteModel {
         if(p.faceGuard())
             add(a,"head.guard","head","Narrow center nose guard; eyes remain clear laterally",Shape.VOLUME,0,27.65,-4.8,1.1+fit,4.25,.60,0,-1);
         add(a,"torso.shell","torso","Core torso coverage",Shape.OPEN_SHELL,0,18,0,torso+fit,12,4.8+d,0,2);
-        add(a,"torso.plate","torso","Forward outer plate; independent of shoulder motion",Shape.OPEN_SHELL,0,20.55,-2.45,7.65,5.35,d+0.5,0,3);
+        add(exterior,"torso.plate","torso","Forward outer plate; independent of shoulder motion",Shape.OPEN_SHELL,0,20.55,-2.45,7.65,5.35,d*.24+.16,0,3);
         for(int side:new int[]{-1,1}){
             String s=side<0?"left":"right"; double x=side*(5.9+fit);
             double offset=p.symmetric()?fit:r.nextDouble(.05,.4);
             add(a,s+".arm","arm_"+s,"Arm-following sleeve shell",Shape.OPEN_SHELL,x,18.6,0,4.25+d,9.55,4.25+d,0,2);
             int plates=1+p.shoulder().ordinal();
             for(int i=0;i<plates;i++)
-                add(a,s+".plate"+i,"arm_"+s,"Overlapping shoulder silhouette",Shape.OPEN_SHELL,x+side*(i*.29+offset),23.35-i*.93,0,(4.60+d+i*.17)*outerScale,1.65+i*.18,(5.2+d)*outerScale,side*(8+i*8+offset*13),2);
+                add(exterior,s+".plate"+i,"arm_"+s,"Overlapping shoulder silhouette",Shape.OPEN_SHELL,x+side*(i*.29+offset),23.35-i*.93,-2.40,(4.60+d+i*.17)*outerScale,1.65+i*.18,(.40+d*.40)*outerScale,side*(8+i*8+offset*13),2);
             add(a,s+".leg","leg_"+s,"Leg-following greave with knee clearance",Shape.OPEN_SHELL,side*2.1,7.05,0,4.05+d,8.7,4.35+d,0,3);
             add(a,s+".boot","leg_"+s,"Closed toe volume",Shape.VOLUME,side*2.1,1.50,-.48,4.21+d,3.10,5.48+d,0,-1);
             if(p.weight()!=Weight.LIGHT)
-                add(a,s+".skirt","leg_"+s,"Offset skirt plate, separate from greave",Shape.OPEN_SHELL,side*(4.3+offset),14.05-2.4*trim,0,(1.2+d)*outerScale,4.8*trim,(5.0+d)*outerScale,side*(8+fit*21),2);
+                add(hanging,s+".skirt","leg_"+s,"Offset skirt plate, separate from greave",Shape.OPEN_SHELL,side*(4.3+offset),14.05-2.4*trim,0,(1.2+d)*outerScale,4.8*trim,(.48+d*.45)*outerScale,side*(8+fit*21),2);
         }
 
         if(p.mantle()!=Mantle.NONE){
             double len=Math.min(21.5,(p.mantle()==Mantle.LONG?16.8:8.5)*trim);
-            add(a,"torso.mantle","torso","Thin rear fabric; stays attached at upper back",Shape.THIN_SHEET,0,23.5-len/2,3.10,
+            add(hanging,"torso.mantle","torso","Thin rear fabric; stays attached at upper back",Shape.THIN_SHEET,0,23.5-len/2,3.10,
                 (10.75+fit)*outerScale,len,MIN_D,0,-1);
         } else if(p.length()!=Length.NORMAL) {
             double len=4.2*trim;
-            add(a,"torso.apron","torso","Length variation without adding a forbidden cape",Shape.THIN_SHEET,0,12.5-len/2,-3.10,4.8*outerScale,len,MIN_D,0,-1);
+            add(hanging,"torso.apron","torso","Length variation without adding a forbidden cape",Shape.THIN_SHEET,0,12.5-len/2,-3.10,4.8*outerScale,len,MIN_D,0,-1);
         }
         if(p.surface()==Surface.FUR){
             int tufts=5+p.scale().ordinal()*2;
             for(int i=0;i<tufts;i++){
                 double u=(i-(tufts-1)/2.0), t=p.symmetric()?Math.abs(u):u;
                 double n=(Math.sin((t+fit)*2.41)+1)*.5;
-                add(a,"torso.pile"+i,"torso","Irregular overlapping collar tuft, actual white-mesh geometry",
+                add(hanging,"torso.pile"+i,"torso","Irregular overlapping collar tuft, actual white-mesh geometry",
                     Shape.VOLUME,u*1.18,23.15-.21*n,2.7,1.55*outerScale,(.85+.70*n)*trim,1.30+.28*n,u*9,-1);
             }
         }
-        if(a.size()>Integer.parseInt(profile.getProperty("productionMaxPieces")) ||
-            a.stream().map(Part::id).distinct().count()!=a.size()) throw new IllegalStateException("Invalid model parts");
-        return assembled(p,a);
+        if(ornament==HangingOrnament.PENDANT)
+            add(hanging,"torso.pendant","torso","Flat front hanging pendant; independent of mantle",Shape.THIN_SHEET,
+                0,16.2,-3.36,1.00*outerScale,1.85*trim,.12,0,-1);
+        return assembled(p,ArmorLayerAssembly.build(a,exterior,hanging).parts());
     }
     static Model assembled(Plan unchanged,List<Part> parts){
         if(parts.size()>Integer.parseInt(learningProfile().getProperty("productionMaxPieces"))
