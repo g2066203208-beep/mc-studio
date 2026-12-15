@@ -24,3 +24,16 @@ the founder's ID and the inner and outer reconnaissance radii (chunks). Up to
 432 native base columns are probed without loading those chunks. The result
 is provisional: biome features, structures, edited terrain, actual roads and
 the rider's measured trip are not certified by this survey.
+
+After reconnaissance, `trade-visit.request` can select a zero-based candidate
+from a completed local reconnaissance file (path then index), on the exact
+singleplayer preview only. A temporary spectator visit lets Minecraft load
+or generate the target area naturally; it verifies 81 real chunks and 1,296
+surface samples, restores the player's location and game mode, and places
+no construction blocks. It does not establish a town or check an entire road.
+
+If explicitly authorized, an additional local `trade-build.approved` marker
+allows the visit to place one real 11×11 paved market-square foundation.
+The whole pad is preflighted before writes; no trees, water or structure-start
+chunks are used. The output reports that construction phase only, not a finished
+town or intercity connection.
