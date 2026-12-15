@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.aeroprobe.compat.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["CuriosNpcSlotInheritance"],
+  "injectors": {"defaultRequire": 0}
+}
