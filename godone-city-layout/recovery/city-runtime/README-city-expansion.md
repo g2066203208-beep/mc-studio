@@ -10,3 +10,9 @@ The optional per-world expansion manifest is a single row `existing_city_id next
 
 ## Three-day commercial roads
 Append four fields to opt into the commercial policy: comma-separated measured riding speeds (blocks per second) for at least three distinct adult vanilla horses, usable daylight ticks, extra ticks per block of rise, and ticks per turn. The five-field smoke-test configuration remains preview-only and is not a commercial route. Commercial validation uses the fine route rather than straight-line distance. The slower middle sample is used for an even sample count, and extreme speeds do not set the route distance. A single straight line is rejected, with no artificially added bends or loops. Its travel effort must exceed two daylight windows and fit into three, with two distinct surveyed dry, flat 9×9 overnight sites and three blocks of clearance. The gate-to-gate journey is checked in both directions. Metadata for this policy is separate from the old preview. It does not place pavement, overnight structures, or claim that the horse has already ridden it. Runtime samples only loaded terrain; if the map or currently verified route is insufficient it stays deferred. Long-range survey and in-client mounted-speed calibration remain required for any production placement.
+
+For a qualified commercial route, the checkpoint also records each exact paving block
+and whether it is a shoulder. The five-wide surface cross section widens around
+turns and reuses the surveyed elevations without filling or cutting terrain.
+A missing, blocked, wet, or city-owned block rejects the entire proposed footprint.
+The snapshot is a build plan, not a terrain write.

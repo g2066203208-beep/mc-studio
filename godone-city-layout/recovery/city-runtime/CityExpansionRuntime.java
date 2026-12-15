@@ -22,7 +22,7 @@ import java.util.concurrent.CompletableFuture;
 public final class CityExpansionRuntime {
     public record Request(String founder,String next,int size,int spacing,int radius,TradeJourneyPlanner.Rules trade){}
     public record Waypoint(double x,double y,double z){}
-    public record Snapshot(CityPlanner.Plan plan,List<Waypoint> road,int maxRise,TradeJourneyPlanner.Journey outbound,TradeJourneyPlanner.Journey inbound,TradeJourneyPlanner.Rules tradeRules){}
+    public record Snapshot(CityPlanner.Plan plan,List<Waypoint> road,int maxRise,TradeJourneyPlanner.Journey outbound,TradeJourneyPlanner.Journey inbound,TradeJourneyPlanner.Rules tradeRules,List<TradePavingPlan.Paver> pavement){}
     private static volatile Snapshot snapshot;
     public static Snapshot snapshot(){return snapshot;}
     private MinecraftServer owner;
@@ -66,7 +66,7 @@ public final class CityExpansionRuntime {
             anchor=founder.anchor();
             var rules=request.trade();
             String key=rules==null?"":("-"+rules.horseBlocksPerSecond()+"-"+rules.daylightTicks()+"-"+rules.riseTicks()+"-"+rules.turnTicks());
-            output=data.resolve(rules!=null?(preview?"godone-city-preview-trade-v2":"godone-city-trade-v2")+key+".json"
+            output=data.resolve(rules!=null?(preview?"godone-city-preview-trade-v3":"godone-city-trade-v3")+key+".json"
                 :preview?"godone-city-preview-expansion-v1.json":"godone-city-expansion-v1.json");
             if(Files.isRegularFile(output,LinkOption.NOFOLLOW_LINKS)&&Files.size(output)<8_000_000){
                 var saved=new Gson().fromJson(Files.readString(output),Snapshot.class);
@@ -183,7 +183,19 @@ public final class CityExpansionRuntime {
                     resetAttempt();return;
                 }
             }
-            var made=new Snapshot(selected.plan(),line,road.maxRise(),outbound,inbound,request.trade());
+            List<TradePavingPlan.Paver> paved=List.of();
+            if(request.trade()!=null){
+                var cityCells=new HashSet<CityPlanner.Point>();
+                for(var city:selected.plan().cities())
+                    for(var parcel:city.cells())cityCells.add(parcel.point());
+                var footprint=TradePavingPlan.plan(path,fine,cityCells);
+                if(footprint.isEmpty()){
+                    LogUtils.getLogger().info("GODONE_TRADE_ROAD_DEFERRED reserved_or_unverified_paving_footprint");
+                    resetAttempt();return;
+                }
+                paved=footprint.orElseThrow();
+            }
+            var made=new Snapshot(selected.plan(),line,road.maxRise(),outbound,inbound,request.trade(),paved);
             if(CityStartupAdapter.publish(output,new Gson().toJson(made))){
                 snapshot=made;
                 LogUtils.getLogger().info("GODONE_CITY_EXPANSION_SAVED cities={} road_chunks={} fine_points={} corridor_width=5 max_chunk_rise={} NO_BLOCK_WRITES",made.plan().cities().size(),road.chunks().size(),line.size(),made.maxRise());
