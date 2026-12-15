@@ -12,11 +12,6 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /** Actual player UVs with hat, jacket, sleeves and trousers intact. */
 final class RoadNpcRenderer extends MobRenderer<FlatRoadPedestrian,PlayerModel<FlatRoadPedestrian>> {
-    private static final ResourceLocation[] SKINS={
-        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/kai.png"),
-        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/noor.png"),
-        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png"),
-        ResourceLocation.withDefaultNamespace("textures/entity/player/wide/zuri.png")};
     RoadNpcRenderer(EntityRendererProvider.Context c){
         super(c,new PlayerModel<>(RoadNpcFreshPack.bake(c),false),.48f);
         model.setAllVisible(true);
@@ -40,11 +35,12 @@ final class RoadNpcRenderer extends MobRenderer<FlatRoadPedestrian,PlayerModel<F
     private static void install(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(FlatRoadPedestrian.TYPE.get(),RoadNpcRenderer::new);}
     private int reported;
     @Override public ResourceLocation getTextureLocation(FlatRoadPedestrian p){
-        int i=Math.floorMod(p.skinIndex(),SKINS.length);
+        int i=Math.floorMod(p.skinIndex(),4);
+        var skin=ResourceLocation.withDefaultNamespace(p.playerProfile().skinPath());
         if((reported&(1<<i))==0&&System.getProperty("godone.flatRoadPedestrians.proof")!=null){
             reported|=1<<i;
-            System.out.println("GODONE_ROAD_NPC_MODEL id="+i+" head="+model.head.getClass().getName()+" skin="+SKINS[i]);
+            System.out.println("GODONE_ROAD_NPC_MODEL id="+i+" head="+model.head.getClass().getName()+" skin="+skin);
         }
-        return SKINS[i];
+        return skin;
     }
 }
