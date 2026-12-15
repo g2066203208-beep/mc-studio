@@ -34,6 +34,11 @@ public final class TradePavingPlan {
         return Optional.of(List.copyOf(footprint.values()));
     }
 
+    /** Layout only: callers may persist, validate and place each consecutive chunk module separately. */
+    public static List<CityChunkModules.Segment<Paver>> modules(List<Paver> paving) {
+        return CityChunkModules.partition(paving,p->p.point().x(),p->p.point().z());
+    }
+
     private static boolean cardinal(RoadSurfacePlanner.Step a,RoadSurfacePlanner.Step b){
         return Math.abs((long)a.point().x()-b.point().x())+Math.abs((long)a.point().z()-b.point().z())==1;
     }

@@ -65,6 +65,7 @@ public final class CityStartupAdapter {
         var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         CityExpansionRuntime.register(preview);
         VillagerCityAutoBoundary.register(preview);
+        InnerCityWallRuntime.register(preview);
         if(preview) { TradeTerrainScout.register(); TradeSiteVisit.register(); CommercialEndpointSurvey.register(); CommercialCorridorSurvey.register(); PlainsEcologyScout.register(); }
         bus.addListener(adapter::start);
         bus.addListener(adapter::tick);

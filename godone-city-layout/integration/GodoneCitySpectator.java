@@ -23,6 +23,23 @@ public final class GodoneCitySpectator {
     static boolean foundationShot(){
         return DIR!=null && java.nio.file.Files.isRegularFile(java.nio.file.Path.of(DIR,"foundation-shot.tsv"));
     }
+    static boolean innerShot(){
+        return DIR!=null && java.nio.file.Files.isRegularFile(java.nio.file.Path.of(DIR,"inner-wall-shot.request"));
+    }
+    private static Look inner(ServerLevel level){
+        try{
+            var file=level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                 .resolve("data/godone-villager-inner-wall-v1.json");
+            if(!java.nio.file.Files.isRegularFile(file))return null;
+            var doc=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
+            if(!"COMPLETE".equals(doc.get("status").getAsString()))return null;
+            var p=doc.getAsJsonObject("plan");
+            double x=p.get("x").getAsInt()+p.get("width").getAsInt()/2.0,z=p.get("z").getAsInt()+p.get("depth").getAsInt()/2.0;
+            int y=0;
+            for(var c:p.getAsJsonArray("rim"))y=Math.max(y,c.getAsJsonObject().get("y").getAsInt());
+            return new Look(new Vec3(x,y+135,z+30),new Vec3(x,y,z));
+        }catch(Exception ex){return null;}
+    }
     private static Look foundation(ServerLevel level){
         try{
             var row=java.nio.file.Files.readString(java.nio.file.Path.of(DIR,"foundation-shot.tsv")).strip().split("\\s+");
@@ -66,7 +83,7 @@ public final class GodoneCitySpectator {
             return;
         }
         if(used || !player.isAlive() || player.serverLevel()!=server.overworld())return;
-        var shot=foundationShot()?foundation(player.serverLevel()):closeGround(player.serverLevel(),player.position());
+        var shot=innerShot()?inner(player.serverLevel()):foundationShot()?foundation(player.serverLevel()):closeGround(player.serverLevel(),player.position());
         if(shot==null)return;
         used=true;
         tick0=server.getTickCount();
@@ -80,7 +97,7 @@ public final class GodoneCitySpectator {
         player.teleportTo(player.serverLevel(),location.x,location.y,location.z,yaw,pitch);
         player.lookAt(EntityAnchorArgument.Anchor.EYES,shot.aim());
         ready=true;
-        System.out.println("GODONE_CITY_CAPTURE SPECTATOR_READY focus="+(foundationShot()?"foundation":"boundary")+" actual_world=true");
+        System.out.println("GODONE_CITY_CAPTURE SPECTATOR_READY focus="+(innerShot()?"inner-wall-overview":foundationShot()?"foundation":"boundary")+" actual_world=true");
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event) { if(original!=null)restore(); }
     private static void restore() {

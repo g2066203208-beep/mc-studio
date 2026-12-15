@@ -13,11 +13,12 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 @EventBusSubscriber(modid="aeroprobe", value=Dist.CLIENT)
 public final class GodoneCityPreviewCapture {
     private static final String DIR=System.getProperty("godone.city.capture.dir");
-    private static final Path SURVEY=Path.of("saves/AeronauticsDev/data/godone-city-preview-survey-v1.json");
+    private static final Path SURVEY=Path.of(GodoneCitySpectator.innerShot()?"saves/AeronauticsDev/data/godone-villager-inner-wall-v1.json":"saves/AeronauticsDev/data/godone-city-preview-survey-v1.json");
     private static final ExecutorService writer=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"City-preview-frame-writer");t.setDaemon(true);return t;});
     private static final ArrayBlockingQueue<Boolean> slot=new ArrayBlockingQueue<>(2);
     private static long arm=0, start=0, last=0;
     private static int frame=0;
+    private static Boolean guiWasHidden;
     private static boolean done=false, failed=false, respawned=false;
     private static String observed;
     private static Object atlasConfig;
@@ -45,7 +46,7 @@ public final class GodoneCityPreviewCapture {
         var mc=Minecraft.getInstance();
         if(mc.player==null||mc.screen!=null)return;
         double sec=(System.nanoTime()-start)/1_000_000_000.0;
-        if(GodoneCitySpectator.foundationShot())return;
+        if(GodoneCitySpectator.innerShot()||GodoneCitySpectator.foundationShot())return;
         double t=Math.max(0,Math.min(1,(sec-4)/8));
         if(sec>15)t=Math.max(0,Math.min(1,(20-sec)/5));
         double smooth=t*t*(3-2*t);
@@ -60,7 +61,7 @@ public final class GodoneCityPreviewCapture {
             try { Files.delete(Path.of(DIR,"stop.clean")); }
             catch(Exception ex) { return; }
             System.out.println("GODONE_CITY_CAPTURE Native graceful shutdown requested");
-            restoreMinimap(); mc.stop(); return;
+            restoreMinimap(); if(guiWasHidden!=null)mc.options.hideGui=guiWasHidden; mc.stop(); return;
         }
         if(done||failed) return;
         String conditions= "game="+(mc.level!=null&&mc.player!=null)+" screen="+(mc.screen==null?"none":mc.screen.getClass().getSimpleName())+" overlay="+(mc.getOverlay()==null?"none":mc.getOverlay().getClass().getSimpleName())+" survey="+Files.isRegularFile(SURVEY);
@@ -79,13 +80,13 @@ public final class GodoneCityPreviewCapture {
         }
         if(mc.screen!=null) return;
         long now=System.nanoTime();
-        if(arm==0) { hideMinimap(); mc.getToasts().clear(); arm=now; System.out.println("GODONE_CITY_CAPTURE ARM");return; }
-        if(now-arm<4_000_000_000L) return;
+        if(arm==0) { if(GodoneCitySpectator.innerShot()){guiWasHidden=mc.options.hideGui;mc.options.hideGui=true;} hideMinimap(); mc.getToasts().clear(); arm=now; System.out.println("GODONE_CITY_CAPTURE ARM");return; }
+        if(now-arm<(GodoneCitySpectator.innerShot()?12_000_000_000L:4_000_000_000L)) return;
         if(start==0) start=now;
         long elapsed=(now-start)/1_000_000L;
-        long length=GodoneCitySpectator.foundationShot()?10_000:20_000;
+        long length=GodoneCitySpectator.innerShot()?1_500:GodoneCitySpectator.foundationShot()?10_000:20_000;
         if(elapsed>=length&&slot.isEmpty()) {
-            done=true; restoreMinimap(); GodoneCitySpectator.complete=true;
+            done=true; if(guiWasHidden!=null)mc.options.hideGui=guiWasHidden; restoreMinimap(); GodoneCitySpectator.complete=true;
             try { Files.writeString(Path.of(DIR,"capture.done"),Integer.toString(frame)); }
             catch(Exception ex) { System.err.println("GODONE_CITY_CAPTURE END_ERROR "+ex); }
             System.out.println("GODONE_CITY_CAPTURE DONE realFrames="+frame);
