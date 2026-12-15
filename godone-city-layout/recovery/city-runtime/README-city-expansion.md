@@ -62,3 +62,10 @@ explicit subrange such as `520:590`. Each ID draws from its own deterministic
 random stream based on the save seed and city ID. Retry and terrain adjustment
 do not change the draw. A fixed integer remains available for reproducible QA,
 not as the default for commercial cities.
+
+The first-city ecological survey is independent of commercial generation. With
+commercial building paused, `plains-scout.request` (center chunk X, center chunk Z,
+search radius in chunks) searches ordinary and sunflower plains. It rejects
+water-covered plains classifications and tests spread, elevation and water
+around each candidate, producing preliminary generator samples. A real-world
+visit is required before drawing construction zones; the scout places no blocks.
