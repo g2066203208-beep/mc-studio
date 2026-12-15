@@ -37,7 +37,7 @@ final class InnerCityWallRuntime {
         var p=new BlockPos(x,y,z);
         var g=chunk.getBlockState(p);
         boolean natural=g.is(Blocks.GRASS_BLOCK)||g.is(Blocks.DIRT)||g.is(Blocks.COARSE_DIRT)||
-            g.is(Blocks.STONE)||g.is(Blocks.GRAVEL)||g.is(Blocks.SAND)||g.is(Blocks.PODZOL);
+            g.is(Blocks.STONE)||g.is(Blocks.GRAVEL)||g.is(Blocks.SAND)||g.is(Blocks.PODZOL)||g.is(Blocks.GRANITE)||g.is(Blocks.DIORITE)||g.is(Blocks.ANDESITE)||g.is(Blocks.SNOW_BLOCK)||g.is(net.minecraft.tags.BlockTags.COAL_ORES)||g.is(net.minecraft.tags.BlockTags.IRON_ORES);
         if(!natural||!g.getFluidState().isEmpty())return new InnerCityWall.Ground(y,false);
         for(int dy=1;dy<=6;dy++){
             var b=chunk.getBlockState(p.above(dy));
@@ -46,7 +46,7 @@ final class InnerCityWallRuntime {
         return new InnerCityWall.Ground(y,true);
     }
     private static boolean soft(net.minecraft.world.level.block.state.BlockState b){
-        return b.is(Blocks.SHORT_GRASS)||b.is(Blocks.FERN)||b.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS);
+        return b.is(Blocks.SHORT_GRASS)||b.is(Blocks.FERN)||b.is(Blocks.SNOW)||b.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS)||b.is(net.minecraft.tags.BlockTags.LEAVES);
     }
     private static boolean clear(ServerLevel l,InnerCityWall.Column c) {
         var chunk=l.getChunkSource().getChunkNow(c.x()>>4,c.z()>>4);
@@ -79,7 +79,7 @@ final class InnerCityWallRuntime {
                 for(var c:city.cells())if(c.use()!=CityPlanner.Use.WATER_RESERVE&&c.use()!=CityPlanner.Use.WOODLAND_RESERVE)allowed.add(c.point());
                 var cache=new HashMap<Long,InnerCityWall.Ground>();
                 var layout=InnerCityWall.plan(core.x()*16+8,core.z()*16+8,allowed::contains,
-                    (x,z)->cache.computeIfAbsent(((long)x<<32)|(z&0xffffffffL),k->sample(l,x,z)));
+                    (x,z)->cache.computeIfAbsent(((long)x<<32)|(z&0xffffffffL),k->{ var g=sample(l,x,z);return g==null?new InnerCityWall.Ground(0,false):g; }));
                 if(layout.isEmpty())return;
                 var plan=layout.orElseThrow();
                 // Keep neighboring wall columns together and batch at chunk boundaries.

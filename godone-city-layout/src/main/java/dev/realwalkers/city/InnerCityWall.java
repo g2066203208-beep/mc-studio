@@ -58,6 +58,94 @@ public final class InnerCityWall {
             }
             if(best!=null)return Optional.of(best);
         }
+        return flexible(cx,cz,territory,sample);
+    }
+    private record Node(CityPlanner.Point p,int cost,int guess) {}
+    private static int distance(CityPlanner.Point a,CityPlanner.Point b){
+        return Math.abs(a.x()-b.x())+Math.abs(a.z()-b.z());
+    }
+    private static List<CityPlanner.Point> route(CityPlanner.Point begin,CityPlanner.Point end,
+            Predicate<CityPlanner.Point> allowed,BiFunction<Integer,Integer,Ground> sample){
+        var q=new PriorityQueue<Node>(Comparator.comparingInt(Node::guess).thenComparingInt(Node::cost)
+            .thenComparingInt(n->n.p.x()).thenComparingInt(n->n.p.z()));
+        var score=new HashMap<CityPlanner.Point,Integer>();
+        var path=new HashMap<CityPlanner.Point,CityPlanner.Point>();
+        var ground=sample.apply(begin.x(),begin.z());
+        if(ground==null||!ground.clear())return List.of();
+        q.add(new Node(begin,0,distance(begin,end)*10));score.put(begin,0);
+        while(!q.isEmpty()){
+            var at=q.remove();
+            if(score.get(at.p)!=at.cost)continue;
+            if(at.p.equals(end)){
+                var out=new ArrayList<CityPlanner.Point>();
+                for(var p=end;p!=null;p=path.get(p))out.add(p);
+                Collections.reverse(out);
+                return out;
+            }
+            int y=sample.apply(at.p.x(),at.p.z()).y();
+            for(var dir:CityPlanner.Side.values()){
+                var n=dir.from(at.p);
+                if(!allowed.test(n))continue;
+                var g=sample.apply(n.x(),n.z());
+                if(g==null||!g.clear()||Math.abs(g.y()-y)>3)continue;
+                int cost=at.cost+10+Math.abs(g.y()-y)*5;
+                if(cost>=score.getOrDefault(n,Integer.MAX_VALUE))continue;
+                score.put(n,cost);path.put(n,at.p);q.add(new Node(n,cost,cost+distance(n,end)*10));
+            }
+        }
+        return List.of();
+    }
+    private static Optional<Plan> flexible(int cx,int cz,Predicate<CityPlanner.Point> territory,
+            BiFunction<Integer,Integer,Ground> sample){
+        for(int[] size:new int[][]{{9,7},{7,6},{6,5},{5,4},{4,4},{4,3},{3,3}}){
+            for(int radius=0;radius<=4;radius++)for(int dz=-2;dz<=2;dz++)for(int dx=-2;dx<=2;dx++){
+                if(Math.abs(dx)+Math.abs(dz)!=radius)continue;
+                int ix=(cx>>4)+dx-size[0]/2,iz=(cz>>4)+dz-size[1]/2;
+                int jx=ix+size[0]-1,jz=iz+size[1]-1;
+                boolean ok=true;
+                for(int u=ix;u<=jx;u++)for(int v=iz;v<=jz;v++)if(!territory.test(new CityPlanner.Point(u,v)))ok=false;
+                if(!ok)continue;
+                int x=ix*16+1,z=iz*16+1,ex=jx*16+14,ez=jz*16+14;
+                for(int offset:new int[]{7,4,10,2,13}){
+                    var corners=List.of(new CityPlanner.Point(ix*16+offset,iz*16+offset),
+                        new CityPlanner.Point(jx*16+15-offset,iz*16+offset),
+                        new CityPlanner.Point(jx*16+15-offset,jz*16+15-offset),
+                        new CityPlanner.Point(ix*16+offset,jz*16+15-offset));
+                    var trace=new ArrayList<CityPlanner.Point>();var occupied=new HashSet<CityPlanner.Point>();
+                    for(int side=0;side<4;side++){
+                        final int edge=side;
+                        var a=corners.get(side);var b=corners.get((side+1)%4);
+                        var part=route(a,b,p->p.x()>=x&&p.x()<=ex&&p.z()>=z&&p.z()<=ez&&
+                            (p.equals(b)||!occupied.contains(p))&&switch(edge){
+                                case 0->p.z()>>4==iz&&p.x()>=a.x()&&p.x()<=b.x();
+                                case 1->p.x()>>4==jx&&p.z()>=a.z()&&p.z()<=b.z();
+                                case 2->p.z()>>4==jz&&p.x()<=a.x()&&p.x()>=b.x();
+                                default->p.x()>>4==ix&&p.z()<=a.z()&&p.z()>=b.z();
+                            },sample);
+                        if(part.size()<2)break;
+                        for(int i=0;i<part.size()-1;i++){trace.add(part.get(i));occupied.add(part.get(i));}
+                        if(side==3&&trace.size()==occupied.size()&&occupied.stream().allMatch(p->
+                            Arrays.stream(CityPlanner.Side.values()).filter(d->occupied.contains(d.from(p))).count()==2)){
+                            int gate=-1,best=Integer.MAX_VALUE;
+                            for(int i=2;i<trace.size()-2;i++){
+                                var m=trace.get(i);var left=trace.get(i-2);var right=trace.get(i+2);
+                                if(!((m.x()==left.x()&&m.x()==right.x()&&Math.abs(left.z()-right.z())==4)||
+                                    (m.z()==left.z()&&m.z()==right.z()&&Math.abs(left.x()-right.x())==4)))continue;
+                                int high=Integer.MIN_VALUE,low=Integer.MAX_VALUE;
+                                for(int k=i-2;k<=i+2;k++){var p=trace.get(k);int y=sample.apply(p.x(),p.z()).y();high=Math.max(high,y);low=Math.min(low,y);}
+                                if(high-low>1)continue;
+                                int cost=Math.abs(m.x()-cx)+Math.abs(m.z()-cz)+10*(high-low);
+                                if(cost<best){gate=i;best=cost;}
+                            }
+                            if(gate<0)break;
+                            var out=new ArrayList<Column>();
+                            for(int i=0;i<trace.size();i++){var p=trace.get(i);out.add(new Column(p.x(),p.z(),sample.apply(p.x(),p.z()).y(),Math.abs(i-gate)<=2));}
+                            return Optional.of(new Plan(x,z,ex-x+1,ez-z+1,out));
+                        }
+                    }
+                }
+            }
+        }
         return Optional.empty();
     }
 }

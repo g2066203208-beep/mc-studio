@@ -41,6 +41,33 @@ public final class GodoneCityPreviewCapture {
         }
         atlasVisibility.clear();
     }
+    private static int[][] innerFootprint;
+    private static long nextReadinessCheck;
+    private static int stableChecks;
+    private static boolean cityTerrainReady(Minecraft mc,long now){
+        if(now<nextReadinessCheck)return stableChecks>=3;
+        nextReadinessCheck=now+1_000_000_000L;
+        try{
+            if(innerFootprint==null){
+                var p=com.google.gson.JsonParser.parseString(Files.readString(SURVEY)).getAsJsonObject().getAsJsonObject("plan");
+                int x=p.get("x").getAsInt(),z=p.get("z").getAsInt();
+                innerFootprint=new int[][]{{x>>4,z>>4},{(x+p.get("width").getAsInt()-1)>>4,(z+p.get("depth").getAsInt()-1)>>4}};
+            }
+            int present=0,rendered=0,expected=0;
+            for(int z=innerFootprint[0][1];z<=innerFootprint[1][1];z++)for(int x=innerFootprint[0][0];x<=innerFootprint[1][0];x++){
+                expected++;
+                if(!mc.level.hasChunk(x,z))continue;
+                present++;
+                int bx=x*16+8,bz=z*16+8;
+                int y=mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,bx,bz)-1;
+                if(mc.levelRenderer.isSectionCompiled(new net.minecraft.core.BlockPos(bx,y,bz)))rendered++;
+            }
+            System.out.println("GODONE_CITY_CAPTURE TERRAIN loaded="+present+"/"+expected+" rendered="+rendered);
+            if(present==expected&&rendered*10>=expected*9&&mc.levelRenderer.countRenderedSections()>0)stableChecks++;
+            else stableChecks=0;
+        }catch(Exception ex){stableChecks=0;}
+        return stableChecks>=3;
+    }
     @SubscribeEvent public static void groundCameraTilt(RenderFrameEvent.Pre event){
         if(DIR==null||done||failed||start==0||!GodoneCitySpectator.ready)return;
         var mc=Minecraft.getInstance();
@@ -80,6 +107,7 @@ public final class GodoneCityPreviewCapture {
         }
         if(mc.screen!=null) return;
         long now=System.nanoTime();
+        if(GodoneCitySpectator.innerShot()&&!cityTerrainReady(mc,now))return;
         if(arm==0) { if(GodoneCitySpectator.innerShot()){guiWasHidden=mc.options.hideGui;mc.options.hideGui=true;} hideMinimap(); mc.getToasts().clear(); arm=now; System.out.println("GODONE_CITY_CAPTURE ARM");return; }
         if(now-arm<(GodoneCitySpectator.innerShot()?12_000_000_000L:4_000_000_000L)) return;
         if(start==0) start=now;
