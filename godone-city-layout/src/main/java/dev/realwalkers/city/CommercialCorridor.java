@@ -21,8 +21,9 @@ public final class CommercialCorridor {
     }
     public static Result scout(CityPlanner.Point first,CityPlanner.Point last,int width,int limit,
                               Function<CityPlanner.Point,Sample> source,boolean recognizeStructures){
-        if(width<8||width>192||limit<32||limit>50_000)throw new IllegalArgumentException("invalid reconnaissance bounds");
-        final int stride=8;
+        if(width<8||width>768||limit<32||limit>50_000)throw new IllegalArgumentException("invalid reconnaissance bounds");
+        final boolean regional=recognizeStructures&&width>192;
+        final int stride=regional?16:8;
         var a=round(first,stride);var b=round(last,stride);
         int left=Math.min(a.x(),b.x())-width,right=Math.max(a.x(),b.x())+width;
         int top=Math.min(a.z(),b.z())-width,bottom=Math.max(a.z(),b.z())+width;
@@ -66,10 +67,10 @@ public final class CommercialCorridor {
                 var via=recognizeStructures?CityTerrainRecognition.passage(origin,m,u):null;
                 // A river crossing may contain a full lattice point under water.
                 // Only bridge to a verified dry bank, never use a water node as a road junction.
-                if(recognizeStructures&&d[0]*d[1]==0&&u!=null&&u.water()){
+                if(recognizeStructures&&d[0]*d[1]==0&&u!=null&&u.water()&&(!regional||passable(origin))){
                     var bank=new CityPlanner.Point(p.x()+2*d[0]*stride,p.z()+2*d[1]*stride);
                     if(bank.x()>=left&&bank.x()<=right&&bank.z()>=top&&bank.z()<=bottom
-                        &&boundedBridge(p,bank,grab)){
+                        &&(regional?regionalBridge(p,bank,grab):boundedBridge(p,bank,grab))){
                         long crossing=n.g()+flat(p,bank)+1180+18L*Math.abs(origin.surfaceY()-grab.apply(bank).surfaceY());
                         if(crossing<best.getOrDefault(bank,Long.MAX_VALUE)){
                             best.put(bank,crossing);prev.put(bank,p);
@@ -78,7 +79,16 @@ public final class CommercialCorridor {
                     }
                 }
                 if(!passable(u)||m==null||(!recognizeStructures&&!passable(m)))continue;
-                if(recognizeStructures&&(via==CityTerrainRecognition.Passage.UNSURVEYED||via==CityTerrainRecognition.Passage.RECHECK_GRADE))continue;
+                if(recognizeStructures&&(via==CityTerrainRecognition.Passage.UNSURVEYED||
+                    via==CityTerrainRecognition.Passage.RECHECK_GRADE&&(!regional||m.water()||Math.abs(origin.surfaceY()-u.surfaceY())>52)))continue;
+                if(regional){
+                    var qa=grab.apply(mid(p,mid(p,q)));var qb=grab.apply(mid(mid(p,q),q));
+                    if(qa==null||qb==null)continue;
+                    if(qa.water()||qb.water()||m.water()){
+                        if(d[0]*d[1]!=0||!regionalBridge(p,q,grab))continue;
+                        via=CityTerrainRecognition.Passage.BRIDGE_CANDIDATE;
+                    }
+                }
                 int rise1=Math.abs(origin.surfaceY()-m.surfaceY()),rise2=Math.abs(u.surfaceY()-m.surfaceY());
                 if(!recognizeStructures&&(rise1>16||rise2>16))continue;
                 long structure=via==CityTerrainRecognition.Passage.BRIDGE_CANDIDATE?540:
@@ -94,12 +104,28 @@ public final class CommercialCorridor {
         var out=new ArrayList<ClassifiedSpan>();var points=result.points();
         for(int i=1;i<points.size();i++){
             var a=points.get(i-1);var b=points.get(i);
-            boolean longSpan=Math.max(Math.abs(a.x()-b.x()),Math.abs(a.z()-b.z()))==16;
-            var treatment=longSpan&&boundedBridge(a,b,source)?CityTerrainRecognition.Passage.BRIDGE_CANDIDATE:
+            int span=Math.max(Math.abs(a.x()-b.x()),Math.abs(a.z()-b.z()));
+            var treatment=(span==16&&boundedBridge(a,b,source)||span>=16&&regionalBridge(a,b,source))?CityTerrainRecognition.Passage.BRIDGE_CANDIDATE:
                 CityTerrainRecognition.passage(source.apply(a),source.apply(mid(a,b)),source.apply(b));
             out.add(new ClassifiedSpan(a,b,treatment));
         }
         return List.copyOf(out);
+    }
+    private static boolean regionalBridge(CityPlanner.Point a,CityPlanner.Point b,Function<CityPlanner.Point,Sample> samples){
+        int dx=b.x()-a.x(),dz=b.z()-a.z(),span=Math.abs(dx)+Math.abs(dz);
+        if(dx*dz!=0||span<16||span>32||span%4!=0)return false;
+        var p=samples.apply(a);var q=samples.apply(b);
+        if(!passable(p)||!passable(q)||Math.abs(p.surfaceY()-q.surfaceY())>24)return false;
+        boolean wet=false,dryAfter=false;
+        for(int i=4;i<span;i+=4){
+            var v=samples.apply(new CityPlanner.Point(a.x()+dx*i/span,a.z()+dz*i/span));
+            if(v==null)return false;
+            if(v.water()){
+                if(dryAfter||v.surfaceY()>Math.min(p.surfaceY(),q.surfaceY())+12)return false;
+                wet=true;
+            }else if(wet)dryAfter=true;
+        }
+        return wet;
     }
     private static boolean boundedBridge(CityPlanner.Point a,CityPlanner.Point b,Function<CityPlanner.Point,Sample> samples){
         int dx=b.x()-a.x(),dz=b.z()-a.z();
