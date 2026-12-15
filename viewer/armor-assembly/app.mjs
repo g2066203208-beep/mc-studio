@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {SLOTS,SCHEMA,parseLibrary,snapDelta,presetFor,readPreset,withPart} from './data.mjs';
+import {SLOTS,SCHEMA,parseLibrary,snapDelta,presetFor,readPreset,withPart} from './data.mjs?v=slots3';
 const el=id=>document.getElementById(id);
 const view=el('view'), slot=el('slot'),part=el('part'),suit=el('suit'), status=el('asset-status'), error=el('error');
 let library=[],choices={},active=new Map(),stage,scene,camera,driver,orb,markers,spinMaterial;
@@ -13,7 +13,7 @@ function box(id,name,slot,color,w,h,d,x=0,y=0,z=0){
  return {id,name,suit:'内置练习件',slot,anchor:a,color,vertices,faces:[[3,2,1,0],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]};
 }
 const samples=parseLibrary({schema:SCHEMA,parts:[
- box('demo-head','练习铁盔','head.base','#7b949a',.55,.50,.54,0,0,.25),box('demo-hat','练习帽檐','head.hat','#c5a16d',.75,.075,.65),box('demo-a','铆接胸片','torso.chest','#699c9d',.48,.37,.08),box('demo-b','青铜胸片','torso.chest','#c69a66',.48,.37,.08),box('demo-l','左护肩','shoulder.L','#7fada5',.31,.17,.37,-.024,0,-.06),box('demo-r','右护肩','shoulder.R','#7fada5',.31,.17,.37,.024,0,-.06),box('demo-cloak','蓝布后披风','cape.back','#507da1',.57,1,.065,0,-.025,-.52),box('demo-drape','灰布前垂片','drape.front','#91a5b4',.32,.53,.045,0,0,-.26)
+ box('demo-head','练习铁盔','head.base','#7b949a',.55,.50,.54,0,0,.25),box('demo-crown','练习头顶饰','head.top','#c69a66',.15,.12,.13,0,.10,.035),box('demo-hat','练习帽檐','head.hat','#c5a16d',.75,.075,.65),box('demo-a','铆接胸片','torso.chest','#699c9d',.48,.37,.08),box('demo-b','青铜胸片','torso.chest','#c69a66',.48,.37,.08),box('demo-l','左护肩','shoulder.L','#7fada5',.31,.17,.37,-.024,0,-.06),box('demo-r','右护肩','shoulder.R','#7fada5',.31,.17,.37,.024,0,-.06),box('demo-cloak','蓝布后披风','cape.back','#507da1',.57,1,.065,0,-.025,-.52),box('demo-drape','灰布前垂片','drape.front','#91a5b4',.32,.53,.045,0,0,-.26)
 ]});
 library=samples.slice();
 function setError(msg){error.hidden=!msg;error.textContent=msg||''}
@@ -108,7 +108,7 @@ el('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify
 el('clear').onclick=()=>{choices={};update()};
 options(slot,Object.entries(SLOTS).map(([id,value])=>[id,value[0]]));refreshSuits();
 slot.onchange=refreshParts;suit.onchange=refreshParts;
-part.onchange=()=>{choices=withPart(choices,slot.value,library.find(x=>x.id===part.value),library);update()};
+part.onchange=()=>{try{choices=withPart(choices,slot.value,library.find(x=>x.id===part.value),library);update();setError('')}catch(e){refreshParts();setError(e.message)}};
 for(const a of document.querySelectorAll('[data-view]'))a.onclick=()=>setView(a.dataset.view);
 el('points').onclick=e=>{if(markers){markers.visible=!markers.visible;e.currentTarget.setAttribute('aria-pressed',String(markers.visible))}};
 try{init()}catch(ex){setError('当前设备未能初始化 WebGL：'+ex.message);}

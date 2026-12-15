@@ -309,14 +309,29 @@ export function parseLibrary(o){
  });
 }
 export function snapDelta(target,anchor){if(!vec(target)||!vec(anchor))throw Error('无效挂点');return target.map((v,i)=>v-anchor[i])}
+const HEAD_COVERS=new Set(['head.base','head.hat']);
+function slotConflict(a,b){
+ if(a.slot===b.slot)return false;
+ if(HEAD_COVERS.has(a.slot)&&HEAD_COVERS.has(b.slot))return a.suit!==b.suit;
+ return a.exclusive?.includes(b.slot)||b.exclusive?.includes(a.slot)||false;
+}
 export function withPart(previous,slot,next,parts){
- const result={...previous}; if(!next){delete result[slot];return result}
+ const result={...previous};if(!next){delete result[slot];return result;}
  if(next.slot!==slot)throw Error('零件不能挂在这个槽位');
- const compatible=Object.keys(result).filter(k=>{const old=parts.find(x=>x.id===result[k]);
-  return k!==slot&&(next.exclusive?.includes(k)||old?.exclusive?.includes(slot)||
-    (['head.base','head.hat'].includes(k)&&['head.base','head.hat'].includes(slot)));});
- for(const k of compatible)delete result[k];
+ for(const [k,id] of Object.entries(result)){
+  const old=parts.find(p=>p.id===id);if(!old||!slotConflict(next,old))continue;
+  throw Error('「'+next.name+'」与「'+old.name+'」不兼容；原件已保留。要换，请先卸下「'+SLOTS[k][0]+'」。');
+ }
  result[slot]=next.id;return result;
 }
 export function presetFor(choices){return {schema:'godone.armor-preset.v1',slots:Object.fromEntries(Object.entries(choices).filter(([,id])=>typeof id==='string'&&id))}}
-export function readPreset(o,library){if(o?.schema!=='godone.armor-preset.v1'||!o.slots||typeof o.slots!=='object')throw Error('无效的搭配文件');const slots={};for(const [s,id] of Object.entries(o.slots)){const part=library.find(p=>p.id===id);if(!Object.hasOwn(SLOTS,s)||!part||part.slot!==s)throw Error('缺少对应部件库或槽位不符：'+s);slots[s]=id}return slots}
+export function readPreset(o,library){
+ if(o?.schema!=='godone.armor-preset.v1'||!o.slots||typeof o.slots!=='object'||Array.isArray(o.slots))throw Error('无效的搭配文件');
+ const slots={},used=[];
+ for(const [s,id] of Object.entries(o.slots)){
+  const part=library.find(p=>p.id===id); if(!Object.hasOwn(SLOTS,s)||!part||part.slot!==s) throw Error('缺少对应部件库或槽位不符：'+s);
+  const other=used.find(p=>slotConflict(part,p)); if(other)throw Error('搭配里有互斥零件：「'+other.name+'」与「'+part.name+'」');
+  slots[s]=id;used.push(part);
+ }
+ return slots;
+}
