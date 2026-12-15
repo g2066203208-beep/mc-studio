@@ -40,6 +40,8 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             .sized(.60f,1.8f).eyeHeight(1.62f).clientTrackingRange(10).updateInterval(2).build("godone:road_pedestrian"));
     private static final EntityDataAccessor<Integer> PROFILE=SynchedEntityData.defineId(FlatRoadPedestrian.class,EntityDataSerializers.INT);
     private static Route route;
+    private static RoadRainShelter dailyShelters=RoadRainShelter.NONE;
+    private final RoadRainShelter.Session dailyShelter=new RoadRainShelter.Session();
     private static FlatRoadFrequencyModel walkingFrequency;
     private static final int WALK_WINDOW_TICKS=1200;
     private static final Mode[] MODES={Mode.WALK,Mode.HANDCART_PUSH,Mode.HANDCART_PULL};
@@ -130,7 +132,7 @@ public final class FlatRoadPedestrian extends PathfinderMob {
         return UUID.nameUUIDFromBytes((level.getSeed()+":godone:flat-road:"+profile).getBytes(StandardCharsets.UTF_8));
     }
     private static void start(ServerStartedEvent e){
-        route=null;
+        route=null;dailyShelters=RoadRainShelter.NONE;
         if("false".equalsIgnoreCase(System.getProperty(FLAG)))return;
         var s=e.getServer();var l=s.overworld();
         if(s.isDedicatedServer()||!canonical(s)||
@@ -151,6 +153,11 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             if(floor+1!=Integer.parseInt(a[3])||floor+1!=Integer.parseInt(b[3]))throw new IllegalArgumentException("road elevation mismatch");
             if(!Files.isRegularFile(enabled))Files.writeString(enabled,"on\n",java.nio.file.StandardOpenOption.CREATE_NEW);
             route=new Route(l,floor,south,north);
+            try {
+                dailyShelters=RoadRainShelter.read(d.resolve("godone-road-shelters-v1.tsv"),floor+1,north,south,FlatTradeRoadGeometry::centerX);
+            }catch(java.io.IOException invalid){
+                LogUtils.getLogger().warn("Godone NPC rain shelters disabled: {}",invalid.getMessage());
+            }
             walkingFrequency=new FlatRoadFrequencyModel(l.getSeed(),WALK_WINDOW_TICKS,2,Map.of(
                 Mode.WALK,new FlatRoadFrequencyModel.Rate(.85,.45,2,true),
                 Mode.HANDCART_PUSH,new FlatRoadFrequencyModel.Rate(.30,.43,1,true),
@@ -452,17 +459,18 @@ public final class FlatRoadPedestrian extends PathfinderMob {
     @Override public boolean canControlVehicle(){return !FlatHorseTraffic.ownsMotion(this)&&super.canControlVehicle();}
     @Override protected void customServerAiStep(){
         super.customServerAiStep();
-        if(RoadPatrol.drives(this))return;
-        if(isPassenger()){getNavigation().stop();return;}
+        if(RoadPatrol.drives(this)){dailyShelter.reset();return;}
+        if(isPassenger()){dailyShelter.reset();getNavigation().stop();return;}
         var r=route;
         if(r==null||level()!=r.level){getNavigation().stop();return;}
         if(r.level.players().stream().noneMatch(p->p.isAlive()&&p.distanceToSqr(this)<72*72)){
             if(!getNavigation().isDone())getNavigation().stop();
             lastTravelZ=Double.NaN;
-            restTarget=null;
+            restTarget=null;dailyShelter.reset();
             return;
         }
-        if(assignedCartId!=null){tickNativeCart(r);return;}
+        if(assignedCartId!=null){dailyShelter.reset();tickNativeCart(r);return;}
+        if(!qaActor&&restTarget==null&&restTicks==0&&dailyShelter.tick(dailyShelters,r.level,this)){lastTravelZ=getZ();return;}
         if(tickRest(r)){lastTravelZ=getZ();return;}
         if(++walkedCheck%17!=0)return;
         boolean resting=handleRest(r);
