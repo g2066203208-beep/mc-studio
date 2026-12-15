@@ -18,7 +18,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 final class ExteriorWallTerrain {
     static final TicketType<ChunkPos> SURVEY=TicketType.create("godone_exterior_wall_survey",
         Comparator.comparingLong(ChunkPos::toLong),200);
-    record Footprint(String status,long seed,List<CityChunkModules.Segment<CityPlanner.Point>> modules,int holes){}
+    record Footprint(String status,long seed,List<CityChunkModules.Segment<CityPlanner.Point>> modules,int holes,CityPlanner.Edge gate){}
     record Column(CityPlanner.Point point,int groundY,boolean water,int overheadObstacles){}
     record SurfaceModule(CityPlanner.Point chunk,List<Column> columns){}
     private static final Gson JSON=new Gson();
@@ -64,8 +64,10 @@ final class ExteriorWallTerrain {
                 long abrupt=height.values().stream().filter(c->Arrays.stream(CityPlanner.Side.values()).anyMatch(d->{
                     var n=height.get(d.from(c.point));return n!=null&&Math.abs(n.groundY-c.groundY)>3;
                 })).count();
+                var design=ExteriorWallBuildPlan.design(footprint.modules,height.values().stream().map(c->
+                    new ExteriorWallBuildPlan.Surface(c.point,c.groundY,!c.water,c.overheadObstacles==0)).toList(),footprint.gate);
                 CityStartupAdapter.publish(output,JSON.toJson(Map.of("status","SURVEY_ONLY","seed",level.getSeed(),
-                    "waterColumns",wet,"obstructedColumns",obstacles,"steepColumns",abrupt,"modules",ready)));
+                    "waterColumns",wet,"obstructedColumns",obstacles,"steepColumns",abrupt,"modules",ready,"design",design)));
                 LogUtils.getLogger().info("GODONE_OUTER_WALL_SURFACE modules={} wet={} blocked={} steep={} no_block_writes=true",next,wet,obstacles,abrupt);
                 return;
             }

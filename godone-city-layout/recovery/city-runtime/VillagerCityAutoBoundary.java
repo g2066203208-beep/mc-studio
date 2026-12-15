@@ -139,8 +139,13 @@ final class VillagerCityAutoBoundary {
             return;
         }
         var result=modules.orElseThrow();
-        if(CityStartupAdapter.publish(file,new Gson().toJson(Map.of("status","FOOTPRINT_ONLY",
-            "modules",result,"seed",plan.seed(),"holes",0))))
+        var document=new java.util.LinkedHashMap<String,Object>();
+        document.put("status","FOOTPRINT_ONLY");
+        document.put("modules",result);
+        document.put("seed",plan.seed());
+        document.put("holes",0);
+        document.put("gate",plan.cities().getFirst().gate());
+        if(CityStartupAdapter.publish(file,new Gson().toJson(document)))
             LogUtils.getLogger().info("GODONE_OUTER_WALL_FOOTPRINT modules={} columns={} no_block_writes=true",
                 result.size(),result.stream().mapToInt(m->m.pieces().size()).sum());
     }

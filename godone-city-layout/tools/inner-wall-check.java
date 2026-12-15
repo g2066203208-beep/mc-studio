@@ -39,6 +39,12 @@ class InnerWallCheck {
         var band=ExteriorWallModules.footprint(square).orElseThrow();
         if(band.stream().flatMap(m->m.pieces().stream()).anyMatch(q->!square.contains(new CityPlanner.Point(q.x()>>4,q.z()>>4))))
             throw new AssertionError("footprint extends outside claim");
+        var good=band.stream().flatMap(m->m.pieces().stream()).map(q->new ExteriorWallBuildPlan.Surface(q,64,true,true)).toList();
+        var design=ExteriorWallBuildPlan.design(band,good,null);
+        if(!"DESIGN_READY".equals(design.status())||design.batches().stream().flatMap(m->m.pieces().stream()).filter(ExteriorWallBuildPlan.Wall::gateway).count()!=5)
+            throw new AssertionError("exterior safe design and gate");
+        if(!ExteriorWallBuildPlan.design(band,good.subList(1,good.size()),null).batches().isEmpty())
+            throw new AssertionError("incomplete survey cannot release partial modules");
         System.out.println("Inner wall: inset on negative chunks, closed single footprint, one gate, unsafe ground rejected");
     }
 }
