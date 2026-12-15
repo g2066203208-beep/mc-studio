@@ -20,9 +20,9 @@ import java.util.concurrent.CompletableFuture;
 
 /** Opt-in, read-only city expansion. Shares the canonical integrated-server instance. */
 public final class CityExpansionRuntime {
-    public record Request(String founder,String next,int size,int spacing,int radius){}
+    public record Request(String founder,String next,int size,int spacing,int radius,TradeJourneyPlanner.Rules trade){}
     public record Waypoint(double x,double y,double z){}
-    public record Snapshot(CityPlanner.Plan plan,List<Waypoint> road,int maxRise){}
+    public record Snapshot(CityPlanner.Plan plan,List<Waypoint> road,int maxRise,TradeJourneyPlanner.Journey outbound,TradeJourneyPlanner.Journey inbound,TradeJourneyPlanner.Rules tradeRules){}
     private static volatile Snapshot snapshot;
     public static Snapshot snapshot(){return snapshot;}
     private MinecraftServer owner;
@@ -64,12 +64,16 @@ public final class CityExpansionRuntime {
             // A test preview may have a second unbuilt fixture. Real established cities are all retained.
             existing=preview?new CityPlanner.Plan(plan.seed(),List.of(founder),List.of()):plan;
             anchor=founder.anchor();
-            output=data.resolve(preview?"godone-city-preview-expansion-v1.json":"godone-city-expansion-v1.json");
+            var rules=request.trade();
+            String key=rules==null?"":("-"+rules.loadedBlocksPerSecond()+"-"+rules.daylightTicks()+"-"+rules.riseTicks()+"-"+rules.turnTicks());
+            output=data.resolve(rules!=null?(preview?"godone-city-preview-trade-v1":"godone-city-trade-v1")+key+".json"
+                :preview?"godone-city-preview-expansion-v1.json":"godone-city-expansion-v1.json");
             if(Files.isRegularFile(output,LinkOption.NOFOLLOW_LINKS)&&Files.size(output)<8_000_000){
                 var saved=new Gson().fromJson(Files.readString(output),Snapshot.class);
                 if(saved!=null&&saved.plan()!=null&&saved.plan().seed()==plan.seed()&&!saved.road().isEmpty()
                   && saved.plan().cities().stream().anyMatch(c->c.equals(founder))
-                  && saved.plan().cities().stream().anyMatch(c->c.id().equals(request.next()))){
+                  && saved.plan().cities().stream().anyMatch(c->c.id().equals(request.next()))
+                  && Objects.equals(saved.tradeRules(),request.trade())){
                     snapshot=saved;LogUtils.getLogger().info("GODONE_CITY_EXPANSION_REOPEN path_points={}",saved.road().size());
                 }
                 return;
@@ -80,10 +84,11 @@ public final class CityExpansionRuntime {
     }
     private static Request parse(String s) {
         var a=s.strip().split("\\s+");
-        if(a.length!=5||!a[0].matches("[a-z0-9_]{1,32}")||!a[1].matches("[a-z0-9_]{1,32}")||a[0].equals(a[1]))throw new IllegalArgumentException("Use: founder-id next-id size spacing radius");
-        var r=new Request(a[0],a[1],Integer.parseInt(a[2]),Integer.parseInt(a[3]),Integer.parseInt(a[4]));
+        if((a.length!=5&&a.length!=9)||!a[0].matches("[a-z0-9_]{1,32}")||!a[1].matches("[a-z0-9_]{1,32}")||a[0].equals(a[1]))throw new IllegalArgumentException("Use: founder-id next-id size spacing radius [loaded-blocks-per-second daylight-ticks rise-ticks turn-ticks]");
+        var trade=a.length==5?null:new TradeJourneyPlanner.Rules(Double.parseDouble(a[5]),Integer.parseInt(a[6]),Integer.parseInt(a[7]),Integer.parseInt(a[8]));
+        var r=new Request(a[0],a[1],Integer.parseInt(a[2]),Integer.parseInt(a[3]),Integer.parseInt(a[4]),trade);
         new CitySiteSelector.Intent(r.next(),r.size(),r.spacing());
-        if(r.radius()<3||r.radius()>24||r.spacing()>r.radius())throw new IllegalArgumentException("invalid radius");
+        if(r.radius()<3||r.radius()>(trade==null?24:256)||r.spacing()>r.radius())throw new IllegalArgumentException("invalid radius");
         return r;
     }
     private void tick(ServerTickEvent.Post event){
@@ -101,7 +106,8 @@ public final class CityExpansionRuntime {
                     if(t!=null)terrain.put(t.point(),t);
                 }
                 if(cursor>=(cycles+1)*n)cycles++;
-                if(cycles<2&&terrain.size()<n)return;
+                if(request.trade()==null&&cycles<2&&terrain.size()<n)return;
+                if(request.trade()!=null&&terrain.size()<Math.max(1,request.spacing()))return;
                 if(terrain.size()<=lastSurveySize || (lastSurveySize>=0&&server.getTickCount()-lastAttemptTick<100))return;
                 lastSurveySize=terrain.size();lastAttemptTick=server.getTickCount();
                 var samples=List.copyOf(terrain.values());var obstacles=Set.copyOf(blocked);
@@ -118,7 +124,15 @@ public final class CityExpansionRuntime {
                             var p=result.path().get(k-2);var q=result.path().get(k);
                             if(p.x()!=q.x()&&p.z()!=q.z())bends++;
                         }
-                        return Optional.of(new CityExpansionPlanner.Road(result.path(),result.distanceChunks()*16L+bends*4L+result.maxRise()*8L,result.maxRise()));
+                        long roadCost=result.distanceChunks()*16L+bends*4L+result.maxRise()*8L;
+                        if(in.trade()!=null){
+                            double estimatedTicks=Math.max(0,result.distanceChunks()*16-16)*20.0/in.trade().loadedBlocksPerSecond();
+                            double target=in.trade().daylightTicks()*2.5;
+                            // Prefer a natural long route rather than deliberately stretching a nearby link.
+                            // Only the surveyed block-level itinerary is authoritative.
+                            roadCost+=Math.round(Math.abs(estimatedTicks-target));
+                        }
+                        return Optional.of(new CityExpansionPlanner.Road(result.path(),roadCost,result.maxRise()));
                     }));
                 return;
             }
@@ -160,13 +174,30 @@ public final class CityExpansionRuntime {
                 line.add(new Waypoint(step.point().x()+.5,step.y()+1.12,step.point().z()+.5));
             }
             line.add(gate(to.gate(),path.getLast().y()));
-            var made=new Snapshot(selected.plan(),line,road.maxRise());
+            TradeJourneyPlanner.Journey outbound=null,inbound=null;
+            if(request.trade()!=null){
+                outbound=TradeJourneyPlanner.plan(path,request.trade(),this::overnightBay).orElse(null);
+                inbound=TradeJourneyPlanner.plan(path.reversed(),request.trade(),this::overnightBay).orElse(null);
+                if(outbound==null||inbound==null){
+                    LogUtils.getLogger().info("GODONE_TRADE_ROAD_DEFERRED no_verified_three_day_roundtrip_route");
+                    resetAttempt();return;
+                }
+            }
+            var made=new Snapshot(selected.plan(),line,road.maxRise(),outbound,inbound,request.trade());
             if(CityStartupAdapter.publish(output,new Gson().toJson(made))){
                 snapshot=made;
                 LogUtils.getLogger().info("GODONE_CITY_EXPANSION_SAVED cities={} road_chunks={} fine_points={} corridor_width=5 max_chunk_rise={} NO_BLOCK_WRITES",made.plan().cities().size(),road.chunks().size(),line.size(),made.maxRise());
             }
             owner=null;
         }catch(Exception ex){owner=null;LogUtils.getLogger().warn("Godone expansion safely aborted",ex);}
+    }
+    private boolean overnightBay(RoadSurfacePlanner.Step step){
+        for(int dx=-4;dx<=4;dx++)for(int dz=-4;dz<=4;dz++){
+            var p=new RoadSurfacePlanner.Point(step.point().x()+dx,step.point().z()+dz);
+            var t=fine.get(p);
+            if(t==null||!t.dryAndUnobstructed()||t.y()!=step.y())return false;
+        }
+        return true;
     }
     private void resetAttempt(){
         pending=null;selected=null;refined=null;fineChunks=null;fineCursor=0;fine.clear();
@@ -197,7 +228,8 @@ public final class CityExpansionRuntime {
                 ||top.is(Blocks.STONE)||top.is(Blocks.GRAVEL)||top.is(Blocks.SNOW)||top.is(Blocks.SNOW_BLOCK)||top.is(Blocks.ANDESITE)
                 ||top.is(Blocks.DIORITE)||top.is(Blocks.GRANITE)||top.is(Blocks.COARSE_DIRT)||top.is(Blocks.TUFF);
             boolean dry=natural&&c.getFluidState(pos).isEmpty()&&c.getBlockState(pos.above()).isAir()
-                && c.getBlockState(pos.above(2)).isAir();
+                && c.getBlockState(pos.above(2)).isAir()
+                && (request.trade()==null || c.getBlockState(pos.above(3)).isAir());
             fine.put(new RoadSurfacePlanner.Point(pos.getX(),pos.getZ()),new RoadSurfacePlanner.Terrain(y,dry));
         }
     }
