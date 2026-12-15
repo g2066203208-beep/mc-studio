@@ -75,48 +75,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./viewer
-  armor-assembly-quick:
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'armor-site:')
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - name: Keep existing verified model site and overlay only the armor workbench
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/pages-old viewer/armor-assembly
-          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-viewer.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
-          test -n "$run" && test "$run" != null
-          gh run download "$run" --repo "$GITHUB_REPOSITORY" -n github-pages -D /tmp/pages-old
-          test -s /tmp/pages-old/artifact.tar
-          tar -xf /tmp/pages-old/artifact.tar -C viewer
-          for u in index.html minecraft-buildings/index.html living-skin/index.html werewolf/index.html aero-world/vendor/three.module.js aero-world/vendor/addons/controls/OrbitControls.js; do test -s "viewer/$u"; done
-          mkdir -p viewer/armor-assembly
-          for u in index.html armor-assembly/index.html armor-assembly/style.css armor-assembly/app.mjs armor-assembly/data.mjs; do
-            curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/viewer/$u?ref=$GITHUB_SHA" -o "viewer/$u"
-            test -s "viewer/$u"
-          done
-          grep -Fq 'href="armor-assembly/"' viewer/index.html
-      - name: Exercise the real example scene in headless Chrome
-        run: |
-          set -euo pipefail
-          node --check viewer/armor-assembly/app.mjs
-          node --check viewer/armor-assembly/data.mjs
-          python3 -m http.server 8774 --directory viewer >/tmp/armor-http.log 2>&1 &
-          srv=$!
-          trap 'kill "$srv" 2>/dev/null || true' EXIT
-          curl -fsSL --retry 5 --retry-connrefused http://127.0.0.1:8774/armor-assembly/ >/dev/null
-          chrome="$(command -v google-chrome || command -v chromium)"
-          timeout 70 "$chrome" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=3000 --dump-dom http://127.0.0.1:8774/armor-assembly/ >/tmp/armor-dom.html
-          grep -q 'data-mounted="5"' /tmp/armor-dom.html
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: ./viewer
-
   build:
-    if: github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'werewolf:') && !startsWith(github.event.head_commit.message, 'armor-site:'))
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'werewolf:')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -266,8 +226,8 @@ jobs:
         with:
           path: ./viewer
   deploy:
-    needs: [build, werewolf-quick, armor-assembly-quick]
-    if: always() && (needs.build.result == 'success' || needs.werewolf-quick.result == 'success' || needs.armor-assembly-quick.result == 'success')
+    needs: [build, werewolf-quick]
+    if: always() && (needs.build.result == 'success' || needs.werewolf-quick.result == 'success')
     timeout-minutes: 15
     environment:
       name: github-pages
@@ -277,12 +237,12 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Verify live armor assembly page
-        if: needs.armor-assembly-quick.result == 'success'
+      - name: Verify live armor assembly route
+        if: needs.build.result == 'success'
         run: |
           set -euo pipefail
           root="https://g2066203208-beep.github.io/mc-studio/"
-          curl -fsSL --retry 18 --retry-delay 3 --retry-all-errors "${root}armor-assembly/?rev=$GITHUB_SHA" -o /tmp/armor-live.html
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors "${root}armor-assembly/?rev=$GITHUB_SHA" -o /tmp/armor-live.html
           grep -Fq '盔甲装配工坊' /tmp/armor-live.html
           curl -fsSL --retry 5 --retry-all-errors "${root}armor-assembly/app.mjs?rev=$GITHUB_SHA" -o /tmp/armor-live.mjs
           grep -Fq 'parseLibrary' /tmp/armor-live.mjs
