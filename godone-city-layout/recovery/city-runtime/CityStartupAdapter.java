@@ -28,6 +28,7 @@ public final class CityStartupAdapter {
         String serialize(long seed,List<Request> requests, Map<String,List<Terrain>> samples);
     }
     private final Planner planner;
+    private final String fileStem;
     private MinecraftServer owner;
     private Path output;
     private List<Request> pending=List.of();
@@ -35,10 +36,12 @@ public final class CityStartupAdapter {
     private int requestsCursor;
     private java.util.concurrent.CompletableFuture<String> layout;
     private final Map<String,Integer> probeCursors=new HashMap<>();
-    public CityStartupAdapter(Planner planner){this.planner=Objects.requireNonNull(planner);}
+    public CityStartupAdapter(Planner planner){this(planner,"godone-city-layout");}
+    private CityStartupAdapter(Planner planner,String stem){this.planner=Objects.requireNonNull(planner);this.fileStem=stem;}
 
     /** Invoke from the canonical Godone mod constructor after the full source is recovered. */
-    public static void register() {
+    public static void register(){register(false);}
+    public static void register(boolean preview) {
         var adapter=new CityStartupAdapter((seed,requests,samples)->{
             var jobs=requests.stream().map(r->new CityPlanner.Request(r.id,r.x,r.z,r.chunkCount)).toList();
             var unique=new LinkedHashMap<Long,Terrain>();
@@ -58,21 +61,35 @@ public final class CityStartupAdapter {
             return new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(Map.of(
                 "phase","LAYOUT_ONLY", "placementMode",automatic?"APPROVED_SEED_SEARCH":"FIXED_CENTERS", "surveyRequired",!estimates.isEmpty(),
                 "estimatedCells",estimates.stream().map(t->List.of(t.x,t.z)).toList(),"plan",plan));
-        });
+        },preview?"godone-city-preview":"godone-city-layout");
         var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         bus.addListener(adapter::start);
         bus.addListener(adapter::tick);
         bus.addListener(adapter::stop);
     }
 
+    public static boolean isCanonicalWorld(MinecraftServer server){
+        try {
+            Path expected=Path.of("saves","AeronauticsDev").toAbsolutePath().normalize();
+            Path actual=server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+            return actual.equals(expected) && actual.toRealPath().equals(expected)
+                && Files.isDirectory(actual,LinkOption.NOFOLLOW_LINKS);
+        } catch(IOException|SecurityException ex) {return false;}
+    }
+
     public void start(ServerStartedEvent event){
         var server=event.getServer();
-        if(!"AeronauticsDev".equals(server.getWorldData().getLevelName()))return;
+        if(fileStem.equals("godone-city-preview")&&!isCanonicalWorld(server))return;
+        CityBoundaryState.clear();
         try {
             var root=server.getWorldPath(LevelResource.ROOT).resolve("data");
-            output=root.resolve("godone-city-layout-survey-v1.json");
-            if(Files.exists(output)){LogUtils.getLogger().info("Godone city layout: checkpoint exists");return;}
-            Path input=root.resolve("godone-city-layout-centers.tsv");
+            output=root.resolve(fileStem+"-survey-v1.json");
+            if(Files.exists(output)){
+                if(Files.isRegularFile(output,LinkOption.NOFOLLOW_LINKS)&&Files.size(output)<=8_000_000)
+                    CityBoundaryState.useLayout(Files.readString(output),server.overworld().getSeed());
+                LogUtils.getLogger().info("Godone city layout: checkpoint exists");return;
+            }
+            Path input=root.resolve(fileStem+"-centers.tsv");
             if(!Files.isRegularFile(input,LinkOption.NOFOLLOW_LINKS)){LogUtils.getLogger().info("Godone city layout: no configured city bounds");return;}
             if(Files.size(input)>8192)throw new IOException("oversize center list");
             pending=parse(Files.readAllLines(input,StandardCharsets.UTF_8));
@@ -81,7 +98,7 @@ public final class CityStartupAdapter {
             else LogUtils.getLogger().info("Godone city layout: no configured city bounds");
         } catch(Exception ex){ LogUtils.getLogger().warn("Godone city startup survey not armed",ex); }
     }
-    public void stop(ServerStoppingEvent event){if(event.getServer()==owner)clear();}
+    public void stop(ServerStoppingEvent event){CityBoundaryState.clear();if(event.getServer()==owner)clear();}
     public void tick(ServerTickEvent.Post event){
         var server=event.getServer();
         if(server!=owner||server.getTickCount()%5!=0||server.getCurrentSmoothedTickTime()>45)return;
@@ -126,6 +143,7 @@ public final class CityStartupAdapter {
             String document=layout.join();
             if(document==null||document.isBlank()||document.length()>8_000_000)throw new IOException("invalid plan document");
             boolean published=publish(output,document);
+            if(published)CityBoundaryState.useLayout(document,level.getSeed());
             LogUtils.getLogger().info(published?"Godone city layout survey saved; no terrain was edited"
                 :"Godone city layout: checkpoint already exists; left unchanged");
             clear();
