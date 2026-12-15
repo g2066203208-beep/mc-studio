@@ -66,6 +66,7 @@ public final class CityStartupAdapter {
         CityExpansionRuntime.register(preview);
         VillagerCityAutoBoundary.register(preview);
         ExteriorWallTerrain.register(preview);
+        ExteriorWallConstruction.register(preview);
         if(preview) { RetireInnerWallTrial.register(); TradeTerrainScout.register(); TradeSiteVisit.register(); CommercialEndpointSurvey.register(); CommercialCorridorSurvey.register(); PlainsEcologyScout.register(); }
         bus.addListener(adapter::start);
         bus.addListener(adapter::tick);

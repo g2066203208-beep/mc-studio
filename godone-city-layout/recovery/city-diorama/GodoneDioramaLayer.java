@@ -55,24 +55,30 @@ public final class GodoneDioramaLayer implements DioramaAddon {
             wallVersion=version;
             if(!"COMPLETE".equals(doc.get("status").getAsString()))return;
             record Column(int x,int y,int z,boolean gate){}
-            var cells=new HashMap<CityPlanner.Point,Column>();
+            var ordered=new java.util.ArrayList<Column>();
             for(var row:doc.getAsJsonObject("plan").getAsJsonArray("rim")){
-                var r=row.getAsJsonObject();var c=new Column(r.get("x").getAsInt(),r.get("y").getAsInt(),r.get("z").getAsInt(),r.get("gate").getAsBoolean());
-                cells.put(new CityPlanner.Point(c.x(),c.z()),c);
+                var r=row.getAsJsonObject(); ordered.add(new Column(r.get("x").getAsInt(),r.get("y").getAsInt(),r.get("z").getAsInt(),r.get("gate").getAsBoolean()));
             }
-            if(cells.size()>LayerContent.MAX_LINES)return;
-            if(inner==null||!inner.isOpen())inner=api.openLayer("founding_inner_wall");
+            if(ordered.size()<4||ordered.size()>6400)return;
+            if(inner==null||!inner.isOpen())inner=api.openLayer("founding_outer_wall");
             var layer=LayerContent.builder();
-            for(var en:cells.entrySet()){
-                var a=en.getValue();
-                for(var d:new CityPlanner.Side[]{CityPlanner.Side.EAST,CityPlanner.Side.SOUTH}){
-                    var b=cells.get(d.from(en.getKey()));
-                    if(b!=null)layer.add(line(a.x()+.5,a.y()+5,a.z()+.5,b.x()+.5,b.y()+5,b.z()+.5,
-                        a.gate()&&b.gate()?0xe9bf61:0xe3d3af,3));
+            // Limit the number of lines while keeping every surveyed vertex in circuit order.
+            int start=0;
+            while(start<ordered.size()){
+                var a=ordered.get(start);
+                boolean gate=a.gate()&&ordered.get((start+1)%ordered.size()).gate();
+                var segment=MapLine.builder(DimensionId.OVERWORLD).rgb(gate?0xe9bf61:0xe3d3af).width(3);
+                segment.point(a.x()+.5,a.y()+5,a.z()+.5);
+                int end=start;
+                while(end<ordered.size()&&end-start<48){
+                    var c=ordered.get(end);var b=ordered.get((end+1)%ordered.size());
+                    if((c.gate()&&b.gate())!=gate)break;
+                    segment.point(b.x()+.5,b.y()+5,b.z()+.5);end++;
                 }
+                layer.add(segment.build());start=end;
             }
             inner.replace(layer.build());
-            LogUtils.getLogger().info("GODONE_DIORAMA_INNER_WALL columns={}",cells.size());
+            LogUtils.getLogger().info("GODONE_DIORAMA_OUTER_WALL columns={}",ordered.size());
         }catch(Exception ex){
             if(!warned){warned=true;LogUtils.getLogger().warn("Godone Diorama layer unavailable; native map untouched",ex);}
         }
