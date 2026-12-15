@@ -44,8 +44,14 @@ final class PlainsEcologyScout {
             var p=base.resolve("plains-scout.request");
             if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||Files.size(p)>100)return;
             considered=true;
-            var f=Files.readString(p).strip().split("\\s+");if(f.length!=3)return;
-            int x=Integer.parseInt(f[0]),z=Integer.parseInt(f[1]),radius=Integer.parseInt(f[2]);
+            var f=Files.readString(p).strip().split("\\s+");
+            final int x,z,radius;
+            if(f.length==2&&"spawn".equals(f[0])){
+                var spawn=server.overworld().getSharedSpawnPos();
+                x=spawn.getX()>>4;z=spawn.getZ()>>4;radius=Integer.parseInt(f[1]);
+            }else if(f.length==3){
+                x=Integer.parseInt(f[0]);z=Integer.parseInt(f[1]);radius=Integer.parseInt(f[2]);
+            }else return;
             if(radius<64||radius>384||Math.abs((long)x)>500_000||Math.abs((long)z)>500_000)return;
             out=base.resolve("trade-scout.json");if(Files.exists(out))return;
             final var level=server.overworld();
