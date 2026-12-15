@@ -32,7 +32,8 @@ public final class CityExpansionRuntime {
     private CityPlanner.Point anchor;
     private final Map<CityPlanner.Point,CityPlanner.Tile> terrain=new LinkedHashMap<>();
     private final Set<CityPlanner.Point> blocked=new HashSet<>();
-    private int cursor,cycles;
+    private final Set<CityPlanner.Point> mixedShore=new HashSet<>();
+    private int cursor,cycles,lastSurveySize=-1,lastAttemptTick;
     private CompletableFuture<CityExpansionPlanner.Expansion> pending;
     private final boolean preview;
     private CityExpansionPlanner.Expansion selected;
@@ -101,10 +102,15 @@ public final class CityExpansionRuntime {
                 }
                 if(cursor>=(cycles+1)*n)cycles++;
                 if(cycles<2&&terrain.size()<n)return;
+                if(terrain.size()<=lastSurveySize || (lastSurveySize>=0&&server.getTickCount()-lastAttemptTick<100))return;
+                lastSurveySize=terrain.size();lastAttemptTick=server.getTickCount();
                 var samples=List.copyOf(terrain.values());var obstacles=Set.copyOf(blocked);
+                var siteBlocked=new HashSet<>(blocked);
+                siteBlocked.addAll(mixedShore);
+                var siteExclusions=Set.copyOf(siteBlocked);
                 final var in=request;final var initial=existing;
                 pending=CompletableFuture.supplyAsync(()->CityExpansionPlanner.append(initial,in.founder(),
-                    new CitySiteSelector.Intent(in.next(),in.size(),in.spacing()),samples,obstacles,(plan,from,to,rows)->{
+                    new CitySiteSelector.Intent(in.next(),in.size(),in.spacing()),samples,siteExclusions,(plan,from,to,rows)->{
                         var result=IntercityRoadPlanner.route(plan,from,to,rows,obstacles,IntercityRoadPlanner.Options.gentle());
                         if(result.status()!=IntercityRoadPlanner.Status.FOUND)return Optional.empty();
                         int bends=0;
@@ -120,7 +126,7 @@ public final class CityExpansionRuntime {
             if(selected==null){
                 selected=pending.join();
                 LogUtils.getLogger().info("GODONE_CITY_EXPANSION_RESULT state={} sampled={} rough={} sites={} gates={}",selected.status(),terrain.size(),blocked.size(),selected.sitesTried(),selected.gatesTried());
-                if(selected.road().isEmpty()){owner=null;return;}
+                if(selected.road().isEmpty()){resetAttempt();return;}
                 // Survey flank cells too; the fine centerline itself stays within the approved corridor.
                 var grid=new LinkedHashSet<CityPlanner.Point>();
                 for(var pt:selected.road().orElseThrow().chunks())
@@ -133,7 +139,7 @@ public final class CityExpansionRuntime {
                 if(fineCursor<fineChunks.size())return;
                 var from=selected.plan().cities().stream().filter(c->c.id().equals(request.founder())).findFirst().orElseThrow();
                 var to=selected.plan().cities().stream().filter(c->c.id().equals(request.next())).findFirst().orElseThrow();
-                var a=gateGrid(from.gate(),4);var b=gateGrid(to.gate(),4);
+                var a=gateGrid(from.gate(),1);var b=gateGrid(to.gate(),1);
                 var fineSnapshot=Map.copyOf(fine);var coarse=Set.copyOf(selected.road().orElseThrow().chunks());
                 refined=CompletableFuture.supplyAsync(()->RoadSurfacePlanner.route(a,b,fineSnapshot,coarse,5,150000));
                 return;
@@ -142,7 +148,7 @@ public final class CityExpansionRuntime {
             var verification=refined.join();
             if(verification.isEmpty()){
                 LogUtils.getLogger().info("GODONE_CITY_EXPANSION_DEFERRED no_verified_five_block_road measured_columns={}",fine.size());
-                owner=null;return;
+                resetAttempt();return;
             }
             var road=selected.road().orElseThrow();
             var from=selected.plan().cities().stream().filter(c->c.id().equals(request.founder())).findFirst().orElseThrow();
@@ -160,6 +166,9 @@ public final class CityExpansionRuntime {
             }
             owner=null;
         }catch(Exception ex){owner=null;LogUtils.getLogger().warn("Godone expansion safely aborted",ex);}
+    }
+    private void resetAttempt(){
+        pending=null;selected=null;refined=null;fineChunks=null;fineCursor=0;fine.clear();
     }
     private Waypoint gate(CityPlanner.Edge e){
         var p=e.point();var south=e.side()==CityPlanner.Side.SOUTH;var north=e.side()==CityPlanner.Side.NORTH;
@@ -206,6 +215,7 @@ public final class CityExpansionRuntime {
         }
         int center=heights[4];Arrays.sort(heights);
         if(heights[8]-heights[0]>7)blocked.add(new CityPlanner.Point(x,z));
+        if(wet>0)mixedShore.add(new CityPlanner.Point(x,z));
         return new CityPlanner.Tile(x,z,center,wet>=3,woods);
     }
     private void stop(ServerStoppingEvent e){
