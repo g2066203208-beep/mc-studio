@@ -11,7 +11,7 @@ while read -r run sha; do
   [ -n "$run" ] || continue
   git cat-file -e "$sha^{commit}" 2>/dev/null || continue
   # Compare every tracked path except skin-only code, assets and CI configuration.
-  if git diff --name-only "$sha" "$GITHUB_SHA" | grep -Ev '^(viewer/living-skin/|viewer/werewolf/|assets/living-skin-corpus/|\.github/workflows/|scripts/reuse-pages-site\.sh$|scripts/actions-queue-cleanup\.py$|docs/ci-queue\.md$)' | grep -q .; then continue; fi
+  if git diff --name-only "$sha" "$GITHUB_SHA" | grep -Ev '^(viewer/living-skin/|viewer/werewolf/|viewer/armor-assembly/|viewer/index\.html$|assets/living-skin-corpus/|\.github/workflows/|scripts/reuse-pages-site\.sh$|scripts/actions-queue-cleanup\.py$|docs/ci-queue\.md$)' | grep -q .; then continue; fi
   if ! gh run download "$run" --repo "$repo" -n github-pages -D "$tmp/artifact"; then continue; fi
   [ -f "$tmp/artifact/artifact.tar" ] || continue
   mkdir -p "$tmp/site"
@@ -27,6 +27,11 @@ while read -r run sha; do
   if [ -d viewer/werewolf ]; then
     rm -rf "$tmp/site/werewolf"
     cp -a viewer/werewolf "$tmp/site/werewolf"
+  fi
+  if [ -d viewer/armor-assembly ]; then
+    rm -rf "$tmp/site/armor-assembly"
+    cp -a viewer/armor-assembly "$tmp/site/armor-assembly"
+    cp viewer/index.html "$tmp/site/index.html"
   fi
   python3 - "$tmp/site" "$GITHUB_SHA" <<'PY'
 import pathlib,re,sys
