@@ -1,0 +1,11 @@
+// Optional add-on for the existing aeronautics-1211/game Gradle project; no game or world starts by itself.
+gradle.beforeProject { project ->
+ if(project == project.rootProject) project.pluginManager.withPlugin('java') {
+  def probe = project.file('../mod-source/Godone/recovery/sable-wagon')
+  project.sourceSets.main.java.srcDir(new File(probe,'src/main/java'))
+  project.dependencies.add('compileOnly',project.file('../mods/sable-neoforge-1.21.1-2.0.6.jar'))
+  def companion = providers.gradleProperty('sableWagonCompanion').orNull
+  if(companion == null) throw new GradleException('Pass -PsableWagonCompanion=<path to existing Sable companion extracted from installed Sable JAR>')
+  project.dependencies.add('compileOnly',project.file(companion))
+ }
+}
