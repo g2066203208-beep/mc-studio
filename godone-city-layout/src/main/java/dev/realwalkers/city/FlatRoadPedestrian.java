@@ -452,6 +452,7 @@ public final class FlatRoadPedestrian extends PathfinderMob {
     @Override public boolean canControlVehicle(){return !FlatHorseTraffic.ownsMotion(this)&&super.canControlVehicle();}
     @Override protected void customServerAiStep(){
         super.customServerAiStep();
+        if(RoadPatrol.drives(this))return;
         if(isPassenger()){getNavigation().stop();return;}
         var r=route;
         if(r==null||level()!=r.level){getNavigation().stop();return;}

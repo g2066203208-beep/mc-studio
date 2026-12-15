@@ -1,0 +1,5 @@
+# Godone road patrol
+
+An opt-in squad holds one leader and two existing NPC identities. A route install supplies its real gates and a `Centerline`; there is no built-in city coordinate, default spawn, forced chunk load, recording or camera. The squad calculates one direction/spacing/hold decision and uses vanilla short-range navigation for each member. Use `pause` to hold a running squad and resume it. State is in-memory; this module does not persist squad assignment across server restart.
+
+Native same-world test evidence: leader and two followers walked continuously on the existing paved route for **707.8 blocks**, maintaining approximately 6.28–6.45 blocks of measured leader-to-tail separation at sampled checkpoints. The client then ended externally with exit 137, so the destination and full A→B traversal were not verified. Formation tests separately cover both directions, narrow approach, lateral slots, holding for a lagging teammate, and catch-up speed. None of this enables new mods, rebuilds terrain, or simulates combat.
