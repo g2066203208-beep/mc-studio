@@ -63,6 +63,8 @@ public final class CityStartupAdapter {
                 "estimatedCells",estimates.stream().map(t->List.of(t.x,t.z)).toList(),"plan",plan));
         },preview?"godone-city-preview":"godone-city-layout");
         var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        if(Boolean.getBoolean(FlatTerritoryState.FLAG))return; // Isolate the flat territory proof from older world writers.
+        if(preview) FlatWallGallery.register();
         CityExpansionRuntime.register(preview);
         VillagerCityAutoBoundary.register(preview);
         ExteriorWallTerrain.register(preview);
@@ -70,6 +72,8 @@ public final class CityStartupAdapter {
         IntercityRoadConstruction.register(preview);
         if(preview) { RetireInnerWallTrial.register(); TradeTerrainScout.register(); TradeSiteVisit.register(); CommercialEndpointSurvey.register(); CommercialCorridorSurvey.register(); CommercialSingleLineRecon.register(); PlainsEcologyScout.register(); }
         bus.addListener(adapter::start);
+        bus.addListener(MechanicalBoundaryState::start);
+        bus.addListener(MechanicalBoundaryState::stop);
         bus.addListener(adapter::tick);
         bus.addListener(adapter::stop);
     }
