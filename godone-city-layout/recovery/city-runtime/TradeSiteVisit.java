@@ -107,13 +107,14 @@ final class TradeSiteVisit {
             for(int dx=-5;dx<=5&&safe;dx++)for(int dz=-5;dz<=5;dz++){
                 int bx=center.x()+dx,bz=center.z()+dz;
                 var chunk=level.getChunkSource().getChunkNow(bx>>4,bz>>4);
-                if(chunk==null || !chunk.getAllStarts().isEmpty()){safe=false;break;}
+                if(chunk==null || chunk.getAllStarts().values().stream().anyMatch(start->start.isValid())){safe=false;break;}
                 int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,bx&15,bz&15);
                 var pos=new BlockPos(bx,y,bz);
                 var base=chunk.getBlockState(pos);
                 var cover=chunk.getBlockState(pos.above());
                 boolean nativeFloor=base.is(Blocks.GRASS_BLOCK)||base.is(Blocks.DIRT)||base.is(Blocks.STONE)
-                    ||base.is(Blocks.COARSE_DIRT)||base.is(Blocks.GRAVEL);
+                    ||base.is(Blocks.COARSE_DIRT)||base.is(Blocks.GRAVEL)||base.is(Blocks.SAND)
+                    ||base.is(Blocks.RED_SAND)||base.is(Blocks.SANDSTONE)||base.is(Blocks.RED_SANDSTONE);
                 boolean smallCover=cover.isAir()||cover.is(Blocks.SHORT_GRASS)||cover.is(Blocks.FERN);
                 if(!nativeFloor||!smallCover||Math.abs(y-center.y())>1||!chunk.getFluidState(pos).isEmpty()
                    ||!chunk.getBlockState(pos.above(2)).isAir()||!chunk.getBlockState(pos.above(3)).isAir()){
