@@ -65,8 +65,8 @@ public final class CityExpansionRuntime {
             existing=preview?new CityPlanner.Plan(plan.seed(),List.of(founder),List.of()):plan;
             anchor=founder.anchor();
             var rules=request.trade();
-            String key=rules==null?"":("-"+rules.loadedBlocksPerSecond()+"-"+rules.daylightTicks()+"-"+rules.riseTicks()+"-"+rules.turnTicks());
-            output=data.resolve(rules!=null?(preview?"godone-city-preview-trade-v1":"godone-city-trade-v1")+key+".json"
+            String key=rules==null?"":("-"+rules.horseBlocksPerSecond()+"-"+rules.daylightTicks()+"-"+rules.riseTicks()+"-"+rules.turnTicks());
+            output=data.resolve(rules!=null?(preview?"godone-city-preview-trade-v2":"godone-city-trade-v2")+key+".json"
                 :preview?"godone-city-preview-expansion-v1.json":"godone-city-expansion-v1.json");
             if(Files.isRegularFile(output,LinkOption.NOFOLLOW_LINKS)&&Files.size(output)<8_000_000){
                 var saved=new Gson().fromJson(Files.readString(output),Snapshot.class);
@@ -84,8 +84,8 @@ public final class CityExpansionRuntime {
     }
     private static Request parse(String s) {
         var a=s.strip().split("\\s+");
-        if((a.length!=5&&a.length!=9)||!a[0].matches("[a-z0-9_]{1,32}")||!a[1].matches("[a-z0-9_]{1,32}")||a[0].equals(a[1]))throw new IllegalArgumentException("Use: founder-id next-id size spacing radius [loaded-blocks-per-second daylight-ticks rise-ticks turn-ticks]");
-        var trade=a.length==5?null:new TradeJourneyPlanner.Rules(Double.parseDouble(a[5]),Integer.parseInt(a[6]),Integer.parseInt(a[7]),Integer.parseInt(a[8]));
+        if((a.length!=5&&a.length!=9)||!a[0].matches("[a-z0-9_]{1,32}")||!a[1].matches("[a-z0-9_]{1,32}")||a[0].equals(a[1]))throw new IllegalArgumentException("Use: founder-id next-id size spacing radius [horse-speed-samples-csv daylight-ticks rise-ticks turn-ticks]");
+        var trade=a.length==5?null:new TradeJourneyPlanner.Rules(TradeJourneyPlanner.representativeHorseSpeed(Arrays.stream(a[5].split(",",-1)).map(Double::parseDouble).toList()),Integer.parseInt(a[6]),Integer.parseInt(a[7]),Integer.parseInt(a[8]));
         var r=new Request(a[0],a[1],Integer.parseInt(a[2]),Integer.parseInt(a[3]),Integer.parseInt(a[4]),trade);
         new CitySiteSelector.Intent(r.next(),r.size(),r.spacing());
         if(r.radius()<3||r.radius()>(trade==null?24:256)||r.spacing()>r.radius())throw new IllegalArgumentException("invalid radius");
@@ -126,7 +126,7 @@ public final class CityExpansionRuntime {
                         }
                         long roadCost=result.distanceChunks()*16L+bends*4L+result.maxRise()*8L;
                         if(in.trade()!=null){
-                            double estimatedTicks=Math.max(0,result.distanceChunks()*16-16)*20.0/in.trade().loadedBlocksPerSecond();
+                            double estimatedTicks=Math.max(0,result.distanceChunks()*16-16)*20.0/in.trade().horseBlocksPerSecond();
                             double target=in.trade().daylightTicks()*2.5;
                             // Prefer a natural long route rather than deliberately stretching a nearby link.
                             // Only the surveyed block-level itinerary is authoritative.
