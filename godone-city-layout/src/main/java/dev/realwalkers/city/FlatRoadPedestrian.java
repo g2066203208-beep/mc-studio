@@ -448,8 +448,11 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             LogUtils.getLogger().warn("GODONE_NPC_ROAD_ID_RECOVERY_REFUSED",e);
         }
     }
+    // A marked horse trip uses the actual horse's native navigation, not the NPC's.
+    @Override public boolean canControlVehicle(){return !FlatHorseTraffic.ownsMotion(this)&&super.canControlVehicle();}
     @Override protected void customServerAiStep(){
         super.customServerAiStep();
+        if(isPassenger()){getNavigation().stop();return;}
         var r=route;
         if(r==null||level()!=r.level){getNavigation().stop();return;}
         if(r.level.players().stream().noneMatch(p->p.isAlive()&&p.distanceToSqr(this)<72*72)){
