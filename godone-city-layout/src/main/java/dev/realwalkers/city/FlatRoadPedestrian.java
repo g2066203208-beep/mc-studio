@@ -61,7 +61,6 @@ public final class FlatRoadPedestrian extends PathfinderMob {
     private static long trafficQaExpires;
     private int direction, walkedCheck, reachedGate,positionSamples; private double lastLoggedZ=Double.NaN;
     private static final int REST_WALK_BLOCKS=180;
-    private static final String[] NAMES={"Kai","Noor","Steve","Zuri"};
     private double travelDistance, lastTravelZ=Double.NaN;
     private int restTicks, pullAsideTicks, settledTicks;
     private BlockPos restTarget;
@@ -71,15 +70,18 @@ public final class FlatRoadPedestrian extends PathfinderMob {
     private static final List<FlatRoadPedestrian> QA=new ArrayList<>();
     private static long qaExpires;
     public FlatRoadPedestrian(EntityType<? extends PathfinderMob> type,Level world){super(type,world);}
-    public boolean femaleAppearance(){return entityData.get(APPEARANCE)==(byte)1;}
-    public void setFemaleAppearance(boolean value){entityData.set(APPEARANCE,(byte)(value?1:0));}
+    public RoadNpcPlayerProfile playerProfile(){return RoadNpcPlayerProfile.at(skinIndex());}
+    public RoadNpcPlayerProfile.Sex npcSex(){return playerProfile().resolveSex(entityData.get(APPEARANCE));}
+    public boolean femaleAppearance(){return npcSex()==RoadNpcPlayerProfile.Sex.FEMALE;}
+    public void setAppearanceOverride(byte override){entityData.set(APPEARANCE,RoadNpcPlayerProfile.normalize(override));}
     public int skinIndex(){return entityData.get(PROFILE);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(PROFILE,0);b.define(APPEARANCE,(byte)0);}
-    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putBoolean("GodoneRoadFemaleAppearance",femaleAppearance());t.putInt("GodoneRoadDirection",direction);t.putDouble("GodoneRoadFatigue",travelDistance);t.putLong("GodoneRoadNextGreeting",nextGreeting);
+    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putByte("GodoneRoadAppearanceV2",entityData.get(APPEARANCE));t.putInt("GodoneRoadDirection",direction);t.putDouble("GodoneRoadFatigue",travelDistance);t.putLong("GodoneRoadNextGreeting",nextGreeting);
         if(assignedCartId!=null){t.putUUID("GodoneRoadCart",assignedCartId);t.putInt("GodoneRoadTransport",travelMode.ordinal());}
     }
     @Override public void readAdditionalSaveData(CompoundTag t){
-        super.readAdditionalSaveData(t);setFemaleAppearance(t.getBoolean("GodoneRoadFemaleAppearance"));entityData.set(PROFILE,t.getInt("GodoneRoadProfile"));direction=t.getInt("GodoneRoadDirection")<0?-1:1;
+        super.readAdditionalSaveData(t);setAppearanceOverride(t.contains("GodoneRoadAppearanceV2",net.minecraft.nbt.Tag.TAG_BYTE)
+            ?t.getByte("GodoneRoadAppearanceV2"):(t.getBoolean("GodoneRoadFemaleAppearance")?RoadNpcPlayerProfile.FEMALE:RoadNpcPlayerProfile.AUTO));entityData.set(PROFILE,t.getInt("GodoneRoadProfile"));direction=t.getInt("GodoneRoadDirection")<0?-1:1;
         travelDistance=Math.max(0,Math.min(REST_WALK_BLOCKS,t.getDouble("GodoneRoadFatigue")));
         nextGreeting=t.getLong("GodoneRoadNextGreeting");
         if(t.hasUUID("GodoneRoadCart")){
@@ -104,14 +106,14 @@ public final class FlatRoadPedestrian extends PathfinderMob {
     }
     private static void registerAppearanceCommand(net.neoforged.neoforge.event.RegisterCommandsEvent event){
         var target=net.minecraft.commands.Commands.argument("target",net.minecraft.commands.arguments.EntityArgument.entity());
-        for(var entry:java.util.Map.of("female",true,"default",false).entrySet()){
+        for(var entry:java.util.Map.of("female",RoadNpcPlayerProfile.FEMALE,"male",RoadNpcPlayerProfile.MALE,"default",RoadNpcPlayerProfile.MALE,"auto",RoadNpcPlayerProfile.AUTO).entrySet()){
             target.then(net.minecraft.commands.Commands.literal(entry.getKey()).executes(ctx->{
                 var entity=net.minecraft.commands.arguments.EntityArgument.getEntity(ctx,"target");
                 if(!(entity instanceof FlatRoadPedestrian npc)){
                     ctx.getSource().sendFailure(net.minecraft.network.chat.Component.literal("Target must be a Godone road NPC."));
                     return 0;
                 }
-                npc.setFemaleAppearance(entry.getValue());
+                npc.setAppearanceOverride(entry.getValue());
                 ctx.getSource().sendSuccess(()->net.minecraft.network.chat.Component.literal("Godone NPC appearance: "+entry.getKey()),false);
                 return 1;
             }));
@@ -381,7 +383,7 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             nextGreeting=time+1000;other.nextGreeting=time+1000;
             getLookControl().setLookAt(other,27,20);other.getLookControl().setLookAt(this,27,20);
             for(var p:r.level.players())if(p.distanceToSqr(this)<18*18)
-                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("<"+NAMES[Math.floorMod(skinIndex(),NAMES.length)]+"> 你好，路上顺利！"));
+                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("<"+playerProfile().name()+"> 你好，路上顺利！"));
             if(qaRestAfterGreeting)travelDistance=REST_WALK_BLOCKS-1;
             if(other.qaRestAfterGreeting)other.travelDistance=REST_WALK_BLOCKS-1;
             LogUtils.getLogger().info("GODONE_NPC_ROAD_GREETING first={} second={} facing=true gap={} paused_navigation=false qa={}",skinIndex(),other.skinIndex(),distanceTo(other),qaActor);
