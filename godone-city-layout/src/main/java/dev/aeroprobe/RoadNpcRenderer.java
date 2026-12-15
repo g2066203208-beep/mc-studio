@@ -20,6 +20,16 @@ final class RoadNpcRenderer extends MobRenderer<FlatRoadPedestrian,PlayerModel<F
     RoadNpcRenderer(EntityRendererProvider.Context c){
         super(c,new PlayerModel<>(RoadNpcFreshPack.bake(c),false),.48f);
         model.setAllVisible(true);
+        addLayer(new RoadNpcBodyLayer(this));
+        addLayer(new net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer<>(this,
+            new net.minecraft.client.model.HumanoidModel<>(c.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_INNER_ARMOR)),
+            new net.minecraft.client.model.HumanoidModel<>(c.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR)),
+            c.getModelManager()));
+        var curios=RoadNpcPlayerModCompat.curios(this);
+        if(curios!=null){
+            addLayer(curios);
+            if(Boolean.getBoolean("godone.npcAppearanceProof"))System.out.println("GODONE_NPC_CURIOS_RENDER_LAYER attached=true");
+        }
     }
     @Override public void render(FlatRoadPedestrian npc,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light){
         try(var authored=RoadNpcFreshPack.begin(npc,model)){
