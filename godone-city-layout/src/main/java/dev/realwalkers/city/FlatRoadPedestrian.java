@@ -39,7 +39,7 @@ public final class FlatRoadPedestrian extends PathfinderMob {
     public FlatRoadPedestrian(EntityType<? extends PathfinderMob> type,Level world){super(type,world);}
     public int skinIndex(){return entityData.get(PROFILE);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(PROFILE,0);}
-    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putInt("GodoneRoadDirection",direction);t.putLong("GodoneRoadNextGreeting",nextGreeting);
+    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putInt("GodoneRoadDirection",direction);t.putLong("GodoneRoadNextGreeting",nextGreeting);}
     @Override public void readAdditionalSaveData(CompoundTag t){
         super.readAdditionalSaveData(t);entityData.set(PROFILE,t.getInt("GodoneRoadProfile"));direction=t.getInt("GodoneRoadDirection")<0?-1:1;
         nextGreeting=t.getLong("GodoneRoadNextGreeting");

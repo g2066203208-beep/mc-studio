@@ -1,4 +1,3 @@
-find: ‘/tmp/codex-daemon-1000’: Permission denied
 import dev.realwalkers.city.*;
 import static dev.realwalkers.city.FlatRoadTrafficIntent.Mode.*;
 import java.util.*;
