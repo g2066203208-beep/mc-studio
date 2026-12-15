@@ -1,0 +1,3 @@
+Godone modular city plan prototype
+
+CitySiteSelector chooses supported separated sites; CityPlanner lays out distinct city footprints, reserves, dry gate candidates and boundary edges. Tests cover order invariance and safe deferral. The recovery city startup adapter compiles against NeoForge 21.1.268 when supplied with the planner classes. Its manifest is opt-in and the checkpoint is layout only. It does not change blocks or request chunks; estimated vanilla terrain is marked for survey. The running game has not loaded this recovered entrypoint. No save files, coordinates, terrain dumps, or binaries are included.
