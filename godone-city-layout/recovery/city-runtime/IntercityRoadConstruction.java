@@ -34,27 +34,64 @@ final class IntercityRoadConstruction {
     private boolean started,halt;
     private int batchIndex,ticketAt,placed,bridges,cuts;
     private ChunkPos ticket;
-    static void register(){
-        var r=new IntercityRoadConstruction();
+    private final boolean preview;
+    private IntercityRoadConstruction(boolean preview){this.preview=preview;}
+    static void register(boolean preview){
+        var r=new IntercityRoadConstruction(preview);
         NeoForge.EVENT_BUS.addListener(r::tick);
         NeoForge.EVENT_BUS.addListener(r::stop);
     }
     private void tick(ServerTickEvent.Post e){
         var srv=e.getServer();
-        if(halt||!CityStartupAdapter.isCanonicalWorld(srv)||srv.getPlayerCount()!=1||srv.getTickCount()%4!=0)return;
+        if(halt||preview&&!CityStartupAdapter.isCanonicalWorld(srv)||srv.getPlayerCount()==0||srv.getTickCount()%4!=0)return;
         var dim=srv.overworld();
         try{
-            String path=System.getProperty("godone.city.capture.dir","");
-            if(!path.matches("/tmp/[A-Za-z0-9._-]+"))return;
-            var dir=Path.of(path);var output=dir.resolve("physical-road-complete.json");
+            var world=srv.getWorldPath(LevelResource.ROOT).resolve("data");
+            boolean devRequest=preview&&!Boolean.getBoolean("godone.city.autoroad");
+            Path dir;
+            if(devRequest){
+                var path=System.getProperty("godone.city.capture.dir","");
+                if(!path.matches("/tmp/[A-Za-z0-9._-]+"))return;
+                dir=Path.of(path);
+            }else dir=world.resolve("godone-commercial-road");
+            var output=dir.resolve("physical-road-complete.json");
             if(!started){
                 var file=dir.resolve("commercial-corridor.json");
                 var fixed=dir.resolve("commercial-fixed-alignment.json");
-                if(!Files.isRegularFile(dir.resolve("build-intercity-road.request"))||Files.exists(output))return;
-                var world=srv.getWorldPath(LevelResource.ROOT).resolve("data");
-                var first=gate(world.resolve("godone-villager-exterior-wall-regular-v1.json"));
-                var last=gate(world.resolve("godone-mechanical-exterior-wall-v1.json"));
+                if(Files.exists(output)||devRequest&&!Files.isRegularFile(dir.resolve("build-intercity-road.request")))return;
+                Path firstWall=world.resolve("godone-villager-exterior-wall-regular-v1.json");
+                if(!Files.isRegularFile(firstWall))firstWall=world.resolve("godone-villager-exterior-wall-v1.json");
+                Path secondWall=world.resolve("godone-mechanical-exterior-wall-v1.json");
+                if(!Files.isRegularFile(firstWall)||!Files.isRegularFile(secondWall))return;
+                var first=gate(firstWall);var last=gate(secondWall);
                 var control=new ArrayList<Node>();
+                if(!devRequest){
+                    var firstClaim=world.resolve("godone-villager-cohesive-territory-v3.json");
+                    var lastClaim=world.resolve("godone-mechanical-cohesive-territory-v1.json");
+                    if(!Files.isRegularFile(firstClaim)||!Files.isRegularFile(lastClaim))return;
+                    var a=claim(firstClaim,dim.getSeed());var b=claim(lastClaim,dim.getSeed());
+                    var used=new HashSet<CityPlanner.Point>();
+                    for(var c:a.cells())used.add(c.point());
+                    for(var c:b.cells())if(!used.add(c.point()))throw new IllegalArgumentException("overlapping road cities");
+                    var src=port(first,a,used);var dst=port(last,b,used);
+                    Files.createDirectories(dir);
+                    worker=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"Godone automatic road planning");t.setDaemon(true);t.setPriority(Thread.MIN_PRIORITY);return t;});
+                    started=true;
+                    job=CompletableFuture.supplyAsync(()->{
+                        var route=CommercialCorridor.scout(src,dst,520,24000,p->{
+                            if(Thread.currentThread().isInterrupted())throw new CancellationException();
+                            if(used.contains(p))return null;
+                            var h=CityStartupAdapter.estimate(dim,p.x(),p.z());
+                            return h==null?null:new CommercialCorridor.Sample(h.y(),h.water(),h.woods());
+                        },true);
+                        if(route.state()!=CommercialCorridor.State.FOUND)throw new IllegalStateException("no automatic safe corridor: "+route.state());
+                        var points=new ArrayList<Node>();
+                        for(var p:route.points())points.add(new Node(p.x()*16+8,p.z()*16+8));
+                        return plan(dim,first,last,points);
+                    },worker);
+                    LogUtils.getLogger().info("GODONE_ROAD_AUTO_START no_debug_request=true");
+                    return;
+                }
                 if(Files.isRegularFile(fixed)){
                     var profile=JsonParser.parseString(Files.readString(fixed)).getAsJsonObject();
                     if(!"AUTHORIZED_FIXED_DRAFT".equals(profile.get("phase").getAsString())||
@@ -111,7 +148,7 @@ final class IntercityRoadConstruction {
                 if(now.getAllStarts().values().stream().anyMatch(s->s.isValid()&&s.getBoundingBox().isInside(base)))
                     throw new IllegalStateException("existing structure on engineering corridor");
                 var pavement=now.getBlockState(base);
-                if(now.getBlockEntity(base)!=null||!allowedFloor(pavement))throw new IllegalStateException("road would replace protected surface");
+                if(now.getBlockEntity(base)!=null||!allowedFloor(pavement))throw new IllegalStateException("protected road surface at "+base+": "+pavement);
                 boolean lifted=now.getBlockState(base.below()).isAir()||!now.getFluidState(base.below()).isEmpty();
                 if(lifted)deck++;
                 var filler=lifted?Blocks.STONE_BRICKS.defaultBlockState():Blocks.COARSE_DIRT.defaultBlockState();
@@ -135,7 +172,7 @@ final class IntercityRoadConstruction {
                     var at=base.above(k);var old=now.getBlockState(at);
                     if(old.isAir())continue;
                     if(now.getBlockEntity(at)!=null||!old.getFluidState().isEmpty()||!natural(old))
-                        throw new IllegalStateException("road clearance would alter protected blocks or fluid");
+                        throw new IllegalStateException("protected road clearance at "+at+": "+old);
                     changes.put(at,Blocks.AIR.defaultBlockState());if(k==4)tunnel++;
                 }
             }
@@ -152,11 +189,30 @@ final class IntercityRoadConstruction {
         return q.isAir()||q.is(Blocks.WATER)||q.is(Blocks.COARSE_DIRT)||q.is(Blocks.STONE_BRICKS)||natural(q);
     }
     private static boolean natural(BlockState t){
+        var id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(t.getBlock());
+        if(t.canBeReplaced()&&t.getFluidState().isEmpty())return true;
+        if(id.getNamespace().equals("minecraft")&&(id.getPath().endsWith("_ore")||
+            Set.of("glow_lichen","dripstone_block","pointed_dripstone","moss_block","moss_carpet","ice","packed_ice").contains(id.getPath())))return true;
+        if(id.getNamespace().equals("create")&&id.getPath().equals("zinc_ore"))return true;
         return t.is(BlockTags.DIRT)||t.is(BlockTags.SAND)||t.is(BlockTags.BASE_STONE_OVERWORLD)||t.is(BlockTags.LOGS)||
                t.is(BlockTags.LEAVES)||t.is(BlockTags.SMALL_FLOWERS)||t.is(Blocks.GRAVEL)||t.is(Blocks.SNOW)||
                t.is(Blocks.SNOW_BLOCK)||t.is(Blocks.SHORT_GRASS)||t.is(Blocks.TALL_GRASS)||t.is(Blocks.FERN)||
                t.is(Blocks.DEAD_BUSH)||t.is(Blocks.CACTUS)||t.is(Blocks.RED_SANDSTONE)||t.is(Blocks.SANDSTONE)||
                t.is(Blocks.COAL_ORE)||t.is(Blocks.IRON_ORE)||t.is(Blocks.COPPER_ORE)||t.is(Blocks.CALCITE);
+    }
+    private static CityPlanner.City claim(Path path,long seed)throws java.io.IOException {
+        var root=JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        var plan=new Gson().fromJson(root.get("plan"),CityPlanner.Plan.class);
+        if(plan.seed()!=seed||plan.cities().size()!=1)throw new IllegalArgumentException("wrong road territory");
+        return plan.cities().getFirst();
+    }
+    private static CityPlanner.Point port(Gate gate,CityPlanner.City city,Set<CityPlanner.Point> owned){
+        var p=new CityPlanner.Point(gate.point().x()>>4,gate.point().z()>>4);
+        var edge=city.enclosure().stream().filter(e->e.point().equals(p)&&e.side().equals(city.gate().side())).findFirst()
+            .orElseThrow(()->new IllegalArgumentException("finished gate does not meet the territory edge"));
+        var outside=edge.side().from(p);
+        if(owned.contains(outside))throw new IllegalArgumentException("gate exits into another territory");
+        return outside;
     }
     private static Gate gate(Path path)throws java.io.IOException {
         var file=JsonParser.parseString(Files.readString(path)).getAsJsonObject();
