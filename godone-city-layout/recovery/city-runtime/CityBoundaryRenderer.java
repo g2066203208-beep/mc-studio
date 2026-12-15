@@ -29,9 +29,9 @@ public final class CityBoundaryRenderer {
             double dz=z-net.minecraft.util.Mth.clamp(z,e.z(),e.z2());
             return Math.hypot(dx,dz);
         }
-    // Same two-block cadence as the native world border: eight columns per chunk side.
-    private static final float TILE=2f;
-    private static final float U0=2f/16f, U1=14f/16f, V0=1f/16f, V1=15f/16f;
+    // Four larger motifs per sixteen-block side, with room between the emeralds.
+    private static final float TILE=4f;
+    private static final float U0=1f/16f, U1=15f/16f, V0=0f, V1=1f;
     private static void drawEmeraldBorder(com.mojang.blaze3d.vertex.PoseStack stack,
          net.minecraft.world.phys.Vec3 eye,net.minecraft.client.renderer.culling.Frustum frustum,java.util.List<CityBoundaryState.EmblemEdge> all){
         var mc=net.minecraft.client.Minecraft.getInstance();
@@ -62,16 +62,16 @@ public final class CityBoundaryRenderer {
             }
             com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(pane.buildOrThrow());
             com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0,EMERALD_PATTERN);
-            com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
-            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(.78f,.89f,.82f,.52f);
-            var icon=tess.begin(quad,com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX);
+            com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(.87f,.94f,.89f,1f);
+            var icon=tess.begin(quad,com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
             long ms=net.minecraft.Util.getMillis();
-            float horizontal=TILE*(ms%3200L)/3200f,vertical=TILE*(ms%3900L)/3900f;
+            float horizontal=TILE*(ms%6400L)/6400f,vertical=TILE*(ms%7800L)/7800f;
             for(var edge:edges){
                 var e=edge.segment();float dx=(e.x2()-e.x())/16f,dz=(e.z2()-e.z())/16f;
                 float shift=e.uvSign()>0?horizontal:(TILE-horizontal)%TILE;
-                // Clip each moving tile at the parcel's edges. Tight UVs remove only the native
-                // empty gutter; eight motif columns stay in the same 16-block spacing.
+                // Fade distant layers to keep overlapping faces from looking like extra mosaic detail.
+                int opacity=(int)net.minecraft.util.Mth.clamp(137.0-2.8*distance(e,eye.x,eye.z),16,132);
                 float baseY=(float)Math.floor(lower/16f)*16f;
                 for(float slice=baseY;slice<upper;slice+=16f){
                     float sliceLo=Math.max(lower,slice),sliceHi=Math.min(upper,slice+16f);
@@ -86,10 +86,10 @@ public final class CityBoundaryRenderer {
                             float lo=Math.max(sliceLo,y),hi=Math.min(sliceHi,y+TILE);
                             if(hi-lo<.0001f)continue;
                             float vb=V1-(V1-V0)*(lo-y)/TILE,vt=V1-(V1-V0)*(hi-y)/TILE;
-                            icon.addVertex(m,e.x()+a*dx,lo,e.z()+a*dz).setUv(ul,vb);
-                            icon.addVertex(m,e.x()+b*dx,lo,e.z()+b*dz).setUv(ur,vb);
-                            icon.addVertex(m,e.x()+b*dx,hi,e.z()+b*dz).setUv(ur,vt);
-                            icon.addVertex(m,e.x()+a*dx,hi,e.z()+a*dz).setUv(ul,vt);
+                            icon.addVertex(m,e.x()+a*dx,lo,e.z()+a*dz).setUv(ul,vb).setColor(255,255,255,opacity);
+                            icon.addVertex(m,e.x()+b*dx,lo,e.z()+b*dz).setUv(ur,vb).setColor(255,255,255,opacity);
+                            icon.addVertex(m,e.x()+b*dx,hi,e.z()+b*dz).setUv(ur,vt).setColor(255,255,255,opacity);
+                            icon.addVertex(m,e.x()+a*dx,hi,e.z()+a*dz).setUv(ul,vt).setColor(255,255,255,opacity);
                         }
                     }
                 }
@@ -98,7 +98,7 @@ public final class CityBoundaryRenderer {
             if(pixels!=null)com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(pixels);
             if(!logged&&pixels!=null){
                 logged=true;
-                com.mojang.logging.LogUtils.getLogger().info("GODONE_EMERALD_SHIELD_DRAW edges={} texture={} repeat_blocks=2 horizontal_ms=3200 vertical_ms=3900 camera_far_depth={} no_height_cap=true",edges.size(),EMERALD_PATTERN,depth);
+                com.mojang.logging.LogUtils.getLogger().info("GODONE_EMERALD_SHIELD_DRAW edges={} texture={} repeat_blocks=4 horizontal_ms=6400 vertical_ms=7800 camera_far_depth={} no_height_cap=true",edges.size(),EMERALD_PATTERN,depth);
             }
         } finally {
             com.mojang.blaze3d.systems.RenderSystem.enableCull();
