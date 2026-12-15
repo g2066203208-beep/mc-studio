@@ -10,12 +10,17 @@ public final class CommercialCorridor {
     public record Result(State state,List<CityPlanner.Point> points,int probed){
         public Result{points=List.copyOf(points);}
     }
+    public record ClassifiedSpan(CityPlanner.Point from, CityPlanner.Point to, CityTerrainRecognition.Passage treatment){}
     public record Sample(int surfaceY,boolean water,boolean woods){}
     private record Node(CityPlanner.Point p,long g,long score) {}
     private static final int[][] DIRS={{1,0},{0,1},{-1,0},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
 
     public static Result scout(CityPlanner.Point first,CityPlanner.Point last,int width,int limit,
                               Function<CityPlanner.Point,Sample> source){
+        return scout(first,last,width,limit,source,false);
+    }
+    public static Result scout(CityPlanner.Point first,CityPlanner.Point last,int width,int limit,
+                              Function<CityPlanner.Point,Sample> source,boolean recognizeStructures){
         if(width<8||width>192||limit<32||limit>50_000)throw new IllegalArgumentException("invalid reconnaissance bounds");
         final int stride=8;
         var a=round(first,stride);var b=round(last,stride);
@@ -58,15 +63,61 @@ public final class CommercialCorridor {
                 var q=new CityPlanner.Point(p.x()+d[0]*stride,p.z()+d[1]*stride);
                 if(q.x()<left||q.x()>right||q.z()<top||q.z()>bottom)continue;
                 var u=grab.apply(q);var m=grab.apply(mid(p,q));
-                if(!passable(u)||!passable(m))continue;
+                var via=recognizeStructures?CityTerrainRecognition.passage(origin,m,u):null;
+                // A river crossing may contain a full lattice point under water.
+                // Only bridge to a verified dry bank, never use a water node as a road junction.
+                if(recognizeStructures&&d[0]*d[1]==0&&u!=null&&u.water()){
+                    var bank=new CityPlanner.Point(p.x()+2*d[0]*stride,p.z()+2*d[1]*stride);
+                    if(bank.x()>=left&&bank.x()<=right&&bank.z()>=top&&bank.z()<=bottom
+                        &&boundedBridge(p,bank,grab)){
+                        long crossing=n.g()+flat(p,bank)+1180+18L*Math.abs(origin.surfaceY()-grab.apply(bank).surfaceY());
+                        if(crossing<best.getOrDefault(bank,Long.MAX_VALUE)){
+                            best.put(bank,crossing);prev.put(bank,p);
+                            queue.add(new Node(bank,crossing,crossing+flat(bank,last)));
+                        }
+                    }
+                }
+                if(!passable(u)||m==null||(!recognizeStructures&&!passable(m)))continue;
+                if(recognizeStructures&&(via==CityTerrainRecognition.Passage.UNSURVEYED||via==CityTerrainRecognition.Passage.RECHECK_GRADE))continue;
                 int rise1=Math.abs(origin.surfaceY()-m.surfaceY()),rise2=Math.abs(u.surfaceY()-m.surfaceY());
-                if(rise1>16||rise2>16)continue;
-                long g=n.g()+flat(p,q)+18L*(rise1+rise2)+(m.woods()||u.woods()?160:0);
+                if(!recognizeStructures&&(rise1>16||rise2>16))continue;
+                long structure=via==CityTerrainRecognition.Passage.BRIDGE_CANDIDATE?540:
+                    via==CityTerrainRecognition.Passage.TUNNEL_CANDIDATE?680:0;
+                long g=n.g()+flat(p,q)+18L*(structure>0?Math.abs(origin.surfaceY()-u.surfaceY()):rise1+rise2)+(m.woods()||u.woods()?160:0)+structure;
                 if(g>=best.getOrDefault(q,Long.MAX_VALUE))continue;
                 best.put(q,g);prev.put(q,p);queue.add(new Node(q,g,g+flat(q,last)));
             }
         }
         return new Result(samples.size()>=limit?State.BUDGET:State.NO_DRY_CORRIDOR,List.of(),samples.size());
+    }
+    public static List<ClassifiedSpan> describe(Result result,Function<CityPlanner.Point,Sample> source){
+        var out=new ArrayList<ClassifiedSpan>();var points=result.points();
+        for(int i=1;i<points.size();i++){
+            var a=points.get(i-1);var b=points.get(i);
+            boolean longSpan=Math.max(Math.abs(a.x()-b.x()),Math.abs(a.z()-b.z()))==16;
+            var treatment=longSpan&&boundedBridge(a,b,source)?CityTerrainRecognition.Passage.BRIDGE_CANDIDATE:
+                CityTerrainRecognition.passage(source.apply(a),source.apply(mid(a,b)),source.apply(b));
+            out.add(new ClassifiedSpan(a,b,treatment));
+        }
+        return List.copyOf(out);
+    }
+    private static boolean boundedBridge(CityPlanner.Point a,CityPlanner.Point b,Function<CityPlanner.Point,Sample> samples){
+        int dx=b.x()-a.x(),dz=b.z()-a.z();
+        if(dx*dz!=0||Math.abs(dx)+Math.abs(dz)!=16)return false;
+        var start=samples.apply(a);var finish=samples.apply(b);
+        if(!passable(start)||!passable(finish)||Math.abs(start.surfaceY()-finish.surfaceY())>14)return false;
+        int first=0,last=0,wet=0;
+        for(int i=1;i<8;i++){
+            var q=samples.apply(new CityPlanner.Point(a.x()+dx*i/8,a.z()+dz*i/8));
+            if(q==null)return false;
+            if(q.water()){
+                if(wet==0)first=i;
+                last=i;wet++;
+                if(Math.min(start.surfaceY(),finish.surfaceY())+12<q.surfaceY())return false;
+            }else if(Math.abs(q.surfaceY()-Math.round(start.surfaceY()+(finish.surfaceY()-start.surfaceY())*i/8.0))>16)return false;
+        }
+        // Single connected river reach; keep the span bounded instead of spanning a sea.
+        return first<=4&&last>=4&&wet>=2&&last-first+1==wet&&wet<=6;
     }
     private static boolean passable(Sample q){return q!=null&&!q.water();}
     private static CityPlanner.Point round(CityPlanner.Point p,int step){
