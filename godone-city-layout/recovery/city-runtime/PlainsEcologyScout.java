@@ -64,7 +64,7 @@ final class PlainsEcologyScout {
             LogUtils.getLogger().warn("First city plains research stopped",ex);
         }
     }
-    private static Scan scan(ServerLevel level,int originX,int originZ,int radius){
+    static Scan scan(ServerLevel level,int originX,int originZ,int radius){
         var source=level.getChunkSource();
         var sampler=source.randomState().sampler();
         var biomes=source.getGenerator().getBiomeSource();
@@ -89,7 +89,7 @@ final class PlainsEcologyScout {
             for(int x=-12;x<=12;x+=4)for(int z=-12;z<=12;z+=4){
                 if(Thread.currentThread().isInterrupted())throw new CancellationException();
                 var p=new CityPlanner.Point(c.x()+x,c.z()+z);
-                var t=terrain.computeIfAbsent(p,k->Optional.ofNullable(CityStartupAdapter.estimate(level,k.x(),k.z()))).orElse(null);
+                var t=terrain.computeIfAbsent(p,k->Optional.ofNullable(estimate(level,k.x(),k.z()))).orElse(null);
                 if(t==null)continue;
                 if(t.water()){wet++;continue;}
                 var h=biomes.getNoiseBiome(p.x()*4+2,t.y()>>2,p.z()*4+2,sampler);
@@ -102,6 +102,26 @@ final class PlainsEcologyScout {
         out.sort(Comparator.<Site>comparingInt(p->-(p.plains()*3-(p.maxY()-p.minDryY())+Math.min(6,p.water())*2))
             .thenComparingDouble(Site::distance));
         return new Scan(coarse,possible.size(),out);
+    }
+    /** Native current generator profile, including ReTerraForged's own noise settings. */
+    static CityStartupAdapter.Terrain estimate(ServerLevel level,int cx,int cz){
+        var source=level.getChunkSource();
+        if(!(source.getGenerator() instanceof NoiseBasedChunkGenerator g)
+            || !net.minecraft.world.level.Level.OVERWORLD.equals(level.dimension()))return null;
+        int x=cx*16+8,z=cz*16+8;
+        var state=source.randomState();
+        var col=g.getBaseColumn(x,z,level,state);
+        for(int y=level.getMaxBuildHeight()-1;y>=level.getMinBuildHeight();y--){
+            var b=col.getBlock(y);
+            if(b.isAir())continue;
+            var fluid=b.getFluidState();
+            if(!fluid.isEmpty()&&!fluid.is(net.minecraft.tags.FluidTags.WATER))return null;
+            boolean forest=g.getBiomeSource().getNoiseBiome(x>>2,y>>2,z>>2,state.sampler()).is(net.minecraft.tags.BiomeTags.IS_FOREST);
+            boolean water=fluid.is(net.minecraft.tags.FluidTags.WATER)||b.is(net.minecraft.world.level.block.Blocks.ICE)
+                ||b.is(net.minecraft.world.level.block.Blocks.PACKED_ICE);
+            return new CityStartupAdapter.Terrain(cx,cz,y,water,forest,true);
+        }
+        return null;
     }
     private void stop(ServerStoppingEvent e){
         if(running!=null){running.cancel(true);running=null;}
