@@ -64,6 +64,7 @@ public final class CityStartupAdapter {
         },preview?"godone-city-preview":"godone-city-layout");
         var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         CityExpansionRuntime.register(preview);
+        if(preview) TradeTerrainScout.register();
         bus.addListener(adapter::start);
         bus.addListener(adapter::tick);
         bus.addListener(adapter::stop);
@@ -154,7 +155,7 @@ public final class CityStartupAdapter {
     }
     /** Only accept an ordinary, registered vanilla Overworld profile. Native base
      *  noise still omits terrain features and player edits, so output is preliminary. */
-    private static Terrain estimate(ServerLevel level,int x,int z){
+    static Terrain estimate(ServerLevel level,int x,int z){
         var cache=level.getChunkSource();
         if(!Level.OVERWORLD.equals(level.dimension())||level.getMinBuildHeight()!=-64
           ||level.getHeight()!=384||level.getSeaLevel()!=63

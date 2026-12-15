@@ -16,3 +16,11 @@ and whether it is a shoulder. The five-wide surface cross section widens around
 turns and reuses the surveyed elevations without filling or cutting terrain.
 A missing, blocked, wet, or city-owned block rejects the entire proposed footprint.
 The snapshot is a build plan, not a terrain write.
+
+### Long-range scouting
+The development singleplayer preview can perform bounded native-generator reconnaissance.
+In a fresh capture directory, `trade-scout.request` is a one-line record containing
+the founder's ID and the inner and outer reconnaissance radii (chunks). Up to
+432 native base columns are probed without loading those chunks. The result
+is provisional: biome features, structures, edited terrain, actual roads and
+the rider's measured trip are not certified by this survey.
