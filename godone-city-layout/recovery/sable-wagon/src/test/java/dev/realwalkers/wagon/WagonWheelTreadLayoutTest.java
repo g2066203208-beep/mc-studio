@@ -17,7 +17,21 @@ public final class WagonWheelTreadLayoutTest {
         }
         check(min > WagonWheelTreadLayout.RAW_GEAR_SQUARE_CIRCUMRADIUS + .18, "wheel teeth visual do not govern support");
         check(max <= .90000001 && max-min < .008, "axis-aligned peak-to-peak support ripple < .008 blocks");
-        System.out.printf("PASS geometry only: %d AABBs, sampled support %.8f–%.8f, ripple %.8f blocks%n",t.size(),min,max,max-min);
+        for(boolean left:new boolean[]{true,false}){
+            var tiles=WagonWheelTreadLayout.partitionYZ(left);
+            check(tiles.size()==9,"true wheel extends into all nine Y/Z neighbouring cells");
+            double minSupport=Double.POSITIVE_INFINITY,maxSupport=0;
+            for(var cell:tiles)for(var b:cell.localBoxes())
+                check(b.loX()>=0&&b.loY()>=0&&b.loZ()>=0&&b.hiX()<=1&&b.hiY()<=1&&b.hiZ()<=1,"native cell never clips collider extents");
+            for(int i=0;i<7200;i++){
+                var alpha=2*Math.PI*i/7200;double y=Math.sin(alpha),z=Math.cos(alpha),best=0;
+                for(var cell:tiles)for(var b:cell.localBoxes())
+                    best=Math.max(best,y*(cell.y()+(y>=0?b.hiY():b.loY())-.5)+z*(cell.z()+(z>=0?b.hiZ():b.loZ())-.5));
+                minSupport=Math.min(minSupport,best);maxSupport=Math.max(maxSupport,best);
+            }
+            check(Math.abs(minSupport-min)<1e-10 && Math.abs(maxSupport-max)<1e-10,"tiled original wheel silhouette");
+        }
+        System.out.printf("PASS 9 cells per wheel bounded to [0,1], matched geometry: %d AABBs, sampled support %.8f–%.8f, ripple %.8f blocks%n",t.size(),min,max,max-min);
     }
     static void check(boolean ok, String message){ if(!ok) throw new AssertionError(message); }
 }

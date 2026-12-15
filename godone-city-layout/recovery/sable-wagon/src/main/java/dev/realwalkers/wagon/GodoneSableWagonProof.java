@@ -18,9 +18,14 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 @EventBusSubscriber(modid="aeroprobe",value=Dist.CLIENT)
 public final class GodoneSableWagonProof {
     private static final String D=System.getProperty("godone.sableWagonProof","");
-    private static int stage,age;
+    private static volatile int stage;
+    private static int age;
     private static volatile BlockPos ground;
     private static volatile boolean viewReady;
+    private static volatile java.util.UUID permittedCamera;
+    static boolean allowedSpectator(ServerPlayer planned){
+        return planned.isSpectator()&&planned.getUUID().equals(permittedCamera)&&stage==1;
+    }
     private static boolean captured,oldHud;
     private static Vec3 old;
     private static float oldYaw,oldPitch;
@@ -30,7 +35,7 @@ public final class GodoneSableWagonProof {
         if(s==null||mc.player==null||mc.level==null||mc.screen!=null)return;
         if(stage==0){
             if(!Boolean.getBoolean("godone.sableWagonPrototype")||!Files.isRegularFile(Path.of(D,"run-sable-cart.request"))||
-              !mc.player.isCreative()||!(s.overworld().getChunkSource().getGenerator() instanceof FlatLevelSource))return;
+              (!mc.player.isCreative()&&!mc.player.isSpectator())||!(s.overworld().getChunkSource().getGenerator() instanceof FlatLevelSource))return;
             if(++age<100)return;stage=1; age=0;oldHud=mc.options.hideGui;
             var uuid=mc.player.getUUID();
             s.execute(()->{
@@ -38,8 +43,10 @@ public final class GodoneSableWagonProof {
                 var site=GodoneSableWagon.proofSite(p);
                 if(site.isEmpty()){LogUtils.getLogger().warn("GODONE_SABLE_CART_QA_SAFE_BAY_NOT_FOUND");return;}
                 var g=site.get();old=p.position();oldYaw=p.getYRot();oldPitch=p.getXRot();
+                permittedCamera=uuid;
                 var cmd="godone_sable_cart "+(Boolean.getBoolean("godone.sableWagonProof.bodyOnly")?"body ":"build ")+g.getX()+" "+g.getY()+" "+g.getZ();
-                s.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(2),cmd);
+                try{s.getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(2),cmd);}
+                finally{permittedCamera=null;}
                 ground=g;
             });
             return;

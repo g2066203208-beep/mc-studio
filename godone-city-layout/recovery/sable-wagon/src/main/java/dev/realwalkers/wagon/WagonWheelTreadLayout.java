@@ -25,4 +25,21 @@ public final class WagonWheelTreadLayout {
         }
         return List.copyOf(out);
     }
+    public record Cell(int y,int z,List<Bounds> localBoxes) {}
+    /** Encode the same geometric rolling radius using only in-cell local box ranges. */
+    public static List<Cell> partitionYZ(boolean left){
+        var boxes=xAbuttingTread(left?.11:.89,.5,.5,.22);
+        var cells=new ArrayList<Cell>(9);
+        for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
+            var local=new ArrayList<Bounds>();
+            for(var a:boxes){
+                var y0=Math.max(y,a.loY());var y1=Math.min(y+1,a.hiY());
+                var z0=Math.max(z,a.loZ());var z1=Math.min(z+1,a.hiZ());
+                if(y1-y0>1e-8&&z1-z0>1e-8)
+                    local.add(new Bounds(Math.max(0,a.loX()),y0-y,z0-z,Math.min(1,a.hiX()),y1-y,z1-z));
+            }
+            if(!local.isEmpty())cells.add(new Cell(y,z,List.copyOf(local)));
+        }
+        return List.copyOf(cells);
+    }
 }

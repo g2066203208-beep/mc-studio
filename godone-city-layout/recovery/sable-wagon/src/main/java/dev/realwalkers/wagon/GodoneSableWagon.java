@@ -46,7 +46,17 @@ public final class GodoneSableWagon {
     private static final String VERSION="godone-block-freight-v1";
     private static final boolean ENABLED=Boolean.getBoolean("godone.sableWagonPrototype");
     private static final Map<MinecraftServer,Trial> trials=new IdentityHashMap<>();
-    private record Wheel(UUID id,Vec3 jointFramePlot,Vec3 jointWheelPlot,RotaryConstraintHandle hinge) {}
+    private record Wheel(UUID id,Vec3 jointFramePlot,Vec3 jointWheelPlot,RotaryConstraintHandle hinge,BlockPos treadPlot,WagonTreadBlock.GroundContact contact) {}
+    private static final boolean TILED=Boolean.getBoolean("godone.sableWagonTiledTreadTrial");
+    private static final boolean TORQUE_ROLL=Boolean.getBoolean("godone.sableWagonTorqueTrial");
+    private static final class TractionAudit {
+        final Vec3[] landStart=new Vec3[1]; final Vec3[] forward=new Vec3[1];
+        final double[] drivenRotation=new double[4],peakAngularSpeed=new double[4],previousAngle=new double[4],airRotation=new double[4];
+        final boolean[] known=new boolean[4];
+        double maxSide,minimumUp=1,maximumJoint;
+    }
+    private static final IdentityHashMap<MinecraftServer,TractionAudit> traction=new IdentityHashMap<>();
+    private static final IdentityHashMap<MinecraftServer,List<BlockPos>> observedTreads=new IdentityHashMap<>();
     private static final boolean TREAD=Boolean.getBoolean("godone.sableWagonTreadTrial");
     private static final String EXPERIMENT="godone-wheel-tread-temporary";
     private static final IdentityHashMap<MinecraftServer, dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer> temporaryContainers=new IdentityHashMap<>();
@@ -55,7 +65,9 @@ public final class GodoneSableWagon {
     private record RollMetrics(double[] air,double[] ground,double[] rate,double[] last,Vec3[] start, boolean[] hasLast) {}
     private static void clearTrial(MinecraftServer server) {
         var c=temporaryContainers.remove(server);var parts=temporaryParts.remove(server);
-        rollMetrics.remove(server);
+        rollMetrics.remove(server);traction.remove(server);
+        var watches=observedTreads.remove(server);
+        if(watches!=null)watches.forEach(WagonTreadBlock::stopWatching);
         if(c==null||parts==null)return;
         int removed=0;
         for(int i=parts.size()-1;i>=0;i--){
@@ -84,7 +96,8 @@ public final class GodoneSableWagon {
     @SubscribeEvent public static void stop(ServerStoppingEvent e){trials.remove(e.getServer());clearTrial(e.getServer());}
     private static boolean permitted(CommandSourceStack s) {
         return !s.getServer().isDedicatedServer() && s.getServer().getPlayerCount()==1
-            && s.getEntity() instanceof ServerPlayer p && p.isCreative()
+            && s.getEntity() instanceof ServerPlayer p 
+            && (p.isCreative() || (TREAD&&TORQUE_ROLL&&GodoneSableWagonProof.allowedSpectator(p)))
             && p.serverLevel()==s.getServer().overworld()
             && s.getLevel().getChunkSource().getGenerator() instanceof FlatLevelSource;
     }
@@ -117,10 +130,16 @@ public final class GodoneSableWagon {
                 var cog=at(base,ax.cog());
                 if(TREAD){
                     boolean left=ax.cog().x()<0;
-                    var tread=BuiltInRegistries.BLOCK.getOptional(left?WagonTreadBlock.LEFT:WagonTreadBlock.RIGHT)
-                        .orElseThrow(()->new IllegalStateException("Godone tread block missing"));
-                    treadCells.put(cog,tread.defaultBlockState());
-                    cog=cog.offset(left?-1:1,0,0);
+                    if(TILED){
+                        var tread=BuiltInRegistries.BLOCK.getOptional(WagonTreadCellBlock.ID).orElseThrow();
+                        for(var cell:WagonWheelTreadLayout.partitionYZ(left))
+                           treadCells.put(cog.offset(left?-1:1,cell.y(),cell.z()),WagonTreadCellBlock.state(tread,!left,cell.y(),cell.z()));
+                    }else{
+                        var tread=BuiltInRegistries.BLOCK.getOptional(left?WagonTreadBlock.LEFT:WagonTreadBlock.RIGHT)
+                            .orElseThrow(()->new IllegalStateException("Godone tread block missing"));
+                        treadCells.put(cog,tread.defaultBlockState());
+                        cog=cog.offset(left?-1:1,0,0);
+                    }
                 }
                 cogs.put(cog,bs);
             }
@@ -168,14 +187,21 @@ public final class GodoneSableWagon {
             for(var axle:a.axles()){
                 var tyre=at(base,axle.cog());
                 boolean left=axle.cog().x()<0;
-                var cog=TREAD?tyre.offset(left?-1:1,0,0):tyre;
-                var wheelCells=TREAD?List.of(cog,tyre):List.of(cog);
+                var cog=TREAD&&!TILED?tyre.offset(left?-1:1,0,0):tyre;
+                var wheelCells=new ArrayList<BlockPos>();wheelCells.add(cog);
+                if(TREAD){
+                    if(TILED){
+                        for(var cell:WagonWheelTreadLayout.partitionYZ(left))
+                            wheelCells.add(cog.offset(left?-1:1,cell.y(),cell.z()));
+                    }else wheelCells.add(tyre);
+                }
                 var wheel=SubLevelAssemblyHelper.assembleBlocks(l,cog,wheelCells,BoundingBox3i.from(wheelCells));
                 if(TREAD&&wheel!=null){
                     var tagWheel=wheel.getUserDataTag();if(tagWheel==null)tagWheel=new CompoundTag();
                     tagWheel.putBoolean(EXPERIMENT,true);wheel.setUserDataTag(tagWheel);temporaryParts.get(server).add(wheel);
-                    if(!l.getBlockState(wheel.getPlot().getCenterBlock().offset(left?1:-1,0,0)).equals(treadCells.get(tyre)))
-                        throw new IllegalStateException("Godone tread did not move with the real cog");
+                    for(var from:wheelCells)if(!from.equals(cog))
+                        if(!l.getBlockState(wheel.getPlot().getCenterBlock().offset(from.subtract(cog))).equals(treadCells.get(from)))
+                            throw new IllegalStateException("Godone tread cell did not move with the real cog");
                 }
                 if(wheel==null||!l.getBlockState(wheel.getPlot().getCenterBlock()).equals(cogs.get(cog)))throw new IllegalStateException("cog plot readback failed "+axle.id());
                 wheel.setName("Godone independent cog • "+axle.id());
@@ -187,11 +213,23 @@ public final class GodoneSableWagon {
                 if(hinge==null||!hinge.isValid())throw new IllegalStateException("native Sable hinge not valid "+axle.id());
                 // Only suppress the wheel-versus-own-frame contact at the axle seam, never world collision.
                 hinge.setContactsEnabled(false);
-                wheels.add(new Wheel(wheel.getUniqueId(),localFrame,localWheel,hinge));
+                BlockPos treadPlot=null;WagonTreadBlock.GroundContact contact=null;
+                if(TREAD&&TORQUE_ROLL){
+                    contact=new WagonTreadBlock.GroundContact(ground);
+                    for(var from:wheelCells)if(!from.equals(cog)){
+                        treadPlot=wheel.getPlot().getCenterBlock().offset(from.subtract(cog));
+                        WagonTreadBlock.watch(treadPlot,contact);
+                        observedTreads.computeIfAbsent(server, ignored->new ArrayList<>()).add(treadPlot);
+                    }
+                }
+                wheels.add(new Wheel(wheel.getUniqueId(),localFrame,localWheel,hinge,treadPlot,contact));
                 data.putUUID(axle.id(),wheel.getUniqueId());
             }
             frame.setUserDataTag(tag);
-            if(TREAD)rollMetrics.put(server,new RollMetrics(new double[4],new double[4],new double[4],new double[4],new Vec3[1],new boolean[4]));
+            if(TREAD) {
+                if(TORQUE_ROLL)traction.put(server,new TractionAudit());
+                else rollMetrics.put(server,new RollMetrics(new double[4],new double[4],new double[4],new double[4],new Vec3[1],new boolean[4]));
+            }
             var spread=readMount(frame,"drawbar_left").distanceTo(readMount(frame,"drawbar_right"));
             var v=frame.logicalPose().position();
             trials.put(server,new Trial(p.getUUID(),l,frame.getUniqueId(),List.copyOf(wheels),server.getTickCount(),v.y(),
@@ -212,8 +250,12 @@ public final class GodoneSableWagon {
         var l=p.serverLevel();var c=SubLevelContainer.getContainer(l);
         if(c==null)return Optional.empty();
         BlockPos me=p.blockPosition();
-        for(int[] d:TREAD?new int[][]{{-20,-13},{-21,-11},{-22,-7}}:new int[][]{{-21,1},{-21,8},{-22,-7},{-20,14},{-22,1},{-16,11},{-17,-10},{-13,13}}){
-            var g=new BlockPos(me.getX()+d[0],me.getY()-1,me.getZ()+d[1]);
+        for(int[] d:TREAD?new int[][]{{-20,-13},{-21,-11},{-22,-7},{15,-8},{16,6},{14,0},{-16,-7}}:new int[][]{{-21,1},{-21,8},{-22,-7},{-20,14},{-22,1},{-16,11},{-17,-10},{-13,13}}){
+            int x=me.getX()+d[0],z=me.getZ()+d[1];
+            var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
+            if(chunk==null)continue;
+            int knownTop=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,x&15,z&15);
+            var g=new BlockPos(x,knownTop,z);
             if(p.distanceToSqr(Vec3.atCenterOf(g))>26*26)continue;
             try {
                 guard(l,c,g,g.above(3),Map.of(),Map.of());
@@ -279,6 +321,64 @@ public final class GodoneSableWagon {
         }
         src.sendFailure(c("附近没有已加载的你的原型；不会主动加载区块。"));return 0;
     }
+    private static void measureTorque(Trial job,ServerSubLevelContainer c,ServerSubLevel body,MinecraftServer server,int age){
+        var result=traction.get(server);if(result==null)return;
+        var system=c.physicsSystem();var hub=system.getPhysicsHandle(body);if(hub==null)return;
+        var pose=body.logicalPose();
+        var axis=new Vector3d(1,0,0);pose.orientation().transform(axis);
+        var orientationUp=new Vector3d(0,1,0);pose.orientation().transform(orientationUp);
+        var velocity=hub.getLinearVelocity();var spin=hub.getAngularVelocity();
+        var reaction=new Vector3d();var pos=v(pose.position());var intended=new Vector3d(0,0,-1);pose.orientation().transform(intended);intended.y=0;intended.normalize();
+        if(age==46){result.landStart[0]=pos;result.forward[0]=v(intended);}
+        double ahead=velocity.dot(intended),side=velocity.dot(axis);
+        double distance=result.landStart[0]==null?0:pos.subtract(result.landStart[0]).dot(result.forward[0]);
+        int hits=0,count=0;long[] touch=new long[4],other=new long[4];double[] axleY=new double[4];
+        for(int i=0;i<job.wheels.size();i++){
+            var wheel=job.wheels.get(i);
+            if(!(c.getSubLevel(wheel.id) instanceof ServerSubLevel q)||!wheel.hinge.isValid())continue;
+            var h=system.getPhysicsHandle(q);if(h==null||!h.isValid())continue;count++;
+            var wp=q.logicalPose();
+            var joint=wp.transformPosition(wheel.jointWheelPlot);axleY[i]=joint.y;
+            var rel=new org.joml.Quaterniond(pose.orientation()).conjugate().mul(wp.orientation());
+            var angle=Math.IEEEremainder(2*Math.atan2(rel.x(),rel.w()),2*Math.PI);
+            var delta=result.known[i]?Math.IEEEremainder(angle-result.previousAngle[i],2*Math.PI):0;
+            result.known[i]=true;result.previousAngle[i]=angle;
+            var relativeRate=h.getAngularVelocity().dot(axis)-spin.dot(axis);
+            if(wheel.contact!=null){touch[i]=wheel.contact.floor.sum();other[i]=wheel.contact.other.sum();}
+            if(touch[i]>0)hits++;
+            if(age<=9&&joint.y-job.groundY>1.06){result.airRotation[i]+=delta;
+                if(age<=5)h.applyTorqueImpulse(new Vector3d(axis).mul(.12*q.getMassTracker().getMass()));
+            }
+            if(age>=46&&age<=113){
+                result.drivenRotation[i]+=delta;
+                result.peakAngularSpeed[i]=Math.max(result.peakAngularSpeed[i],Math.abs(relativeRate));
+                result.maximumJoint=Math.max(result.maximumJoint,joint.distanceTo(pose.transformPosition(wheel.jointFramePlot)));
+            }
+            if(age>=46&&age<=100&&distance<1.4){
+                double amount=WagonRollController.relativeImpulsePerMass(relativeRate,ahead,side,orientationUp.y)*q.getMassTracker().getMass();
+                var onAxle=new Vector3d(axis).mul(amount);
+                h.applyTorqueImpulse(onAxle);reaction.sub(onAxle);
+            }
+        }
+        if(reaction.lengthSquared()>0)hub.applyTorqueImpulse(reaction);
+        if(result.landStart[0]!=null&&age<=113){
+            var offset=pos.subtract(result.landStart[0]);result.maxSide=Math.max(result.maxSide,offset.subtract(result.forward[0].scale(offset.dot(result.forward[0]))).horizontalDistance());
+            result.minimumUp=Math.min(result.minimumUp,orientationUp.y);
+        }
+        if(age==12||age==42||age==60||age==80||age==100||age==113){
+            LogUtils.getLogger().info("GODONE_SABLE_CART_TORQUE_SAMPLE tick={} body_xyz={} body_yaw_q={} axle_height={} ground_contacts={} other_contacts={} driver_forward_velocity={} forward_move={} axis_angles={}",
+             age,pos,pose.orientation(),Arrays.toString(axleY),Arrays.toString(touch),Arrays.toString(other),ahead,distance,Arrays.toString(result.drivenRotation));
+        }
+        if(age==113){
+            var min=Arrays.stream(result.drivenRotation).map(a->-a).min().orElse(0);var mean=Arrays.stream(result.drivenRotation).map(a->-a).average().orElse(0);
+            double slip=Math.abs(distance-WagonWheelTreadLayout.RADIUS*mean)/Math.max(.1,WagonWheelTreadLayout.RADIUS*mean);
+            boolean pass=WagonRollController.accepted(count,hits,min,distance,result.maxSide,slip,result.minimumUp,result.maximumJoint);
+            LogUtils.getLogger().info("GODONE_SABLE_CART_TORQUE_RESULT rolling={} distance={} touches={} angles={} air={} peak_radps={} side={} slip={} up={} joint_error={} toggled_pose=false steering_proved=false horse_proved=false",
+              pass,distance,Arrays.toString(touch),Arrays.toString(result.drivenRotation),Arrays.toString(result.airRotation),Arrays.toString(result.peakAngularSpeed),result.maxSide,slip,result.minimumUp,result.maximumJoint);
+            trials.remove(server);
+        }
+    }
+
     private static void measureRolling(Trial job,ServerSubLevelContainer c,ServerSubLevel body,MinecraftServer server,int age) {
         var metrics=rollMetrics.get(server);if(metrics==null)return;
         var system=c.physicsSystem();var hub=system.getPhysicsHandle(body);if(hub==null)return;
@@ -327,7 +427,11 @@ public final class GodoneSableWagon {
         if(c==null||owner==null||!(c.getSubLevel(job.frame) instanceof ServerSubLevel f)||f.isRemoved()){
             trials.remove(server);return;
         }
-        if(TREAD){measureRolling(job,c,f,server,age);return;}
+        if(TREAD){
+            if(TORQUE_ROLL)measureTorque(job,c,f,server,age);
+            else measureRolling(job,c,f,server,age);
+            return;
+        }
         double separation=readMount(f,"drawbar_left").distanceTo(readMount(f,"drawbar_right"));
         double roundtrip=0.0, radial=0.0,relative=0.0;int valid=0,prev=0;
         for(var w:job.wheels){

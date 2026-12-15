@@ -14,3 +14,27 @@ This is opt-in development source, not an automatically installed modification. 
 - No proof of grounded rolling, steering, horse traction, cargo towing, or the restoration of live rotary constraints after restarting. The temporary tread test assembled and then removed its own five sublevels and the same world saved normally. Work remaining: isolate ground contacts, record per-axle bearing load and wheel motion, and pass motion test.
 
 The two standalone Java assertion classes in `src/test/java/dev/realwalkers/wagon` can be compiled with JDK 21 using only the corresponding plain geometry classes.
+
+## Tiled tread: verified ground roll
+
+Opt-in only; add `-Dgodone.sableWagonTiledTreadTrial=true` and
+`-Dgodone.sableWagonTorqueTrial=true` with both preceding prototype/tread flags.
+The logged ground proof uses four Sable bodies carrying real Create wheels. Each
+narrow rolling surface occupies nine genuine local cells on the rigid wheel
+(not nine separate bodies). Collision coordinates in each cell are bounded by
+[0,1]. The older single-block article did contact the ground but effectively
+supported an approximately 0.50-block axle height and did not roll.
+
+One actual isolated, unloaded-carriage, flat-grass bench proof passed: 2.08348
+blocks of forward travel; all four wheels rotated in the matching direction
+by 2.31787–2.32646 radians, with native terrain contacts. Axle height was
+0.897–0.900 blocks above grass, wheel/forward path difference about 0.305%,
+and lateral displacement about 0.000145 blocks over this short test. The actuator
+applies per-wheel angular impulse with chassis reaction, not posing, teleporting
+or forward impulse. The same temporary bodies were deleted after the test;
+the original camera mode and location were restored.
+
+This proves a low-speed **straight rolling** bench run only: no towing with a
+horse or human, steering, passengers, sloped routes, cargo-load performance,
+or live hinge persistence after exit has been verified. It does not turn on
+traffic or add anything to a default launch.
