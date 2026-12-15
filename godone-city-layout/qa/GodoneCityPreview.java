@@ -20,11 +20,6 @@ import org.joml.Vector3f;
 /** Godone City Preview: game-dev source registration only. No blocks or entities placed. */
 @EventBusSubscriber(modid="aeroprobe")
 public final class GodoneCityPreview {
-    public static void register(net.neoforged.bus.api.IEventBus bus){
-        dev.realwalkers.city.FlatRoadPedestrian.register(bus);
-        if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())RoadNpcRenderer.register(bus);
-        register();
-    }
     public static void register(){
         CityStartupAdapter.register(true);
         if(net.neoforged.fml.loading.FMLEnvironment.dist.isClient())

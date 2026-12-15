@@ -20,5 +20,13 @@ final class RoadNpcRenderer extends MobRenderer<FlatRoadPedestrian,PlayerModel<F
     }
     public static void register(IEventBus bus){bus.addListener(RoadNpcRenderer::install);}
     private static void install(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(FlatRoadPedestrian.TYPE.get(),RoadNpcRenderer::new);}
-    @Override public ResourceLocation getTextureLocation(FlatRoadPedestrian p){return SKINS[Math.floorMod(p.skinIndex(),SKINS.length)];}
+    private int reported;
+    @Override public ResourceLocation getTextureLocation(FlatRoadPedestrian p){
+        int i=Math.floorMod(p.skinIndex(),SKINS.length);
+        if((reported&(1<<i))==0&&System.getProperty("godone.flatRoadPedestrians.proof")!=null){
+            reported|=1<<i;
+            System.out.println("GODONE_ROAD_NPC_MODEL id="+i+" head="+model.head.getClass().getName()+" skin="+SKINS[i]);
+        }
+        return SKINS[i];
+    }
 }

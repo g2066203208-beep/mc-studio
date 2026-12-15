@@ -53,7 +53,7 @@ public final class FlatTradeRoad {
             route=plan(y);gates=doors(y,layers.getLast());
         }
     }
-    static int centerX(int z){return z>=-153&&z<=-65?1:0;}
+    static int centerX(int z){return FlatTradeRoadGeometry.centerX(z);}
     static List<Work> plan(int y){
         Map<ChunkPos,List<TradePavingPlan.Paver>> grouped=new LinkedHashMap<>();
         var seen=new HashSet<RoadSurfacePlanner.Point>();

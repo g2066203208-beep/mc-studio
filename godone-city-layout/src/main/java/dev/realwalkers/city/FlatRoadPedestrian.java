@@ -59,10 +59,10 @@ public final class FlatRoadPedestrian extends PathfinderMob {
         int lane(int z,int identity){
             if(Math.abs(z)>1920)return identity==0?1:-1;
             int drift=((Math.floorDiv(z+(identity==0?13:32),43)&1)==0?0:1);
-            return FlatTradeRoad.centerX(z)+(identity==0?2+drift:-2-drift);
+            return FlatTradeRoadGeometry.centerX(z)+(identity==0?2+drift:-2-drift);
         }
         boolean accessible(int x,int z){
-            if(z<north||z>south||Math.abs(x-FlatTradeRoad.centerX(z))>4)return false;
+            if(z<north||z>south||Math.abs(x-FlatTradeRoadGeometry.centerX(z))>4)return false;
             var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
             if(chunk==null)return false;
             var p=new BlockPos(x,floor,z);
@@ -71,11 +71,21 @@ public final class FlatRoadPedestrian extends PathfinderMob {
                 chunk.getBlockState(p.above()).isAir()&&chunk.getBlockState(p.above(2)).isAir();
         }
     }
+    private static boolean canonical(MinecraftServer server){
+        try {
+            var expected=java.nio.file.Path.of("saves","AeronauticsDev").toAbsolutePath().normalize();
+            var actual=server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+            return actual.equals(expected)&&actual.toRealPath().equals(expected);
+        }catch(java.io.IOException|SecurityException ex){return false;}
+    }
+    private static UUID stableId(ServerLevel level,int profile){
+        return UUID.nameUUIDFromBytes((level.getSeed()+":godone:flat-road:"+profile).getBytes(StandardCharsets.UTF_8));
+    }
     private static void start(ServerStartedEvent e){
         route=null;
         if("false".equalsIgnoreCase(System.getProperty(FLAG)))return;
         var s=e.getServer();var l=s.overworld();
-        if(s.isDedicatedServer()||!CityStartupAdapter.isCanonicalWorld(s)||
+        if(s.isDedicatedServer()||!canonical(s)||
             !(l.getChunkSource().getGenerator() instanceof FlatLevelSource flat))return;
         try{
             var d=s.getWorldPath(LevelResource.ROOT).resolve("data");
@@ -108,16 +118,19 @@ public final class FlatRoadPedestrian extends PathfinderMob {
         // A single pair per save. They materialize only once, at a player-observed
         // stretch with all real blocks available; afterwards vanilla stores them in chunks.
         var saved=l.getDataStorage().computeIfAbsent(PairState.FACTORY,"godone_flat_pedestrians_v1");
-        if(saved.mask==3)return;
+        if(saved.mask==3){
+            restoreVerifiedPair(proof,r);
+            return;
+        }
         for(ServerPlayer viewer:s.getPlayerList().getPlayers()){
             int center=viewer.getBlockZ();
             if(viewer.serverLevel()!=l||center<r.north+24||center>r.south-24||
-                Math.abs(viewer.getX()-FlatTradeRoad.centerX(center))>35)continue;
+                Math.abs(viewer.getX()-FlatTradeRoadGeometry.centerX(center))>35)continue;
             for(int i=0;i<2;i++){
                 if((saved.mask&(1<<i))!=0)continue;
                 int z=center+(i==0?15:-15),x=r.lane(z,i);
                 if(!r.accessible(x,z))continue;
-                var id=UUID.nameUUIDFromBytes((l.getSeed()+":godone:flat-road:"+i).getBytes(StandardCharsets.UTF_8));
+                var id=stableId(l,i);
                 if(l.getEntity(id) instanceof FlatRoadPedestrian){
                     saved.mask|=1<<i;saved.setDirty();continue;
                 }
@@ -131,6 +144,49 @@ public final class FlatRoadPedestrian extends PathfinderMob {
                 }
             }
             return;
+        }
+    }
+    private static void restoreVerifiedPair(String proof,Route r){
+        if(!proof.matches("/tmp/[A-Za-z0-9._-]+"))return;
+        var file=java.nio.file.Path.of(proof,"restore-verified-pair.tsv");
+        if(!Files.isRegularFile(file))return;
+        try{
+            // Explicit admin recovery only, after a complete saved-entity scan. This can
+            // restore the two original profiles, not respawn arbitrary NPCs after death.
+            var lines=Files.readAllLines(file);
+            if(lines.size()!=2)throw new IllegalArgumentException("require two original recorded profiles");
+            var occupied=new boolean[2];
+            var ids=new UUID[2];int[] xs=new int[2],zs=new int[2];
+            for(String line:lines){
+                var p=line.strip().split("\\s+");
+                if(p.length!=4)throw new IllegalArgumentException("invalid recovery row");
+                int i=Integer.parseInt(p[0]);var uid=UUID.fromString(p[1]);
+                if(i<0||i>1||occupied[i]||!uid.equals(stableId(r.level,i)))
+                    throw new IllegalArgumentException("recovery UUID does not identify the original NPC");
+                occupied[i]=true;ids[i]=uid;xs[i]=Integer.parseInt(p[2]);zs[i]=Integer.parseInt(p[3]);
+                if(!r.accessible(xs[i],zs[i]))return;
+                if(r.level.players().stream().noneMatch(v->v.distanceToSqr(xs[i]+.5,r.floor+1,zs[i]+.5)<35*35))
+                    return;
+            }
+            for(int i=0;i<2;i++){
+                var old=r.level.getEntity(ids[i]);
+                if(old instanceof FlatRoadPedestrian)continue;
+                if(old!=null)throw new IllegalStateException("UUID already in use");
+                var npc=TYPE.get().create(r.level);
+                if(npc==null)throw new IllegalStateException("cannot recreate original NPC");
+                npc.setUUID(ids[i]);npc.entityData.set(PROFILE,i);npc.direction=i==0?-1:1;
+                npc.setPersistenceRequired();npc.moveTo(xs[i]+.5,r.floor+1,zs[i]+.5,i==0?180:0,0);
+                if(!r.level.noCollision(npc)||!r.level.addFreshEntity(npc))return;
+                LogUtils.getLogger().info("GODONE_NPC_ROAD_ID_RECOVERED id={} old_uuid={} new_uuid={} same_skin_index={}",i,ids[i],ids[i],i);
+            }
+            if(!r.level.getServer().saveEverything(false,true,true))
+                throw new java.io.IOException("native save did not accept recovered entities");
+            Files.move(file,file.resolveSibling("restore-verified-pair.applied.tsv"),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            LogUtils.getLogger().info("GODONE_NPC_ROAD_ID_RECOVERY_SAVED only_original_pair=true");
+        }catch(Exception e){
+            try{Files.move(file,file.resolveSibling("restore-verified-pair.refused.tsv"),java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            catch(java.io.IOException ignored){}
+            LogUtils.getLogger().warn("GODONE_NPC_ROAD_ID_RECOVERY_REFUSED",e);
         }
     }
     @Override protected void customServerAiStep(){

@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class RoadNpcProof {
     private record Camera(ServerPlayer viewer,Vec3 old,float yaw,float pitch,GameType mode,Vec3 at,int center){}
     private static final String DIR=System.getProperty("godone.flatRoadPedestrians.proof","");
+    private static final boolean REQUIRE_SHADER=Boolean.getBoolean("godone.flatRoadPedestrians.shaderProof");
     private static volatile int frameRequested=-1, frameSaved=-1;
     private static Camera camera;
     private static boolean attempted;
@@ -59,17 +60,19 @@ public final class RoadNpcProof {
         var n=actors.getFirst().skinIndex()==0?actors.getFirst():actors.getLast();
         var m=actors.getFirst().skinIndex()==0?actors.getLast():actors.getFirst();
         if(elapsed++==0){a=n.getZ();b=m.getZ();}
-        if(frameRequested<0&&a-n.getZ()>4&&m.getZ()-b>4)frameRequested=0;
-        if(frameSaved==0&&frameRequested==0&&a-n.getZ()>11&&m.getZ()-b>11)frameRequested=1;
-        if(frameSaved==1&&n.getZ()<m.getZ()){
-            System.out.println("GODONE_ROAD_NPC_NATIVE_MEET southward="+(a-n.getZ())+" northward="+(m.getZ()-b)+" teleported_npcs=0");
+        double south=a-n.getZ(),north=m.getZ()-b;
+        boolean wasApart=a>b+4;
+        if(frameRequested<0&&south>(REQUIRE_SHADER?1.3:4)&&north>(REQUIRE_SHADER?1.3:4))frameRequested=0;
+        if(frameSaved==0&&frameRequested==0&&south>(REQUIRE_SHADER?4.5:11)&&north>(REQUIRE_SHADER?4.5:11))frameRequested=1;
+        if(frameSaved==1&&(!wasApart||n.getZ()<m.getZ())){
+            System.out.println("GODONE_ROAD_NPC_NATIVE_"+(wasApart?"MEET":"MOVING")+" southward="+south+" northward="+north+" teleported_npcs=0");
             restore();
         }
     }
     @SubscribeEvent public static void shot(RenderFrameEvent.Post event){
         var c=camera;
         var mc=Minecraft.getInstance();
-        if(!clientReady&&DIR.matches("/tmp/[A-Za-z0-9._-]+")&&mc.level!=null&&mc.player!=null&&mc.screen==null&&mc.getOverlay()==null){
+        if(!clientReady&&(!REQUIRE_SHADER||shaderActive())&&DIR.matches("/tmp/[A-Za-z0-9._-]+")&&mc.level!=null&&mc.player!=null&&mc.screen==null&&mc.getOverlay()==null){
             try {
                 Files.writeString(Path.of(DIR,"npc-renderer-ready.trigger"),"actual-world frame ready\n");
                 clientReady=true;
@@ -78,11 +81,20 @@ public final class RoadNpcProof {
         if(c==null||frameRequested<0||frameRequested==frameSaved)return;
         if(mc.level==null||mc.player==null||mc.screen!=null||mc.player.position().distanceToSqr(c.at)>2)return;
         if(!mc.level.hasChunk(0,(c.center-14)>>4)||!mc.level.hasChunk(0,(c.center+14)>>4))return;
+        if(REQUIRE_SHADER&&!shaderActive())return;
         int id=frameRequested;
         try(var im=Screenshot.takeScreenshot(mc.getMainRenderTarget())){
             im.writeToFile(Path.of(DIR,"godone-native-pedestrians-"+id+".png"));
             frameSaved=id;
+            System.out.println("GODONE_ROAD_NPC_CAPTURE actual_world=true frame="+id+" irisShaderActive="+shaderActive());
         }catch(Exception error){System.err.println("GODONE_ROAD_NPC_CAPTURE_FAILED "+error);}
+    }
+    private static boolean shaderActive(){
+        try {
+            var api=Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            var instance=api.getMethod("getInstance").invoke(null);
+            return Boolean.TRUE.equals(api.getMethod("isShaderPackInUse").invoke(instance));
+        } catch(ReflectiveOperationException|LinkageError unavailable){return false;}
     }
     @SubscribeEvent public static void clientExit(ClientTickEvent.Post event){
         if(!DIR.matches("/tmp/[A-Za-z0-9._-]+"))return;
