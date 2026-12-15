@@ -35,14 +35,19 @@ public final class FlatRoadPedestrian extends PathfinderMob {
     private static Route route;
     private static final String[] TRAVEL_NAMES={"Kai","Noor"};
     private long nextGreeting;
+    private static final int REST_WALK_BLOCKS=180;
+    private double travelDistance, lastTravelZ=Double.NaN;
+    private int restTicks,pullAsideTicks,settledTicks;
+    private BlockPos restTarget;
     private int direction, walkedCheck, reachedGate,positionSamples; private double lastLoggedZ=Double.NaN;
     public FlatRoadPedestrian(EntityType<? extends PathfinderMob> type,Level world){super(type,world);}
     public int skinIndex(){return entityData.get(PROFILE);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(PROFILE,0);}
-    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putInt("GodoneRoadDirection",direction);t.putLong("GodoneRoadNextGreeting",nextGreeting);}
+    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putInt("GodoneRoadDirection",direction);t.putLong("GodoneRoadNextGreeting",nextGreeting);t.putDouble("GodoneRoadFatigue",travelDistance);}
     @Override public void readAdditionalSaveData(CompoundTag t){
         super.readAdditionalSaveData(t);entityData.set(PROFILE,t.getInt("GodoneRoadProfile"));direction=t.getInt("GodoneRoadDirection")<0?-1:1;
         nextGreeting=t.getLong("GodoneRoadNextGreeting");
+        travelDistance=Math.max(0,Math.min(REST_WALK_BLOCKS,t.getDouble("GodoneRoadFatigue")));
     }
     @Override public boolean removeWhenFarAway(double distance){return false;}
 
@@ -198,7 +203,7 @@ public final class FlatRoadPedestrian extends PathfinderMob {
         if(time<nextGreeting||!onGround())return;
         for(var other:r.level.getEntitiesOfClass(FlatRoadPedestrian.class,getBoundingBox().inflate(5,2,6))){
             double dz=other.getZ()-getZ();
-            if(other==this||!other.onGround()||other.distanceToSqr(this)>5.5*5.5||
+            if(other==this||!other.onGround()||other.restTarget!=null||other.restTicks>0||other.distanceToSqr(this)>5.5*5.5||
                 other.direction!=-direction||dz*direction<=0||time<other.nextGreeting||!hasLineOfSight(other))continue;
             nextGreeting=time+1000;other.nextGreeting=time+1000;
             getLookControl().setLookAt(other,27,20);other.getLookControl().setLookAt(this,27,20);
@@ -208,15 +213,65 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             return;
         }
     }
+    /** Called every server tick while pulling aside; the slower trip planner can skip across a small target. */
+    private boolean tickRest(Route r){
+        if(restTicks>0){
+            getNavigation().stop();
+            if(--restTicks>0)return true;
+            LogUtils.getLogger().info("GODONE_NPC_ROAD_REST_END profile={} tick={}",skinIndex(),tickCount);
+            return false;
+        }
+        if(restTarget==null)return false;
+        if(!r.accessible(restTarget.getX(),restTarget.getZ())||--pullAsideTicks<=0){
+            getNavigation().stop();
+            restTarget=null;travelDistance=REST_WALK_BLOCKS-45;settledTicks=0;
+            return false;
+        }
+        double center=FlatTradeRoadGeometry.centerX(getBlockZ())+.5;
+        double side=((skinIndex()&1)==0?1:-1)*(getX()-center);
+        boolean shoulder=side>=3.55&&side<4.95&&Math.abs(restTarget.getZ()+.5-getZ())<=2.25&&
+            Math.abs(getY()-restTarget.getY())<.35&&onGround()&&r.accessible(getBlockX(),getBlockZ());
+        if(!shoulder){settledTicks=0;return true;}
+        getNavigation().stop();
+        if(getDeltaMovement().horizontalDistanceSqr()>.0036){settledTicks=0;return true;}
+        if(++settledTicks<3)return true;
+        restTarget=null;travelDistance=0;settledTicks=0;restTicks=85+getRandom().nextInt(55);
+        LogUtils.getLogger().info("GODONE_NPC_ROAD_REST_BEGIN profile={} tick={} rest_ticks={} center_gap={} settled=true",
+            skinIndex(),tickCount,restTicks,side);
+        return true;
+    }
+    private boolean handleRest(Route r){
+        double speed=Double.isNaN(lastTravelZ)?0:Math.abs(getZ()-lastTravelZ);
+        travelDistance=Math.min(REST_WALK_BLOCKS,travelDistance+Math.min(speed,4));
+        if(travelDistance<REST_WALK_BLOCKS||!onGround())return false;
+        for(int ahead:new int[]{4,7,10}){
+            int z=getBlockZ()+direction*ahead;
+            if(z<r.north+35||z>r.south-35)continue;
+            int x=FlatTradeRoadGeometry.centerX(z)+((skinIndex()&1)==0?4:-4);
+            if(!r.accessible(x,z)||!r.level.getEntitiesOfClass(FlatRoadPedestrian.class,
+                new net.minecraft.world.phys.AABB(x-1,r.floor,z-1,x+2,r.floor+3,z+2),n->n!=this).isEmpty())continue;
+            if(getNavigation().moveTo(x+.5,r.floor+1,z+.5,.80)){
+                restTarget=new BlockPos(x,r.floor+1,z);pullAsideTicks=210;settledTicks=0;return true;
+            }
+        }
+        travelDistance=REST_WALK_BLOCKS-25;
+        return false;
+    }
     @Override protected void customServerAiStep(){
         super.customServerAiStep();
         var r=route;
         if(r==null||level()!=r.level){getNavigation().stop();return;}
         if(r.level.players().stream().noneMatch(p->p.isAlive()&&p.distanceToSqr(this)<72*72)){
             if(!getNavigation().isDone())getNavigation().stop();
+            lastTravelZ=Double.NaN;
+            restTarget=null;
             return;
         }
+        if(tickRest(r)){lastTravelZ=getZ();return;}
         if(++walkedCheck%17!=0)return;
+        boolean resting=handleRest(r);
+        lastTravelZ=getZ();
+        if(resting)return;
         greetApproaching(r);
         int z=getBlockZ(),id=skinIndex();
         if(direction==0)direction=id==0?-1:1;
