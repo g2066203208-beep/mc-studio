@@ -1,0 +1,6 @@
+// Apply inside the Godone NeoForge development module; adjust source directory relative to that module.
+    def dioramaApiJar = fileTree('../mods') { include 'diorama-*+neoforge-1.21.1.jar' }
+    if (!dioramaApiJar.isEmpty()) {
+        sourceSets.main.java.srcDir '../mod-source/Godone/recovery/city-diorama'
+        dependencies { compileOnly dioramaApiJar }
+    }
