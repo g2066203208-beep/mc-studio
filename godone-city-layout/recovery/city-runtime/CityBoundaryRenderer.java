@@ -7,6 +7,7 @@ public final class CityBoundaryRenderer {
     private CityBoundaryRenderer(){}
     public static void register(){
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CityBoundaryRenderer::render);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CityExpansionOverlay::render);
     }
     /** Coordinates for first-person inspection; read only, selected from the current generated plan. */
     public static java.util.List<CityChunkBoundary.Segment> activeEdges(){

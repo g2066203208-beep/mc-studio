@@ -1,0 +1,216 @@
+package dev.realwalkers.city;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonParser;
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+
+/** Opt-in, read-only city expansion. Shares the canonical integrated-server instance. */
+public final class CityExpansionRuntime {
+    public record Request(String founder,String next,int size,int spacing,int radius){}
+    public record Waypoint(double x,double y,double z){}
+    public record Snapshot(CityPlanner.Plan plan,List<Waypoint> road,int maxRise){}
+    private static volatile Snapshot snapshot;
+    public static Snapshot snapshot(){return snapshot;}
+    private MinecraftServer owner;
+    private Request request;
+    private CityPlanner.Plan existing;
+    private Path output;
+    private CityPlanner.Point anchor;
+    private final Map<CityPlanner.Point,CityPlanner.Tile> terrain=new LinkedHashMap<>();
+    private final Set<CityPlanner.Point> blocked=new HashSet<>();
+    private int cursor,cycles;
+    private CompletableFuture<CityExpansionPlanner.Expansion> pending;
+    private final boolean preview;
+    private CityExpansionPlanner.Expansion selected;
+    private final Map<RoadSurfacePlanner.Point,RoadSurfacePlanner.Terrain> fine=new HashMap<>();
+    private List<CityPlanner.Point> fineChunks;
+    private int fineCursor;
+    private CompletableFuture<Optional<List<RoadSurfacePlanner.Step>>> refined;
+    private CityExpansionRuntime(boolean preview){this.preview=preview;}
+    public static void register(boolean preview){
+        var m=new CityExpansionRuntime(preview);
+        var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        bus.addListener(m::start);bus.addListener(m::tick);bus.addListener(m::stop);
+    }
+    private void start(ServerStartedEvent event){
+        var server=event.getServer();
+        if(preview&&!CityStartupAdapter.isCanonicalWorld(server))return;
+        try {
+            var data=server.getWorldPath(LevelResource.ROOT).resolve("data");
+            var cfg=data.resolve(preview?"godone-city-preview-expansion.tsv":"godone-city-expansion.tsv");
+            if(!Files.isRegularFile(cfg,LinkOption.NOFOLLOW_LINKS)||Files.size(cfg)>256)return;
+            request=parse(Files.readString(cfg));
+            var baseline=data.resolve(preview?"godone-city-preview-survey-v1.json":"godone-city-layout-survey-v1.json");
+            if(!Files.isRegularFile(baseline,LinkOption.NOFOLLOW_LINKS)||Files.size(baseline)>8_000_000)return;
+            var json=JsonParser.parseString(Files.readString(baseline)).getAsJsonObject();
+            var plan=new Gson().fromJson(json.get("plan"),CityPlanner.Plan.class);
+            if(plan.seed()!=server.overworld().getSeed()||!plan.deferred().isEmpty())return;
+            var founder=plan.cities().stream().filter(c->c.id().equals(request.founder())).findFirst().orElseThrow();
+            // A test preview may have a second unbuilt fixture. Real established cities are all retained.
+            existing=preview?new CityPlanner.Plan(plan.seed(),List.of(founder),List.of()):plan;
+            anchor=founder.anchor();
+            output=data.resolve(preview?"godone-city-preview-expansion-v1.json":"godone-city-expansion-v1.json");
+            if(Files.isRegularFile(output,LinkOption.NOFOLLOW_LINKS)&&Files.size(output)<8_000_000){
+                var saved=new Gson().fromJson(Files.readString(output),Snapshot.class);
+                if(saved!=null&&saved.plan()!=null&&saved.plan().seed()==plan.seed()&&!saved.road().isEmpty()
+                  && saved.plan().cities().stream().anyMatch(c->c.equals(founder))
+                  && saved.plan().cities().stream().anyMatch(c->c.id().equals(request.next()))){
+                    snapshot=saved;LogUtils.getLogger().info("GODONE_CITY_EXPANSION_REOPEN path_points={}",saved.road().size());
+                }
+                return;
+            }
+            owner=server;
+            LogUtils.getLogger().info("GODONE_CITY_EXPANSION_START existing={} radius={} candidate_size={}",existing.cities().size(),request.radius(),request.size());
+        }catch(Exception ex){LogUtils.getLogger().warn("Godone expansion not armed",ex);}
+    }
+    private static Request parse(String s) {
+        var a=s.strip().split("\\s+");
+        if(a.length!=5||!a[0].matches("[a-z0-9_]{1,32}")||!a[1].matches("[a-z0-9_]{1,32}")||a[0].equals(a[1]))throw new IllegalArgumentException("Use: founder-id next-id size spacing radius");
+        var r=new Request(a[0],a[1],Integer.parseInt(a[2]),Integer.parseInt(a[3]),Integer.parseInt(a[4]));
+        new CitySiteSelector.Intent(r.next(),r.size(),r.spacing());
+        if(r.radius()<3||r.radius()>24||r.spacing()>r.radius())throw new IllegalArgumentException("invalid radius");
+        return r;
+    }
+    private void tick(ServerTickEvent.Post event){
+        var server=event.getServer();
+        if(server!=owner||server.getTickCount()%8!=0||server.getCurrentSmoothedTickTime()>48)return;
+        try{
+            if(pending==null){
+                var level=server.overworld();
+                int side=request.radius()*2+1,n=side*side;
+                for(int a=0;a<48;a++,cursor++){
+                    int i=cursor%n,x=anchor.x()+i%side-request.radius(),z=anchor.z()+i/side-request.radius();
+                    var point=new CityPlanner.Point(x,z);
+                    if(terrain.containsKey(point))continue;
+                    var t=measure(level,x,z);
+                    if(t!=null)terrain.put(t.point(),t);
+                }
+                if(cursor>=(cycles+1)*n)cycles++;
+                if(cycles<2&&terrain.size()<n)return;
+                var samples=List.copyOf(terrain.values());var obstacles=Set.copyOf(blocked);
+                final var in=request;final var initial=existing;
+                pending=CompletableFuture.supplyAsync(()->CityExpansionPlanner.append(initial,in.founder(),
+                    new CitySiteSelector.Intent(in.next(),in.size(),in.spacing()),samples,obstacles,(plan,from,to,rows)->{
+                        var result=IntercityRoadPlanner.route(plan,from,to,rows,obstacles,IntercityRoadPlanner.Options.gentle());
+                        if(result.status()!=IntercityRoadPlanner.Status.FOUND)return Optional.empty();
+                        int bends=0;
+                        for(int k=2;k<result.path().size();k++){
+                            var p=result.path().get(k-2);var q=result.path().get(k);
+                            if(p.x()!=q.x()&&p.z()!=q.z())bends++;
+                        }
+                        return Optional.of(new CityExpansionPlanner.Road(result.path(),result.distanceChunks()*16L+bends*4L+result.maxRise()*8L,result.maxRise()));
+                    }));
+                return;
+            }
+            if(!pending.isDone())return;
+            if(selected==null){
+                selected=pending.join();
+                LogUtils.getLogger().info("GODONE_CITY_EXPANSION_RESULT state={} sampled={} rough={} sites={} gates={}",selected.status(),terrain.size(),blocked.size(),selected.sitesTried(),selected.gatesTried());
+                if(selected.road().isEmpty()){owner=null;return;}
+                // Survey flank cells too; the fine centerline itself stays within the approved corridor.
+                var grid=new LinkedHashSet<CityPlanner.Point>();
+                for(var pt:selected.road().orElseThrow().chunks())
+                    for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)grid.add(new CityPlanner.Point(pt.x()+dx,pt.z()+dz));
+                fineChunks=List.copyOf(grid);
+            }
+            if(refined==null){
+                for(int r=0;r<4&&fineCursor<fineChunks.size();r++,fineCursor++)
+                    measureFine(server.overworld(),fineChunks.get(fineCursor));
+                if(fineCursor<fineChunks.size())return;
+                var from=selected.plan().cities().stream().filter(c->c.id().equals(request.founder())).findFirst().orElseThrow();
+                var to=selected.plan().cities().stream().filter(c->c.id().equals(request.next())).findFirst().orElseThrow();
+                var a=gateGrid(from.gate(),4);var b=gateGrid(to.gate(),4);
+                var fineSnapshot=Map.copyOf(fine);var coarse=Set.copyOf(selected.road().orElseThrow().chunks());
+                refined=CompletableFuture.supplyAsync(()->RoadSurfacePlanner.route(a,b,fineSnapshot,coarse,5,150000));
+                return;
+            }
+            if(!refined.isDone())return;
+            var verification=refined.join();
+            if(verification.isEmpty()){
+                LogUtils.getLogger().info("GODONE_CITY_EXPANSION_DEFERRED no_verified_five_block_road measured_columns={}",fine.size());
+                owner=null;return;
+            }
+            var road=selected.road().orElseThrow();
+            var from=selected.plan().cities().stream().filter(c->c.id().equals(request.founder())).findFirst().orElseThrow();
+            var to=selected.plan().cities().stream().filter(c->c.id().equals(request.next())).findFirst().orElseThrow();
+            var line=new ArrayList<Waypoint>();
+            line.add(gate(from.gate()));
+            for(var step:verification.orElseThrow()){
+                line.add(new Waypoint(step.point().x()+.5,step.y()+1.12,step.point().z()+.5));
+            }
+            line.add(gate(to.gate()));
+            var made=new Snapshot(selected.plan(),line,road.maxRise());
+            if(CityStartupAdapter.publish(output,new Gson().toJson(made))){
+                snapshot=made;
+                LogUtils.getLogger().info("GODONE_CITY_EXPANSION_SAVED cities={} road_chunks={} fine_points={} corridor_width=5 max_chunk_rise={} NO_BLOCK_WRITES",made.plan().cities().size(),road.chunks().size(),line.size(),made.maxRise());
+            }
+            owner=null;
+        }catch(Exception ex){owner=null;LogUtils.getLogger().warn("Godone expansion safely aborted",ex);}
+    }
+    private Waypoint gate(CityPlanner.Edge e){
+        var p=e.point();var south=e.side()==CityPlanner.Side.SOUTH;var north=e.side()==CityPlanner.Side.NORTH;
+        var east=e.side()==CityPlanner.Side.EAST;var west=e.side()==CityPlanner.Side.WEST;
+        return new Waypoint(p.x()*16+(east?16:west?0:8),terrain.get(p).y()+1.12,p.z()*16+(south?16:north?0:8));
+    }
+    private static RoadSurfacePlanner.Point gateGrid(CityPlanner.Edge edge,int outward){
+        var p=edge.point();int x=p.x()*16+8,z=p.z()*16+8;
+        switch(edge.side()){
+            case NORTH -> z=p.z()*16-outward;
+            case SOUTH -> z=p.z()*16+15+outward;
+            case WEST -> x=p.x()*16-outward;
+            case EAST -> x=p.x()*16+15+outward;
+        }
+        return new RoadSurfacePlanner.Point(x,z);
+    }
+    private void measureFine(ServerLevel level,CityPlanner.Point p){
+        var c=level.getChunkSource().getChunkNow(p.x(),p.z());if(c==null)return;
+        for(int x=0;x<16;x++)for(int z=0;z<16;z++){
+            int y=c.getHeight(Heightmap.Types.WORLD_SURFACE,x,z);
+            if(y<level.getMinBuildHeight()||y>=level.getMaxBuildHeight()-2)continue;
+            var pos=new BlockPos(p.x()*16+x,y,p.z()*16+z);
+            var top=c.getBlockState(pos);
+            boolean natural=top.is(net.minecraft.tags.BlockTags.DIRT)||top.is(net.minecraft.tags.BlockTags.SAND)
+                ||top.is(Blocks.STONE)||top.is(Blocks.GRAVEL)||top.is(Blocks.SNOW)||top.is(Blocks.SNOW_BLOCK)||top.is(Blocks.ANDESITE)
+                ||top.is(Blocks.DIORITE)||top.is(Blocks.GRANITE)||top.is(Blocks.COARSE_DIRT)||top.is(Blocks.TUFF);
+            boolean dry=natural&&c.getFluidState(pos).isEmpty()&&c.getBlockState(pos.above()).isAir()
+                && c.getBlockState(pos.above(2)).isAir();
+            fine.put(new RoadSurfacePlanner.Point(pos.getX(),pos.getZ()),new RoadSurfacePlanner.Terrain(y,dry));
+        }
+    }
+    private CityPlanner.Tile measure(ServerLevel level,int x,int z){
+        var c=level.getChunkSource().getChunkNow(x,z);
+        if(c==null)return null;
+        int[] heights=new int[9];int j=0,wet=0;boolean woods=false;
+        for(int ox:new int[]{3,8,12})for(int oz:new int[]{3,8,12}){
+            int y=c.getHeight(Heightmap.Types.WORLD_SURFACE,ox,oz);
+            if(y<level.getMinBuildHeight()||y>=level.getMaxBuildHeight())return null;
+            var pos=new BlockPos(x*16+ox,y,z*16+oz);var block=c.getBlockState(pos);
+            if(c.getFluidState(pos).is(FluidTags.WATER)||block.is(Blocks.ICE)||block.is(Blocks.PACKED_ICE)||block.is(Blocks.FROSTED_ICE))wet++;
+            woods|=c.getNoiseBiome(pos.getX()>>2,y>>2,pos.getZ()>>2).is(BiomeTags.IS_FOREST)
+                ||block.is(net.minecraft.tags.BlockTags.LEAVES)||block.is(net.minecraft.tags.BlockTags.LOGS);
+            heights[j++]=y;
+        }
+        int center=heights[4];Arrays.sort(heights);
+        if(heights[8]-heights[0]>7)blocked.add(new CityPlanner.Point(x,z));
+        return new CityPlanner.Tile(x,z,center,wet>=3,woods);
+    }
+    private void stop(ServerStoppingEvent e){
+        snapshot=null; owner=null;
+        if(pending!=null)pending.cancel(false);
+        if(refined!=null)refined.cancel(false);
+    }
+}

@@ -63,6 +63,7 @@ public final class CityStartupAdapter {
                 "estimatedCells",estimates.stream().map(t->List.of(t.x,t.z)).toList(),"plan",plan));
         },preview?"godone-city-preview":"godone-city-layout");
         var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        CityExpansionRuntime.register(preview);
         bus.addListener(adapter::start);
         bus.addListener(adapter::tick);
         bus.addListener(adapter::stop);
