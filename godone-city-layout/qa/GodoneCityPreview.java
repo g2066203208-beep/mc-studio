@@ -132,7 +132,7 @@ public final class GodoneCityPreview {
                 var p=edge.point();
                 int x=p.x()*16,z=p.z()*16,y=grade.get(p)+2;
                 boolean door=edge.equals(city.gate());
-                wallPreview(mesh,edge,grade.get(p),door);
+                if(DEBUG_ZONES)wallPreview(mesh,edge,grade.get(p),door);
                 if(door) {
                     double gx=x+(edge.side()==CityPlanner.Side.EAST?16:edge.side()==CityPlanner.Side.WEST?0:8);
                     double gz=z+(edge.side()==CityPlanner.Side.SOUTH?16:edge.side()==CityPlanner.Side.NORTH?0:8);
