@@ -49,3 +49,10 @@ Large endpoints must not count water or frozen water as construction land. If
 an initial center is unsuitable, choose from nearby dry candidates and permit a
 gentle side exit where a strictly facing gate would hit water or steep ground.
 The native estimated rows are kept separate from fully measured rows.
+
+In the same dev preview, `commercial-corridor.request` takes two fields:
+the corridor search margin (chunks) and the maximum number of native samples.
+After the two endpoint territories are available, it explores a coarse lattice
+and probes the middle of each proposed span, excludes occupied city footprints,
+and refuses observed water and steep spans. This is an exploratory centerline
+for a later on-site road survey, never permission to pave from estimated data.
