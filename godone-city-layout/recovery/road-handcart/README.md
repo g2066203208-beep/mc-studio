@@ -1,0 +1,13 @@
+# Godone cargo handcart (developer opt-in, Minecraft 1.21.1)
+ 
+A single two-wheel cart can be pulled from its front handle and pushed from its rear. Main-hand right-click opens an ordinary 27-slot cargo inventory. Sneak-right-click beside a handle grips; repeat to release. Storage is cart NBT; changing handles does not replace the cart or inventory. The held cart temporarily applies its own reversible movement-load modifier. Its motion uses native Minecraft Entity.move and physical collision. It does not teleport to the operator.
+ 
+NPC API: a registered LivingEntity can call grabHandle(person, PULL/PUSH), releaseHandle(person), currentOperator(), modeId(), cargoAmount(), and wasCollisionLimited(). It needs to occupy the correct handle side at about 1.34 blocks before engaging. It should face the real route ahead. Passengers and competing operators cannot grip; exceeding the permitted handle distance releases the grip. This API does not choose journey frequencies or actors.
+ 
+The optional Gradle init includes the isolated source in the current development project. The cart only registers when -Dgodone.handcartPrototype=true. This does not add Create Aeronautics or third-party modules. This handcart is unrelated to the four-cog large Sable wagon; the large wagon has a separate ground-rolling blocker.
+ 
+Plain Java assertions exercise 146 theoretical heading/mode pairs. An isolated native proof takes -Dgodone.handcartProof=/tmp/<test-directory> with run-handcart.request, controls a temporary vanilla villager through normal navigation in a prechecked loaded grassy bay, exercises the public grip API, and cleans the exact temporary entities and obstruction. It measures push, pull, collisions and preservation of the same UUID and 13 cargo items. Do not report the existence of test code as live road traffic.
+ 
+Native verification in NeoForge 1.21.1: one vanilla villager gripped both handles on the same temporary cart. Measured front pull 1.352725 blocks; rear push 1.741097 blocks. It then stopped at an actual hay-block obstacle with no penetration at the test boundary. Same cart UUID and the same 13 items were verified. The temporary entities and obstacle were removed before the normal save. The first run's 0.57-block pull did not meet the threshold; the proof was repeated with reversible grip-only resistance. No changes were made to permanent road/NPC data.
+ 
+This is an isolated capability result, not a claim that procedural travel already schedules carts, that the player action or file reload was separately tested, or that the NPC render has hand contact animation. Horse traction and riding a carriage are also separate and not proven.

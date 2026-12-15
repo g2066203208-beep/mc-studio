@@ -1,0 +1,7 @@
+/** Opt-in source inclusion for the existing NeoForge development project, never starts a game. */
+gradle.beforeProject { project ->
+    if(project == project.rootProject) project.pluginManager.withPlugin('java') {
+        def tree = project.file('../mod-source/Godone/recovery/road-handcart')
+        project.sourceSets.main.java.srcDir(new File(tree, 'src/main/java'))
+    }
+}
