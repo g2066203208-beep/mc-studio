@@ -153,12 +153,13 @@ public final class CityExpansionRuntime {
             var road=selected.road().orElseThrow();
             var from=selected.plan().cities().stream().filter(c->c.id().equals(request.founder())).findFirst().orElseThrow();
             var to=selected.plan().cities().stream().filter(c->c.id().equals(request.next())).findFirst().orElseThrow();
+            var path=verification.orElseThrow();
             var line=new ArrayList<Waypoint>();
-            line.add(gate(from.gate()));
-            for(var step:verification.orElseThrow()){
+            line.add(gate(from.gate(),path.getFirst().y()));
+            for(var step:path){
                 line.add(new Waypoint(step.point().x()+.5,step.y()+1.12,step.point().z()+.5));
             }
-            line.add(gate(to.gate()));
+            line.add(gate(to.gate(),path.getLast().y()));
             var made=new Snapshot(selected.plan(),line,road.maxRise());
             if(CityStartupAdapter.publish(output,new Gson().toJson(made))){
                 snapshot=made;
@@ -170,10 +171,10 @@ public final class CityExpansionRuntime {
     private void resetAttempt(){
         pending=null;selected=null;refined=null;fineChunks=null;fineCursor=0;fine.clear();
     }
-    private Waypoint gate(CityPlanner.Edge e){
+    private Waypoint gate(CityPlanner.Edge e,int surveyedSurfaceY){
         var p=e.point();var south=e.side()==CityPlanner.Side.SOUTH;var north=e.side()==CityPlanner.Side.NORTH;
         var east=e.side()==CityPlanner.Side.EAST;var west=e.side()==CityPlanner.Side.WEST;
-        return new Waypoint(p.x()*16+(east?16:west?0:8),terrain.get(p).y()+1.12,p.z()*16+(south?16:north?0:8));
+        return new Waypoint(p.x()*16+(east?16:west?0:8),surveyedSurfaceY+1.12,p.z()*16+(south?16:north?0:8));
     }
     private static RoadSurfacePlanner.Point gateGrid(CityPlanner.Edge edge,int outward){
         var p=edge.point();int x=p.x()*16+8,z=p.z()*16+8;
