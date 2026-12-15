@@ -37,3 +37,10 @@ allows the visit to place one real 11×11 paved market-square foundation.
 The whole pad is preflighted before writes; no trees, water or structure-start
 chunks are used. The output reports that construction phase only, not a finished
 town or intercity connection.
+
+Commercial road endpoints are separate from city construction. The opt-in
+`commercial-endpoints.request` accepts exactly two rows (id, center chunk X,
+center chunk Z, size 500–600). Saved-terrain samples take precedence; the
+original generator fills survey gaps for the **territory proposal** only.
+Both exits face the other city and require two open approach chunks. No city
+blocks are placed; before paving, measure the real gate approaches.

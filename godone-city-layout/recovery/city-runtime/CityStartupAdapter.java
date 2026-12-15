@@ -64,7 +64,7 @@ public final class CityStartupAdapter {
         },preview?"godone-city-preview":"godone-city-layout");
         var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         CityExpansionRuntime.register(preview);
-        if(preview) { TradeTerrainScout.register(); TradeSiteVisit.register(); }
+        if(preview) { TradeTerrainScout.register(); TradeSiteVisit.register(); CommercialEndpointSurvey.register(); }
         bus.addListener(adapter::start);
         bus.addListener(adapter::tick);
         bus.addListener(adapter::stop);
