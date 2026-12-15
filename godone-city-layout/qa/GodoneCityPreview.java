@@ -38,6 +38,7 @@ public final class GodoneCityPreview {
     private static String label;
     private static Component legend;
     private static boolean seen;
+    private static final boolean DEBUG_ZONES=Boolean.getBoolean("godone.city.debug.zones");
     @SubscribeEvent public static void started(ServerStartedEvent event){
         result=null;dots=List.of();frameLines=List.of();walls=List.of();seen=false;
         if(CityStartupAdapter.isCanonicalWorld(event.getServer()))
@@ -61,7 +62,7 @@ public final class GodoneCityPreview {
                 com.mojang.logging.LogUtils.getLogger().info("GODONE_CITY_PREVIEW READY cities={} dots={} no_block_writes=true",plan.cities().size(),dots.size());
             }catch(Exception ex){com.mojang.logging.LogUtils.getLogger().warn("Godone City Preview refused plan",ex);}
         }
-        if(dots.isEmpty())return;
+        if(!DEBUG_ZONES||dots.isEmpty())return;
         if(tick%40==0)viewer.displayClientMessage(tick%240>=120?legend:Component.literal(label),true);
         int sent=0;
         for(int i=0;i<dots.size()&&sent<320;i++){
@@ -157,7 +158,7 @@ public final class GodoneCityPreview {
             net.minecraft.client.renderer.MultiBufferSource.immediate(MEMORY);
         @SubscribeEvent public static void render(net.neoforged.neoforge.client.event.RenderLevelStageEvent e){
             if(e.getStage()!=net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL
-                ||frameLines.isEmpty())return;
+                ||(walls.isEmpty()&&frameLines.isEmpty()))return;
             var stack=new com.mojang.blaze3d.vertex.PoseStack();var eye=e.getCamera().getPosition();
             var type=net.minecraft.client.renderer.RenderType.lines();
             stack.pushPose();
@@ -176,7 +177,7 @@ public final class GodoneCityPreview {
                 BUFFERS.endBatch(wallType);
                 var consumer=BUFFERS.getBuffer(type);
                 int sent=0;
-                for(var p:frameLines){
+                for(var p:DEBUG_ZONES?frameLines:List.<FrameLine>of()){
                     if(Math.abs(p.x-eye.x)>140||Math.abs(p.z-eye.z)>140)continue;
                     net.minecraft.client.renderer.LevelRenderer.renderLineBox(stack,consumer,p.x,p.y,p.z,p.x2,p.y2,p.z2,p.r,p.g,p.b,1);
                     if(++sent>=900)break;

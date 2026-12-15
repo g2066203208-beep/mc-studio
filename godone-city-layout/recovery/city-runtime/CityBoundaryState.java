@@ -8,7 +8,8 @@ import java.util.List;
 /** Lifecycle bridge for the integrated singleplayer client. Remote multiplayer would need a plan payload. */
 final class CityBoundaryState {
     private CityBoundaryState(){}
-    record Snapshot(List<CityChunkBoundary.Segment> boundaries,List<CityChunkBoundary.Segment> foundingCity){}
+    record EmblemEdge(CityChunkBoundary.Segment segment,int elevation){}
+    record Snapshot(List<CityChunkBoundary.Segment> boundaries,List<EmblemEdge> foundingCity){}
     private static volatile Snapshot current=new Snapshot(List.of(),List.of());
     static Snapshot snapshot(){return current;}
     static void clear(){current=new Snapshot(List.of(),List.of());}
@@ -21,8 +22,20 @@ final class CityBoundaryState {
             throw new IllegalArgumentException("Layout does not match this world or is incomplete");
         // The first city follows the generation plan's configured order; no fixed city coordinates.
         var first=plan.cities().isEmpty()?List.<CityPlanner.City>of():List.of(plan.cities().getFirst());
-        current=new Snapshot(CityChunkBoundary.from(plan),
-            CityChunkBoundary.from(new CityPlanner.Plan(plan.seed(),first,List.of())));
+        var grade=new java.util.HashMap<CityPlanner.Point,Integer>();
+        if(!first.isEmpty())for(var cell:first.getFirst().cells())grade.put(cell.point(),cell.elevation());
+        var levels=new java.util.ArrayList<EmblemEdge>();
+        if(!first.isEmpty())for(var e:first.getFirst().enclosure()){
+            int x=e.point().x()*16,z=e.point().z()*16;
+            var segment=switch(e.side()){
+                case NORTH -> new CityChunkBoundary.Segment(x,z,x+16,z,-1);
+                case SOUTH -> new CityChunkBoundary.Segment(x,z+16,x+16,z+16,1);
+                case EAST -> new CityChunkBoundary.Segment(x+16,z,x+16,z+16,-1);
+                case WEST -> new CityChunkBoundary.Segment(x,z,x,z+16,1);
+            };
+            levels.add(new EmblemEdge(segment,grade.get(e.point())));
+        }
+        current=new Snapshot(CityChunkBoundary.from(plan),List.copyOf(levels));
         LogUtils.getLogger().info("GODONE_CITY_BOUNDARY plan_edges={} founding_edges={} segment_blocks=16 no_block_writes=true",current.boundaries().size(),current.foundingCity().size());
     }
 }
