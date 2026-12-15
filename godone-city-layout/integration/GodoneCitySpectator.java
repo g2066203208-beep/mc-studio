@@ -20,6 +20,18 @@ public final class GodoneCitySpectator {
     private static int tick0;
     private static final String DIR=System.getProperty("godone.city.capture.dir");
     private record Look(Vec3 stand,Vec3 aim) {}
+    static boolean foundationShot(){
+        return DIR!=null && java.nio.file.Files.isRegularFile(java.nio.file.Path.of(DIR,"foundation-shot.tsv"));
+    }
+    private static Look foundation(ServerLevel level){
+        try{
+            var row=java.nio.file.Files.readString(java.nio.file.Path.of(DIR,"foundation-shot.tsv")).strip().split("\\s+");
+            if(row.length!=3)return null;
+            int x=Integer.parseInt(row[0]),y=Integer.parseInt(row[1]),z=Integer.parseInt(row[2]);
+            if(Math.abs((long)x)>16_000_000||Math.abs((long)z)>16_000_000||y<level.getMinBuildHeight()||y+26>=level.getMaxBuildHeight())return null;
+            return new Look(new Vec3(x+11.5,y+12,z+13.5),new Vec3(x+.5,y+1,z+.5));
+        }catch(Exception ex){return null;}
+    }
     private static Look closeGround(ServerLevel level,Vec3 origin){
         var edges=dev.realwalkers.city.CityBoundaryRenderer.activeEdges();
         Look best=null;double score=Double.MAX_VALUE;
@@ -54,7 +66,7 @@ public final class GodoneCitySpectator {
             return;
         }
         if(used || !player.isAlive() || player.serverLevel()!=server.overworld())return;
-        var shot=closeGround(player.serverLevel(),player.position());
+        var shot=foundationShot()?foundation(player.serverLevel()):closeGround(player.serverLevel(),player.position());
         if(shot==null)return;
         used=true;
         tick0=server.getTickCount();
@@ -68,7 +80,7 @@ public final class GodoneCitySpectator {
         player.teleportTo(player.serverLevel(),location.x,location.y,location.z,yaw,pitch);
         player.lookAt(EntityAnchorArgument.Anchor.EYES,shot.aim());
         ready=true;
-        System.out.println("GODONE_CITY_CAPTURE SPECTATOR_READY close_ground=true");
+        System.out.println("GODONE_CITY_CAPTURE SPECTATOR_READY focus="+(foundationShot()?"foundation":"boundary")+" actual_world=true");
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event) { if(original!=null)restore(); }
     private static void restore() {

@@ -1,0 +1,108 @@
+package dev.aeroprobe;
+
+import java.nio.file.*;
+import java.util.Locale;
+import java.util.concurrent.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+
+@EventBusSubscriber(modid="aeroprobe", value=Dist.CLIENT)
+public final class GodoneCityPreviewCapture {
+    private static final String DIR=System.getProperty("godone.city.capture.dir");
+    private static final Path SURVEY=Path.of("saves/AeronauticsDev/data/godone-city-preview-survey-v1.json");
+    private static final ExecutorService writer=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"City-preview-frame-writer");t.setDaemon(true);return t;});
+    private static final ArrayBlockingQueue<Boolean> slot=new ArrayBlockingQueue<>(2);
+    private static long arm=0, start=0, last=0;
+    private static int frame=0;
+    private static boolean done=false, failed=false, respawned=false;
+    private static String observed;
+    private static Object atlasConfig;
+    private static final java.util.Map<java.lang.reflect.Field,Boolean> atlasVisibility=new java.util.LinkedHashMap<>();
+    private static void hideMinimap() {
+        try {
+            atlasConfig=Class.forName("dev.tysontheember.embersatlas.client.AtlasClient").getMethod("config").invoke(null);
+            for(String name:new String[]{"minimapEnabled","waypointBeams","waypointsInWorld"}){
+                var f=atlasConfig.getClass().getField(name);
+                atlasVisibility.put(f,f.getBoolean(atlasConfig));
+                f.setBoolean(atlasConfig,false);
+            }
+            System.out.println("GODONE_CITY_CAPTURE HUD_TEMPORARY_HIDE fields="+atlasVisibility.size());
+        } catch(ReflectiveOperationException|RuntimeException ignored) {}
+    }
+    private static void restoreMinimap() {
+        for(var entry:atlasVisibility.entrySet()){
+            try{entry.getKey().setBoolean(atlasConfig,entry.getValue());}
+            catch(ReflectiveOperationException|RuntimeException ignored){}
+        }
+        atlasVisibility.clear();
+    }
+    @SubscribeEvent public static void groundCameraTilt(RenderFrameEvent.Pre event){
+        if(DIR==null||done||failed||start==0||!GodoneCitySpectator.ready)return;
+        var mc=Minecraft.getInstance();
+        if(mc.player==null||mc.screen!=null)return;
+        double sec=(System.nanoTime()-start)/1_000_000_000.0;
+        if(GodoneCitySpectator.foundationShot())return;
+        double t=Math.max(0,Math.min(1,(sec-4)/8));
+        if(sec>15)t=Math.max(0,Math.min(1,(20-sec)/5));
+        double smooth=t*t*(3-2*t);
+        float pitch=(float)(5-77*smooth);
+        mc.player.setXRot(pitch);
+        mc.player.xRotO=pitch;
+    }
+    @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post e) {
+        if(DIR==null) return;
+        var mc=Minecraft.getInstance();
+        if(Files.isRegularFile(Path.of(DIR,"stop.clean"))) {
+            try { Files.delete(Path.of(DIR,"stop.clean")); }
+            catch(Exception ex) { return; }
+            System.out.println("GODONE_CITY_CAPTURE Native graceful shutdown requested");
+            restoreMinimap(); mc.stop(); return;
+        }
+        if(done||failed) return;
+        String conditions= "game="+(mc.level!=null&&mc.player!=null)+" screen="+(mc.screen==null?"none":mc.screen.getClass().getSimpleName())+" overlay="+(mc.getOverlay()==null?"none":mc.getOverlay().getClass().getSimpleName())+" survey="+Files.isRegularFile(SURVEY);
+        if(!conditions.equals(observed)){observed=conditions;System.out.println("GODONE_CITY_CAPTURE STATE "+conditions);}
+        if(mc.level==null||mc.player==null||mc.getOverlay()!=null) return;
+        if(!respawned&&mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen) {
+            respawned=true;
+            mc.player.respawn();
+            mc.setScreen(null);
+            System.out.println("GODONE_CITY_CAPTURE NATIVE_RESPAWN");
+            return;
+        }
+        if(!Files.isRegularFile(SURVEY) || !GodoneCitySpectator.ready) return;
+        if(mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) {
+            mc.setScreen(null); return;
+        }
+        if(mc.screen!=null) return;
+        long now=System.nanoTime();
+        if(arm==0) { hideMinimap(); mc.getToasts().clear(); arm=now; System.out.println("GODONE_CITY_CAPTURE ARM");return; }
+        if(now-arm<4_000_000_000L) return;
+        if(start==0) start=now;
+        long elapsed=(now-start)/1_000_000L;
+        long length=GodoneCitySpectator.foundationShot()?10_000:20_000;
+        if(elapsed>=length&&slot.isEmpty()) {
+            done=true; restoreMinimap(); GodoneCitySpectator.complete=true;
+            try { Files.writeString(Path.of(DIR,"capture.done"),Integer.toString(frame)); }
+            catch(Exception ex) { System.err.println("GODONE_CITY_CAPTURE END_ERROR "+ex); }
+            System.out.println("GODONE_CITY_CAPTURE DONE realFrames="+frame);
+            return;
+        }
+        if(elapsed>=length || now-last<90_000_000L||!slot.offer(Boolean.TRUE)) return;
+        last=now;
+        try {
+            int id=frame++;
+            var captured=Screenshot.takeScreenshot(mc.getMainRenderTarget());
+            writer.submit(()->{
+                try(captured) { captured.writeToFile(Path.of(DIR,String.format(Locale.ROOT,"%05d-%05d.png",id,elapsed))); }
+                catch(Exception ex) { System.err.println("GODONE_CITY_CAPTURE FRAME_ERROR "+ex); }
+                finally { slot.poll(); }
+            });
+        } catch(RuntimeException ex) {
+            slot.poll(); failed=true; System.err.println("GODONE_CITY_CAPTURE READBACK_ERROR "+ex);
+        }
+    }
+}
