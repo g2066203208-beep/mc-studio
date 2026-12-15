@@ -122,13 +122,13 @@ public final class ArmorWhiteModel {
         var exterior=new ArrayList<Part>();
         var hanging=new ArrayList<Part>();
         add(a,"head.shell","head","Outer skull silhouette; open at underside",Shape.OPEN_SHELL,0,28.40,0,head+fit,8.60,8.75+fit,0,2);
-        add(a,"head.brow","head","Frames the upper edge of the eye opening",Shape.VOLUME,0,31.69,-4.29,7.90,.85,.70,0,-1);
+        add(exterior,"head.brow","head","Frames the upper edge of the eye opening",Shape.VOLUME,0,31.69,-4.29,7.90,.85,.70,0,-1);
         if(p.helmet()==Helmet.CREST)
-            add(a,"head.ridge","head","Raised central crown silhouette",Shape.VOLUME,0,33.3+fit,0,(1.25+fit)*outerScale,(1.4+fit)*trim,6.65*outerScale,8+23*fit,-1);
+            add(exterior,"head.ridge","head","Raised central crown silhouette",Shape.VOLUME,0,33.3+fit,0,(1.25+fit)*outerScale,(1.4+fit)*trim,6.65*outerScale,8+23*fit,-1);
         if(p.helmet()==Helmet.HOOD)
-            add(a,"head.hood_tail","head","Rear drape; face opening remains clear",Shape.THIN_SHEET,0,25.6,4.6,8.25*outerScale,6.2*trim,MIN_D,0,-1);
+            add(hanging,"head.hood_tail","head","Rear drape; face opening remains clear",Shape.THIN_SHEET,0,25.6,4.6,8.25*outerScale,6.2*trim,MIN_D,0,-1);
         if(p.faceGuard())
-            add(a,"head.guard","head","Narrow center nose guard; eyes remain clear laterally",Shape.VOLUME,0,27.65,-4.8,1.1+fit,4.25,.60,0,-1);
+            add(exterior,"head.guard","head","Narrow center nose guard; eyes remain clear laterally",Shape.VOLUME,0,27.65,-4.8,1.1+fit,4.25,.60,0,-1);
         add(a,"torso.shell","torso","Core torso coverage",Shape.OPEN_SHELL,0,18,0,torso+fit,12,4.8+d,0,2);
         add(exterior,"torso.plate","torso","Forward outer plate; independent of shoulder motion",Shape.OPEN_SHELL,0,20.55,-2.45,7.65,5.35,d*.24+.16,0,3);
         for(int side:new int[]{-1,1}){
@@ -138,8 +138,8 @@ public final class ArmorWhiteModel {
             int plates=1+p.shoulder().ordinal();
             for(int i=0;i<plates;i++)
                 add(exterior,s+".plate"+i,"arm_"+s,"Overlapping shoulder silhouette",Shape.OPEN_SHELL,x+side*(i*.29+offset),23.35-i*.93,-2.40,(4.60+d+i*.17)*outerScale,1.65+i*.18,(.40+d*.40)*outerScale,side*(8+i*8+offset*13),2);
-            add(a,s+".leg","leg_"+s,"Leg-following greave with knee clearance",Shape.OPEN_SHELL,side*2.1,7.05,0,4.05+d,8.7,4.35+d,0,3);
-            add(a,s+".boot","leg_"+s,"Closed toe volume",Shape.VOLUME,side*2.1,1.50,-.48,4.21+d,3.10,5.48+d,0,-1);
+            add(a,s+".leg","leg_"+s,"Leg-following greave with knee clearance",Shape.OPEN_SHELL,side*2.1,7.05,0,Math.min(4.08,4.05+d),8.7,4.35+d,0,3);
+            add(a,s+".boot","leg_"+s,"Closed toe volume",Shape.VOLUME,side*2.1,1.29,-.48,Math.min(4.08,4.21+d),2.63,5.48+d,0,-1);
             if(p.weight()!=Weight.LIGHT)
                 add(hanging,s+".skirt","leg_"+s,"Offset skirt plate, separate from greave",Shape.OPEN_SHELL,side*(4.3+offset),14.05-2.4*trim,0,(1.2+d)*outerScale,4.8*trim,(.48+d*.45)*outerScale,side*(8+fit*21),2);
         }

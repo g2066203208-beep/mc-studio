@@ -92,6 +92,17 @@ public final class ArmorWhiteModelTest {
               "explicit pendant emits separate flat geometry");
         check(!toObj(a).contains("torso.pendant"),"pendant is opt in");
         check(!toObj(withPendant).equals(toObj(a)),"pendant changes export");
+        var headOrder=a.parts().stream().map(Part::id).toList();
+        for(String headPart:List.of("head.brow","head.guard","head.ridge"))
+            check(headOrder.indexOf(headPart)>headOrder.indexOf("right.boot"),"head exterior after complete base "+headPart);
+        var hood=create(fromPlannerOutput(PLAN.replace("CREST","HOOD"),123));
+        var hoodOrder=hood.parts().stream().map(Part::id).toList();
+        check(hoodOrder.indexOf("head.hood_tail")>hoodOrder.indexOf("right.plate0"),"hood tail after exterior phase");
+        var byId=new HashMap<String,Part>();
+        a.parts().forEach(q->byId.put(q.id(),q));
+        check(!ArmorLayerAssembly.blocked(byId.get("left.boot"),byId.get("right.boot")),"paired boots clear");
+        check(!ArmorLayerAssembly.blocked(byId.get("left.leg"),byId.get("right.leg")),"paired greaves clear");
+        check(!ArmorLayerAssembly.blocked(byId.get("left.leg"),byId.get("left.boot")),"boot/greave vertical clearance");
         Files.createDirectories(Path.of("build/examples"));
         Files.writeString(Path.of("build/examples/language-long-large-fur-no-cape.obj"),toObj(a));
         Files.writeString(Path.of("build/examples/world-cold-forge.obj"),toObj(c));

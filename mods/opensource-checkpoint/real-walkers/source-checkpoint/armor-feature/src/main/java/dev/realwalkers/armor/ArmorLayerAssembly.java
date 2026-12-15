@@ -37,9 +37,10 @@ final class ArmorLayerAssembly {
         for(Part part:candidates){
             Part fitted=null;
             for(int i=0;i<=12;i++){
-                double dir=part.id().contains("mantle")||part.id().contains("pile")?1:-1;
+                double dir=part.id().contains("mantle")||part.id().contains("pile")||part.id().equals("head.hood_tail")?1:-1;
+                boolean crown=part.id().equals("head.ridge");
                 Part trial=i==0?part:new Part(part.id(),part.slot(),part.purpose(),part.shape(),
-                    part.x(),part.y(),part.z()+dir*.25*i,part.dx(),part.dy(),part.dz(),part.turn(),part.omittedFace());
+                    part.x(),part.y()+(crown?.25*i:0),part.z()+(crown?0:dir*.25*i),part.dx(),part.dy(),part.dz(),part.turn(),part.omittedFace());
                 if(occupied.stream().noneMatch(old->blocked(trial,old))){fitted=trial;break;}
             }
             if(fitted==null)omitted.add(part.id());
