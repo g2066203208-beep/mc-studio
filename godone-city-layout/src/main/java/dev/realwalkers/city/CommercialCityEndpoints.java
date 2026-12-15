@@ -6,6 +6,23 @@ import java.util.*;
 public final class CommercialCityEndpoints {
     private CommercialCityEndpoints(){}
     public record Plan(CityPlanner.City first, CityPlanner.City second) {}
+    /** Stable per-world, per-city draw; never rerolled merely because terrain is inconvenient. */
+    public static int drawSize(long seed,String cityId,int min,int max){
+        if(min<500||max>600||min>max||cityId==null||!cityId.matches("[a-z0-9_:-]{1,96}"))
+            throw new IllegalArgumentException("Invalid commercial city size range or ID");
+        long key=0xcbf29ce484222325L;
+        for(int i=0;i<cityId.length();i++)key=(key^cityId.charAt(i))*0x100000001b3L;
+        return new SplittableRandom(seed^Long.rotateLeft(key,31)).nextInt(min,max+1);
+    }
+    public static int requestedSize(long seed,String cityId,String spec){
+        if("auto".equals(spec))return drawSize(seed,cityId,500,600);
+        var r=spec.split(":",-1);
+        if(r.length==2)return drawSize(seed,cityId,Integer.parseInt(r[0]),Integer.parseInt(r[1]));
+        if(r.length!=1)throw new IllegalArgumentException("Expected auto, min:max, or an explicit size");
+        int v=Integer.parseInt(spec);
+        if(v<500||v>600)throw new IllegalArgumentException("Expected 500–600 chunks");
+        return v;
+    }
     public static Optional<Plan> define(long seed, CityPlanner.Request a, CityPlanner.Request b,
             Collection<CityPlanner.Tile> measured, Set<CityPlanner.Point> rough) {
         checkSize(a);checkSize(b);

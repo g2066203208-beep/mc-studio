@@ -56,3 +56,9 @@ After the two endpoint territories are available, it explores a coarse lattice
 and probes the middle of each proposed span, excludes occupied city footprints,
 and refuses observed water and steep spans. This is an exploratory centerline
 for a later on-site road survey, never permission to pave from estimated data.
+
+Use `auto` for normal large city sizing (inclusive 500–600 chunks), or an
+explicit subrange such as `520:590`. Each ID draws from its own deterministic
+random stream based on the save seed and city ID. Retry and terrain adjustment
+do not change the draw. A fixed integer remains available for reproducible QA,
+not as the default for commercial cities.

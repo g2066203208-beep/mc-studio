@@ -36,7 +36,7 @@ final class CommercialEndpointSurvey {
             var r=new ArrayList<CityPlanner.Request>();
             for(String l:lines){
                 var row=l.strip().split("\\s+");if(row.length!=4)return;
-                int size=Integer.parseInt(row[3]);if(size<500||size>600)return;
+                int size=CommercialCityEndpoints.requestedSize(e.getServer().overworld().getSeed(),row[0],row[3]);
                 r.add(new CityPlanner.Request(row[0],Integer.parseInt(row[1]),Integer.parseInt(row[2]),size));
             }
             output=Path.of(dir,"commercial-endpoints.json");if(Files.exists(output))return;
