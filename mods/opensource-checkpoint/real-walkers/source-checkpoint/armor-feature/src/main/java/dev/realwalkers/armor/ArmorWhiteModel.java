@@ -158,8 +158,13 @@ public final class ArmorWhiteModel {
         }
         if(a.size()>Integer.parseInt(profile.getProperty("productionMaxPieces")) ||
             a.stream().map(Part::id).distinct().count()!=a.size()) throw new IllegalStateException("Invalid model parts");
-        String fingerprint=hex(objText(a));
-        return new Model(p,a,fingerprint);
+        return assembled(p,a);
+    }
+    static Model assembled(Plan unchanged,List<Part> parts){
+        if(parts.size()>Integer.parseInt(learningProfile().getProperty("productionMaxPieces"))
+           || parts.stream().map(Part::id).distinct().count()!=parts.size())
+            throw new IllegalArgumentException("Invalid assembled model parts");
+        return new Model(unchanged,parts,hex(objText(parts)));
     }
     private static String hex(String mesh){
         try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(mesh.getBytes(StandardCharsets.UTF_8)));}

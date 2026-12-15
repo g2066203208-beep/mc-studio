@@ -39,10 +39,48 @@ public final class ArmorWhiteModelTest {
         catch(IllegalArgumentException expected){}
         try{fromPlannerOutput(PLAN+"script=untrusted\n",1);throw new AssertionError("unknown field trusted");}
         catch(IllegalArgumentException expected){}
+        var cloth=dev.realwalkers.material.PixelFacetMaterials.Material.CLOTH;
+        var role=new dev.realwalkers.material.PixelFacetMaterials.Role(cloth,
+            dev.realwalkers.material.PixelFacetMaterials.Feature.FOLD,
+            dev.realwalkers.material.PixelFacetMaterials.Light.UPPER_LEFT,0x394048,12);
+        String request="只改史蒂夫面罩，不动头盔和其余装备，窄视缝、折边，暗金";
+        var patch=ArmorDesignPlanner.editSteveMask(request,a,d,role);
+        check(patch.alex()==d && patch.steve().plan()==a.plan(),"Alex and all original plan fields unchanged");
+        check(patch.steve().parts().stream().filter(p->!p.id().startsWith("head.mask.")).toList().equals(
+            a.parts().stream().filter(p->!p.id().equals("head.guard")).toList()),"non-mask geometry identical");
+        check(patch.editedMaskMaterials().values().stream().allMatch(r->r.material()==cloth),"material stays cloth");
+        check(patch.editedMaskMaterials().get("head.mask.lower").equals(role)
+              && patch.editedMaskMaterials().get("head.mask.lower_rim").rgb()==0x89682f,"only rims recolored");
+        check(patch.steve().geometryId().equals(ArmorDesignPlanner.editSteveMask(request,patch.steve(),d,role).steve().geometryId()),
+              "repeat is idempotent");
+        try{ArmorDesignPlanner.editSteveMask(request+"，重做整个头盔",a,d,role);throw new AssertionError("conflicting scope accepted");}
+        catch(IllegalArgumentException expected){}
+        try{ArmorDesignPlanner.editSteveMask(request.replace("只改史蒂夫","只改艾利克斯"),a,d,role);throw new AssertionError("wrong actor accepted");}
+        catch(IllegalArgumentException expected){}
+        for(String wording:List.of("整个头","整顶头盔","整个头甲")) {
+            var head=ArmorHeadEdit.fromDescription("重做史蒂夫"+wording+"，极低模，不动艾利克斯",a,d,role);
+            check(head.alex()==d && head.steve().plan()==a.plan(),"head scope preserves plan and Alex");
+            check(head.steve().parts().stream().filter(p->!p.id().startsWith("head.")).toList().equals(
+                a.parts().stream().filter(p->!p.id().startsWith("head.")).toList()),"head scope preserves body");
+            check(head.faces()==13 && head.materials().size()==5 && head.materials().values().stream().allMatch(role::equals),
+                "13 exported head faces and original material");
+        }
+        try{ArmorHeadEdit.fromDescription(request,a,d,role);throw new AssertionError("mask only matched whole head");}
+        catch(IllegalArgumentException expected){}
+        var guardContext=new ArmorSeriesNaming.Context(ArmorSeriesNaming.Character.DILIGENT,
+            ArmorSeriesNaming.Profession.GUARD,ArmorSeriesNaming.Duty.SUSTAINED_WATCH,ArmorSeriesNaming.Scene.GATE_NIGHT_WATCH);
+        var guardTitle=ArmorSeriesNaming.name(ArmorSeriesNaming.Origin.ORIGINAL_SERIES,guardContext,Optional.empty());
+        check(guardTitle.orElseThrow().idiom().equals("有备无患"),"fit from role and scene");
+        check(ArmorSeriesNaming.name(ArmorSeriesNaming.Origin.ACQUIRED,guardContext,Optional.empty()).isEmpty(),"do not rename acquired armor");
+        check(ArmorSeriesNaming.name(ArmorSeriesNaming.Origin.EXISTING_VARIANT,guardContext,guardTitle)==guardTitle,"preserve established identity");
+        check(ArmorSeriesNaming.name(ArmorSeriesNaming.Origin.ORIGINAL_SERIES,
+            new ArmorSeriesNaming.Context(ArmorSeriesNaming.Character.COOPERATIVE,ArmorSeriesNaming.Profession.GUARD,
+                ArmorSeriesNaming.Duty.SUSTAINED_WATCH,ArmorSeriesNaming.Scene.GATE_NIGHT_WATCH),Optional.empty()).isEmpty(),
+            "profession and scene alone do not force a title");
         Files.createDirectories(Path.of("build/examples"));
         Files.writeString(Path.of("build/examples/language-long-large-fur-no-cape.obj"),toObj(a));
         Files.writeString(Path.of("build/examples/world-cold-forge.obj"),toObj(c));
         Files.writeString(Path.of("build/examples/small-short-smooth.obj"),toObj(small));
-        System.out.printf("PASS 13 checks | descriptive %d parts | world %d parts | contrast %d parts%n",a.parts().size(),c.parts().size(),small.parts().size());
+        System.out.printf("PASS armor and scoped Steve mask checks | descriptive %d parts | world %d parts | contrast %d parts%n",a.parts().size(),c.parts().size(),small.parts().size());
     }
 }

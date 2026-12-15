@@ -30,6 +30,10 @@ public final class ArmorDesignPlanner {
         If this vocabulary cannot represent the requested silhouette, return UNSUPPORTED.
         """;
 
+    public static ArmorMaskEdit.Result editSteveMask(String description,Model steve,Model alex,
+        dev.realwalkers.material.PixelFacetMaterials.Role originalMask) {
+        return ArmorMaskEdit.redesignSteve(steve,alex,originalMask,ArmorMaskEdit.fromDescription(description));
+    }
     public static Model fromDescription(String description,long seed,LanguagePlanner language,Set<String> registry) {
         Objects.requireNonNull(language);
         if(description==null || description.isBlank() || description.length()>1000)
