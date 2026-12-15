@@ -36,6 +36,9 @@ class InnerWallCheck {
         square.add(centre);
         if(!ExteriorWallModules.outline(square).orElseThrow().hasCompleteLegalInterior())
             throw new AssertionError("full legal interior");
+        var band=ExteriorWallModules.footprint(square).orElseThrow();
+        if(band.stream().flatMap(m->m.pieces().stream()).anyMatch(q->!square.contains(new CityPlanner.Point(q.x()>>4,q.z()>>4))))
+            throw new AssertionError("footprint extends outside claim");
         System.out.println("Inner wall: inset on negative chunks, closed single footprint, one gate, unsafe ground rejected");
     }
 }

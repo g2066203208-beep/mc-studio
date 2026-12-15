@@ -47,7 +47,7 @@ public final class GodoneDioramaLayer implements DioramaAddon {
                 outer.replace(layer.build()); snapshot=current;
                 LogUtils.getLogger().info("GODONE_DIORAMA_TERRITORY edges={}",current.foundingCity().size());
             }
-            var p=mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-villager-inner-wall-v1.json");
+            var p=mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-villager-exterior-wall-v1.json");
             if(!Files.isRegularFile(p)||Files.size(p)>500_000)return;
             long version=Files.getLastModifiedTime(p).toMillis();
             if(version==wallVersion)return;

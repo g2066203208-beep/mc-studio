@@ -40,10 +40,11 @@ final class VillagerCityAutoBoundary {
                     return;
                 }
                 var c=r.orElseThrow();
-                var doc=new Gson().toJson(Map.of("phase","LAYOUT_ONLY","placementMode","AUTO_PASTORAL_FIRST_VILLAGER",
+                var doc=new Gson().toJson(Map.of("phase","LAYOUT_ONLY","placementMode","AUTO_PASTORAL_COHESIVE_TERRITORY",
                     "surveyRequired",true,"site",c.site(),"plan",c.plan()));
                 if(CityStartupAdapter.publish(output,doc)){
                     CityBoundaryState.useLayout(doc,s.overworld().getSeed());
+                    publishFootprint(output.getParent(),c.plan());
                     var city=c.plan().cities().getFirst();
                     LogUtils.getLogger().info("GODONE_VILLAGER_AUTO_BOUNDARY_READY chunks={} edges={} water={} wooded={} mode=PRELIMINARY_NO_BLOCK_WRITES",
                         city.cells().size(),city.enclosure().size(),c.water(),c.woods());
@@ -53,16 +54,27 @@ final class VillagerCityAutoBoundary {
             if(attempted)return;
             attempted=true;owner=s;
             var dir=s.getWorldPath(LevelResource.ROOT).resolve("data");
-            output=dir.resolve("godone-villager-pastoral-boundary-v2.json");
+            output=dir.resolve("godone-villager-cohesive-territory-v3.json");
             if(Files.isRegularFile(output,LinkOption.NOFOLLOW_LINKS)){
-                CityBoundaryState.useLayout(Files.readString(output),s.overworld().getSeed());
+                var doc=Files.readString(output);
+                CityBoundaryState.useLayout(doc,s.overworld().getSeed());
+                var existing=new Gson().fromJson(com.google.gson.JsonParser.parseString(doc).getAsJsonObject().get("plan"),CityPlanner.Plan.class);
+                publishFootprint(output.getParent(),existing);
                 return;
             }
             var level=s.overworld();var pos=level.getSharedSpawnPos();
             long seed=level.getSeed();
             int size=CommercialCityEndpoints.drawSize(seed,ID,500,600);
             worker=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"Godone-villager-natural-boundary");t.setDaemon(true);t.setPriority(Thread.MIN_PRIORITY);return t;});
-            job=CompletableFuture.supplyAsync(()->choose(level,seed,pos.getX()>>4,pos.getZ()>>4,size),worker);
+            var former=dir.resolve("godone-villager-pastoral-boundary-v2.json");
+            if(Files.isRegularFile(former,LinkOption.NOFOLLOW_LINKS)){
+                var old=com.google.gson.JsonParser.parseString(Files.readString(former)).getAsJsonObject();
+                var plan=new Gson().fromJson(old.get("plan"),CityPlanner.Plan.class);
+                var site=new Gson().fromJson(old.get("site"),PlainsEcologyScout.Site.class);
+                if(plan.seed()!=seed)throw new IllegalStateException("Pastoral survey belongs to another seed");
+                job=CompletableFuture.supplyAsync(()->TerritoryShape.compact(plan,p->surveyReserve(level,p),500,600)
+                    .map(result->candidate(site,result)),worker);
+            }else job=CompletableFuture.supplyAsync(()->choose(level,seed,pos.getX()>>4,pos.getZ()>>4,size),worker);
             LogUtils.getLogger().info("GODONE_VILLAGER_AUTO_START required_chunks={} derived_from_spawn=true",size);
         }catch(Exception ex){
             if(worker!=null){worker.shutdownNow();worker=null;}job=null;
@@ -114,7 +126,32 @@ final class VillagerCityAutoBoundary {
         if(water+woods>size*0.45)return Optional.empty();
         var site=new PlainsEcologyScout.Site(core.x(),core.z(),maximum,minimum,0,raw.size()-waterTotal,
             waterTotal,raw.size(),16*Math.hypot(core.x()-x,core.z()-z));
-        return Optional.of(new Candidate(site,result,water,woods));
+        return TerritoryShape.compact(result,p->surveyReserve(level,p),500,600).map(plan->candidate(site,plan));
+    }
+    private static void publishFootprint(Path data,CityPlanner.Plan plan)throws java.io.IOException {
+        var file=data.resolve("godone-villager-exterior-wall-footprint-v1.json");
+        if(Files.isRegularFile(file))return;
+        var owned=plan.cities().getFirst().cells().stream().map(CityPlanner.Cell::point)
+            .collect(java.util.stream.Collectors.toSet());
+        var modules=ExteriorWallModules.footprint(owned);
+        if(modules.isEmpty()){
+            LogUtils.getLogger().warn("GODONE_OUTER_WALL_DEFERRED invalid footprint or illegal interior");
+            return;
+        }
+        var result=modules.orElseThrow();
+        if(CityStartupAdapter.publish(file,new Gson().toJson(Map.of("status","FOOTPRINT_ONLY",
+            "modules",result,"seed",plan.seed(),"holes",0))))
+            LogUtils.getLogger().info("GODONE_OUTER_WALL_FOOTPRINT modules={} columns={} no_block_writes=true",
+                result.size(),result.stream().mapToInt(m->m.pieces().size()).sum());
+    }
+    private static Candidate candidate(PlainsEcologyScout.Site site,CityPlanner.Plan plan){
+        var cells=plan.cities().getFirst().cells();
+        return new Candidate(site,plan,(int)cells.stream().filter(c->c.use()==CityPlanner.Use.WATER_RESERVE).count(),
+            (int)cells.stream().filter(c->c.use()==CityPlanner.Use.WOODLAND_RESERVE).count());
+    }
+    private static CityPlanner.Cell surveyReserve(ServerLevel l,CityPlanner.Point p){
+        var t=PlainsEcologyScout.estimate(l,p.x(),p.z());
+        return t==null?null:new CityPlanner.Cell(p,t.y(),t.water()?CityPlanner.Use.WATER_RESERVE:CityPlanner.Use.WOODLAND_RESERVE);
     }
     private void stop(ServerStoppingEvent e){
         if(job!=null){job.cancel(true);job=null;}

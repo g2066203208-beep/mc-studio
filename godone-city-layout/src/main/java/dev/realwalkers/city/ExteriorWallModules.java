@@ -27,6 +27,47 @@ public final class ExteriorWallModules {
         public boolean hasCompleteLegalInterior(){return enclosedUnclaimed.isEmpty();}
     }
 
+    /** Thickens concave joins to avoid diagonal leaks; produces a 4-connected outer wall footprint. */
+    public static Optional<List<CityChunkModules.Segment<CityPlanner.Point>>> footprint(Set<CityPlanner.Point> claimed){
+        var o=outline(claimed).orElse(null);
+        if(o==null||!o.hasCompleteLegalInterior())return Optional.empty();
+        var ring=new HashSet<CityPlanner.Point>();
+        // All blocks within a few positions of an external face are in the owning edge chunk.
+        var borderChunks=new HashSet<CityPlanner.Point>();
+        for(var f:o.orderedExterior()){
+            var p=f.chunk();borderChunks.add(p);
+            for(var d:CityPlanner.Side.values()){
+                var n=d.from(p);if(claimed.contains(n))borderChunks.add(n);
+            }
+        }
+        for(var p:borderChunks)for(int dz=0;dz<16;dz++)for(int dx=0;dx<16;dx++){
+            int x=p.x()*16+dx,z=p.z()*16+dz;
+            if(!inset(claimed,x,z))continue;
+            boolean neighborOutside=false;
+            for(int v=-1;v<=1;v++)for(int u=-1;u<=1;u++)
+                if(!inset(claimed,x+u,z+v))neighborOutside=true;
+            if(neighborOutside)ring.add(new CityPlanner.Point(x,z));
+        }
+        if(ring.isEmpty())return Optional.empty();
+        var seen=new HashSet<CityPlanner.Point>();var q=new ArrayDeque<CityPlanner.Point>();
+        var start=ring.iterator().next();q.add(start);seen.add(start);
+        while(!q.isEmpty()){
+            var p=q.remove();
+            for(var d:CityPlanner.Side.values()){
+                var n=d.from(p);
+                if(ring.contains(n)&&seen.add(n))q.add(n);
+            }
+        }
+        if(seen.size()!=ring.size())return Optional.empty();
+        var stable=ring.stream().sorted(Comparator.comparingInt(CityPlanner.Point::x).thenComparingInt(CityPlanner.Point::z)).toList();
+        return Optional.of(CityChunkModules.partition(stable,CityPlanner.Point::x,CityPlanner.Point::z));
+    }
+    private static boolean inset(Set<CityPlanner.Point> claimed,int x,int z){
+        for(int v=-1;v<=1;v++)for(int u=-1;u<=1;u++)
+            if(!claimed.contains(new CityPlanner.Point((x+u)>>4,(z+v)>>4)))return false;
+        return true;
+    }
+
     public static Optional<Outline> outline(Set<CityPlanner.Point> claimed){
         if(claimed.isEmpty()||claimed.size()>1024)return Optional.empty();
         int minX=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
