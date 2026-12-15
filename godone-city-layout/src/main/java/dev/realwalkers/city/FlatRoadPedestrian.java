@@ -33,13 +33,16 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             .sized(.60f,1.8f).eyeHeight(1.62f).clientTrackingRange(10).updateInterval(2).build("godone:road_pedestrian"));
     private static final EntityDataAccessor<Integer> PROFILE=SynchedEntityData.defineId(FlatRoadPedestrian.class,EntityDataSerializers.INT);
     private static Route route;
+    private static final String[] TRAVEL_NAMES={"Kai","Noor"};
+    private long nextGreeting;
     private int direction, walkedCheck, reachedGate,positionSamples; private double lastLoggedZ=Double.NaN;
     public FlatRoadPedestrian(EntityType<? extends PathfinderMob> type,Level world){super(type,world);}
     public int skinIndex(){return entityData.get(PROFILE);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(PROFILE,0);}
-    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putInt("GodoneRoadDirection",direction);}
+    @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("GodoneRoadProfile",skinIndex());t.putInt("GodoneRoadDirection",direction);t.putLong("GodoneRoadNextGreeting",nextGreeting);
     @Override public void readAdditionalSaveData(CompoundTag t){
         super.readAdditionalSaveData(t);entityData.set(PROFILE,t.getInt("GodoneRoadProfile"));direction=t.getInt("GodoneRoadDirection")<0?-1:1;
+        nextGreeting=t.getLong("GodoneRoadNextGreeting");
     }
     @Override public boolean removeWhenFarAway(double distance){return false;}
 
@@ -189,6 +192,22 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             LogUtils.getLogger().warn("GODONE_NPC_ROAD_ID_RECOVERY_REFUSED",e);
         }
     }
+    /** Greeting does not reserve the lane: both native navigators keep advancing. */
+    private void greetApproaching(Route r){
+        long time=r.level.getGameTime();
+        if(time<nextGreeting||!onGround())return;
+        for(var other:r.level.getEntitiesOfClass(FlatRoadPedestrian.class,getBoundingBox().inflate(5,2,6))){
+            double dz=other.getZ()-getZ();
+            if(other==this||!other.onGround()||other.distanceToSqr(this)>5.5*5.5||
+                other.direction!=-direction||dz*direction<=0||time<other.nextGreeting||!hasLineOfSight(other))continue;
+            nextGreeting=time+1000;other.nextGreeting=time+1000;
+            getLookControl().setLookAt(other,27,20);other.getLookControl().setLookAt(this,27,20);
+            for(var p:r.level.players())if(p.distanceToSqr(this)<18*18)
+                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("<"+TRAVEL_NAMES[Math.floorMod(skinIndex(),TRAVEL_NAMES.length)]+"> 你好，路上顺利！"));
+            LogUtils.getLogger().info("GODONE_NPC_ROAD_GREETING first={} second={} facing=true gap={} paused_navigation=false",skinIndex(),other.skinIndex(),distanceTo(other));
+            return;
+        }
+    }
     @Override protected void customServerAiStep(){
         super.customServerAiStep();
         var r=route;
@@ -198,6 +217,7 @@ public final class FlatRoadPedestrian extends PathfinderMob {
             return;
         }
         if(++walkedCheck%17!=0)return;
+        greetApproaching(r);
         int z=getBlockZ(),id=skinIndex();
         if(direction==0)direction=id==0?-1:1;
         if(z<=r.north+1&&direction<0||z>=r.south-1&&direction>0){
