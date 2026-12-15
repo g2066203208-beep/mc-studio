@@ -43,7 +43,7 @@ public final class GodoneMapRoadEditor {
         String status="左键落点 · 中/右键拖地图 · 滚轮缩放 · 撤回可重选";
         private record Tile(int color,int time){}
         final LinkedHashMap<Long,Tile> tiles=new LinkedHashMap<>();
-        Button go,undo; boolean busy;
+        Button go,undo; boolean busy,draftOnly;
         Editor(double x,double z){super(Component.literal("Godone · 地图铺路"));cx=x;cz=z;}
         @Override public boolean isPauseScreen(){return false;}
         @Override protected void init(){
@@ -62,7 +62,7 @@ public final class GodoneMapRoadEditor {
         private int sx(double x){return (int)Math.round(mx()+(x-cx)*zoom);}
         private int sy(double z){return (int)Math.round(mz()+(z-cz)*zoom);}
         private boolean inside(double x,double y){return x>=lx&&x<rx&&y>=ly&&y<ry;}
-        private void updateButtons(){if(go!=null){go.active=!busy&&pts.size()>=2&&!trail.isEmpty();undo.active=!busy&&!pts.isEmpty();}}
+        private void updateButtons(){if(go!=null){go.active=!draftOnly&&!busy&&pts.size()>=2&&!trail.isEmpty();undo.active=!busy&&!pts.isEmpty();}}
         private void validateDraft(){
             trail=List.of();preview=List.of();
             if(pts.size()>1)try{trail=MapRoadEditorPlan.line(pts);preview=MapRoadEditorPlan.footprint(pts,0);status="草案："+(trail.size()-1)+" 格中心线，宽 5 格；确认后先预检。";}
@@ -71,6 +71,7 @@ public final class GodoneMapRoadEditor {
             updateButtons();
         }
         // Package-private read-only/interaction conveniences for an explicit developer UI proof.
+        void proofDraftOnly(){draftOnly=true;go.setMessage(Component.literal("只拍草案"));updateButtons();}
         int proofCount(){return pts.size();}
         boolean proofHasTemplate(){return !trail.isEmpty()&&!preview.isEmpty();}
         String proofStatus(){return status;}
@@ -83,7 +84,7 @@ public final class GodoneMapRoadEditor {
         boolean proofConfirmClick(){return go.active&&mouseClicked(go.getX()+5,go.getY()+5,0);}
         private void undo(){if(!busy&&!pts.isEmpty()){pts.removeLast();validateDraft();}}
         private void submit(){
-            if(busy||pts.size()<2||trail.isEmpty())return;
+            if(draftOnly||busy||pts.size()<2||trail.isEmpty())return;
             var mc=minecraft; var server=mc.getSingleplayerServer();var player=mc.player;
             if(server==null||player==null){status="仅单人世界可使用。";return;}
             busy=true;updateButtons();status="已提交当前路线，检查中……";
@@ -146,6 +147,10 @@ public final class GodoneMapRoadEditor {
             for(int z=Math.floorDiv(az,grid)*grid;z<=bz;z+=grid)gr.hLine(lx,rx,sy(z),0x4cffffff);
         }
         private void dot(GuiGraphics g,int x,int y,int r,int rgb){g.fill(x-r,y-r,x+r+1,y+r+1,rgb);}
+        /** Screen.render() draws its vanilla blur/menu backdrop immediately before widgets;
+         * our opaque map has already drawn its own backdrop and foreground, so do not blur it.
+         */
+        @Override public void renderBackground(GuiGraphics gr,int mouseX,int mouseY,float pt){}
         @Override public void render(GuiGraphics gr,int mouseX,int mouseY,float pt){
             gr.fill(0,0,width,height,0xff101923);
             gr.drawString(font,title,10,7,0xfff5cc81);

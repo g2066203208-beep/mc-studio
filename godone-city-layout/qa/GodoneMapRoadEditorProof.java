@@ -24,6 +24,7 @@ public final class GodoneMapRoadEditorProof {
     private static final boolean ARMED=Boolean.getBoolean("godone.mapRoad.proof");
     private static final String PATH=System.getProperty("godone.mapRoad.proof.dir","");
     private static final boolean QUIT=Boolean.getBoolean("godone.mapRoad.proof.quit");
+    private static final boolean DRAFT_ONLY=Boolean.getBoolean("godone.mapRoad.proof.draftOnly");
     private static int state,age;
     private static float restoreYaw,restorePitch;
     private static boolean aimed;
@@ -54,13 +55,14 @@ public final class GodoneMapRoadEditorProof {
                         var at=p.point(); var c=level.getChunkSource().getChunk(at.x()>>4,at.z()>>4,ChunkStatus.FULL,false);
                         if(c==null)return false;
                         int y=c.getHeight(Heightmap.Types.WORLD_SURFACE,at.x()&15,at.z()&15);
-                        return c.getBlockState(new BlockPos(at.x(),y,at.z())).is(Blocks.GRASS_BLOCK);
+                        var surface=c.getBlockState(new BlockPos(at.x(),y,at.z()));
+                        return surface.is(Blocks.GRASS_BLOCK)||(DRAFT_ONLY&&surface.is(Blocks.COARSE_DIRT));
                     }))chosen=q;
                 }
                 if(chosen==null){if(++age>240)fail("no fully visible new grass-only footprint near the player");return;}
                 GodoneMapRoadEditor.open(mc);
                 if(!(mc.screen instanceof GodoneMapRoadEditor.Editor ui)){fail("real F8 editor entry did not open");return;}
-                screen=ui;state=1;age=0;return;
+                screen=ui;if(DRAFT_ONLY)ui.proofDraftOnly();state=1;age=0;return;
             }
             if(state<5 && mc.screen!=screen){fail("editor closed before proof");return;}
             if(state==1 && ++age>20){
@@ -92,6 +94,12 @@ public final class GodoneMapRoadEditorProof {
                 }else if(status.startsWith("停止铺设")||++age>600){fail(status);}return;
             }
             if(state==5&&++age>25){state=6;return;}
+            if(state==8){
+                if(mc.screen==screen)mc.setScreen(null);
+                state=9;LogUtils.getLogger().info("GODONE_MAP_ROAD_DRAFT_ONLY_SCREENSHOT no_confirm=true no_block_writes=true");
+                if(QUIT)mc.stop();
+                return;
+            }
             if(state==7&&++age>60){state=9;if(QUIT)mc.stop();}
         }catch(RuntimeException ex){fail(ex.toString());}
     }
@@ -101,7 +109,7 @@ public final class GodoneMapRoadEditorProof {
         try(var s=Screenshot.takeScreenshot(mc.getMainRenderTarget())){
             s.writeToFile(path);
             if(state==6&&aimed&&mc.player!=null){mc.player.setYRot(restoreYaw);mc.player.setXRot(restorePitch);aimed=false;}
-            state=state==2?3:7;
+            state=state==2?(DRAFT_ONLY?8:3):7;
         }catch(Exception err){fail(err.toString());}
     }
 }
