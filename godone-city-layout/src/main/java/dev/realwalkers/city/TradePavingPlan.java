@@ -10,7 +10,14 @@ public final class TradePavingPlan {
     public static Optional<List<Paver>> plan(List<RoadSurfacePlanner.Step> path,
              Map<RoadSurfacePlanner.Point,RoadSurfacePlanner.Terrain> surveyed,
              Set<CityPlanner.Point> reservedChunks) {
-        if(path.size()<2)return Optional.empty();
+        return plan(path,surveyed,reservedChunks,2);
+    }
+
+    /** halfWidth=2 preserves the F8 five-block standard; wider modules use the same seams. */
+    public static Optional<List<Paver>> plan(List<RoadSurfacePlanner.Step> path,
+             Map<RoadSurfacePlanner.Point,RoadSurfacePlanner.Terrain> surveyed,
+             Set<CityPlanner.Point> reservedChunks,int halfWidth) {
+        if(halfWidth<1||halfWidth>8||path.size()<2)return Optional.empty();
         var footprint=new LinkedHashMap<RoadSurfacePlanner.Point,Paver>();
         var seen=new HashSet<RoadSurfacePlanner.Point>();
         var previous=path.getFirst();
@@ -23,11 +30,11 @@ public final class TradePavingPlan {
             int bx=Integer.signum(next.point().x()-s.point().x()),bz=Integer.signum(next.point().z()-s.point().z());
             if(i==0 || i==path.size()-1 || ax==bx && az==bz) {
                 int dx=i==0?bx:ax,dz=i==0?bz:az;
-                for(int w=-2;w<=2;w++)
-                    if(!include(s,-dz*w,dx*w,Math.abs(w)==2,surveyed,reservedChunks,footprint))return Optional.empty();
+                for(int w=-halfWidth;w<=halfWidth;w++)
+                    if(!include(s,-dz*w,dx*w,Math.abs(w)==halfWidth,surveyed,reservedChunks,footprint))return Optional.empty();
             }else{
-                for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
-                    if(!include(s,x,z,Math.max(Math.abs(x),Math.abs(z))==2,surveyed,reservedChunks,footprint))return Optional.empty();
+                for(int x=-halfWidth;x<=halfWidth;x++)for(int z=-halfWidth;z<=halfWidth;z++)
+                    if(!include(s,x,z,Math.max(Math.abs(x),Math.abs(z))==halfWidth,surveyed,reservedChunks,footprint))return Optional.empty();
             }
             previous=s;
         }

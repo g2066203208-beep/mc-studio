@@ -6,6 +6,9 @@ public final class MapRoadEditorPlan {
     public static final int MAX_POINTS=32, MAX_LENGTH=512, MAX_BLOCK_COORD=29_999_980;
     private MapRoadEditorPlan(){}
     public static List<RoadSurfacePlanner.Point> line(List<RoadSurfacePlanner.Point> points) {
+        return line(points,MAX_LENGTH);
+    }
+    private static List<RoadSurfacePlanner.Point> line(List<RoadSurfacePlanner.Point> points,int maxLength) {
         if(points.size()<2 || points.size()>MAX_POINTS)throw new IllegalArgumentException("2–32 waypoints are required.");
         var trail=new ArrayList<RoadSurfacePlanner.Point>(); var unique=new HashSet<RoadSurfacePlanner.Point>();
         long total=0;
@@ -18,7 +21,7 @@ public final class MapRoadEditorPlan {
             long dx=(long)b.x()-a.x(), dz=(long)b.z()-a.z(), ax=Math.abs(dx), az=Math.abs(dz);
             if(ax+az==0)throw new IllegalArgumentException("Consecutive waypoints coincide.");
             total+=ax+az;
-            if(total>MAX_LENGTH)throw new IllegalArgumentException("Road centreline limit: "+MAX_LENGTH+" blocks per build.");
+            if(total>maxLength)throw new IllegalArgumentException("Road centreline limit: "+maxLength+" blocks per build.");
             // Ordered crossings of each half-block grid line avoid disconnected diagonal steps.
             int x=a.x(), z=a.z();long ix=0,iz=0;
             while(ix<ax||iz<az) {
@@ -33,12 +36,22 @@ public final class MapRoadEditorPlan {
         return List.copyOf(trail);
     }
     public static List<TradePavingPlan.Paver> footprint(List<RoadSurfacePlanner.Point> points,int groundY) {
-        var centre=line(points);
+        return footprint(points,groundY,2);
+    }
+
+    public static List<TradePavingPlan.Paver> footprint(List<RoadSurfacePlanner.Point> points,int groundY,int halfWidth) {
+        return footprint(points,groundY,halfWidth,MAX_LENGTH);
+    }
+
+    static List<TradePavingPlan.Paver> footprint(List<RoadSurfacePlanner.Point> points,int groundY,int halfWidth,int maxLength) {
+        if(maxLength<MAX_LENGTH||maxLength>4096)throw new IllegalArgumentException("Road module length outside bounds");
+        if(halfWidth<1||halfWidth>8)throw new IllegalArgumentException("Road half-width outside module bounds");
+        var centre=line(points,maxLength);
         var surface=new HashMap<RoadSurfacePlanner.Point,RoadSurfacePlanner.Terrain>();
         var g=new RoadSurfacePlanner.Terrain(groundY,true);
-        for(var p:centre)for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
+        for(var p:centre)for(int x=-halfWidth;x<=halfWidth;x++)for(int z=-halfWidth;z<=halfWidth;z++)
             surface.put(new RoadSurfacePlanner.Point(p.x()+x,p.z()+z),g);
-        return TradePavingPlan.plan(centre.stream().map(p->new RoadSurfacePlanner.Step(p,groundY)).toList(),surface,Set.of())
+        return TradePavingPlan.plan(centre.stream().map(p->new RoadSurfacePlanner.Step(p,groundY)).toList(),surface,Set.of(),halfWidth)
             .orElseThrow(()->new IllegalArgumentException("Existing five-wide trade-road module cannot join these points."));
     }
 }
