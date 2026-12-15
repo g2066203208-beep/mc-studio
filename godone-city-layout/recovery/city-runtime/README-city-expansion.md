@@ -71,9 +71,8 @@ around each candidate, producing preliminary generator samples. A real-world
 visit is required before drawing construction zones; the scout places no blocks.
 
 For ReTerraForged, the first-villager auto boundary starts with the native
-spawn after the first player joins, searches natural plains and chooses
-a deterministic 500–600-chunk outline. It requires retained water and
-woodland inside the outline, and persists its selection once for that world's
+spawn after the first player joins, accepts pastoral flower forest, prairie and rolling hills around native spawn and chooses
+a deterministic 500–600-chunk outline. It keeps identified waters and woodland reserves where present, and persists its selection once for that world's
 seed. The normal Godone registration and singleplayer dev registration use
 the same module. Only a boundary is shown; estimates never authorize block
 placement, player movement, city buildings or intercity roads.

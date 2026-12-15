@@ -36,11 +36,11 @@ final class VillagerCityAutoBoundary {
             if(job!=null&&s==owner&&job.isDone()){
                 var r=job.join();job=null;worker.shutdown();worker=null;
                 if(r.isEmpty()){
-                    LogUtils.getLogger().info("GODONE_VILLAGER_AUTO_DEFERRED no_large_plains_ecology");
+                    LogUtils.getLogger().info("GODONE_VILLAGER_AUTO_DEFERRED no_large_pastoral_footprint");
                     return;
                 }
                 var c=r.orElseThrow();
-                var doc=new Gson().toJson(Map.of("phase","LAYOUT_ONLY","placementMode","AUTO_PLAINS_FIRST_VILLAGER",
+                var doc=new Gson().toJson(Map.of("phase","LAYOUT_ONLY","placementMode","AUTO_PASTORAL_FIRST_VILLAGER",
                     "surveyRequired",true,"site",c.site(),"plan",c.plan()));
                 if(CityStartupAdapter.publish(output,doc)){
                     CityBoundaryState.useLayout(doc,s.overworld().getSeed());
@@ -53,7 +53,7 @@ final class VillagerCityAutoBoundary {
             if(attempted)return;
             attempted=true;owner=s;
             var dir=s.getWorldPath(LevelResource.ROOT).resolve("data");
-            output=dir.resolve("godone-villager-auto-boundary-v1.json");
+            output=dir.resolve("godone-villager-pastoral-boundary-v2.json");
             if(Files.isRegularFile(output,LinkOption.NOFOLLOW_LINKS)){
                 CityBoundaryState.useLayout(Files.readString(output),s.overworld().getSeed());
                 return;
@@ -70,37 +70,51 @@ final class VillagerCityAutoBoundary {
         }
     }
     private static Optional<Candidate> choose(ServerLevel level,long seed,int x,int z,int size){
-        var search=PlainsEcologyScout.scan(level,x,z,192);
-        var cache=new HashMap<CityPlanner.Point,Optional<CityStartupAdapter.Terrain>>();
-        for(var area:search.sites()){
-            var dry=new ArrayList<CityPlanner.Tile>();
-            var land=new ArrayList<CityPlanner.Tile>();
-            var eco=new ArrayList<FirstTownEcology.GroundTile>();
-            int rad=17;
-            for(int dz=-rad;dz<=rad;dz++)for(int dx=-rad;dx<=rad;dx++){
-                if(Thread.currentThread().isInterrupted())throw new CancellationException();
-                var p=new CityPlanner.Point(area.x()+dx,area.z()+dz);
-                var h=cache.computeIfAbsent(p,q->Optional.ofNullable(PlainsEcologyScout.estimate(level,q.x(),q.z()))).orElse(null);
-                if(h==null)continue;
-                var t=new CityPlanner.Tile(h.x(),h.z(),h.y(),h.water(),h.woods());
-                land.add(t);
-                var ground=h.water()?FirstTownEcology.Ground.WATER:h.woods()?FirstTownEcology.Ground.WOOD:FirstTownEcology.Ground.OPEN;
-                // Single sample per chunk: do not present this as a measured slope or a placement clearance.
-                eco.add(new FirstTownEcology.GroundTile(p,h.y(),0,ground));
-                if(!h.water()&&!h.woods()&&Math.abs(h.y()-area.minDryY())<18)dry.add(t);
-            }
-            if(dry.size()<size*0.60)continue;
-            var core=FirstTownEcology.plan(eco,size);
-            if(core.isEmpty())continue;
-            var picked=core.orElseThrow().core();
-            var set=CityPlanner.plan(seed,List.of(new CityPlanner.Request(ID,picked.x(),picked.z(),size)),land);
-            if(set.cities().size()!=1||!set.deferred().isEmpty())continue;
-            var cells=set.cities().getFirst().cells();
-            int water=(int)cells.stream().filter(c->c.use()==CityPlanner.Use.WATER_RESERVE).count();
-            int woods=(int)cells.stream().filter(c->c.use()==CityPlanner.Use.WOODLAND_RESERVE).count();
-            if(water>0&&woods>0&&water+woods<=size*0.40)return Optional.of(new Candidate(area,set,water,woods));
+        var nativeSettings=level.getChunkSource();
+        if(!(nativeSettings.getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator generator))
+            return Optional.empty();
+        var sampler=nativeSettings.randomState().sampler();
+        var land=new ArrayList<CityPlanner.Tile>();
+        var eco=new ArrayList<FirstTownEcology.GroundTile>();
+        var raw=new HashMap<CityPlanner.Point,CityStartupAdapter.Terrain>();
+        int radius=17;
+        for(int dz=-radius;dz<=radius;dz++)for(int dx=-radius;dx<=radius;dx++){
+            if(Thread.currentThread().isInterrupted())throw new CancellationException();
+            var t=PlainsEcologyScout.estimate(level,x+dx,z+dz);
+            if(t!=null)raw.put(new CityPlanner.Point(t.x(),t.z()),t);
         }
-        return Optional.empty();
+        final var target=new CityPlanner.Point(x,z);
+        int minimum=Integer.MAX_VALUE,maximum=Integer.MIN_VALUE,waterTotal=0;
+        for(var e:raw.entrySet()){
+            var p=e.getKey();var t=e.getValue();
+            var biome=generator.getBiomeSource().getNoiseBiome(t.x()*4+2,t.y()>>2,t.z()*4+2,sampler);
+            boolean flowers=biome.is(net.minecraft.world.level.biome.Biomes.FLOWER_FOREST);
+            // A flower-forest biome is not entirely mature woodland. Reserve blocks of
+            // the biome for parks/woodland; no tree felling is implied anywhere.
+            boolean reserveWood=t.woods()&&(!flowers||Math.floorMod(Math.floorDiv(t.x(),4)+2*Math.floorDiv(t.z(),4),5)==0);
+            int slope=0;
+            for(var d:CityPlanner.Side.values()){
+                var neighbor=raw.get(d.from(p));
+                if(neighbor!=null&&!neighbor.water())slope=Math.max(slope,Math.abs(t.y()-neighbor.y()));
+            }
+            land.add(new CityPlanner.Tile(t.x(),t.z(),t.y(),t.water(),reserveWood));
+            if(t.water())waterTotal++;
+            else {minimum=Math.min(minimum,t.y());maximum=Math.max(maximum,t.y());}
+            if(Math.abs(t.x()-x)<=5&&Math.abs(t.z()-z)<=5)
+                eco.add(new FirstTownEcology.GroundTile(p,t.y(),slope,t.water()?FirstTownEcology.Ground.WATER:
+                    reserveWood?FirstTownEcology.Ground.WOOD:FirstTownEcology.Ground.OPEN));
+        }
+        var plane=FirstTownEcology.plan(eco,Math.min(120,size));
+        var core=plane.map(FirstTownEcology.Parish::core).orElse(target);
+        var result=CityPlanner.plan(seed,List.of(new CityPlanner.Request(ID,core.x(),core.z(),size)),land);
+        if(result.cities().size()!=1||!result.deferred().isEmpty())return Optional.empty();
+        var cells=result.cities().getFirst().cells();
+        int water=(int)cells.stream().filter(c->c.use()==CityPlanner.Use.WATER_RESERVE).count();
+        int woods=(int)cells.stream().filter(c->c.use()==CityPlanner.Use.WOODLAND_RESERVE).count();
+        if(water+woods>size*0.45)return Optional.empty();
+        var site=new PlainsEcologyScout.Site(core.x(),core.z(),maximum,minimum,0,raw.size()-waterTotal,
+            waterTotal,raw.size(),16*Math.hypot(core.x()-x,core.z()-z));
+        return Optional.of(new Candidate(site,result,water,woods));
     }
     private void stop(ServerStoppingEvent e){
         if(job!=null){job.cancel(true);job=null;}
