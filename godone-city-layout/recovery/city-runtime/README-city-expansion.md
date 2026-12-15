@@ -44,3 +44,8 @@ center chunk Z, size 500–600). Saved-terrain samples take precedence; the
 original generator fills survey gaps for the **territory proposal** only.
 Both exits face the other city and require two open approach chunks. No city
 blocks are placed; before paving, measure the real gate approaches.
+
+Large endpoints must not count water or frozen water as construction land. If
+an initial center is unsuitable, choose from nearby dry candidates and permit a
+gentle side exit where a strictly facing gate would hit water or steep ground.
+The native estimated rows are kept separate from fully measured rows.

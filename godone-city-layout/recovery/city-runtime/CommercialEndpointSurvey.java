@@ -12,7 +12,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** Sizes two territories with original noise + saved chunks; does not build or claim either city. */
 final class CommercialEndpointSurvey {
-    private static final int R=16, WIDTH=R*2+1, COUNT=WIDTH*WIDTH;
+    private static final int R=20, WIDTH=R*2+1, COUNT=WIDTH*WIDTH;
     private MinecraftServer owner;
     private List<CityPlanner.Request> requests;
     private final Map<CityPlanner.Point,CityPlanner.Tile> known=new HashMap<>();
@@ -67,7 +67,12 @@ final class CommercialEndpointSurvey {
             }
             if(index<COUNT*2)return;
             var server=owner;owner=null;
-            var pair=CommercialCityEndpoints.define(server.overworld().getSeed(),requests.get(0),requests.get(1),known.values(),rough);
+            var seed=server.overworld().getSeed();
+            var archived=known.values().stream().sorted(Comparator.comparingInt(CityPlanner.Tile::x)
+                .thenComparingInt(CityPlanner.Tile::z)).map(t->t.x()+"\t"+t.z()+"\t"+t.y()+"\t"+t.water()+"\t"+t.wooded()+"\t"
+                +rough.contains(t.point())+"\t"+nativeActual.contains(t.point())).toList();
+            CityStartupAdapter.publish(output.resolveSibling("commercial-survey.tsv"),String.join("\n",archived));
+            var pair=CommercialCityEndpoints.define(seed,requests.get(0),requests.get(1),known.values(),rough);
             if(pair.isEmpty()){
                 LogUtils.getLogger().info("GODONE_COMMERCIAL_ENDPOINTS_DEFERRED tiles={}",known.size());return;
             }
