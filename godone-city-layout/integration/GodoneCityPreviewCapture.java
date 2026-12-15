@@ -44,6 +44,7 @@ public final class GodoneCityPreviewCapture {
     private static int[][] innerFootprint;
     private static long nextReadinessCheck;
     private static int stableChecks;
+    private static long allLoadedSince;
     private static boolean sodiumLookedUp;
     private static java.lang.reflect.Method sodiumInstance,sodiumSection,sodiumVisible;
     private static void lookupSodium(){
@@ -73,13 +74,17 @@ public final class GodoneCityPreviewCapture {
                 if(!mc.level.hasChunk(x,z))continue;
                 present++;
                 int bx=x*16+8,bz=z*16+8;
-                int y=mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,bx,bz)-1;
-                if(sodium!=null?Boolean.TRUE.equals(sodiumSection.invoke(sodium,x,y>>4,z)):
+                int y=mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,bx,bz)-1;
+                if(sodium!=null?(Boolean.TRUE.equals(sodiumSection.invoke(sodium,x,y>>4,z))||Boolean.TRUE.equals(sodiumSection.invoke(sodium,x,(y>>4)-1,z))):
                     mc.levelRenderer.isSectionCompiled(new net.minecraft.core.BlockPos(bx,y,bz)))rendered++;
             }
-            System.out.println("GODONE_CITY_CAPTURE TERRAIN loaded="+present+"/"+expected+" rendered="+rendered);
             int visible=sodium==null?mc.levelRenderer.countRenderedSections():(Integer)sodiumVisible.invoke(sodium);
-            if(present==expected&&rendered*10>=expected*9&&visible>0)stableChecks++;
+            if(present==expected&&visible>0){if(allLoadedSince==0)allLoadedSince=now;}else allLoadedSince=0;
+            // Capture late diagnostics if this renderer cannot expose the precise surface count.
+            // The resulting screenshot still requires visual inspection before delivery.
+            boolean lateDiagnostic=allLoadedSince!=0&&now-allLoadedSince>25_000_000_000L;
+            System.out.println("GODONE_CITY_CAPTURE TERRAIN loaded="+present+"/"+expected+" rendered="+rendered+" visible="+visible+" lateDiagnostic="+lateDiagnostic);
+            if(present==expected&&(rendered*10>=expected*9||lateDiagnostic)&&visible>0)stableChecks++;
             else stableChecks=0;
         }catch(Exception ex){stableChecks=0;}
         return stableChecks>=3;

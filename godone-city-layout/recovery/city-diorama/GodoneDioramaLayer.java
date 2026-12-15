@@ -38,7 +38,7 @@ public final class GodoneDioramaLayer implements DioramaAddon {
             if(api.world().isEmpty())return;
             var current=CityBoundaryState.snapshot();
             if(outer==null||!outer.isOpen()||current!=snapshot){
-                if(outer==null||!outer.isOpen())outer=api.openLayer("Founding territory");
+                if(outer==null||!outer.isOpen())outer=api.openLayer("founding_territory");
                 var layer=LayerContent.builder();
                 for(var b:current.foundingCity()){
                     var s=b.segment();
@@ -61,7 +61,7 @@ public final class GodoneDioramaLayer implements DioramaAddon {
                 cells.put(new CityPlanner.Point(c.x(),c.z()),c);
             }
             if(cells.size()>LayerContent.MAX_LINES)return;
-            if(inner==null||!inner.isOpen())inner=api.openLayer("Founding inner wall");
+            if(inner==null||!inner.isOpen())inner=api.openLayer("founding_inner_wall");
             var layer=LayerContent.builder();
             for(var en:cells.entrySet()){
                 var a=en.getValue();

@@ -22,6 +22,20 @@ class InnerWallCheck {
                 new TradePavingPlan.Paver(new RoadSurfacePlanner.Point(-1,0),64,false),
                 new TradePavingPlan.Paver(new RoadSurfacePlanner.Point(0,0),64,false))).size()!=2)
             throw new AssertionError("road seam partition");
+        var square=new HashSet<CityPlanner.Point>();
+        for(int z=-2;z<=2;z++)for(int x=-2;x<=2;x++)square.add(new CityPlanner.Point(x,z));
+        var centre=new CityPlanner.Point(0,0);square.remove(centre);
+        var outline=ExteriorWallModules.outline(square).orElseThrow();
+        if(outline.orderedExterior().size()!=20||outline.hasCompleteLegalInterior()||
+           !outline.enclosedUnclaimed().equals(Set.of(centre)))
+            throw new AssertionError("enclaves must not become wall rings or legal interior");
+        for(var f:outline.orderedExterior()) for(int i=0;i<16;i++){
+            var q=f.blockAt(i,1);
+            if((q.x()>>4)!=f.chunk().x()||(q.z()>>4)!=f.chunk().z())throw new AssertionError("wall projection left its owner's chunk");
+        }
+        square.add(centre);
+        if(!ExteriorWallModules.outline(square).orElseThrow().hasCompleteLegalInterior())
+            throw new AssertionError("full legal interior");
         System.out.println("Inner wall: inset on negative chunks, closed single footprint, one gate, unsafe ground rejected");
     }
 }
