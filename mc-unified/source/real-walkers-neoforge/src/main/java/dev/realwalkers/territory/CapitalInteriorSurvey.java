@@ -42,7 +42,7 @@ public final class CapitalInteriorSurvey {
         }
         return Collections.unmodifiableSet(found);
     }
-    public static Optional<Result> survey(ServerLevel level){
+    static Optional<Geometry> geometry(ServerLevel level){
         if(!level.getServer().isSameThread())return Optional.empty();
         var ward=CapitalWard.active(level);
         var claims=TerritoryHundredRuntime.claims(level.getServer());
@@ -61,13 +61,20 @@ public final class CapitalInteriorSurvey {
         Cell plaza=chunk(claim.centerX(),claim.centerZ());
         var inner=interior(plaza,wall,allowed);
         if(inner.isEmpty())return Optional.empty();
-        int loaded=0,protectedCells=0;
-        int floor=ward.core()-1;
-        var survey=new TreeMap<Cell,Survey>();
-        for(var c:inner){
+        return Optional.of(new Geometry(ward,claim,baseline,plaza,inner));
+    }
+    static record Geometry(CapitalWard.Volume ward,TerritoryHundredPlan.Claim claim,
+      VillageCapitalWalls.Blueprint baseline,Cell plaza,Set<Cell> interior){}
+    public static Optional<Result> survey(ServerLevel level){
+        var shape=geometry(level);if(shape.isEmpty())return Optional.empty();
+        var g=shape.get();var survey=new TreeMap<Cell,Survey>();
+        for(var c:g.interior()){var row=surveyCell(level,g,c);if(row!=null)survey.put(c,row);}
+        return Optional.of(assemble(level,g,survey));
+    }
+    static Survey surveyCell(ServerLevel level,Geometry g,Cell c){
+        var plaza=g.plaza();int floor=g.ward().core()-1;
             var nativeChunk=level.getChunkSource().getChunkNow(c.x(),c.z());
-            if(nativeChunk==null)continue;
-            loaded++;
+            if(nativeChunk==null)return null;
             boolean obstacle=false;
             int paving=0, centerRoad=0;
             for(int x=0;x<16&&!obstacle;x++)for(int z=0;z<16;z++){
@@ -86,12 +93,15 @@ public final class CapitalInteriorSurvey {
                 }
                 if(obstacle)break;
             }
-            var type=obstacle?Use.PROTECTED:c.equals(plaza)&&paving>=96?Use.PLAZA:centerRoad>=28?Use.OLD_STREET:Use.VACANT;
-            if(type==Use.PROTECTED){protectedCells++;continue;}
+            var type=obstacle?Use.PROTECTED:c.equals(plaza)&&paving>=96?Use.PLAZA:centerRoad>=20||paving>=12?Use.OLD_STREET:Use.VACANT;
+            if(type==Use.PROTECTED)return new Survey(c,type,floor,Set.of());
             var ports=EnumSet.noneOf(Side.class);
             for(var s:Side.values())if(port(level,c,floor,s))ports.add(s);
-            survey.put(c,new Survey(c,type,floor,ports));
-        }
+            return new Survey(c,type,floor,ports);
+    }
+    static Result assemble(ServerLevel level,Geometry g,Map<Cell,Survey> survey){
+        var claim=g.claim();var baseline=g.baseline();var plaza=g.plaza();var inner=g.interior();
+        int protectedCells=(int)survey.values().stream().filter(row->row.use()==Use.PROTECTED).count(),loaded=survey.size();
         var fromGates=new ArrayList<Gate>();
         for(var entry:baseline.gates()){
             int sx=entry.alongX()?0:Integer.signum(claim.centerX()-entry.x());
@@ -110,12 +120,12 @@ public final class CapitalInteriorSurvey {
         }
         var proposed=VillageCapitalInteriorPlan.plan(level.getSeed(),survey.values(),plaza,
             fromGates.size()==baseline.gates().size()?fromGates:List.of(),inner::contains);
-        return Optional.of(new Result(proposed,inner.size(),loaded,protectedCells,inner.size()-loaded,List.copyOf(fromGates)));
+        return new Result(proposed,inner.size(),loaded,protectedCells,inner.size()-loaded,List.copyOf(fromGates));
     }
-    private static boolean isKnownGround(BlockState s){
-        return isStoneStreet(s)||s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.COARSE_DIRT)||s.is(Blocks.DIRT_PATH);
+    static boolean isKnownGround(BlockState s){
+        return isStoneStreet(s)||s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.COARSE_DIRT)||s.is(Blocks.DIRT_PATH)||s.is(Blocks.ROOTED_DIRT)||s.is(Blocks.PACKED_MUD);
     }
-    private static boolean isStoneStreet(BlockState s){
+    static boolean isStoneStreet(BlockState s){
         return s.is(Blocks.STONE_BRICKS)||s.is(Blocks.SMOOTH_STONE)||s.is(Blocks.POLISHED_ANDESITE)||s.is(Blocks.COBBLESTONE);
     }
     private static boolean port(ServerLevel l,Cell c,int floor,Side s){
