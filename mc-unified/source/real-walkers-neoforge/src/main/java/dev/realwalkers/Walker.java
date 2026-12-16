@@ -160,6 +160,17 @@ public final class Walker extends PathfinderMob {
 
    public String assignedSkinKey() { return this.entityData.get(NPC_SKIN_KEY); }
 
+   /** Synchronize the same persistent catalog skin before a vehicle takes over the AI tick. */
+   public boolean ensureCatalogSkin() {
+      if (!this.assignedSkinKey().isEmpty()) return true;
+      if (!(this.level() instanceof ServerLevel level) || this.getTags().contains("godone_armor_witness")) return false;
+      String skin = dev.realwalkers.skins.NpcSkinReservations.assign(level, this.getUUID());
+      if (skin.isEmpty()) return false;
+      this.entityData.set(NPC_SKIN_KEY, skin);
+      return true;
+   }
+
+
    boolean isDuelVisual() {
       return (Boolean)this.entityData.get(DUEL_VISUAL);
    }
@@ -512,10 +523,7 @@ public final class Walker extends PathfinderMob {
       if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
       if (CityGateGuards.ownsMotion(this)) return;
       if (RoadTravelers.ownsMotion(this)) return; // the traffic scheduler owns this walker only
-      if (this.level() instanceof ServerLevel level && this.tickCount % 120 == 0 && this.assignedSkinKey().isEmpty() && !this.getTags().contains("godone_armor_witness")) {
-         String skin = dev.realwalkers.skins.NpcSkinReservations.assign(level, this.getUUID());
-         if (!skin.isEmpty()) this.entityData.set(NPC_SKIN_KEY, skin);
-      }
+      if (this.tickCount % 120 == 0) this.ensureCatalogSkin();
       if (dev.realwalkers.territory.FactionRoadPedestrians.ownsMotion(this)) return;
       if (this.level() instanceof ServerLevel var1 && Battle.step(this, var1)) {
          return;
