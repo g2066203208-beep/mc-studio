@@ -41,6 +41,7 @@ public final class FactionNightCamp {
         final Set<Walker> prayer=new HashSet<>();
         final BlockPos pot;
         Display.TextDisplay bubble;
+        Walker bubbleSpeaker;
         long prayerAt=-1, nextCook, nextLine,eatAt;
         int ingredients, lines, meals, served, sleeping;
         boolean fired,usesPot,brew,vanillaFuel,done,heldForClick;
@@ -218,12 +219,19 @@ public final class FactionNightCamp {
             var w=c.members.get(c.served++);
             if(hold(w,c.usesPot?c.plan.output():Items.BAKED_POTATO)){w.startUsingItem(InteractionHand.MAIN_HAND);c.eatAt=now;}
         }
-        if(c.nextLine==0)c.nextLine=now+55;
+        // Do not interrupt the real held-item eating animation with a gesture.
+        if(c.served<c.members.size()||c.members.stream().anyMatch(Walker::isUsingItem)||now-c.eatAt<40)return;
+        if(c.nextLine==0)c.nextLine=now+12;
+        if(c.bubble!=null&&c.bubbleSpeaker!=null)placeBubble(c.bubble,c.bubbleSpeaker);
         if(now>=c.nextLine&&c.members.size()>1&&c.lines<4){
-            var speaker=c.members.get(c.lines%2);var listener=c.members.get(1-c.lines%2);
+            var speaker=c.members.get(c.lines%c.members.size());var listener=c.members.get((c.lines+1)%c.members.size());
             String[] lines={"火够暖。你那边还好吧？","好。吃完了就歇一会儿。","明早再赶路。","嗯，我把碗收起来。"};
             speaker.getLookControl().setLookAt(listener,20,15);listener.getLookControl().setLookAt(speaker,20,15);
-            show(c,speaker,lines[c.lines]);c.lines++;c.nextLine=now+65;
+            // Reuse the normal Walker gesture channel: the same emote renderer
+            // used by daytime greetings also receives this seated conversation.
+            if(c.lines==0)speaker.setGesture(now,SocialGesture.WAVE);
+            else if(c.lines==1)speaker.setGesture(now,SocialGesture.CLAP);
+            show(c,speaker,lines[c.lines]);c.lines++;c.nextLine=now+72;
             LOG.info("GODONE_FACTION_NIGHT_TALK exchange={} actor={}",c.lines,speaker.getUUID());
         }else if(c.lines>=4&&now>=c.nextLine)clearBubble(c);
     }
@@ -331,16 +339,21 @@ public final class FactionNightCamp {
         if(c.level.addFreshEntity(seat)&&w.startRiding(seat,true)){c.seats.put(w,seat);LOG.info("GODONE_FACTION_NIGHT_SIT actor={}",w.getUUID());}
         else seat.discard();
     }
-    private static void clearBubble(Camp c){if(c.bubble!=null){c.bubble.discard();c.bubble=null;}}
+    private static void clearBubble(Camp c){if(c.bubble!=null){c.bubble.discard();c.bubble=null;c.bubbleSpeaker=null;}}
     private static void show(Camp c,Walker w,String line){
         clearBubble(c);
         var text=EntityType.TEXT_DISPLAY.create(c.level);if(text==null)return;
         var tag=new CompoundTag();
-        tag.putString("text",Component.Serializer.toJson(Component.literal(line),c.level.registryAccess()));
-        tag.putString("billboard","center");tag.putString("alignment","center");tag.putInt("background",0xce202129);
-        tag.putBoolean("shadow",true);tag.putInt("line_width",135);tag.putFloat("view_range",.85f);
-        text.load(tag);text.setPos(w.getX(),w.getY()+2.27,w.getZ());text.addTag("godone_ephemeral_camp_seat");
-        if(c.level.addFreshEntity(text))c.bubble=text;
+        tag.putString("text",Component.Serializer.toJson(Component.literal("▸ ").withColor(0xe9c98d)
+            .append(Component.literal(line).withColor(0xfff3dc)),c.level.registryAccess()));
+        tag.putString("billboard","center");tag.putString("alignment","center");tag.putInt("background",0xe52a211c);
+        tag.putBoolean("shadow",true);tag.putInt("line_width",120);tag.putFloat("view_range",.42f);
+        var light=new CompoundTag();light.putInt("block",15);light.putInt("sky",15);tag.put("brightness",light);
+        text.load(tag);placeBubble(text,w);text.addTag("godone_ephemeral_camp_seat");
+        if(c.level.addFreshEntity(text)){c.bubble=text;c.bubbleSpeaker=w;}
+    }
+    private static void placeBubble(Display.TextDisplay text,Walker speaker){
+        text.setPos(speaker.getX(),speaker.getEyeY()+.42,speaker.getZ());
     }
     private static void end(Camp c){
         if(c.done)return;c.done=true;clearBubble(c);
