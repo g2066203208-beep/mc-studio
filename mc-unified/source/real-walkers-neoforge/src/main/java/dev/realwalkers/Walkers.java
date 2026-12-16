@@ -31,6 +31,7 @@ public final class Walkers {
 
    public Walkers(IEventBus var1) {
       RestoredUndeadItems.register(var1);
+      WhiteTowerArmor.register(var1);
       ENTITIES.register(var1);
       new Gate(var1);
       new NativeCloud(var1);
