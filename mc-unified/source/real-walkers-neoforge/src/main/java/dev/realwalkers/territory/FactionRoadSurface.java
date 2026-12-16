@@ -17,7 +17,7 @@ final class FactionRoadSurface {
     private final Set<Long> blocked=new LinkedHashSet<>();
     private final Deque<Long> planQueue=new ArrayDeque<>();
     private final Set<Long> examined=new HashSet<>();
-    private boolean initialized,reported;
+    private boolean initialized,reported,firstBendFinished;
     private int placed, checkpoint;
     FactionRoadSurface(FactionRoadGraph graph,List<TerritoryHundredPlan.Claim> claims){
         for(var link:graph.links()){
@@ -54,6 +54,7 @@ final class FactionRoadSurface {
             : b.defaultBlockState();
     }
     void tick(ServerLevel l){
+        refreshFirstBend(l);
         if(Boolean.getBoolean("godone.curvedRoads.buildAll")){batch(l);return;}
         var data=FactionRoadConstructionData.get(l);
         for(var p:l.players()){
@@ -142,6 +143,43 @@ final class FactionRoadSurface {
             }
         }
         return allCore;
+    }
+    /**
+     * Finish the 001–002 trial bend without touching city approaches. Reuse the
+     * built road mask; only the known old trial-strip palette is replaceable
+     * inside its surveyed bounds. Other stone and all above-road blocks stay put.
+     */
+    private void refreshFirstBend(ServerLevel level){
+        if(firstBendFinished || level.getServer().getTickCount()%20!=0)return;
+        for(int cx=832>>4;cx<=946>>4;cx++)for(int cz=617>>4;cz<=662>>4;cz++)
+            if(level.getChunkSource().getChunkNow(cx,cz)==null)return;
+        firstBendFinished=true;
+        int legacy=0,styled=0;
+        for(int z=617;z<=662;z++)for(int x=832;x<=946;x++){
+            var mask=masks.get(ChunkPos.asLong(x>>4,z>>4));
+            if(mask==null)continue;
+            int lane=mask[(x&15)+16*(z&15)];
+            if(lane>FactionRoadGraph.OUTER_HALF_WIDTH)continue;
+            var p=new BlockPos(x,64,z);var current=level.getBlockState(p);
+            if(!level.getBlockState(p.above()).isAir()||!level.getBlockState(p.above(2)).isAir()||
+               !level.getBlockState(p.above(3)).isAir())continue;
+            boolean oldStrip=x<=895&&z>=629&&z<=635&&
+                (current.is(Blocks.STONE_BRICKS)||current.is(Blocks.ANDESITE)||current.is(Blocks.COBBLESTONE));
+            if(!oldStrip&&!current.is(Blocks.PACKED_MUD)&&!current.is(Blocks.COARSE_DIRT)&&!current.is(Blocks.ROOTED_DIRT))continue;
+            if(lane<=FactionRoadGraph.HALF_WIDTH&&!oldStrip) {
+                // Taper the treatment into the already paved earth road at either end.
+                double blend=Math.min(Math.min((x-832)/10.0,(662-z)/10.0),1.0);
+                if(FactionRoadMaterials.blendNoise(x,z,4,level.getSeed()^116L)>blend)continue;
+            }
+            double edge=FactionRoadMaterials.blendNoise(x,z,10,level.getSeed()^201L);
+            var next=(lane>=5&&edge>.43?Blocks.COARSE_DIRT:Blocks.PACKED_MUD).defaultBlockState();
+            if(!current.equals(next)&&level.setBlock(p,next,2)){
+                styled++;
+                if(oldStrip)legacy++;
+            }
+        }
+        if(styled>0)level.getServer().saveEverything(true,false,true);
+        log("GODONE_FIRST_BEND_FINISHED legacy="+legacy+" styled="+styled);
     }
     private static boolean alreadyRoad(net.minecraft.world.level.block.state.BlockState s){
         return s.is(Blocks.DIRT_PATH)||s.is(Blocks.PACKED_MUD)||s.is(Blocks.COARSE_DIRT)||s.is(Blocks.ROOTED_DIRT)
