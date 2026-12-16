@@ -69,7 +69,7 @@ public final class GodoneShelfInteractions {
   for(var entry:db.products.entrySet()){
     var product=entry.getValue();var shop=product.shop();
     if(!l.hasChunkAt(shop.cashier())||!(l.getEntity(entry.getKey()) instanceof ItemFrame f)||!f.isAlive()||f.getItem().isEmpty())continue;
-    var pick=walkable(l,new BlockPos(f.getBlockX(),shop.cashier().getY(),f.getBlockZ()).relative(f.getDirection(),2),shop);
+    var pick=walkable(l,new BlockPos(f.getBlockX(),shop.cashier().getY(),f.getBlockZ()).relative(f.getDirection(),1),shop);
     BlockPos pay=null;
     for(var direction:net.minecraft.core.Direction.Plane.HORIZONTAL){
       pay=walkable(l,shop.cashier().relative(direction),shop);
