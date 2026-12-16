@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class WalkerWorkInventoryMixin implements WorkerInventory {
     @Unique private SimpleContainer realwalkers$workPack;
     @Override public SimpleContainer realwalkersWorkInventory() {
-        if(realwalkers$workPack==null)realwalkers$workPack=new SimpleContainer(9);
+        if(realwalkers$workPack==null)realwalkers$workPack=new SimpleContainer(36);
         return realwalkers$workPack;
     }
     @Inject(method="addAdditionalSaveData",at=@At("TAIL"),require=1)
