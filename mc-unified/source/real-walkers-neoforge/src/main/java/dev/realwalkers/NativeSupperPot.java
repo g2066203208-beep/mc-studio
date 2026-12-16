@@ -1,6 +1,14 @@
 package dev.realwalkers;
 
-import java.util.List;
+import java.util.*;
+import com.mojang.authlib.GameProfile;
+import java.nio.charset.StandardCharsets;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,19 +43,70 @@ final class NativeSupperPot {
         try{return (ItemStackHandler)be.getClass().getMethod("getInventory").invoke(be);}
         catch(ReflectiveOperationException|ClassCastException ex){return null;}
     }
-    static boolean add(ServerLevel l,Walker w,BlockPos pos,int stage){
-        var in=inventory(l,w,pos);
-        if(in==null||stage<0||stage>=RECIPE.size()||!w.getMainHandItem().is(RECIPE.get(stage))||
-                l.getRecipeManager().byKey(MUSHROOM).isEmpty())return false;
-        int slot=stage<2?stage:7;
-        var stack=w.getMainHandItem();
-        if(!in.insertItem(slot,stack.copy(),true).isEmpty())return false;
-        in.insertItem(slot,stack.copy(),false);stack.shrink(1);w.swing(InteractionHand.MAIN_HAND,true);return true;
+    record Plan(ResourceLocation recipe,List<Item> clicks,Item output,boolean bowl){}
+    static Plan choose(ServerLevel l,List<ItemStack> carried,int servings){
+        var recipes=new ArrayList<>(l.getRecipeManager().getRecipes());
+        recipes.sort(Comparator.<net.minecraft.world.item.crafting.RecipeHolder<?>>comparingInt(
+            r->r.id().equals(MUSHROOM)?0:1).thenComparing(r->r.id().toString()));
+        for(var entry:recipes){
+            var recipe=entry.value();
+            if(!"farmersdelight:cooking".equals(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).toString()))continue;
+            var result=recipe.getResultItem(l.registryAccess());
+            var ingredients=recipe.getIngredients();
+            if(ingredients.isEmpty()||ingredients.size()>6||result.isEmpty()||!result.has(DataComponents.FOOD))continue;
+            try{
+                var container=(ItemStack)recipe.getClass().getMethod("getOutputContainer").invoke(recipe);
+                var available=new LinkedHashMap<Item,Integer>();
+                for(var x:carried)if(!x.isEmpty())available.merge(x.getItem(),x.getCount(),Integer::sum);
+                var clicks=new ArrayList<Item>();
+                if(!container.isEmpty()&&available.getOrDefault(container.getItem(),0)<servings)continue;
+                if(!container.isEmpty())available.merge(container.getItem(),-servings,Integer::sum);
+                for(var ingredient:ingredients){
+                    var found=available.entrySet().stream().filter(x->x.getValue()>=servings&&ingredient.test(new ItemStack(x.getKey())))
+                        .map(Map.Entry::getKey).findFirst().orElse(Items.AIR);
+                    if(found==Items.AIR)break;
+                    clicks.add(found);available.merge(found,-servings,Integer::sum);
+                }
+                if(clicks.size()!=ingredients.size())continue;
+                if(!container.isEmpty())clicks.add(container.getItem());
+                return new Plan(entry.id(),List.copyOf(clicks),result.getItem(),!container.isEmpty());
+            }catch(ReflectiveOperationException|ClassCastException ignored){}
+        }
+        return null;
     }
-    static ItemStack serve(ServerLevel l,Walker w,BlockPos pos){
-        var in=inventory(l,w,pos);
-        if(in==null||!in.getStackInSlot(8).is(Items.MUSHROOM_STEW))return ItemStack.EMPTY;
-        return in.extractItem(8,1,false);
+    private record MenuClick(AbstractContainerMenu menu,FakePlayer clicker){}
+    private static MenuClick open(ServerLevel l,Walker w,BlockPos pos){
+        if(w.isSleeping()||!w.isAlive()||w.distanceToSqr(pos.getCenter())>9||inventory(l,w,pos)==null||
+                !(l.getBlockEntity(pos) instanceof MenuProvider provider))return null;
+        UUID id=UUID.nameUUIDFromBytes(("godone/camp-kitchen/"+w.getUUID()).getBytes(StandardCharsets.UTF_8));
+        // This owner only supplies the Player parameter the stock menu API requires.
+        // It is never registered as an in-world player or used as an inventory source.
+        var clicker=FakePlayerFactory.get(l,new GameProfile(id,"GodoneKitchen"));
+        clicker.moveTo(w.getX(),w.getY(),w.getZ(),w.getYRot(),w.getXRot());
+        var menu=provider.createMenu(0,clicker.getInventory(),clicker);
+        return menu!=null&&menu.slots.size()>=9&&menu.stillValid(clicker)?new MenuClick(menu,clicker):null;
+    }
+    static boolean add(ServerLevel l,Walker w,BlockPos pos,Plan plan,int stage){
+        if(plan==null||stage<0||stage>=plan.clicks().size()||!w.getMainHandItem().is(plan.clicks().get(stage))||
+                l.getRecipeManager().byKey(plan.recipe()).isEmpty())return false;
+        var click=open(l,w,pos);if(click==null)return false;
+        int slot=plan.bowl()&&stage==plan.clicks().size()-1?7:stage;
+        var actual=w.getMainHandItem();var unit=actual.copyWithCount(1);
+        if(!click.menu().getSlot(slot).mayPlace(unit))return false;
+        click.menu().setCarried(unit);
+        click.menu().clicked(slot,0,ClickType.PICKUP,click.clicker());
+        boolean used=click.menu().getCarried().isEmpty();
+        click.menu().setCarried(ItemStack.EMPTY);
+        if(used){actual.shrink(1);w.swing(InteractionHand.MAIN_HAND,true);}
+        return used;
+    }
+    static ItemStack serve(ServerLevel l,Walker w,BlockPos pos,Plan plan){
+        if(plan==null)return ItemStack.EMPTY;
+        var click=open(l,w,pos);if(click==null||!click.menu().getSlot(8).getItem().is(plan.output()))return ItemStack.EMPTY;
+        click.menu().clicked(8,0,ClickType.PICKUP,click.clicker());
+        var output=click.menu().getCarried();click.menu().setCarried(ItemStack.EMPTY);
+        if(!output.isEmpty())w.swing(InteractionHand.MAIN_HAND,true);
+        return output;
     }
     static boolean pack(ServerLevel l,Walker w,BlockPos pos){
         var in=inventory(l,w,pos);
