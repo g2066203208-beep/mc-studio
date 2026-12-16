@@ -1,0 +1,42 @@
+{
+  "version": "0.3.0",
+  "sourceCommit": "1f4ec75eb05b4bb4eac2db4282aa0c7a8f175520",
+  "testedUrl": "http://127.0.0.1:4173/?seed=73013",
+  "environment": "actual remote Chrome, WebGL2, cloud hardware unspecified",
+  "visuals": {
+    "day": "real rendered game, finalvolumetriccanopies visible, UI readable",
+    "night": "real23hmenuenvironmentpreviewwithgradualtransition, notfullgameplayevidence",
+    "quality": "high,pixel",
+    "files": [
+      "v03-day-local.jpg",
+      "v03-night-local.jpg"
+    ]
+  },
+  "controls": {
+    "movement": "S900ms, objective distance24→26m",
+    "pickup": "E, reserve18→26",
+    "shoot": "Space150ms, loadedammo2→1",
+    "reload": "R started timer1.7s, thenpaused;completionnotobserved inthissequence",
+    "pause": "Esc openedpauseoverlay",
+    "soundtoggle": "aria-state1→0; subjectiveaudio nottested"
+  },
+  "aiPlaythrough": {
+    "status": "PASS for real browser AI demo, not network players",
+    "observed": [
+      "35s: signal46sremaining, bothAIalive",
+      "70s: night19:33, signal11sremaining",
+      "80s: actualnightgameplay screenshot, signal1sremaining, attacksconsumeammo",
+      "87s: visibleend-screen, bothAIextracted, victory,5shadowsdefeated"
+    ],
+    "gameplayScreenshot": "v03-ai-night-gameplay.jpg",
+    "endingScreenshot": "v03-ai-ending-local.jpg",
+    "muted": true,
+    "scope": "actual rendered browser loop,2labelledAI; no realco-op conclusion"
+  },
+  "limitations": [
+    "Not release performance approval",
+    "Cloud two-tab WebRTC did not connect in this trial; separate later CI two-context real RTC passed, see ci-webrtc-report.json",
+    "Not real mobilehardware proof",
+    "No subjectiveaudio listening approval"
+  ]
+}

@@ -1,0 +1,429 @@
+{
+  "url": "http://127.0.0.1:8772/hollow-pines/",
+  "externalWebRTC": {
+    "status": "PASS",
+    "scope": "Two isolated Chromium contexts, public PeerJS signalling, real WebRTC data channel. Does not establish every cross-device/NAT combination.",
+    "startedAt": "2026-12-16T17:55:28.980Z",
+    "realDataChannel": true,
+    "distinctPlayerIds": [
+      "host",
+      "p-pf9eem7v"
+    ],
+    "remoteMovementDistance": 124.18762998318103,
+    "sharedPickupExactlyOnce": true,
+    "host": {
+      "mode": "online",
+      "inspect": {
+        "mode": "online",
+        "paused": false,
+        "roomCode": "ZLBG3F",
+        "connectionStatus": "connected",
+        "playerId": "host",
+        "players": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "x": 1075.1783282376937,
+            "y": 973.953580282269,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          },
+          {
+            "id": "p-pf9eem7v",
+            "name": "CI 真实队友",
+            "x": 1064.3959821409978,
+            "y": 987.9370367479248,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          }
+        ],
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        },
+        "phase": "explore",
+        "time": 7.736600000000002,
+        "peers": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "host": true,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          },
+          {
+            "id": "p-pf9eem7v",
+            "name": "CI 真实队友",
+            "host": false,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          }
+        ]
+      },
+      "role": "host",
+      "peerOpen": true,
+      "peerDisconnected": false,
+      "connections": [
+        {
+          "transport": "data",
+          "open": true,
+          "reliable": true,
+          "connectionState": "connected",
+          "iceConnectionState": "connected",
+          "signalingState": "stable",
+          "iceGatheringState": "complete",
+          "candidatePairs": [
+            {
+              "state": "succeeded",
+              "nominated": true,
+              "bytesSent": 650038,
+              "bytesReceived": 37202,
+              "currentRoundTripTime": 0,
+              "localType": "host",
+              "remoteType": "host",
+              "protocol": "udp"
+            }
+          ]
+        }
+      ],
+      "transportAudit": {
+        "opened": false,
+        "channels": [
+          {
+            "label": "_PEERJSTEST",
+            "state": "closed",
+            "opened": false
+          }
+        ]
+      },
+      "message": ""
+    },
+    "guest": {
+      "mode": "online",
+      "inspect": {
+        "mode": "online",
+        "paused": false,
+        "roomCode": "ZLBG3F",
+        "connectionStatus": "connected",
+        "playerId": "p-pf9eem7v",
+        "players": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "x": 1075.1783282376937,
+            "y": 973.953580282269,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          },
+          {
+            "id": "p-pf9eem7v",
+            "name": "CI 真实队友",
+            "x": 1064.3959821409978,
+            "y": 987.9370367479248,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          }
+        ],
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        },
+        "phase": "explore",
+        "time": 7.736600000000002,
+        "peers": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "host": true,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          },
+          {
+            "id": "p-pf9eem7v",
+            "name": "CI 真实队友",
+            "host": false,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          }
+        ]
+      },
+      "role": "guest",
+      "peerOpen": true,
+      "peerDisconnected": false,
+      "connections": [
+        {
+          "transport": "data",
+          "open": true,
+          "reliable": true,
+          "connectionState": "connected",
+          "iceConnectionState": "connected",
+          "signalingState": "stable",
+          "iceGatheringState": "complete",
+          "candidatePairs": [
+            {
+              "state": "succeeded",
+              "nominated": true,
+              "bytesSent": 37440,
+              "bytesReceived": 650038,
+              "currentRoundTripTime": 0,
+              "localType": "host",
+              "remoteType": "host",
+              "protocol": "udp"
+            }
+          ]
+        }
+      ],
+      "transportAudit": {
+        "opened": true,
+        "channels": [
+          {
+            "label": "_PEERJSTEST",
+            "state": "closed",
+            "opened": false
+          },
+          {
+            "label": "dc_4dug8syc2je",
+            "state": "open",
+            "opened": true
+          }
+        ]
+      },
+      "message": ""
+    }
+  },
+  "checks": [
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 720,
+      "height": 450,
+      "colors": 2150,
+      "range": 140.66666666666669
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1351,
+      "triangles": 124307,
+      "terrainVertices": 0
+    },
+    {
+      "name": "warm default day is the real shared environment",
+      "passed": true,
+      "environment": {
+        "hour": 15.06,
+        "phase": "day",
+        "daylight": 1,
+        "rain": 0,
+        "threat": 0.02
+      },
+      "renderer": {
+        "fps": 6.1,
+        "frameMs": 164,
+        "drawCalls": 389,
+        "triangles": 85817,
+        "geometries": 173,
+        "textures": 37,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "quality": "auto",
+        "tier": "low",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.06,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.02
+        }
+      },
+      "cycle": {
+        "secondsPerDay": 720,
+        "startHour": 15,
+        "weatherPeriod": 240
+      }
+    },
+    {
+      "name": "labelled preview continuously reaches the real night renderer",
+      "passed": true,
+      "environment": {
+        "hour": 23.16,
+        "phase": "night",
+        "daylight": 0.038,
+        "rain": 0,
+        "threat": 0.819
+      },
+      "cycle": {
+        "secondsPerDay": 720,
+        "startHour": 23,
+        "weatherPeriod": 240
+      }
+    },
+    {
+      "name": "pixel toggle preserves real 3D",
+      "passed": true
+    },
+    {
+      "name": "seed UI regenerates the rendered geometry and simulation world",
+      "passed": true,
+      "original": {
+        "seed": 73013,
+        "cabin": {
+          "x": 1149,
+          "y": 908,
+          "label": "守林人小屋"
+        },
+        "firstTree": {
+          "id": "tree-0",
+          "x": 1137,
+          "y": 199,
+          "r": 11,
+          "canopy": 66.71050694072619,
+          "variant": 1,
+          "elevation": 1.497006297447574
+        }
+      },
+      "changed": {
+        "seed": 42,
+        "cabin": {
+          "x": 1283,
+          "y": 874,
+          "label": "守林人小屋"
+        },
+        "firstTree": {
+          "id": "tree-0",
+          "x": 1171,
+          "y": 1435,
+          "r": 11,
+          "canopy": 55.74635050143115,
+          "variant": 0,
+          "elevation": 1.3468533031011556
+        },
+        "renderSeed": 42
+      }
+    },
+    {
+      "name": "keyboard moves actual player",
+      "passed": true,
+      "distance": 57.51288968055405
+    },
+    {
+      "name": "flashlight toggles",
+      "passed": true
+    },
+    {
+      "name": "supply location walkable",
+      "passed": true
+    },
+    {
+      "name": "keyboard E picks real shared loot",
+      "passed": true
+    },
+    {
+      "name": "shot consumes ammunition",
+      "passed": true
+    },
+    {
+      "name": "reload completes",
+      "passed": true
+    },
+    {
+      "name": "solo pause freezes simulation",
+      "passed": true
+    },
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 422,
+      "height": 195,
+      "colors": 2120,
+      "range": 182
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1351,
+      "triangles": 111125,
+      "terrainVertices": 0
+    },
+    {
+      "name": "mobile controls visible",
+      "passed": true
+    },
+    {
+      "name": "actual touch joystick moves player",
+      "passed": true,
+      "distance": 66.86619699884204
+    },
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 640,
+      "height": 400,
+      "colors": 2164,
+      "range": 164.66666666666666
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1351,
+      "triangles": 124307,
+      "terrainVertices": 0
+    },
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 640,
+      "height": 400,
+      "colors": 2174,
+      "range": 142.33333333333334
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1351,
+      "triangles": 92501,
+      "terrainVertices": 0
+    },
+    {
+      "name": "real two-context public PeerJS WebRTC movement and shared inventory",
+      "passed": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "errors": []
+}
