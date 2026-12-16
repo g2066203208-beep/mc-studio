@@ -4,6 +4,8 @@ import com.mojang.logging.LogUtils;
 import dev.realwalkers.camp.NativeCampfirePlacement;
 import dev.realwalkers.camp.NativeCampCooking;
 import dev.realwalkers.camp.NightCampClock;
+import dev.realwalkers.camp.CampRoles;
+import dev.realwalkers.camp.CampRoles.Duty;
 import dev.realwalkers.work.WorkerInventory;
 import java.util.*;
 import net.minecraft.core.BlockPos;
@@ -29,23 +31,37 @@ public final class FactionNightCamp {
     private static final Map<UUID,Camp> camps=new HashMap<>();
     private static final String EQUIPPED="GodoneFactionCampSupplies";
     private static final String LAST_DAY="GodoneFactionCampLastDay";
+    private static final String SQUAD="GodoneRoadSquad";
     private static final class Camp {
         final ServerLevel level;final long day,began;
-        final BlockPos fire;final Walker host;final List<Walker> members;
+        final BlockPos fire;final Walker host,cook,quartermaster,server;final List<Walker> members;
+        final List<Set<Duty>> duties;
+        final Map<UUID,Long> lastDefense=new HashMap<>();
         final List<BlockPos> spots;final Map<Walker,ArmorStand> seats=new HashMap<>();
         final Set<Walker> prayer=new HashSet<>();
         final BlockPos pot;
         Display.TextDisplay bubble;
         long prayerAt=-1, nextCook, nextLine,eatAt;
         int ingredients, lines, meals, served, sleeping;
-        boolean fired,usesPot,brew,vanillaFuel,done;
+        boolean fired,usesPot,brew,vanillaFuel,done,heldForClick;
+        NativeSupperPot.Plan plan;
         long lastTick=-1;
         Camp(ServerLevel l,BlockPos fire,Walker host,List<Walker> members,List<BlockPos> spots){
             this.level=l;this.fire=fire;this.host=host;this.members=members;this.spots=spots;this.pot=fire.above();
+            this.duties=CampRoles.assign(members.size());
+            this.cook=holder(Duty.COOK);this.quartermaster=holder(Duty.SUPPLIES);this.server=holder(Duty.SERVE);
             began=l.getGameTime();day=NightCampClock.campDay(l.getDayTime());
+        }
+        Walker holder(Duty duty){
+            for(int i=0;i<members.size();i++)if(duties.get(i).contains(duty))return members.get(i);
+            throw new IllegalStateException("missing "+duty);
         }
     }
     private FactionNightCamp(){}
+    public static void assignSquad(Walker w,String squad){
+        if(squad!=null&&!squad.isBlank()&&squad.length()<=64&&w.getPersistentData().getString(SQUAD).isEmpty())
+            w.getPersistentData().putString(SQUAD,squad);
+    }
     static boolean ownsMotion(Walker w){return camps.containsKey(w.getUUID());}
     public record Witness(BlockPos fire,int group,int prayed,int meals,int seats,int exchanges,int asleep,boolean lit){}
     public static Witness witness(Walker host){
@@ -90,25 +106,38 @@ public final class FactionNightCamp {
                 !w.getPersistentData().getBoolean(EQUIPPED)||w.getPersistentData().getString("GodoneDeity").isBlank()
                 ||(w.getPersistentData().contains(LAST_DAY)&&w.getPersistentData().getLong(LAST_DAY)==day)
                 ||(!pack(w).hasAnyOf(Set.of(Items.CAMPFIRE))&&!w.getMainHandItem().is(Items.CAMPFIRE)))return false;
-        var other=l.getEntitiesOfClass(Walker.class,w.getBoundingBox().inflate(9,2,9),n->n!=w&&n.isAlive()&&n.onGround()&&!n.isPassenger()&&
+        var squad=w.getPersistentData().getString(SQUAD);
+        var members=new ArrayList<Walker>();members.add(w);
+        if(!squad.isBlank())l.getEntitiesOfClass(Walker.class,w.getBoundingBox().inflate(12,2,12),n->n!=w&&n.isAlive()&&n.onGround()&&!n.isPassenger()&&
             n.getPersistentData().getBoolean(EQUIPPED)&&!ownsMotion(n)&&
-            n.getPersistentData().getString("GodoneDeity").equals(w.getPersistentData().getString("GodoneDeity"))).stream()
-            .min(Comparator.comparingDouble(w::distanceToSqr)).orElse(null);
-        var members=other==null?List.of(w):List.of(w,other);
+            squad.equals(n.getPersistentData().getString(SQUAD))&&
+            (!n.getPersistentData().contains(LAST_DAY)||n.getPersistentData().getLong(LAST_DAY)!=day))
+            .stream().sorted(Comparator.comparingDouble(w::distanceToSqr)).forEach(members::add);
         var anchor=road.get(Math.clamp(node,0,road.size()-1));
-        for(int radius:new int[]{10,12})for(Direction side:Direction.Plane.HORIZONTAL){
+        int ring=Math.max(2,(int)Math.ceil(members.size()/4.0));
+        for(int radius:new int[]{10,12,14,16})for(Direction side:Direction.Plane.HORIZONTAL){
             var site=anchor.relative(side,radius);
-            var spots=members.size()==1?List.of(site.relative(side,2)):
-                List.of(site.relative(side,2),site.relative(side.getClockWise(),2));
-            if(!clear(l,site)||spots.stream().anyMatch(p->!clear(l,p))||!l.isEmptyBlock(site.above(2))
+            var spots=seatsAround(site,side,members.size(),ring);
+            if(spots.size()!=members.size()||!clear(l,site)||spots.stream().anyMatch(p->!clear(l,p))||!l.isEmptyBlock(site.above(2))
                     ||nearRoad(road,site)||spots.stream().anyMatch(p->nearRoad(road,p))
                     ||camps.values().stream().anyMatch(c->c.level==l&&c.fire.distSqr(site)<144))continue;
             var camp=new Camp(l,site,w,members,spots);
             for(var a:members){a.getPersistentData().putLong(LAST_DAY,day);a.getNavigation().stop();camps.put(a.getUUID(),camp);}
-            LOG.info("GODONE_FACTION_NIGHT_SETUP fire={} group={}",site,members.size());
+            LOG.info("GODONE_FACTION_NIGHT_SETUP fire={} group={} squad={} duties={}",site,members.size(),squad,camp.duties);
             advance(camp);return true;
         }
         return false;
+    }
+    private static List<BlockPos> seatsAround(BlockPos fire,Direction outward,int count,int radius){
+        var spots=new ArrayList<BlockPos>();
+        for(int i=0;i<count;i++){
+            double a=2*Math.PI*i/count;
+            int forward=(int)Math.round(radius*Math.cos(a)), sideways=(int)Math.round(radius*Math.sin(a));
+            var seat=fire.relative(outward,forward).relative(outward.getClockWise(),sideways);
+            if(spots.contains(seat))return List.of();
+            spots.add(seat);
+        }
+        return List.copyOf(spots);
     }
     private static boolean nearRoad(List<BlockPos> road,BlockPos p){
         return road.stream().anyMatch(q->p.distSqr(q)<81);
@@ -124,6 +153,7 @@ public final class FactionNightCamp {
         long local=Math.floorMod(l.getDayTime(),NightCampClock.DAY);
         if(c.day!=NightCampClock.campDay(l.getDayTime())||local<NightCampClock.DUSK||
                 c.members.stream().anyMatch(w->!w.isAlive()||w.isRemoved()||w.level()!=l)){end(c);return;}
+        if(defend(c,now))return;
         boolean ready=true;
         for(int i=0;i<c.members.size();i++){
             var w=c.members.get(i);var p=c.spots.get(i);
@@ -179,14 +209,14 @@ public final class FactionNightCamp {
             }
             return;
         }
-        if(c.meals<c.members.size()&&(c.usesPot||c.meals==0)){
-            if(!c.host.isUsingItem())cook(c,now);
+        if(c.meals<c.members.size()){
+            if(!c.cook.isUsingItem())cook(c,now);
             if(c.meals==0)return;
         }
         for(int i=0;i<c.members.size();i++)if(!c.seats.containsKey(c.members.get(i)))sit(c,c.members.get(i),i);
         while(c.served<c.members.size()&&c.served<c.meals){
             var w=c.members.get(c.served++);
-            if(hold(w,c.usesPot?Items.MUSHROOM_STEW:Items.BAKED_POTATO)){w.startUsingItem(InteractionHand.MAIN_HAND);c.eatAt=now;}
+            if(hold(w,c.usesPot?c.plan.output():Items.BAKED_POTATO)){w.startUsingItem(InteractionHand.MAIN_HAND);c.eatAt=now;}
         }
         if(c.nextLine==0)c.nextLine=now+55;
         if(now>=c.nextLine&&c.members.size()>1&&c.lines<4){
@@ -197,38 +227,94 @@ public final class FactionNightCamp {
             LOG.info("GODONE_FACTION_NIGHT_TALK exchange={} actor={}",c.lines,speaker.getUUID());
         }else if(c.lines>=4&&now>=c.nextLine)clearBubble(c);
     }
-    private static void cook(Camp c,long now){
-        var l=c.level;var w=c.host;if(now<c.nextCook)return;
-        if(!c.brew&&NativeSupperPot.item()!=Items.AIR&&l.getRecipeManager().byKey(NativeSupperPot.MUSHROOM).isPresent()){
-            if(hold(w,NativeSupperPot.item())&&NativeSupperPot.place(l,w,c.pot)){
-                c.usesPot=true;LOG.info("GODONE_FACTION_NIGHT_POT pos={}",c.pot);
+    private static boolean defend(Camp c,long now){
+        boolean engaged=false;
+        for(int i=0;i<c.members.size();i++){
+            var guard=c.members.get(i);
+            if(!c.duties.get(i).contains(Duty.GUARD)||guard.getPose()==Pose.SLEEPING||
+                    RoadPrayerWard.protects(guard)||guard.isPassenger())continue;
+            var threat=c.level.getEntitiesOfClass(Mob.class,guard.getBoundingBox().inflate(2.8,1.6,2.8),
+                    m->m.isAlive()&&m.getType().getCategory()==MobCategory.MONSTER&&guard.hasLineOfSight(m)
+                        &&c.members.contains(m.getTarget())).stream()
+                 .min(Comparator.comparingDouble(guard::distanceToSqr)).orElse(null);
+            if(threat==null)continue;
+            engaged|=guard==c.host;
+            guard.getLookControl().setLookAt(threat,30,25);
+            if(guard.distanceToSqr(threat)<=6.25&&now>=c.lastDefense.getOrDefault(guard.getUUID(),0L)){
+                guard.swing(InteractionHand.MAIN_HAND,true);
+                guard.doHurtTarget(threat);
+                c.lastDefense.put(guard.getUUID(),now+22);
+                LOG.info("GODONE_FACTION_NIGHT_DEFENSE guard={} threat={}",guard.getUUID(),threat.getType());
             }
-            c.brew=true;c.nextCook=now+18;return;
+        }
+        return engaged&&!c.fired;
+    }
+    private static boolean prepare(Camp c,Item item){
+        var cook=c.cook;
+        if(!cook.getMainHandItem().is(item)&&!pack(cook).hasAnyOf(Set.of(item))){
+            var suppliers=new ArrayList<Walker>();suppliers.add(c.quartermaster);suppliers.addAll(c.members);
+            supplier:for(var helper:suppliers)if(helper!=cook){
+                var spare=pack(helper);
+                for(int i=0;i<spare.getContainerSize();i++)if(spare.getItem(i).is(item)){
+                    keep(cook,spare.removeItem(i,1));helper.swing(InteractionHand.MAIN_HAND,true);break supplier;
+                }
+            }
+        }
+        return hold(cook,item);
+    }
+    private static void cook(Camp c,long now){
+        var l=c.level;var w=c.cook;if(now<c.nextCook)return;
+        if(!c.brew){
+            if(c.plan==null&&NativeSupperPot.item()!=Items.AIR){
+                var carried=c.members.stream().flatMap(member->pack(member).getItems().stream()).toList();
+                c.plan=NativeSupperPot.choose(l,carried,c.members.size());
+            }
+            if(c.plan==null){c.brew=true;return;}
+            if(!c.heldForClick){
+                if(!prepare(c,NativeSupperPot.item())){c.brew=true;return;}
+                c.heldForClick=true;c.nextCook=now+16;return;
+            }
+            if(NativeSupperPot.place(l,w,c.pot)){c.usesPot=true;LOG.info("GODONE_FACTION_NIGHT_POT pos={} recipe={}",c.pot,c.plan.recipe());}
+            c.heldForClick=false;c.brew=true;c.nextCook=now+18;return;
         }
         if(c.usesPot){
-            int targets=c.members.size()*3;
+            int slots=c.plan.clicks().size(),targets=c.members.size()*slots;
             if(c.ingredients<targets){
-                int next=c.ingredients%3;
-                if(hold(w,NativeSupperPot.RECIPE.get(next))&&NativeSupperPot.add(l,w,c.pot,next)){
-                    c.ingredients++;LOG.info("GODONE_FACTION_NIGHT_ADD ingredient={}",NativeSupperPot.RECIPE.get(next));
+                int next=c.ingredients%slots;var item=c.plan.clicks().get(next);
+                if(!c.heldForClick){
+                    if(!prepare(c,item))return;
+                    c.heldForClick=true;c.nextCook=now+13;return;
+                }
+                if(NativeSupperPot.add(l,w,c.pot,c.plan,next)){
+                    c.ingredients++;c.heldForClick=false;LOG.info("GODONE_FACTION_NIGHT_CLICK ingredient={}",item);
                 }
                 c.nextCook=now+15;
             }
-            var stew=NativeSupperPot.serve(l,w,c.pot);
-            if(!stew.isEmpty()){
-                var recipient=c.members.get(c.meals%c.members.size());keep(recipient,stew);c.meals++;
-                LOG.info("GODONE_FACTION_NIGHT_MEAL native_pot={} recipient={}",c.pot,recipient.getUUID());
+            var meal=NativeSupperPot.serve(l,w,c.pot,c.plan);
+            if(!meal.isEmpty()){
+                var recipient=c.members.get(c.meals%c.members.size());
+                if(c.server!=recipient){keep(c.server,meal);give(c.server,recipient,c.plan.output());}
+                else keep(recipient,meal);
+                c.meals++;
+                LOG.info("GODONE_FACTION_NIGHT_MEAL native_pot={} recipe={} recipient={}",c.pot,c.plan.recipe(),recipient.getUUID());
             }
         }else{
-            if(!c.vanillaFuel&&hold(w,Items.POTATO)){
+            if(!c.vanillaFuel&&prepare(c,Items.POTATO)){
                 c.vanillaFuel=NativeCampCooking.tryCook(l,w,InteractionHand.MAIN_HAND,c.fire,
-                    ()->NativeCampfirePlacement.owns(l,w,c.fire))==NativeCampCooking.Result.STARTED;
+                    ()->NativeCampfirePlacement.owns(l,c.host,c.fire))==NativeCampCooking.Result.STARTED;
             }
             for(var e:l.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(c.fire).inflate(1),
                     item->item.getItem().is(Items.BAKED_POTATO))){
-                keep(w,e.getItem().copy());e.discard();c.meals++;break;
+                var recipient=c.members.get(c.meals%c.members.size());
+                keep(recipient,e.getItem().copy());e.discard();c.meals++;c.vanillaFuel=false;break;
             }
             c.nextCook=now+10;
+        }
+    }
+    private static void give(Walker from,Walker to,Item item){
+        var inventory=pack(from);
+        for(int i=0;i<inventory.getContainerSize();i++)if(inventory.getItem(i).is(item)){
+            keep(to,inventory.removeItem(i,1));from.swing(InteractionHand.MAIN_HAND,true);return;
         }
     }
     private static void sit(Camp c,Walker w,int index){
@@ -261,7 +347,7 @@ public final class FactionNightCamp {
             if(c.seats.containsKey(w)){w.stopRiding();c.seats.remove(w).discard();}
             if(w.getPose()==Pose.SLEEPING&&w.getSleepingPos().isEmpty())w.setPose(Pose.STANDING);
             stow(w);w.getNavigation().stop();}
-        if(c.usesPot&&NativeSupperPot.pack(c.level,c.host,c.pot))keep(c.host,new ItemStack(NativeSupperPot.item()));
+        if(c.usesPot&&NativeSupperPot.pack(c.level,c.cook,c.pot))keep(c.cook,new ItemStack(NativeSupperPot.item()));
         if(NativeCampfirePlacement.finish(c.level,c.host,c.fire)&&!c.usesPot
                 && c.level.removeBlock(c.fire,false))keep(c.host,new ItemStack(Items.CAMPFIRE));
         else if(c.usesPot&&c.level.isEmptyBlock(c.pot)&&NativeCampfirePlacement.owns(c.level,c.host,c.fire)
