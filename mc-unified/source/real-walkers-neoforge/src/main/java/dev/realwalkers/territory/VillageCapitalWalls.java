@@ -170,6 +170,37 @@ public final class VillageCapitalWalls {
         return Blocks.STONE_BRICKS.defaultBlockState();
     }
 
+    /** Upgrade only the current capital's established trade carriageway, and one approach chunk. */
+    public static int paveStone(MinecraftServer server){
+        if(JOBS.containsKey(server))return 0;
+        var l=server.overworld();
+        if(!(l.getChunkSource().getGenerator() instanceof FlatLevelSource)||
+           !"Godone 超平坦".equals(server.getWorldData().getLevelName()))return 0;
+        var claims=TerritoryHundredRuntime.claims(server);
+        var graph=TerritoryHundredRuntime.roadNetwork(server).orElse(null);
+        var ward=CapitalWard.active(l);
+        if(claims.isEmpty()||graph==null||ward==null)return 0;
+        var blocks=new HashMap<BlockPos,BlockState>();
+        int extension=16,half=FactionRoadGraph.HALF_WIDTH;
+        for(var link:graph.links()){
+            if(!link.from().equals(CAPITAL)&&!link.to().equals(CAPITAL))continue;
+            for(var mark:FactionRoadAlignment.sample(link,claims)){
+                if(mark.x()<ward.x0()-extension-half||mark.x()>=ward.x1()+extension+half||
+                   mark.z()<ward.z0()-extension-half||mark.z()>=ward.z1()+extension+half)continue;
+                for(int x=(int)Math.floor(mark.x()-half);x<=mark.x()+half;x++)
+                    for(int z=(int)Math.floor(mark.z()-half);z<=mark.z()+half;z++){
+                        if(x<ward.x0()-extension||x>=ward.x1()+extension||
+                           z<ward.z0()-extension||z>=ward.z1()+extension||
+                           Math.hypot(x-mark.x(),z-mark.z())>half+.12)continue;
+                        blocks.put(new BlockPos(x,ward.core()-1,z),Blocks.STONE_BRICKS.defaultBlockState());
+                    }
+            }
+        }
+        if(blocks.isEmpty())return 0;
+        JOBS.put(server,new Job(l,new Blueprint(Map.copyOf(blocks),List.of(),blocks.size(),ward.core()),true));
+        LogUtils.getLogger().info("GODONE_CAPITAL_STONE_PLAN roadCells={} outsideLimit={}",blocks.size(),extension);
+        return blocks.size();
+    }
     @SubscribeEvent public static void register(RegisterCommandsEvent e){
         e.getDispatcher().register(Commands.literal("godonecapital").requires(s->s.hasPermission(2))
             .then(Commands.literal("walls").then(Commands.literal("build").executes(c->{
@@ -177,6 +208,11 @@ public final class VillageCapitalWalls {
                 if(n<=0)c.getSource().sendFailure(Component.literal("未开始：须在原超平坦存档，并已载入领地和商路。"));
                 else c.getSource().sendSuccess(()->Component.literal("村民主城城墙开始分批施工：规划 "+n+" 格，已有方块不覆盖。"),true);
                 return Math.max(0,n);
+            })))
+            .then(Commands.literal("roads").then(Commands.literal("stone").executes(c->{
+                int n=paveStone(c.getSource().getServer());
+                if(n>0)c.getSource().sendSuccess(()->Component.literal("主城石路开始施工：只更新现有商路和一段城外接驳。"),true);
+                return n;
             }))));
     }
     public static int start(MinecraftServer server){
@@ -192,7 +228,7 @@ public final class VillageCapitalWalls {
         if(initial==null)return 0;
         var b=plan(outline.get(),claims,road.get(),initial,l.getSeed());
         CapitalWard.reserveConstruction(l,initial.core(),initial.core()+GATE_HEIGHT);
-        JOBS.put(server,new Job(l,b));
+        JOBS.put(server,new Job(l,b,false));
         LogUtils.getLogger().info("GODONE_CAPITAL_WALL_PLAN blocks={} gates={} outerChunks={} streetCells={}",
             b.blocks.size(),b.gates,outline.get().size(),b.streetCells);
         return b.blocks.size();
@@ -202,7 +238,7 @@ public final class VillageCapitalWalls {
         if(job.tick()){
             JOBS.remove(s);
             s.saveEverything(true,false,true);
-            LogUtils.getLogger().info("GODONE_CAPITAL_WALL_SAVED placed={} already={} existingPaving={} blocked={}",job.placed,job.already,job.existingPaving,job.blocked);
+            LogUtils.getLogger().info("{} placed={} already={} existingPaving={} blocked={}",job.upgrade?"GODONE_CAPITAL_STONE_SAVED":"GODONE_CAPITAL_WALL_SAVED",job.placed,job.already,job.existingPaving,job.blocked);
         }
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent e){
@@ -212,10 +248,10 @@ public final class VillageCapitalWalls {
         final ServerLevel level;
         final Map<Long,List<Map.Entry<BlockPos,BlockState>>> groups=new TreeMap<>();
         final ArrayDeque<Long> queue;
-        final int core;
+        final int core; final boolean upgrade;
         long pending;int index,placed,already,blocked,existingPaving;boolean held;
-        Job(ServerLevel level,Blueprint b){
-            this.level=level;this.core=b.core;
+        Job(ServerLevel level,Blueprint b,boolean upgrade){
+            this.level=level;this.core=b.core;this.upgrade=upgrade;
             b.blocks.forEach((p,s)->groups.computeIfAbsent(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4),k->new ArrayList<>()).add(Map.entry(p,s)));
             groups.values().forEach(v->v.sort(Comparator.comparingInt(a->a.getKey().getY())));
             queue=new ArrayDeque<>(groups.keySet());
@@ -236,7 +272,9 @@ public final class VillageCapitalWalls {
                     var old=level.getBlockState(p);
                     if(old.equals(state)){already++;continue;}
                     if(p.getY()<core){
-                        if(!old.is(Blocks.GRASS_BLOCK)){existingPaving++;continue;}
+                        if(!old.is(Blocks.GRASS_BLOCK)&&!(upgrade&&(
+                            old.is(Blocks.DIRT_PATH)||old.is(Blocks.DIRT)||old.is(Blocks.PACKED_MUD)||
+                            old.is(Blocks.COARSE_DIRT)||old.is(Blocks.ROOTED_DIRT)))){existingPaving++;continue;}
                         if(!level.isEmptyBlock(p.above())||!level.isEmptyBlock(p.above(2))){blocked++;continue;}
                     }else if(!old.isAir()||level.getBlockEntity(p)!=null){blocked++;continue;}
                     if(level.setBlock(p,state,2))placed++;else blocked++;
