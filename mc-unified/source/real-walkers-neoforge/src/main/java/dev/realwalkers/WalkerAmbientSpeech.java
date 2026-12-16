@@ -23,7 +23,8 @@ public final class WalkerAmbientSpeech {
         ROAD(360,54,0xead6ae,new String[]{"路宽，靠边走就好。","前面还有段路。","慢一点，别走散了。"}),
         WARNING(140,46,0xffd390,new String[]{"当心，有东西！","往后退，我看见怪了！","别散开，有动静！"}),
         STRIKE(110,34,0xffdfb9,new String[]{"喝！","来啊！","别想过去！","哈！"}),
-        HURT(130,40,0xffb5a8,new String[]{"呃！","小心，它过来了！","退一步！"});
+        HURT(130,40,0xffb5a8,new String[]{"呃！","小心，它过来了！","退一步！"}),
+        GATE(0,70,0xffe3af,new String[0]);
         final int delay,length,rgb;final String[] lines;
         Beat(int delay,int length,int rgb,String[] lines){this.delay=delay;this.length=length;this.rgb=rgb;this.lines=lines;}
     }
@@ -31,19 +32,20 @@ public final class WalkerAmbientSpeech {
     private static final Map<Walker,Bubble> active=new WeakHashMap<>();
     private static final Map<Walker,EnumMap<Beat,Long>> last=new WeakHashMap<>();
     private WalkerAmbientSpeech(){}
-    private static void talk(Walker actor,Beat beat){
+    static void gate(Walker actor,String text){talk(actor,Beat.GATE,text);}
+    private static void talk(Walker actor,Beat beat){talk(actor,beat,null);}
+    private static void talk(Walker actor,Beat beat,String supplied){
         if(!actor.isAlive()||actor.hasPose(net.minecraft.world.entity.Pose.SLEEPING)||actor.isUsingItem()||
             !(actor.level() instanceof ServerLevel l)||l.players().stream().noneMatch(p->p.distanceToSqr(actor)<361))return;
         long now=l.getGameTime();
         var stamp=last.computeIfAbsent(actor,k->new EnumMap<>(Beat.class));
         if(now-stamp.getOrDefault(beat,-2000L)<beat.delay)return;
         var previous=active.get(actor);
-        if(previous!=null&&(previous.beat().ordinal()>=beat.ordinal()||beat==Beat.ROAD))return;
+        if(previous!=null&&(beat!=Beat.GATE&&(previous.beat().ordinal()>=beat.ordinal()||beat==Beat.ROAD)))return;
         if(active.size()>=24&&previous==null)return;
         var bubble=EntityType.TEXT_DISPLAY.create(l);if(bubble==null)return;
         var n=new CompoundTag();
-        int pick=l.random.nextInt(beat.lines.length);
-        String line=beat.lines[pick];
+        String line=supplied==null?beat.lines[l.random.nextInt(beat.lines.length)]:supplied;
         if(beat==Beat.ROAD&&actor.social.temperament==Social.Temperament.RESERVED)line="走吧。";
         n.putString("text",Component.Serializer.toJson(Component.literal(line).withColor(beat.rgb),l.registryAccess()));
         n.putString("billboard","center");n.putString("alignment","center");n.putInt("background",0xe8251e19);

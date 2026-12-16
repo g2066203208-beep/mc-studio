@@ -54,6 +54,7 @@ abstract class GodoneNpcWagonMixin {
             || (job!=null?!driver.getUUID().equals(job.driver()):!driver.getStringUUID().equals(System.getProperty("godone.npcWagon.driver","")))) return;
         speedLevel=0;
         ((GodoneWagonNativeInput)(Object)this).godone$setSteeringImpulse(0f);
+        if(driver instanceof dev.realwalkers.Walker npc&&dev.realwalkers.CityGateInspection.yields(npc))return;
         if (horseUuids==null || horseUuids.length!=2
             || horseUuids[0]==null || horseUuids[0].equals(horseUuids[1])
             || !(level.getEntity(horseUuids[0]) instanceof Horse left) || !left.isAlive() || horses[0]!=left || left.distanceToSqr(cart)>64

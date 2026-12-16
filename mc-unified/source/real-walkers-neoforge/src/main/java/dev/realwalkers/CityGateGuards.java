@@ -36,6 +36,7 @@ public final class CityGateGuards {
     }
     public static boolean ownsMotion(Walker w){return active()&&w.getPersistentData().contains(POST);}
     static boolean active(){return !posts.isEmpty();}
+    static List<Post> checkpoints(){return posts;}
     static Post parse(String row){
         var p=row.split("\t",-1);
         if(p.length!=8||!p[0].matches("[a-z0-9_-]{1,45}")||!p[1].matches("[a-z0-9_-]{1,24}"))throw new IllegalArgumentException("bad post");

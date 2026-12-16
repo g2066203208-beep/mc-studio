@@ -110,7 +110,7 @@ public final class RoadTravelers {
         int offset=actors.isEmpty()?0:Math.floorMod(roundRobin++,actors.size());
         for(int i=0;i<actors.size();i++){
             var w=actors.get((offset+i)%actors.size());
-            if(!w.isAlive()||w.level()!=level||w.isPassenger()||PrisonerEscort.isCaptive(level,w.getUUID()))continue;
+            if(!w.isAlive()||w.level()!=level||w.isPassenger()||PrisonerEscort.isCaptive(level,w.getUUID())||CityGateInspection.yields(w))continue;
             var mode=w.getPersistentData().getString(MODE);
             if(!"foot".equals(mode)&&!"handcart".equals(mode))continue;
             if("handcart".equals(mode)&&!Handcart.towReady(level,w)){w.getNavigation().stop();continue;}

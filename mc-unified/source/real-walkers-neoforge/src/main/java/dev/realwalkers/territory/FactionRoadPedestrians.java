@@ -91,7 +91,7 @@ public final class FactionRoadPedestrians {
                 LOG.info("GODONE_CITY_WALKER_DEPART slot={} id={} position={}",slot,ids[slot],origin);
                 return;
             }
-            if(!ownsMotion(w)||!w.isAlive()||w.isPassenger()||!w.onGround())return;
+            if(!ownsMotion(w)||!w.isAlive()||w.isPassenger()||!w.onGround()||dev.realwalkers.CityGateInspection.yields(w))return;
             var here=w.chunkPosition();ticket(slot,here);
             if(ledger.chunks[slot]!=here.toLong()){ledger.chunks[slot]=here.toLong();ledger.setDirty();}
             var n=w.getPersistentData();int direction=n.getInt("Direction")<0?-1:1;

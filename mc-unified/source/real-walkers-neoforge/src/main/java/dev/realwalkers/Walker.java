@@ -521,7 +521,7 @@ public final class Walker extends PathfinderMob {
    protected void customServerAiStep() {
       super.customServerAiStep();
       if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
-      if (CityGateGuards.ownsMotion(this)) return;
+      if (CityGateGuards.ownsMotion(this) || CityGateInspection.yields(this)) return;
       if (RoadTravelers.ownsMotion(this)) return; // the traffic scheduler owns this walker only
       if (this.tickCount % 120 == 0) this.ensureCatalogSkin();
       if (dev.realwalkers.territory.FactionRoadPedestrians.ownsMotion(this)

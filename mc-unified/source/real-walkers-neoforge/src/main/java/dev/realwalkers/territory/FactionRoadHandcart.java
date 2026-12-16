@@ -59,6 +59,7 @@ public final class FactionRoadHandcart {
         var npc=job.walker;var cart=job.cart;var route=job.road;
         if(!npc.isAlive()||!cart.isAlive()||npc.isPassenger()||job.puller.invoke(cart)!=npc||
                 npc.distanceToSqr(cart)>16)return false;
+        if(dev.realwalkers.CityGateInspection.yields(npc))return true;
         var here=npc.position();int nearest=job.index;double best=Double.POSITIVE_INFINITY;
         for(int j=nearest;j<=Math.min(job.index+9,route.size()-1);j++){
             double d=Vec3.atBottomCenterOf(route.get(j)).subtract(here).horizontalDistanceSqr();
