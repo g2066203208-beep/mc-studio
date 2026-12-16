@@ -50,6 +50,17 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
       this.yBodyRotO = var1.yBodyRotO;
       this.yHeadRot = var1.yHeadRot;
       this.yHeadRotO = var1.yHeadRotO;
+      var mount=var1.getVehicle();
+      if(mount!=null&&net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mount.getType())
+             .toString().equals("trotting_wagons:conestoga_wagon")){
+         // The seat supplies the body heading; the head can glance without
+         // swinging the torso or legs sideways through the wagon.
+         float front=mount.getYRot(), previous=mount.yRotO;
+         float glance=net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(var1.getYHeadRot()-front),-22,22);
+         this.setYRot(front);this.yRotO=previous;
+         this.yBodyRot=front;this.yBodyRotO=previous;
+         this.yHeadRot=front+glance;this.yHeadRotO=previous+glance;
+      }
       this.setPose(var1.getPose());
       this.setOnGround(var1.onGround());
       this.setShiftKeyDown(var1.isShiftKeyDown());
@@ -190,6 +201,31 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
 
    public boolean isInWater() {
       return this.source != null && this.source.isInWater();
+   }
+
+   @Override
+   public boolean isUsingItem() {
+      return this.source!=null ? this.source.isUsingItem() : super.isUsingItem();
+   }
+
+   @Override
+   public net.minecraft.world.InteractionHand getUsedItemHand() {
+      return this.source!=null ? this.source.getUsedItemHand() : super.getUsedItemHand();
+   }
+
+   @Override
+   public ItemStack getUseItem() {
+      return this.source!=null ? this.source.getUseItem() : super.getUseItem();
+   }
+
+   @Override
+   public int getUseItemRemainingTicks() {
+      return this.source!=null ? this.source.getUseItemRemainingTicks() : super.getUseItemRemainingTicks();
+   }
+
+   @Override
+   public int getTicksUsingItem() {
+      return this.source!=null ? this.source.getTicksUsingItem() : super.getTicksUsingItem();
    }
 
    public ItemStack getItemBySlot(EquipmentSlot var1) {
