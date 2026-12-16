@@ -87,6 +87,28 @@ public final class FactionNightCamp {
             for(var it:NativeSupperPot.RECIPE)keep(w,new ItemStack(it,2));
         }
         keep(w,new ItemStack(Items.POTATO,2));
+        // Issued once at departure, never materialized in the middle of a trip.
+        provisionFieldKit(w);
+    }
+    private static void provisionFieldKit(Walker w){
+        boolean guard=w.getPersistentData().getBoolean(RoadThreats.ESCORT)||
+            Math.floorMod(w.getUUID().hashCode(),4)==0;
+        if(guard)w.getPersistentData().putBoolean(RoadThreats.ESCORT,true);
+        var tool=guard?Items.IRON_SWORD:Items.STONE_AXE;
+        if(w.getMainHandItem().isEmpty())w.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(tool));
+        else keep(w,new ItemStack(tool));
+        equipIfEmpty(w,EquipmentSlot.HEAD,guard?Items.CHAINMAIL_HELMET:Items.LEATHER_HELMET);
+        equipIfEmpty(w,EquipmentSlot.CHEST,guard?Items.CHAINMAIL_CHESTPLATE:Items.LEATHER_CHESTPLATE);
+        equipIfEmpty(w,EquipmentSlot.FEET,guard?Items.CHAINMAIL_BOOTS:Items.LEATHER_BOOTS);
+        keep(w,new ItemStack(Items.BREAD,4));
+        keep(w,new ItemStack(Items.TORCH,4));
+        keep(w,net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
+            net.minecraft.world.item.alchemy.Potions.WATER));
+        if(guard)keep(w,new ItemStack(Items.SHIELD));
+        else keep(w,new ItemStack(Items.FLINT_AND_STEEL));
+    }
+    private static void equipIfEmpty(Walker w,EquipmentSlot slot,Item item){
+        if(w.getItemBySlot(slot).isEmpty())w.setItemSlot(slot,new ItemStack(item));
     }
     private static void keep(Walker w,ItemStack item){
         var extra=pack(w).addItem(item);if(!extra.isEmpty())w.spawnAtLocation(extra);
