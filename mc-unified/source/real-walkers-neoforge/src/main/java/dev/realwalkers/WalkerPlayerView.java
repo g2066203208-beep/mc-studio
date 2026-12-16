@@ -32,8 +32,16 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
       this.setId(var2.getId());
    }
 
+   private int useSeenAt=Integer.MIN_VALUE;
+   private net.minecraft.world.InteractionHand seenHand;
+
    void prepare(Walker var1) {
       this.source = var1;
+      if(!var1.isUsingItem()){
+         useSeenAt=Integer.MIN_VALUE;seenHand=null;
+      }else if(useSeenAt==Integer.MIN_VALUE||seenHand!=var1.getUsedItemHand()){
+         useSeenAt=var1.tickCount;seenHand=var1.getUsedItemHand();
+      }
       this.nativeEtfSkin = NpcNativeBlink.prepare(this,var1);
       this.setPos(var1.getX(), var1.getY(), var1.getZ());
       this.xo = var1.xo;
@@ -215,17 +223,30 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
 
    @Override
    public ItemStack getUseItem() {
-      return this.source!=null ? this.source.getUseItem() : super.getUseItem();
+      if(this.source==null)return super.getUseItem();
+      var handStack=this.source.getItemInHand(this.source.getUsedItemHand());
+      var dataStack=this.source.getUseItem();
+      // On the client, the use flag and equipment can arrive in either order.
+      // The held stack is authoritative; never animate an empty or cached item.
+      return this.source.isUsingItem()&&!handStack.isEmpty()?handStack:dataStack;
    }
 
    @Override
    public int getUseItemRemainingTicks() {
-      return this.source!=null ? this.source.getUseItemRemainingTicks() : super.getUseItemRemainingTicks();
+      if(this.source==null)return super.getUseItemRemainingTicks();
+      if(!this.source.isUsingItem()||getUseItem().isEmpty())return 0;
+      int real=this.source.getUseItemRemainingTicks();
+      if(real>0&&!this.source.getUseItem().isEmpty())return real;
+      int full=getUseItem().getUseDuration(this.source);
+      int elapsed=useSeenAt==Integer.MIN_VALUE?0:Math.max(0,this.source.tickCount-useSeenAt);
+      return Math.max(0,full-elapsed);
    }
 
    @Override
    public int getTicksUsingItem() {
-      return this.source!=null ? this.source.getTicksUsingItem() : super.getTicksUsingItem();
+      if(this.source==null)return super.getTicksUsingItem();
+      if(!this.source.isUsingItem()||getUseItem().isEmpty())return 0;
+      return Math.max(0,getUseItem().getUseDuration(this.source)-getUseItemRemainingTicks());
    }
 
    public ItemStack getItemBySlot(EquipmentSlot var1) {
