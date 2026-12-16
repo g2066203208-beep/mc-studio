@@ -22,6 +22,7 @@ public final class TerritoryMonsterBarrier {
     }
 
     public static Vec3 clip(Entity entity, Vec3 movement) {
+        movement=CapitalWard.clip(entity,movement);
         if (!applies(entity) || (movement.x == 0 && movement.z == 0)) return movement;
         var mask = TerritoryNaturalSpawns.protectedChunks();
         if (mask.isEmpty()) return movement;
