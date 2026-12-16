@@ -22,6 +22,7 @@ public final class NpcPhysicalShopping{
  private static final Map<UUID,Visit> ACTIVE=new HashMap<>();
  private NpcPhysicalShopping(){}
  public enum Shopper { RESIDENT,VISITOR }
+ public static boolean ownsMotion(Walker npc){return ACTIVE.containsKey(npc.getUUID());}
  private enum Phase { SHELF,CASHIER,RETURN }
  public static boolean schedule(Walker npc,Shopper role,ItemFrame shelf,BlockPos pickStand,BlockPos payStand,
        PhysicalShelfSale.Stall shop,int price,BooleanSupplier isOpen){
@@ -83,6 +84,7 @@ public final class NpcPhysicalShopping{
     if(GodoneMarketCheckout.settleCarriedGood(till,bag,held,price)==GodoneMarketCheckout.Result.PAID){
       npc.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
       com.mojang.logging.LogUtils.getLogger().info("GODONE_NPC_SHOP_PAID shopper={} city={} item={} price={}",role,shop.city(),held.getItem(),price);
+      npc.getPersistentData().putLong("GodoneLastShoppingDay",Math.floorDiv(level.getDayTime(),24000L)+1);
       held=ItemStack.EMPTY;return finish();
     }
     phase=Phase.RETURN;ticks=0;return false;

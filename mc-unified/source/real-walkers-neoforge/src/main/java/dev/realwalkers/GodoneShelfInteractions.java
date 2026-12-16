@@ -62,6 +62,41 @@ public final class GodoneShelfInteractions {
   if(PhysicalShelfSale.checkExit(p,(l,city,who)->CityGateInspection.Ledger.forLevel(l).mark(city,who)))
      say(p,"你带着未结账的货离开了店铺，已被这座城通缉。");
  }
+ @SubscribeEvent public static void scheduledShopping(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
+  var server=e.getServer();if(server.getTickCount()%80!=0)return;
+  var l=server.overworld();if(l.players().isEmpty()||!shopsOpen(l))return;
+  var db=index(l);
+  for(var entry:db.products.entrySet()){
+    var product=entry.getValue();var shop=product.shop();
+    if(!l.hasChunkAt(shop.cashier())||!(l.getEntity(entry.getKey()) instanceof ItemFrame f)||!f.isAlive()||f.getItem().isEmpty())continue;
+    var pick=walkable(l,new BlockPos(f.getBlockX(),shop.cashier().getY(),f.getBlockZ()).relative(f.getDirection(),2),shop);
+    BlockPos pay=null;
+    for(var direction:net.minecraft.core.Direction.Plane.HORIZONTAL){
+      pay=walkable(l,shop.cashier().relative(direction),shop);
+      if(pay!=null&&pay.distManhattan(pick==null?shop.cashier():pick)>1)break;
+      pay=null;
+    }
+    if(pick==null||pay==null)continue;
+    var candidates=l.getEntitiesOfClass(Walker.class,shop.inside().inflate(4,0,4),w->w.isAlive()&&!w.isPassenger()&&
+      w.getTarget()==null&&!CityGateGuards.ownsMotion(w)&&!CityGateInspection.yields(w)&&!RoadTravelers.ownsMotion(w)&&!FactionNightCamp.ownsMotion(w));
+    long day=Math.floorDiv(l.getDayTime(),24000L)+1;
+    for(var w:candidates){
+      if(dev.realwalkers.territory.FactionRoadPedestrians.ownsMotion(w)||dev.realwalkers.territory.FactionRoadHandcart.ownsMotion(w)||
+        w.getPersistentData().getLong("GodoneLastShoppingDay")==day||
+        CityGateInspection.Ledger.forLevel(l).wanted(shop.city(),w.getUUID())||!((Object)w instanceof dev.realwalkers.work.WorkerInventory wi))continue;
+      var bag=wi.realwalkersWorkInventory();
+      var coin=net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.parse("realwalkers:angel_coin_1")).orElse(null);
+      if(coin==null||bag.countItem(coin)<product.price()||bag.countItem(f.getItem().getItem())>0)continue;
+      var role=shop.city().equals(w.social.faction)?dev.realwalkers.territory.NpcPhysicalShopping.Shopper.RESIDENT:dev.realwalkers.territory.NpcPhysicalShopping.Shopper.VISITOR;
+      if(dev.realwalkers.territory.NpcPhysicalShopping.schedule(w,role,f,pick,pay,shop,product.price(),()->shopsOpen(l)))break;
+    }
+  }
+ }
+ private static boolean shopsOpen(ServerLevel l){long tick=Math.floorMod(l.getDayTime(),24000L);return tick>=1000&&tick<=11000;}
+ private static BlockPos walkable(ServerLevel l,BlockPos p,PhysicalShelfSale.Stall s){
+   return l.hasChunkAt(p)&&s.inside().contains(p.getCenter())&&l.isEmptyBlock(p)&&l.isEmptyBlock(p.above())&&
+    l.getBlockState(p.below()).isFaceSturdy(l,p.below(),net.minecraft.core.Direction.UP)?p:null;
+ }
  private static void say(ServerPlayer p,String text){p.displayClientMessage(Component.literal(text),true);}
  private static Data index(ServerLevel l){return l.getDataStorage().computeIfAbsent(Data.FACTORY,"godone_physical_shop_index");}
  private static final class Data extends SavedData{
