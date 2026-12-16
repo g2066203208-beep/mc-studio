@@ -337,7 +337,7 @@ public final class FactionNightCamp {
         var text=EntityType.TEXT_DISPLAY.create(c.level);if(text==null)return;
         var tag=new CompoundTag();
         tag.putString("text",Component.Serializer.toJson(Component.literal(line),c.level.registryAccess()));
-        tag.putString("billboard","center");tag.putInt("background",0xce202129);
+        tag.putString("billboard","center");tag.putString("alignment","center");tag.putInt("background",0xce202129);
         tag.putBoolean("shadow",true);tag.putInt("line_width",135);tag.putFloat("view_range",.85f);
         text.load(tag);text.setPos(w.getX(),w.getY()+2.27,w.getZ());text.addTag("godone_ephemeral_camp_seat");
         if(c.level.addFreshEntity(text))c.bubble=text;
