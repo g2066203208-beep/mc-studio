@@ -25,6 +25,8 @@ final class GreetingClient {
    private long missingAt;
    private SocialGesture playingGesture = SocialGesture.NONE;
    private boolean nativeActive;
+   private SocialGesture seatedFallback=SocialGesture.NONE;
+   private int seatedAge;
    private Object applier;
    private static Constructor<?> nativeApplier;
    private static Method setDelta;
@@ -32,7 +34,7 @@ final class GreetingClient {
    private int lastPoseAge = -1;
 
    boolean nativeActive() {
-      return this.nativeActive;
+      return this.nativeActive || this.seatedFallback!=SocialGesture.NONE;
    }
 
    private static boolean readyFor(WalkerPlayerView var0) {
@@ -81,6 +83,12 @@ final class GreetingClient {
       this.nativeActive = false;
       long var3 = var2.greetingWaveAt();
       SocialGesture var5 = var2.greetingGesture();
+      this.seatedFallback=SocialGesture.NONE;
+      long age=var2.level().getGameTime()-var3;
+      if(var2.isPassenger() && var3!=0 && age>=0 && age<Math.min(var5.ticks,38)
+          && (var5==SocialGesture.WAVE||var5==SocialGesture.CLAP)){
+         this.seatedFallback=var5;this.seatedAge=(int)age;
+      }
       if ((var3 != 0L || this.playing != 0L) && readyFor(var1)) {
          try {
             long var6 = var2.level().getGameTime() - var3;
@@ -155,6 +163,24 @@ final class GreetingClient {
    }
 
    void apply(HumanoidModel<?> var1, float var2) {
+      if(!this.nativeActive&&this.seatedFallback!=SocialGesture.NONE){
+         // Preserve the sitting silhouette even if Emotecraft is not installed.
+         var1.rightLeg.xRot=var1.leftLeg.xRot=-1.41f;
+         var1.rightLeg.yRot=.31f;var1.leftLeg.yRot=-.31f;
+         float t=this.seatedAge+var2;
+         float amount=Math.max(0f,Math.min(1f,Math.min(t/5f,(38f-t)/8f)));
+         if(this.seatedFallback==SocialGesture.WAVE){
+            var1.rightArm.xRot=-2.20f*amount;
+            var1.rightArm.zRot=(-.23f+.21f*(float)Math.sin(t*.61f))*amount;
+            var1.head.xRot+=.055f*amount;
+         }else{
+            float together=(.27f+.20f*(float)Math.cos(t*.64f))*amount;
+            var1.rightArm.xRot=var1.leftArm.xRot=-1.30f*amount;
+            var1.rightArm.yRot=-together;var1.leftArm.yRot=together;
+            var1.head.xRot+=.075f*(float)Math.sin(t*.32f)*amount;
+         }
+         return;
+      }
       if (this.nativeActive && this.applier != null) {
          try {
             setDelta.invoke(this.applier, var2);
