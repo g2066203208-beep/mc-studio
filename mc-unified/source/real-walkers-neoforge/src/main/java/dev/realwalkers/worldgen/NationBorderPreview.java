@@ -3,6 +3,7 @@ package dev.realwalkers.worldgen;
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.realwalkers.RoadPrayerWard;
 import dev.realwalkers.territory.TerritoryHundredRuntime;
+import dev.realwalkers.territory.TerritoryNativeItems;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -30,7 +31,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-/** QA-only territory forcefields. Reuses vanilla's moving grid without changing the real world border. */
+/** Visual territory boundaries. Does not alter blocks or the actual world border. */
 @EventBusSubscriber(modid = "realwalkers", value = Dist.CLIENT)
 public final class NationBorderPreview {
     private static final String FILE = System.getProperty("realwalkers.qaNationBoundaryFile");
@@ -40,7 +41,11 @@ public final class NationBorderPreview {
     // The native asset peaks at 171/255 alpha. A 1.4 multiplier makes
     // the central stripe strongly colored without filling transparent gaps.
     private static final float PEAK_OPACITY = 1.40f;
-    private record Edge(double x1,double z1,double x2,double z2,int negativeRgb,int positiveRgb,double floorY) {
+    private record Face(int rgb,ResourceLocation texture) {}
+    private record Edge(double x1,double z1,double x2,double z2,int negativeRgb,int positiveRgb,double floorY,ResourceLocation material) {
+        Edge(double x1,double z1,double x2,double z2,int negativeRgb,int positiveRgb,double floorY) {
+            this(x1,z1,x2,z2,negativeRgb,positiveRgb,floorY,null);
+        }
         int visibleColor(Vec3 eye) {
             boolean negative = x1 == x2 ? eye.x < x1 : eye.z < z1;
             return negative ? negativeRgb : positiveRgb;
@@ -82,16 +87,17 @@ public final class NationBorderPreview {
         if(drawCities)visible.addAll(edges);
         var eyePos=event.getCamera().getPosition();
         for(var c:realms){
+            var sprite=TerritoryNativeItems.sprite(c.banner());
             int ax=c.minX()*16,az=c.minZ()*16,bx=(c.maxX()+1)*16,bz=(c.maxZ()+1)*16;
             if(eyePos.x<ax-64||eyePos.x>bx+64||eyePos.z<az-64||eyePos.z>bz+64)continue;
             // Split at normal native 16-block texture joins, so the city grid repeats at the proper scale.
             for(int x=ax;x<bx;x+=16){
-                visible.add(new Edge(x,az,x+16,az,c.rgb(),c.rgb(),Double.NaN));
-                visible.add(new Edge(x,bz,x+16,bz,c.rgb(),c.rgb(),Double.NaN));
+                visible.add(new Edge(x,az,x+16,az,0xffffff,0xffffff,Double.NaN,sprite));
+                visible.add(new Edge(x,bz,x+16,bz,0xffffff,0xffffff,Double.NaN,sprite));
             }
             for(int z=az;z<bz;z+=16){
-                visible.add(new Edge(ax,z,ax,z+16,c.rgb(),c.rgb(),Double.NaN));
-                visible.add(new Edge(bx,z,bx,z+16,c.rgb(),c.rgb(),Double.NaN));
+                visible.add(new Edge(ax,z,ax,z+16,0xffffff,0xffffff,Double.NaN,sprite));
+                visible.add(new Edge(bx,z,bx,z+16,0xffffff,0xffffff,Double.NaN,sprite));
             }
         }
         for(var wall:prayerWalls) {
@@ -105,18 +111,19 @@ public final class NationBorderPreview {
         float scroll = (Util.getMillis() % 3000L) / 3000.0f;
         float vTop = scroll - (float)Mth.frac(eye.y * 0.5);
         int drawn = 0;
-        var colors = new LinkedHashMap<Integer,Map<Integer,List<Edge>>>();
+        var colors = new LinkedHashMap<Face,Map<Integer,List<Edge>>>();
         for (Edge edge : visible) {
             double distance = distanceSquared(edge,eye);
             if (distance >= rangeSquared) continue;
             double fraction = 1.0 - Math.sqrt(distance) / range;
             int level = (int)Math.round(OPACITY_BUCKETS * fraction * fraction);
             if (level == 0) continue;
-            colors.computeIfAbsent(edge.visibleColor(eye), ignored -> new LinkedHashMap<>())
+            colors.computeIfAbsent(new Face(edge.visibleColor(eye),edge.material()==null?GRID:edge.material()), ignored -> new LinkedHashMap<>())
                 .computeIfAbsent(level, ignored -> new ArrayList<>()).add(edge);
         }
         for (var color : colors.entrySet()) {
-            int rgb = color.getKey();
+            int rgb = color.getKey().rgb();
+            boolean nativeItem=!GRID.equals(color.getKey().texture());
             RenderSystem.enableBlend();
             RenderSystem.enableDepthTest();
             // Vanilla additive light approaches white over snow and clouds.
@@ -124,7 +131,7 @@ public final class NationBorderPreview {
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
                     GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            RenderSystem.setShaderTexture(0, GRID);
+            RenderSystem.setShaderTexture(0, color.getKey().texture());
             RenderSystem.depthMask(Minecraft.useShaderTransparency());
             RenderSystem.setShader(GameRenderer::getPositionTexShader);
             RenderSystem.polygonOffset(-3f,-3f);
@@ -139,8 +146,8 @@ public final class NationBorderPreview {
                     float alpha = i * PEAK_OPACITY / OPACITY_BUCKETS;
                     // A one-texel dark rim keeps the white faction distinct over snow.
                     boolean pale = (rgb >> 16 & 255) > 208 && (rgb >> 8 & 255) > 208 && (rgb & 255) > 208;
-                    if (pale) drawBatch(batch,eye,(float)far,scroll+1f/16f,vTop,0x3C4A5E,alpha*.72f);
-                    drawBatch(batch,eye,(float)far,scroll,vTop,rgb,alpha);
+                    if (pale && !nativeItem) drawBatch(batch,eye,(float)far,scroll+1f/16f,vTop,0x3C4A5E,alpha*.72f);
+                    drawBatch(batch,eye,(float)far,scroll,vTop,rgb,nativeItem?Math.min(.98f,alpha):alpha);
                     drawn += batch.size();
                 }
             } finally {
@@ -178,6 +185,18 @@ public final class NationBorderPreview {
         // Chunk multiples are even, so adjoining straight spans meet without a UV seam.
         float x1=(float)(e.x1-eye.x), z1=(float)(e.z1-eye.z);
         float x2=(float)(e.x2-eye.x), z2=(float)(e.z2-eye.z);
+        if(e.material()!=null){
+            // Source sprite repeats every four blocks, aligned to the true perimeter.
+            double h=Math.ceil(far/4.0)*4;
+            double along=e.x1==e.x2?e.z2-e.z1:e.x2-e.x1;
+            float top=(float)-Mth.frac(-(eye.y+h)*.25), bottom=top+(float)(h*.5);
+            float length=(float)(along*.25);
+            buffer.addVertex(x1,(float)-h,z1).setUv(0,bottom);
+            buffer.addVertex(x2,(float)-h,z2).setUv(length,bottom);
+            buffer.addVertex(x2,(float)h,z2).setUv(length,top);
+            buffer.addVertex(x1,(float)h,z1).setUv(0,top);
+            return;
+        }
         float u2=scroll + (float)(e.x2-e.x1+e.z2-e.z1)*0.5f;
         boolean temporary=Double.isFinite(e.floorY);
         float lower=temporary?(float)(e.floorY-eye.y):-far;
