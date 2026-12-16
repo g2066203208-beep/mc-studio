@@ -70,6 +70,12 @@ public final class ProfiledCityConstruction {
         if(!l.getServer().isSameThread()||id==null||!id.matches("[a-z0-9_-]{1,48}"))return Map.of();
         return Map.copyOf(l.getDataStorage().computeIfAbsent(History.FACTORY,"godone_profiled_city_"+id).completed);
     }
+    static void recordAdditionalPlot(ServerLevel l,String id,Cell cell,Place role){
+        if(!l.getServer().isSameThread())throw new IllegalStateException("server thread only");
+        var data=l.getDataStorage().computeIfAbsent(History.FACTORY,"godone_profiled_city_"+id);
+        if(!data.paths||data.completed.putIfAbsent(cell,role)!=null)throw new IllegalStateException("unavailable industrial parcel");
+        data.setDirty();
+    }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         var r=ACTIVE.get(e.getServer());if(r==null)return;
         try{if(r.tick()){r.drop();ACTIVE.remove(e.getServer());}}
@@ -93,7 +99,7 @@ public final class ProfiledCityConstruction {
         final Kit kit;final History hist;final List<VillageCapitalWalls.Gate> portals;final List<Cell> scan;
         final Set<Cell> interior;final int y;final Cell hub;final Map<Cell,Survey> surveyed=new TreeMap<>();
         final Set<ChunkPos> held=new HashSet<>();final Map<String,BlockState> cache=new HashMap<>();
-        final Set<Cell> routes=new TreeSet<>();final Map<Cell,Road> paving=new TreeMap<>();
+        final Set<Cell> reserves=new TreeSet<>();final Set<Cell> routes=new TreeSet<>();final Map<Cell,Road> paving=new TreeMap<>();
         List<Build> buildings;List<Road> roads;int i,j,k,wait,placed,blocked,wideBuilt,roadBlocks;
         Run(ServerLevel l,CityProfileBinding t,TerritoryHundredPlan.Claim c,CapitalWard.Volume b,Kit kit,History h,
             List<VillageCapitalWalls.Gate> a,List<Cell> land,int y){
@@ -146,7 +152,9 @@ public final class ProfiledCityConstruction {
             }
             l.getServer().saveEverything(true,false,true);hist.paths=true;hist.setDirty();l.getDataStorage().save();
             LOG.info("GODONE_PROFILED_CITY_ROADS_SAVED claim={} blocks={} networkParcels={} buildingFirst=true",
-                claim.id(),roadBlocks,roads.size());return true;
+                claim.id(),roadBlocks,roads.size());
+            CityIndustrialInfill.start(l,theme,interior,y,Set.copyOf(reserves));
+            return true;
         }
         Survey read(Cell c){
             var n=chunk(c);boolean occupied=false;int old=0;
@@ -174,6 +182,9 @@ public final class ProfiledCityConstruction {
                 }
             }
             var plan=theme.plan(l.getSeed(),claim,surveyed.values(),hub,gates,interior::contains,null);
+            reserves.add(hub);
+            reserves.addAll(plan.keptOpen());
+            for(var side:Side.values())reserves.add(hub.move(side));
             if(plan.status()!=Status.READY&&plan.status()!=Status.UNDER_COVERAGE)
                 throw new IllegalStateException("no usable common plan "+plan.status()+" gates="+gates);
             paving.putAll(plan.roads());routes.addAll(paving.keySet());
