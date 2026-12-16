@@ -20,6 +20,7 @@ final class NativeGreetingRenderer extends LivingEntityRenderer<WalkerPlayerView
            var1.getModelManager()));
       this.addLayer(new AngelWingsLayer(this));
       this.addLayer(new UndeadGuardLayer(this));
+      this.addLayer(new WhiteTowerArmorLayer<>(this));
    }
 
    public ResourceLocation getTextureLocation(WalkerPlayerView var1) {
