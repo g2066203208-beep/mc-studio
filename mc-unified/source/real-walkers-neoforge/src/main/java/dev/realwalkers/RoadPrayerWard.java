@@ -44,7 +44,14 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class RoadPrayerWard {
     public record Wall(PrayerPerimeter.Edge edge,double floorY,int rgb,ResourceLocation material) {}
-    private record Footprint(UUID household,ResourceLocation deity,PrayerPerimeter.Prayer area,double y,int color,ResourceLocation material) {}
+    static final double CAMP_HALF_SIZE=3.5;
+    private record Footprint(UUID household,ResourceLocation deity,PrayerPerimeter.Prayer area,double y,
+                             double centerY,int color,ResourceLocation material) {
+        boolean covers(double x,double height,double z){
+            return Math.abs(height-centerY)<=CAMP_HALF_SIZE&&area.covers(x,z);
+        }
+    }
+    private record VisibleLayer(ResourceLocation deity,UUID household,int groundY) {}
     private record Snapshot(MinecraftServer server,ResourceLocation dimension,List<Wall> walls) {}
     private static final Map<ServerLevel,Map<UUID,Footprint>> BY_LEVEL=new WeakHashMap<>();
     private static volatile List<Snapshot> snapshots=List.of();
@@ -68,8 +75,8 @@ public final class RoadPrayerWard {
         var sprite=dev.realwalkers.territory.TerritoryHundredRuntime.claims(level.getServer()).stream()
             .filter(c->c.id().equals(npc.social.faction)).findFirst()
             .map(c->dev.realwalkers.territory.TerritoryNativeItems.sprite(c.banner())).orElse(null);
-        sites.put(npc.getUUID(),new Footprint(FactionNightCamp.wardHousehold(npc),deity,new PrayerPerimeter.Prayer(npc.getX(),npc.getZ(),3.0),
-            npc.getY(),color.getTextureDiffuseColor(),sprite));
+        sites.put(npc.getUUID(),new Footprint(FactionNightCamp.wardHousehold(npc),deity,new PrayerPerimeter.Prayer(npc.getX(),npc.getZ(),CAMP_HALF_SIZE),
+            npc.getY(),entityCenterY(npc),color.getTextureDiffuseColor(),sprite));
         publish();return true;
     }
     static void stop(Walker npc) {
@@ -91,8 +98,8 @@ public final class RoadPrayerWard {
     private static void publish() {
         var result=new ArrayList<Snapshot>();
         BY_LEVEL.forEach((level,sites)->{
-            var clans=new HashMap<ResourceLocation,List<Footprint>>();
-            sites.forEach((id,f)->clans.computeIfAbsent(f.deity(),key->new ArrayList<>()).add(f));
+            var clans=new HashMap<VisibleLayer,List<Footprint>>();
+            sites.forEach((id,f)->clans.computeIfAbsent(new VisibleLayer(f.deity(),f.household(),(int)Math.floor(f.y())),key->new ArrayList<>()).add(f));
             var walls=new ArrayList<Wall>();
             for(var group:clans.values()) {
                 for(var edge:PrayerPerimeter.outline(group.stream().map(Footprint::area).toList())){
@@ -113,22 +120,22 @@ public final class RoadPrayerWard {
         for(var s:snapshots)if(s.server()==server&&s.dimension().equals(dimension))return s.walls();
         return List.of();
     }
-    private static boolean covered(ServerLevel l,double x,double z){
+    private static boolean covered(ServerLevel l,double x,double y,double z){
         var sites=BY_LEVEL.get(l);
         if(sites==null)return false;
         for(var f:sites.values()){
-            var a=f.area();
-            if(a.covers(x,z))return true;
+            if(f.covers(x,y,z))return true;
         }
         return false;
     }
     static boolean protects(Entity e) { return covered(e); }
     static boolean protectsGround(ServerLevel level,BlockPos point){
-        return covered(level,point.getX()+.5,point.getZ()+.5);
+        return covered(level,point.getX()+.5,point.getY()+.5,point.getZ()+.5);
     }
     private static boolean covered(Entity e) {
-        return e!=null && e.level() instanceof ServerLevel l && covered(l,e.getX(),e.getZ());
+        return e!=null && e.level() instanceof ServerLevel l && covered(l,e.getX(),entityCenterY(e),e.getZ());
     }
+    private static double entityCenterY(Entity e){return e.getY()+e.getBbHeight()*.5;}
     private static boolean hostile(Entity e) {
         return e instanceof Mob && e.getType().getCategory()==MobCategory.MONSTER;
     }
@@ -136,31 +143,37 @@ public final class RoadPrayerWard {
         return hostile(e) || e instanceof Projectile p && hostile(p.getOwner());
     }
     public static Vec3 clip(Entity e, Vec3 move) {
-        if(!(e.level() instanceof ServerLevel l)||move.horizontalDistanceSqr()<1e-12)return move;
+        if(!(e.level() instanceof ServerLevel l)||move.lengthSqr()<1e-12)return move;
         boolean monster=hostileTravel(e), visitor=e instanceof Walker||e instanceof ServerPlayer p&&!p.isSpectator();
         if(!monster&&!visitor)return move;
         var sites=BY_LEVEL.get(l);
         if(sites==null||monster&&covered(e))return move;
         var gate=visitor?GATES.computeIfAbsent(l,key->new Gate()):null;
         double entry=1;
+        var from=new Vec3(e.getX(),entityCenterY(e),e.getZ());
         for(var f:sites.values()){
             var a=f.area();
             if(visitor&&(e instanceof Walker w&&FactionNightCamp.wardHousehold(w).equals(f.household())||
                     gate.admitted.getOrDefault(f.household(),Set.of()).contains(e.getUUID())||
-                    coveredBy(sites,f.household(),e.getX(),e.getZ())))continue;
-            double[] ax=axis(e.getX(),move.x,a.x()-a.radiusX(),a.x()+a.radiusX());
-            double[] az=axis(e.getZ(),move.z,a.z()-a.radiusZ(),a.z()+a.radiusZ());
-            double start=Math.max(0,Math.max(ax[0],az[0])),end=Math.min(1,Math.min(ax[1],az[1]));
-            if(start<=end&&start<=entry){
-                entry=Math.max(0,start-.002/Math.max(.002,move.horizontalDistance()));
+                    coveredBy(sites,f.household(),from.x,from.y,from.z)))continue;
+            double hit=wardEntry(from,move,a.x(),f.centerY(),a.z());
+            if(hit<=entry){
+                entry=Math.max(0,hit-.002/Math.max(.002,move.length()));
             }
         }
-        return entry<1?new Vec3(move.x*entry,move.y,move.z*entry):move;
+        return entry<1?move.scale(entry):move;
     }
-    private static boolean coveredBy(Map<UUID,Footprint> sites,UUID household,double x,double z){
+    static double wardEntry(Vec3 from,Vec3 move,double x,double y,double z){
+        double[] ax=axis(from.x,move.x,x-CAMP_HALF_SIZE,x+CAMP_HALF_SIZE);
+        double[] ay=axis(from.y,move.y,y-CAMP_HALF_SIZE,y+CAMP_HALF_SIZE);
+        double[] az=axis(from.z,move.z,z-CAMP_HALF_SIZE,z+CAMP_HALF_SIZE);
+        double start=Math.max(0,Math.max(ay[0],Math.max(ax[0],az[0])));
+        double end=Math.min(1,Math.min(ay[1],Math.min(ax[1],az[1])));
+        return start<=end?start:Double.POSITIVE_INFINITY;
+    }
+    private static boolean coveredBy(Map<UUID,Footprint> sites,UUID household,double x,double y,double z){
         for(var f:sites.values())if(f.household().equals(household)){
-            var a=f.area();
-            if(a.covers(x,z))return true;
+            if(f.covers(x,y,z))return true;
         }
         return false;
     }
@@ -191,7 +204,7 @@ public final class RoadPrayerWard {
         var gate=GATES.get(l);var sites=BY_LEVEL.get(l);
         if(gate==null||sites==null)return false;
         var req=gate.waiting.get(visitor.getUUID());
-        if(req==null||l.getGameTime()>req.expires()||!coveredBy(sites,req.household(),resident.getX(),resident.getZ()))return false;
+        if(req==null||l.getGameTime()>req.expires()||!coveredBy(sites,req.household(),resident.getX(),entityCenterY(resident),resident.getZ()))return false;
         gate.waiting.remove(visitor.getUUID());
         if(req.bubble()!=null)req.bubble().discard();
         if(permit){
@@ -242,7 +255,7 @@ public final class RoadPrayerWard {
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void position(MobSpawnEvent.PositionCheck e){
         if(e.getLevel().getLevel() instanceof ServerLevel l&&hostile(e.getEntity())
-            &&covered(l,e.getEntity().getX(),e.getEntity().getZ()))
+            &&covered(e.getEntity()))
             e.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
     }
     @SubscribeEvent public static void target(LivingChangeTargetEvent event){
@@ -270,7 +283,7 @@ public final class RoadPrayerWard {
         return !visitor.isSpectator() &&
             !(visitor instanceof Walker w && site.household().equals(FactionNightCamp.wardHousehold(w))) &&
             (gate==null || !gate.admitted.getOrDefault(site.household(),Set.of()).contains(visitor.getUUID())) &&
-            !coveredBy(sites,site.household(),visitor.getX(),visitor.getZ());
+            !coveredBy(sites,site.household(),visitor.getX(),entityCenterY(visitor),visitor.getZ());
     }
 
     static double rayWall(Vec3 eye,Vec3 dir,PrayerPerimeter.Edge edge,double floor){
@@ -318,7 +331,7 @@ public final class RoadPrayerWard {
     }
     @SubscribeEvent public static void teleport(EntityTeleportEvent event){
         Entity e=event.getEntity();
-        if(e.level() instanceof ServerLevel l && hostile(e)&&!covered(e)&&covered(l,event.getTargetX(),event.getTargetZ()))event.setCanceled(true);
+        if(e.level() instanceof ServerLevel l && hostile(e)&&!covered(e)&&covered(l,event.getTargetX(),event.getTargetY()+e.getBbHeight()*.5,event.getTargetZ()))event.setCanceled(true);
     }
     @SubscribeEvent public static void damage(LivingIncomingDamageEvent event){
         if(covered(event.getEntity())&&(hostile(event.getSource().getEntity())||hostileTravel(event.getSource().getDirectEntity())))
@@ -327,7 +340,7 @@ public final class RoadPrayerWard {
     @SubscribeEvent public static void explosion(ExplosionEvent.Detonate event){
         if(event.getLevel() instanceof ServerLevel l&&hostile(event.getExplosion().getDirectSourceEntity())) {
             event.getAffectedEntities().removeIf(RoadPrayerWard::covered);
-            event.getAffectedBlocks().removeIf(p->covered(l,p.getX()+.5,p.getZ()+.5));
+            event.getAffectedBlocks().removeIf(p->covered(l,p.getX()+.5,p.getY()+.5,p.getZ()+.5));
         }
     }
 }
