@@ -7,7 +7,7 @@ import static dev.realwalkers.territory.VillageCapitalBlueprints.*;
 /** Narrow independently fronted houses for surplus verges. No external eaves, foundations or writes. */
 public final class CapitalLaneHouseBlueprint {
     public enum Kind {
-        SLIM_5X12(5,12), SHOP_6X10(6,10), CORNER_7X9(7,9);
+        SLIM_5X12(5,12), SHOP_6X10(6,10), CORNER_7X9(7,9), STREET_12X6(12,6);
         public final int width,depth;
         Kind(int width,int depth){this.width=width;this.depth=depth;}
     }
@@ -22,7 +22,7 @@ public final class CapitalLaneHouseBlueprint {
     public static Blueprint build(Kind kind,Facing facing,long seed){
         var rng=new SplittableRandom(seed^((1L+kind.ordinal())*0x9e3779b97f4a7c15L));
         var s=STYLES.get(rng.nextInt(STYLES.size()));
-        int stories=kind==Kind.CORNER_7X9?3:kind==Kind.SLIM_5X12&&rng.nextInt(3)==0?3:2;
+        int stories=kind==Kind.CORNER_7X9||kind==Kind.STREET_12X6?3:kind==Kind.SLIM_5X12&&rng.nextInt(3)==0?3:2;
         int w=kind.width,d=kind.depth,back=d-1,mid=(w-1)/2,roofBase=4*stories;
         var b=new B(w,d);
         b.fill(0,0,1,w-1,0,back,s.timber+"_planks");
@@ -43,8 +43,8 @@ public final class CapitalLaneHouseBlueprint {
         b.p(mid,1,1,door+"lower]");b.p(mid,2,1,door+"upper]");
         b.fill(mid,1,2,mid,2,3,"air");
         b.p(1,1,back-1,"barrel[facing=up]");
-        b.p(1,1,back-2,kind==Kind.SHOP_6X10?"lectern[facing=north]":"crafting_table");
-        if(kind==Kind.SHOP_6X10)for(int x=0;x<w;x++)b.p(x,3,0,x%2==0?"red_wool":"white_wool");
+        b.p(1,1,back-2,kind==Kind.SHOP_6X10||kind==Kind.STREET_12X6?"lectern[facing=north]":"crafting_table");
+        if(kind==Kind.SHOP_6X10||kind==Kind.STREET_12X6)for(int x=0;x<w;x++)b.p(x,3,0,x%2==0?"red_wool":"white_wool");
         if(kind==Kind.CORNER_7X9){b.p(1,1,0,"lantern");b.p(w-2,1,0,"lantern");}
         int bedY=(stories-1)*4+1;
         b.p(1,bedY,3,"red_bed[facing=south,part=foot,occupied=false]");
