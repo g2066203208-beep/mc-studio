@@ -1,0 +1,148 @@
+package dev.realwalkers.territory;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import dev.realwalkers.Walker;
+import dev.realwalkers.Walkers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** The first two-city pedestrian service. Uses the paved alignment and real Walker navigation. */
+@EventBusSubscriber(modid="realwalkers")
+public final class FactionRoadPedestrians {
+    private static final String MARK="GodoneFactionRoad001002";
+    private static final TicketType<Integer> TICKET=TicketType.create("godone_pedestrian",Integer::compare);
+    private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+    private static final class Ledger extends SavedData {
+        private static final Factory<Ledger> FACTORY=new Factory<>(Ledger::new,Ledger::load);
+        final boolean[] admitted=new boolean[2];
+        final long[] chunks=new long[2];
+        static Ledger load(CompoundTag root,HolderLookup.Provider provider){
+            var l=new Ledger();
+            for(int j=0;j<2;j++){l.admitted[j]=root.getBoolean("Admitted"+j);l.chunks[j]=root.getLong("Chunk"+j);}
+            return l;
+        }
+        @Override public CompoundTag save(CompoundTag root,HolderLookup.Provider provider){
+            for(int j=0;j<2;j++){root.putBoolean("Admitted"+j,admitted[j]);root.putLong("Chunk"+j,chunks[j]);}
+            return root;
+        }
+    }
+    private static final class Service {
+        final ServerLevel level;
+        final List<BlockPos> forward,back;
+        final Ledger ledger;
+        final UUID[] ids=new UUID[2];
+        final ChunkPos[] tickets=new ChunkPos[2];
+        Service(ServerLevel level,List<FactionRoadAlignment.Mark> alignment){
+            this.level=level;forward=lanes(alignment,1);back=lanes(alignment,-1);
+            ledger=level.getDataStorage().computeIfAbsent(Ledger.FACTORY,"godone_pedestrians_001_002_v1");
+            for(int j=0;j<2;j++)ids[j]=UUID.nameUUIDFromBytes(("godone/001-002/walker/"+level.getSeed()+"/"+j).getBytes(StandardCharsets.UTF_8));
+        }
+        void ticket(int i,ChunkPos at){
+            if(at.equals(tickets[i]))return;
+            var source=level.getChunkSource();
+            source.addRegionTicket(TICKET,at,1,i);
+            if(tickets[i]!=null)source.removeRegionTicket(TICKET,tickets[i],1,i);
+            tickets[i]=at;
+        }
+        void release(){
+            for(int i=0;i<2;i++)if(tickets[i]!=null)level.getChunkSource().removeRegionTicket(TICKET,tickets[i],1,i);
+        }
+        void step(int slot){
+            if(!(level.getEntity(ids[slot]) instanceof Walker w)){
+                var origin=(slot==0?forward.getFirst():back.getLast());
+                var chunk=ledger.admitted[slot]?new ChunkPos(ledger.chunks[slot]):new ChunkPos(origin);
+                ticket(slot,chunk);
+                if(ledger.admitted[slot]||!safe(origin))return;
+                var npc=Walkers.TYPE.get().create(level);
+                if(npc==null)return;
+                npc.setUUID(ids[slot]);npc.setPersistenceRequired();
+                npc.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,slot==0?-90:90,0);
+                var n=npc.getPersistentData();n.putBoolean(MARK,true);
+                n.putInt("Direction",slot==0?1:-1);
+                n.putInt("Node",slot==0?0:back.size()-1);
+                if(!level.noCollision(npc,npc.getBoundingBox())||!level.addFreshEntity(npc))return;
+                ledger.admitted[slot]=true;ledger.chunks[slot]=chunk.toLong();ledger.setDirty();
+                LOG.info("GODONE_CITY_WALKER_DEPART slot={} id={} position={}",slot,ids[slot],origin);
+                return;
+            }
+            if(!ownsMotion(w)||!w.isAlive()||w.isPassenger()||!w.onGround())return;
+            var here=w.chunkPosition();ticket(slot,here);
+            if(ledger.chunks[slot]!=here.toLong()){ledger.chunks[slot]=here.toLong();ledger.setDirty();}
+            var n=w.getPersistentData();int direction=n.getInt("Direction")<0?-1:1;
+            var path=direction>0?forward:back;
+            int at=Math.clamp(n.getInt("Node"),0,path.size()-1);
+            if(level.getGameTime()<n.getLong("RestUntil"))return;
+            var target=path.get(at);
+            if(target.distToCenterSqr(w.getX(),w.getY()+.5,w.getZ())<1.21){
+                int next=at+direction;
+                if(next<0||next>=path.size()){
+                    w.getNavigation().stop();
+                    n.putInt("Direction",-direction);n.putLong("RestUntil",level.getGameTime()+120);
+                    LOG.info("GODONE_CITY_WALKER_ARRIVE slot={} city={} position={}",slot,direction>0?"002":"001",w.blockPosition());
+                    return;
+                }
+                n.putInt("Node",next);
+                if(next%24==0)LOG.info("GODONE_CITY_WALKER_ON_ROAD slot={} node={} position={}",slot,next,w.blockPosition());
+                w.getNavigation().stop();
+                target=path.get(next);
+            }
+            if(w.getNavigation().isDone()&&safe(target)){
+                var physicalPath=w.getNavigation().createPath(target,0);
+                if(physicalPath!=null&&physicalPath.canReach())
+                    w.getNavigation().moveTo(physicalPath,slot==0?1.0:.94);
+            }
+        }
+        boolean safe(BlockPos feet){
+            var c=new ChunkPos(feet);
+            return level.getChunkSource().getChunkNow(c.x,c.z)!=null&&FactionRoadConstructionData.get(level).done.contains(c.toLong())
+                &&level.isEmptyBlock(feet)&&level.isEmptyBlock(feet.above())&&
+                   level.getBlockState(feet.below()).isFaceSturdy(level,feet.below(),Direction.UP);
+        }
+    }
+    private static Service active;
+    private FactionRoadPedestrians(){}
+    public static boolean ownsMotion(Walker w){return w.getPersistentData().getBoolean(MARK);}
+    private static List<BlockPos> lanes(List<FactionRoadAlignment.Mark> route,int side){
+        var out=new ArrayList<BlockPos>();
+        for(int i=0;i<route.size();i+=6)addLane(route,side,out,i);
+        addLane(route,side,out,route.size()-1);
+        return List.copyOf(out);
+    }
+    private static void addLane(List<FactionRoadAlignment.Mark> route,int side,List<BlockPos> out,int i){
+        var p=route.get(i);var a=route.get(Math.max(0,i-3));var b=route.get(Math.min(route.size()-1,i+3));
+        double dx=b.x()-a.x(),dz=b.z()-a.z(),norm=Math.hypot(dx,dz);
+        double offset=norm>0?side*1.5/norm:0;
+        var pos=BlockPos.containing(p.x()+.5-dz*offset,65,p.z()+.5+dx*offset);
+        if(out.isEmpty()||!out.getLast().equals(pos))out.add(pos);
+    }
+    @SubscribeEvent public static void tick(ServerTickEvent.Post event){
+        var server=event.getServer();
+        if(server.getTickCount()%6!=0||server.getPlayerList().getPlayerCount()==0)return;
+        if(active==null){
+            var level=server.overworld();
+            if(!(level.getChunkSource().getGenerator() instanceof FlatLevelSource)
+                    ||!"Godone 超平坦".equals(server.getWorldData().getLevelName()))return;
+            var graph=TerritoryHundredRuntime.roadNetwork(server).orElse(null);
+            if(graph==null)return;
+            for(var link:graph.links())if(link.from().equals("realm_001")&&link.to().equals("realm_002")){
+                active=new Service(level,FactionRoadAlignment.sample(link,TerritoryHundredRuntime.claims(server)));break;
+            }
+        }
+        if(active!=null&&active.level==server.overworld())for(int i=0;i<2;i++)active.step(i);
+    }
+    @SubscribeEvent public static void stop(ServerStoppingEvent event){
+        if(active!=null&&active.level==event.getServer().overworld()){active.release();active=null;}
+    }
+}
