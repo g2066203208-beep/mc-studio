@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalBuildPipeline {
     private CapitalBuildPipeline(){}
-    public enum Stage { BASE, ORGANIC_STREETS, PUBLIC_REALM, DENSITY_AND_GATES, CITY_LIFE }
+    public enum Stage { BASE, ORGANIC_STREETS, PUBLIC_REALM, DENSITY_AND_GATES, CITY_LIFE, GRAND_DISTRICTS }
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final Map<MinecraftServer,Stage> ATTEMPTED=new IdentityHashMap<>();
     private static final String KEY="godone_capital_pipeline";
@@ -50,13 +50,14 @@ public final class CapitalBuildPipeline {
                 case PUBLIC_REALM->CapitalStreetscape.begin(l);
                 case DENSITY_AND_GATES->CapitalDensityExpansion.begin(l);
                 case CITY_LIFE->CapitalCityLife.start(l);
+                case GRAND_DISTRICTS->CapitalMasonryQuarter.begin(l);
             };
             LOG.info("GODONE_CAPITAL_PIPELINE stage={} queued={}",stage.get(),queued);
         }catch(Exception ex){LOG.error("GODONE_CAPITAL_PIPELINE_BLOCKED stage={}",stage.get(),ex);}
     }
     private static boolean busy(MinecraftServer s){
         return CapitalConstruction.running(s)||CapitalRebuild.running(s)||CapitalStreetscape.running(s)||
-               CapitalDensityExpansion.running(s)||CapitalCityLife.running(s);
+               CapitalDensityExpansion.running(s)||CapitalCityLife.running(s)||CapitalMasonryQuarter.running(s);
     }
     private static boolean readyOriginalWall(ServerLevel l){
         var claims=TerritoryHundredRuntime.claims(l.getServer());var route=TerritoryHundredRuntime.roadNetwork(l.getServer());
