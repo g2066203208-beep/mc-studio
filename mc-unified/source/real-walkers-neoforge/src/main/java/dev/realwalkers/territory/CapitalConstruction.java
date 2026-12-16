@@ -91,6 +91,7 @@ public final class CapitalConstruction {
                 }
                 var p=CapitalInteriorSurvey.assemble(level,geometry,rows);
                 LOG.info("GODONE_CITY_INTERIOR_LAYOUT status={} roads={} lots={} protection={} gates={}",p.plan().status(),p.plan().roads().size(),p.plan().lots().size(),p.protectedCells(),p.gates());
+                LOG.info("GODONE_CITY_INTERIOR_TYPES {}",p.plan().lots().values().stream().collect(java.util.stream.Collectors.groupingBy(Lot::place,java.util.stream.Collectors.counting())));
                 units=compile(level,geometry,p.plan(),rows);
                 index=0;return false;
             }

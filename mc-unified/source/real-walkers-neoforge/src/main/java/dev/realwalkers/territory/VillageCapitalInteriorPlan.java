@@ -103,7 +103,7 @@ public final class VillageCapitalInteriorPlan {
         // A real paired security court, not two unrelated template names anywhere on the map.
         Cell guard=null,prison=null;
         int pairScore=Integer.MAX_VALUE;
-        for(Cell a:candidates)if(!reserved.containsKey(a)&&gateDistance(a,outer)<=5&&distance(a,plaza)>=3)
+        for(Cell a:candidates)if(!reserved.containsKey(a)&&distance(a,plaza)>=3)
             for(Side s:Side.values()){
                 Cell b=a.move(s);
                 if(!candidates.contains(b)||reserved.containsKey(b)||!connect(map,a,s))continue;
@@ -120,6 +120,21 @@ public final class VillageCapitalInteriorPlan {
         pick(reserved,candidates,Place.WORKSHOP,c->distance(c,plaza)>=4&&gateDistance(c,outer)<=8,c->gateDistance(c,outer),seed);
         for(int i=0;i<3;i++)pick(reserved,candidates,Place.SHOPHOUSE,c->distance(c,plaza)<=4,c->distance(c,plaza),seed);
         pick(reserved,candidates,Place.HOUSING,c->distance(c,plaza)>=2&&distance(c,plaza)<=6,c->distance(c,plaza),seed);
+        // Fixed distance rings are preferences only. An existing large plaza can occupy most inner ring lots.
+        for(var type:requiredPlaces()){
+            if(type==Place.GUARDHOUSE||type==Place.PRISON||type==Place.SHOPHOUSE||reserved.containsValue(type))continue;
+            pick(reserved,candidates,type,c->true,c->switch(type){
+                case MARKET,TOWN_HALL,PUBLIC_COURT,HOUSING->distance(c,plaza);
+                case INN,WORKSHOP->gateDistance(c,outer);
+                case FARM->-distance(c,plaza);
+                case WAREHOUSE->gateDistance(c,outer)*2-distance(c,plaza);
+                case BARRACKS->security==null?gateDistance(c,outer):distance(c,security);
+                case SCHOOL,BATH,SHRINE->Math.abs(distance(c,plaza)-4);
+                default->distance(c,plaza);
+            },seed);
+        }
+        long shops=reserved.values().stream().filter(p->p==Place.SHOPHOUSE).count();
+        for(long i=shops;i<3;i++)pick(reserved,candidates,Place.SHOPHOUSE,c->true,c->distance(c,plaza),seed);
         int builds=0,housing=0,civicShops=0;
         for(var lot:reserved.entrySet()){
             var c=lot.getKey();var place=lot.getValue();
