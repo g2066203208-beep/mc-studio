@@ -143,7 +143,6 @@ public final class RoadPrayerWard {
         if(sites==null||monster&&covered(e))return move;
         var gate=visitor?GATES.computeIfAbsent(l,key->new Gate()):null;
         double entry=1;
-        UUID stoppedAt=null;
         for(var f:sites.values()){
             var a=f.area();
             if(visitor&&(e instanceof Walker w&&FactionNightCamp.wardHousehold(w).equals(f.household())||
@@ -154,10 +153,8 @@ public final class RoadPrayerWard {
             double start=Math.max(0,Math.max(ax[0],az[0])),end=Math.min(1,Math.min(ax[1],az[1]));
             if(start<=end&&start<=entry){
                 entry=Math.max(0,start-.002/Math.max(.002,move.horizontalDistance()));
-                stoppedAt=f.household();
             }
         }
-        if(visitor&&stoppedAt!=null)ask(l,gate,e,stoppedAt);
         return entry<1?new Vec3(move.x*entry,move.y,move.z*entry):move;
     }
     private static boolean coveredBy(Map<UUID,Footprint> sites,UUID household,double x,double z){
@@ -167,9 +164,9 @@ public final class RoadPrayerWard {
         }
         return false;
     }
-    private static void ask(ServerLevel l,Gate gate,Entity visitor,UUID household){
+    private static boolean ask(ServerLevel l,Gate gate,Entity visitor,UUID household){
         var id=visitor.getUUID();long now=l.getGameTime();
-        if(gate.waiting.containsKey(id)||gate.waiting.size()>=24||gate.denied.getOrDefault(id,0L)>now)return;
+        if(gate.waiting.containsKey(id)||gate.waiting.size()>=24||gate.denied.getOrDefault(id,0L)>now)return false;
         var bubble=EntityType.TEXT_DISPLAY.create(l);
         if(bubble!=null){
             var n=new CompoundTag();
@@ -184,6 +181,8 @@ public final class RoadPrayerWard {
             if(!l.addFreshEntity(bubble))bubble=null;
         }
         gate.waiting.put(id,new Petition(household,now+420,bubble));
+        com.mojang.logging.LogUtils.getLogger().info("GODONE_WARD_KNOCK visitor={} bubble={}",visitor.getUUID(),bubble!=null);
+        return true;
     }
     /** Explicit decisions only. Being the same faction does not grant passage. */
     public static boolean decideAdmission(Entity resident,Entity visitor,boolean permit){
@@ -204,7 +203,7 @@ public final class RoadPrayerWard {
     }
     @SubscribeEvent public static void choose(PlayerInteractEvent.EntityInteract event){
         if(event.getHand()==InteractionHand.MAIN_HAND&&event.getEntity() instanceof ServerPlayer player&&
-           event.getTarget() instanceof Walker visitor&&decideAdmission(player,visitor,!player.isShiftKeyDown())){
+           decideAdmission(player,event.getTarget(),!player.isShiftKeyDown())){
             player.displayClientMessage(Component.literal(player.isShiftKeyDown()?"已拒绝来访者":"已允许来访者进入"),true);
             event.setCancellationResult(InteractionResult.SUCCESS);event.setCanceled(true);
         }
@@ -250,6 +249,62 @@ public final class RoadPrayerWard {
         if(hostile(event.getEntity())&&event.getNewAboutToBeSetTarget()!=null&&covered(event.getNewAboutToBeSetTarget()))
             event.setNewAboutToBeSetTarget(null);
     }
+    /** Call only from a deliberate visitor task, not from movement or collision. */
+    public static boolean requestEntry(Walker visitor,UUID wardOwner){
+        if(!(visitor.level() instanceof ServerLevel level)||!visitor.isAlive()||
+                visitor.isPassenger()||visitor.hasPose(net.minecraft.world.entity.Pose.SLEEPING))return false;
+        var sites=BY_LEVEL.get(level);if(sites==null)return false;
+        var f=sites.get(wardOwner);if(f==null||Math.abs(visitor.getY()-f.y())>1.25)return false;
+        var a=f.area();
+        double x=net.minecraft.util.Mth.clamp(visitor.getX(),a.x()-a.radiusX(),a.x()+a.radiusX());
+        double z=net.minecraft.util.Mth.clamp(visitor.getZ(),a.z()-a.radiusZ(),a.z()+a.radiusZ());
+        if(Math.hypot(x-visitor.getX(),z-visitor.getZ())>.95||!canRequest(level,sites,visitor,f))return false;
+        if(!ask(level,GATES.computeIfAbsent(level,key->new Gate()),visitor,f.household()))return false;
+        visitor.getLookControl().setLookAt(x,f.y()+.55,z);
+        visitor.swing(InteractionHand.MAIN_HAND);
+        return true;
+    }
+
+    private static boolean canRequest(ServerLevel l,Map<UUID,Footprint> sites,Entity visitor,Footprint site){
+        var gate=GATES.get(l);
+        return !visitor.isSpectator() &&
+            !(visitor instanceof Walker w && site.household().equals(FactionNightCamp.wardHousehold(w))) &&
+            (gate==null || !gate.admitted.getOrDefault(site.household(),Set.of()).contains(visitor.getUUID())) &&
+            !coveredBy(sites,site.household(),visitor.getX(),visitor.getZ());
+    }
+
+    static double rayWall(Vec3 eye,Vec3 dir,PrayerPerimeter.Edge edge,double floor){
+        boolean fixedX=Math.abs(edge.x0()-edge.x1())<1e-7;
+        double d=fixedX?dir.x:dir.z;
+        if(Math.abs(d)<1e-7)return Double.POSITIVE_INFINITY;
+        double t=((fixedX?edge.x0()-eye.x:edge.z0()-eye.z))/d;
+        if(t<0||eye.y+dir.y*t<floor-.05||eye.y+dir.y*t>floor+1.05)return Double.POSITIVE_INFINITY;
+        double along=fixedX?eye.z+dir.z*t:eye.x+dir.x*t;
+        double u=fixedX?edge.z0():edge.x0(),v=fixedX?edge.z1():edge.x1();
+        return along>=Math.min(u,v)-1e-7&&along<=Math.max(u,v)+1e-7?t:Double.POSITIVE_INFINITY;
+    }
+
+    static boolean requestClickedWard(ServerPlayer p){
+        var l=p.serverLevel();var sites=BY_LEVEL.get(l);
+        if(sites==null||p.isSpectator()||!p.isAlive())return false;
+        var eye=p.getEyePosition();var dir=p.getLookAngle();
+        double reach=Math.min(4.5,p.blockInteractionRange());
+        var block=l.clip(new net.minecraft.world.level.ClipContext(eye,eye.add(dir.scale(reach)),
+            net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
+        double limit=block.getLocation().distanceTo(eye)+.001;
+        Footprint selected=null;
+        for(var f:sites.values()){
+            if(!canRequest(l,sites,p,f))continue;
+            var a=f.area();double x=a.x()-a.radiusX(),xx=a.x()+a.radiusX(),z=a.z()-a.radiusZ(),zz=a.z()+a.radiusZ();
+            for(var e:List.of(new PrayerPerimeter.Edge(x,z,x,zz),new PrayerPerimeter.Edge(xx,z,xx,zz),
+                    new PrayerPerimeter.Edge(x,z,xx,z),new PrayerPerimeter.Edge(x,zz,xx,zz))){
+                double t=rayWall(eye,dir,e,f.y());
+                if(t<=reach && t<limit){limit=t;selected=f;}
+            }
+        }
+        return selected!=null&&ask(l,GATES.computeIfAbsent(l,key->new Gate()),p,selected.household());
+    }
+
     @SubscribeEvent public static void tick(EntityTickEvent.Post event){
         if(!(event.getEntity().level() instanceof ServerLevel l)||!BY_LEVEL.containsKey(l))return;
         if(event.getEntity() instanceof Mob m && hostile(m) && m.getTarget()!=null && covered(m.getTarget())){
