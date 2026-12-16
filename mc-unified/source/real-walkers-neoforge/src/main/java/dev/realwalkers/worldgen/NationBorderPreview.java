@@ -102,7 +102,7 @@ public final class NationBorderPreview {
         }
         for(var wall:prayerWalls) {
             var e=wall.edge();
-            visible.add(new Edge(e.x0(),e.z0(),e.x1(),e.z1(),wall.rgb(),wall.rgb(),wall.floorY()));
+            visible.add(new Edge(e.x0(),e.z0(),e.x1(),e.z1(),wall.rgb(),wall.rgb(),wall.floorY(),wall.material()));
         }
         var eye = event.getCamera().getPosition();
         double range = Math.min(PREVIEW_RANGE, mc.options.getEffectiveRenderDistance() * 16.0);
