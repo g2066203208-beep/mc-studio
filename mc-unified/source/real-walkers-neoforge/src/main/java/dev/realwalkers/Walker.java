@@ -516,6 +516,7 @@ public final class Walker extends PathfinderMob {
          String skin = dev.realwalkers.skins.NpcSkinReservations.assign(level, this.getUUID());
          if (!skin.isEmpty()) this.entityData.set(NPC_SKIN_KEY, skin);
       }
+      if (dev.realwalkers.territory.FactionRoadPedestrians.ownsMotion(this)) return;
       if (this.level() instanceof ServerLevel var1 && Battle.step(this, var1)) {
          return;
       }
