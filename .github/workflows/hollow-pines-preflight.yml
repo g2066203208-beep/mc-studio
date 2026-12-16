@@ -1,0 +1,48 @@
+name: Hollow Pines isolated preflight
+on:
+  pull_request:
+    paths:
+      - 'viewer/hollow-pines/**'
+      - '.github/workflows/hollow-pines-preflight.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hollow-pines-preflight-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  game-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: viewer/hollow-pines
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build game only
+        run: |
+          npm ci --prefix viewer/hollow-pines --ignore-scripts --no-audit --no-fund
+          npm run build --prefix viewer/hollow-pines
+          npm test --prefix viewer/hollow-pines
+      - name: Real Chromium desktop, touch and WebRTC preflight
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          npm install --prefix viewer/hollow-pines --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          python3 -m http.server 8772 --directory viewer >/tmp/hollow-pines-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:8772/hollow-pines/ >/dev/null; then break; fi; sleep 1; done
+          node viewer/hollow-pines/tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hollow-pines-preflight-evidence
+          path: hollow-pines-qa/
+          if-no-files-found: warn
+          retention-days: 30
