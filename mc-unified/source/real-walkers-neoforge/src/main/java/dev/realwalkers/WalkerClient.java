@@ -83,9 +83,30 @@ public final class WalkerClient {
       }
    }
 
+   /** The bed renderer has vanilla mattress offsets; a ground sleeper has none.
+    *  Render the actual synced sleeper above its feet without moving the entity. */
+   private static final class GroundRestRenderer extends MobRenderer<Walker, PlayerModel<Walker>> {
+      GroundRestRenderer(Context context,boolean slim) {
+         super(context,new PlayerModel<>(context.bakeLayer(slim?ModelLayers.PLAYER_SLIM:ModelLayers.PLAYER),slim),.18f);
+         addLayer(new HumanoidArmorLayer<>(this,
+             new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
+             new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),
+             context.getModelManager()));
+      }
+      @Override protected void setupRotations(Walker npc,PoseStack stack,float age,float bodyYaw,float delta,float scale) {
+         stack.translate(0,.31*scale,0);
+         stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f-bodyYaw));
+         stack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90f));
+      }
+      @Override public ResourceLocation getTextureLocation(Walker npc){
+         return WalkerPlayerView.walkerSkin(npc).texture();
+      }
+   }
+
    private static final class Renderer extends EntityRenderer<Walker> {
       private final Map<Walker, WalkerPlayerView> views = new WeakHashMap<>();
       private NativeGreetingRenderer greetingRenderer;
+      private GroundRestRenderer groundRest,slimGroundRest;
       private NativeGreetingRenderer slimGreetingRenderer;
       private WalkerClient.DuelRenderer duelRenderer;
       private WalkerClient.DuelRenderer slimDuelRenderer;
@@ -99,6 +120,13 @@ public final class WalkerClient {
       }
 
       public void render(Walker var1, float var2, float var3, PoseStack var4, MultiBufferSource var5, int var6) {
+         if(var1.hasPose(net.minecraft.world.entity.Pose.SLEEPING)&&var1.getSleepingPos().isEmpty()){
+            boolean slim=WalkerPlayerView.walkerSkin(var1).model()==Model.SLIM;
+            if(slimGroundRest==null&&slim)slimGroundRest=new GroundRestRenderer(context,true);
+            if(groundRest==null&&!slim)groundRest=new GroundRestRenderer(context,false);
+            (slim?slimGroundRest:groundRest).render(var1,var2,var3,var4,var5,var6);
+            return;
+         }
          if (!UndeadSix.render(this.context, var1, var2, var3, var4, var5, var6)) {
             if (var1.undeadStage() == 2) {
                if (this.skeletonRenderer == null) {
