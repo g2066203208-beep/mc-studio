@@ -36,6 +36,7 @@ abstract class GodoneNpcWagonMixin {
     @Unique private boolean godone$tried, godone$paused, godone$complete;
     @Unique private int godone$stationary;
     @Unique private double godone$lastX, godone$lastZ;
+    @Unique private float godone$lastYaw=Float.NaN;
 
     @Inject(method="moveTick()V",at=@At(value="INVOKE",
         target="Lnet/favouriteless/trotting_wagons/common/entities/base/AbstractWagon;handleSteering()V",
@@ -55,6 +56,7 @@ abstract class GodoneNpcWagonMixin {
         speedLevel=0;
         ((GodoneWagonNativeInput)(Object)this).godone$setSteeringImpulse(0f);
         if(driver instanceof dev.realwalkers.Walker npc&&dev.realwalkers.CityGateInspection.yields(npc)){
+            godone$lastYaw=Float.NaN;
             var next=dev.realwalkers.CityGateInspection.drivingGoal(npc);
             if(next!=null){
                 float heading=(float)Math.toDegrees(Math.atan2(cart.getX()-next.x,next.z-cart.getZ()));
@@ -112,7 +114,7 @@ abstract class GodoneNpcWagonMixin {
                 LogUtils.getLogger().warn("Godone NPC wagon refused to start",e);
             }
         }
-        if(godone$road==null||!driver.getUUID().equals(godone$driver))return;
+        if(godone$road==null||godone$paused||godone$complete||!driver.getUUID().equals(godone$driver))return;
         int last=godone$road.size()-1;
         double nearest=godone$distance(cart,godone$road.get(godone$node));
         for(int i=godone$node+1, end=Math.min(last,i+8); i<=end; i++){
@@ -124,7 +126,7 @@ abstract class GodoneNpcWagonMixin {
             LogUtils.getLogger().info("Godone NPC wagon arrived with driver {} and two live horses",driver.getUUID());return;
         }
         if(nearest>16||Math.abs(cart.getY()-godone$road.get(godone$node).getY())>4){godone$stop("outside approved corridor");return;}
-        int ahead=Math.min(last,godone$node+4);
+        int ahead=Math.min(last,godone$node+6);
         var target=godone$road.get(ahead);
         for(int i=godone$node;i<=Math.min(last,ahead+4);i++){
             var p=godone$road.get(i);
@@ -133,9 +135,12 @@ abstract class GodoneNpcWagonMixin {
         ((GodoneWagonNativeInput)(Object)this).godone$setReverse(false);
         float goal=(float)Math.toDegrees(Math.atan2(cart.getX()-target.getX()-.5,target.getZ()+.5-cart.getZ()));
         float error=Mth.wrapDegrees(goal-cart.getYRot());
-        if(Math.abs(error)>70f){godone$stop("start or bend heading misaligned");return;}
-        float steer=Mth.clamp(-error/(job!=null?10f:22f),-1f,1f); // wagon subtracts impulse from yaw.
-        ((GodoneWagonNativeInput)(Object)this).godone$setSteeringImpulse(Math.abs(error)<1.5f?0f:steer);
+        if(Math.abs(error)>94f){godone$stop("start or bend heading misaligned");return;}
+        float yawRate=Float.isNaN(godone$lastYaw)?0:Mth.wrapDegrees(cart.getYRot()-godone$lastYaw);
+        godone$lastYaw=cart.getYRot();
+        float damped=error-Mth.clamp(yawRate,-12f,12f)*4f;
+        float steer=Mth.clamp(-damped/(job!=null?14f:17f),-1f,1f); // wagon subtracts impulse from yaw.
+        ((GodoneWagonNativeInput)(Object)this).godone$setSteeringImpulse(Math.abs(damped)<1.3f?0f:steer);
         speedLevel=1; // Conservative native first gear; no compatibility speed override.
         double dx=cart.getX()-godone$lastX,dz=cart.getZ()-godone$lastZ;
         godone$lastX=cart.getX(); godone$lastZ=cart.getZ();

@@ -40,6 +40,10 @@ public final class VillageCapitalWalls {
     public record Gate(int x,int z,boolean alongX){}
     public record Blueprint(Map<BlockPos,BlockState> blocks,List<Gate> gates,int streetCells,int core){}
     public static Blueprint plan(TerritoryHundredPlan.Claim city,List<TerritoryHundredPlan.Claim> claims,FactionRoadGraph roads,CapitalWard.Volume ward,long worldSeed){
+        return plan(city,claims,roads,ward,worldSeed,l->true);
+    }
+    static Blueprint plan(TerritoryHundredPlan.Claim city,List<TerritoryHundredPlan.Claim> claims,FactionRoadGraph roads,CapitalWard.Volume ward,long worldSeed,java.util.function.Predicate<FactionRoadGraph.Link> usableRoad){
+
         var style=new SplittableRandom(worldSeed^(long)city.id().hashCode()*0x9e3779b97f4a7c15L);
         int bite=Math.clamp(Math.min(city.width(),city.depth())/2+style.nextInt(1,5),12,16);
         int west=city.minX()*16+INSET,east=(city.maxX()+1)*16-1-INSET;
@@ -57,7 +61,7 @@ public final class VillageCapitalWalls {
         var portals=new LinkedHashMap<Line,List<Integer>>();
         var openings=new HashSet<P>();
         for(var link:roads.links()){
-            if(!link.from().equals(city.id())&&!link.to().equals(city.id()))continue;
+            if(!usableRoad.test(link)||!link.from().equals(city.id())&&!link.to().equals(city.id()))continue;
             var marks=FactionRoadAlignment.sample(link,claims);
             for(var mark:marks){
                 for(var line:lines){
@@ -233,12 +237,36 @@ public final class VillageCapitalWalls {
             b.blocks.size(),b.gates,outline.get().size(),b.streetCells);
         return b.blocks.size();
     }
+    /** Common curtain builder for explicitly assigned claims; does not register a magic ward or a fictional exterior road. */
+    public static int startAssigned(MinecraftServer server,CityProfileBinding binding,
+                           java.util.function.Predicate<FactionRoadGraph.Link> verifiedRoad,
+                           java.util.function.UnaryOperator<BlockState> material){
+        if(JOBS.containsKey(server))return 0;
+        var l=server.overworld();
+        if(!server.isSameThread()||!(l.getChunkSource().getGenerator() instanceof FlatLevelSource)||
+            !"Godone 超平坦".equals(server.getWorldData().getLevelName())||CAPITAL.equals(binding.claimId()))return 0;
+        var claims=TerritoryHundredRuntime.claims(server);var roads=TerritoryHundredRuntime.roadNetwork(server);
+        var c=claims.stream().filter(k->k.id().equals(binding.claimId())).findFirst().orElse(null);
+        if(c==null||roads.isEmpty())return 0;
+        int core=l.getChunkSource().getGenerator().getBaseHeight(c.centerX(),c.centerZ(),
+            net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
+        var bounds=CapitalWard.calculate(c,core,core-1,core+GATE_HEIGHT,l.getMinBuildHeight(),l.getMaxBuildHeight());
+        var raw=plan(c,claims,roads.get(),bounds,l.getSeed(),verifiedRoad);
+        var blocks=new HashMap<BlockPos,BlockState>();
+        for(var e:raw.blocks.entrySet())if(e.getKey().getY()>=core)blocks.put(e.getKey(),Objects.requireNonNull(material.apply(e.getValue())));
+        // Wall-only step. Interior paving, housing and stations require their own native survey.
+        var b=new Blueprint(Map.copyOf(blocks),raw.gates,0,core);
+        JOBS.put(server,new Job(l,b,false,binding.claimId()+"/"+binding.profile().id()));
+        LogUtils.getLogger().info("GODONE_ASSIGNED_WALL_PLAN claim={} profile={} blocks={} gates={}",binding.claimId(),binding.profile().id(),b.blocks.size(),b.gates);
+        return b.blocks.size();
+    }
+    public static boolean running(MinecraftServer s){return JOBS.containsKey(s);}
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         var s=e.getServer();var job=JOBS.get(s);if(job==null)return;
         if(job.tick()){
             JOBS.remove(s);
             s.saveEverything(true,false,true);
-            LogUtils.getLogger().info("{} placed={} already={} existingPaving={} blocked={}",job.upgrade?"GODONE_CAPITAL_STONE_SAVED":"GODONE_CAPITAL_WALL_SAVED",job.placed,job.already,job.existingPaving,job.blocked);
+            LogUtils.getLogger().info("{} placed={} already={} existingPaving={} blocked={} claimProfile={}",job.upgrade?"GODONE_CAPITAL_STONE_SAVED":"GODONE_CAPITAL_WALL_SAVED",job.placed,job.already,job.existingPaving,job.blocked,job.label);
         }
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent e){
@@ -248,10 +276,11 @@ public final class VillageCapitalWalls {
         final ServerLevel level;
         final Map<Long,List<Map.Entry<BlockPos,BlockState>>> groups=new TreeMap<>();
         final ArrayDeque<Long> queue;
-        final int core; final boolean upgrade;
+        final int core; final boolean upgrade;final String label;
         long pending;int index,placed,already,blocked,existingPaving;boolean held;
-        Job(ServerLevel level,Blueprint b,boolean upgrade){
-            this.level=level;this.core=b.core;this.upgrade=upgrade;
+        Job(ServerLevel level,Blueprint b,boolean upgrade){this(level,b,upgrade,"legacy-village");}
+        Job(ServerLevel level,Blueprint b,boolean upgrade,String label){
+            this.level=level;this.core=b.core;this.upgrade=upgrade;this.label=label;
             b.blocks.forEach((p,s)->groups.computeIfAbsent(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4),k->new ArrayList<>()).add(Map.entry(p,s)));
             groups.values().forEach(v->v.sort(Comparator.comparingInt(a->a.getKey().getY())));
             queue=new ArrayDeque<>(groups.keySet());
