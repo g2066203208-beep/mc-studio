@@ -131,7 +131,7 @@ function acceptSnapshot(next) {
 function networkStatus(data) {
   const s = typeof data === 'string' ? {status: data, text: data} : data || {};
   connectionStatus = s.status || connectionStatus;
-  diagnosticEvent('status', `${s.status||''} · ${s.text||''}`);
+  diagnosticEvent('status', `${s.status||''}${s.phase ? ` [${s.phase}]` : ''}${s.errorType ? ` (${s.errorType})` : ''} · ${s.text||''}`);
   if (s.code) roomCode = s.code;
   if (s.playerId) localId = s.playerId;
   if (mode === 'online' || connecting) {
@@ -175,7 +175,7 @@ async function connectRoom(kind, code = '', name = inputName()) {
     if (generation !== connectGeneration) return null;
     if (session) { try { session.close(); } catch (_) {} session = null; }
     setBusy(false); connectionStatus = 'error';
-    diagnosticEvent('join/host failed',error?.message||String(error));
+    diagnosticEvent('join/host failed',`${error?.phase ? `[${error.phase}] ` : ''}${error?.type ? `(${error.type}) ` : ''}${error?.message||String(error)}`);
     visibleError(error?.message || '无法建立联机连接。可先独行，或更换网络后重试。');
     return null;
   }
