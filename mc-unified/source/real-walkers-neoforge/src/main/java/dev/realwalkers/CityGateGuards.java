@@ -35,6 +35,7 @@ public final class CityGateGuards {
         UUID uuid(long seed){return UUID.nameUUIDFromBytes(("godone/gate/"+seed+"/"+id).getBytes(StandardCharsets.UTF_8));}
     }
     public static boolean ownsMotion(Walker w){return active()&&w.getPersistentData().contains(POST);}
+    public static void refreshCapitalPosts(){capitalResolved=false;posts=posts.stream().filter(p->!p.id.startsWith("capital_")).toList();}
     static boolean active(){return !posts.isEmpty();}
     static List<Post> checkpoints(){return posts;}
     static Post parse(String row){
@@ -93,7 +94,9 @@ public final class CityGateGuards {
         var capital=claims.getFirst();
         var b=dev.realwalkers.territory.VillageCapitalWalls.plan(capital,claims,road.get(),ward,level.getSeed());
         var out=new ArrayList<>(posts);
-        for(var gate:b.gates()){
+        var entrances=new ArrayList<>(b.gates());
+        entrances.addAll(dev.realwalkers.territory.CapitalAuxiliaryGates.gates(level));
+        for(var gate:entrances){
             var origin=new BlockPos(gate.x(),ward.core(),gate.z());
             int outward=gate.alongX()?Integer.signum(gate.z()-capital.centerZ()):Integer.signum(gate.x()-capital.centerX());
             if(outward==0)outward=1;
