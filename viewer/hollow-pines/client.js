@@ -1,0 +1,561 @@
+import * as Sim from './shared.js';
+import { Renderer } from './render.js';
+import { ForestAudio } from './audio.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('game');
+if (!canvas) throw new Error('Missing game canvas');
+const seedNumber = value => { const n=Number(value);if(Number.isFinite(n)&&n>0)return Math.floor(n)>>>0;let h=2166136261;for(const c of String(value||'forest'))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0; };
+const startSeed=seedNumber(new URLSearchParams(location.search).get('seed')||localStorage.getItem('hollow-pines-seed')||Sim.SEED||73013);
+let world=Sim.createWorld(startSeed);
+let renderer=new Renderer(canvas,world);
+const audio = new ForestAudio();
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const cleanName = text => String(text || '守夜人').replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 18) || '守夜人';
+const weaponNames = {shotgun: '双管猎枪', axe: '伐木斧', flare: '信号棒'};
+const neutral = () => ({mx: 0, my: 0, angle: 1.55, sprint: false, fire: false, interact: false, reload: false, useMed: false, flashlight: false});
+let state, localId = 'preview', mode = 'menu', paused = false, session = null;
+let connectionStatus = 'offline', roomCode = '', peerInfo = [], connecting = false, localIsHost = false;
+let keys = new Set(), pulses = {}, selectedWeapon = null, mouse = {x: 0, y: 0, active: false, down: false};
+let touch = {mx: 0, my: 0, angle: 1.55, aim: false, firing: false, sprint: false, stickFire: false};
+let lastFrame = performance.now(), accumulator = 0, hudClock = 0, lastSnapshotAt = 0;
+let toastTimer = 0, eventSeen = new Set(), fxSeen = new Set(), playerMemory = new Map(), smoothPlayers = new Map();
+let endShown = false, endAt = 0, mapOpen = false, debugInput = null, debugUntil = 0, cameraOverride = null;
+let connectGeneration = 0, damageFlash = 0, peerListStamp = '', hintsMuted = false;
+let previewHour = 15;
+const demoBrains = new Map();
+const diagnosticEnabled=new URLSearchParams(location.search).get('diagnostics')==='1';
+const diagnosticLog=[];let diagnosticPanel=null,diagnosticClock=0,diagnosticStats='',diagnosticStatsAt=0,diagnosticConnectionKey='';
+const narrowScreen = () => matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+
+function text(id, value) { const e = $(id); if (e) e.textContent = String(value); }
+function show(id, visible = true) { const e = $(id); if (e) { e.hidden = !visible; e.classList.toggle('is-hidden', !visible); } }
+function status(message, type = '') {
+  const e = $('net-status');
+  if (e) { e.textContent = message; e.dataset.status = type; }
+}
+function toast(message, duration = 3200) {
+  if (!message) return;
+  const e = $('toast');
+  if (e) { e.textContent = message; e.hidden = false; e.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.classList.remove('visible'); e.hidden = true; }, duration); }
+}
+function visibleError(message) { status(message, 'error'); toast(message, 6500); text('menu-message', message); show('menu-message', true); }
+function selectedSeed(){const value=$('world-seed')?.value||world.seed;const seed=seedNumber(value);localStorage.setItem('hollow-pines-seed',String(seed));return seed;}
+function syncWorld(seed){if(world.seed===seed)return;world=Sim.createWorld(seed);navigationGrid=null;demoBrains.clear();if(renderer.setWorld)renderer.setWorld(world);else{renderer.dispose?.();renderer=new Renderer(canvas,world);}if($('world-seed'))$('world-seed').value=String(seed);}
+function inputName() {
+  const n = cleanName($('player-name')?.value || localStorage.getItem('hollow-pines-name') || '守夜人');
+  localStorage.setItem('hollow-pines-name', n); return n;
+}
+function setBusy(busy) {
+  connecting = busy;
+  ['play-solo', 'create-room', 'join-room', 'watch-demo'].forEach(id => { const e = $(id); if (e) { e.disabled = busy; e.setAttribute('aria-busy', String(busy)); } });
+}
+function clearControls() {
+  keys.clear(); pulses = {}; mouse.down = false; touch.mx = touch.my = 0;
+  touch.aim = touch.firing = touch.sprint = touch.stickFire = false;
+  ['move-stick','aim-stick'].forEach(id => { const e = $(id); if (e) e.style.transform = 'translate(0px, 0px)'; });
+}
+function resetTracking() {
+  eventSeen.clear(); fxSeen.clear(); playerMemory.clear(); smoothPlayers.clear(); demoBrains.clear();
+  accumulator = 0; damageFlash = 0; hudClock = 1; endShown = false; endAt = 0; peerListStamp = ''; hintsMuted = false;
+  audio.reset(); clearControls(); selectedWeapon=null; show('end-screen', false); show('pause-menu', false); show('menu-message', false);
+}
+function makePreview() {
+  syncWorld(selectedSeed()); state = Sim.createState(world.seed);
+  state.cycle={...state.cycle,startHour:previewHour};
+  Sim.addPlayer(state, 'preview', '守夜人');
+  state.players.preview.angle = 1.2;
+  localId = 'preview'; mode = 'menu'; paused = false;
+  state.events.forEach(e => eventSeen.add(e.id));
+  show('menu', true); show('hud', false); show('touch-controls', false); show('pause-menu', false); show('end-screen', false);
+  show('room-badge', false); show('map-panel', false); mapOpen = false;
+  document.body.dataset.mode = 'menu'; document.body.classList.remove('is-playing');
+}
+
+async function stopSession() {
+  connectGeneration++;
+  if (session) { try { session.close(); } catch (_) {} session = null; }
+  peerInfo = []; roomCode = ''; connectionStatus = 'offline';
+  setBusy(false);
+}
+function beginGame(nextMode) {
+  mode = nextMode; paused = false; document.body.dataset.mode = mode;
+  document.body.classList.add('is-playing');
+  resetTracking(); show('menu', false); show('hud', true); show('pause-menu', false);
+  show('touch-controls', narrowScreen()); show('room-badge', mode === 'online' || mode === 'demo');
+  show('demo-label', mode === 'demo'); show('copy-room', mode === 'online');
+  show('map-panel', false); mapOpen = false;
+  audio.setPaused(false); audio.unlock();
+  renderer.resize?.();
+  text('menu-message', '');
+}
+async function startSolo() {
+  await stopSession();
+  localId = 'local'; syncWorld(selectedSeed()); state = Sim.createState(world.seed); Sim.addPlayer(state, localId, inputName());
+  beginGame('solo'); status('独行模式 · 本地生存', 'solo');
+  toast('先检查小屋物资。燃油在西北营地，保险丝在东南货车。', 5200);
+}
+async function startDemo() {
+  await stopSession();
+  localId = 'demo-guide'; syncWorld(selectedSeed()); state = Sim.createState(world.seed,{cycle:{startHour:17.2}});
+  Sim.addPlayer(state, localId, '余烬 · 演示 AI'); Sim.addPlayer(state, 'demo-partner', '白桦 · 演示 AI');
+  beginGame('demo'); status('自动演示 · 两名 AI 守夜人', 'demo');
+  text('room-code-display', '演示 AI'); text('demo-label', '自动演示 · AI 同伴');
+  toast('AI 自动演示 · 从暮色走入深夜。真实联机请创建或加入房间。', 6200);
+}
+async function returnMenu() {
+  await stopSession(); resetTracking(); makePreview(); audio.setPaused(true);
+  status('可离线独行 · 在线联机需网络连接', 'offline');
+}
+function setPaused(value) {
+  if (mode === 'menu' || endShown) return;
+  paused = Boolean(value); clearControls(); audio.setPaused(paused);
+  show('pause-menu', paused); show('touch-controls', !paused && narrowScreen());
+  text('pause-detail', mode === 'online' ? '联机房间仍在运行。你的角色会停在原地。' : '时间已暂停。稍作呼吸，再继续前行。');
+  text('restart',mode==='online'?'退出房间并返回大厅':'重新开始本局');
+  if (paused && session) session.sendInput(neutral());
+}
+
+async function loadNetwork() {
+  const m = await import('./network.js');
+  const Session = m.CoopSession || m.RoomNetwork;
+  if (!Session) throw new Error('联机模块未正确加载');
+  return Session;
+}
+function acceptSnapshot(next) {
+  if (!next || typeof next !== 'object' || !next.players) return;
+  if(Number.isFinite(next.seed))syncWorld(next.seed); state = next; lastSnapshotAt = performance.now();
+  if(connectionStatus==='reconnecting')connectionStatus='connected';
+  processStateFeedback();
+}
+function networkStatus(data) {
+  const s = typeof data === 'string' ? {status: data, text: data} : data || {};
+  connectionStatus = s.status || connectionStatus;
+  diagnosticEvent('status', `${s.status||''} · ${s.text||''}`);
+  if (s.code) roomCode = s.code;
+  if (s.playerId) localId = s.playerId;
+  if (mode === 'online' || connecting) {
+    const message = s.text || ({connecting:'连接信令服务…',open:'房间已打开',connected:'联机已连接',waiting:'等待同伴加入',disconnected:'与房主连接中断',closed:'连接已关闭'}[s.status]) || '正在连接…';
+    status(message, s.status);
+    text('room-code-display', roomCode);
+  }
+}
+async function connectRoom(kind, code = '', name = inputName()) {
+  if (connecting) return null;
+  await stopSession();
+  const generation = connectGeneration;
+  localIsHost = kind === 'host';
+  setBusy(true); show('menu-message', false); status(kind === 'host' ? '正在建立联机房间…' : '正在寻找房主…', 'connecting');
+  audio.unlock();
+  try {
+    const Session = await loadNetwork();
+    if (generation !== connectGeneration) return null;
+    const activeSession = new Session({
+      onState: s => { if (session === activeSession) acceptSnapshot(s?.state || s); },
+      onStatus: s => { if (session === activeSession) networkStatus(s); },
+      onPeers: peers => { if (session === activeSession) { peerInfo = Array.isArray(peers) ? peers : []; hudClock = 1; } },
+      onPeer: e => { hudClock = 1; diagnosticEvent('peer',JSON.stringify(e)); },
+      onError: e => {
+        if (session !== activeSession) return;
+        const message = e?.message || e?.text || String(e || '连接中断');
+        connectionStatus = 'error'; diagnosticEvent('error',message); visibleError(message);
+      }
+    });
+    session = activeSession;
+    const result = kind === 'host' ? await activeSession.host(cleanName(name), selectedSeed()) : await activeSession.join(String(code).trim().toUpperCase(), cleanName(name));
+    if (generation !== connectGeneration || session !== activeSession) { activeSession.close(); return null; }
+    localId = result.playerId; roomCode = result.code || code;
+    state = result.state; if(Number.isFinite(state?.seed))syncWorld(state.seed); if (!state?.players) throw new Error('房主没有返回有效的游戏状态');
+    beginGame('online'); setBusy(false); connectionStatus = 'connected';
+    text('room-code-display', roomCode); lastSnapshotAt = performance.now();
+    status(localIsHost ? '房间已创建 · 等待同伴加入' : '已连接房主 · 真实联机', 'connected');
+    toast(localIsHost ? `房间 ${roomCode} 已创建。复制邀请链接，最多 4 人同行。` : '已进入联机房间。物资与求救进度由房主同步。', 5000);
+    return {code:roomCode, playerId:localId};
+  } catch (error) {
+    if (generation !== connectGeneration) return null;
+    if (session) { try { session.close(); } catch (_) {} session = null; }
+    setBusy(false); connectionStatus = 'error';
+    diagnosticEvent('join/host failed',error?.message||String(error));
+    visibleError(error?.message || '无法建立联机连接。可先独行，或更换网络后重试。');
+    return null;
+  }
+}
+async function copyRoom() {
+  if (!roomCode || mode !== 'online') return;
+  const url = new URL(location.href); url.search = ''; url.hash = ''; url.searchParams.set('room', roomCode);
+  try { await navigator.clipboard.writeText(url.href); toast(`邀请链接已复制 · 房间 ${roomCode}`); }
+  catch (_) { toast(`房间码：${roomCode}。让同伴在首页输入此码。`, 6000); }
+}
+
+function player() { return state?.players?.[localId]; }
+function rawInput(consume = true) {
+  const p = player();
+  const input = neutral();
+  input.mx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + touch.mx;
+  input.my = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) + touch.my;
+  const len = Math.hypot(input.mx, input.my); if (len > 1) { input.mx /= len; input.my /= len; }
+  if(renderer.cameraBasis){const b=renderer.cameraBasis,sx=input.mx,sy=input.my;input.mx=sx*b.right.x+sy*b.down.x;input.my=sx*b.right.y+sy*b.down.y;}
+  input.angle = p?.angle ?? 1.55;
+  if (touch.aim) { const b=renderer.cameraBasis; input.angle=b?Math.atan2(Math.cos(touch.angle)*b.right.y+Math.sin(touch.angle)*b.down.y,Math.cos(touch.angle)*b.right.x+Math.sin(touch.angle)*b.down.x):touch.angle; }
+  else if (mouse.active && p) {
+    const aim = renderer.screenToWorld(mouse.x, mouse.y);
+    input.angle = Math.atan2(aim.y - p.y, aim.x - p.x);
+  } else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
+  input.fire = mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
+  input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.sprint;
+  for (const k of ['interact','reload','useMed','flashlight']) input[k] = Boolean(pulses[k]);
+  if (selectedWeapon) input.weapon = selectedWeapon;
+  if (consume) pulses = {};
+  if (debugInput && performance.now() < debugUntil) Object.assign(input, debugInput);
+  else if (debugInput) debugInput = null;
+  if (paused || document.hidden || endShown) return {...neutral(), angle:p?.angle || 0};
+  return input;
+}
+function pulse(key) { if (mode !== 'menu' && !paused && !endShown) pulses[key] = true; }
+const controlCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight','KeyE','KeyR','KeyF','KeyQ','Digit1','Digit2','Digit3','Escape','KeyM']);
+window.addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+    if (e.code === 'Enter' && e.target.id === 'room-code') { e.preventDefault(); connectRoom('join', e.target.value); }
+    if (e.code === 'Escape') e.target.blur();
+    return;
+  }
+  if (controlCodes.has(e.code) && mode !== 'menu') e.preventDefault();
+  if (e.code === 'Escape') { if (mapOpen) toggleMap(false); else setPaused(!paused); return; }
+  keys.add(e.code);
+  if (e.repeat) return;
+  const actions = {KeyE:'interact',KeyR:'reload',KeyF:'flashlight',KeyQ:'useMed'};
+  if (actions[e.code]) pulse(actions[e.code]);
+  if (e.code === 'Digit1') selectedWeapon = 'shotgun';
+  if (e.code === 'Digit2') selectedWeapon = 'axe';
+  if (e.code === 'Digit3') selectedWeapon = 'flare';
+  if (e.code === 'KeyM') toggleMap();
+});
+window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', clearControls);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearControls(); });
+let orbitPointer=null,orbitLast=null;
+canvas.addEventListener('pointerdown',e=>{if(e.button===2){e.preventDefault();orbitPointer=e.pointerId;orbitLast={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);}});
+canvas.addEventListener('pointerup',e=>{if(e.pointerId===orbitPointer){orbitPointer=null;orbitLast=null;}});
+canvas.addEventListener('pointercancel',()=>{orbitPointer=null;orbitLast=null;});
+canvas.addEventListener('wheel',e=>{e.preventDefault();renderer.zoomBy?.(e.deltaY);},{passive:false});
+canvas.addEventListener('pointermove',e=>{if(orbitPointer===e.pointerId&&orbitLast){renderer.orbit?.(e.clientX-orbitLast.x,e.clientY-orbitLast.y);orbitLast={x:e.clientX,y:e.clientY};}});
+canvas.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; } });
+canvas.addEventListener('pointerdown', e => {
+  if (mode === 'menu' || paused || e.button > 0) return;
+  audio.unlock();
+  if (e.pointerType === 'touch') { mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; }
+  else { mouse.down = true; mouse.active = true; mouse.x = e.clientX; mouse.y = e.clientY; }
+});
+window.addEventListener('pointerup', () => mouse.down = false);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function bindPad(padId, knobId, kind) {
+  const pad = $(padId), knob = $(knobId); if (!pad) return;
+  let pointer = null;
+  const update = e => {
+    const r = pad.getBoundingClientRect(), radius = Math.max(1, Math.min(r.width,r.height)*0.34);
+    let x=(e.clientX-r.left-r.width/2)/radius, y=(e.clientY-r.top-r.height/2)/radius;
+    const len=Math.hypot(x,y); if (len>1) {x/=len;y/=len;}
+    const dead=Math.hypot(x,y)<0.12;
+    if (knob) knob.style.transform=`translate(${x*radius}px, ${y*radius}px)`;
+    if (kind==='move') {touch.mx=dead?0:x;touch.my=dead?0:y;}
+    else if (!dead) {touch.aim=true;touch.angle=Math.atan2(y,x);touch.stickFire=len>0.58;}
+    else touch.stickFire=false;
+  };
+  pad.addEventListener('pointerdown', e => { if (pointer!==null || mode==='menu'||paused) return; e.preventDefault(); audio.unlock(); pointer=e.pointerId;pad.setPointerCapture(pointer);pad.classList.add('active');update(e); });
+  pad.addEventListener('pointermove', e => { if(e.pointerId===pointer){e.preventDefault();update(e);} });
+  const end=e=>{if(e.pointerId!==pointer)return;pointer=null;pad.classList.remove('active');if(knob)knob.style.transform='translate(0px, 0px)';if(kind==='move'){touch.mx=touch.my=0;}else{touch.stickFire=false;}};
+  pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);pad.addEventListener('lostpointercapture',end);
+}
+bindPad('move-pad','move-stick','move');bindPad('aim-pad','aim-stick','aim');
+function holdButton(id, field) {
+  const b=$(id);if(!b)return;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio.unlock();b.setPointerCapture(e.pointerId);touch[field]=true;b.classList.add('active');});
+  const end=()=>{touch[field]=false;b.classList.remove('active');};
+  b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end);
+}
+holdButton('touch-fire','firing');holdButton('touch-sprint','sprint');
+const bind=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn);};
+bind('play-solo',startSolo);bind('watch-demo',startDemo);bind('create-room',()=>connectRoom('host'));
+bind('join-room',()=>{const code=String($('room-code')?.value||'').trim();if(!code){visibleError('先输入同伴给你的房间码。');$('room-code')?.focus();return;}connectRoom('join',code);});
+bind('copy-room',copyRoom);bind('resume',()=>setPaused(false));
+bind('restart',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo());
+bind('back-menu',returnMenu);bind('end-back-menu',returnMenu);bind('end-restart',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo());
+bind('touch-interact',()=>pulse('interact'));bind('touch-reload',()=>pulse('reload'));bind('touch-med',()=>pulse('useMed'));bind('touch-light',()=>pulse('flashlight'));
+bind('touch-weapon',()=>{const w=player()?.weapon||'shotgun';selectedWeapon=w==='shotgun'?'axe':w==='axe'?'flare':'shotgun';});
+function updateSoundButton(){const e=$('sound-toggle');if(e){e.classList.toggle('is-muted',!audio.enabled);e.setAttribute('aria-pressed',String(audio.enabled));e.setAttribute('aria-label',audio.enabled?'关闭声音':'开启声音');e.title=audio.enabled?'关闭声音':'开启声音';}text('sound-label',audio.enabled?'声音开启':'声音关闭');}
+$('quality-select')?.addEventListener('change',e=>{renderer.setQuality?.(e.target.value);localStorage.setItem('hollow-pines-quality',e.target.value);});
+const savedQuality=localStorage.getItem('hollow-pines-quality')||'auto';if($('quality-select'))$('quality-select').value=savedQuality;renderer.setQuality?.(savedQuality);
+let pixelStyle=localStorage.getItem('hollow-pines-pixel')!=='false';
+function updatePixelStyle(){renderer.setPixelStyle?.(pixelStyle);const b=$('pixel-toggle');if(b){b.textContent=pixelStyle?'像素':'清晰';b.setAttribute('aria-pressed',String(pixelStyle));b.title=pixelStyle?'真实 3D · 像素呈现，点击切换清晰':'真实 3D · 清晰呈现，点击切换像素';}}
+bind('pixel-toggle',()=>{pixelStyle=!pixelStyle;localStorage.setItem('hollow-pines-pixel',String(pixelStyle));updatePixelStyle();});updatePixelStyle();
+document.querySelectorAll('[data-preview-hour]').forEach(b=>b.addEventListener('click',()=>{if(mode!=='menu')return;previewHour=Number(b.dataset.previewHour);state.time=0;state.cycle={...state.cycle,startHour:previewHour};document.querySelectorAll('[data-preview-hour]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));text('chapter-time',previewHour===15?'午后 · 环境预览':'深夜 · 环境预览');}));
+bind('sound-toggle',()=>{audio.setEnabled(!audio.enabled);updateSoundButton();});
+bind('fullscreen-toggle',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){toast('当前浏览器不支持全屏，请横屏游玩。');}});
+bind('map-toggle',()=>toggleMap());
+document.querySelectorAll('[data-weapon]').forEach(b=>b.addEventListener('click',()=>{selectedWeapon=b.dataset.weapon;}));
+document.querySelectorAll('[data-action="restart"]').forEach(b=>b.addEventListener('click',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo()));
+document.querySelectorAll('[data-action="menu"]').forEach(b=>b.addEventListener('click',returnMenu));
+const aimCaption=$('aim-pad')?.querySelector('span');if(aimCaption)aimCaption.textContent='瞄准 / 射击';
+function toggleMap(force){if(mode==='menu')return;mapOpen=force==null?!mapOpen:Boolean(force);show('map-panel',mapOpen);if(mapOpen)drawMap();}
+
+// Deterministic preview helpers. Every action below still goes through the shared simulation.
+// These are explicitly labelled AI actors, never substitutes for network peers.
+const GRID=24, COLS=Math.ceil(world.width/GRID), ROWS=Math.ceil(world.height/GRID);
+let navigationGrid=null;
+function navGrid(){
+  if(navigationGrid)return navigationGrid;
+  navigationGrid=new Uint8Array(COLS*ROWS);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)navigationGrid[y*COLS+x]=Sim.collides(world,x*GRID+GRID/2,y*GRID+GRID/2,12,null)?1:0;
+  return navigationGrid;
+}
+function findRoute(from,to){
+  const grid=navGrid(),at=(x,y)=>y*COLS+x;
+  function freeNear(p){let x=clamp(Math.floor(p.x/GRID),0,COLS-1),y=clamp(Math.floor(p.y/GRID),0,ROWS-1);if(!grid[at(x,y)])return[x,y];for(let r=1;r<7;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){let xx=x+dx,yy=y+dy;if(xx>=0&&xx<COLS&&yy>=0&&yy<ROWS&&!grid[at(xx,yy)])return[xx,yy];}return[x,y];}
+  const a=freeNear(from),b=freeNear(to),start=at(...a),end=at(...b),cost=new Float32Array(grid.length);cost.fill(Infinity);cost[start]=0;
+  const prev=new Int32Array(grid.length);prev.fill(-1);const visited=new Uint8Array(grid.length);
+  const heap=[];
+  const push=(id,f)=>{let i=heap.length;heap.push({id,f});while(i){const p=(i-1)>>1;if(heap[p].f<=f)break;heap[i]=heap[p];i=p;}heap[i]={id,f};};
+  const pop=()=>{const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(true){let l=i*2+1;if(l>=heap.length)break;let r=l+1,j=r<heap.length&&heap[r].f<heap[l].f?r:l;if(heap[j].f>=last.f)break;heap[i]=heap[j];i=j;}heap[i]=last;}return first.id;};
+  push(start,0);let count=0;
+  while(heap.length&&count++<10000){const id=pop();if(visited[id])continue;visited[id]=1;if(id===end)break;const x=id%COLS,y=Math.floor(id/COLS);
+    for(const [dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){let nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;const n=at(nx,ny);if(grid[n]||visited[n])continue;if(dx&&dy&&(grid[at(x+dx,y)]||grid[at(x,y+dy)]))continue;const nc=cost[id]+(dx&&dy?1.414:1);if(nc<cost[n]){cost[n]=nc;prev[n]=id;push(n,nc+Math.hypot(nx-b[0],ny-b[1]));}}
+  }
+  if(start!==end&&prev[end]<0)return[{x:to.x,y:to.y}];
+  const ids=[];for(let n=end;n!==start&&n>=0;n=prev[n])ids.push(n);ids.reverse();return ids.map(n=>({x:n%COLS*GRID+GRID/2,y:Math.floor(n/COLS)*GRID+GRID/2}));
+}
+function demoGoal(p,id){
+  const downed=Object.values(state.players).find(o=>o.id!==id&&o.downed);if(downed)return{x:downed.x,y:downed.y,key:'revive-'+downed.id};
+  const pr=state.progress;
+  if(pr.signal>=60)return {...world.pois.extraction,key:'extract'};
+  if(pr.radio)return{...(world.anchors?.hold||world.spawn),key:'hold'};
+  if(!pr.fuel&&!pr.generator){const l=state.loot.find(l=>l.type==='fuel'&&!l.taken);if(l)return{...l,key:l.id};}
+  if(!pr.fuse&&!pr.radio){const l=state.loot.find(l=>l.type==='fuse'&&!l.taken);if(l)return{...l,key:l.id};}
+  if(!pr.generator)return{...(world.anchors?.generator||{x:world.pois.generator.x,y:world.pois.generator.y+28}),key:'generator'};
+  return{...(world.anchors?.radio||{x:world.pois.radio.x,y:world.pois.radio.y+25}),key:'radio'};
+}
+function demoCanSee(a,b){
+  const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/12);
+  for(let i=1;i<n;i++)if(Sim.collides(world,a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,1,state.door))return false;
+  return true;
+}
+function autopilot(id,dt){
+  const p=state.players[id];if(!p||!p.alive||p.extracted)return neutral();
+  let brain=demoBrains.get(id);if(!brain){brain={route:[],goal:'',check:0,last:{x:p.x,y:p.y},stuck:0,actions:0};demoBrains.set(id,brain);}
+  let goal=demoGoal(p,id);
+  if(id!=='demo-guide'&&!Object.values(state.players).some(o=>o.downed)){
+    const lead=state.players['demo-guide'];if(lead&&!lead.extracted&&goal.key!=='extract')goal={x:lead.x+26*Math.cos(lead.angle+1.8),y:lead.y+26*Math.sin(lead.angle+1.8),key:'follow'};
+  }
+  brain.check-=dt;brain.actions-=dt;
+  if(brain.goal!==goal.key||brain.check<0){brain.route=findRoute(p,goal);brain.goal=goal.key;brain.check=goal.key==='follow'?1.4:3;}
+  while(brain.route.length&&Math.hypot(brain.route[0].x-p.x,brain.route[0].y-p.y)<18)brain.route.shift();
+  const target=brain.route[0]||goal,dx=target.x-p.x,dy=target.y-p.y,dd=Math.hypot(dx,dy);
+  const remaining=Math.hypot(goal.x-p.x,goal.y-p.y),input=neutral();
+  if(remaining>(goal.key==='follow'?44:32)&&dd>3){input.mx=dx/dd;input.my=dy/dd;}
+  input.angle=dd>4?Math.atan2(dy,dx):p.angle;
+  const nearby=(state.enemies||[]).filter(e=>e.alive).map(e=>({e,d:Math.hypot(e.x-p.x,e.y-p.y)})).filter(o=>o.d<280&&demoCanSee(p,o.e)).sort((a,b)=>a.d-b.d);
+  if(nearby.length){const {e,d}=nearby[0];input.angle=Math.atan2(e.y-p.y,e.x-p.x);input.weapon=p.ammo>0||p.reserve>0?'shotgun':'axe';input.fire=d<(input.weapon==='axe'?61:215);if(d<49){const a=Math.atan2(p.y-e.y,p.x-e.x);input.mx=Math.cos(a);input.my=Math.sin(a);}}
+  else input.weapon='shotgun';
+  input.sprint=!nearby.length&&remaining>170&&p.stamina>34;
+  const hint=Sim.getInteractionHint(state,id);
+  if(brain.actions<=0){
+    input.reload=p.ammo===0&&p.reserve>0&&p.reload<=0;input.useMed=p.hp<52&&p.medkits>0;
+    input.interact=Boolean(hint&&(hint.type==='loot'||hint.type==='revive'||hint.type==='generator'&&state.progress.fuel&&!state.progress.generator||hint.type==='radio'&&state.progress.generator&&state.progress.fuse&&!state.progress.radio||hint.type==='extract'&&state.progress.signal>=60||hint.type==='door'&&!state.door.open));
+    if(input.interact||input.reload||input.useMed)brain.actions=.45;
+  }
+  return input;
+}
+
+function processStateFeedback(){
+  if(!state)return;const p=player();
+  for(const e of state.events||[]){
+    if(eventSeen.has(e.id))continue;eventSeen.add(e.id);
+    if(mode!=='menu'&&e.text&&!['join','down'].includes(e.type))toast(e.text,4000);
+    if(e.type==='down'&&e.text)toast(e.text,6000);
+    if(['loot','heal','extract','win','revive'].includes(e.type))audio.effect(e.type,e.x,e.y,p);
+    if(e.type==='objective')audio.effect(/发电机|电台/.test(e.text)?'generator':'radio',e.x,e.y,p);
+  }
+  for(const fx of state.fx||[]){
+    if(fxSeen.has(fx.id))continue;fxSeen.add(fx.id);
+    const types={muzzle:'shot',slash:'axe',hit:'hurt',heal:'heal',empty:'empty',flare:'flare',wood:'hit'};
+    if(types[fx.type])audio.effect(types[fx.type],fx.x,fx.y,p);
+  }
+  if(eventSeen.size>250)eventSeen=new Set((state.events||[]).map(e=>e.id));
+  if(fxSeen.size>500)fxSeen=new Set((state.fx||[]).map(e=>e.id));
+  if(p){
+    const old=playerMemory.get(p.id);
+    if(old){if(p.hp<old.hp)damageFlash=1;if(p.reload>0&&old.reload<=0)audio.effect('reload');if(p.light!==old.light)audio.effect('light');}
+    playerMemory.set(p.id,{hp:p.hp,reload:p.reload,light:p.light});
+  }
+}
+
+function interpolateState(dt){
+  if(mode!=='online')return state;
+  const draw={...state,players:{}};
+  for(const p of Object.values(state.players||{})){
+    let prev=smoothPlayers.get(p.id);if(!prev||Math.hypot(prev.x-p.x,prev.y-p.y)>160){prev={x:p.x,y:p.y,angle:p.angle};smoothPlayers.set(p.id,prev);}
+    const blend=1-Math.exp(-dt*(p.id===localId?28:16));prev.x+=(p.x-prev.x)*blend;prev.y+=(p.y-prev.y)*blend;
+    const da=Math.atan2(Math.sin(p.angle-prev.angle),Math.cos(p.angle-prev.angle));prev.angle+=da*blend;
+    draw.players[p.id]={...p,x:prev.x,y:prev.y,angle:p.id===localId&&!paused?rawInput(false).angle:prev.angle};
+  }
+  return draw;
+}
+
+function updateHUD(){
+  const p=player();if(!p||mode==='menu')return;
+  const hp=clamp(p.hp/Math.max(1,p.maxHp||100),0,1),st=clamp(p.stamina/Math.max(1,p.maxStamina||100),0,1);
+  if($('hp-fill'))$('hp-fill').style.width=`${hp*100}%`;
+  if($('stamina-fill'))$('stamina-fill').style.width=`${st*100}%`;
+  text('hp-value',Math.ceil(p.hp));text('ammo-value',p.weapon==='axe'?'—':p.weapon==='flare'?p.flares:`${p.ammo} / ${p.reserve}`);
+  text('med-value',p.medkits);text('flare-value',p.flares);
+  text('weapon-label',p.reload>0?`装填 ${p.reload.toFixed(1)}s`:$('weapon-label')?.closest('[data-weapon]')?'猎枪':weaponNames[p.weapon]||p.weapon);
+  document.querySelectorAll('[data-weapon]').forEach(b=>b.classList.toggle('active',b.dataset.weapon===p.weapon));
+  text('player-name-display',p.name);
+  document.body.classList.toggle('critical-health',p.hp<30);document.body.classList.toggle('flashlight-off',!p.light);
+  const obj=Sim.getObjective(state);text('objective-title',obj.title);text('objective-detail',obj.detail);
+  text('phase-label',({explore:'搜寻',signal:'坚守',extract:'撤离',won:'生还',lost:'失联'})[state.phase]||'夜行');
+  const secs=Math.floor(state.time||0);text('game-time',`${String(Math.floor(secs/60)).padStart(2,'0')}:${String(secs%60).padStart(2,'0')}`);
+  const env=Sim.environmentAt(state),hour=Math.floor(env.hour),minute=Math.floor((env.hour-hour)*60);
+  text('world-clock',`${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`);
+  text('weather-label',env.rain>.65?'林间细雨':env.rain>.24?'阴云流动':env.daylight>.55?'晴光穿林':env.twilight>.4?'暮色渐浓':'夜雾静林');
+  document.body.dataset.dayPhase=env.phase;
+  if(obj.target){const distance=Math.round(Math.hypot(obj.target.x-p.x,obj.target.y-p.y)*(Sim.WORLD_SCALE||.04)),a=Math.atan2(obj.target.y-p.y,obj.target.x-p.x);text('objective-distance',`${distance} m`);const arrow=$('objective-compass');if(arrow)arrow.style.transform=`rotate(${a+Math.PI/2}rad)`;}
+  const hint=Sim.getInteractionHint(state,localId),hintEl=$('interaction-hint');
+  if(hintEl){hintEl.hidden=!hint||paused||mode==='demo';if(hint)hintEl.textContent=`${narrowScreen()?'互动':'E'} · ${hint.text}`;}
+  const touchInteract=$('touch-interact');if(touchInteract){touchInteract.classList.toggle('ready',Boolean(hint));touchInteract.title=hint?.text||'互动';}
+  const tl=$('touch-light');if(tl)tl.classList.toggle('active',p.light);
+  const tw=$('touch-weapon');if(tw)tw.textContent=p.weapon==='shotgun'?'猎枪':p.weapon==='axe'?'斧':'信号棒';
+  show('downed-message',p.downed);text('downed-message','你已倒下 · 等待同伴靠近后救援');
+  if(mode==='online'){
+    const count=Object.values(state.players).length;
+    if(connectionStatus==='connected'||connectionStatus==='open'||connectionStatus==='waiting')status(count>1?`真实联机 · ${count} / 4 人${localIsHost?' · 房主':''}`:localIsHost?'房间已创建 · 等待同伴':'已连接房主',count>1?'connected':'waiting');
+    text('room-code-display',roomCode);
+  }
+  updateRoster();
+  if(state.phase==='won'||state.phase==='lost'){
+    if(!endShown){endShown=true;endAt=performance.now();clearControls();show('end-screen',true);show('touch-controls',false);text('end-title',state.phase==='won'?'黎明之前，你们活了下来。':'森林收走了最后一束光。');text('end-detail',state.phase==='won'?`生还用时 ${Math.floor(secs/60)} 分 ${secs%60} 秒 · 击退 ${state.stats?.kills||0} 个暗影`:`坚持了 ${Math.floor(secs/60)} 分 ${secs%60} 秒。把同伴留在光里，下一次会走得更远。`);text('end-restart',mode==='online'?'返回大厅':'再次进入森林');}
+  }
+  if(mapOpen)drawMap();
+}
+function updateRoster(){
+  const list=$('players-list');if(!list)return;
+  const members=Object.values(state.players||{}),stamp=members.map(p=>`${p.id}:${Math.ceil(p.hp)}:${p.downed}:${p.extracted}`).join('|');if(stamp===peerListStamp)return;peerListStamp=stamp;
+  list.replaceChildren();members.forEach((p,i)=>{
+    const item=document.createElement('div');item.className='squad-member'+(p.id===localId?' is-you':'')+(p.downed?' is-downed':'');
+    const marker=document.createElement('span');marker.className='member-dot';marker.style.setProperty('--member-color',['#c9ac70','#85b5bd','#bd918e','#b5b894'][i%4]);
+    const name=document.createElement('span');name.className='member-name';name.textContent=p.name;
+    const detail=document.createElement('span');detail.className='member-state';detail.textContent=p.extracted?'已撤离':p.downed?'倒下':p.id===localId?'你':mode==='demo'?'AI':`${Math.ceil(p.hp)} HP`;
+    item.append(marker,name,detail);list.append(item);
+  });
+}
+function drawMap(){
+  const c=$('map-canvas');if(!c)return;const ctx=c.getContext('2d'),r=c.getBoundingClientRect();
+  const w=Math.max(280,Math.round(r.width)||440),h=Math.max(200,Math.round(r.height)||330);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  ctx.fillStyle='#101711';ctx.fillRect(0,0,w,h);const scale=Math.min((w-32)/world.width,(h-32)/world.height),ox=(w-world.width*scale)/2,oy=(h-world.height*scale)/2;
+  const point=(x,y)=>[ox+x*scale,oy+y*scale];ctx.strokeStyle='#34412d';
+  for(const t of world.trees||[]){const[x,y]=point(t.x,t.y);ctx.fillStyle='#283425';ctx.fillRect(x,y,2,2);}
+  for(const path of world.paths||[]){ctx.beginPath();path.points.forEach((p,i)=>{const[x,y]=point(p.x,p.y);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.strokeStyle='#665e43';ctx.lineWidth=Math.max(1,path.width*scale*.6);ctx.stroke();}
+  ctx.font='11px system-ui';ctx.textBaseline='middle';
+  for(const[key,p]of Object.entries(world.pois||{})){if(['generator','radio'].includes(key))continue;const[x,y]=point(p.x,p.y);ctx.fillStyle='#c0ab76';ctx.fillRect(x-2,y-2,4,4);ctx.fillStyle='#afa890';ctx.fillText(p.label,x+6,y);}
+  for(const p of Object.values(state.players||{})){const[x,y]=point(p.x,p.y);ctx.fillStyle=p.id===localId?'#f2d896':'#93c6c8';ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fill();if(p.id===localId){ctx.strokeStyle='#e0c786';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(p.angle)*12,y+Math.sin(p.angle)*12);ctx.stroke();}}
+}
+
+// Opt-in diagnostics for actual WebRTC verification. Never shown in normal play.
+function diagnosticEvent(kind,detail=''){
+  if(!diagnosticEnabled)return;
+  diagnosticLog.push(`${(performance.now()/1000).toFixed(1)} ${kind}: ${String(detail).slice(0,200)}`);
+  if(diagnosticLog.length>12)diagnosticLog.shift();
+}
+function diagnosticConnections(){
+  const result=new Set();
+  if(session?.conn)result.add(session.conn);
+  for(const c of session?.connections?.values?.()||[])result.add(c);
+  for(const list of Object.values(session?.peer?.connections||{}))for(const c of list||[])result.add(c);
+  return [...result];
+}
+async function diagnosticTransportStats(connections){
+  const lines=[];
+  for(const c of connections){
+    const pc=c.peerConnection;if(!pc?.getStats)continue;
+    try{
+      const reports=await pc.getStats();let pair=null;
+      reports.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=reports.get(r.selectedCandidatePairId);});
+      if(!pair)reports.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&r.nominated)pair=r;});
+      if(pair){const l=reports.get(pair.localCandidateId),r=reports.get(pair.remoteCandidateId);lines.push(`transport ${l?.candidateType||'?'} > ${r?.candidateType||'?'} / ${l?.protocol||'?'} · sent ${pair.bytesSent||0}B received ${pair.bytesReceived||0}B`);}
+      else lines.push('transport: no selected ICE pair');
+    }catch(e){lines.push(`stats: ${e.message}`);}
+  }
+  diagnosticStats=lines.join('\n');
+}
+function updateDiagnostics(dt){
+  if(!diagnosticEnabled)return;
+  if(!diagnosticPanel){
+    diagnosticPanel=document.createElement('pre');diagnosticPanel.id='diagnostics';diagnosticPanel.setAttribute('aria-label','联机测试诊断');
+    diagnosticPanel.style.cssText='position:fixed;z-index:100;top:74px;right:12px;max-width:min(610px,94vw);max-height:66vh;overflow:auto;margin:0;padding:12px;background:rgba(3,10,8,.94);border:1px solid #71856d;color:#d3dec8;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap;pointer-events:auto;user-select:text';
+    document.body.append(diagnosticPanel);
+  }
+  diagnosticClock+=dt;if(diagnosticClock<.25)return;diagnosticClock=0;
+  const p=player(),peer=session?.peer,cons=diagnosticConnections();
+  const rtc=cons.map((c,i)=>{const pc=c.peerConnection;return `conn${i} ${c.peer||'?'} data=${c.open} rtc=${pc?.connectionState||'-'} ice=${pc?.iceConnectionState||'-'} signal=${pc?.signalingState||'-'} gather=${pc?.iceGatheringState||'-'} sdp=${!!pc?.localDescription}/${!!pc?.remoteDescription}`;});
+  const key=rtc.join('|');if(key&&key!==diagnosticConnectionKey){diagnosticConnectionKey=key;diagnosticEvent('RTC',key);}
+  if(performance.now()-diagnosticStatsAt>1800){diagnosticStatsAt=performance.now();diagnosticTransportStats(cons);}
+  const ps=Object.values(state?.players||{}).map(p=>`${p.id} / ${p.name}: (${p.x.toFixed(1)},${p.y.toFixed(1)}) hp${p.hp}`).join('\n');
+  diagnosticPanel.textContent=[
+    'HOLLOW PINES · OPT-IN DIAGNOSTICS',
+    `mode=${mode} role=${session?.role||'-'} room=${roomCode||'-'} state=${connectionStatus}`,
+    `peer.id=${peer?.id||'-'} open=${peer?.open??'-'} disconnected=${peer?.disconnected??'-'} destroyed=${peer?.destroyed??'-'}`,
+    `local=${localId} snapshotAge=${lastSnapshotAt?Math.round(performance.now()-lastSnapshotAt)+'ms':'-'} players=${Object.keys(state?.players||{}).length} gameTime=${(state?.time||0).toFixed(2)}`,
+    'PAGE '+document.visibilityState+' focus='+document.hasFocus(), 'RENDER '+JSON.stringify(renderer.stats||{}),'ENVIRONMENT '+JSON.stringify(Sim.environmentAt(state)),...rtc,diagnosticStats,'PLAYERS',ps,'EVENTS',...diagnosticLog
+  ].filter(Boolean).join('\n');
+}
+
+function frame(now){
+  const dt=Math.min(.25,Math.max(.001,(now-lastFrame)/1000));lastFrame=now;
+  if(state){
+    if(mode==='menu'){state.time+=dt;document.body.dataset.dayPhase=Sim.environmentAt(state).phase;}
+    else if((mode==='solo'||mode==='demo')&&!paused&&!endShown){
+      accumulator=Math.min(accumulator+dt,.25);
+      while(accumulator>=1/60){
+        const inputs={};
+        if(mode==='demo'){for(const id of Object.keys(state.players))inputs[id]=autopilot(id,1/60);}
+        else inputs[localId]=rawInput(true);
+        Sim.step(state,inputs,1/60);accumulator-=1/60;
+      }
+      processStateFeedback();
+    }else if(mode==='online'&&session){session.sendInput(rawInput(true));session.update?.(dt);}
+    const drawState=interpolateState(dt),p=drawState?.players?.[localId];
+    let aim;
+    if(mouse.active&&mode!=='demo'&&mode!=='menu')aim=renderer.screenToWorld(mouse.x,mouse.y);
+    else if(p)aim={x:p.x+Math.cos(p.angle)*100,y:p.y+Math.sin(p.angle)*100};
+    renderer.render(drawState,localId,dt,{demo:mode==='demo',paused,aim,camera:cameraOverride||undefined});
+    if($('loading')&&!$('loading').hidden)show('loading',false);
+    damageFlash=Math.max(0,damageFlash-dt*2.8);document.body.style.setProperty('--damage-flash',damageFlash.toFixed(3));
+    if(mode!=='menu')audio.update(drawState,p,dt,world);
+    hudClock+=dt;if(hudClock>.1){hudClock=0;updateHUD();}
+    if(mode==='demo'&&endShown&&now-endAt>9000)startDemo();
+    updateDiagnostics(dt);
+  }
+  requestAnimationFrame(frame);
+}
+
+if($('world-seed'))$('world-seed').value=String(startSeed);
+bind('new-forest',()=>{if(mode!=='menu')return;const a=new Uint32Array(1);crypto.getRandomValues(a);$('world-seed').value=String(a[0]||1);resetTracking();makePreview();toast('已重新生成林区 · 地形、林道与植被使用新种子。');});
+$('world-seed')?.addEventListener('change',()=>{if(mode==='menu'){resetTracking();makePreview();}});
+const savedName=localStorage.getItem('hollow-pines-name');if(savedName&&$('player-name'))$('player-name').value=savedName;
+const initialParams=new URLSearchParams(location.search);if(initialParams.get('room')&&$('room-code')){$('room-code').value=initialParams.get('room').toUpperCase();status('邀请已就绪 · 输入名字后加入房间','invite');}
+window.addEventListener('resize',()=>{renderer.resize?.();if(mode!=='menu')show('touch-controls',!paused&&!endShown&&narrowScreen());if(mapOpen)drawMap();});
+window.addEventListener('beforeunload',()=>{try{session?.close();}catch(_){}});
+makePreview();updateSoundButton();
+window.__game={
+  get state(){return state;},get world(){return world;},get mode(){return mode;},get playerId(){return localId;},get renderer(){return renderer;},get network(){return session;},
+  startSolo,startDemo,hostRoom:(name)=>connectRoom('host','',name||inputName()),joinRoom:(code,name)=>connectRoom('join',code,name||inputName()),stop:returnMenu,
+  pause:()=>setPaused(true),resume:()=>setPaused(false),
+  input:(value,seconds=1)=>{debugInput={...value};debugUntil=performance.now()+Math.max(0,seconds)*1000;},
+  camera:(x,y)=>{cameraOverride=x==null?null:{x,y};},
+  inspect:()=>({mode,paused,roomCode,connectionStatus,playerId:localId,players:Object.values(state.players||{}).map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,hp:p.hp,weapon:p.weapon,downed:p.downed})),progress:state.progress,phase:state.phase,time:state.time,peers:peerInfo}),
+  teleport:(x,y)=>{if(mode==='online')return false;const p=player();if(!p||Sim.collides(world,x,y,10,state.door))return false;p.x=x;p.y=y;return true;},
+  capture:()=>canvas.toDataURL('image/png')
+};
+requestAnimationFrame(frame);
+if(initialParams.get('demo')==='1')startDemo();
+if(initialParams.get('solo')==='1')startSolo();

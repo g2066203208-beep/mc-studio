@@ -17,7 +17,7 @@ permissions:
   id-token: write
 concurrency:
   group: "pages-model-viewer"
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')) }}
 jobs:
   werewolf-quick:
     # Explicit character-only release, preserving the last verified deployed site byte-for-byte
@@ -209,6 +209,43 @@ jobs:
           name: werewolf-browser-qa
           path: werewolf-qa/
           if-no-files-found: warn
+      - name: Prepare pinned Hollow Pines 3D runtime and licensed surface maps
+        run: |
+          set -euo pipefail
+          npm ci --prefix viewer/hollow-pines --ignore-scripts --no-audit --no-fund
+          npm run build --prefix viewer/hollow-pines
+          rm -rf viewer/hollow-pines/node_modules
+      - name: Validate Hollow Pines survival simulation and room protocol
+        run: |
+          set -euo pipefail
+          for module in shared.js network.js client.js render.js world3d.js audio.js; do node --check "viewer/hollow-pines/$module"; done
+          node viewer/hollow-pines/tests/sim.test.mjs
+          node viewer/hollow-pines/tests/network.test.mjs
+          node viewer/hollow-pines/tests/client-demo.test.mjs
+          node viewer/hollow-pines/tests/world3d-geometry.test.mjs
+          node viewer/hollow-pines/tests/audio-graph.test.mjs
+      - name: Verify Hollow Pines 3D, touch, procedural seed and real WebRTC gameplay
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          python3 -m http.server 8772 --directory viewer >/tmp/hollow-pines-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8772/hollow-pines/ >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node viewer/hollow-pines/tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hollow-pines-browser-qa
+          path: hollow-pines-qa/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Preserve downloadable complete blueprint library and QA screenshots
@@ -359,3 +396,4 @@ jobs:
           grep -Fq "window.modelTriangles" /tmp/warden-v4-public.html
           echo "WARDEN_V4_PUBLIC_HTTP_VERIFIED $url"
           echo "WEREWOLF_PUBLIC_HTTP_VERIFIED $url"
+

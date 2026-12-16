@@ -1,0 +1,38 @@
+# Hollow Pines 0.3 · 来源与许可
+
+## 原创内容
+
+项目中的地形生成、地图布局、建筑及道具构造、角色与敌人几何、动作计算、玩法规则、界面、程序音效及联机适配代码为本次演示实现。没有从 Darkwood 提取模型、贴图、音乐、声音或关卡资源。参考方向为俯视恐怖生存体验，项目不声称与该游戏存在授权或官方关系。
+
+表面材质使用以下公开资产。场景、地形和角色在运行时构建，材质图片仅提供颜色、法线和粗糙度细节。
+
+## PBR 材质
+
+| 素材 | 作者 | 使用的文件 | 官方来源 |
+|---|---|---|---|
+| Forest Ground 01 | Rob Tuytel | 1K JPEG：Diffuse、OpenGL Normal、Roughness | [Poly Haven / Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) |
+| Bark Brown 02 | Rob Tuytel | 1K JPEG：Diffuse、OpenGL Normal、Roughness | [Poly Haven / Bark Brown 02](https://polyhaven.com/a/bark_brown_02) |
+
+两个官方素材页均注明作者和 CC0。许可说明：[Poly Haven Asset License](https://polyhaven.com/license)。这里只使用下载的素材文件，不包含网站页面、商标或宣传预览图。
+
+`assets/pbr/sources.json` 是完整下载清单，记录每个文件的官方直接下载 URL、来源页面、作者、许可、字节长度及 SHA-256。文件名中的 `forrest_ground_01` 为上游正式标识，保留其拼写。
+
+| 文件 | SHA-256 |
+|---|---|
+| `forrest_ground_01_diff_1k.jpg` | `3dd6875cb3908e022a3c45ebbffa5e84c670ff2691fbbb6dc9ea4bff88523800` |
+| `forrest_ground_01_nor_gl_1k.jpg` | `32528a7cdee962cc0b248ee4023a74d0df175737ea90e1eb425122351e0bdab4` |
+| `forrest_ground_01_rough_1k.jpg` | `30d8b56a03d7b12da16f58011b675662a40e58e1cdc768119a5f03968140058c` |
+| `bark_brown_02_diff_1k.jpg` | `920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a` |
+| `bark_brown_02_nor_gl_1k.jpg` | `0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857` |
+| `bark_brown_02_rough_1k.jpg` | `68125592de36e15bae7aa6db85c4d135aeb7e5653199ba226483a70f6d69837d` |
+
+## 软件依赖
+
+| 依赖 | 锁定版本 | 用途 | 来源与许可 |
+|---|---|---|---|
+| Three.js | 0.180.0 / r180 | WebGL 三维渲染与官方附加模块 | [官方仓库](https://github.com/mrdoob/three.js/tree/r180)，[MIT License](https://github.com/mrdoob/three.js/blob/r180/LICENSE) |
+| PeerJS | 1.5.5 | 公共信令与 WebRTC DataChannel 适配 | [官方仓库](https://github.com/peers/peerjs)，[官方文档](https://peerjs.com/docs/)，MIT License；构建产物附 `vendor/peerjs-LICENSE` |
+
+依赖版本以 `package-lock.json` 为准。发布包应保留 `vendor/three/LICENSE` 和 `vendor/peerjs-LICENSE`，以及其他实际分发依赖自带的版权与许可文件。原项目实现的许可按仓库声明处理；外部素材的 CC0 和依赖的 MIT 不自动变更整个项目的许可。
+
+核对日期：2026-12-17（Asia/Shanghai）。材质作者与许可已对照 Poly Haven 官方页面；下载文件校验以随包的 `assets/pbr/sources.json` 为准。

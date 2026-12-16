@@ -1,0 +1,56 @@
+[
+  {
+    "file": "forrest_ground_01_diff_1k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg",
+    "bytes": 833711,
+    "sha256": "3dd6875cb3908e022a3c45ebbffa5e84c670ff2691fbbb6dc9ea4bff88523800",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/forrest_ground_01"
+  },
+  {
+    "file": "forrest_ground_01_nor_gl_1k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg",
+    "bytes": 1428763,
+    "sha256": "32528a7cdee962cc0b248ee4023a74d0df175737ea90e1eb425122351e0bdab4",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/forrest_ground_01"
+  },
+  {
+    "file": "forrest_ground_01_rough_1k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_rough_1k.jpg",
+    "bytes": 257165,
+    "sha256": "30d8b56a03d7b12da16f58011b675662a40e58e1cdc768119a5f03968140058c",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/forrest_ground_01"
+  },
+  {
+    "file": "bark_brown_02_diff_1k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg",
+    "bytes": 659592,
+    "sha256": "920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/bark_brown_02"
+  },
+  {
+    "file": "bark_brown_02_nor_gl_1k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg",
+    "bytes": 1015623,
+    "sha256": "0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/bark_brown_02"
+  },
+  {
+    "file": "bark_brown_02_rough_1k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_rough_1k.jpg",
+    "bytes": 337946,
+    "sha256": "68125592de36e15bae7aa6db85c4d135aeb7e5653199ba226483a70f6d69837d",
+    "license": "CC0-1.0",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/bark_brown_02"
+  }
+]

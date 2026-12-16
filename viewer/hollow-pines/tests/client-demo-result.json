@@ -1,0 +1,116 @@
+{
+  "test": "actual shipped client AI + audio world-shape regression",
+  "result": "PASS",
+  "demo": {
+    "phase": "won",
+    "seconds": 92.12,
+    "players": 2,
+    "shots": 26,
+    "kills": 18,
+    "transitions": [
+      {
+        "time": 0.02,
+        "phase": "explore",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 6.17,
+        "phase": "explore",
+        "progress": {
+          "fuel": 1,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 9,
+        "phase": "explore",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 15.78,
+        "phase": "explore",
+        "progress": {
+          "fuel": 0,
+          "fuse": 1,
+          "generator": true,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 20.97,
+        "phase": "signal",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": true,
+          "signal": 0.016666666666666666,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 80.97,
+        "phase": "extract",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": true,
+          "signal": 60,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 92.12,
+        "phase": "won",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": true,
+          "signal": 60,
+          "extract": 0,
+          "extracted": [
+            "demo-partner",
+            "demo-guide"
+          ]
+        }
+      }
+    ],
+    "seed": 73013
+  },
+  "differentSeedDemo": {
+    "seed": 42,
+    "phase": "won",
+    "seconds": 93.37,
+    "shots": 18,
+    "players": 2
+  },
+  "caveat": "Logic QA only. Does not establish visual rendering or cross-device WebRTC compatibility."
+}
