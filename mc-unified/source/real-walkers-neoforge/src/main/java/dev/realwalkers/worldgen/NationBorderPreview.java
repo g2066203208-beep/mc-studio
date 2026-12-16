@@ -185,6 +185,16 @@ public final class NationBorderPreview {
         // Chunk multiples are even, so adjoining straight spans meet without a UV seam.
         float x1=(float)(e.x1-eye.x), z1=(float)(e.z1-eye.z);
         float x2=(float)(e.x2-eye.x), z2=(float)(e.z2-eye.z);
+        if(e.material()!=null&&Double.isFinite(e.floorY)){
+            // The camp uses the same faction sprite, not the full-height city projection.
+            float base=(float)(e.floorY-eye.y), top=base+1f;
+            float length=(float)Math.abs(e.x1==e.x2?e.z2-e.z1:e.x2-e.x1);
+            buffer.addVertex(x1,base,z1).setUv(0,1);
+            buffer.addVertex(x2,base,z2).setUv(length,1);
+            buffer.addVertex(x2,top,z2).setUv(length,0);
+            buffer.addVertex(x1,top,z1).setUv(0,0);
+            return;
+        }
         if(e.material()!=null){
             // Source sprite repeats every four blocks, aligned to the true perimeter.
             double h=Math.ceil(far/4.0)*4;
