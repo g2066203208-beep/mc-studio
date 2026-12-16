@@ -133,6 +133,23 @@ public final class FactionRoadPedestrians {
     public record WagonJob(UUID driver,List<BlockPos> waypoints){}
     private static final Map<net.minecraft.world.entity.Entity,WagonJob> wagonJobs=new WeakHashMap<>();
     public static boolean assignWagon(net.minecraft.world.entity.Entity wagon,Walker driver,List<BlockPos> waypoints){
+        if(!installWagonJob(wagon,driver,waypoints))return false;
+        var squad=driver.getPersistentData().getString("GodoneRoadSquad");
+        var crew=new ArrayList<Walker>();
+        if(!squad.isBlank())
+            for(var rider:wagon.getPassengers()){
+                if(!(rider instanceof Walker w)||!squad.equals(w.getPersistentData().getString("GodoneRoadSquad"))){
+                    crew.clear();break;
+                }
+                crew.add(w);
+            }
+        if(!crew.isEmpty()&&net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(wagon.getType())
+                .toString().equals("trotting_wagons:conestoga_wagon"))
+            wagonNights.put(wagon,new WagonNight(driver,List.copyOf(crew),List.copyOf(waypoints)));
+        else wagonNights.remove(wagon);
+        return true;
+    }
+    static boolean installWagonJob(net.minecraft.world.entity.Entity wagon,Walker driver,List<BlockPos> waypoints){
         if(!(wagon.level() instanceof ServerLevel level)||!level.getServer().isSameThread()
                 ||driver.getVehicle()!=wagon||wagon.getFirstPassenger()!=driver||!driver.isAlive()
                 ||waypoints.size()<2||waypoints.size()>10_000
@@ -147,6 +164,108 @@ public final class FactionRoadPedestrians {
         return true;
     }
     public static WagonJob wagonJob(net.minecraft.world.entity.Entity wagon){return wagonJobs.get(wagon);}
+    private static final Map<net.minecraft.world.entity.Entity,WagonNight> wagonNights=new WeakHashMap<>();
+    private static final class WagonNight {
+        final Walker driver;
+        final List<Walker> crew;
+        final List<BlockPos> road;
+        List<BlockPos> pullout,campRoad;
+        net.minecraft.world.phys.Vec3 last,rear,outboard;
+        int node,still,round;
+        long lastSearch=-1000,deadline;
+        WagonNight(Walker driver,List<Walker> crew,List<BlockPos> road){this.driver=driver;this.crew=crew;this.road=road;}
+        boolean step(ServerLevel l,net.minecraft.world.entity.Entity wagon){
+            if(wagon.isRemoved()||crew.stream().anyMatch(w->!w.isAlive()||w.isRemoved()||w.level()!=l))return false;
+            long now=l.getGameTime(),day=Math.floorMod(l.getDayTime(),24_000);
+            if(round==0){
+                if(wagon.getPassengers().size()!=crew.size()||!wagon.getPassengers().containsAll(crew))return false;
+                if(pullout==null){
+                    if(day<dev.realwalkers.camp.NightCampClock.DUSK||day>=15_000||now-lastSearch<26)return true;
+                    lastSearch=now;
+                    int nearest=node;double score=Double.POSITIVE_INFINITY;
+                    for(int i=node;i<road.size();i++){
+                        double d=net.minecraft.world.phys.Vec3.atBottomCenterOf(road.get(i)).subtract(wagon.position()).horizontalDistanceSqr();
+                        if(d<score){score=d;nearest=i;}
+                    }
+                    node=nearest;
+                    var found=findShoulder(l,wagon,nearest);
+                    if(found!=null&&installWagonJob(wagon,driver,found)){
+                        pullout=found;last=wagon.position();deadline=now+650;
+                        LOG.info("Godone wagon selected a roadside stop: {}",found.getLast());
+                    }
+                    return true;
+                }
+                var stop=net.minecraft.world.phys.Vec3.atBottomCenterOf(pullout.getLast());
+                double speed=wagon.position().distanceTo(last);last=wagon.position();
+                still=speed<.075&&last.distanceTo(stop)<1.65?still+1:0;
+                if(still<6)return now<=deadline; // no unsafe dismount or forced relocation on failure
+                // Only a stopped wagon supplies the local campsite anchor.
+                var parked=wagon.blockPosition();
+                var nearest=road.stream().min(Comparator.comparingDouble(a->a.distSqr(parked))).orElseThrow();
+                var away=net.minecraft.world.phys.Vec3.atBottomCenterOf(parked)
+                    .subtract(net.minecraft.world.phys.Vec3.atBottomCenterOf(nearest));
+                outboard=Math.abs(away.x)>Math.abs(away.z)?new net.minecraft.world.phys.Vec3(Math.signum(away.x),0,0)
+                    :new net.minecraft.world.phys.Vec3(0,0,Math.signum(away.z));
+                if(outboard.lengthSqr()<.5)return false;
+                rear=last.subtract(net.minecraft.world.phys.Vec3.directionFromRotation(0,wagon.getYRot()).scale(5.25));
+                var search=new ArrayList<>(road);search.add(parked);
+                campRoad=List.copyOf(search);
+                for(int i=crew.size()-1;i>=0;i--)crew.get(i).stopRiding();
+                deadline=now+320;round=1;
+                LOG.info("Godone wagon stopped at {}; {} travelers dismounted",parked,crew.size());
+                return true;
+            }
+            if(round<=2){
+                if(now>deadline)return false;
+                boolean gathered=true;
+                for(int i=0;i<crew.size();i++){
+                    var w=crew.get(i);
+                    var goal=rear.add(outboard.scale((round==1?-2.3:2.8)+(i-(crew.size()-1)/2.0)*.45));
+                    if(w.position().subtract(goal).horizontalDistance()>1.30){
+                        gathered=false;
+                        if(w.getNavigation().isDone()||now%23==0)w.getNavigation().moveTo(goal.x,goal.y,goal.z,.90);
+                    }else w.getNavigation().stop();
+                }
+                if(gathered){round++;deadline=now+115;}
+                return true;
+            }
+            if(round==3){
+                if(dev.realwalkers.FactionNightCamp.step(l,driver,campRoad,campRoad.size()-1)){round=4;return true;}
+                return now<deadline;
+            }
+            // Camp owns supper, prayer, rotation, dialogue, bedtime and dawn cleanup.
+            return dev.realwalkers.FactionNightCamp.witness(driver)!=null;
+        }
+        List<BlockPos> findShoulder(ServerLevel l,net.minecraft.world.entity.Entity wagon,int from){
+            for(int end=from+19;end<=Math.min(road.size()-4,from+50);end++){
+                var direction=road.get(end+3).subtract(road.get(end-3));
+                double length=Math.hypot(direction.getX(),direction.getZ());if(length<3)continue;
+                for(int side:new int[]{1,-1}){
+                    var candidate=new ArrayList<BlockPos>();
+                    for(int i=from;i<=end;i++){
+                        var b=road.get(i);double f=(i-from)/(double)(end-from);
+                        double shift=side*8.5*f*f*(3-2*f)/length;
+                        var n=BlockPos.containing(b.getX()+.5-shift*direction.getZ(),b.getY(),b.getZ()+.5+shift*direction.getX());
+                        if(!candidate.isEmpty()&&candidate.getLast().distSqr(n)>5){candidate.clear();break;}
+                        if(candidate.isEmpty()||!candidate.getLast().equals(n))candidate.add(n);
+                    }
+                    if(candidate.size()<2)continue;
+                    var last=candidate.getLast();
+                    boolean clear=true;
+                    // Width for both horses and the cart, not only its center block.
+                    for(int x=-2;x<=2&&clear;x++)for(int z=-2;z<=2;z++){
+                        var p=last.offset(x,0,z);
+                        if(!l.hasChunkAt(p)||!l.isEmptyBlock(p)||!l.isEmptyBlock(p.above())
+                            ||!l.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)){clear=false;break;}
+                    }
+                    if(!clear)continue;
+                    if(candidate.stream().allMatch(p->l.hasChunkAt(p)&&l.isEmptyBlock(p)&&l.isEmptyBlock(p.above())
+                         &&FactionRoadConstructionData.get(l).done.contains(new ChunkPos(p).toLong())))return List.copyOf(candidate);
+                }
+            }
+            return null;
+        }
+    }
     private static Service active;
     private FactionRoadPedestrians(){}
     public static boolean ownsMotion(Walker w){return w.getPersistentData().getBoolean(MARK);}
@@ -165,6 +284,8 @@ public final class FactionRoadPedestrians {
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post event){
         var server=event.getServer();
+        wagonNights.entrySet().removeIf(row->row.getKey().level() instanceof ServerLevel l &&
+            l.getServer()==server&&!row.getValue().step(l,row.getKey()));
         if(server.getTickCount()%6!=0||server.getPlayerList().getPlayerCount()==0)return;
         if(active==null){
             var level=server.overworld();
@@ -181,5 +302,6 @@ public final class FactionRoadPedestrians {
     @SubscribeEvent public static void stop(ServerStoppingEvent event){
         if(active!=null&&active.level==event.getServer().overworld()){active.release();active=null;}
         wagonJobs.keySet().removeIf(w->w.level().getServer()==event.getServer());
+        wagonNights.keySet().removeIf(w->w.level().getServer()==event.getServer());
     }
 }
