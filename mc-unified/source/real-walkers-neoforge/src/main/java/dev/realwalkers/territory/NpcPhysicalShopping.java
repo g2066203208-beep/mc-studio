@@ -62,14 +62,17 @@ public final class NpcPhysicalShopping{
     if(phase==Phase.RETURN&&ticks>MAX_TRAVEL)return finish();
     if(phase!=Phase.SHELF&&(held.isEmpty()||!ItemStack.matches(npc.getMainHandItem(),held)))return finish();
     var target=phase==Phase.CASHIER?pay:pick;
-    if(!target.closerToCenterThan(npc.position(),1.35)){
+    if(!target.closerToCenterThan(npc.position(),1.8)){
       if(ticks%WALK_EVERY==4)npc.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,0.9);
       return false;
     }
     npc.getNavigation().stop();
     if(phase==Phase.SHELF){
       var f=shelf();
-      if(f==null||f.getItem().isEmpty()||npc.distanceToSqr(f)>9)return finish();
+      if(f==null||f.getItem().isEmpty())return finish();
+      if(npc.getEyePosition().distanceToSqr(f.position())>9){if(ticks%WALK_EVERY==4)npc.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,0.9);return false;}
+      npc.getLookControl().setLookAt(f,40,30);
+      npc.swing(InteractionHand.MAIN_HAND);
       var item=f.getItem().copyWithCount(1);
       f.setItem(ItemStack.EMPTY);
       npc.setItemInHand(InteractionHand.MAIN_HAND,item);
