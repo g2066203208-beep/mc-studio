@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -97,6 +98,9 @@ public final class RoadPrayerWard {
         return false;
     }
     static boolean protects(Entity e) { return covered(e); }
+    static boolean protectsGround(ServerLevel level,BlockPos point){
+        return covered(level,point.getX()+.5,point.getZ()+.5);
+    }
     private static boolean covered(Entity e) {
         return e!=null && e.level() instanceof ServerLevel l && covered(l,e.getX(),e.getZ());
     }
