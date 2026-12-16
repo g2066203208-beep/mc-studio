@@ -21,20 +21,21 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /** The first two-city pedestrian service. Uses the paved alignment and real Walker navigation. */
 @EventBusSubscriber(modid="realwalkers")
 public final class FactionRoadPedestrians {
+    private static final int TRAVELERS=4; // a pair from each end, with bounded loading
     private static final String MARK="GodoneFactionRoad001002";
     private static final TicketType<Integer> TICKET=TicketType.create("godone_pedestrian",Integer::compare);
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final class Ledger extends SavedData {
         private static final Factory<Ledger> FACTORY=new Factory<>(Ledger::new,Ledger::load);
-        final boolean[] admitted=new boolean[2];
-        final long[] chunks=new long[2];
+        final boolean[] admitted=new boolean[TRAVELERS];
+        final long[] chunks=new long[TRAVELERS];
         static Ledger load(CompoundTag root,HolderLookup.Provider provider){
             var l=new Ledger();
-            for(int j=0;j<2;j++){l.admitted[j]=root.getBoolean("Admitted"+j);l.chunks[j]=root.getLong("Chunk"+j);}
+            for(int j=0;j<TRAVELERS;j++){l.admitted[j]=root.getBoolean("Admitted"+j);l.chunks[j]=root.getLong("Chunk"+j);}
             return l;
         }
         @Override public CompoundTag save(CompoundTag root,HolderLookup.Provider provider){
-            for(int j=0;j<2;j++){root.putBoolean("Admitted"+j,admitted[j]);root.putLong("Chunk"+j,chunks[j]);}
+            for(int j=0;j<TRAVELERS;j++){root.putBoolean("Admitted"+j,admitted[j]);root.putLong("Chunk"+j,chunks[j]);}
             return root;
         }
     }
@@ -42,13 +43,13 @@ public final class FactionRoadPedestrians {
         final ServerLevel level;
         final List<BlockPos> forward,back;
         final Ledger ledger;
-        final UUID[] ids=new UUID[2];
-        final ChunkPos[] tickets=new ChunkPos[2];
+        final UUID[] ids=new UUID[TRAVELERS];
+        final ChunkPos[] tickets=new ChunkPos[TRAVELERS];
         Service(ServerLevel level,List<FactionRoadAlignment.Mark> alignment){
             this.level=level;forward=lanes(alignment,1);back=lanes(alignment,-1);
             LOG.info("GODONE_CITY_WALKER_ROUTE endpoints={} -> {} nodes={}",forward.getFirst(),back.getLast(),forward.size());
             ledger=level.getDataStorage().computeIfAbsent(Ledger.FACTORY,"godone_pedestrians_001_002_v1");
-            for(int j=0;j<2;j++)ids[j]=UUID.nameUUIDFromBytes(("godone/001-002/walker/"+level.getSeed()+"/"+j).getBytes(StandardCharsets.UTF_8));
+            for(int j=0;j<TRAVELERS;j++)ids[j]=UUID.nameUUIDFromBytes(("godone/001-002/walker/"+level.getSeed()+"/"+j).getBytes(StandardCharsets.UTF_8));
         }
         void ticket(int i,ChunkPos at){
             if(at.equals(tickets[i]))return;
@@ -58,16 +59,19 @@ public final class FactionRoadPedestrians {
             tickets[i]=at;
         }
         void release(){
-            for(int i=0;i<2;i++)if(tickets[i]!=null)level.getChunkSource().removeRegionTicket(TICKET,tickets[i],2,i);
+            for(int i=0;i<TRAVELERS;i++)if(tickets[i]!=null)level.getChunkSource().removeRegionTicket(TICKET,tickets[i],2,i);
         }
         void step(int slot){
+            boolean east=(slot&1)==0;
             if(!(level.getEntity(ids[slot]) instanceof Walker w)){
-                var origin=(slot==0?forward.getFirst():back.getLast());
+                int startIndex=east?0:back.size()-1;
+                if(slot>=2)startIndex+=east?2:-2;
+                var origin=(east?forward:back).get(startIndex);
                 var chunk=ledger.admitted[slot]?new ChunkPos(ledger.chunks[slot]):new ChunkPos(origin);
                 ticket(slot,chunk);
                 if(ledger.admitted[slot])return;
-                int first=slot==0?0:back.size()-1,direction=slot==0?1:-1;
-                var lane=slot==0?forward:back;
+                int first=startIndex,direction=east?1:-1;
+                var lane=east?forward:back;
                 int entry=first;
                 for(int j=0;j<7&&!safe(origin);j++){entry+=direction;origin=lane.get(entry);}
                 if(!safe(origin))return;
@@ -76,9 +80,9 @@ public final class FactionRoadPedestrians {
                 var npc=Walkers.TYPE.get().create(level);
                 if(npc==null)return;
                 npc.setUUID(ids[slot]);npc.setPersistenceRequired();
-                npc.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,slot==0?-90:90,0);
+                npc.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,east?-90:90,0);
                 var n=npc.getPersistentData();n.putBoolean(MARK,true);
-                n.putInt("Direction",slot==0?1:-1);
+                n.putInt("Direction",east?1:-1);
                 n.putInt("Node",entry);
                 if(!level.noCollision(npc,npc.getBoundingBox())||!level.addFreshEntity(npc))return;
                 ledger.admitted[slot]=true;ledger.chunks[slot]=chunk.toLong();ledger.setDirty();
@@ -92,6 +96,9 @@ public final class FactionRoadPedestrians {
             var n=w.getPersistentData();int direction=n.getInt("Direction")<0?-1:1;
             var path=direction>0?forward:back;
             int at=Math.clamp(n.getInt("Node"),0,path.size()-1);
+            dev.realwalkers.FactionNightCamp.equipTraveler(w,east?"realm_001":"realm_002");
+            if(dev.realwalkers.FactionNightCamp.step(level,w,path,at))return;
+
             if(level.getGameTime()<n.getLong("RestUntil"))return;
             var target=path.get(at);
             if(target.distToCenterSqr(w.getX(),w.getY()+.5,w.getZ())<1.21){
@@ -110,7 +117,7 @@ public final class FactionRoadPedestrians {
             if(w.getNavigation().isDone()&&safe(target)){
                 var physicalPath=w.getNavigation().createPath(target,0);
                 if(physicalPath!=null&&physicalPath.canReach())
-                    w.getNavigation().moveTo(physicalPath,slot==0?1.0:.94);
+                    w.getNavigation().moveTo(physicalPath,east?1.0:.94);
             }
         }
         boolean safe(BlockPos feet){
@@ -168,7 +175,7 @@ public final class FactionRoadPedestrians {
                 active=new Service(level,FactionRoadAlignment.sample(link,TerritoryHundredRuntime.claims(server)));break;
             }
         }
-        if(active!=null&&active.level==server.overworld())for(int i=0;i<2;i++)active.step(i);
+        if(active!=null&&active.level==server.overworld())for(int i=0;i<TRAVELERS;i++)active.step(i);
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event){
         if(active!=null&&active.level==event.getServer().overworld()){active.release();active=null;}
