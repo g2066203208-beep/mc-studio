@@ -49,21 +49,47 @@ function windMaterial(mat,strength=.08){const m=mat.clone(),uniform={value:0};m.
 function needleTexture(){const size=128,pixels=new Uint8Array(size*size*4),r=random(71);const line=(ax,ay,bx,by,width,color)=>{const minX=Math.max(0,Math.floor(Math.min(ax,bx)-width)),maxX=Math.min(size-1,Math.ceil(Math.max(ax,bx)+width)),minY=Math.max(0,Math.floor(Math.min(ay,by)-width)),maxY=Math.min(size-1,Math.ceil(Math.max(ay,by)+width)),dx=bx-ax,dy=by-ay;for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1),d=Math.hypot(x-ax-t*dx,y-ay-t*dy),alpha=clamp(width+.7-d,0,1);if(alpha<=0)continue;const i=(y*size+x)*4;if(alpha*255>pixels[i+3])pixels.set([...color,alpha*255],i);}};for(let branch=0;branch<3;branch++){const x=30+branch*32,baseY=112-r()*13,tipY=12+r()*18,lean=(r()-.5)*17;line(x,baseY,x+lean,tipY,.8,[83,98,62]);for(let j=0;j<19;j++){const t=j/19,y=baseY+(tipY-baseY)*t,xx=x+lean*t,length=(1-t)*10+4+r()*4,brightness=90+r()*55;line(xx,y,xx-length,y-length*.63,.58,[brightness*.53,brightness*.82,brightness*.52]);line(xx,y,xx+length,y-length*.57,.55,[brightness*.57,brightness*.86,brightness*.57]);}}for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=(y*size+x)*4,a=pixels[i+3]/255,n=noise(x/9,y/9,71);pixels[i]=(49+n*26)*(1-a)+pixels[i]*a;pixels[i+1]=(80+n*35)*(1-a)+pixels[i+1]*a;pixels[i+2]=(39+n*20)*(1-a)+pixels[i+2]*a;pixels[i+3]=255;}return dataTexture(pixels,size,true);}
 function leafMaterial(){return windMaterial(new THREE.MeshStandardMaterial({map:needleTexture(),color:0xffffff,roughness:.9,side:THREE.FrontSide}),.12);}
 function canopyClump(seed){const geometry=new THREE.IcosahedronGeometry(1,0),p=geometry.attributes.position,n=geometry.attributes.normal;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=.87+noise(x*3+seed%17,y*3+z*2,seed)*.26;const normal=new THREE.Vector3(x,y,z).normalize();p.setXYZ(i,x*r,y*r,z*r);n.setXYZ(i,normal.x,normal.y,normal.z);}geometry.computeBoundingSphere();return geometry;}
-function branchProto(seed,variant,lod=false){
- const r=random(seed),wood=[],leaves=[],root=[],clump=canopyClump(seed),H=variant===2?7.5:variant===1?9:7.4,rad=variant===1?.24:.32;
+// Closed, faceted needle boughs with asymmetric profiles along a real branch.
+// The same axial tips and seeded branch anchors survive both quality levels.
+function coniferBough(seed,lod=false){
+ const r=random(seed),positions=[],uv=[];
+ const width=.84+r()*.16,depth=.72+r()*.15,tip=[1,.03,0],base=[-1,-.08,0];
+ const ring=(x,w,h)=>[[x,h,0],[x,0,w*width],[x,-h*depth,0],[x,0,-w*width]];
+ const rings=lod?[ring(-.24,1,1)]:[ring(-.46,.84,.88),ring(.10,1,1)];
+ const tri=(a,b,c)=>{for(const p of[a,b,c]){positions.push(...p);uv.push((p[0]+1)*.5,(p[2]+1)*.5);}};
+ for(let i=0;i<4;i++){const j=(i+1)%4;tri(base,rings[0][j],rings[0][i]);
+  for(let k=1;k<rings.length;k++){const a=rings[k-1],b=rings[k];tri(a[i],a[j],b[j]);tri(a[i],b[j],b[i]);}
+  const last=rings[rings.length-1];tri(last[i],last[j],tip);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+export function buildTreePrototype(seed,variant,lod=false){
+ const r=random(seed),wood=[],leaves=[],root=[],clump=variant===1?canopyClump(seed):null,bough=variant===0?coniferBough(seed,lod):null,H=variant===2?7.5:variant===1?9:7.4,rad=variant===1?.24:.32;
  const append=(arr,geo,m)=>arr.push(transformed(geo,m));
  const beam=(arr,a,b,r1,r2)=>{const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),delta=bv.clone().sub(av),g=new THREE.CylinderGeometry(r2,r1,delta.length(),5,1,true),q=new THREE.Quaternion().setFromUnitVectors(Y_AXIS,delta.normalize());append(arr,g,new THREE.Matrix4().compose(av.add(bv).multiplyScalar(.5),q,new THREE.Vector3(1,1,1)));g.dispose();};
  const lean=(r()-.5)*.36;beam(wood,[0,0,0],[lean,H,0],rad,.045);
- for(let j=0;j<(lod?3:6);j++){const a=j/(lod?3:6)*TAU+r()*.3;beam(root,[Math.cos(a)*.09,.3,Math.sin(a)*.09],[Math.cos(a)*.75,.02,Math.sin(a)*.75],.18,.025);}
- const count=lod?(variant===2?5:6):(variant===2?10:variant===1?10:14);
+ for(let j=0;j<6;j++){const a=j/6*TAU+r()*.3;if(!lod||j%2===0)beam(root,[Math.cos(a)*.09,.3,Math.sin(a)*.09],[Math.cos(a)*.75,.02,Math.sin(a)*.75],.18,.025);}
+ const count=variant===0?14:10;
  for(let j=0;j<count;j++){
-  const t=j/count,level=variant===2?.22+t*.7:variant===1?.35+t*.6:.2+t*.75,a=j*2.399+r()*.5,y=H*level,length=variant===2?.7+r()*1.2:variant===1?1.1+r()*1.5:(1-level)*2.6+.3,ox=Math.cos(a)*length,oz=Math.sin(a)*length,endY=y+(variant===1?.8:-.14)+r()*.3;
-  beam(wood,[lean*level,y,0],[ox,endY,oz],.06*(1-t)+.02,.012);
-  if(variant!==2){const u=variant===1?.77:.64,x=ox*u,z=oz*u,yy=y+(endY-y)*u+.1;const sx=variant===1?.74+length*.2:.28+length*.46,sy=variant===1?.5+r()*.23:.31+(1-level)*.24,sz=variant===1?.68+r()*.2:.32+length*.19;append(leaves,clump,matrix(x,yy,z,sx,sy,sz,(r()-.5)*.24,-a,(r()-.5)*.22));}
+  const t=j/(count-1),level=variant===2?.22+t*.70:variant===1?.40+t*.54:.31+t*.62,a=j*2.399+r()*.5,y=H*level;
+  const length=variant===2?.7+r()*1.2:variant===1?1.1+r()*1.5:(1-level)*2.65+.24;
+  const ox=Math.cos(a)*length,oz=Math.sin(a)*length,endY=y+(variant===1?.65:-.23)+r()*.3;
+  const widthJitter=.86+r()*.28,heightJitter=.88+r()*.24,roll=(r()-.5)*.18;
+  if(lod&&j%2!==0&&j!==count-1)continue;
+  beam(wood,[lean*level,y,0],[ox,endY,oz],.065*(1-t)+.018,.012);
+  if(variant===0){
+   const u=.68,sx=length*.48,sy=(.16+(1-level)*.24)*heightJitter,sz=(.20+length*.23)*widthJitter;
+   append(leaves,bough,matrix(ox*u,y+(endY-y)*u+.09,oz*u,sx,sy,sz,0,-a,roll));
+  }else if(variant===1){
+   append(leaves,clump,matrix(ox*.82,y+(endY-y)*.82+.12,oz*.82,(.64+length*.15)*widthJitter,.56*heightJitter,.68*widthJitter,0,-a,roll));
+  }
  }
- if(variant===0){const crownCount=lod?1:2;for(let j=0;j<crownCount;j++){const yy=H-.45-j*.57,scale=j===0?.63:.88;append(leaves,clump,matrix(lean+.08*Math.sin(seed),yy,.08*Math.cos(seed),scale,.8-j*.08,scale*.88,.12,seed%6,.1));}}
- if(variant===1){for(let j=0;j<(lod?3:5);j++){const a=j*2.2,x=Math.cos(a)*.75,z=Math.sin(a)*.75;beam(wood,[0,H*.65,0],[x,H+1+r(),z],.07,.02);if(!lod||j<2)append(leaves,clump,matrix(x,H-.05+r()*.6,z,1.02,.8+r()*.18,.87,.1,a,-.1));}}
- clump.dispose();return{bark:merge([...wood,...root]),foliage:merge(leaves)};
+ if(variant===0){
+  append(leaves,bough,matrix(lean,H-.49,0,.88,.40,.40,0,0,PI/2));
+  if(!lod)append(leaves,bough,matrix(lean,H-1.02,0,.65,.48,.48,0,0,PI/2));
+ }
+ if(variant===1){for(let j=0;j<5;j++){const a=j*2.2,x=Math.cos(a)*.75,z=Math.sin(a)*.75,top=H+1+r(),yy=H-.05+r()*.6,sy=.8+r()*.18;if(lod&&j%2)continue;beam(wood,[0,H*.65,0],[x,top,z],.07,.02);append(leaves,clump,matrix(x,yy,z,1.02,sy,.87,.1,a,-.1));}}
+ clump?.dispose();bough?.dispose();return{bark:merge([...wood,...root]),foliage:merge(leaves)};
 }
 function instance(parent,geo,mat,placements,shadows=false){if(!placements.length){geo.dispose();return null;}const m=new THREE.InstancedMesh(geo,mat,placements.length);placements.forEach((p,i)=>{m.setMatrixAt(i,p.matrix);if(p.color)m.setColorAt(i,new THREE.Color(p.color));});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=shadows;m.receiveShadow=true;m.computeBoundingSphere();parent.add(m);return m;}
 function chunkedInstances(parent,geo,mat,placements,shadows=false,range=36){
@@ -71,7 +97,7 @@ function chunkedInstances(parent,geo,mat,placements,shadows=false,range=36){
  for(const p of placements){const x=p.matrix.elements[12],z=p.matrix.elements[14],key=Math.floor(x/size)+','+Math.floor(z/size);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(p);}
  const meshes=[];for(const [key,items]of cells){const [x,z]=key.split(',').map(Number),m=instance(parent,geo,mat,items,shadows);m.userData.forestCell={x:(x+.5)*size,z:(z+.5)*size,range,lowRange:range>=40?26:range>=35?24:range===22?14:range===25?17:16};m.userData.nativeGeometry=geo;m.userData.nativeMaterial=mat;m.userData.nativeCount=m.count;m.userData.role='vegetation';meshes.push(m);}return meshes;
 }
-function makeForest(group,world,mats,wind){const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73);for(const t of world.trees||[]){const kind=t.variant===4?2:t.variant===3?1:0,scale=.8+r()*.5,p=position(world,t.x,t.y);types[kind].push({matrix:matrix(p.x,p.y,p.z,scale,scale*(.85+r()*.3),scale,0,r()*TAU,0),color:new THREE.Color().setHSL(.29+r()*.035,.12+r()*.14,.55+r()*.17)});}for(let variant=0;variant<3;variant++){const p=branchProto(world.seed+variant*109,variant),low=branchProto(world.seed+variant*109,variant,true);for(const m of chunkedInstances(group,p.bark,variant===1?mats.birch:mats.bark,types[variant],true,42))m.userData.lowGeometry=low.bark;if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],false,36))m.userData.lowGeometry=low.foliage;}else{p.foliage.dispose();low.foliage.dispose();}}return leaf;}
+function makeForest(group,world,mats,wind){const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73);for(const t of world.trees||[]){const kind=t.variant===4?2:t.variant===3?1:0,scale=.8+r()*.5,p=position(world,t.x,t.y);types[kind].push({matrix:matrix(p.x,p.y,p.z,scale,scale*(.85+r()*.3),scale,0,r()*TAU,0),color:new THREE.Color().setHSL(.29+r()*.035,.12+r()*.14,.55+r()*.17)});}for(let variant=0;variant<3;variant++){const p=buildTreePrototype(world.seed+variant*109,variant),low=buildTreePrototype(world.seed+variant*109,variant,true);for(const m of chunkedInstances(group,p.bark,variant===1?mats.birch:mats.bark,types[variant],true,42))m.userData.lowGeometry=low.bark;if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],false,36))m.userData.lowGeometry=low.foliage;}else{p.foliage.dispose();low.foliage.dispose();}}return leaf;}
 function groundMesh(group,world,mats){
  const terrain=new THREE.Group();terrain.name='terrain-raycast-chunks';group.add(terrain);
  const width=world.width*SCALE,depth=world.height*SCALE,size=12;

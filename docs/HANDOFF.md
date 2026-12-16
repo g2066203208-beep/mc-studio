@@ -85,3 +85,6 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 ### Hollow Pines v0.3 部署后接续（2026-12-17）
 
 PR #208 已合并，游戏部署源码 `07c9fa57b92aefc9002deed6d79081fa2b94c495`，Actions `49863175632` build/deploy success。正式路径 https://g2066203208-beep.github.io/mc-studio/hollow-pines/ 实际可玩；16个资源HTTP/哈希核验通过。23项浏览器检查和同一CI主机两个隔离客户端的真实WebRTC移动/共享物资通过；这不包括跨设备/NAT/四人完整游戏。性能、现有树冠/人物可读性、存档/长期生存、音频听感和实体设备仍未通过。每小时续作已启用。后续从最新main的新分支继续，先读 `docs/HOLLOW_PINES_PROGRESS.md` 和 `HOLLOW_PINES_NETWORK_FOLLOWUP.md`；证据在 `docs/hollow-pines-evidence/`。本次部署后仅补docs，不再触发Pages；下一次实际源码改进按既有发布流程一次合并。
+
+### 枯松林接续（2026-12-17 03:27）
+- 新分支 `feat/hollow-pines-canopy-20261217` 基于尚未合并的联机修复 `6e35438`，包含真实松树枝簇几何和 LOD 优化、持久化测试及最新进度。实际 Three r180 核心几何测试通过，未测浏览器/实机；先完成验收再合并、一次部署。详见 [进度](HOLLOW_PINES_PROGRESS.md)。
