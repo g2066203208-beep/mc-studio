@@ -33,23 +33,39 @@ public final class FactionRoadJourneyShowcase {
             for(int x=Math.max(X+FactionRoadJourney.FIRST,cx*16);x<Math.min(X+FactionRoadJourney.END,cx*16+16);x++)
                 for(int z=Math.max(Z-26,cz*16);z<=Math.min(Z+26,cz*16+15);z++){
                     int s=x-X,d=z-Z,center=FactionRoadJourney.center(s),lane=d-center;
-                    // Protect other placements. Only virgin grass in this reserved showcase is eligible.
                     var p=new BlockPos(x,Y,z);var base=l.getBlockState(p);
-                    if(!base.is(Blocks.GRASS_BLOCK)||!l.getBlockState(p.above()).isAir()||
-                       !l.getBlockState(p.above(2)).isAir()||!l.getBlockState(p.above(3)).isAir())continue;
                     var tile=FactionRoadJourney.road(s,lane,x,z,l.getSeed());
                     boolean canal=FactionRoadJourney.water(s,d);
                     boolean sand=FactionRoadJourney.sandApron(s,d,l.getSeed());
-                    if(canal){
-                        var under=p.below();
-                        if(!l.getBlockState(under).is(Blocks.DIRT))continue;
+                    boolean engineered=s>=FactionRoadJourney.BRIDGE_START&&s<=FactionRoadJourney.BRIDGE_END
+                            ||s>=FactionRoadJourney.STONE_START;
+                    boolean oldEngineered=s>=FactionRoadJourney.BRIDGE_START;
+                    int oldLane=d-FactionRoadJourneyV1.center(s);
+                    // Recognize the exact previous showcase block, not an entire block type or area.
+                    var previous=oldEngineered?FactionRoadJourneyV1.road(s,oldLane,x,z,l.getSeed()):null;
+                    if(!l.getBlockState(p.above()).isAir()||!l.getBlockState(p.above(2)).isAir()
+                       ||!l.getBlockState(p.above(3)).isAir())continue;
+                    if(tile==null&&!canal&&sand)tile=FactionRoadMaterials.Tile.SAND;
+                    var under=p.below();var sub=l.getBlockState(under);
+                    boolean oldSurface=previous!=null&&base.equals(FactionRoadSurface.block(previous,true));
+                    boolean original=base.is(Blocks.GRASS_BLOCK)||canal&&base.isAir()&&sub.is(Blocks.WATER);
+                    if(!original&&!oldSurface)continue;
+                    if(canal&&sub.is(Blocks.DIRT)){
                         l.setBlock(under,Blocks.WATER.defaultBlockState(),3);
-                        if(tile==null){l.setBlock(p,Blocks.AIR.defaultBlockState(),3);placed++;continue;}
+                        sub=l.getBlockState(under);
                     }
-                    if(tile==null&&sand)tile=FactionRoadMaterials.Tile.SAND;
-                    if(tile==null)continue;
-                    if((tile==FactionRoadMaterials.Tile.SAND||tile==FactionRoadMaterials.Tile.GRAVEL)&&!l.getBlockState(p.below()).isFaceSturdy(l,p.below(),net.minecraft.core.Direction.UP))continue;
-                    if(l.setBlock(p,FactionRoadSurface.block(tile,true),3))placed++;
+                    if(canal&&!sub.is(Blocks.WATER))continue;
+                    if(tile==null){
+                        if((oldSurface&&(engineered||canal)) || (canal&&original&&!base.isAir())){
+                            var target=canal?Blocks.AIR:Blocks.GRASS_BLOCK;
+                            if(l.setBlock(p,target.defaultBlockState(),3))placed++;
+                        }
+                        continue;
+                    }
+                    if((tile==FactionRoadMaterials.Tile.SAND||tile==FactionRoadMaterials.Tile.GRAVEL)&&
+                        !sub.isFaceSturdy(l,under,net.minecraft.core.Direction.UP))continue;
+                    var state=FactionRoadSurface.block(tile,true);
+                    if(!base.equals(state)&&l.setBlock(p,state,3))placed++;
                 }
             if(placed>0&&FINISHED.size()%5==0)com.mojang.logging.LogUtils.getLogger().info("GODONE_ROAD_JOURNEY_CHUNKS count={}",FINISHED.size());
             if(--budget==0)return;

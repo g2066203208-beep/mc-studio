@@ -6,9 +6,13 @@ import static dev.realwalkers.territory.FactionRoadMaterials.Tile;
 public final class FactionRoadJourney {
     public static final int FIRST=-48,END=240,LENGTH=END-FIRST;
     public static final int WATER_START=91,WATER_END=116;
-    public static final int BRIDGE_START=87,BRIDGE_END=120;
+    public static final int BRIDGE_START=87,BRIDGE_END=120,STONE_START=136,RED_START=199;
     private FactionRoadJourney(){}
     public static int center(int s){
+        if(s>=BRIDGE_START)return naturalCenter(BRIDGE_START);
+        return naturalCenter(s);
+    }
+    private static int naturalCenter(int s){
         return (int)Math.round(4*Math.sin(s*.061)+2*Math.sin(s*.019+1));
     }
     public static boolean water(int s,int z){
@@ -25,6 +29,17 @@ public final class FactionRoadJourney {
     }
     public static Tile road(int s,int lane,int x,int z,long seed){
         int side=Math.abs(lane);
+        if(s>=BRIDGE_START && s<=BRIDGE_END){
+            if(side>FactionRoadGraph.HALF_WIDTH)return null;
+            if(s==BRIDGE_START||s==BRIDGE_END)return Tile.SANDSTONE;
+            return side==FactionRoadGraph.HALF_WIDTH?Tile.STRIPPED_SPRUCE:Tile.OAK_PLANKS;
+        }
+        if(s>=STONE_START){
+            if(side>FactionRoadGraph.HALF_WIDTH)return null;
+            if(s==STONE_START||s==RED_START)return Tile.ANDESITE;
+            if(s>RED_START)return side==FactionRoadGraph.HALF_WIDTH?Tile.GRANITE:Tile.RED_BRICKS;
+            return side==FactionRoadGraph.HALF_WIDTH?Tile.ANDESITE:Tile.STONE_BRICKS;
+        }
         if(side>FactionRoadGraph.OUTER_HALF_WIDTH)return null;
         double n=FactionRoadMaterials.blendNoise(x,z,9,seed);
         double fleck=FactionRoadMaterials.blendNoise(x,z,4,seed^0x6d2b79f5L);
@@ -35,18 +50,6 @@ public final class FactionRoadJourney {
             if(fade>.43)return fleck<.56?Tile.GRAVEL:Tile.COARSE_DIRT;
             return side>=4&&n<.63?Tile.COBBLESTONE:fleck<.79?Tile.GRAVEL:Tile.ANDESITE;
         }
-        if(s>=192){
-            if(side>5&&n<.68)return null;
-            double t=(s-194)/21.0+(n-.5)*.42;
-            if(t<.36)return side>=4?Tile.ANDESITE:Tile.STONE_BRICKS;
-            if(t<.63)return fleck<.55?Tile.GRANITE:Tile.STONE_BRICKS;
-            return side>=4||fleck>.78?Tile.GRANITE:Tile.RED_BRICKS;
-        }
-        if(s>=BRIDGE_START&&s<=BRIDGE_END){
-            if(side>5)return null;
-            if(side==5||s==BRIDGE_START||s==BRIDGE_END)return s==BRIDGE_START||s==BRIDGE_END?Tile.SANDSTONE:Tile.STRIPPED_SPRUCE;
-            return n>.73&&fleck>.35?Tile.SPRUCE_PLANKS:Tile.OAK_PLANKS;
-        }
         if(s<BRIDGE_START){
             if(side>5){if(!sandApron(s,z-center(s),seed))return FactionRoadMaterials.naturalPlains(x,z,s,lane,seed);return null;}
             double sand=(s-53)/27.0+(n-.5)*.36+(side-.5)*.017;
@@ -54,11 +57,8 @@ public final class FactionRoadJourney {
             if(sand<.65)return n<.55?Tile.COARSE_DIRT:Tile.SANDSTONE;
             return side>=4||fleck>.64?Tile.SAND:n<.48?Tile.SANDSTONE:Tile.SMOOTH_SANDSTONE;
         }
-        double paved=(s-122)/34.0+(n-.5)*.34-side*.018;
-        if(side>5&&n<.56)return null;
-        if(paved<.33)return side>=4?Tile.SAND:Tile.SANDSTONE;
-        if(paved<.62)return n>.45?Tile.ANDESITE:Tile.SANDSTONE;
-        if(side>=4||fleck>.60)return n<.45?Tile.COBBLESTONE:Tile.ANDESITE;
-        return Tile.STONE_BRICKS;
+        // Short apron between bridge and the straight, full-width stone header.
+        if(side>FactionRoadGraph.HALF_WIDTH)return null;
+        return side>=4&&n>.64?Tile.SAND:Tile.SANDSTONE;
     }
 }
