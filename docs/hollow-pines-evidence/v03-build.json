@@ -1,0 +1,164 @@
+{
+  "version": "0.3.0",
+  "scope": "Local source and independent production build; no online or native hardware pass implied",
+  "sourceManifestSHA256": "aeb1d8e44754ec3eec910114d62fa484bd0e772ef1acf6b1381237704e2d7bb0",
+  "install": "npm ci --ignore-scripts --no-audit --no-fund PASS,7 packages",
+  "build": "npm run build PASS",
+  "surfacesVerified": 6,
+  "threeAddons": 14,
+  "moduleImportMapCacheVersioning": "PASS",
+  "simulationChecks": 17,
+  "mockNetworkChecks": 7,
+  "geometryChecks": 2,
+  "audioGraph": "PASS with mocked AudioContext; listening untested",
+  "actualAIController": {
+    "seed73013Seconds": 87.4,
+    "seed42Seconds": 88.53,
+    "fullNightAtSeconds": 69.02,
+    "characters": "2 AI, not network players"
+  },
+  "realCloudBrowser": {
+    "day": "observed actual 3D scene and canopy",
+    "night": "observed labelled23h environment preview",
+    "movementPickupShotPause": "PASS for manual sequence",
+    "webRTC": "INCONCLUSIVE: SDP exchanged, no selectedICEpair, no openedDataChannel",
+    "performance": "lowday11-13FPS beforefinalcanopy; high1.8FPS beforefinalcanopy; no releaseperformancepass"
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 94,
+      "sha256": "fff2308178292a5b564b3f380b7c43c216f5a654e65a7452ed2bb8e0ab345775"
+    },
+    {
+      "path": "QA.md",
+      "bytes": 7584,
+      "sha256": "3d09209ba8b73ce7a22efda9b44bedecce3cb21f348f3042d9794fa6ff677d61"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5401,
+      "sha256": "77e1b6c39bedd3de2fb956c0b5347dd58ce2e56c1a6ab9a95f20b2500ed67c18"
+    },
+    {
+      "path": "SOURCES.md",
+      "bytes": 3044,
+      "sha256": "97f3aeb16803273d3c5ce3abcba5e70cad19a53c9c62afa30ba0e98ca8bfeea5"
+    },
+    {
+      "path": "assets/pbr/README.md",
+      "bytes": 696,
+      "sha256": "5c13f3c2daea548b2461d3675a2a4dba06967302457eb607d5a5fe216f845d85"
+    },
+    {
+      "path": "assets/pbr/sources.json",
+      "bytes": 2290,
+      "sha256": "e4f7f5ed108443c19b7d12a8e5aa966892a4fd393e045db76703b11c0f4c80d2"
+    },
+    {
+      "path": "audio.js",
+      "bytes": 21429,
+      "sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f"
+    },
+    {
+      "path": "client.js",
+      "bytes": 42500,
+      "sha256": "2a6fa4398b9e367c7b95fb61edec45829cd72fefb66640d4ae901dcc5fe2de23"
+    },
+    {
+      "path": "favicon.svg",
+      "bytes": 239,
+      "sha256": "2f137f3654c8d4a5259a02c091e2409b1546f21b6927809ba8cb806f43f54714"
+    },
+    {
+      "path": "index.html",
+      "bytes": 9650,
+      "sha256": "90dd0cb710cb16a6c1d6a9263488a0cdccdfd1d3921f362e0c9d7cae47b0f8bd"
+    },
+    {
+      "path": "network.js",
+      "bytes": 11796,
+      "sha256": "a3baf3475bb1900a37501fda86e265383700ea3523240466853b92ab21cd35bc"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 3025,
+      "sha256": "24ce8a81268e9b91a0a55288866076f792791c9f9f4ac741d8a3dff570b3d3dd"
+    },
+    {
+      "path": "package.json",
+      "bytes": 300,
+      "sha256": "e892c4974ef416f255a6213714e8c19699b985f0a6ad757f19c0bc219b8c8a7f"
+    },
+    {
+      "path": "render.js",
+      "bytes": 34257,
+      "sha256": "81c3bcb28c65e4f8871b5db1d400f3670a53f3ad8b5cbf195780fa2671a150f0"
+    },
+    {
+      "path": "scripts/build.mjs",
+      "bytes": 2984,
+      "sha256": "20e5b8af2340dc558d3a4f8a77ede679fe5e0b3066be5c2c29f4b81f526b24bb"
+    },
+    {
+      "path": "scripts/fetch-surfaces.py",
+      "bytes": 1507,
+      "sha256": "c6f0e987843e207936fe18b7ce4d64060be5015ee3d942a8a08f3b5ebd1c99d1"
+    },
+    {
+      "path": "scripts/serve.mjs",
+      "bytes": 1277,
+      "sha256": "d6e7dfff100dfb79971fe26445043813e6e2c447d3ecdd04ccdbd52e89febe99"
+    },
+    {
+      "path": "shared.js",
+      "bytes": 30891,
+      "sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7"
+    },
+    {
+      "path": "style.css",
+      "bytes": 20049,
+      "sha256": "95539e44716d367664cac703de602cc0a0a9c6ffeb95662a0c949d1344df9682"
+    },
+    {
+      "path": "tests/audio-graph.test.mjs",
+      "bytes": 5550,
+      "sha256": "2c3550e94cc92baa326dfcda3aaf8b57b1cb41b2ac05270b08b3f4867c85fbde"
+    },
+    {
+      "path": "tests/browser-smoke.cjs",
+      "bytes": 17601,
+      "sha256": "e285dd4c2d272cb79e1b181205643583d857ece935f04e8aee57278536ca2730"
+    },
+    {
+      "path": "tests/client-demo-result.json",
+      "bytes": 3172,
+      "sha256": "c794c52e048f80cc823b19ed705be887773786e4cc248239b09fd596539195b6"
+    },
+    {
+      "path": "tests/client-demo.test.mjs",
+      "bytes": 6230,
+      "sha256": "89a1df77ec60b70eb12152f85c98c1483b1dbf0b65684d75fae129250098200f"
+    },
+    {
+      "path": "tests/network.test.mjs",
+      "bytes": 3418,
+      "sha256": "469a287d0fcf96ade5367a4576c7e2761dcad65fc22a11370925922d0bcaf25a"
+    },
+    {
+      "path": "tests/sim.test.mjs",
+      "bytes": 10992,
+      "sha256": "31c00f518269647d90159fc54663c70c31e6eb8c299df1f6b3654f147b717342"
+    },
+    {
+      "path": "tests/world3d-geometry.test.mjs",
+      "bytes": 3956,
+      "sha256": "6f2c2bd564d5f47a117cac6dbc94a7b4a1fdcde31252193e7aa7cd9c91a5f07f"
+    },
+    {
+      "path": "world3d.js",
+      "bytes": 45285,
+      "sha256": "a45057a92e89947f4fd2d049d654590d0482ccd617d516b32e3a4b3a3d815955"
+    }
+  ]
+}

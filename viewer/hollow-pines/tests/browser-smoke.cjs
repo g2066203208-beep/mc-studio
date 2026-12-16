@@ -15,8 +15,8 @@ const check=(name,ok,details={})=>{assert(ok,name);results.push({name,passed:tru
 async function boot(page){
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(URL,{waitUntil:'networkidle',timeout:45000});
- await page.waitForFunction(()=>window.__game&&document.getElementById('loading').hidden,{timeout:30000});
- await page.waitForFunction(()=>window.__game.renderer?.gpu?.info?.render?.triangles>1000,{timeout:20000});
+ await page.waitForFunction(()=>window.__game&&document.getElementById('loading').hidden,null,{timeout:30000});
+ await page.waitForFunction(()=>window.__game.renderer?.gpu?.info?.render?.triangles>1000,null,{timeout:20000});
  await page.waitForTimeout(350);
  const canvas=await page.evaluate(()=>{const c=document.getElementById('game'),p=document.createElement('canvas');p.width=64;p.height=36;const x=p.getContext('2d');x.drawImage(c,0,0,64,36);const bytes=x.getImageData(0,0,64,36).data,colors=new Set();let lo=255,hi=0;for(let i=0;i<bytes.length;i+=4){colors.add(bytes[i]+','+bytes[i+1]+','+bytes[i+2]);const l=(bytes[i]+bytes[i+1]+bytes[i+2])/3;lo=Math.min(lo,l);hi=Math.max(hi,l);}return{width:c.width,height:c.height,colors:colors.size,range:hi-lo};});
  check('real canvas rendered',canvas.width>100&&canvas.height>100&&canvas.colors>24&&canvas.range>10,canvas);
@@ -31,7 +31,7 @@ async function rtcDiagnostics(page){
    if(pc){try{const reports=await pc.getStats();entry.candidatePairs=[];for(const r of reports.values())if(r.type==='candidate-pair'&&(r.nominated||r.state==='succeeded')){const local=reports.get(r.localCandidateId),remote=reports.get(r.remoteCandidateId);entry.candidatePairs.push({state:r.state,nominated:r.nominated,bytesSent:r.bytesSent,bytesReceived:r.bytesReceived,currentRoundTripTime:r.currentRoundTripTime,localType:local?.candidateType,remoteType:remote?.candidateType,protocol:local?.protocol,relayProtocol:local?.relayProtocol});}}catch(e){entry.statsError=e.message;}}
    data.push(entry);
   }
-  return {mode:window.__game?.mode,inspect:window.__game?.inspect?.(),role:s?.role,peerOpen:!!s?.peer?.open,peerDisconnected:!!s?.peer?.disconnected,connections:data,message:document.getElementById('menu-message')?.textContent,diagnostics:document.getElementById('diagnostics')?.textContent};
+  return {mode:window.__game?.mode,inspect:window.__game?.inspect?.(),role:s?.role,peerOpen:!!s?.peer?.open,peerDisconnected:!!s?.peer?.disconnected,connections:data,transportAudit:window.__hpWebRTCAudit||null,message:document.getElementById('menu-message')?.textContent,diagnostics:document.getElementById('diagnostics')?.textContent};
  }).catch(e=>({error:e.message}));
 }
 async function moveTo(page,target){
@@ -46,17 +46,38 @@ async function moveTo(page,target){
  throw new Error('Network player did not reach the supply through actual movement inputs');
 }
 async function realWebRTC(browser){
- const contexts=[],pages=[];let connected=false;
+ const contexts=[],pages=[];let connected=false,stage='boot';const initialErrorCount=errors.length;
  webRTC={...webRTC,status:'IN_PROGRESS',startedAt:new Date().toISOString()};
  try{
-  for(let i=0;i<2;i++){const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});contexts.push(context);const page=await context.newPage();pages.push(page);await boot(page);}
+  for(let i=0;i<2;i++){
+   const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});contexts.push(context);const page=await context.newPage();pages.push(page);
+   // Observe the native channel without replacing WebRTC or altering any messages.
+   // The guest creates the real channel. Latch its open event even if app cleanup
+   // subsequently clears network references after a welcome/snapshot regression.
+   await page.addInitScript(()=>{
+    const audit={opened:false,channels:[]};window.__hpWebRTCAudit=audit;
+    const prototype=window.RTCPeerConnection?.prototype;if(!prototype)return;
+    const original=prototype.createDataChannel;
+    prototype.createDataChannel=function(...args){
+     const channel=Reflect.apply(original,this,args),record={label:channel.label,state:channel.readyState,opened:false};audit.channels.push(record);
+     const update=()=>{record.state=channel.readyState;if(channel.readyState==='open'){record.opened=true;audit.opened=true;}};
+     channel.addEventListener('open',update);channel.addEventListener('close',update);channel.addEventListener('error',update);update();return channel;
+    };
+   });
+   await boot(page);
+  }
   const [host,guest]=pages;
+  stage='host-controls';
   await host.bringToFront();await host.locator('#player-name').fill('CI 守夜人');await host.locator('#create-room').click();
-  await host.waitForFunction(()=>window.__game.mode==='online'&&window.__game.network?.code,{timeout:20000});
+  stage='host-signalling';
+  await host.waitForFunction(()=>window.__game.mode==='online'&&window.__game.network?.code,null,{timeout:20000});
   const room=await host.evaluate(()=>({code:window.__game.network.code,playerId:window.__game.playerId}));
+  stage='guest-controls';
   await guest.bringToFront();await guest.locator('#player-name').fill('CI 真实队友');await guest.locator('#room-code').fill(room.code);await guest.locator('#join-room').click();
-  await guest.waitForFunction(()=>window.__game.mode==='online'&&Object.keys(window.__game.state.players).length===2,{timeout:22000});
-  await host.waitForFunction(()=>Object.keys(window.__game.state.players).length===2,{timeout:5000});
+  stage='guest-transport';
+  await guest.waitForFunction(()=>window.__game.mode==='online'&&Object.keys(window.__game.state.players).length===2,null,{timeout:22000});
+  stage='synchronization';
+  await host.waitForFunction(()=>Object.keys(window.__game.state.players).length===2,null,{timeout:5000});
   connected=true;
   const guestId=await guest.evaluate(()=>window.__game.playerId);
   assert.notEqual(room.playerId,guestId,'Two independently joined clients must have distinct player identities');
@@ -79,9 +100,19 @@ async function realWebRTC(browser){
   webRTC={...webRTC,status:'PASS',realDataChannel:true,distinctPlayerIds:[room.playerId,guestId],remoteMovementDistance:Math.hypot(first.player.x-initial.p.x,first.player.y-initial.p.y),sharedPickupExactlyOnce:true,host:await rtcDiagnostics(host),guest:await rtcDiagnostics(guest)};
   results.push({name:'real two-context public PeerJS WebRTC movement and shared inventory',passed:true});
  }catch(error){
-  webRTC={...webRTC,status:connected?'FAIL':'INCONCLUSIVE',reason:error.message,host:pages[0]?await rtcDiagnostics(pages[0]):null,guest:pages[1]?await rtcDiagnostics(pages[1]):null};
+  const host=pages[0]?await rtcDiagnostics(pages[0]):null,guest=pages[1]?await rtcDiagnostics(pages[1]):null;
+  const observed=[host,guest].filter(Boolean),transportWasOpen=connected||observed.some(d=>d.transportAudit?.opened||d.connections?.some(c=>c.open));
+  const applicationErrors=errors.slice(initialErrorCount),networkStage=stage==='host-signalling'||stage==='guest-transport';
+  const timeout=error.name==='TimeoutError'||/Timeout.*exceeded/i.test(error.message);
+  const expectedServiceMessage=/信令连接超时|联机信令服务暂不可达|信令连接断开|未能建立 WebRTC 连接|房主没有响应|没有找到这个房间|房间码已被占用|点对点连接已断开|network error|socket error|server error|ICE connection failed/i;
+  const explicitServiceFailure=observed.some(d=>expectedServiceMessage.test(d.message||''));
+  const pendingExternalTransport=stage==='host-signalling'
+   ? host?.role==='host'&&!host.peerOpen
+   : stage==='guest-transport'&&guest?.role==='guest'&&(!guest.peerOpen||guest.connections?.some(c=>!c.open&&['new','connecting','failed','disconnected','closed'].includes(c.connectionState)));
+  const inconclusive=!transportWasOpen&&applicationErrors.length===0&&networkStage&&timeout&&(explicitServiceFailure||pendingExternalTransport);
+  webRTC={...webRTC,status:inconclusive?'INCONCLUSIVE':'FAIL',stage,transportWasOpen,applicationErrors,reason:error.message,host,guest};
   for(let i=0;i<pages.length;i++)await pages[i].screenshot({path:path.join(OUT,`coop-${i?'guest':'host'}-unavailable.png`)}).catch(()=>{});
-  if(connected)throw error;
+  if(!inconclusive)throw error;
   console.warn('WebRTC INCONCLUSIVE: '+error.message+' — no multiplayer pass claimed; single-player checks remain independent.');
  }finally{
   fs.writeFileSync(path.join(OUT,'webrtc-report.json'),JSON.stringify(webRTC,null,2));
@@ -98,12 +129,12 @@ async function realWebRTC(browser){
   const day=await page.evaluate(()=>({environment:window.__game.renderer.stats.environment,renderer:window.__game.renderer.stats,cycle:window.__game.state.cycle}));
   check('warm default day is the real shared environment',day.environment?.daylight>.9&&day.environment?.rain<.01,day);
   await page.locator('[data-preview-hour="23"]').click();
-  await page.waitForFunction(()=>window.__game.renderer.stats.environment?.daylight<.04,{timeout:45000});
+  await page.waitForFunction(()=>window.__game.renderer.stats.environment?.daylight<.04,null,{timeout:45000});
   const night=await page.evaluate(()=>({environment:window.__game.renderer.stats.environment,cycle:window.__game.state.cycle}));
   check('labelled preview continuously reaches the real night renderer',night.environment?.phase==='night'&&night.cycle.startHour===23,night);
   await page.screenshot({path:path.join(OUT,'desktop-night-preview.png')});
   await page.locator('[data-preview-hour="15"]').click();
-  await page.waitForFunction(()=>window.__game.renderer.stats.environment?.daylight>.95,{timeout:45000});
+  await page.waitForFunction(()=>window.__game.renderer.stats.environment?.daylight>.95,null,{timeout:45000});
   await page.locator('#pixel-toggle').click();
   check('pixel toggle preserves real 3D',await page.evaluate(()=>!window.__game.renderer.pixelStyle&&window.__game.renderer.camera3D.isPerspectiveCamera));
   await page.locator('#pixel-toggle').click();

@@ -2,11 +2,17 @@
   "test": "actual shipped client AI + audio world-shape regression",
   "result": "PASS",
   "demo": {
+    "seed": 73013,
+    "cycle": {
+      "secondsPerDay": 720,
+      "startHour": 17.200000000000003,
+      "weatherPeriod": 240
+    },
     "phase": "won",
-    "seconds": 92.12,
+    "seconds": 87.4,
     "players": 2,
-    "shots": 26,
-    "kills": 18,
+    "shots": 10,
+    "kills": 5,
     "transitions": [
       {
         "time": 0.02,
@@ -22,7 +28,7 @@
         }
       },
       {
-        "time": 6.17,
+        "time": 5.93,
         "phase": "explore",
         "progress": {
           "fuel": 1,
@@ -35,7 +41,7 @@
         }
       },
       {
-        "time": 9,
+        "time": 8.97,
         "phase": "explore",
         "progress": {
           "fuel": 0,
@@ -48,7 +54,7 @@
         }
       },
       {
-        "time": 15.78,
+        "time": 15.77,
         "phase": "explore",
         "progress": {
           "fuel": 0,
@@ -87,7 +93,7 @@
         }
       },
       {
-        "time": 92.12,
+        "time": 87.4,
         "phase": "won",
         "progress": {
           "fuel": 0,
@@ -97,20 +103,51 @@
           "signal": 60,
           "extract": 0,
           "extracted": [
-            "demo-partner",
-            "demo-guide"
+            "demo-guide",
+            "demo-partner"
           ]
         }
       }
     ],
-    "seed": 73013
+    "environmentTransitions": [
+      {
+        "time": 0.02,
+        "hour": 17.201,
+        "phase": "dusk",
+        "daylight": 0.9817,
+        "night": 0.0183
+      },
+      {
+        "time": 69.02,
+        "hour": 19.501,
+        "phase": "night",
+        "daylight": 0,
+        "night": 1
+      }
+    ]
   },
   "differentSeedDemo": {
     "seed": 42,
     "phase": "won",
-    "seconds": 93.37,
-    "shots": 18,
-    "players": 2
+    "seconds": 88.53,
+    "shots": 6,
+    "players": 2,
+    "environmentTransitions": [
+      {
+        "time": 0.02,
+        "hour": 17.201,
+        "phase": "dusk",
+        "daylight": 0.9817,
+        "night": 0.0183
+      },
+      {
+        "time": 69.02,
+        "hour": 19.501,
+        "phase": "night",
+        "daylight": 0,
+        "night": 1
+      }
+    ]
   },
   "caveat": "Logic QA only. Does not establish visual rendering or cross-device WebRTC compatibility."
 }
