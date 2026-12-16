@@ -275,6 +275,7 @@ public final class FactionNightCamp {
                 c.heldForClick=true;c.nextCook=now+16;return;
             }
             if(NativeSupperPot.place(l,w,c.pot)){c.usesPot=true;LOG.info("GODONE_FACTION_NIGHT_POT pos={} recipe={}",c.pot,c.plan.recipe());}
+            else if(Boolean.getBoolean("godone.qa.factionNight"))LOG.info("GODONE_FACTION_NIGHT_POT_REFUSED position={} cookDistance={} item={}",c.pot,w.distanceToSqr(c.pot.getCenter()),w.getMainHandItem());
             c.heldForClick=false;c.brew=true;c.nextCook=now+18;return;
         }
         if(c.usesPot){
