@@ -54,7 +54,18 @@ abstract class GodoneNpcWagonMixin {
             || (job!=null?!driver.getUUID().equals(job.driver()):!driver.getStringUUID().equals(System.getProperty("godone.npcWagon.driver","")))) return;
         speedLevel=0;
         ((GodoneWagonNativeInput)(Object)this).godone$setSteeringImpulse(0f);
-        if(driver instanceof dev.realwalkers.Walker npc&&dev.realwalkers.CityGateInspection.yields(npc))return;
+        if(driver instanceof dev.realwalkers.Walker npc&&dev.realwalkers.CityGateInspection.yields(npc)){
+            var next=dev.realwalkers.CityGateInspection.drivingGoal(npc);
+            if(next!=null){
+                float heading=(float)Math.toDegrees(Math.atan2(cart.getX()-next.x,next.z-cart.getZ()));
+                float delta=Mth.wrapDegrees(heading-cart.getYRot());
+                var input=(GodoneWagonNativeInput)(Object)this;
+                input.godone$setReverse(false);
+                input.godone$setSteeringImpulse(Mth.clamp(-delta/17f,-1f,1f));
+                if(Math.abs(delta)<72f&&next.distanceToSqr(cart.position())>1.05)speedLevel=1;
+            }
+            return;
+        }
         if (horseUuids==null || horseUuids.length!=2
             || horseUuids[0]==null || horseUuids[0].equals(horseUuids[1])
             || !(level.getEntity(horseUuids[0]) instanceof Horse left) || !left.isAlive() || horses[0]!=left || left.distanceToSqr(cart)>64

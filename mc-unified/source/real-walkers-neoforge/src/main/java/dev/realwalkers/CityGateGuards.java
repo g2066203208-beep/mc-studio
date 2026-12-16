@@ -95,13 +95,17 @@ public final class CityGateGuards {
         var out=new ArrayList<>(posts);
         for(var gate:b.gates()){
             var origin=new BlockPos(gate.x(),ward.core(),gate.z());
-            for(int side:new int[]{-1,1}){
-                // Stand clear of the eleven-block carriageway and on the apron in front of the tower.
-                int outward=gate.alongX()?Integer.signum(gate.z()-capital.centerZ()):Integer.signum(gate.x()-capital.centerX());
-                if(outward==0)outward=1;
-                var at=gate.alongX()?origin.offset(side*8,0,outward*7):origin.offset(outward*7,0,side*8);
+            int outward=gate.alongX()?Integer.signum(gate.z()-capital.centerZ()):Integer.signum(gate.x()-capital.centerX());
+            if(outward==0)outward=1;
+            // Directions are named from the exterior looking into the opening.
+            int inboundSide=gate.alongX()?outward:-outward;
+            int[][] layout={{7,8,inboundSide},{10,8,inboundSide},{-7,8,-inboundSide},{-9,8,-inboundSide}};
+            String[] suffix={inboundSide>0?"b":"a","in_support",inboundSide>0?"a":"b","out_support"};
+            for(int i=0;i<layout.length;i++){
+                var q=layout[i];
+                var at=gate.alongX()?origin.offset(q[1]*q[2],0,q[0]*outward):origin.offset(q[0]*outward,0,q[1]*q[2]);
                 if(ward.contains(at.getX()+.5,at.getY()+.5,at.getZ()+.5))
-                    out.add(new Post("capital_"+gate.x()+"_"+gate.z()+"_"+(side>0?"b":"a"),"realm_001",origin,at));
+                    out.add(new Post("capital_"+gate.x()+"_"+gate.z()+"_"+suffix[i],"realm_001",origin,at));
             }
         }
         posts=List.copyOf(out);capitalResolved=true;
@@ -149,7 +153,7 @@ public final class CityGateGuards {
         if(g.isPassenger()||!g.onGround())return;
         if(g.getTarget()==null&&CityGateInspection.attend(w,p,g))return;
         var home=Vec3.atBottomCenterOf(p.at);
-        if(g.distanceToSqr(home)>2.25){
+        if(g.distanceToSqr(home)>.65){
             if(g.getNavigation().isDone())g.getNavigation().moveTo(home.x,home.y,home.z,.74);
             return;
         }
@@ -162,10 +166,10 @@ public final class CityGateGuards {
             settle(g);
             long scan=w.getGameTime()+(g.getId()&31);
             if(scan%44<10){
-                var toward=Vec3.atBottomCenterOf(p.gate).subtract(home);
+                var toward=home.subtract(Vec3.atBottomCenterOf(p.gate));
                 double phase=Math.sin(scan/43.0)*2;
-                g.getLookControl().setLookAt(home.x+toward.x*.55+toward.z*.12*phase,g.getEyeY()-.15,
-                    home.z+toward.z*.55-toward.x*.12*phase,30,15);
+                g.getLookControl().setLookAt(home.x+toward.x*.66+toward.z*.48*phase,g.getEyeY()-.15,
+                    home.z+toward.z*.66-toward.x*.48*phase,30,15);
             }
             return;
         }

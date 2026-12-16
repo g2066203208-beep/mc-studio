@@ -36,24 +36,32 @@ public final class CityGateInspection {
         double front(Vec3 p){return sign*(axisX?p.x-at.getX()-.5:p.z-at.getZ()-.5);}
         double side(Vec3 p){return axisX?p.z-at.getZ()-.5:p.x-at.getX()-.5;}
         boolean lane(Vec3 p){return p.y>=at.getY()-1&&p.y<=at.getY()+7&&Math.abs(side(p))<=7.5;}
-        boolean apron(Vec3 p){return lane(p)&&front(p)>=2&&front(p)<=13;}
+        boolean apron(Vec3 p){return lane(p)&&front(p)>=1&&front(p)<=19;}
+        int inboundSide(){return axisX?-sign:sign;}
+        Vec3 point(double front,double side){return Vec3.atBottomCenterOf(at).add(axisX?sign*front:side,0,axisX?side:sign*front);}
     }
     private static final class Visit {
         Gate gate; Vec3 last; int still; long clearance; long lastPrompt=-100;
         boolean refused, summoned, accepted;
         UUID inspector;
-        long inspectUntil;
-        void reset(){summoned=false;refused=false;accepted=false;inspector=null;}
+        long inspectUntil,nextPath;
+        int examining;
+        Entity cargo;
+        Vec3 directionGoal;
+        boolean outbound, crossed;
+        boolean bagsChecked, found;
+        void reset(){summoned=false;refused=false;accepted=false;inspector=null;examining=0;bagsChecked=false;found=false;cargo=null;nextPath=0;directionGoal=null;outbound=false;crossed=false;}
         Visit(Gate gate,Vec3 last){this.gate=gate;this.last=last;}
     }
     private static List<Gate> gates(){
         var latest=CityGateGuards.checkpoints();
         if(source!=latest){
             var result=new LinkedHashSet<Gate>();
+            var known=new HashSet<BlockPos>();
             for(var post:latest){
                 var at=post.gate(); int dx=post.at().getX()-at.getX(),dz=post.at().getZ()-at.getZ();
                 // Generated posts encode the apron alongside the opening, eight across and seven out.
-                if(!post.id().startsWith("capital_")||Math.min(Math.abs(dx),Math.abs(dz))!=7)continue;
+                if(!post.id().startsWith("capital_")||Math.min(Math.abs(dx),Math.abs(dz))!=7||!known.add(at))continue;
                 boolean axisX=Math.abs(dx)==7;
                 result.add(new Gate(post.faction(),at,axisX,Integer.signum(axisX?dx:dz)));
             }
@@ -65,37 +73,61 @@ public final class CityGateInspection {
     /** NPCs yield to an on-duty guard; human input is never stopped or changed. */
     public static boolean yields(Walker npc){
         Visit v=visits.get(npc.getUUID());
-        return v!=null&&v.summoned&&v.gate.apron(npc.getVehicle()==null?npc.position():npc.getVehicle().position())
-            &&v.clearance<=npc.level().getGameTime();
+        return v!=null&&(v.directionGoal!=null||v.summoned&&!v.refused&&
+            Math.abs(v.gate.front(npc.getVehicle()==null?npc.position():npc.getVehicle().position()))<=20
+            &&v.clearance<=npc.level().getGameTime());
     }
-    private static Walker guard(ServerLevel level,Gate gate,LivingEntity entrant){
-        Walker best=null;double distance=196;
+    public static Vec3 drivingGoal(Walker npc){
+        Visit v=visits.get(npc.getUUID());return v==null?null:v.directionGoal;
+    }
+    private static Walker guard(ServerLevel level,Gate gate,LivingEntity entrant,boolean outbound){
+        Walker best=null;double distance=324;
         for(var post:CityGateGuards.checkpoints()){
-            if(!gate.city.equals(post.faction())||!gate.at.equals(post.gate()))continue;
+            if(!gate.city.equals(post.faction())||!gate.at.equals(post.gate())
+                ||Math.signum(gate.side(Vec3.atBottomCenterOf(post.at())))!=gate.inboundSide()*(outbound?-1:1)
+                ||Math.signum(gate.front(Vec3.atBottomCenterOf(post.at())))!=(outbound?-1:1)
+                ||post.id().endsWith("_support"))continue;
             if(level.getEntity(post.uuid(level.getSeed())) instanceof Walker actor&&actor.isAlive()
-                &&CityGateGuards.ownsMotion(actor)&&actor.getTarget()==null&&actor.distanceToSqr(entrant)<distance){
+                &&CityGateGuards.ownsMotion(actor)&&actor.distanceToSqr(Vec3.atBottomCenterOf(post.at()))<9&&actor.getTarget()==null&&actor.distanceToSqr(entrant)<distance){
                 best=actor;distance=actor.distanceToSqr(entrant);
             }
         }
         return best;
     }
-    /** Move the active inspector a couple of blocks up the verge, never across the lane. */
+    private static boolean guide(ServerLevel l,Walker npc,Visit visit,Vec3 pos,Vec3 goal,double tolerance){
+        if(pos.distanceToSqr(goal)<=tolerance*tolerance){visit.directionGoal=null;return true;}
+        if(visit.directionGoal==null||visit.directionGoal.distanceToSqr(goal)>.01){visit.directionGoal=goal;visit.nextPath=0;}
+        if(!npc.isPassenger()&&l.getGameTime()>=visit.nextPath){
+            visit.nextPath=l.getGameTime()+10;
+            var block=BlockPos.containing(goal);
+            if(l.hasChunkAt(block)&&l.getFluidState(block).isEmpty()&&l.getBlockState(block).getCollisionShape(l,block).isEmpty()){
+                var path=npc.getNavigation().createPath(block,0);
+                if(path!=null&&path.canReach())npc.getNavigation().moveTo(path,.93);
+            }
+        }
+        return false;
+    }
+    private static Vec3 searchPoint(Entity target){
+        return target.position().add(0,Math.min(target.getBbHeight()*.58,1.1),0);
+    }
+    private static boolean near(Walker guard,Entity target){
+        return guard.isAlive()&&target.isAlive()&&guard.hasLineOfSight(target)
+            &&guard.distanceToSqr(target)<=6.25;
+    }
+    private static boolean facing(Walker guard,Entity target){
+        var to=searchPoint(target).subtract(guard.getEyePosition()).multiply(1,0,1).normalize();
+        var gaze=Vec3.directionFromRotation(0,guard.getYHeadRot());
+        return to.lengthSqr()>.01&&to.dot(gaze)>.82;
+    }
+    /** The inspector stays at the inbound shoulder while the traveler walks to that station. */
     static boolean attend(ServerLevel level,CityGateGuards.Post post,Walker guard){
         for(var row:visits.entrySet()){
             var v=row.getValue();
             if(!guard.getUUID().equals(v.inspector)||!v.summoned||v.refused||v.clearance>level.getGameTime()
                ||!(level.getEntity(row.getKey()) instanceof Walker visitor)||!visitor.isAlive())continue;
-            var pos=visitor.getVehicle()==null?visitor.position():visitor.getVehicle().position();
-            if(!v.gate.apron(pos))continue;
-            var g=v.gate;int side=(int)Math.signum(g.side(Vec3.atBottomCenterOf(post.at())));
-            var at=g.axisX?post.at().offset(0,0,-2*side):post.at().offset(-2*side,0,0);
-            if(level.hasChunkAt(at)&&level.getBlockState(at.below()).isFaceSturdy(level,at.below(),net.minecraft.core.Direction.UP)){
-                var dst=Vec3.atBottomCenterOf(at);
-                if(guard.distanceToSqr(dst)>.72&&guard.getNavigation().isDone()&&
-                    level.noCollision(guard,guard.getBoundingBox().move(dst.subtract(guard.position()))))
-                    guard.getNavigation().moveTo(dst.x,dst.y,dst.z,.65);
-            }
-            guard.getLookControl().setLookAt(visitor,45,30);
+            Entity target=v.bagsChecked&&v.cargo!=null?v.cargo:visitor;
+            var aim=searchPoint(target);
+            guard.getLookControl().setLookAt(aim.x,aim.y,aim.z,45,35);
             return true;
         }
         return false;
@@ -108,18 +140,17 @@ public final class CityGateInspection {
         for(int i=0;i<inventory.getContainerSize();i++)if(inventory.getItem(i).is(PROHIBITED))return true;
         return false;
     }
-    private static boolean cargoRestricted(ServerLevel level,LivingEntity actor){
+    private static Entity carriedVehicle(ServerLevel level,LivingEntity actor){
         Entity mount=actor.getVehicle();
-        if(mount!=null&&cargoContains(mount))return true;
         var nearby=level.getEntities(actor,actor.getBoundingBox().inflate(6,3,6),e->
             net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("astikorcartsredux"));
         for(Entity cart:nearby)try{
             var puller=cart.getClass().getMethod("getPulling").invoke(cart);
-            if((puller==actor||(mount!=null&&puller==mount))&&cargoContains(cart))return true;
+            if(puller==actor||(mount!=null&&puller==mount))return cart;
         }catch(ReflectiveOperationException ex){
             LogUtils.getLogger().debug("No native tow hook on {}",cart.getType(),ex);
         }
-        return false;
+        return mount;
     }
     private static boolean cargoContains(Entity vehicle){
         var cap=vehicle.getCapability(Capabilities.ItemHandler.ENTITY);
@@ -141,7 +172,7 @@ public final class CityGateInspection {
             for(Walker actor:l.getEntitiesOfClass(Walker.class,area,npc->npc.isAlive()&&!CityGateGuards.ownsMotion(npc)
                     &&(!npc.isPassenger()||npc.getVehicle().getFirstPassenger()==npc))){
                 var pos=actor.getVehicle()==null?actor.position():actor.getVehicle().position();
-                if(!gate.lane(pos)||gate.front(pos)<-8||gate.front(pos)>23||!live.add(actor.getUUID()))continue;
+                if(!gate.lane(pos)||gate.front(pos)<-15||gate.front(pos)>23||!live.add(actor.getUUID()))continue;
                 inspect(l,gate,now,actor,pos);
             }
         }
@@ -150,15 +181,28 @@ public final class CityGateInspection {
     private static void inspect(ServerLevel l,Gate gate,long now,Walker actor,Vec3 pos){
         UUID id=actor.getUUID();Visit v=visits.get(id);
         if(v==null||!v.gate.equals(gate)){visits.put(id,new Visit(gate,pos));return;}
-        double current=gate.front(pos), previous=gate.front(v.last);
+        double raw=gate.front(pos), lastRaw=gate.front(v.last);
+        if(v.crossed){
+            if((v.outbound?raw:-raw)>=2.5){v.directionGoal=null;}
+            if(Math.abs(raw)>=12){v.reset();v.clearance=0;}
+            // Permit a genuine new approach after a traveler has turned around inside the city.
+            if(v.crossed&&Math.abs(raw)>2.5&&(raw-lastRaw)*Math.signum(raw)<-.012){v.reset();v.clearance=0;}
+            else{v.last=pos;return;}
+        }
+        if(!v.summoned)v.outbound=raw<0;
+        int sign=v.outbound?-1:1, side=gate.inboundSide()*sign;
+        double current=raw*sign, previous=lastRaw*sign;
         Walker guard;
-        if(v.inspector==null)guard=guard(l,gate,actor);
+        if(v.inspector==null)guard=guard(l,gate,actor,v.outbound);
         else guard=l.getEntity(v.inspector) instanceof Walker onDuty&&onDuty.isAlive()&&onDuty.getTarget()==null?onDuty:null;
-        if(v.summoned&&v.clearance==0&&now>v.inspectUntil){v.reset();}
-        if(gate.apron(pos)&&current<previous-.005&&!v.summoned&&!cleared(v,gate,now)&&guard!=null){
-            v.summoned=true;v.inspector=guard.getUUID();v.inspectUntil=now+160;
+        if(v.summoned&&!v.refused&&v.clearance==0&&now>v.inspectUntil){
+            if(guard!=null)announce(guard,actor,"这边过不去。先在这儿等等。");
+            v.inspectUntil=now+200;v.nextPath=0;
+        }
+        if(current>=1&&current<=19&&current<previous-.005&&!v.summoned&&!cleared(v,gate,now)&&guard!=null){
+            v.summoned=true;v.inspector=guard.getUUID();v.inspectUntil=now+200;v.cargo=carriedVehicle(l,actor);
             guard.setGesture(now,SocialGesture.HERE);
-            announce(guard,actor,actor.getVehicle()!=null?"靠边停一下。人和车都要查。":"先别进。停一下，我查查。");
+            announce(guard,actor,v.cargo!=null?"停一下，人和车都要查。":"先别进。停一下，我查查。");
             LogUtils.getLogger().info("GODONE_GATE_HALT city={} actor={}",gate.city,id);
         }
         if(v.summoned&&previous>=0&&current<0&&v.last.distanceToSqr(pos)<100){
@@ -166,10 +210,19 @@ public final class CityGateInspection {
                 Ledger.forLevel(l).mark(gate.city,id);
                 if(guard!=null)announce(guard,actor,"拦住他！没查就进城了。");
                 LogUtils.getLogger().info("GODONE_GATE_WANTED city={} actor={}",gate.city,id);
-            }else LogUtils.getLogger().info("GODONE_GATE_ENTRY_CLEARED city={} actor={}",gate.city,id);
-            v.clearance=0;v.reset();
+            }else LogUtils.getLogger().info("GODONE_GATE_ENTRY_CLEARED city={} actor={} side={}",gate.city,id,v.outbound?"exit":"entry");
+            v.clearance=0;v.summoned=false;v.crossed=true;v.directionGoal=null;
+            v.last=pos;return;
         }
-        if(v.summoned&&gate.apron(pos)&&!cleared(v,gate,now)&&!v.refused&&guard!=null){
+        if(v.summoned&&current>=-1&&current<=20&&!cleared(v,gate,now)&&!v.refused&&guard!=null){
+            var station=gate.point(gate.front(guard.position()),side*6.15);
+            if(v.bagsChecked&&v.cargo!=null){
+                // The puller advances just enough to bring the actual cargo alongside the station.
+                var lead=actor.position().subtract(v.cargo.position()).multiply(1,0,1);
+                if(actor.getVehicle()==null&&lead.horizontalDistanceSqr()<36)
+                    station=station.add(lead);
+            }
+            if(!guide(l,actor,v,pos,station,1.05)){v.last=pos;return;}
             actor.getNavigation().stop();
             if(pos.distanceToSqr(v.last)<.0016)v.still++;else v.still=0;
             if(!v.accepted&&v.still>=9){
@@ -178,18 +231,37 @@ public final class CityGateInspection {
                 WalkerAmbientSpeech.gate(actor,actor.isPassenger()?"停稳了，你查吧。":"行，你查吧。");
                 LogUtils.getLogger().info("GODONE_GATE_NPC_ANSWER city={} actor={}",gate.city,id);
             }
-            if(v.accepted&&v.still>=33){
-                boolean wanted=Ledger.forLevel(l).wanted(gate.city,id);
-                var inventory=((dev.realwalkers.work.WorkerInventory)(Object)actor).realwalkersWorkInventory();
-                boolean contraband=restricted(inventory)||cargoRestricted(l,actor);
-                v.refused=wanted||contraband;
-                if(v.refused)announce(guard,actor,wanted?"通缉册上有你的名字。不能进。":"东西不准带进城。回去吧。");
-                else{v.clearance=now+20*30;announce(guard,actor,"查完了。进去吧。");}
-                LogUtils.getLogger().info("GODONE_GATE_INSPECT city={} actor={} pass={}",gate.city,id,!v.refused);
-                v.still=0;
-            }
+            Entity target=v.bagsChecked&&v.cargo!=null?v.cargo:actor;
+            if(v.accepted&&v.still>=9&&near(guard,target)){
+                var aim=searchPoint(target);
+                guard.getLookControl().setLookAt(aim.x,aim.y,aim.z,45,35);
+                if(facing(guard,target)){
+                    if(++v.examining==1){
+                        guard.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                        if(v.bagsChecked)WalkerAmbientSpeech.gate(guard,"我再看看车上。");
+                        LogUtils.getLogger().info("GODONE_GATE_CLOSE_LOOK city={} type={} blocks={}",gate.city,
+                            v.bagsChecked?"cargo":"bag",Math.sqrt(guard.distanceToSqr(target)));
+                    }
+                    if(v.examining>=22){
+                        if(!v.bagsChecked){
+                            v.found=restricted(((dev.realwalkers.work.WorkerInventory)(Object)actor).realwalkersWorkInventory());
+                            v.bagsChecked=true;v.examining=0;v.nextPath=0;
+                        }else if(v.cargo!=null)v.found|=cargoContains(v.cargo);
+                        if(v.cargo==null||v.examining>=22){
+                            boolean wanted=Ledger.forLevel(l).wanted(gate.city,id);
+                            v.refused=wanted||v.found;
+                            if(v.refused)announce(guard,actor,wanted?"通缉册上有你的名字。不能进。":"东西不准带进城。回去吧。");
+                            else{v.clearance=now+20*30;announce(guard,actor,"查完了。进去吧。");}
+                            LogUtils.getLogger().info("GODONE_GATE_INSPECT city={} actor={} side={} pass={}",gate.city,id,v.outbound?"exit":"entry",!v.refused);
+                        }
+                    }
+                }else v.examining=0;
+            }else v.examining=0;
         }else v.still=0;
-        if(current>16&&current>previous){v.reset();v.clearance=0;}
+        if(v.summoned&&cleared(v,gate,now)&&current>0){
+            guide(l,actor,v,pos,gate.point(-3*sign,side*3.1),1.0);
+        }
+        if(current>20&&current>previous){v.reset();v.clearance=0;}
         v.last=pos;
     }
     @SubscribeEvent public static void stop(ServerStoppedEvent ignored){source=null;gates=List.of();visits.clear();}
