@@ -60,6 +60,7 @@ public final class WalkerClient {
    private static void addNativeLayers(PlayerRenderer var0) {
       var0.addLayer(new AngelWingsLayer(var0));
       var0.addLayer(new UndeadGuardLayer(var0));
+      var0.addLayer(new WhiteTowerArmorLayer<>(var0));
    }
 
    private static final class DuelRenderer extends MobRenderer<Walker, PlayerModel<Walker>> {
@@ -68,6 +69,7 @@ public final class WalkerClient {
          this.addLayer(new ItemInHandLayer(this, var1.getItemInHandRenderer()));
          this.addLayer(new AngelWingsLayer(this));
          this.addLayer(new UndeadGuardLayer(this));
+         this.addLayer(new WhiteTowerArmorLayer<>(this));
          this.addLayer(
             new HumanoidArmorLayer(
                this,
@@ -92,6 +94,7 @@ public final class WalkerClient {
              new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
              new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),
              context.getModelManager()));
+         addLayer(new WhiteTowerArmorLayer<>(this));
       }
       @Override protected void setupRotations(Walker npc,PoseStack stack,float age,float bodyYaw,float delta,float scale) {
          stack.translate(0,.31*scale,0);
