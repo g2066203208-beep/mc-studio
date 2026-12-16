@@ -85,6 +85,9 @@ final class GreetingClient {
       SocialGesture var5 = var2.greetingGesture();
       this.seatedFallback=SocialGesture.NONE;
       long age=var2.level().getGameTime()-var3;
+      if(var5==SocialGesture.PRAY&&var3!=0&&age>=0&&age<var5.ticks){
+         this.seatedFallback=var5;this.seatedAge=(int)age;return;
+      }
       if(var2.isPassenger() && var3!=0 && age>=0 && age<Math.min(var5.ticks,38)
           && (var5==SocialGesture.WAVE||var5==SocialGesture.CLAP)){
          this.seatedFallback=var5;this.seatedAge=(int)age;
@@ -164,6 +167,16 @@ final class GreetingClient {
 
    void apply(HumanoidModel<?> var1, float var2) {
       if(!this.nativeActive&&this.seatedFallback!=SocialGesture.NONE){
+         if(this.seatedFallback==SocialGesture.PRAY){
+            float t=this.seatedAge+var2;
+            float blend=Math.max(0f,Math.min(1f,Math.min(t/8f,(54f-t)/8f)));
+            var1.head.xRot=.52f*blend;
+            var1.body.xRot=.11f*blend;
+            var1.rightArm.xRot=var1.leftArm.xRot=-.98f*blend;
+            var1.rightArm.yRot=.26f*blend;var1.leftArm.yRot=-.26f*blend;
+            var1.rightArm.zRot=-.06f*blend;var1.leftArm.zRot=.06f*blend;
+            return;
+         }
          // Preserve the sitting silhouette even if Emotecraft is not installed.
          var1.rightLeg.xRot=var1.leftLeg.xRot=-1.41f;
          var1.rightLeg.yRot=.31f;var1.leftLeg.yRot=-.31f;
