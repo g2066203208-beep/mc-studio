@@ -85,6 +85,7 @@ public final class FactionRoadPedestrians {
                 n.putInt("Direction",east?1:-1);
                 n.putInt("Node",entry);
                 if(!level.noCollision(npc,npc.getBoundingBox())||!level.addFreshEntity(npc))return;
+                dev.realwalkers.FactionNightCamp.equipTraveler(npc,east?"realm_001":"realm_002");
                 ledger.admitted[slot]=true;ledger.chunks[slot]=chunk.toLong();ledger.setDirty();
                 level.getServer().saveEverything(true,false,true);
                 LOG.info("GODONE_CITY_WALKER_DEPART slot={} id={} position={}",slot,ids[slot],origin);
@@ -96,7 +97,7 @@ public final class FactionRoadPedestrians {
             var n=w.getPersistentData();int direction=n.getInt("Direction")<0?-1:1;
             var path=direction>0?forward:back;
             int at=Math.clamp(n.getInt("Node"),0,path.size()-1);
-            dev.realwalkers.FactionNightCamp.equipTraveler(w,east?"realm_001":"realm_002");
+            dev.realwalkers.FactionNightCamp.assignSquad(w,east?"realm_001-bound-party":"realm_002-bound-party");
             if(dev.realwalkers.FactionNightCamp.step(level,w,path,at))return;
 
             if(level.getGameTime()<n.getLong("RestUntil"))return;
