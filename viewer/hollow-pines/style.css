@@ -15,3 +15,59 @@
 
 /* Day/night typography remains readable over genuinely lit geometry. */
 .atmosphere-preview{display:flex;align-items:center;gap:6px;max-width:360px;margin:0 0 16px;font:10px ui-monospace,monospace;color:#a5af98}.atmosphere-preview>span{margin-right:2px}.atmosphere-preview button{font:10px ui-monospace,monospace;padding:6px 9px}.atmosphere-preview button[aria-pressed=true]{color:#f5dfaa;border-color:#b8a070;background:#484a2b99}.atmosphere-preview small{font-size:8px;color:#91a085;margin-left:2px}.field-note{background:#0b170bb5;padding:7px 10px;border:1px solid #a2aa7950}.field-note #world-clock{color:#e4d6a5;font-size:12px}.top-tools .icon-button{white-space:nowrap}body[data-day-phase=day] .edge-vignette{box-shadow:inset 0 0 110px #1a241529}body[data-day-phase=day] .menu-shade{background:linear-gradient(90deg,#0e2114f0 0%,#142719dc 23%,#19321d88 44%,#1d3b1810 75%),linear-gradient(0deg,#0d230b70,transparent 22%)}@media(max-width:750px){.atmosphere-preview{gap:5px;font-size:9px}.atmosphere-preview small{display:none}.top-tools{gap:4px}.wordmark{letter-spacing:0}.field-note{gap:8px;padding:5px 7px}.field-note #world-clock{font-size:10px}}@media(max-height:740px){.atmosphere-preview{margin-bottom:9px}.atmosphere-preview button{padding:4px 8px}}@media(prefers-reduced-motion:reduce){.loading-mark{animation:none}button,.bar-fill{transition:none}}
+
+
+/* Field readability: the world stays unobstructed, information is legible on the
+   actual CSS viewport, not scaled down with the pixel-render resolution. */
+.mission p{font-size:14px;color:#d0d5c2;line-height:1.5}
+.mission-top,.mission-nav,.mission-nav button,.vital>span,.room-badge,.players-list,.member-state{font-size:12px}
+.mission-nav button{min-height:32px;color:#ddd6b8}
+.mission h2{color:#f1e6ce}
+.item-slot>span,.medical,.ammo small,.field-note{font-size:12px;color:#d2d3bd;letter-spacing:0}
+.item-slot kbd,.controls-hint kbd{font-size:11px}
+.inventory{bottom:42px}
+.controls-hint{bottom:12px;font-size:12px;gap:12px;color:#c0c9b3;text-shadow:0 1px 3px #000}
+.controls-hint span{gap:4px}
+.field-note{bottom:118px}
+@media(max-width:1050px){.controls-hint{gap:7px;font-size:11px}.controls-hint kbd{font-size:10px}}
+@media(pointer:coarse){
+ .top-tools .icon-button,.quality-select{min-height:44px;min-width:44px;font-size:12px}
+ .top-tools{gap:4px}
+ .mission-nav button,.room-badge button{min-height:44px;min-width:44px}
+ .item-slot{min-width:44px;min-height:44px}
+ .touch-actions{grid-template-columns:repeat(2,44px);gap:5px;right:calc(max(12px,env(safe-area-inset-right)) + 88px + 8px);bottom:max(16px,env(safe-area-inset-bottom))}
+ .touch-actions button{width:44px;height:44px;min-height:44px;font-size:12px;padding:0}
+ .touch-actions .touch-fire{height:44px}
+ .joystick,.aim-pad{width:88px;height:88px;bottom:max(16px,env(safe-area-inset-bottom))}
+ .joystick{left:max(12px,env(safe-area-inset-left))}
+ .aim-pad{left:auto;right:max(12px,env(safe-area-inset-right))}
+ .joystick>div,.aim-pad>div{left:22px;top:22px}
+ .joystick>span{font-size:11px;bottom:7px;color:#d2d3bd}
+ .inventory{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 152px);left:50%;right:auto;transform:translateX(-50%);gap:4px;padding:4px}
+ .item-slot>span{font-size:11px}
+ .item-slot kbd{display:none}
+ .ammo{padding:0 5px}.ammo small,.medical{font-size:11px}
+ .field-note{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 220px);right:12px;font-size:11px}
+ .interaction-hint{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 256px);font-size:13px;max-width:90vw}
+ .mission{top:67px}.mission h2{font-size:17px}.mission p{font-size:13px}
+ .mission-top,.mission-nav,.players-list,.member-state{font-size:11px}
+ .mission-nav{gap:6px;margin-top:5px}.mission-nav button{padding:4px 6px}
+ .room-badge{top:67px}.players-list{top:116px}
+ .survival-panel{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 105px);width:125px;left:12px}
+ .vital>span{font-size:11px}.vital{gap:5px}
+ .controls-hint{display:none}
+}
+@media(pointer:coarse) and (max-width:500px) and (orientation:portrait){
+ .menu{display:block;overflow-y:auto;overscroll-behavior:contain}
+ .menu-content{margin:78px 20px 60px;width:calc(100% - 40px)}
+ .menu-footer{position:relative;left:auto;right:auto;bottom:auto;margin:0 20px 24px}
+ .menu-actions .primary,.menu-actions .secondary,.coop-buttons button,.seed-controls button,.atmosphere-preview button{min-height:44px}
+ .field-note{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 218px)}
+ .interaction-hint{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 254px)}
+}
+@media(pointer:coarse) and (max-width:360px) and (orientation:portrait){
+ .topbar .wordmark{display:none}.top-tools{margin-left:auto}
+ .joystick,.aim-pad{width:78px;height:78px}
+ .joystick>div,.aim-pad>div{left:17px;top:17px}
+ .touch-actions{right:calc(max(12px,env(safe-area-inset-right)) + 78px + 8px)}
+}
