@@ -42,19 +42,28 @@ abstract class GodoneNpcWagonMixin {
         remap=false),remap=false,require=1)
     private void godone$nativeNpcInput(CallbackInfo ci) {
         var cart=(Entity)(Object)this;
-        if (!Boolean.getBoolean("godone.npcWagon") || !(cart.level() instanceof ServerLevel level)
-            || !cart.getStringUUID().equals(System.getProperty("godone.npcWagon.cart",""))
+        if (!(cart.level() instanceof ServerLevel level)
             || !BuiltInRegistries.ENTITY_TYPE.getKey(cart.getType()).toString().equals("trotting_wagons:conestoga_wagon")) return;
+        var job=dev.realwalkers.territory.FactionRoadPedestrians.wagonJob(cart);
+        boolean legacy=job==null&&Boolean.getBoolean("godone.npcWagon")&&
+            cart.getStringUUID().equals(System.getProperty("godone.npcWagon.cart",""));
+        if(job==null&&!legacy)return;
         if (cart.getPassengers().isEmpty() || !(cart.getPassengers().getFirst() instanceof Mob driver)
             || driver.getVehicle()!=cart || !driver.isAlive()
             || !BuiltInRegistries.ENTITY_TYPE.getKey(driver.getType()).toString().equals("realwalkers:walker")
-            || !driver.getStringUUID().equals(System.getProperty("godone.npcWagon.driver",""))) return;
+            || (job!=null?!driver.getUUID().equals(job.driver()):!driver.getStringUUID().equals(System.getProperty("godone.npcWagon.driver","")))) return;
         speedLevel=0;
         ((GodoneWagonNativeInput)(Object)this).godone$setSteeringImpulse(0f);
-        if (godone$paused || godone$complete || horseUuids==null || horseUuids.length!=2
+        if (horseUuids==null || horseUuids.length!=2
             || horseUuids[0]==null || horseUuids[0].equals(horseUuids[1])
             || !(level.getEntity(horseUuids[0]) instanceof Horse left) || !left.isAlive() || horses[0]!=left || left.distanceToSqr(cart)>64
             || !(level.getEntity(horseUuids[1]) instanceof Horse right) || !right.isAlive() || horses[1]!=right || right.distanceToSqr(cart)>64) return;
+        if(job!=null&&godone$road!=job.waypoints()){
+            godone$road=job.waypoints();godone$driver=job.driver();godone$complete=false;godone$paused=false;
+            godone$node=0;godone$stationary=0;godone$lastX=cart.getX();godone$lastZ=cart.getZ();
+            godone$tried=true;
+            LogUtils.getLogger().info("Godone NPC wagon native route armed: driver={} nodes={}",godone$driver,godone$road.size());
+        }
         if (!godone$tried) {
             godone$tried=true;
             try {
@@ -113,7 +122,7 @@ abstract class GodoneNpcWagonMixin {
         float goal=(float)Math.toDegrees(Math.atan2(cart.getX()-target.getX()-.5,target.getZ()+.5-cart.getZ()));
         float error=Mth.wrapDegrees(goal-cart.getYRot());
         if(Math.abs(error)>70f){godone$stop("start or bend heading misaligned");return;}
-        float steer=Mth.clamp(-error/22f,-1f,1f); // wagon subtracts impulse from yaw.
+        float steer=Mth.clamp(-error/(job!=null?10f:22f),-1f,1f); // wagon subtracts impulse from yaw.
         ((GodoneWagonNativeInput)(Object)this).godone$setSteeringImpulse(Math.abs(error)<1.5f?0f:steer);
         speedLevel=1; // Conservative native first gear; no compatibility speed override.
         double dx=cart.getX()-godone$lastX,dz=cart.getZ()-godone$lastZ;
