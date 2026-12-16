@@ -53,6 +53,17 @@ public final class GodoneMarketCheckout {
   write(bag,before,after);write(till,oldTill,newTill);bag.setChanged();till.setChanged();
   return true;
  }
+ static Result settleCarriedGood(Container till,Container shopper,ItemStack carried,int price){
+  var coin=BuiltInRegistries.ITEM.getOptional(COIN);
+  if(coin.isEmpty()||price<1||till==shopper||carried.isEmpty()||carried.getCount()!=1)return Result.INVALID_OFFER;
+  var type=new ItemStack(coin.get());var original=snapshot(shopper,shopper.getContainerSize());var origTill=snapshot(till,till.getContainerSize());
+  var bag=copy(original);var cash=copy(origTill);
+  if(!withdraw(bag,type,price))return Result.INSUFFICIENT_COINS;
+  if(!store(shopper,bag,carried,1))return Result.BUYER_FULL;
+  if(!store(till,cash,type,price))return Result.TILL_FULL;
+  if(!still(shopper,original)||!still(till,origTill))return Result.CHANGED;
+  write(shopper,original,bag);write(till,origTill,cash);shopper.setChanged();till.setChanged();return Result.PAID;
+ }
  static Result transact(Container goods,Container till,Container buyer,int bagSlots,Quote q,ItemStack currency){
   if(goods==till||till==buyer||goods==buyer||bagSlots<1||bagSlots>buyer.getContainerSize()||
     q.slot()>=goods.getContainerSize()||currency.isEmpty()||q.expected().is(currency.getItem()))return Result.INVALID_OFFER;
