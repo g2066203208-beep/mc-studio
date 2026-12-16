@@ -1,0 +1,69 @@
+/** Real geometry/rig checks. This is not a browser render, visual approval or multiplayer test. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+const moduleRoot = existsSync(new URL('../shared.js', import.meta.url)) ? '../' : '../dist/';
+const threeURL = new URL(moduleRoot + 'vendor/three/three.module.min.js', import.meta.url);
+const sharedURL = new URL(moduleRoot + 'shared.js', import.meta.url);
+const THREE = await import(threeURL.href);
+const simulation = await import(sharedURL.href);
+const source = (await readFile(new URL(moduleRoot + 'world3d.js', import.meta.url), 'utf8'))
+  .replace("from 'three'", `from '${threeURL.href}'`)
+  .replace("from './shared.js'", `from '${sharedURL.href}'`);
+const assets = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+
+test('the procedural environment uses finite real geometry, dynamic world anchors and a working cabin', () => {
+  const world = simulation.createWorld(73013);
+  const environment = assets.buildWorld(THREE, world);
+  const state = simulation.createState(73013);
+  const player = simulation.addPlayer(state, 'geometry-qa', 'Geometry QA');
+  let meshes = 0, instances = 0;
+  environment.group.traverse(object => {
+    if (!object.isMesh) return;
+    meshes++;
+    if (object.isInstancedMesh) instances += object.count;
+    assert(object.geometry.attributes.position?.count > 0, 'meshes have vertices');
+    for (const value of object.geometry.attributes.position.array) assert(Number.isFinite(value));
+  });
+  assert(meshes > 30 && instances > world.trees.length, 'world has batched 3D vegetation');
+  const cabin = environment.cabins[0];
+  assert(Math.abs(cabin.deckHeight - world.buildings[0].foundationHeight - .12) < 1e-9);
+  const generator = environment.group.getObjectByName('generator');
+  assert(Math.abs(generator.position.x - (world.pois.generator.x - world.width / 2) * .04) < 1e-8);
+  assert(Math.abs(generator.position.z - (world.pois.generator.y - world.height / 2) * .04) < 1e-8);
+  for (let i = 0; i < 120; i++) environment.update(i / 60, 1 / 60, state, player, null);
+  assert(cabin.fade < .01, 'roof fades away for an indoor player');
+  assert(cabin.wallMeshes.every(mesh => mesh.material.clippingPlanes?.length === 1));
+  assert(cabin.door.rotation.y < -1.5, 'open door moves on its hinge');
+  state.door.open = false;
+  for (let i = 0; i < 120; i++) environment.update(2 + i / 60, 1 / 60, state, { x: 10, y: 10 }, null);
+  assert(cabin.fade > .99, 'roof returns outside');
+  assert(cabin.wallMeshes.every(mesh => !mesh.material.clippingPlanes));
+  assert(Math.abs(cabin.door.rotation.y) < .001, 'closed door returns to its real doorway');
+  assert(environment.group.children.some(mesh => mesh.userData.forestCell), 'trees are spatially batched for culling');
+  environment.dispose();
+});
+
+test('survivor and creature rigs animate finite joints while renderer retains root transforms', () => {
+  for (const kind of ['survivor', 'stalker', 'crawler']) {
+    const actor = assets.buildActor(kind);
+    actor.group.position.set(5, 2, 7);
+    actor.group.rotation.y = 1.2;
+    for (let frame = 0; frame < 90; frame++) {
+      actor.update({ id: 'rig-qa', alive: true, _renderMoving: true, _renderSpeed: 104, weapon: frame < 30 ? 'shotgun' : frame < 60 ? 'axe' : 'flare', cooldown: .35 }, 1 / 60, frame / 60);
+      actor.group.traverse(object => {
+        assert(object.position.toArray().every(Number.isFinite));
+        assert(object.rotation.toArray().slice(0, 3).every(Number.isFinite));
+      });
+    }
+    assert.deepEqual(actor.group.position.toArray(), [5, 2, 7]);
+    assert.equal(actor.group.rotation.y, 1.2);
+    if (kind === 'survivor') {
+      assert.equal(actor.flare.visible, true);
+      assert.equal(actor.shotgun.visible, false);
+      assert.equal(actor.axe.visible, false);
+    }
+    actor.dispose();
+  }
+});

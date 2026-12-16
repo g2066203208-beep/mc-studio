@@ -1,0 +1,153 @@
+{
+  "test": "actual shipped client AI + audio world-shape regression",
+  "result": "PASS",
+  "demo": {
+    "seed": 73013,
+    "cycle": {
+      "secondsPerDay": 720,
+      "startHour": 17.200000000000003,
+      "weatherPeriod": 240
+    },
+    "phase": "won",
+    "seconds": 87.4,
+    "players": 2,
+    "shots": 10,
+    "kills": 5,
+    "transitions": [
+      {
+        "time": 0.02,
+        "phase": "explore",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 5.93,
+        "phase": "explore",
+        "progress": {
+          "fuel": 1,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 8.97,
+        "phase": "explore",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 15.77,
+        "phase": "explore",
+        "progress": {
+          "fuel": 0,
+          "fuse": 1,
+          "generator": true,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 20.97,
+        "phase": "signal",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": true,
+          "signal": 0.016666666666666666,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 80.97,
+        "phase": "extract",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": true,
+          "signal": 60,
+          "extract": 0,
+          "extracted": []
+        }
+      },
+      {
+        "time": 87.4,
+        "phase": "won",
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": true,
+          "radio": true,
+          "signal": 60,
+          "extract": 0,
+          "extracted": [
+            "demo-guide",
+            "demo-partner"
+          ]
+        }
+      }
+    ],
+    "environmentTransitions": [
+      {
+        "time": 0.02,
+        "hour": 17.201,
+        "phase": "dusk",
+        "daylight": 0.9817,
+        "night": 0.0183
+      },
+      {
+        "time": 69.02,
+        "hour": 19.501,
+        "phase": "night",
+        "daylight": 0,
+        "night": 1
+      }
+    ]
+  },
+  "differentSeedDemo": {
+    "seed": 42,
+    "phase": "won",
+    "seconds": 88.53,
+    "shots": 6,
+    "players": 2,
+    "environmentTransitions": [
+      {
+        "time": 0.02,
+        "hour": 17.201,
+        "phase": "dusk",
+        "daylight": 0.9817,
+        "night": 0.0183
+      },
+      {
+        "time": 69.02,
+        "hour": 19.501,
+        "phase": "night",
+        "daylight": 0,
+        "night": 1
+      }
+    ]
+  },
+  "caveat": "Logic QA only. Does not establish visual rendering or cross-device WebRTC compatibility."
+}

@@ -70,3 +70,13 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 ## 2026-12-11：坚守者娘 V2 重塑
 - 用户否决 V1 美术效果。对照实体照片正常照明 https://makerworld.bblmw.com/makerworld/model/US759e464760c8d3/design/a283a6dc89836528.png 与荧光照明 https://makerworld.bblmw.com/makerworld/model/US759e464760c8d3/design/2be0f5e248250107.png ，来源 https://3dgo.app/models/makerworld/2673936 。原作者商店注明个人使用，模型库注明保留权利；不下载、转发原作者包。
 - V2 增大头部，重做外翻短发、斜刘海、青色发束、镂空十字感知角、细褶金色裙摆、深色外裙、提灯与黄色不规则巨手护甲；替换条纹材质，使用独立32px像素材质组，降低光照强度。V1 以 legacy=1 入口保留，狼 V6 不改。浏览器测试新增 V2 几何特征断言，功能验收不能代替视觉相似度；未实测视觉前不得称为准确复刻。
+
+
+## 2026-12-17：枯松林真实 3D 合作生存游戏
+
+- 用户已将本聊天目标切换为原创 HOLLOW PINES（枯松林）游戏开发，使用 GitHub。不要恢复已取消的皮肤/盔甲/像素头像任务，不修改其他项目。
+- 独立源码：`viewer/hollow-pines/`；首批任务分支：`feat/hollow-pines-3d-20261217`；Pages 目标：<https://g2066203208-beep.github.io/mc-studio/hollow-pines/>。
+- 最新要求：真正三维、程序世界和动态昼夜；白天阳光温暖治愈，夜间强心理恐怖，严格零 jumpscare。持续开发到完整发行门槛；不能将“世界第一”作为已验证结果。
+- 接续先读 [发行门槛](HOLLOW_PINES_RELEASE_PLAN.md) 和 [进度台账](HOLLOW_PINES_PROGRESS.md)，再读该源码目录 README、QA 和 SOURCES。区分逻辑、真实 WebGL、真实联机与线上验证。
+- 本轮已建立真实 Three.js 网格、种子高度场/植被/据点/人物、2–4 人房主权威协议和真实任务控制器；v0.3 正在整合昼夜、声音和无突现敌人。公开信令成功不等于 DataChannel 成功，当前不能声称联机或性能达标。
+- 每小时续作已获授权并启用；有独立环境/权限/配额限制时如实保存阻塞。复用既有 Pages 流程，检查队列、避免取消其他任务或重复发布。
