@@ -4,7 +4,9 @@ import java.util.*;
 
 /** A deterministic, bidirectional, corner-safe road network over actual saved claims. */
 public final class FactionRoadGraph {
-    public static final int HALF_WIDTH=3;
+    public static final int HALF_WIDTH=5;
+    public static final int SHOULDER_WIDTH=2;
+    public static final int OUTER_HALF_WIDTH=HALF_WIDTH+SHOULDER_WIDTH;
     public record Point(int x,int z) {}
     public record Link(String from,String to,List<Point> points,int length) {
         public Link {points=List.copyOf(points);}
@@ -66,8 +68,8 @@ public final class FactionRoadGraph {
             int x0=c.minX()*16,z0=c.minZ()*16,x1=(c.maxX()+1)*16-1,z1=(c.maxZ()+1)*16-1;
             for(int i=1;i<points.size();i++){
                 Point p=points.get(i-1),q=points.get(i);
-                if(Math.min(p.x,q.x)-HALF_WIDTH<=x1&&Math.max(p.x,q.x)+HALF_WIDTH>=x0&&
-                   Math.min(p.z,q.z)-HALF_WIDTH<=z1&&Math.max(p.z,q.z)+HALF_WIDTH>=z0)return false;
+                if(Math.min(p.x,q.x)-OUTER_HALF_WIDTH<=x1&&Math.max(p.x,q.x)+OUTER_HALF_WIDTH>=x0&&
+                   Math.min(p.z,q.z)-OUTER_HALF_WIDTH<=z1&&Math.max(p.z,q.z)+OUTER_HALF_WIDTH>=z0)return false;
             }
         }
         return true;

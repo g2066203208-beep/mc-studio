@@ -18,6 +18,42 @@ public final class FactionRoadMaterials {
         int u=station-SHOWCASE_START+shift;
         return STYLES[Math.min(3,Math.max(0,Math.floorDiv(u,20)))];
     }
+    /**
+     * Ordinary flat plains road. Falloff and low-frequency wear stay coherent across
+     * chunk boundaries. The center has 11 uninterrupted full-block columns; only
+     * shoulders may retain grass. Null means leave the original ground alone.
+     */
+    public static Tile naturalPlains(int x,int z,int station,int lane,long seed){
+        int side=Math.abs(lane);
+        if(side>FactionRoadGraph.OUTER_HALF_WIDTH)return null;
+        double wear=noise(x,z,13,seed);
+        double fine=noise(x,z,5,seed^0x2e6f702b6418f957L);
+        if(side>FactionRoadGraph.HALF_WIDTH){
+            double verge=noise(x,z,8,seed^0x45dcc0f7bde12931L);
+            if(verge < (side==6?.40:.68))return null;
+            return fine>.52?Tile.ROOTED_DIRT:Tile.COARSE_DIRT;
+        }
+        // Broad, interrupted wear patches. A mild tendency towards the wheel paths
+        // is never enough on its own to make continuous stripes.
+        double rut=Math.max(0,1-Math.abs(side-3)*.55)*.065;
+        double earth=.76*wear+.24*fine+rut;
+        if(earth>.48)return Tile.PACKED_MUD;
+        if(earth<.29)return Tile.ROOTED_DIRT;
+        return Tile.COARSE_DIRT;
+    }
+    private static double noise(int x,int z,int scale,long seed){
+        int gx=Math.floorDiv(x,scale),gz=Math.floorDiv(z,scale);
+        double a=(double)Math.floorMod(x,scale)/scale,b=(double)Math.floorMod(z,scale)/scale;
+        a=a*a*(3-2*a);b=b*b*(3-2*b);
+        return mix(mix(random(gx,gz,seed),random(gx+1,gz,seed),a),
+                   mix(random(gx,gz+1,seed),random(gx+1,gz+1,seed),a),b);
+    }
+    private static double mix(double a,double b,double w){return a+(b-a)*w;}
+    private static double random(int x,int z,long seed){
+        long k=seed^(x*0x9e3779b97f4a7c15L)^(z*0xc2b2ae3d27d4eb4fL);
+        k=(k^(k>>>30))*0xbf58476d1ce4e5b9L;k=(k^(k>>>27))*0x94d049bb133111ebL;k^=k>>>31;
+        return (k>>>11)*0x1.0p-53;
+    }
     public static Tile surface(int station,int lane,boolean showcase,int profile,int length){
         var style=style(station,lane,showcase,profile,length);
         int n=Math.floorMod((Math.floorDiv(station,3)*1597334677) ^

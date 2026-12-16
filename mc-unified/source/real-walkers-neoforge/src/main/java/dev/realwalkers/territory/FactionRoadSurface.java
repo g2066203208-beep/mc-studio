@@ -9,29 +9,28 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Bounded, idempotent superflat demo construction. Never forces terrain or replaces structures. */
 final class FactionRoadSurface {
-    private record Strip(int x0,int z0,int x1,int z1,int fromX,int fromZ,int dx,int dz,int station,int profile,int length,boolean showcase) {
-        FactionRoadMaterials.Tile tile(int x,int z){
-            return FactionRoadMaterials.surface(station+(x-fromX)*dx+(z-fromZ)*dz,
-                    dx!=0?z-fromZ:x-fromX,showcase,profile,length);
+    private record Strip(int x0,int z0,int x1,int z1,int fromX,int fromZ,int dx,int dz,int station) {
+        int lane(int x,int z){ return dx!=0?z-fromZ:x-fromX; }
+        FactionRoadMaterials.Tile tile(int x,int z,long seed){
+            return FactionRoadMaterials.naturalPlains(x,z,station+(x-fromX)*dx+(z-fromZ)*dz,lane(x,z),seed);
         }
     }
     private final Map<Long,List<Strip>> byChunk=new HashMap<>();
     private final Set<Long> examined=new HashSet<>();
     private int laid;
     FactionRoadSurface(FactionRoadGraph graph){
-        int w=FactionRoadGraph.HALF_WIDTH;
+        int w=FactionRoadGraph.OUTER_HALF_WIDTH;
         for(var link:graph.links()){
           int station=0;
           for(int i=1;i<link.points().size();i++){
             var p=link.points().get(i-1);var q=link.points().get(i);
             int dx=Integer.signum(q.x()-p.x()),dz=Integer.signum(q.z()-p.z());
             int length=Math.abs(q.x()-p.x())+Math.abs(q.z()-p.z());
-            boolean showcase=link.from().equals("realm_001")&&link.to().equals("realm_002");
             int x0=Math.min(p.x(),q.x())-w,z0=Math.min(p.z(),q.z())-w;
             int x1=Math.max(p.x(),q.x())+w,z1=Math.max(p.z(),q.z())+w;
             for(int cx=x0>>4;cx<=x1>>4;cx++)for(int cz=z0>>4;cz<=z1>>4;cz++){
                 int x=cx<<4,z=cz<<4;
-                var cut=new Strip(Math.max(x,x0),Math.max(z,z0),Math.min(x+15,x1),Math.min(z+15,z1),p.x(),p.z(),dx,dz,station,link.from().hashCode(),link.length(),showcase);
+                var cut=new Strip(Math.max(x,x0),Math.max(z,z0),Math.min(x+15,x1),Math.min(z+15,z1),p.x(),p.z(),dx,dz,station);
                 byChunk.computeIfAbsent(ChunkPos.asLong(cx,cz),key->new ArrayList<>()).add(cut);
             }
             station+=length;
@@ -66,7 +65,7 @@ final class FactionRoadSurface {
                 for(var s:byChunk.get(key))for(int k=s.x0;k<=s.x1;k++)for(int j=s.z0;j<=s.z1;j++)
                     {
                         int at=(k&15)+16*(j&15);
-                        if(desired[at]==null||s.showcase())desired[at]=s;
+                        if(desired[at]==null||Math.abs(s.lane(k,j))<Math.abs(desired[at].lane(k,j)))desired[at]=s;
                     }
                 int placed=0;
                 for(int b=0;b<desired.length;b++){
@@ -78,7 +77,8 @@ final class FactionRoadSurface {
                     if(h!=64||!level.getBlockState(ground).is(Blocks.GRASS_BLOCK)
                          ||!level.getBlockState(ground.above()).isAir()||!level.getBlockState(ground.above(2)).isAir()
                          ||!level.getBlockState(ground.above(3)).isAir())continue;
-                    var tile=strip.tile(bx,bz);
+                    var tile=strip.tile(bx,bz,level.getSeed());
+                    if(tile==null)continue;
                     if(tile==FactionRoadMaterials.Tile.SAND &&
                        !level.getBlockState(ground.below()).isFaceSturdy(level,ground.below(),net.minecraft.core.Direction.UP))continue;
                     if(level.setBlock(ground,block(tile,strip.dx()!=0),3))placed++;
