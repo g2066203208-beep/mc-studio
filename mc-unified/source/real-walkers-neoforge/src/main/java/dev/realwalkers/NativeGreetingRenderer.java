@@ -14,6 +14,10 @@ final class NativeGreetingRenderer extends LivingEntityRenderer<WalkerPlayerView
    NativeGreetingRenderer(Context var1, boolean var2) {
       super(var1, new NativeGreetingRenderer.Model(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, var2), 64, 64).bakeRoot(), var2), 0.0F);
       this.addLayer(new ItemInHandLayer(this, var1.getItemInHandRenderer()));
+      this.addLayer(new net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer<>(
+           this,new net.minecraft.client.model.HumanoidModel<>(var1.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_INNER_ARMOR)),
+           new net.minecraft.client.model.HumanoidModel<>(var1.bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR)),
+           var1.getModelManager()));
       this.addLayer(new AngelWingsLayer(this));
       this.addLayer(new UndeadGuardLayer(this));
    }
