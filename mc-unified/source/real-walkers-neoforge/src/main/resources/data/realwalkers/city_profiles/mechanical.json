@@ -1,0 +1,433 @@
+{
+  "$schema": "./city-profile-v1.schema.json",
+  "version": 1,
+  "id": "godone:mechanical_city",
+  "binding": "EXPLICIT_ASSIGNED_CLAIM_ONLY",
+  "requiredMods": [],
+  "minimums": {
+    "housingFraction": 0.16,
+    "reservedAccess": [
+      "PEDESTRIAN",
+      "CARRIAGE"
+    ],
+    "lotWidthUnit": 16
+  },
+  "palettes": {
+    "FOUNDATION": {
+      "base": [
+        "minecraft:stone_bricks",
+        "minecraft:polished_andesite",
+        "minecraft:cobbled_deepslate"
+      ],
+      "preferred": [],
+      "decorativeOnly": false
+    },
+    "WALL": {
+      "base": [
+        "minecraft:bricks",
+        "minecraft:stone_bricks",
+        "minecraft:light_gray_terracotta"
+      ],
+      "preferred": [],
+      "decorativeOnly": false
+    },
+    "FRAME": {
+      "base": [
+        "minecraft:polished_andesite",
+        "minecraft:polished_deepslate",
+        "minecraft:stripped_spruce_log"
+      ],
+      "preferred": [
+        "create:industrial_iron_block",
+        "create:railway_casing"
+      ],
+      "decorativeOnly": true
+    },
+    "WINDOW": {
+      "base": [
+        "minecraft:glass_pane",
+        "minecraft:gray_stained_glass_pane"
+      ],
+      "preferred": [
+        "create:industrial_iron_window_pane",
+        "create:ornate_iron_window_pane"
+      ],
+      "decorativeOnly": true
+    },
+    "ROOF": {
+      "base": [
+        "minecraft:deepslate_tile_stairs",
+        "minecraft:brick_stairs"
+      ],
+      "preferred": [
+        "create:waxed_exposed_copper_shingle_stairs"
+      ],
+      "decorativeOnly": true
+    },
+    "TRIM": {
+      "base": [
+        "minecraft:andesite_wall",
+        "minecraft:iron_bars",
+        "minecraft:lightning_rod"
+      ],
+      "preferred": [
+        "create:andesite_casing",
+        "create:brass_casing",
+        "create:copper_casing",
+        "create:metal_girder"
+      ],
+      "decorativeOnly": true
+    },
+    "STREET": {
+      "base": [
+        "minecraft:stone_bricks",
+        "minecraft:andesite",
+        "minecraft:bricks"
+      ],
+      "preferred": [],
+      "decorativeOnly": false
+    }
+  },
+  "families": [
+    {
+      "id": "works",
+      "role": "WORKSHOP",
+      "shapes": [
+        [
+          32,
+          32
+        ],
+        [
+          16,
+          32
+        ],
+        [
+          16,
+          16
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN",
+        "CARRIAGE"
+      ],
+      "traits": [
+        "low-brick-machine-hall",
+        "alternating-sawtooth-roof",
+        "loading-yard-off-street",
+        "stack-outside-roof-valley"
+      ]
+    },
+    {
+      "id": "warehouse",
+      "role": "WAREHOUSE",
+      "shapes": [
+        [
+          32,
+          16
+        ],
+        [
+          16,
+          16
+        ]
+      ],
+      "egress": [
+        "CARRIAGE"
+      ],
+      "traits": [
+        "timber-and-iron-truss",
+        "covered-loading-bays",
+        "wide-goods-doors"
+      ]
+    },
+    {
+      "id": "exchange",
+      "role": "MARKET",
+      "shapes": [
+        [
+          32,
+          32
+        ],
+        [
+          16,
+          32
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN"
+      ],
+      "traits": [
+        "brick-arcade",
+        "public-exchange",
+        "separate-freight-delivery"
+      ]
+    },
+    {
+      "id": "clock_civic",
+      "role": "TOWN_HALL",
+      "shapes": [
+        [
+          32,
+          32
+        ],
+        [
+          16,
+          32
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN"
+      ],
+      "traits": [
+        "clocktower-visible-on-entry",
+        "narrow-oxidized-copper-accents",
+        "public-square"
+      ]
+    },
+    {
+      "id": "workers_quarters",
+      "role": "HOUSING",
+      "shapes": [
+        [
+          16,
+          16
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN"
+      ],
+      "traits": [
+        "mix-two-to-four-storeys",
+        "brick-row-houses",
+        "rear-access",
+        "quiet-fronts-not-facing-loading"
+      ]
+    },
+    {
+      "id": "trade_fronts",
+      "role": "SHOPHOUSE",
+      "shapes": [
+        [
+          16,
+          16
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN"
+      ],
+      "traits": [
+        "repair-or-tool-sales",
+        "plain-shop-awning",
+        "home-above-shop"
+      ]
+    },
+    {
+      "id": "technical_school",
+      "role": "SCHOOL",
+      "shapes": [
+        [
+          16,
+          16
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN"
+      ],
+      "traits": [
+        "day-lit-drawing-room",
+        "training-bench"
+      ]
+    },
+    {
+      "id": "wash_house",
+      "role": "BATH",
+      "shapes": [
+        [
+          16,
+          16
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN"
+      ],
+      "traits": [
+        "public-wash-house",
+        "drainage-kept-separate"
+      ]
+    },
+    {
+      "id": "reserve_farm",
+      "role": "FARM",
+      "shapes": [
+        [
+          16,
+          32
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN",
+        "CARRIAGE"
+      ],
+      "traits": [
+        "keep-working-farm-role",
+        "no-industrial-infill"
+      ]
+    },
+    {
+      "id": "civic_inherited",
+      "role": "INHERIT_REQUIRED_ROLE",
+      "shapes": [
+        [
+          16,
+          16
+        ]
+      ],
+      "egress": [
+        "PEDESTRIAN"
+      ],
+      "traits": [
+        "preserve-shared-engine-required-roles",
+        "prefer-local-palette"
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "rail",
+      "activation": "VERIFIED_ENDPOINT_AND_EXTERNAL_ROUTE",
+      "needsMods": [
+        "create"
+      ],
+      "blockIds": [
+        "create:track",
+        "create:track_station",
+        "create:track_signal"
+      ],
+      "rules": [
+        "paired-mainlines-two-directions",
+        "one-in-city-through-station",
+        "straight-level-station-envelope",
+        "city-wall-rail-portals-separate-from-cart-gate",
+        "grade-separated-crossings",
+        "freight-siding-kept-off-mainlines",
+        "external-links-only-explicitly-authorized-friendly-factions",
+        "no-forced-loop"
+      ],
+      "fallback": "RESERVE_ONLY"
+    },
+    {
+      "id": "water",
+      "activation": "VERIFIED_WATER_SOURCE_AND_GRAVITY_OR_POWER",
+      "needsMods": [
+        "create"
+      ],
+      "blockIds": [
+        "create:large_water_wheel",
+        "create:fluid_tank",
+        "create:fluid_pipe",
+        "create:mechanical_pump"
+      ],
+      "rules": [
+        "water-service-at-existing-low-point",
+        "separate-intake-and-return",
+        "no-channel-through-road-or-neighbor-claim",
+        "no-new-ocean-crossing-or-source"
+      ],
+      "fallback": "VANILLA_CISTERN_DESIGN_ONLY"
+    }
+  ],
+  "surveys": {
+    "railPreferredCorridor": "INDEPENDENT_FROM_EXISTING_INTERCITY_CARRIAGE_ROAD",
+    "industrialPreference": [
+      "RAIL_FREIGHT_ACCESS",
+      "LOAD_YARD_EXTERIOR_ACCESS",
+      "LOW_WATER_SERVICE_IF_AVAILABLE"
+    ],
+    "housingExclusions": [
+      "FREIGHT_ENVELOPE",
+      "LOUD_WORKS_FRONT"
+    ],
+    "tileExclusions": [
+      "UNKNOWN",
+      "PROTECTED",
+      "OCCUPIED",
+      "ACTIVE_WALK",
+      "ACTIVE_CARRIAGE",
+      "ACTIVE_RAIL",
+      "HERITAGE",
+      "UNVERIFIED_WATER"
+    ]
+  },
+  "layout": {
+    "vehicleWidth": 9,
+    "pedestrianWidth": 5,
+    "minBuiltPermille": 350,
+    "maxBuiltPermille": 650,
+    "minHousingPermille": 160,
+    "minimumShops": 4,
+    "organic": true,
+    "minimumWorkshops": 16
+  },
+  "production": {
+    "primaryRole": "WORKSHOP",
+    "minimumWorkingCell": 1,
+    "status": "DESIGN_NOT_INSTALLED",
+    "requiresMods": [
+      "create"
+    ],
+    "stages": [
+      {
+        "id": "metal_press",
+        "input": "minecraft:iron_ingot",
+        "output": "create:iron_sheet",
+        "blockIds": [
+          "create:water_wheel",
+          "create:shaft",
+          "create:cogwheel",
+          "create:belt",
+          "create:mechanical_press"
+        ],
+        "powerRequirements": [
+          "loaded-engine-valid-drive",
+          "stress-not-overloaded",
+          "native-belt-moving"
+        ],
+        "nativeTests": [
+          "unpowered-no-output",
+          "powered-drive-and-press-complete",
+          "input-actually-consumed",
+          "output-collected",
+          "power-loss-stops-further-processing",
+          "same-save-reload-safe"
+        ]
+      },
+      {
+        "id": "water_mill",
+        "input": "minecraft:wheat",
+        "output": "create:wheat_flour",
+        "blockIds": [
+          "create:water_wheel",
+          "create:shaft",
+          "create:millstone"
+        ],
+        "powerRequirements": [
+          "flowing-water",
+          "nonzero-native-shaft-rpm",
+          "native-millstone-recipe"
+        ],
+        "nativeTests": [
+          "verify-actual-flow",
+          "observe-rotation",
+          "input-actually-consumed",
+          "output-collected",
+          "power-loss-stops-further-processing"
+        ]
+      }
+    ],
+    "zoning": {
+      "WORKSHOP": "active manufacturing, factory hall and dedicated cart yard",
+      "WAREHOUSE": "bounded feedstock and finished-output storage",
+      "MARKET": "retail and dispatch; not an active machine hall",
+      "HOUSING": "quiet public frontage separate from freight"
+    }
+  }
+}

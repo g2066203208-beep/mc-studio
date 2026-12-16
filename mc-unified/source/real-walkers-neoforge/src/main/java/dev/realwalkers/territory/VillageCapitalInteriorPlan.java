@@ -46,6 +46,11 @@ public final class VillageCapitalInteriorPlan {
     }
     public static Plan plan(long seed,Collection<Survey> survey,Cell plaza,Collection<Gate> gates,
                        Predicate<Cell> insideCurtain,CapitalOrganicStreets.RoyalSite palace){
+        return plan(seed,survey,plaza,gates,insideCurtain,palace,GodoneCityProfile.LEGACY_VILLAGE);
+    }
+    public static Plan plan(long seed,Collection<Survey> survey,Cell plaza,Collection<Gate> gates,
+                       Predicate<Cell> insideCurtain,CapitalOrganicStreets.RoyalSite palace,GodoneCityProfile.Layout rules){
+        Objects.requireNonNull(rules);
         Objects.requireNonNull(plaza);Objects.requireNonNull(insideCurtain);
         if(survey.size()>MAX_CELLS||gates.size()>24)throw new IllegalArgumentException("capital survey budget");
         var map=new TreeMap<Cell,Survey>();
@@ -54,7 +59,7 @@ public final class VillageCapitalInteriorPlan {
             if(!inputCells.add(row.cell()))throw new IllegalArgumentException("duplicate survey cell");
             if(row.use()!=Use.PROTECTED&&insideCurtain.test(row.cell())&&(palace==null||!palace.grounds().contains(row.cell())))map.put(row.cell(),row);
         }
-        int usable=map.size(),min=Math.max(0,(int)Math.ceil(usable*.35)),max=(int)Math.floor(usable*.58);
+        int usable=map.size(),min=(usable*rules.minBuiltPermille()+999)/1000,max=usable*rules.maxBuiltPermille()/1000;
         var lots=new TreeMap<Cell,Lot>();var roads=new TreeMap<Cell,Road>();
         var open=new TreeSet<Cell>();var paths=new TreeMap<String,List<Cell>>();
         if(gates.isEmpty()||!map.containsKey(plaza)||map.get(plaza).use()!=Use.PLAZA)
@@ -69,7 +74,7 @@ public final class VillageCapitalInteriorPlan {
             if(route.isEmpty())return new Plan(Status.GATE_DISCONNECTED,Map.of(),Map.of(),Set.of(),Map.of(),usable,min,max);
             paths.put(gate.id(),route);network.addAll(route);
         }
-        if(palace!=null){
+        if(palace!=null||rules.organic()){
             network.addAll(CapitalOrganicStreets.grow(seed,map,plaza,gates,network,palace));
         }else{
         // V1 layout retained only for safe migration of previously generated geometry.
@@ -93,7 +98,7 @@ public final class VillageCapitalInteriorPlan {
             var row=map.get(c);var joins=EnumSet.noneOf(Side.class);
             for(var s:Side.values())if(network.contains(c.move(s))&&connect(map,c,s))joins.add(s);
             boolean old=row.use()==Use.OLD_STREET||row.use()==Use.PLAZA;
-            roads.put(c,new Road(c,row.floorY(),joins,old,palace==null||main.contains(c)?9:5));
+            roads.put(c,new Road(c,row.floorY(),joins,old,palace==null&&!rules.organic()||main.contains(c)?rules.vehicleWidth():rules.pedestrianWidth()));
         }
         var candidates=new ArrayList<Cell>();
         for(var c:map.keySet())if(!network.contains(c)&&map.get(c).use()==Use.VACANT&&frontOf(c,map,network,seed)!=null)
@@ -128,7 +133,7 @@ public final class VillageCapitalInteriorPlan {
         pick(reserved,candidates,Place.BATH,c->distance(c,plaza)>=2&&distance(c,plaza)<=6,c->Math.abs(distance(c,plaza)-3),seed);
         pick(reserved,candidates,Place.SHRINE,c->distance(c,plaza)<=6,c->Math.abs(distance(c,plaza)-4),seed);
         pick(reserved,candidates,Place.WORKSHOP,c->distance(c,plaza)>=4&&gateDistance(c,outer)<=8,c->gateDistance(c,outer),seed);
-        for(int i=0;i<3;i++)pick(reserved,candidates,Place.SHOPHOUSE,c->distance(c,plaza)<=4,c->distance(c,plaza),seed);
+        for(int i=0;i<rules.minimumShops();i++)pick(reserved,candidates,Place.SHOPHOUSE,c->distance(c,plaza)<=4,c->distance(c,plaza),seed);
         pick(reserved,candidates,Place.HOUSING,c->distance(c,plaza)>=2&&distance(c,plaza)<=6,c->distance(c,plaza),seed);
         // Fixed distance rings are preferences only. An existing large plaza can occupy most inner ring lots.
         for(var type:requiredPlaces()){
@@ -144,7 +149,10 @@ public final class VillageCapitalInteriorPlan {
             },seed);
         }
         long shops=reserved.values().stream().filter(p->p==Place.SHOPHOUSE).count();
-        for(long i=shops;i<3;i++)pick(reserved,candidates,Place.SHOPHOUSE,c->true,c->distance(c,plaza),seed);
+        for(long i=shops;i<rules.minimumShops();i++)pick(reserved,candidates,Place.SHOPHOUSE,c->true,c->distance(c,plaza),seed);
+        long workshops=reserved.values().stream().filter(p->p==Place.WORKSHOP).count();
+        for(long i=workshops;i<rules.minimumWorkshops();i++)pick(reserved,candidates,Place.WORKSHOP,
+            c->distance(c,plaza)>=3,c->gateDistance(c,outer)*3-distance(c,plaza),seed);
         int builds=0,housing=0,civicShops=0;
         for(var lot:reserved.entrySet()){
             var c=lot.getKey();var place=lot.getValue();
@@ -153,7 +161,7 @@ public final class VillageCapitalInteriorPlan {
             if(place==Place.HOUSING)housing++;
             if(place==Place.SHOPHOUSE)civicShops++;
         }
-        int housingMinimum=(int)Math.ceil(usable*.17);
+        int housingMinimum=(usable*rules.minHousingPermille()+999)/1000;
         for(var c:candidates){
             if(reserved.containsKey(c)||builds>=max)continue;
             long hash=score(c,seed);
@@ -162,7 +170,8 @@ public final class VillageCapitalInteriorPlan {
             builds++;if(place==Place.HOUSING)housing++;
         }
         for(var c:map.keySet())if(!roads.containsKey(c)&&(!lots.containsKey(c)||lots.get(c).place()==Place.PUBLIC_COURT))open.add(c);
-        boolean civic=requiredPlaces().stream().allMatch(place->lots.values().stream().anyMatch(l->l.place()==place))&&civicShops>=3;
+        boolean civic=requiredPlaces().stream().allMatch(place->lots.values().stream().anyMatch(l->l.place()==place))&&civicShops>=rules.minimumShops()&&
+            lots.values().stream().filter(l->l.place()==Place.WORKSHOP).count()>=rules.minimumWorkshops();
         Status status=!civic?Status.CIVIC_INCOMPLETE:builds>=min&&builds<=max&&housing>=housingMinimum?Status.READY:Status.UNDER_COVERAGE;
         return new Plan(status,roads,lots,open,paths,usable,min,max);
     }

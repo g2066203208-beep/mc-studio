@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "binding",
+    "layout",
+    "palettes",
+    "families",
+    "connectors",
+    "surveys",
+    "production"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "binding": {
+      "const": "EXPLICIT_ASSIGNED_CLAIM_ONLY"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z_]+:[a-z_]+$"
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "vehicleWidth",
+        "pedestrianWidth",
+        "minBuiltPermille",
+        "maxBuiltPermille",
+        "minHousingPermille",
+        "minimumShops",
+        "organic",
+        "minimumWorkshops"
+      ],
+      "properties": {
+        "vehicleWidth": {
+          "enum": [
+            5,
+            7,
+            9,
+            11
+          ]
+        },
+        "pedestrianWidth": {
+          "enum": [
+            3,
+            5,
+            7
+          ]
+        },
+        "minBuiltPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "maxBuiltPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "minHousingPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "minimumShops": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "organic": {
+          "type": "boolean"
+        },
+        "minimumWorkshops": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "families": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "shapes",
+          "egress",
+          "traits"
+        ]
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "activation",
+          "needsMods",
+          "blockIds",
+          "rules",
+          "fallback"
+        ]
+      }
+    },
+    "palettes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "base",
+          "preferred",
+          "decorativeOnly"
+        ]
+      }
+    },
+    "production": {
+      "type": "object",
+      "required": [
+        "primaryRole",
+        "minimumWorkingCell",
+        "status",
+        "requiresMods",
+        "stages",
+        "zoning"
+      ]
+    }
+  }
+}
