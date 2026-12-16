@@ -80,6 +80,7 @@ public final class CapitalDensityExpansion {
   }
   var dense=CapitalDenseDistrictPlan.plan(l.getSeed(),land,plan,built,reserved,g.plaza());
   var lanes=new TreeSet<Cell>(plan.roads().keySet());lanes.addAll(dense.alleys());
+  dense.buildings().stream().filter(CapitalDenseDistrictPlan.Plot::passage).map(CapitalDenseDistrictPlan.Plot::land).forEach(lanes::add);
   for(var c:dense.alleys())for(var s:Side.values())if(lanes.contains(c.move(s))){
    for(int k=0;k<=8;k++)for(int n=-1;n<=1;n++){
     var p=switch(s){case NORTH->new P(16*c.x()+8+n,16*c.z()+k);case SOUTH->new P(16*c.x()+8+n,16*c.z()+15-k);
@@ -90,7 +91,7 @@ public final class CapitalDensityExpansion {
   for(var parcel:dense.buildings()){
    var prior=siteMap.get(parcel.land());
    var facing=VillageCapitalBlueprints.Facing.valueOf(parcel.facing().name());
-   var kind=parcel.shop()?CapitalDenseInfillBlueprints.Variant.SHOP_ROW:
+   var kind=parcel.passage()?CapitalDenseInfillBlueprints.Variant.SERVICE_PASSAGE:parcel.shop()?CapitalDenseInfillBlueprints.Variant.SHOP_ROW:
         Math.floorMod(CapitalOrganicStreets.noise(l.getSeed(),parcel.land()),4)==0?
         CapitalDenseInfillBlueprints.Variant.SERVICE_PASSAGE:CapitalDenseInfillBlueprints.Variant.ROW_TWO;
    var b=CapitalDenseInfillBlueprints.build(kind,facing,CapitalOrganicStreets.noise(l.getSeed(),parcel.land()));
