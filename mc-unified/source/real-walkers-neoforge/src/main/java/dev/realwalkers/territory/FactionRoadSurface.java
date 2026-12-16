@@ -9,22 +9,46 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Bounded, idempotent superflat demo construction. Never forces terrain or replaces structures. */
 final class FactionRoadSurface {
-    private record Strip(int x0,int z0,int x1,int z1) {}
+    private record Strip(int x0,int z0,int x1,int z1,int fromX,int fromZ,int dx,int dz,int station,int profile,int length,boolean showcase) {
+        FactionRoadMaterials.Tile tile(int x,int z){
+            return FactionRoadMaterials.surface(station+(x-fromX)*dx+(z-fromZ)*dz,
+                    dx!=0?z-fromZ:x-fromX,showcase,profile,length);
+        }
+    }
     private final Map<Long,List<Strip>> byChunk=new HashMap<>();
     private final Set<Long> examined=new HashSet<>();
     private int laid;
     FactionRoadSurface(FactionRoadGraph graph){
         int w=FactionRoadGraph.HALF_WIDTH;
-        for(var link:graph.links())for(int i=1;i<link.points().size();i++){
+        for(var link:graph.links()){
+          int station=0;
+          for(int i=1;i<link.points().size();i++){
             var p=link.points().get(i-1);var q=link.points().get(i);
+            int dx=Integer.signum(q.x()-p.x()),dz=Integer.signum(q.z()-p.z());
+            int length=Math.abs(q.x()-p.x())+Math.abs(q.z()-p.z());
+            boolean showcase=link.from().equals("realm_001")&&link.to().equals("realm_002");
             int x0=Math.min(p.x(),q.x())-w,z0=Math.min(p.z(),q.z())-w;
             int x1=Math.max(p.x(),q.x())+w,z1=Math.max(p.z(),q.z())+w;
             for(int cx=x0>>4;cx<=x1>>4;cx++)for(int cz=z0>>4;cz<=z1>>4;cz++){
                 int x=cx<<4,z=cz<<4;
-                var cut=new Strip(Math.max(x,x0),Math.max(z,z0),Math.min(x+15,x1),Math.min(z+15,z1));
+                var cut=new Strip(Math.max(x,x0),Math.max(z,z0),Math.min(x+15,x1),Math.min(z+15,z1),p.x(),p.z(),dx,dz,station,link.from().hashCode(),link.length(),showcase);
                 byChunk.computeIfAbsent(ChunkPos.asLong(cx,cz),key->new ArrayList<>()).add(cut);
             }
+            station+=length;
+          }
         }
+    }
+    private static net.minecraft.world.level.block.state.BlockState block(FactionRoadMaterials.Tile t,boolean eastWest){
+        var b=switch(t){
+            case PACKED_MUD->Blocks.PACKED_MUD;case COARSE_DIRT->Blocks.COARSE_DIRT;case ROOTED_DIRT->Blocks.ROOTED_DIRT;
+            case SAND->Blocks.SAND;case SANDSTONE->Blocks.SANDSTONE;case SMOOTH_SANDSTONE->Blocks.SMOOTH_SANDSTONE;
+            case OAK_PLANKS->Blocks.OAK_PLANKS;case SPRUCE_PLANKS->Blocks.SPRUCE_PLANKS;case STRIPPED_SPRUCE->Blocks.STRIPPED_SPRUCE_LOG;
+            case STONE_BRICKS->Blocks.STONE_BRICKS;case ANDESITE->Blocks.ANDESITE;case COBBLESTONE->Blocks.COBBLESTONE;
+        };
+        return t==FactionRoadMaterials.Tile.STRIPPED_SPRUCE
+            ? b.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,
+                eastWest?net.minecraft.core.Direction.Axis.X:net.minecraft.core.Direction.Axis.Z)
+            : b.defaultBlockState();
     }
     void tick(ServerLevel level){
         for(var player:level.players()){
@@ -38,11 +62,15 @@ final class FactionRoadSurface {
                 if(chunk==null)continue;
                 examined.add(key);
                 // Two crossing links can share the same position; rasterize each column once.
-                var desired=new BitSet(256);
+                var desired=new Strip[256];
                 for(var s:byChunk.get(key))for(int k=s.x0;k<=s.x1;k++)for(int j=s.z0;j<=s.z1;j++)
-                    desired.set((k&15)+16*(j&15));
+                    {
+                        int at=(k&15)+16*(j&15);
+                        if(desired[at]==null||s.showcase())desired[at]=s;
+                    }
                 int placed=0;
-                for(int b=desired.nextSetBit(0);b>=0;b=desired.nextSetBit(b+1)){
+                for(int b=0;b<desired.length;b++){
+                    var strip=desired[b];if(strip==null)continue;
                     int bx=(x<<4)+(b&15),bz=(z<<4)+(b>>4);
                     int h=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,bx&15,bz&15);
                     var ground=new BlockPos(bx,h,bz);
@@ -50,7 +78,10 @@ final class FactionRoadSurface {
                     if(h!=64||!level.getBlockState(ground).is(Blocks.GRASS_BLOCK)
                          ||!level.getBlockState(ground.above()).isAir()||!level.getBlockState(ground.above(2)).isAir()
                          ||!level.getBlockState(ground.above(3)).isAir())continue;
-                    if(level.setBlock(ground,Blocks.DIRT_PATH.defaultBlockState(),3))placed++;
+                    var tile=strip.tile(bx,bz);
+                    if(tile==FactionRoadMaterials.Tile.SAND &&
+                       !level.getBlockState(ground.below()).isFaceSturdy(level,ground.below(),net.minecraft.core.Direction.UP))continue;
+                    if(level.setBlock(ground,block(tile,strip.dx()!=0),3))placed++;
                 }
                 if(placed>0){
                     boolean first=laid==0;laid+=placed;
