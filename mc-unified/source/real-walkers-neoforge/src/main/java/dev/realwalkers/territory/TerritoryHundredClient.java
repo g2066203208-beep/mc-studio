@@ -23,21 +23,28 @@ public final class TerritoryHundredClient {
         var claims=TerritoryHundredRuntime.claims(mc.getSingleplayerServer());
         if(claims.size()!=100)return;
         shown=true;
-        mc.setScreen(new Atlas(claims));
+        mc.setScreen(new Atlas(claims,TerritoryHundredRuntime.roadNetwork(mc.getSingleplayerServer()).orElse(null)));
     }
     private static final class Atlas extends Screen{
         private final List<TerritoryHundredPlan.Claim> claims;
-        Atlas(List<TerritoryHundredPlan.Claim> claims){super(Component.literal("Godone Territory Atlas"));this.claims=claims;}
+        private final FactionRoadGraph roads;
+        Atlas(List<TerritoryHundredPlan.Claim> claims,FactionRoadGraph roads){super(Component.literal("Godone Territory Atlas"));this.claims=claims;this.roads=roads;}
         @Override public boolean isPauseScreen(){return false;}
         @Override public void render(GuiGraphics g,int mx,int my,float dt){
             g.fill(0,0,width,height,0xff141e24);
             g.drawCenteredString(font,"GODONE  /  TERRITORY ATLAS",width/2,9,0xfff2e5c6);
             int reserved=claims.stream().mapToInt(TerritoryHundredPlan.Claim::size).sum();
-            g.drawCenteredString(font,"100 registered territories  |  "+reserved+" claimed chunks",width/2,22,0xffa4c0bb);
+            g.drawCenteredString(font,"100 territories  |  "+reserved+" chunks"+(roads==null?"":"  |  "+roads.links().size()+" planned links"),width/2,22,0xffa4c0bb);
             int lx=claims.stream().mapToInt(TerritoryHundredPlan.Claim::minX).min().orElse(0),lz=claims.stream().mapToInt(TerritoryHundredPlan.Claim::minZ).min().orElse(0);
             int hx=claims.stream().mapToInt(TerritoryHundredPlan.Claim::maxX).max().orElse(0),hz=claims.stream().mapToInt(TerritoryHundredPlan.Claim::maxZ).max().orElse(0);
             double scale=Math.min((width-22.0)/(hx-lx+1),(height-57.0)/(hz-lz+1));
             int px=(int)((width-(hx-lx+1)*scale)/2), pz=38;
+            if(roads!=null) for(var edge:roads.links()) for(int i=1;i<edge.points().size();i++){
+                var a=edge.points().get(i-1);var b=edge.points().get(i);
+                int x0=px+(int)((a.x()/16.0-lx)*scale),z0=pz+(int)((a.z()/16.0-lz)*scale);
+                int x1=px+(int)((b.x()/16.0-lx)*scale),z1=pz+(int)((b.z()/16.0-lz)*scale);
+                g.fill(Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1)+1,Math.max(z0,z1)+1,0xffc7ac6c);
+            }
             TerritoryHundredPlan.Claim hovered=null;
             for(var c:claims){
                 int x1=px+(int)((c.minX()-lx)*scale),z1=pz+(int)((c.minZ()-lz)*scale);
@@ -59,7 +66,7 @@ public final class TerritoryHundredClient {
                 for(int k=0;k<4;k++)if((stripe&(1<<k))!=0)g.fill(cx-3+k*2,cz+2,cx-2+k*2,cz+3,0xffe3d4a7);
                 if(mx>=x1&&mx<x2&&my>=z1&&my<z2)hovered=c;
             }
-            var line=hovered==null?"Exact claim borders  ·  No terrain paint  ·  Esc to return":"Realm "+hovered.banner()+"  |  "+hovered.size()+" chunks  |  X "+hovered.centerX()+" / Z "+hovered.centerZ();
+            var line=hovered==null?"Exact borders  ·  Gold = planned roads  ·  Esc to return":"Realm "+hovered.banner()+"  |  "+hovered.size()+" chunks  |  X "+hovered.centerX()+" / Z "+hovered.centerZ();
             g.drawCenteredString(font,line,width/2,height-14,0xffb6c7be);
         }
     }
