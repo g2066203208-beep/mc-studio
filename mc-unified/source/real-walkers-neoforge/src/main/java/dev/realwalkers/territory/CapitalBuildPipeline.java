@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalBuildPipeline {
     private CapitalBuildPipeline(){}
-    public enum Stage { BASE, ORGANIC_STREETS, PUBLIC_REALM, DENSITY_AND_GATES, CITY_LIFE, GRAND_DISTRICTS, LOT_FIRST_FABRIC, STONE_THRESHOLDS, VEHICLE_STREETS }
+    public enum Stage { BASE, ORGANIC_STREETS, PUBLIC_REALM, DENSITY_AND_GATES, CITY_LIFE, GRAND_DISTRICTS, LOT_FIRST_FABRIC, STONE_THRESHOLDS, VEHICLE_STREETS, MARKET_SQUARE }
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final Map<MinecraftServer,Stage> ATTEMPTED=new IdentityHashMap<>();
     private static final String KEY="godone_capital_pipeline";
@@ -39,7 +39,7 @@ public final class CapitalBuildPipeline {
         if(!d.has(Stage.PUBLIC_REALM)&&!CapitalAuxiliaryGates.gates(l).isEmpty()){
             d.advance(Stage.ORGANIC_STREETS);d.advance(Stage.PUBLIC_REALM);
         }
-        var stage=d.next();
+        var stage=d.has(Stage.STONE_THRESHOLDS)&&!d.has(Stage.MARKET_SQUARE)?Optional.of(Stage.MARKET_SQUARE):d.next();
         if(stage.isEmpty()||ATTEMPTED.get(s)==stage.get()||busy(s))return;
         try{
             if(stage.get()==Stage.BASE&&!readyOriginalWall(l))return;
@@ -54,6 +54,7 @@ public final class CapitalBuildPipeline {
                 case LOT_FIRST_FABRIC->CapitalFabricConstruction.begin(l);
                 case STONE_THRESHOLDS->CapitalStonesetFinish.begin(l);
                 case VEHICLE_STREETS->CapitalCarriageConstruction.begin(l);
+                case MARKET_SQUARE->CapitalCivicSquareFinish.begin(l);
             };
             LOG.info("GODONE_CAPITAL_PIPELINE stage={} queued={}",stage.get(),queued);
         }catch(Exception ex){LOG.error("GODONE_CAPITAL_PIPELINE_BLOCKED stage={}",stage.get(),ex);}

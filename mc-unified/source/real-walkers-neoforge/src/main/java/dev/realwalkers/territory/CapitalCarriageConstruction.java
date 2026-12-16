@@ -79,7 +79,7 @@ public final class CapitalCarriageConstruction {
         var s=c.getBlockState(p);if(c.getBlockEntity(p)!=null||!s.getFluidState().isEmpty())return 0;
         for(int y=1;y<=4;y++)if(!c.getBlockState(p.above(y)).isAir())return 0;
         if(s.is(Blocks.BRICKS)||s.is(Blocks.POLISHED_ANDESITE)||s.is(Blocks.ANDESITE)||s.is(Blocks.COBBLESTONE)||
-            s.is(Blocks.STONE_BRICKS)||s.is(Blocks.CRACKED_STONE_BRICKS)||s.is(Blocks.SMOOTH_STONE))return 1;
+            s.is(Blocks.STONE_BRICKS)||s.is(Blocks.CRACKED_STONE_BRICKS)||s.is(Blocks.SMOOTH_STONE)||s.is(Blocks.POLISHED_GRANITE)||s.is(Blocks.CHISELED_STONE_BRICKS))return 1;
         if(s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.GRAVEL)||s.is(Blocks.DIRT_PATH))return 5;
         return 0;
     }
@@ -98,6 +98,7 @@ public final class CapitalCarriageConstruction {
         }
         marks.forEach((pt,d)->{
             BlockState b=(d<=2?Blocks.BRICKS:d==3?Blocks.POLISHED_ANDESITE:Blocks.COBBLESTONE).defaultBlockState();
+            if((pt.x()>>4)==(market.x()>>4)&&(pt.z()>>4)==(market.z()>>4))return;
             work.computeIfAbsent(new ChunkPos(pt.x()>>4,pt.z()>>4),k->new HashMap<>()).put(pt,b);
         });
         return new Layout(p,work);
