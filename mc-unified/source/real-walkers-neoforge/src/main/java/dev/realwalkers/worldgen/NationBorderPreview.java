@@ -109,7 +109,7 @@ public final class NationBorderPreview {
         double rangeSquared = range * range;
         double far = mc.gameRenderer.getDepthFar();
         float scroll = (Util.getMillis() % 3000L) / 3000.0f;
-        float vTop = scroll - (float)Mth.frac(eye.y * 0.5);
+        float vTop = (float)Mth.frac(-(eye.y + far) * 0.5);
         int drawn = 0;
         var colors = new LinkedHashMap<Face,Map<Integer,List<Edge>>>();
         for (Edge edge : visible) {
@@ -196,7 +196,7 @@ public final class NationBorderPreview {
             float lo=camp?(float)(e.floorY()-eye.y):-far;
             float hi=camp?lo+1:far;
             double upperY=camp?e.floorY()+1:eye.y+far;
-            float v0=(float)Mth.frac(-upperY*scale)+(camp?0f:scroll);
+            float v0=(float)Mth.frac(-upperY*scale);
             float v1=v0+(hi-lo)*scale;
             buffer.addVertex(x1,lo,z1).setUv(u0,v1);
             buffer.addVertex(x2,lo,z2).setUv(u1,v1);
