@@ -25,6 +25,7 @@ final class NpcUniforms {
     private NpcUniforms() {}
 
     static void forGate(Walker guard, String faction) {
+        if("realm_001".equals(faction)){WhiteTowerArmor.equipEmptyGateGuard(guard);if(guard.getMainHandItem().isEmpty())equip(guard,EquipmentSlot.MAINHAND,Items.IRON_SWORD);if(guard.getOffhandItem().isEmpty())equip(guard,EquipmentSlot.OFFHAND,Items.SHIELD);return;}
         boolean plate = "mechanical".equals(faction);
         give(guard, plate ? "mechanical_gate" : "town_gate", plate ? PLATE : WATCH,
             plate ? VANILLA_PLATE : VANILLA_WATCH, true, true);
