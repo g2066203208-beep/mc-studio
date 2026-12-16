@@ -42,9 +42,9 @@ public final class NationBorderPreview {
     // the central stripe strongly colored without filling transparent gaps.
     private static final float PEAK_OPACITY = 1.40f;
     private record Face(int rgb,ResourceLocation texture) {}
-    private record Edge(double x1,double z1,double x2,double z2,int negativeRgb,int positiveRgb,double floorY,ResourceLocation material) {
+    private record Edge(double x1,double z1,double x2,double z2,int negativeRgb,int positiveRgb,double floorY,double ceilingY,ResourceLocation material) {
         Edge(double x1,double z1,double x2,double z2,int negativeRgb,int positiveRgb,double floorY) {
-            this(x1,z1,x2,z2,negativeRgb,positiveRgb,floorY,null);
+            this(x1,z1,x2,z2,negativeRgb,positiveRgb,floorY,Double.NaN,null);
         }
         int visibleColor(Vec3 eye) {
             boolean negative = x1 == x2 ? eye.x < x1 : eye.z < z1;
@@ -88,21 +88,26 @@ public final class NationBorderPreview {
         var eyePos=event.getCamera().getPosition();
         for(var c:realms){
             var sprite=TerritoryNativeItems.sprite(c.banner());
+            boolean capped=dev.realwalkers.territory.CapitalWard.villageCapital(mc.getSingleplayerServer(),c);
+            var volume=capped?dev.realwalkers.territory.CapitalWard.visible(mc.getSingleplayerServer()):null;
+            if(capped&&volume==null)continue;
+            double lower=volume!=null?volume.bottom():Double.NaN;
+            double upper=volume!=null?volume.top():Double.NaN;
             int ax=c.minX()*16,az=c.minZ()*16,bx=(c.maxX()+1)*16,bz=(c.maxZ()+1)*16;
             if(eyePos.x<ax-64||eyePos.x>bx+64||eyePos.z<az-64||eyePos.z>bz+64)continue;
             // Split at normal native 16-block texture joins, so the city grid repeats at the proper scale.
             for(int x=ax;x<bx;x+=16){
-                visible.add(new Edge(x,az,x+16,az,0xffffff,0xffffff,Double.NaN,sprite));
-                visible.add(new Edge(x,bz,x+16,bz,0xffffff,0xffffff,Double.NaN,sprite));
+                visible.add(new Edge(x,az,x+16,az,0xffffff,0xffffff,lower,upper,sprite));
+                visible.add(new Edge(x,bz,x+16,bz,0xffffff,0xffffff,lower,upper,sprite));
             }
             for(int z=az;z<bz;z+=16){
-                visible.add(new Edge(ax,z,ax,z+16,0xffffff,0xffffff,Double.NaN,sprite));
-                visible.add(new Edge(bx,z,bx,z+16,0xffffff,0xffffff,Double.NaN,sprite));
+                visible.add(new Edge(ax,z,ax,z+16,0xffffff,0xffffff,lower,upper,sprite));
+                visible.add(new Edge(bx,z,bx,z+16,0xffffff,0xffffff,lower,upper,sprite));
             }
         }
         for(var wall:prayerWalls) {
             var e=wall.edge();
-            visible.add(new Edge(e.x0(),e.z0(),e.x1(),e.z1(),wall.rgb(),wall.rgb(),wall.floorY(),wall.material()));
+            visible.add(new Edge(e.x0(),e.z0(),e.x1(),e.z1(),wall.rgb(),wall.rgb(),wall.floorY(),wall.floorY()+1,wall.material()));
         }
         var eye = event.getCamera().getPosition();
         double range = Math.min(PREVIEW_RANGE, mc.options.getEffectiveRenderDistance() * 16.0);
@@ -186,16 +191,17 @@ public final class NationBorderPreview {
         float x1=(float)(e.x1-eye.x), z1=(float)(e.z1-eye.z);
         float x2=(float)(e.x2-eye.x), z2=(float)(e.z2-eye.z);
         if(e.material()!=null){
-            boolean camp=Double.isFinite(e.floorY());
+            boolean bounded=Double.isFinite(e.floorY());
+            boolean camp=bounded&&e.ceilingY()-e.floorY()<=1.01;
             // As with the vanilla world border: a stationary wall mesh carries
             // the moving texture. World coordinates keep neighboring spans in phase.
             float scale=camp?1f:.25f;
             double along0=e.x1==e.x2?e.z1:e.x1, along1=e.x1==e.x2?e.z2:e.x2;
             float u0=(float)Mth.frac(along0*scale)+scroll;
             float u1=u0+(float)(along1-along0)*scale;
-            float lo=camp?(float)(e.floorY()-eye.y):-far;
-            float hi=camp?lo+1:far;
-            double upperY=camp?e.floorY()+1:eye.y+far;
+            float lo=bounded?(float)(e.floorY()-eye.y):-far;
+            float hi=bounded?(float)(e.ceilingY()-eye.y):far;
+            double upperY=bounded?e.ceilingY():eye.y+far;
             float v0=(float)Mth.frac(-upperY*scale);
             float v1=v0+(hi-lo)*scale;
             buffer.addVertex(x1,lo,z1).setUv(u0,v1);
