@@ -69,6 +69,8 @@ public final class FactionRoadJourneyShowcase {
                     var state=FactionRoadSurface.block(tile,true);
                     if(!base.equals(state)&&l.setBlock(p,state,3))placed++;
                 }
+            int street=FactionStreetShowcase.buildChunk(l,cx,cz);
+            if(street>0)com.mojang.logging.LogUtils.getLogger().info("GODONE_STREET_SHOWCASE_CHUNK {},{} {}",cx,cz,street);
             if(placed>0&&FINISHED.size()%5==0)com.mojang.logging.LogUtils.getLogger().info("GODONE_ROAD_JOURNEY_CHUNKS count={}",FINISHED.size());
             if(--budget==0)return;
         }
