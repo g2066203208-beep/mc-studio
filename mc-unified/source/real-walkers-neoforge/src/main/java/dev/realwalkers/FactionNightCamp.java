@@ -39,6 +39,10 @@ public final class FactionNightCamp {
         final Map<UUID,Long> lastDefense=new HashMap<>();
         final List<BlockPos> spots;final Map<Walker,ArmorStand> seats=new HashMap<>();
         final Set<Walker> prayer=new HashSet<>();
+        final Map<Walker,Long> individualPrayer=new HashMap<>();
+        final Map<Walker,Long> lastStep=new HashMap<>();
+        final Set<Walker> bed=new HashSet<>();
+        long packingAt=-1;int packingStage;
         final BlockPos pot;
         Display.TextDisplay bubble;
         Walker bubbleSpeaker;
@@ -152,31 +156,32 @@ public final class FactionNightCamp {
         var l=c.level;long now=l.getGameTime();
         if(c.lastTick==now)return;c.lastTick=now;
         long local=Math.floorMod(l.getDayTime(),NightCampClock.DAY);
-        if(c.day!=NightCampClock.campDay(l.getDayTime())||local<NightCampClock.DUSK||
-                c.members.stream().anyMatch(w->!w.isAlive()||w.isRemoved()||w.level()!=l)){end(c);return;}
+        if(c.members.stream().anyMatch(w->!w.isAlive()||w.isRemoved()||w.level()!=l)){end(c);return;}
+        if(c.day!=NightCampClock.campDay(l.getDayTime())||local<NightCampClock.DUSK){packAtDawn(c,now);return;}
         if(defend(c,now))return;
-        boolean ready=true;
+        var ready=new HashSet<Walker>();
         for(int i=0;i<c.members.size();i++){
-            var w=c.members.get(i);var p=c.spots.get(i);
+            var w=c.members.get(i);var p=choreSpot(c,i,local,now);
             if(c.seats.containsKey(w)||w.getPose()==Pose.SLEEPING)continue;
             var approach=w.position().subtract(Vec3.atBottomCenterOf(p));
             boolean leavesFireClear=!w.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(c.fire).inflate(.10,0,.10));
             boolean atSpot=approach.horizontalDistance()<=1.45&&Math.abs(approach.y)<1.1&&leavesFireClear&&
                  (w!=c.host||w.distanceToSqr(c.fire.getCenter())<=8.6);
             if(!atSpot){
-                ready=false;
                 if(now-c.began>700&&!c.fired){end(c);return;}
                 var nav=w.getNavigation();
-                if(nav.isDone()||(!leavesFireClear && now%12==0)){
+                if(nav.isDone()||now-c.lastStep.getOrDefault(w,-100L)>32){
+                    c.lastStep.put(w,now);
                     var path=nav.createPath(p,0);
                     if(path!=null&&path.canReach())nav.moveTo(path,.84);
                     if(Boolean.getBoolean("godone.qa.factionNight")&&now%40==0)
                         LOG.info("GODONE_FACTION_NIGHT_APPROACH actor={} actual={} target={} canReach={} away={}",w.getUUID(),w.position(),p,path!=null&&path.canReach(),approach.horizontalDistance());
                 }
-            }else w.getNavigation().stop();
+            }else {ready.add(w);w.getNavigation().stop();}
         }
-        if(!ready)return;
         if(!c.fired){
+            if(!ready.contains(c.host))return;
+            face(c.host,c.fire);
             if(!hold(c.host,Items.CAMPFIRE)||(now-c.began>770)){end(c);return;}
             if(c.nextCook==0){c.nextCook=now+15;return;}
             if(now<c.nextCook)return;
@@ -186,37 +191,63 @@ public final class FactionNightCamp {
             else if(Boolean.getBoolean("godone.qa.factionNight"))LOG.info("GODONE_FACTION_NIGHT_FIRE_RETRY at={} host={} block={}",c.fire,c.host.position(),l.getBlockState(c.fire));
             return;
         }
-        if(local<NightCampClock.NIGHT)return;
-        if(c.prayer.size()!=c.members.size()){
-            if(c.prayerAt<0){c.prayerAt=now;for(var w:c.members)w.setShiftKeyDown(true);return;}
-            if(now-c.prayerAt<50)return;
-            for(var w:c.members){
-                w.setShiftKeyDown(false);
-                if(!c.prayer.contains(w)&&RoadPrayerWard.start(l,w)){c.prayer.add(w);
-                    LOG.info("GODONE_FACTION_NIGHT_PRAYER at={} deity={}",w.position(),w.getPersistentData().getString("GodoneDeity"));}
+        if(local<NightCampClock.NIGHT){
+            if(ready.contains(c.cook)&&!c.cook.equals(c.host)&&now-c.began>35){
+                face(c.cook,c.fire);
+                if(c.plan==null&&NativeSupperPot.item()!=Items.AIR)
+                    c.plan=NativeSupperPot.choose(l,c.members.stream().flatMap(w->pack(w).getItems().stream()).toList(),c.members.size());
+                if(c.plan!=null&&!c.plan.clicks().isEmpty())prepare(c,c.plan.clicks().getFirst());
             }
-            if(c.prayer.size()!=c.members.size()){if(now-c.prayerAt>150)end(c);return;}
-            c.nextCook=now+18;
+            return;
+        }
+        if(c.prayerAt<0)c.prayerAt=now;
+        for(int i=0;i<c.members.size();i++){
+            var w=c.members.get(i);
+            if(c.prayer.contains(w)||!ready.contains(w)||now<c.prayerAt+(i*9L+Math.floorMod(w.getUUID().hashCode(),8)))continue;
+            face(w,c.fire);
+            var begun=c.individualPrayer.get(w);
+            if(begun==null){
+                c.individualPrayer.put(w,now);w.setGesture(now,SocialGesture.PRAY);
+                continue;
+            }
+            if(now-begun>=54&&RoadPrayerWard.start(l,w)){
+                c.prayer.add(w);w.clearGesture();
+                LOG.info("GODONE_FACTION_NIGHT_PRAYER at={} deity={}",w.position(),w.getPersistentData().getString("GodoneDeity"));
+            }
         }
         if(local>=NightCampClock.BEDTIME){
-            if(c.sleeping==0){
-                clearBubble(c);
-                for(var w:c.members){
-                    if(c.seats.containsKey(w)){w.stopRiding();c.seats.remove(w).discard();}
-                    w.getNavigation().stop();w.setPose(Pose.SLEEPING);
-                    if(w.getPose()==Pose.SLEEPING)c.sleeping++;
+            clearBubble(c);
+            for(int i=0;i<c.members.size();i++){
+                var w=c.members.get(i);
+                if(c.bed.contains(w)||local<NightCampClock.BEDTIME+8*i||w.isUsingItem())continue;
+                var ground=c.spots.get(i);
+                if(!clear(l,ground))continue;
+                if(c.seats.containsKey(w)){w.stopRiding();c.seats.remove(w).discard();}
+                var feet=Vec3.atBottomCenterOf(ground);
+                if(w.position().subtract(feet).horizontalDistance()>1.65){
+                    if(w.getNavigation().isDone())w.getNavigation().moveTo(feet.x,feet.y,feet.z,.88);
+                    continue;
                 }
-                LOG.info("GODONE_FACTION_NIGHT_SLEEP count={} time={}",c.sleeping,local);
+                w.getNavigation().stop();w.clearGesture();
+                // A marker seat's native dismount can use a temporary off-ground offset.
+                // Anchor each sleeper to its own known, clear ground spot first.
+                w.dismountTo(feet.x,feet.y,feet.z);face(w,c.fire);w.setXRot(0);
+                w.setPose(Pose.SLEEPING);
+                if(w.getPose()==Pose.SLEEPING){c.bed.add(w);c.sleeping=c.bed.size();
+                    LOG.info("GODONE_FACTION_NIGHT_SLEEP actor={} feet={} count={} time={}",w.getUUID(),w.position(),c.sleeping,local);}
             }
             return;
         }
         if(c.meals<c.members.size()){
-            if(!c.cook.isUsingItem())cook(c,now);
+            if(!c.cook.isUsingItem()&&ready.contains(c.cook)&&c.prayer.contains(c.cook))cook(c,now);
             if(c.meals==0)return;
         }
-        for(int i=0;i<c.members.size();i++)if(!c.seats.containsKey(c.members.get(i)))sit(c,c.members.get(i),i);
-        while(c.served<c.members.size()&&c.served<c.meals){
-            var w=c.members.get(c.served++);
+        if(c.served<c.members.size()&&c.served<c.meals){
+            int recipient=c.served;
+            var w=diner(c,recipient);
+            if(!c.prayer.contains(w)||(w==c.cook&&c.meals<c.members.size()))return;
+            if(!c.seats.containsKey(w)){sit(c,w,recipient);if(!c.seats.containsKey(w))return;}
+            c.served++;
             if(hold(w,c.usesPot?c.plan.output():Items.BAKED_POTATO)){w.startUsingItem(InteractionHand.MAIN_HAND);c.eatAt=now;}
         }
         // Do not interrupt the real held-item eating animation with a gesture.
@@ -234,6 +265,29 @@ public final class FactionNightCamp {
             show(c,speaker,lines[c.lines]);c.lines++;c.nextLine=now+72;
             LOG.info("GODONE_FACTION_NIGHT_TALK exchange={} actor={}",c.lines,speaker.getUUID());
         }else if(c.lines>=4&&now>=c.nextLine)clearBubble(c);
+    }
+    private static Walker diner(Camp c,int position){
+        if(position==c.members.size()-1)return c.cook;
+        int i=0;
+        for(var w:c.members)if(w!=c.cook&&i++==position)return w;
+        return c.cook;
+    }
+    private static void face(Walker w,BlockPos target){
+        var at=target.getCenter();
+        var delta=at.subtract(w.getEyePosition());
+        float yaw=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
+        float pitch=(float)Math.toDegrees(Math.atan2(-delta.y,delta.horizontalDistance()));
+        w.getLookControl().setLookAt(at.x,at.y,at.z,35,35);
+        w.setYRot(yaw);w.setYBodyRot(yaw);w.setYHeadRot(yaw);w.setXRot(pitch);
+    }
+    private static BlockPos choreSpot(Camp c,int i,long local,long now){
+        var w=c.members.get(i);var stand=c.spots.get(i);var jobs=c.duties.get(i);
+        if(!jobs.contains(Duty.GUARD)||w==c.host||w==c.cook||
+            (local>=NightCampClock.NIGHT&&!c.prayer.contains(w))||c.meals>=c.members.size())return stand;
+        int dx=Integer.signum(stand.getX()-c.fire.getX()),dz=Integer.signum(stand.getZ()-c.fire.getZ());
+        int side=((now-c.began+Math.floorMod(w.getUUID().hashCode(),45))/80)%2==0?1:-1;
+        var outer=stand.offset(dx+dz*side,0,dz-dx*side);
+        return clear(c.level,outer)&&RoadPrayerWard.protects(w)==(local>=NightCampClock.NIGHT)?outer:stand;
     }
     private static boolean defend(Camp c,long now){
         boolean engaged=false;
@@ -271,7 +325,7 @@ public final class FactionNightCamp {
         return hold(cook,item);
     }
     private static void cook(Camp c,long now){
-        var l=c.level;var w=c.cook;if(now<c.nextCook)return;
+        var l=c.level;var w=c.cook;face(w,c.usesPot?c.pot:c.fire);if(now<c.nextCook)return;
         if(!c.brew){
             if(c.plan==null&&NativeSupperPot.item()!=Items.AIR){
                 var carried=c.members.stream().flatMap(member->pack(member).getItems().stream()).toList();
@@ -282,7 +336,7 @@ public final class FactionNightCamp {
                 if(!prepare(c,NativeSupperPot.item())){c.brew=true;return;}
                 c.heldForClick=true;c.nextCook=now+16;return;
             }
-            if(NativeSupperPot.place(l,w,c.pot)){c.usesPot=true;LOG.info("GODONE_FACTION_NIGHT_POT pos={} recipe={}",c.pot,c.plan.recipe());}
+            if(NativeSupperPot.place(l,w,c.pot)){w.swing(InteractionHand.MAIN_HAND,true);c.usesPot=true;LOG.info("GODONE_FACTION_NIGHT_POT pos={} recipe={}",c.pot,c.plan.recipe());}
             else if(Boolean.getBoolean("godone.qa.factionNight"))LOG.info("GODONE_FACTION_NIGHT_POT_REFUSED position={} cookDistance={} item={}",c.pot,w.distanceToSqr(c.pot.getCenter()),w.getMainHandItem());
             c.heldForClick=false;c.brew=true;c.nextCook=now+18;return;
         }
@@ -295,13 +349,14 @@ public final class FactionNightCamp {
                     c.heldForClick=true;c.nextCook=now+13;return;
                 }
                 if(NativeSupperPot.add(l,w,c.pot,c.plan,next)){
-                    c.ingredients++;c.heldForClick=false;LOG.info("GODONE_FACTION_NIGHT_CLICK ingredient={}",item);
+                    w.swing(InteractionHand.MAIN_HAND,true);c.ingredients++;c.heldForClick=false;LOG.info("GODONE_FACTION_NIGHT_CLICK ingredient={}",item);
                 }
                 c.nextCook=now+15;
             }
             var meal=NativeSupperPot.serve(l,w,c.pot,c.plan);
             if(!meal.isEmpty()){
-                var recipient=c.members.get(c.meals%c.members.size());
+                w.swing(InteractionHand.MAIN_HAND,true);
+                var recipient=diner(c,c.meals);
                 if(c.server!=recipient){keep(c.server,meal);give(c.server,recipient,c.plan.output());}
                 else keep(recipient,meal);
                 c.meals++;
@@ -314,7 +369,7 @@ public final class FactionNightCamp {
             }
             for(var e:l.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(c.fire).inflate(1),
                     item->item.getItem().is(Items.BAKED_POTATO))){
-                var recipient=c.members.get(c.meals%c.members.size());
+                var recipient=diner(c,c.meals);
                 keep(recipient,e.getItem().copy());e.discard();c.meals++;c.vanillaFuel=false;break;
             }
             c.nextCook=now+10;
@@ -355,9 +410,41 @@ public final class FactionNightCamp {
     private static void placeBubble(Display.TextDisplay text,Walker speaker){
         text.setPos(speaker.getX(),speaker.getEyeY()+.42,speaker.getZ());
     }
+    private static void packAtDawn(Camp c,long now){
+        if(c.packingAt<0){
+            c.packingAt=now;clearBubble(c);
+            for(var w:c.members){
+                RoadPrayerWard.stop(w);w.clearGesture();w.setShiftKeyDown(false);
+                if(w.getPose()==Pose.SLEEPING&&w.getSleepingPos().isEmpty())w.setPose(Pose.STANDING);
+                if(c.seats.containsKey(w)){w.stopRiding();c.seats.remove(w).discard();}
+            }
+        }
+        long age=now-c.packingAt;
+        if(c.packingStage==0&&age>=12){
+            var cook=c.cook;
+            if(c.usesPot&&cook.distanceToSqr(c.pot.getCenter())<=10.0&&NativeSupperPot.pack(c.level,cook,c.pot)){
+                face(cook,c.pot);cook.swing(InteractionHand.MAIN_HAND,true);
+                stow(cook);cook.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(NativeSupperPot.item()));
+                LOG.info("GODONE_FACTION_NIGHT_PACK_POT actor={}",cook.getUUID());
+            }
+            c.packingStage=1;
+        }
+        if(c.packingStage==1&&age>=32){
+            var host=c.host;
+            if(host.distanceToSqr(c.fire.getCenter())<=9&&c.level.isEmptyBlock(c.pot)&&
+                NativeCampfirePlacement.owns(c.level,host,c.fire)&&
+                NativeCampfirePlacement.finish(c.level,host,c.fire)&&c.level.removeBlock(c.fire,false)){
+                face(host,c.fire);host.swing(InteractionHand.MAIN_HAND,true);
+                stow(host);host.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CAMPFIRE));
+                LOG.info("GODONE_FACTION_NIGHT_PACK_FIRE actor={}",host.getUUID());
+            }
+            c.packingStage=2;
+        }
+        if(age>=58)end(c);
+    }
     private static void end(Camp c){
         if(c.done)return;c.done=true;clearBubble(c);
-        for(var w:c.members){camps.remove(w.getUUID(),c);RoadPrayerWard.stop(w);w.setShiftKeyDown(false);
+        for(var w:c.members){camps.remove(w.getUUID(),c);RoadPrayerWard.stop(w);w.setShiftKeyDown(false);if(w.greetingGesture()==SocialGesture.PRAY)w.clearGesture();
             if(c.seats.containsKey(w)){w.stopRiding();c.seats.remove(w).discard();}
             if(w.getPose()==Pose.SLEEPING&&w.getSleepingPos().isEmpty())w.setPose(Pose.STANDING);
             stow(w);w.getNavigation().stop();}
