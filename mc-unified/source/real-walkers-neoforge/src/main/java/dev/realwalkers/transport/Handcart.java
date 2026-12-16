@@ -66,6 +66,12 @@ public final class Handcart extends Entity {
         return c;
     }
 
+    /** Read-only server gate check of actual cargo; callers receive defensive stack copies. */
+    public boolean anyCargo(java.util.function.Predicate<net.minecraft.world.item.ItemStack> matches){
+        for(int i=0;i<cargo.getContainerSize();i++)if(matches.test(cargo.getItem(i).copy()))return true;
+        return false;
+    }
+
     public void loadTradeGoods(net.minecraft.world.item.ItemStack stack){if(level() instanceof ServerLevel && !stack.isEmpty()) cargo.addItem(stack.copy());}
 
     public boolean detach(ServerLevel level) {

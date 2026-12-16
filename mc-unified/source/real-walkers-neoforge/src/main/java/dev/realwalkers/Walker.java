@@ -46,6 +46,7 @@ public final class Walker extends PathfinderMob {
    private static final EntityDataAccessor<Integer> UNDEAD_STAGE = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.INT);
    private int characterRank = 1;
    private static final EntityDataAccessor<String> NPC_SKIN_KEY = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.STRING);
+   private static final EntityDataAccessor<Boolean> LAWFULLY_RESTRAINED = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.BOOLEAN);
    private static final EntityDataAccessor<Boolean> DUEL_VISUAL = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.BOOLEAN);
    private UUID duelOpponent;
    private long duelAt;
@@ -121,9 +122,22 @@ public final class Walker extends PathfinderMob {
       var1.define(GREET_WAVE_AT, 0L);
       var1.define(GREET_GESTURE, 0);
       var1.define(DUEL_VISUAL, false);
+      var1.define(LAWFULLY_RESTRAINED, false);
       var1.define(NPC_SKIN_KEY, "");
       var1.define(ANGEL_WINGS, 0);
       var1.define(UNDEAD_STAGE, 0);
+   }
+
+   public boolean isLawfullyRestrained() {
+      return this.entityData.get(LAWFULLY_RESTRAINED);
+   }
+
+   public void setLawfullyRestrained(boolean value) {
+      if (!this.level().isClientSide) this.entityData.set(LAWFULLY_RESTRAINED, value);
+   }
+
+   @Override public void startUsingItem(net.minecraft.world.InteractionHand hand) {
+      if (!this.isLawfullyRestrained()) super.startUsingItem(hand);
    }
 
    long greetingWaveAt() {
@@ -520,6 +534,17 @@ public final class Walker extends PathfinderMob {
 
    protected void customServerAiStep() {
       super.customServerAiStep();
+      if (dev.realwalkers.encounter.GodoneRestraints.enforce(this)) {
+         // Keep uncomplicated walking and escort movement, but no social/work/duel activity.
+         if (this.duelOpponent != null) this.finishDuel();
+         if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
+         if (this.onGround() && !this.isPassenger()) {
+            if (this.waitTicks > 0) this.waitTicks--;
+            else if (this.mode == Walker.Mode.ROUTE && this.route.size() >= 2) this.advanceRoute();
+            else if (this.mode == Walker.Mode.AREA && this.low != null && this.high != null) this.advanceArea();
+         }
+         return;
+      }
       if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
       if (CityGateGuards.ownsMotion(this) || CityGateInspection.yields(this)) return;
       if (RoadTravelers.ownsMotion(this)) return; // the traffic scheduler owns this walker only

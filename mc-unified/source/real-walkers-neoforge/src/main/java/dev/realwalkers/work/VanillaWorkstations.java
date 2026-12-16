@@ -46,6 +46,7 @@ public final class VanillaWorkstations {
     private static Checked failed(Failure reason) { return new Checked(reason,null,null); }
 
     private static Checked check(Walker actor, BlockPos pos) {
+        if(actor!=null&&dev.realwalkers.encounter.GodoneRestraints.blocksManualActions(actor))return failed(Failure.FORBIDDEN);
         if(actor==null||!(actor.level() instanceof ServerLevel world)||!world.getServer().isSameThread()
             ||!actor.isAlive()||pos==null||world.isOutsideBuildHeight(pos)||!world.hasChunkAt(pos)
             ||!world.getWorldBorder().isWithinBounds(pos)

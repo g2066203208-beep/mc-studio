@@ -110,6 +110,7 @@ public final class WalkerClient {
       private final Map<Walker, WalkerPlayerView> views = new WeakHashMap<>();
       private NativeGreetingRenderer greetingRenderer;
       private GroundRestRenderer groundRest,slimGroundRest;
+      private RestraintRenderer restrained,slimRestrained;
       private NativeGreetingRenderer slimGreetingRenderer;
       private WalkerClient.DuelRenderer duelRenderer;
       private WalkerClient.DuelRenderer slimDuelRenderer;
@@ -123,6 +124,13 @@ public final class WalkerClient {
       }
 
       public void render(Walker var1, float var2, float var3, PoseStack var4, MultiBufferSource var5, int var6) {
+         if (var1.isLawfullyRestrained()) {
+            boolean slim = WalkerPlayerView.walkerSkin(var1).model() == Model.SLIM;
+            if (slim && slimRestrained == null) slimRestrained = new RestraintRenderer(context, true);
+            if (!slim && restrained == null) restrained = new RestraintRenderer(context, false);
+            (slim ? slimRestrained : restrained).render(var1,var2,var3,var4,var5,var6);
+            return;
+         }
          if(var1.hasPose(net.minecraft.world.entity.Pose.SLEEPING)&&var1.getSleepingPos().isEmpty()){
             boolean slim=WalkerPlayerView.walkerSkin(var1).model()==Model.SLIM;
             if(slimGroundRest==null&&slim)slimGroundRest=new GroundRestRenderer(context,true);

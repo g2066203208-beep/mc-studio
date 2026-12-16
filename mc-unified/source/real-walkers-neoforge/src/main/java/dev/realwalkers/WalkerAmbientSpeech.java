@@ -43,21 +43,15 @@ public final class WalkerAmbientSpeech {
         var previous=active.get(actor);
         if(previous!=null&&(beat!=Beat.GATE&&(previous.beat().ordinal()>=beat.ordinal()||beat==Beat.ROAD)))return;
         if(active.size()>=24&&previous==null)return;
-        var bubble=EntityType.TEXT_DISPLAY.create(l);if(bubble==null)return;
-        var n=new CompoundTag();
         String line=supplied==null?beat.lines[l.random.nextInt(beat.lines.length)]:supplied;
         if(beat==Beat.ROAD&&actor.social.temperament==Social.Temperament.RESERVED)line="走吧。";
-        n.putString("text",Component.Serializer.toJson(Component.literal(line).withColor(beat.rgb),l.registryAccess()));
-        n.putString("billboard","center");n.putString("alignment","center");n.putInt("background",0xe8251e19);
-        n.putBoolean("shadow",true);n.putInt("line_width",132);n.putFloat("view_range",.37f);
-        var light=new CompoundTag();light.putInt("block",15);light.putInt("sky",15);n.put("brightness",light);
-        bubble.load(n);bubble.addTag("godone_ephemeral_camp_seat");follow(actor,bubble);
-        if(!l.addFreshEntity(bubble))return;
+        var bubble=PixelDialogue.make(l,line,beat.rgb,new net.minecraft.world.phys.Vec3(actor.getX(),actor.getEyeY()+.50,actor.getZ()));
+        if(bubble==null)return;
         if(previous!=null)previous.entity().discard();
         active.put(actor,new Bubble(bubble,now+beat.length,beat));stamp.put(beat,now);
     }
     private static void follow(Walker actor,Display.TextDisplay bubble){
-        bubble.setPos(actor.getX(),actor.getEyeY()+.42,actor.getZ());
+        bubble.setPos(actor.getX(),actor.getEyeY()+.50,actor.getZ());
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void warning(LivingChangeTargetEvent e){

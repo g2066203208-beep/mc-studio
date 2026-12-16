@@ -1,0 +1,63 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "realwalkers:font/dialogue_0.png",
+      "height": 22,
+      "ascent": 13,
+      "chars": [
+        "\ue100"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "realwalkers:font/dialogue_1.png",
+      "height": 22,
+      "ascent": 13,
+      "chars": [
+        "\ue101"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "realwalkers:font/dialogue_2.png",
+      "height": 22,
+      "ascent": 13,
+      "chars": [
+        "\ue102"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "realwalkers:font/dialogue_3.png",
+      "height": 22,
+      "ascent": 13,
+      "chars": [
+        "\ue103"
+      ]
+    },
+    {
+      "type": "space",
+      "advances": {
+        "\ue120": -1,
+        "\ue121": -2,
+        "\ue122": -4,
+        "\ue123": -8,
+        "\ue124": -16,
+        "\ue125": -32,
+        "\ue126": -64,
+        "\ue127": -128,
+        "\ue128": -256,
+        "\ue130": 1,
+        "\ue131": 2,
+        "\ue132": 4,
+        "\ue133": 8,
+        "\ue134": 16,
+        "\ue135": 32,
+        "\ue136": 64,
+        "\ue137": 128,
+        "\ue138": 256
+      }
+    }
+  ]
+}

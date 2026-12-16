@@ -55,7 +55,14 @@ public final class RoadPrayerWard {
     private record Snapshot(MinecraftServer server,ResourceLocation dimension,List<Wall> walls) {}
     private static final Map<ServerLevel,Map<UUID,Footprint>> BY_LEVEL=new WeakHashMap<>();
     private static volatile List<Snapshot> snapshots=List.of();
-    private record Petition(UUID household,long expires,Display.TextDisplay bubble) {}
+    private record Petition(UUID household,long expires,Display.TextDisplay bubble,List<PixelDialogue.Choice> choices,Vec3 right) {
+        void discard(){if(bubble!=null)bubble.discard();choices.forEach(PixelDialogue.Choice::discard);}
+        void follow(Entity person){
+            var base=person.position().add(0,person.getBbHeight()+.50,0);
+            if(bubble!=null)bubble.setPos(base.x,base.y+.37,base.z);
+            for(var choice:choices)choice.place(base.add(right.scale(choice.allow()?-.57:.57)));
+        }
+    }
     private static final class Gate {
         final Map<UUID,Petition> waiting=new HashMap<>();
         final Map<UUID,Set<UUID>> admitted=new HashMap<>();
@@ -91,7 +98,7 @@ public final class RoadPrayerWard {
         BY_LEVEL.keySet().removeIf(l->l.getServer()==event.getServer());
         GATES.entrySet().removeIf(row->{
             if(row.getKey().getServer()!=event.getServer())return false;
-            row.getValue().waiting.values().forEach(p->{if(p.bubble()!=null)p.bubble().discard();});
+            row.getValue().waiting.values().forEach(Petition::discard);
             return true;
         });publish();
     }
@@ -180,20 +187,16 @@ public final class RoadPrayerWard {
     private static boolean ask(ServerLevel l,Gate gate,Entity visitor,UUID household){
         var id=visitor.getUUID();long now=l.getGameTime();
         if(gate.waiting.containsKey(id)||gate.waiting.size()>=24||gate.denied.getOrDefault(id,0L)>now)return false;
-        var bubble=EntityType.TEXT_DISPLAY.create(l);
-        if(bubble!=null){
-            var n=new CompoundTag();
-            var line=Component.literal("能让我进来避一晚吗？").withColor(0xfff0d2)
-                .append(Component.literal("\n右键：允许　蹲下右键：拒绝").withColor(0xe8ce94));
-            n.putString("text",Component.Serializer.toJson(line,l.registryAccess()));
-            n.putString("billboard","center");n.putString("alignment","center");n.putInt("background",0xea251d18);
-            n.putBoolean("shadow",true);n.putInt("line_width",170);n.putFloat("view_range",.36f);
-            var b=new CompoundTag();b.putInt("block",15);b.putInt("sky",15);n.put("brightness",b);
-            bubble.load(n);bubble.addTag("godone_ephemeral_camp_seat");
-            bubble.setPos(visitor.getX(),visitor.getY()+visitor.getBbHeight()+.5,visitor.getZ());
-            if(!l.addFreshEntity(bubble))bubble=null;
-        }
-        gate.waiting.put(id,new Petition(household,now+420,bubble));
+        var point=visitor.position().add(0,visitor.getBbHeight()+.5,0);
+        var plots=BY_LEVEL.getOrDefault(l,Map.of());
+        var here=plots.values().stream().filter(p->p.household.equals(household))
+            .min(java.util.Comparator.comparingDouble(p->Math.hypot(p.area.x()-visitor.getX(),p.area.z()-visitor.getZ())));
+        Vec3 normal=here.map(p->new Vec3(p.area.x()-visitor.getX(),0,p.area.z()-visitor.getZ()).normalize()).orElse(new Vec3(0,0,1));
+        if(normal.lengthSqr()<.01)normal=new Vec3(0,0,1);
+        var right=new Vec3(-normal.z,0,normal.x);
+        var bubble=PixelDialogue.make(l,"能让我进去避一晚吗？",0xfff0d2,point.add(0,.37,0));
+        var petition=new Petition(household,now+420,bubble,PixelDialogue.controls(l,point,right),right);
+        gate.waiting.put(id,petition);
         com.mojang.logging.LogUtils.getLogger().info("GODONE_WARD_KNOCK visitor={} bubble={}",visitor.getUUID(),bubble!=null);
         return true;
     }
@@ -206,7 +209,7 @@ public final class RoadPrayerWard {
         var req=gate.waiting.get(visitor.getUUID());
         if(req==null||l.getGameTime()>req.expires()||!coveredBy(sites,req.household(),resident.getX(),entityCenterY(resident),resident.getZ()))return false;
         gate.waiting.remove(visitor.getUUID());
-        if(req.bubble()!=null)req.bubble().discard();
+        req.discard();
         if(permit){
             var approved=gate.admitted.computeIfAbsent(req.household(),key->new HashSet<>());
             if(approved.size()>=24)return false;
@@ -214,10 +217,32 @@ public final class RoadPrayerWard {
         }else gate.denied.put(visitor.getUUID(),l.getGameTime()+140);
         return true;
     }
+    private static boolean press(ServerPlayer player,Entity target){
+        var level=player.serverLevel();
+        var gate=GATES.get(level);
+        if(gate==null||player.distanceToSqr(target)>25)return false;
+        var eye=player.getEyePosition();var button=target.getBoundingBox().getCenter();
+        var sight=level.clip(new net.minecraft.world.level.ClipContext(eye,button,
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,player));
+        if(sight.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)return false;
+        for(var row:new ArrayList<>(gate.waiting.entrySet())){
+            var visitor=level.getEntity(row.getKey());
+            if(visitor==null)continue;
+            for(var item:row.getValue().choices)if(item.hit()==target){
+                boolean decided=decideAdmission(player,visitor,item.allow());
+                if(decided)com.mojang.logging.LogUtils.getLogger().info("GODONE_WARD_BUBBLE_CLICK allow={} visitor={}",item.allow(),visitor.getUUID());
+                return decided;
+            }
+        }
+        return false;
+    }
     @SubscribeEvent public static void choose(PlayerInteractEvent.EntityInteract event){
-        if(event.getHand()==InteractionHand.MAIN_HAND&&event.getEntity() instanceof ServerPlayer player&&
-           decideAdmission(player,event.getTarget(),!player.isShiftKeyDown())){
-            player.displayClientMessage(Component.literal(player.isShiftKeyDown()?"已拒绝来访者":"已允许来访者进入"),true);
+        if(event.getHand()==InteractionHand.MAIN_HAND&&event.getEntity() instanceof ServerPlayer p&&press(p,event.getTarget())){
+            event.setCancellationResult(InteractionResult.SUCCESS);event.setCanceled(true);
+        }
+    }
+    @SubscribeEvent public static void chooseAt(PlayerInteractEvent.EntityInteractSpecific event){
+        if(event.getHand()==InteractionHand.MAIN_HAND&&event.getEntity() instanceof ServerPlayer p&&press(p,event.getTarget())){
             event.setCancellationResult(InteractionResult.SUCCESS);event.setCanceled(true);
         }
     }
@@ -230,10 +255,8 @@ public final class RoadPrayerWard {
             gate.waiting.entrySet().removeIf(req->{
                 var petition=req.getValue();var visitor=level.getEntity(req.getKey());
                 boolean clear=visitor==null||!visitor.isAlive()||now>petition.expires()||!active.contains(petition.household());
-                if(petition.bubble()!=null){
-                    if(clear)petition.bubble().discard();
-                    else petition.bubble().setPos(visitor.getX(),visitor.getY()+visitor.getBbHeight()+.5,visitor.getZ());
-                }
+                if(clear)petition.discard();
+                else petition.follow(visitor);
                 if(clear&&visitor!=null)gate.denied.put(req.getKey(),now+70);
                 return clear;
             });

@@ -78,7 +78,7 @@ public final class CityGateGuards {
             }
             if(actor==null && Math.floorMod(t/10+i,10)==0)spawn(level,p);
             if(actor instanceof Walker guard&&guard.isAlive()&&p.id.equals(guard.getPersistentData().getString(POST))){
-                if(p.id.startsWith("capital_"))WhiteTowerArmor.upgradeLegacyShieldPost(guard);
+                if(p.id.startsWith("capital_")){WhiteTowerArmor.upgradeLegacyShieldPost(guard);GuardKit.issue(guard);}
                 hold(level,p,guard);
             }
         }
@@ -152,6 +152,7 @@ public final class CityGateGuards {
     private static void hold(ServerLevel w,Post p,Walker g){
         if(g.isPassenger()||!g.onGround())return;
         if(g.getTarget()==null&&CityGateInspection.attend(w,p,g))return;
+        GuardKit.stowLens(g);
         var home=Vec3.atBottomCenterOf(p.at);
         if(g.distanceToSqr(home)>.65){
             if(g.getNavigation().isDone())g.getNavigation().moveTo(home.x,home.y,home.z,.74);
@@ -164,13 +165,17 @@ public final class CityGateGuards {
         }
         if(target==null){
             settle(g);
-            long scan=w.getGameTime()+(g.getId()&31);
-            if(scan%44<10){
-                var toward=home.subtract(Vec3.atBottomCenterOf(p.gate));
-                double phase=Math.sin(scan/43.0)*2;
-                g.getLookControl().setLookAt(home.x+toward.x*.66+toward.z*.48*phase,g.getEyeY()-.15,
-                    home.z+toward.z*.66-toward.x*.48*phase,30,15);
+            var outward=home.subtract(Vec3.atBottomCenterOf(p.gate)).multiply(1,0,1);
+            // Face the incoming lane; look at a real approaching traveler, not a timed head shake.
+            var look=home.add(outward.scale(.65));
+            double closest=60;
+            for(var visitor:w.getEntitiesOfClass(Walker.class,g.getBoundingBox().inflate(8,2,8),
+                    actor->actor.isAlive()&&!ownsMotion(actor)&&actor.getDeltaMovement().horizontalDistanceSqr()>.002)){
+                var ahead=visitor.position().subtract(home);
+                if(ahead.dot(outward)<0||ahead.lengthSqr()>=closest||!g.hasLineOfSight(visitor))continue;
+                closest=ahead.lengthSqr();look=visitor.getEyePosition();
             }
+            g.getLookControl().setLookAt(look.x,closest<60?look.y:g.getEyeY()-.12,look.z,25,15);
             return;
         }
         g.setTarget(target);g.lookAt(target,35,30);g.journeyCombatVisual(true);

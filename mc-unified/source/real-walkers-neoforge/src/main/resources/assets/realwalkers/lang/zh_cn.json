@@ -1,4 +1,7 @@
 {
+  "container.realwalkers.inspection_loot": "%s的装备与背包（按住Shift点击取出）",
+  "item.realwalkers.inspection_lens": "查验放大镜",
+  "container.realwalkers.inspection_lens": "%s的背包（仅查看）",
   "realwalkers.faction.starter": "启程营地",
   "realwalkers.faction.wayfarer": "旅人营地",
   "realwalkers.civilization.status": "%s：文明等级 %s，现有 %s 区块，下一门槛 %s（三级为上限）。",
@@ -32,5 +35,9 @@
   "item.realwalkers.angel_coin.value": "面值：%s 枚 1 阶天使币",
   "item.realwalkers.angel_wallet": "天使币钱包",
   "item.realwalkers.angel_wallet.empty": "空钱包",
-  "curios.identifier.angel_wallet": "钱包"
+  "curios.identifier.angel_wallet": "钱包",
+  "item.realwalkers.lawful_restraint": "执法束具",
+  "message.realwalkers.restraint.applied": "已约束。",
+  "message.realwalkers.restraint.released": "已解除约束。",
+  "message.realwalkers.restraint.not_authorized": "没有对该 NPC 的有效执法授权。"
 }

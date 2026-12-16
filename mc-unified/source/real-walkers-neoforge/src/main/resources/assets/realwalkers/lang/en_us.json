@@ -1,4 +1,7 @@
 {
+  "container.realwalkers.inspection_loot": "%s — Equipment and Backpack (Shift-click to take)",
+  "item.realwalkers.inspection_lens": "Inspection Magnifier",
+  "container.realwalkers.inspection_lens": "%s — Backpack (Read Only)",
   "realwalkers.faction.starter": "Founders' Camp",
   "realwalkers.faction.wayfarer": "Wayfarers' Camp",
   "realwalkers.civilization.status": "%s: civilization level %s, %s chunks, next threshold %s (3 is the maximum).",
@@ -32,5 +35,9 @@
   "item.realwalkers.angel_coin.value": "Value: %s tier-I coins",
   "item.realwalkers.angel_wallet": "Angel Wallet",
   "item.realwalkers.angel_wallet.empty": "Empty",
-  "curios.identifier.angel_wallet": "Wallet"
+  "curios.identifier.angel_wallet": "Wallet",
+  "item.realwalkers.lawful_restraint": "Lawful Restraint",
+  "message.realwalkers.restraint.applied": "Restrained.",
+  "message.realwalkers.restraint.released": "Restraint removed.",
+  "message.realwalkers.restraint.not_authorized": "No valid authority for this NPC."
 }
