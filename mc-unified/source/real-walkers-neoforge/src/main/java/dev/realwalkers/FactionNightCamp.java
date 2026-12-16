@@ -129,13 +129,14 @@ public final class FactionNightCamp {
             var w=c.members.get(i);var p=c.spots.get(i);
             if(c.seats.containsKey(w)||w.getPose()==Pose.SLEEPING)continue;
             var approach=w.position().subtract(Vec3.atBottomCenterOf(p));
-            boolean atSpot=approach.horizontalDistance()<=1.45&&Math.abs(approach.y)<1.1&&
+            boolean leavesFireClear=!w.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(c.fire).inflate(.10,0,.10));
+            boolean atSpot=approach.horizontalDistance()<=1.45&&Math.abs(approach.y)<1.1&&leavesFireClear&&
                  (w!=c.host||w.distanceToSqr(c.fire.getCenter())<=8.6);
             if(!atSpot){
                 ready=false;
                 if(now-c.began>700&&!c.fired){end(c);return;}
                 var nav=w.getNavigation();
-                if(nav.isDone()){
+                if(nav.isDone()||(!leavesFireClear && now%12==0)){
                     var path=nav.createPath(p,0);
                     if(path!=null&&path.canReach())nav.moveTo(path,.84);
                     if(Boolean.getBoolean("godone.qa.factionNight")&&now%40==0)
