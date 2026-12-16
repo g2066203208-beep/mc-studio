@@ -117,7 +117,8 @@ public final class FactionRoadPedestrians {
             var c=new ChunkPos(feet);
             return level.getChunkSource().getChunkNow(c.x,c.z)!=null&&FactionRoadConstructionData.get(level).done.contains(c.toLong())
                 &&level.isEmptyBlock(feet)&&level.isEmptyBlock(feet.above())&&
-                   level.getBlockState(feet.below()).isFaceSturdy(level,feet.below(),Direction.UP);
+                   (level.getBlockState(feet.below()).isFaceSturdy(level,feet.below(),Direction.UP) ||
+                    level.getBlockState(feet.below()).is(net.minecraft.world.level.block.Blocks.DIRT_PATH));
         }
     }
     private static Service active;
