@@ -46,34 +46,43 @@ public final class FactionRoadPedestrians {
         final ChunkPos[] tickets=new ChunkPos[2];
         Service(ServerLevel level,List<FactionRoadAlignment.Mark> alignment){
             this.level=level;forward=lanes(alignment,1);back=lanes(alignment,-1);
+            LOG.info("GODONE_CITY_WALKER_ROUTE endpoints={} -> {} nodes={}",forward.getFirst(),back.getLast(),forward.size());
             ledger=level.getDataStorage().computeIfAbsent(Ledger.FACTORY,"godone_pedestrians_001_002_v1");
             for(int j=0;j<2;j++)ids[j]=UUID.nameUUIDFromBytes(("godone/001-002/walker/"+level.getSeed()+"/"+j).getBytes(StandardCharsets.UTF_8));
         }
         void ticket(int i,ChunkPos at){
             if(at.equals(tickets[i]))return;
             var source=level.getChunkSource();
-            source.addRegionTicket(TICKET,at,1,i);
-            if(tickets[i]!=null)source.removeRegionTicket(TICKET,tickets[i],1,i);
+            source.addRegionTicket(TICKET,at,2,i);
+            if(tickets[i]!=null)source.removeRegionTicket(TICKET,tickets[i],2,i);
             tickets[i]=at;
         }
         void release(){
-            for(int i=0;i<2;i++)if(tickets[i]!=null)level.getChunkSource().removeRegionTicket(TICKET,tickets[i],1,i);
+            for(int i=0;i<2;i++)if(tickets[i]!=null)level.getChunkSource().removeRegionTicket(TICKET,tickets[i],2,i);
         }
         void step(int slot){
             if(!(level.getEntity(ids[slot]) instanceof Walker w)){
                 var origin=(slot==0?forward.getFirst():back.getLast());
                 var chunk=ledger.admitted[slot]?new ChunkPos(ledger.chunks[slot]):new ChunkPos(origin);
                 ticket(slot,chunk);
-                if(ledger.admitted[slot]||!safe(origin))return;
+                if(ledger.admitted[slot])return;
+                int first=slot==0?0:back.size()-1,direction=slot==0?1:-1;
+                var lane=slot==0?forward:back;
+                int entry=first;
+                for(int j=0;j<7&&!safe(origin);j++){entry+=direction;origin=lane.get(entry);}
+                if(!safe(origin))return;
+                chunk=new ChunkPos(origin);
+                ticket(slot,chunk);
                 var npc=Walkers.TYPE.get().create(level);
                 if(npc==null)return;
                 npc.setUUID(ids[slot]);npc.setPersistenceRequired();
                 npc.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,slot==0?-90:90,0);
                 var n=npc.getPersistentData();n.putBoolean(MARK,true);
                 n.putInt("Direction",slot==0?1:-1);
-                n.putInt("Node",slot==0?0:back.size()-1);
+                n.putInt("Node",entry);
                 if(!level.noCollision(npc,npc.getBoundingBox())||!level.addFreshEntity(npc))return;
                 ledger.admitted[slot]=true;ledger.chunks[slot]=chunk.toLong();ledger.setDirty();
+                level.getServer().saveEverything(true,false,true);
                 LOG.info("GODONE_CITY_WALKER_DEPART slot={} id={} position={}",slot,ids[slot],origin);
                 return;
             }
@@ -125,7 +134,7 @@ public final class FactionRoadPedestrians {
         double dx=b.x()-a.x(),dz=b.z()-a.z(),norm=Math.hypot(dx,dz);
         double offset=norm>0?side*1.5/norm:0;
         var pos=BlockPos.containing(p.x()+.5-dz*offset,65,p.z()+.5+dx*offset);
-        if(out.isEmpty()||!out.getLast().equals(pos))out.add(pos);
+        out.add(pos);
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post event){
         var server=event.getServer();
