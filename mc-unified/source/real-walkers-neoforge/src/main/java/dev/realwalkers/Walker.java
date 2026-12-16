@@ -525,7 +525,8 @@ public final class Walker extends PathfinderMob {
       if (RoadTravelers.ownsMotion(this)) return; // the traffic scheduler owns this walker only
       if (this.tickCount % 120 == 0) this.ensureCatalogSkin();
       if (dev.realwalkers.territory.FactionRoadPedestrians.ownsMotion(this)
-          || dev.realwalkers.territory.FactionRoadHandcart.ownsMotion(this)) return;
+          || dev.realwalkers.territory.FactionRoadHandcart.ownsMotion(this)
+          || FactionNightCamp.ownsMotion(this)) return;
       if (this.level() instanceof ServerLevel var1 && Battle.step(this, var1)) {
          return;
       }
