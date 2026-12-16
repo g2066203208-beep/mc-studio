@@ -23,6 +23,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalStreetscape {
     private CapitalStreetscape(){}
+    static boolean running(MinecraftServer s){return JOBS.containsKey(s);}
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final TicketType<Long> TICKET=TicketType.create("godone_capital_streetscape",Long::compareTo);
     private static final Map<MinecraftServer,Job> JOBS=new IdentityHashMap<>();
@@ -155,6 +156,7 @@ public final class CapitalStreetscape {
                 if(check){LOG.info("GODONE_STREETSCAPE_PREFLIGHT units={}",work.size());check=false;index=0;return false;}
                 level.getServer().saveEverything(true,false,true);
                 report=new Report(level.getServer(),roads,greens,changed,palace.origin());
+                CapitalBuildPipeline.completed(level,CapitalBuildPipeline.Stage.PUBLIC_REALM);
                 LOG.info("GODONE_STREETSCAPE_SAVED roads={} gardens={} changed={}",roads,greens,changed);
                 return true;
             }

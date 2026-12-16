@@ -25,6 +25,7 @@ import static dev.realwalkers.territory.CapitalPavedNetwork.P;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalDensityExpansion {
  private CapitalDensityExpansion(){}
+    static boolean running(MinecraftServer s){return JOBS.containsKey(s);}
  private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
  private static final TicketType<Long> TICKET=TicketType.create("godone_capital_infill",Long::compareTo);
  private static final Map<MinecraftServer,Job> JOBS=new IdentityHashMap<>();
@@ -167,7 +168,8 @@ public final class CapitalDensityExpansion {
     dev.realwalkers.CityGateGuards.refreshCapitalPosts();
     l.getServer().saveEverything(true,false,true);
     result=new Result(l.getServer(),gates.size(),plots,replacements,palace);
-    LOG.info("GODONE_DENSE_SAVED gates={} plots={} renewals={} placed={}",gates.size(),plots,replacements,changed);
+    CapitalBuildPipeline.completed(l,CapitalBuildPipeline.Stage.DENSITY_AND_GATES);
+                LOG.info("GODONE_DENSE_SAVED gates={} plots={} renewals={} placed={}",gates.size(),plots,replacements,changed);
     return true;
    }
    var group=groups.get(i);var c=group.getKey();

@@ -24,6 +24,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalConstruction {
     private CapitalConstruction(){}
+    static boolean running(MinecraftServer s){return JOBS.containsKey(s);}
     private static final TicketType<Long> TICKET=TicketType.create("godone_capital_interior",Long::compareTo);
     private static final Map<MinecraftServer,Job> JOBS=new IdentityHashMap<>();
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -146,6 +147,7 @@ public final class CapitalConstruction {
                 }
                 level.getServer().saveEverything(true,false,true);
                 var snapshot=surveyData(level);snapshot.complete=true;snapshot.setDirty();level.getDataStorage().save();
+                CapitalBuildPipeline.completed(level,CapitalBuildPipeline.Stage.BASE);
                 LOG.info("GODONE_CITY_INTERIOR_SAVED modules={} blocks={}",applied,blocks);
                 return true;
             }

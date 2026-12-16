@@ -25,6 +25,7 @@ import static dev.realwalkers.territory.CapitalPavedNetwork.P;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalCityLife {
     private CapitalCityLife(){}
+    static boolean running(MinecraftServer s){return JOBS.containsKey(s);}
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final TicketType<Long> TICKET=TicketType.create("godone_capital_civic_life",Long::compareTo);
     private static final Map<MinecraftServer,Job> JOBS=new IdentityHashMap<>();
@@ -155,6 +156,7 @@ public final class CapitalCityLife {
                 if(check){check=false;i=0;LOG.info("GODONE_CITYLIFE_PREFLIGHT units={}",units.size());return false;}
                 l.getServer().saveEverything(true,false,true);
                 result=new Result(l.getServer(),bath,court,lamps,beds,statues,changed);
+                CapitalBuildPipeline.completed(l,CapitalBuildPipeline.Stage.CITY_LIFE);
                 LOG.info("GODONE_CITYLIFE_SAVED bath={} court={} lamps={} flowers={} sculptures={} blocks={}",bath,court,lamps,beds,statues,changed);
                 return true;
             }

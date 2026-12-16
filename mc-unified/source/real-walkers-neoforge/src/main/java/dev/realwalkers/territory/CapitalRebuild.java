@@ -20,6 +20,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalRebuild {
     private CapitalRebuild(){}
+    static boolean running(MinecraftServer s){return RUNNING.containsKey(s);}
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final TicketType<Long> TICKET=TicketType.create("godone_capital_rebuild", Long::compareTo);
     private static final Map<MinecraftServer,Job> RUNNING=new IdentityHashMap<>();
@@ -95,6 +96,7 @@ public final class CapitalRebuild {
                 }
                 level.getServer().saveEverything(true,false,true);
                 lastSaved=new Result(level.getServer(),royal,chunks.size(),writes);
+                CapitalBuildPipeline.completed(level,CapitalBuildPipeline.Stage.ORGANIC_STREETS);
                 LOG.info("GODONE_CITY_ORGANIC_SAVED chunks={} changed={}",chunks.size(),writes);
                 return true;
             }
