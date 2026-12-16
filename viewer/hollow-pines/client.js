@@ -201,7 +201,8 @@ function rawInput(consume = true) {
     const aim = renderer.screenToWorld(mouse.x, mouse.y);
     input.angle = Math.atan2(aim.y - p.y, aim.x - p.x);
   } else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
-  input.fire = mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
+  // A complete click/tap may happen between slow rendering frames.
+  input.fire = Boolean(pulses.fire) || mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
   input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.sprint;
   for (const k of ['interact','reload','useMed','flashlight']) input[k] = Boolean(pulses[k]);
   if (selectedWeapon) input.weapon = selectedWeapon;
@@ -225,6 +226,7 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   const actions = {KeyE:'interact',KeyR:'reload',KeyF:'flashlight',KeyQ:'useMed'};
   if (actions[e.code]) pulse(actions[e.code]);
+  if (e.code === 'Space') pulse('fire');
   if (e.code === 'Digit1') selectedWeapon = 'shotgun';
   if (e.code === 'Digit2') selectedWeapon = 'axe';
   if (e.code === 'Digit3') selectedWeapon = 'flare';
@@ -244,7 +246,7 @@ canvas.addEventListener('pointerdown', e => {
   if (mode === 'menu' || paused || e.button > 0) return;
   audio.unlock();
   if (e.pointerType === 'touch') { mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; }
-  else { mouse.down = true; mouse.active = true; mouse.x = e.clientX; mouse.y = e.clientY; }
+  else { mouse.down = true; pulse('fire'); mouse.active = true; mouse.x = e.clientX; mouse.y = e.clientY; }
 });
 window.addEventListener('pointerup', () => mouse.down = false);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -270,7 +272,7 @@ function bindPad(padId, knobId, kind) {
 bindPad('move-pad','move-stick','move');bindPad('aim-pad','aim-stick','aim');
 function holdButton(id, field) {
   const b=$(id);if(!b)return;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio.unlock();b.setPointerCapture(e.pointerId);touch[field]=true;b.classList.add('active');});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio.unlock();b.setPointerCapture(e.pointerId);touch[field]=true;if(field==='firing')pulse('fire');b.classList.add('active');});
   const end=()=>{touch[field]=false;b.classList.remove('active');};
   b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end);
 }

@@ -16,9 +16,18 @@ guest.sendInput({mx:1,my:0,angle:0});await sleep(400);guest.sendInput({mx:0,my:0
 // A key pulse shorter than the packet interval must still reach the simulation.
 guest.sendInput({flashlight:true});guest.sendInput({flashlight:false});await sleep(180);assert.equal(p.light,false,'flashlight pulse retained');
 guest.sendInput({weapon:'flare',fire:true});await sleep(160);guest.sendInput({weapon:'flare',fire:false});await sleep(100);assert.equal(p.flares,1);assert.equal(host.state.flares.length,1);
+// Both input transitions occur before the next packet or host simulation tick.
+// Use the second weapon's cooldown only after the previous flare has expired.
+await sleep(1100);
+guest.sendInput({weapon:'flare',fire:true});guest.sendInput({weapon:'flare',fire:false});await sleep(180);
+assert.equal(p.flares,0,'sub-packet fire tap must reach authority exactly once');
+assert.equal(host.state.flares.length,2);
+const owner=host.state.players.host;const ammoBefore=owner.ammo;
+host.sendInput({weapon:'shotgun',fire:true});host.sendInput({weapon:'shotgun',fire:false});await sleep(180);
+assert.equal(owner.ammo,ammoBefore-1,'sub-tick host fire tap must be retained');
 const g2=new RoomNetwork(),g3=new RoomNetwork(),g4=new RoomNetwork();await g2.join(room.code,'同伴2');await g3.join(room.code,'同伴3');assert.equal(Object.keys(host.state.players).length,4);await assert.rejects(g4.join(room.code,'第五人'),/满员/);
 guest.close();await sleep(30);assert.equal(Object.keys(host.state.players).length,3);g2.close();g3.close();g4.close();host.close();
-console.log(JSON.stringify({passed:7,transport:'in-memory mock only',checks:['distinct remote players','authoritative procedural seed','authoritative remote movement','short action pulse','remote flare consumption','four-player capacity','disconnect cleanup']}));
+console.log(JSON.stringify({passed:9,transport:'in-memory mock only',checks:['distinct remote players','authoritative procedural seed','authoritative remote movement','short action pulse','remote flare consumption','sub-packet guest fire','sub-tick host fire','four-player capacity','disconnect cleanup']}));
 
 // Deterministic virtual deadlines: no real 45-second waits, no WebRTC claim.
 function clock(){

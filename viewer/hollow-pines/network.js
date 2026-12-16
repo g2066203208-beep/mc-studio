@@ -108,7 +108,7 @@ export class RoomNetwork{
    if(ended||this.closed||!welcomed||!playerId)return;
    if(data.type==='input'){
     const old=this.inputs[playerId];const seq=Number(data.seq)||0;if(seq<=old.seq)return;
-    const input=safeInput(data.input);this.inputs[playerId]={input,at:performance.now(),seq};const pend=this.pending[playerId]||(this.pending[playerId]={});for(const key of ACTIONS)if(input[key])pend[key]=true;
+    const input=safeInput(data.input);this.inputs[playerId]={input,at:performance.now(),seq};const pend=this.pending[playerId]||(this.pending[playerId]={});for(const key of ACTIONS)if(input[key])pend[key]=true;if(input.fire)pend.fire=true;
    }else if(data.type==='ping'){conn.send({type:'pong',time:data.time});}
    else if(data.type==='leave'){conn.close();}
   });
@@ -119,6 +119,7 @@ export class RoomNetwork{
  sendInput(input){
   if(this.closed)return;const clean=safeInput(input),pend=this.pending[this.playerId||'local']||(this.pending[this.playerId||'local']={});
   for(const key of ACTIONS)if(clean[key]&&!this.lastLocal[key])pend[key]=true;
+  if(clean.fire&&!this.lastLocal.fire)pend.fire=true;
   this.lastLocal=clean;this.localInput=clean;
   if(this.role==='host'&&this.state)this.inputs.host={input:clean,at:performance.now()};
  }
@@ -127,7 +128,7 @@ export class RoomNetwork{
   const ticks=Math.max(1,Math.ceil(elapsed/(1/30))),dt=elapsed/ticks;
   for(let n=0;n<ticks;n++){
    const inputs={};for(const id of Object.keys(this.state.players)){
-    const r=this.inputs[id],fresh=r&&now-r.at<650,base=fresh?r.input:{};const i={...base};for(const k of ACTIONS)i[k]=n===0&&!!this.pending[id]?.[k];inputs[id]=i;
+    const r=this.inputs[id],fresh=r&&now-r.at<650,base=fresh?r.input:{};const i={...base};for(const k of ACTIONS)i[k]=n===0&&!!this.pending[id]?.[k];i.fire=Boolean(base.fire||(fresh&&n===0&&this.pending[id]?.fire));inputs[id]=i;
    }
    step(this.state,inputs,dt);
    if(n===0)for(const id of Object.keys(this.pending))this.pending[id]={};
@@ -138,7 +139,7 @@ export class RoomNetwork{
   if(now-this._lastSnapshot>=1000/12){this.broadcastState();this._lastSnapshot=now;}
  }
  guestTick(){
-  if(this.closed||!this.conn?.open||!this.playerId)return;const input={...this.localInput};for(const key of ACTIONS)input[key]=!!this.pending[this.playerId]?.[key];this.pending[this.playerId]={};
+  if(this.closed||!this.conn?.open||!this.playerId)return;const input={...this.localInput};for(const key of ACTIONS)input[key]=!!this.pending[this.playerId]?.[key];input.fire=Boolean(input.fire||this.pending[this.playerId]?.fire);this.pending[this.playerId]={};
   this.conn.send({type:'input',seq:++this.seq,input});
   const stale=performance.now()-this._lastStateAt;
   if(stale>15000){this.fail(new Error('房主超过 15 秒没有回应。'));this.close();}

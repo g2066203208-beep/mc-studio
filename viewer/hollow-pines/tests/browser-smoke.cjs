@@ -156,9 +156,16 @@ async function realWebRTC(browser){
   const before=await page.evaluate(()=>window.__game.state.players[window.__game.playerId].reserve);
   await page.keyboard.press('KeyE');await page.waitForTimeout(180);
   check('keyboard E picks real shared loot',await page.evaluate(()=>window.__game.state.players[window.__game.playerId].reserve)===before+8);
-  await page.keyboard.down('Space');await page.waitForTimeout(100);await page.keyboard.up('Space');
-  check('shot consumes ammunition',await page.evaluate(()=>window.__game.state.players[window.__game.playerId].ammo)===1);
-  await page.keyboard.press('KeyR');await page.waitForTimeout(2100);check('reload completes',await page.evaluate(()=>window.__game.state.players[window.__game.playerId].ammo)===2);
+  // Send a short press without requiring a rendered frame between down/up.
+  await page.keyboard.press('Space');
+  await page.waitForFunction(()=>window.__game.state.players[window.__game.playerId].ammo===1,null,{timeout:15000});
+  check('short keyboard fire tap consumes exactly one shell',await page.evaluate(()=>window.__game.state.players[window.__game.playerId].ammo)===1);
+  const reloadStart=await page.evaluate(()=>{const g=window.__game,p=g.state.players[g.playerId];return{time:g.state.time,reserve:p.reserve,wall:performance.now()};});
+  await page.keyboard.press('KeyR');
+  await page.waitForFunction(()=>window.__game.state.players[window.__game.playerId].reload>0,null,{timeout:15000});
+  await page.waitForFunction(()=>{const g=window.__game,p=g.state.players[g.playerId];return p.ammo===2&&p.reload===0;},null,{timeout:30000});
+  const reloadEnd=await page.evaluate(()=>{const g=window.__game,p=g.state.players[g.playerId];return{time:g.state.time,reserve:p.reserve,wall:performance.now()};});
+  check('reload starts and completes after real simulation time with ammo conservation',reloadEnd.reserve===reloadStart.reserve-1&&reloadEnd.time-reloadStart.time>=1.75,{simulationSeconds:reloadEnd.time-reloadStart.time,wallSeconds:(reloadEnd.wall-reloadStart.wall)/1000});
   await page.keyboard.press('Escape');await page.waitForTimeout(100);const paused=await page.evaluate(()=>window.__game.inspect());await page.waitForTimeout(180);const after=await page.evaluate(()=>window.__game.inspect());check('solo pause freezes simulation',paused.paused&&after.time-paused.time<.05);await page.keyboard.press('Escape');
   await page.screenshot({path:path.join(OUT,'desktop-survival.png')});
   await desktop.close();
