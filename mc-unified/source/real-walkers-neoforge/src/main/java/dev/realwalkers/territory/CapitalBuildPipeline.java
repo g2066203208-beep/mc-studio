@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class CapitalBuildPipeline {
     private CapitalBuildPipeline(){}
-    public enum Stage { BASE, ORGANIC_STREETS, PUBLIC_REALM, DENSITY_AND_GATES, CITY_LIFE, GRAND_DISTRICTS, LOT_FIRST_FABRIC, STONE_THRESHOLDS, VEHICLE_STREETS, MARKET_SQUARE, CIVIC_LANDMARKS, WATERWORKS }
+    public enum Stage { BASE, ORGANIC_STREETS, PUBLIC_REALM, DENSITY_AND_GATES, CITY_LIFE, GRAND_DISTRICTS, LOT_FIRST_FABRIC, STONE_THRESHOLDS, VEHICLE_STREETS, MARKET_SQUARE, CIVIC_LANDMARKS, WATERWORKS, MINOR_STREETS }
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final Map<MinecraftServer,EnumSet<Stage>> ATTEMPTED=new IdentityHashMap<>();
     private static final String KEY="godone_capital_pipeline";
@@ -41,7 +41,7 @@ public final class CapitalBuildPipeline {
         }
         if(busy(s))return;
         var attempted=ATTEMPTED.computeIfAbsent(s,k->EnumSet.noneOf(Stage.class));
-        var stage=d.has(Stage.STONE_THRESHOLDS)?List.of(Stage.MARKET_SQUARE,Stage.CIVIC_LANDMARKS,Stage.WATERWORKS,Stage.VEHICLE_STREETS)
+        var stage=d.has(Stage.STONE_THRESHOLDS)?List.of(Stage.MARKET_SQUARE,Stage.CIVIC_LANDMARKS,Stage.WATERWORKS,Stage.VEHICLE_STREETS,Stage.MINOR_STREETS)
             .stream().filter(x->!d.has(x)&&!attempted.contains(x)).findFirst():d.next();
         if(stage.isEmpty()||attempted.contains(stage.get()))return;
         try{
@@ -60,13 +60,14 @@ public final class CapitalBuildPipeline {
                 case MARKET_SQUARE->CapitalCivicSquareFinish.begin(l);
                 case CIVIC_LANDMARKS->CapitalCivicConstruction.begin(l);
                 case WATERWORKS->CapitalWaterConstruction.begin(l);
+                case MINOR_STREETS->CapitalMinorStreetStage.begin(l);
             };
             LOG.info("GODONE_CAPITAL_PIPELINE stage={} queued={}",stage.get(),queued);
         }catch(Exception ex){LOG.error("GODONE_CAPITAL_PIPELINE_BLOCKED stage={}",stage.get(),ex);}
     }
     private static boolean busy(MinecraftServer s){
         return CapitalConstruction.running(s)||CapitalRebuild.running(s)||CapitalStreetscape.running(s)||
-               CapitalDensityExpansion.running(s)||CapitalCityLife.running(s)||CapitalMasonryQuarter.running(s)||CapitalFabricConstruction.running(s)||CapitalStonesetFinish.running(s)||CapitalCarriageConstruction.running(s)||CapitalCivicConstruction.running(s);
+               CapitalDensityExpansion.running(s)||CapitalCityLife.running(s)||CapitalMasonryQuarter.running(s)||CapitalFabricConstruction.running(s)||CapitalStonesetFinish.running(s)||CapitalCarriageConstruction.running(s)||CapitalCivicConstruction.running(s)||CapitalMinorStreetStage.running(s);
     }
     private static boolean readyOriginalWall(ServerLevel l){
         var claims=TerritoryHundredRuntime.claims(l.getServer());var route=TerritoryHundredRuntime.roadNetwork(l.getServer());
