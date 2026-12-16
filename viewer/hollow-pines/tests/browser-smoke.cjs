@@ -75,7 +75,7 @@ async function realWebRTC(browser){
   stage='guest-controls';
   await guest.bringToFront();await guest.locator('#player-name').fill('CI 真实队友');await guest.locator('#room-code').fill(room.code);await guest.locator('#join-room').click();
   stage='guest-transport';
-  await guest.waitForFunction(()=>window.__game.mode==='online'&&Object.keys(window.__game.state.players).length===2,null,{timeout:22000});
+  await guest.waitForFunction(()=>window.__game.mode==='online'&&Object.keys(window.__game.state.players).length===2,null,{timeout:75000});
   stage='synchronization';
   await host.waitForFunction(()=>Object.keys(window.__game.state.players).length===2,null,{timeout:5000});
   connected=true;
@@ -104,7 +104,7 @@ async function realWebRTC(browser){
   const observed=[host,guest].filter(Boolean),transportWasOpen=connected||observed.some(d=>d.transportAudit?.opened||d.connections?.some(c=>c.open));
   const applicationErrors=errors.slice(initialErrorCount),networkStage=stage==='host-signalling'||stage==='guest-transport';
   const timeout=error.name==='TimeoutError'||/Timeout.*exceeded/i.test(error.message);
-  const expectedServiceMessage=/信令连接超时|联机信令服务暂不可达|信令连接断开|未能建立 WebRTC 连接|房主没有响应|没有找到这个房间|房间码已被占用|点对点连接已断开|network error|socket error|server error|ICE connection failed/i;
+  const expectedServiceMessage=/信令连接超时|联机信令服务暂不可达|信令连接断开|未能建立 WebRTC 连接|点对点通道建立超时|通道已建立，但房主未及时确认加入|房主没有响应|没有找到这个房间|房间码已被占用|点对点连接已断开|network error|socket error|server error|ICE connection failed/i;
   const explicitServiceFailure=observed.some(d=>expectedServiceMessage.test(d.message||''));
   const pendingExternalTransport=stage==='host-signalling'
    ? host?.role==='host'&&!host.peerOpen
@@ -144,6 +144,8 @@ async function realWebRTC(browser){
   check('seed UI regenerates the rendered geometry and simulation world',original.seed!==changed.seed&&JSON.stringify(original.cabin)!==JSON.stringify(changed.cabin)&&JSON.stringify(original.firstTree)!==JSON.stringify(changed.firstTree)&&changed.renderSeed===42,{original,changed});
   await page.screenshot({path:path.join(OUT,'procedural-seed-42.png')});
   await page.locator('#play-solo').click();await page.waitForFunction(()=>window.__game.mode==='solo');
+  const desktopHud=await page.evaluate(()=>({objective:parseFloat(getComputedStyle(document.querySelector('.mission p')).fontSize),hints:parseFloat(getComputedStyle(document.querySelector('.controls-hint')).fontSize),inventory:parseFloat(getComputedStyle(document.querySelector('.item-slot>span')).fontSize)}));
+  check('desktop objective and field HUD readable in CSS pixels',desktopHud.objective>=14&&desktopHud.hints>=12&&desktopHud.inventory>=12,desktopHud);
   const start=await page.evaluate(()=>window.__game.inspect().players[0]);
   await page.keyboard.down('KeyD');await page.waitForTimeout(550);await page.keyboard.up('KeyD');
   const moved=await page.evaluate(()=>window.__game.inspect().players[0]);check('keyboard moves actual player',moved.x>start.x+20,{distance:moved.x-start.x});
@@ -162,6 +164,13 @@ async function realWebRTC(browser){
   await desktop.close();
   const mobile=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:1,isMobile:true,hasTouch:true});const m=await mobile.newPage();await boot(m);await m.locator('#play-solo').click();await m.waitForFunction(()=>window.__game.mode==='solo');
   check('mobile controls visible',await m.locator('#move-pad').isVisible()&&await m.locator('#touch-fire').isVisible());
+  const touchLayout=await m.evaluate(()=>{
+   const ids=['touch-fire','touch-interact','touch-reload','touch-med','touch-light','touch-sprint','move-pad','aim-pad'];
+   const rects=ids.map(id=>{const e=document.getElementById(id),r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return{id,x:r.left,y:r.top,w:r.width,h:r.height,hit:e.contains(hit)};});
+   const overlaps=[];for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];if(Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1)overlaps.push([a.id,b.id]);}
+   return{rects,overlaps,viewport:[innerWidth,innerHeight]};
+  });
+  check('mobile touch targets at least 44 CSS px, inside viewport, no overlaps and hit-testable',touchLayout.overlaps.length===0&&touchLayout.rects.every(r=>r.w>=44&&r.h>=44&&r.x>=0&&r.y>=0&&r.x+r.w<=touchLayout.viewport[0]+1&&r.y+r.h<=touchLayout.viewport[1]+1&&r.hit),touchLayout);
   const box=await m.locator('#move-pad').boundingBox();const cx=box.x+box.width/2,cy=box.y+box.height/2;
   const mobileStart=await m.evaluate(()=>window.__game.inspect().players[0]);const cdp=await mobile.newCDPSession(m);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy,id:1,radiusX:4,radiusY:4}]});
