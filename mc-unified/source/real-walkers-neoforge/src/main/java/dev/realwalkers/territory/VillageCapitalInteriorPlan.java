@@ -42,13 +42,17 @@ public final class VillageCapitalInteriorPlan {
     private VillageCapitalInteriorPlan(){}
     private static final int MAX_CELLS=2048;
     public static Plan plan(long seed,Collection<Survey> survey,Cell plaza,Collection<Gate> gates,Predicate<Cell> insideCurtain){
+        return plan(seed,survey,plaza,gates,insideCurtain,null);
+    }
+    public static Plan plan(long seed,Collection<Survey> survey,Cell plaza,Collection<Gate> gates,
+                       Predicate<Cell> insideCurtain,CapitalOrganicStreets.RoyalSite palace){
         Objects.requireNonNull(plaza);Objects.requireNonNull(insideCurtain);
         if(survey.size()>MAX_CELLS||gates.size()>24)throw new IllegalArgumentException("capital survey budget");
         var map=new TreeMap<Cell,Survey>();
         var inputCells=new HashSet<Cell>();
         for(var row:survey){
             if(!inputCells.add(row.cell()))throw new IllegalArgumentException("duplicate survey cell");
-            if(row.use()!=Use.PROTECTED&&insideCurtain.test(row.cell()))map.put(row.cell(),row);
+            if(row.use()!=Use.PROTECTED&&insideCurtain.test(row.cell())&&(palace==null||!palace.grounds().contains(row.cell())))map.put(row.cell(),row);
         }
         int usable=map.size(),min=Math.max(0,(int)Math.ceil(usable*.35)),max=(int)Math.floor(usable*.58);
         var lots=new TreeMap<Cell,Lot>();var roads=new TreeMap<Cell,Road>();
@@ -65,7 +69,10 @@ public final class VillageCapitalInteriorPlan {
             if(route.isEmpty())return new Plan(Status.GATE_DISCONNECTED,Map.of(),Map.of(),Set.of(),Map.of(),usable,min,max);
             paths.put(gate.id(),route);network.addAll(route);
         }
-        // Local grid offers 2x2 blocks between streets, with full blocks beside protected terrain.
+        if(palace!=null){
+            network.addAll(CapitalOrganicStreets.grow(seed,map,plaza,gates,network,palace));
+        }else{
+        // V1 layout retained only for safe migration of previously generated geometry.
         var options=new TreeSet<Cell>();
         for(Cell c:map.keySet()){
             if(Math.floorMod(c.x()-plaza.x(),3)==0||Math.floorMod(c.z()-plaza.z(),3)==0)options.add(c);
@@ -79,11 +86,14 @@ public final class VillageCapitalInteriorPlan {
                 if(options.contains(next)&&connect(map,c,s)&&network.add(next))frontier.addLast(next);
             }
         }
+        }
+        Set<Cell> main=new HashSet<>();paths.values().forEach(main::addAll);
+        if(palace!=null)main.addAll(CapitalOrganicStreets.route(map,palace.approach(),Set.of(plaza),Set.of(),seed,true));
         for(var c:network){
             var row=map.get(c);var joins=EnumSet.noneOf(Side.class);
             for(var s:Side.values())if(network.contains(c.move(s))&&connect(map,c,s))joins.add(s);
             boolean old=row.use()==Use.OLD_STREET||row.use()==Use.PLAZA;
-            roads.put(c,new Road(c,row.floorY(),joins,old,9));
+            roads.put(c,new Road(c,row.floorY(),joins,old,palace==null||main.contains(c)?9:5));
         }
         var candidates=new ArrayList<Cell>();
         for(var c:map.keySet())if(!network.contains(c)&&map.get(c).use()==Use.VACANT&&frontOf(c,map,network,seed)!=null)

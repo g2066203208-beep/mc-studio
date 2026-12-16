@@ -27,10 +27,12 @@ public final class CapitalConstruction {
     private static final TicketType<Long> TICKET=TicketType.create("godone_capital_interior",Long::compareTo);
     private static final Map<MinecraftServer,Job> JOBS=new IdentityHashMap<>();
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
-    private record Unit(String label,Set<Cell> plots,Map<BlockPos,BlockState> edits,Set<BlockPos> preserveExisting){}
+    static record Unit(String label,Set<Cell> plots,Map<BlockPos,BlockState> edits,Set<BlockPos> preserveExisting){}
     private record Change(BlockPos pos,BlockState old,BlockState state){}
     @SubscribeEvent public static void commands(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("godone_capital_construct").requires(s->s.hasPermission(2))
+            .then(Commands.literal("rebuild").executes(c->CapitalRebuild.command(c.getSource(),true)))
+            .then(Commands.literal("rebuild_preview").executes(c->CapitalRebuild.command(c.getSource(),false)))
             .then(Commands.literal("inspect").executes(c->start(c.getSource().getLevel(),false)))
             .then(Commands.literal("build").executes(c->start(c.getSource().getLevel(),true)))
             .then(Commands.literal("status").executes(c->{
@@ -160,8 +162,12 @@ public final class CapitalConstruction {
         }
         private void waiting(boolean advance){if(advance)wait=0;else if(++wait>600)throw new IllegalStateException("Timed out waiting for original city chunk");}
     }
-    private static List<Unit> compile(ServerLevel level,CapitalInteriorSurvey.Geometry g,Plan plan,Map<Cell,Survey> survey) throws Exception {
-        var layout=CapitalDistrictLayout.sites(plan,survey);
+    static List<Unit> compile(ServerLevel level,CapitalInteriorSurvey.Geometry g,Plan plan,Map<Cell,Survey> survey) throws Exception {
+        return compile(level,g,plan,survey,null);
+    }
+    static List<Unit> compile(ServerLevel level,CapitalInteriorSurvey.Geometry g,Plan plan,Map<Cell,Survey> survey,
+          CapitalOrganicStreets.RoyalSite royal) throws Exception {
+        var layout=CapitalDistrictLayout.sites(plan,survey,royal,level.getSeed());
         var roads=new TreeMap<Cell,LinkedHashSet<BlockPos>>();
         for(var r:plan.roads().values()){
             var positions=roads.computeIfAbsent(r.cell(),k->new LinkedHashSet<>());
@@ -186,6 +192,9 @@ public final class CapitalConstruction {
                         state=BlockStateParser.parseForBlock(level.registryAccess().lookupOrThrow(Registries.BLOCK),part.blockState(),false).blockState();
                         stateCache.put(part.blockState(),state);
                     }
+                    if(royal!=null&&site.place()==Place.MARKET&&local.y()==0&&
+                        (state.is(Blocks.STONE_BRICKS)||state.is(Blocks.COBBLESTONE)||state.is(Blocks.POLISHED_ANDESITE)))
+                        state=Blocks.BRICKS.defaultBlockState();
                     edits.put(at(site.anchor(),local.x(),floor+local.y(),local.z()),state);
                 }
                 for(var entrance:b.entrances()){
@@ -194,7 +203,7 @@ public final class CapitalConstruction {
                     var c=new Cell(site.anchor().x()+Math.floorDiv(a.x(),16),site.anchor().z()+Math.floorDiv(a.z(),16));
                     var street=c.move(streetFacing);
                     var route=roads.get(street);
-                    if(route==null)throw new IllegalStateException("No physical street for "+site.place());
+                    if(route==null)throw new IllegalStateException("No physical street for "+site.place()+" "+street);
                     int along=(streetFacing==Side.NORTH||streetFacing==Side.SOUTH)?Math.floorMod(a.x(),16):Math.floorMod(a.z(),16);
                     branch(route,street,floor,streetFacing.opposite(),along,1);
                     // Fill the porch mouth; the blueprint supplies the remainder of the path to the door.
@@ -206,7 +215,9 @@ public final class CapitalConstruction {
         var units=new ArrayList<Unit>();
         for(var e:roads.entrySet()){
             var edits=new LinkedHashMap<BlockPos,BlockState>();
-            for(var p:e.getValue())edits.put(p,Blocks.STONE_BRICKS.defaultBlockState());
+            boolean red=royal!=null&&(plan.roads().get(e.getKey()).clearWidth()==9||e.getKey().equals(g.plaza())||
+                                       CapitalOrganicStreets.distance(e.getKey(),royal.approach())<=1);
+            for(var p:e.getValue())edits.put(p,red?Blocks.BRICKS.defaultBlockState():Blocks.STONE_BRICKS.defaultBlockState());
             units.add(new Unit("STREET",Set.of(e.getKey()),edits,e.getValue()));
         }
         units.addAll(structures);
