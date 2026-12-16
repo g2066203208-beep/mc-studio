@@ -40,6 +40,8 @@ public final class FactionNightCamp {
         final List<BlockPos> spots;final Map<Walker,ArmorStand> seats=new HashMap<>();
         final Set<Walker> prayer=new HashSet<>();
         final Map<Walker,Long> individualPrayer=new HashMap<>();
+        final Map<Walker,BlockPos> prayerSpots=new HashMap<>();
+        long nextPrayerPlan;
         final Map<Walker,Long> lastStep=new HashMap<>();
         final Set<Walker> bed=new HashSet<>();
         final Map<Walker,BlockPos> sleepGoals=new HashMap<>();
@@ -211,13 +213,19 @@ public final class FactionNightCamp {
         if(c.members.stream().anyMatch(w->!w.isAlive()||w.isRemoved()||w.level()!=l)){end(c);return;}
         if(c.day!=NightCampClock.campDay(l.getDayTime())||local<NightCampClock.DUSK){packAtDawn(c,now);return;}
         if(defend(c,now))return;
+        if(c.fired&&local>=NightCampClock.NIGHT&&c.prayerSpots.isEmpty()&&now>=c.nextPrayerPlan){
+            c.nextPrayerPlan=now+33;
+            planPrayerStandings(c);
+        }
         var ready=new HashSet<Walker>();
         for(int i=0;i<c.members.size();i++){
-            var w=c.members.get(i);var p=choreSpot(c,i,local,now);
+            var w=c.members.get(i);
+            var prayerSpot=local>=NightCampClock.NIGHT&&!c.prayer.contains(w)?c.prayerSpots.get(w):null;
+            var p=prayerSpot!=null?prayerSpot:choreSpot(c,i,local,now);
             if(c.seats.containsKey(w)||w.getPose()==Pose.SLEEPING)continue;
             var approach=w.position().subtract(Vec3.atBottomCenterOf(p));
             boolean leavesFireClear=!w.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(c.fire).inflate(.10,0,.10));
-            boolean atSpot=approach.horizontalDistance()<=1.45&&Math.abs(approach.y)<1.1&&leavesFireClear&&
+            boolean atSpot=approach.horizontalDistance()<=(prayerSpot==null?1.45:.67)&&Math.abs(approach.y)<1.1&&leavesFireClear&&
                  (w!=c.host||w.distanceToSqr(c.fire.getCenter())<=8.6);
             if(!atSpot){
                 if(now-c.began>700&&!c.fired){end(c);return;}
@@ -255,7 +263,7 @@ public final class FactionNightCamp {
         if(c.prayerAt<0)c.prayerAt=now;
         for(int i=0;i<c.members.size();i++){
             var w=c.members.get(i);
-            if(c.prayer.contains(w)||!ready.contains(w)||now<c.prayerAt+(i*9L+Math.floorMod(w.getUUID().hashCode(),8)))continue;
+            if(c.prayer.contains(w)||!c.prayerSpots.containsKey(w)||!ready.contains(w)||now<c.prayerAt+(i*9L+Math.floorMod(w.getUUID().hashCode(),8)))continue;
             face(w,c.fire);
             var begun=c.individualPrayer.get(w);
             if(begun==null){
@@ -327,6 +335,63 @@ public final class FactionNightCamp {
             show(c,speaker,lines[c.lines]);c.bubbleListener=listener;c.lines++;c.nextLine=now+72;
             LOG.info("GODONE_FACTION_NIGHT_TALK exchange={} actor={}",c.lines,speaker.getUUID());
         }else if(c.lines>=4&&now>=c.nextLine)clearBubble(c);
+    }
+    /** Choose positions whose independent wards jointly cover the useful camp area. */
+    private static void planPrayerStandings(Camp c){
+        var wanted=new ArrayList<Vec3>();
+        wanted.add(c.fire.getCenter());
+        int minX=c.fire.getX(),maxX=minX,minZ=c.fire.getZ(),maxZ=minZ;
+        for(var p:c.spots){
+            minX=Math.min(minX,p.getX());maxX=Math.max(maxX,p.getX());
+            minZ=Math.min(minZ,p.getZ());maxZ=Math.max(maxZ,p.getZ());
+        }
+        // Cover the real work spots, their four body-clearance corners,
+        // and the links to the fire; do not invent unused rectangular corners.
+        var center=c.fire.getCenter();
+        for(var work:c.spots){
+            var at=Vec3.atBottomCenterOf(work);
+            for(double dx:new double[]{-.58,.58})for(double dz:new double[]{-.58,.58})wanted.add(at.add(dx,0,dz));
+            var delta=at.subtract(center);double length=delta.horizontalDistance();
+            if(length>.001){
+                var side=new Vec3(-delta.z/length,0,delta.x/length).scale(.42);
+                for(double t:new double[]{.25,.50,.75}){
+                    var mid=center.lerp(at,t);
+                    wanted.add(mid.add(side));wanted.add(mid.subtract(side));
+                }
+            }
+        }
+        var candidates=new ArrayList<BlockPos>();
+        for(int x=minX-1;x<=maxX+1;x++)for(int z=minZ-1;z<=maxZ+1;z++){
+            var p=new BlockPos(x,c.fire.getY(),z);
+            if(clear(c.level,p)&&p.distSqr(c.fire)>=2.0&&p.distSqr(c.fire)<=42)candidates.add(p);
+        }
+        var coverage=new HashMap<BlockPos,BitSet>();
+        for(var p:candidates){
+            var bits=new BitSet(wanted.size());
+            for(int j=0;j<wanted.size();j++){
+                var point=wanted.get(j);
+                if(Math.abs(point.x-p.getX()-.5)<=2.33&&Math.abs(point.z-p.getZ()-.5)<=2.33)bits.set(j);
+            }
+            coverage.put(p,bits);
+        }
+        var choices=new LinkedHashMap<Walker,BlockPos>();
+        for(int pass=0;pass<4;pass++)for(int i=0;i<c.members.size();i++){
+            var w=c.members.get((i+pass)%c.members.size());choices.remove(w);
+            var others=new BitSet();
+            for(var p:choices.values())others.or(coverage.get(p));
+            BlockPos best=null;double score=-Double.MAX_VALUE;
+            for(var p:candidates){
+                if(choices.values().stream().anyMatch(q->q.distSqr(p)<1.9))continue;
+                var extra=(BitSet)coverage.get(p).clone();extra.andNot(others);
+                double sc=extra.cardinality()*100-w.position().distanceToSqr(Vec3.atBottomCenterOf(p));
+                if(sc>score){score=sc;best=p;}
+            }
+            if(best==null)return;choices.put(w,best);
+        }
+        var combined=new BitSet();choices.values().forEach(p->combined.or(coverage.get(p)));
+        if(combined.cardinality()!=wanted.size())return; // no false assurance when the ground cannot support the full outline
+        c.prayerSpots.putAll(choices);
+        LOG.info("GODONE_CAMP_PERSONAL_WARD_PLAN members={} samplePoints={}",choices.size(),wanted.size());
     }
     private static BlockPos nearestSleep(Camp c,Walker w){
         var start=w.blockPosition();BlockPos best=null;double distance=Double.POSITIVE_INFINITY;
