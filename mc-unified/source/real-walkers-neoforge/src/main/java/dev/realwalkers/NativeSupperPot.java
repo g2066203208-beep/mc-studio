@@ -27,7 +27,7 @@ final class NativeSupperPot {
     private NativeSupperPot(){}
     static Item item(){return BuiltInRegistries.ITEM.get(ID);}
     static boolean place(ServerLevel l,Walker w,BlockPos pos){
-        if(!l.getBlockState(pos).isAir()||w.distanceToSqr(pos.getCenter())>9||
+        if(!l.getBlockState(pos).isAir()||w.distanceToSqr(pos.getCenter())>20.25||
                 !(w.getMainHandItem().getItem() instanceof BlockItem b)||!w.getMainHandItem().is(item()))return false;
         var ctx=new DirectionalPlaceContext(l,pos,Direction.NORTH,w.getMainHandItem(),Direction.UP);
         if(!ctx.getClickedPos().equals(pos)||!b.place(ctx).consumesAction())return false;
@@ -50,7 +50,7 @@ final class NativeSupperPot {
             r->r.id().equals(MUSHROOM)?0:1).thenComparing(r->r.id().toString()));
         for(var entry:recipes){
             var recipe=entry.value();
-            if(!"farmersdelight:cooking".equals(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).toString()))continue;
+            if(!ResourceLocation.parse("farmersdelight:cooking").equals(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType())))continue;
             var result=recipe.getResultItem(l.registryAccess());
             var ingredients=recipe.getIngredients();
             if(ingredients.isEmpty()||ingredients.size()>6||result.isEmpty()||!result.has(DataComponents.FOOD))continue;
@@ -76,7 +76,7 @@ final class NativeSupperPot {
     }
     private record MenuClick(AbstractContainerMenu menu,FakePlayer clicker){}
     private static MenuClick open(ServerLevel l,Walker w,BlockPos pos){
-        if(w.isSleeping()||!w.isAlive()||w.distanceToSqr(pos.getCenter())>9||inventory(l,w,pos)==null||
+        if(w.isSleeping()||!w.isAlive()||w.distanceToSqr(pos.getCenter())>20.25||inventory(l,w,pos)==null||
                 !(l.getBlockEntity(pos) instanceof MenuProvider provider))return null;
         UUID id=UUID.nameUUIDFromBytes(("godone/camp-kitchen/"+w.getUUID()).getBytes(StandardCharsets.UTF_8));
         // This owner only supplies the Player parameter the stock menu API requires.
@@ -92,7 +92,8 @@ final class NativeSupperPot {
         var click=open(l,w,pos);if(click==null)return false;
         int slot=plan.bowl()&&stage==plan.clicks().size()-1?7:stage;
         var actual=w.getMainHandItem();var unit=actual.copyWithCount(1);
-        if(!click.menu().getSlot(slot).mayPlace(unit))return false;
+        var target=click.menu().getSlot(slot);
+        if(!target.mayPlace(unit)||target.hasItem()&&!ItemStack.isSameItemSameComponents(target.getItem(),unit))return false;
         click.menu().setCarried(unit);
         click.menu().clicked(slot,0,ClickType.PICKUP,click.clicker());
         boolean used=click.menu().getCarried().isEmpty();
