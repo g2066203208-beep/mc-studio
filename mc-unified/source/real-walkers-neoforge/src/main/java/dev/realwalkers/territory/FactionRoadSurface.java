@@ -42,6 +42,7 @@ final class FactionRoadSurface {
             case PACKED_MUD->Blocks.PACKED_MUD;case COARSE_DIRT->Blocks.COARSE_DIRT;case ROOTED_DIRT->Blocks.ROOTED_DIRT;
             case SAND->Blocks.SAND;case SANDSTONE->Blocks.SANDSTONE;case SMOOTH_SANDSTONE->Blocks.SMOOTH_SANDSTONE;
             case OAK_PLANKS->Blocks.OAK_PLANKS;case SPRUCE_PLANKS->Blocks.SPRUCE_PLANKS;case STRIPPED_SPRUCE->Blocks.STRIPPED_SPRUCE_LOG;
+            case GRAVEL->Blocks.GRAVEL;case RED_BRICKS->Blocks.BRICKS;case GRANITE->Blocks.GRANITE;
             case STONE_BRICKS->Blocks.STONE_BRICKS;case ANDESITE->Blocks.ANDESITE;case COBBLESTONE->Blocks.COBBLESTONE;
         };
         return t==FactionRoadMaterials.Tile.STRIPPED_SPRUCE

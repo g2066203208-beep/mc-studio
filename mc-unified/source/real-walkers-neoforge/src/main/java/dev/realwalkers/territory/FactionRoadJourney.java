@@ -4,7 +4,7 @@ import static dev.realwalkers.territory.FactionRoadMaterials.Tile;
 
 /** Reusable, continuous plains-to-water-to-stone road profile. */
 public final class FactionRoadJourney {
-    public static final int LENGTH=192;
+    public static final int FIRST=-48,END=240,LENGTH=END-FIRST;
     public static final int WATER_START=91,WATER_END=116;
     public static final int BRIDGE_START=87,BRIDGE_END=120;
     private FactionRoadJourney(){}
@@ -28,6 +28,20 @@ public final class FactionRoadJourney {
         if(side>FactionRoadGraph.OUTER_HALF_WIDTH)return null;
         double n=FactionRoadMaterials.blendNoise(x,z,9,seed);
         double fleck=FactionRoadMaterials.blendNoise(x,z,4,seed^0x6d2b79f5L);
+        if(s<0){
+            double fade=(s+23)/22.0+(n-.5)*.6;
+            if(fade>.75)return FactionRoadMaterials.naturalPlains(x,z,s,lane,seed);
+            if(side>5&&n<.62)return null;
+            if(fade>.43)return fleck<.56?Tile.GRAVEL:Tile.COARSE_DIRT;
+            return side>=4&&n<.63?Tile.COBBLESTONE:fleck<.79?Tile.GRAVEL:Tile.ANDESITE;
+        }
+        if(s>=192){
+            if(side>5&&n<.68)return null;
+            double t=(s-194)/21.0+(n-.5)*.42;
+            if(t<.36)return side>=4?Tile.ANDESITE:Tile.STONE_BRICKS;
+            if(t<.63)return fleck<.55?Tile.GRANITE:Tile.STONE_BRICKS;
+            return side>=4||fleck>.78?Tile.GRANITE:Tile.RED_BRICKS;
+        }
         if(s>=BRIDGE_START&&s<=BRIDGE_END){
             if(side>5)return null;
             if(side==5||s==BRIDGE_START||s==BRIDGE_END)return s==BRIDGE_START||s==BRIDGE_END?Tile.SANDSTONE:Tile.STRIPPED_SPRUCE;

@@ -4,7 +4,7 @@ package dev.realwalkers.territory;
 public final class FactionRoadMaterials {
     public enum Style { EARTH, SAND, TIMBER, STONE }
     public enum Tile { PACKED_MUD, COARSE_DIRT, ROOTED_DIRT, SAND, SANDSTONE, SMOOTH_SANDSTONE,
-        OAK_PLANKS, SPRUCE_PLANKS, STRIPPED_SPRUCE, STONE_BRICKS, ANDESITE, COBBLESTONE }
+        OAK_PLANKS, SPRUCE_PLANKS, STRIPPED_SPRUCE, STONE_BRICKS, ANDESITE, COBBLESTONE, GRAVEL, RED_BRICKS, GRANITE }
     public static final int SHOWCASE_START=96, SHOWCASE_LENGTH=80;
     private static final int[] SEAM={0,-2,-4,-2,0,2,4};
     private static final Style[] STYLES=Style.values();

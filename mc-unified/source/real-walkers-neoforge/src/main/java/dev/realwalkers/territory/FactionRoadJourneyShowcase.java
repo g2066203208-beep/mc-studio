@@ -25,12 +25,12 @@ public final class FactionRoadJourneyShowcase {
            !l.dimension().equals(Level.OVERWORLD)||!(l.getChunkSource().getGenerator() instanceof FlatLevelSource))return;
         if(last!=l){last=l;FINISHED.clear();}
         int budget=3;
-        for(int cx=X>>4;cx<=(X+FactionRoadJourney.LENGTH-1)>>4;cx++)for(int cz=(Z-26)>>4;cz<=(Z+26)>>4;cz++){
+        for(int cx=(X+FactionRoadJourney.FIRST)>>4;cx<=(X+FactionRoadJourney.END-1)>>4;cx++)for(int cz=(Z-26)>>4;cz<=(Z+26)>>4;cz++){
             long key=ChunkPos.asLong(cx,cz);
             if(FINISHED.contains(key)||l.getChunkSource().getChunkNow(cx,cz)==null)continue;
             FINISHED.add(key);
             int placed=0;
-            for(int x=Math.max(X,cx*16);x<Math.min(X+FactionRoadJourney.LENGTH,cx*16+16);x++)
+            for(int x=Math.max(X+FactionRoadJourney.FIRST,cx*16);x<Math.min(X+FactionRoadJourney.END,cx*16+16);x++)
                 for(int z=Math.max(Z-26,cz*16);z<=Math.min(Z+26,cz*16+15);z++){
                     int s=x-X,d=z-Z,center=FactionRoadJourney.center(s),lane=d-center;
                     // Protect other placements. Only virgin grass in this reserved showcase is eligible.
@@ -48,7 +48,7 @@ public final class FactionRoadJourneyShowcase {
                     }
                     if(tile==null&&sand)tile=FactionRoadMaterials.Tile.SAND;
                     if(tile==null)continue;
-                    if(tile==FactionRoadMaterials.Tile.SAND&&!l.getBlockState(p.below()).isFaceSturdy(l,p.below(),net.minecraft.core.Direction.UP))continue;
+                    if((tile==FactionRoadMaterials.Tile.SAND||tile==FactionRoadMaterials.Tile.GRAVEL)&&!l.getBlockState(p.below()).isFaceSturdy(l,p.below(),net.minecraft.core.Direction.UP))continue;
                     if(l.setBlock(p,FactionRoadSurface.block(tile,true),3))placed++;
                 }
             if(placed>0&&FINISHED.size()%5==0)com.mojang.logging.LogUtils.getLogger().info("GODONE_ROAD_JOURNEY_CHUNKS count={}",FINISHED.size());
