@@ -80,3 +80,8 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 - 接续先读 [发行门槛](HOLLOW_PINES_RELEASE_PLAN.md) 和 [进度台账](HOLLOW_PINES_PROGRESS.md)，再读该源码目录 README、QA 和 SOURCES。区分逻辑、真实 WebGL、真实联机与线上验证。
 - 本轮已建立真实 Three.js 网格、种子高度场/植被/据点/人物、2–4 人房主权威协议和真实任务控制器；v0.3 正在整合昼夜、声音和无突现敌人。公开信令成功不等于 DataChannel 成功，当前不能声称联机或性能达标。
 - 每小时续作已获授权并启用；有独立环境/权限/配额限制时如实保存阻塞。复用既有 Pages 流程，检查队列、避免取消其他任务或重复发布。
+
+
+### Hollow Pines v0.3 部署后接续（2026-12-17）
+
+PR #208 已合并，游戏部署源码 `07c9fa57b92aefc9002deed6d79081fa2b94c495`，Actions `49863175632` build/deploy success。正式路径 https://g2066203208-beep.github.io/mc-studio/hollow-pines/ 实际可玩；16个资源HTTP/哈希核验通过。23项浏览器检查和同一CI主机两个隔离客户端的真实WebRTC移动/共享物资通过；这不包括跨设备/NAT/四人完整游戏。性能、现有树冠/人物可读性、存档/长期生存、音频听感和实体设备仍未通过。每小时续作已启用。后续从最新main的新分支继续，先读 `docs/HOLLOW_PINES_PROGRESS.md` 和 `HOLLOW_PINES_NETWORK_FOLLOWUP.md`；证据在 `docs/hollow-pines-evidence/`。本次部署后仅补docs，不再触发Pages；下一次实际源码改进按既有发布流程一次合并。

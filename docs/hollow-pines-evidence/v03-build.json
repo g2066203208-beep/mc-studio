@@ -1,6 +1,6 @@
 {
   "version": "0.3.0",
-  "scope": "Local source and independent production build; no online or native hardware pass implied",
+  "scope": "Reproducible source/build checks; see separate CI and post-deployment evidence for online and real browser scope",
   "sourceManifestSHA256": "aeb1d8e44754ec3eec910114d62fa484bd0e772ef1acf6b1381237704e2d7bb0",
   "install": "npm ci --ignore-scripts --no-audit --no-fund PASS,7 packages",
   "build": "npm run build PASS",
@@ -159,6 +159,51 @@
       "path": "world3d.js",
       "bytes": 45285,
       "sha256": "a45057a92e89947f4fd2d049d654590d0482ccd617d516b32e3a4b3a3d815955"
+    }
+  ],
+  "preMergeManualScreenshots": [
+    {
+      "file": "hollow-pines-v03-day-local.jpg",
+      "sha256": "f4fab7301975f23cf3c0a5866b4595fafd396f5b694ac7dbc378f65f0cb75afc"
+    },
+    {
+      "file": "hollow-pines-v03-night-local.jpg",
+      "sha256": "a2d95ea40f4086292d28a51c2056f7070e9230008ed1668da3a7121cad1c0b50"
+    }
+  ],
+  "merge": "07c9fa57b92aefc9002deed6d79081fa2b94c495",
+  "actionsRun": 49863175632,
+  "deployment": {
+    "status": "success",
+    "run": 49863175632,
+    "buildJob": 153653169501,
+    "deployJob": 153660876197,
+    "liveVersion": "0.3.0",
+    "liveCommit": "07c9fa57b92aefc9002deed6d79081fa2b94c495",
+    "onlineResourceReport": "v03-online-resources.json",
+    "onlineBrowserReport": "v03-online-browser.json"
+  },
+  "ci": {
+    "browserChecks": 23,
+    "result": "PASS",
+    "rawBrowserReport": "ci-browser-report.json",
+    "rawWebRTCReport": "ci-webrtc-report.json",
+    "realTwoContexts": "PASS on same CI host; not cross-device/NAT/four-player/full-campaign",
+    "mobile": "Chromium touch emulation only",
+    "performance": "not accepted; SwiftShader sample low/pixel 720x450 6.1FPS/164ms"
+  },
+  "screenshots": [
+    {
+      "path": "v03-online-day.jpg",
+      "sha256": "c3847ceeb9ffbf682b283ef13cf3994782f5e9fcb3388aa935b28d67c6e4c8a4"
+    },
+    {
+      "path": "v03-ai-night-gameplay.jpg",
+      "sha256": "5b581e7cdc7edfc663d2ee4a24056f3df69b4c5e2832f48ff90a1a5c5449c844"
+    },
+    {
+      "path": "v03-ai-ending-local.jpg",
+      "sha256": "40418eb00677a421bbb8b0de32e19a9a8e8c780aaecda266e600efaa19117e2e"
     }
   ]
 }

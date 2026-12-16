@@ -1,0 +1,120 @@
+{
+  "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/",
+  "commit": "07c9fa57b92aefc9002deed6d79081fa2b94c495",
+  "status": "PASS",
+  "resources": [
+    {
+      "path": "index.html",
+      "status": 200,
+      "bytes": 9940,
+      "sha256": "9aab8e409e8a5c3dbb9684aef1dcbb6b6fbac77d984b80e68da6f7ddf2d2744e",
+      "matchesSource": null
+    },
+    {
+      "path": "build-info.json",
+      "status": 200,
+      "bytes": 649,
+      "sha256": "a69059e62bff4172e0b0da2de3040658a39abce7157fe07211b926cda4e5d946",
+      "matchesSource": null
+    },
+    {
+      "path": "client.js",
+      "status": 200,
+      "bytes": 42500,
+      "sha256": "2a6fa4398b9e367c7b95fb61edec45829cd72fefb66640d4ae901dcc5fe2de23",
+      "matchesSource": true
+    },
+    {
+      "path": "shared.js",
+      "status": 200,
+      "bytes": 30891,
+      "sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+      "matchesSource": true
+    },
+    {
+      "path": "network.js",
+      "status": 200,
+      "bytes": 11796,
+      "sha256": "a3baf3475bb1900a37501fda86e265383700ea3523240466853b92ab21cd35bc",
+      "matchesSource": true
+    },
+    {
+      "path": "render.js",
+      "status": 200,
+      "bytes": 34257,
+      "sha256": "81c3bcb28c65e4f8871b5db1d400f3670a53f3ad8b5cbf195780fa2671a150f0",
+      "matchesSource": true
+    },
+    {
+      "path": "world3d.js",
+      "status": 200,
+      "bytes": 45285,
+      "sha256": "a45057a92e89947f4fd2d049d654590d0482ccd617d516b32e3a4b3a3d815955",
+      "matchesSource": true
+    },
+    {
+      "path": "audio.js",
+      "status": 200,
+      "bytes": 21429,
+      "sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+      "matchesSource": true
+    },
+    {
+      "path": "vendor/three/three.module.min.js",
+      "status": 200,
+      "bytes": 338908,
+      "sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6",
+      "matchesSource": null
+    },
+    {
+      "path": "vendor/peerjs.min.js",
+      "status": 200,
+      "bytes": 86948,
+      "sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
+      "matchesSource": null
+    },
+    {
+      "path": "assets/pbr/bark_brown_02_rough_1k.jpg",
+      "status": 200,
+      "bytes": 337946,
+      "sha256": "68125592de36e15bae7aa6db85c4d135aeb7e5653199ba226483a70f6d69837d",
+      "matchesSource": true
+    },
+    {
+      "path": "assets/pbr/forrest_ground_01_diff_1k.jpg",
+      "status": 200,
+      "bytes": 833711,
+      "sha256": "3dd6875cb3908e022a3c45ebbffa5e84c670ff2691fbbb6dc9ea4bff88523800",
+      "matchesSource": true
+    },
+    {
+      "path": "assets/pbr/bark_brown_02_diff_1k.jpg",
+      "status": 200,
+      "bytes": 659592,
+      "sha256": "920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a",
+      "matchesSource": true
+    },
+    {
+      "path": "assets/pbr/bark_brown_02_nor_gl_1k.jpg",
+      "status": 200,
+      "bytes": 1015623,
+      "sha256": "0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857",
+      "matchesSource": true
+    },
+    {
+      "path": "assets/pbr/forrest_ground_01_rough_1k.jpg",
+      "status": 200,
+      "bytes": 257165,
+      "sha256": "30d8b56a03d7b12da16f58011b675662a40e58e1cdc768119a5f03968140058c",
+      "matchesSource": true
+    },
+    {
+      "path": "assets/pbr/forrest_ground_01_nor_gl_1k.jpg",
+      "status": 200,
+      "bytes": 1428763,
+      "sha256": "32528a7cdee962cc0b248ee4023a74d0df175737ea90e1eb425122351e0bdab4",
+      "matchesSource": true
+    }
+  ],
+  "note": "HTTP/source verification, independently followed by real browser gameplay; not hardwareperformance proof."
+}
