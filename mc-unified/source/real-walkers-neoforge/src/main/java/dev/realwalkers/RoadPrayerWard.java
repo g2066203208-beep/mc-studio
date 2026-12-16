@@ -68,7 +68,7 @@ public final class RoadPrayerWard {
         var sprite=dev.realwalkers.territory.TerritoryHundredRuntime.claims(level.getServer()).stream()
             .filter(c->c.id().equals(npc.social.faction)).findFirst()
             .map(c->dev.realwalkers.territory.TerritoryNativeItems.sprite(c.banner())).orElse(null);
-        sites.put(npc.getUUID(),new Footprint(FactionNightCamp.wardHousehold(npc),deity,FactionNightCamp.wardEnvelope(npc),
+        sites.put(npc.getUUID(),new Footprint(FactionNightCamp.wardHousehold(npc),deity,new PrayerPerimeter.Prayer(npc.getX(),npc.getZ(),3.0),
             npc.getY(),color.getTextureDiffuseColor(),sprite));
         publish();return true;
     }
