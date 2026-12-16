@@ -43,6 +43,8 @@ public final class FactionRoadJourneyShowcase {
                     int oldLane=d-FactionRoadJourneyV1.center(s);
                     // Recognize the exact previous showcase block, not an entire block type or area.
                     var previous=oldEngineered?FactionRoadJourneyV1.road(s,oldLane,x,z,l.getSeed()):null;
+                    // The V1 shore builder filled bare apron columns with sand after computing the road.
+                    if(previous==null&&oldEngineered&&!canal&&sand)previous=FactionRoadMaterials.Tile.SAND;
                     if(!l.getBlockState(p.above()).isAir()||!l.getBlockState(p.above(2)).isAir()
                        ||!l.getBlockState(p.above(3)).isAir())continue;
                     if(tile==null&&!canal&&sand)tile=FactionRoadMaterials.Tile.SAND;
