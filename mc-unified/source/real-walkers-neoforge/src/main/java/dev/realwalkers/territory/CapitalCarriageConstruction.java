@@ -91,7 +91,7 @@ public final class CapitalCarriageConstruction {
     private static final List<String> JAMB=List.of("polished_andesite","polished_andesite","stone_bricks","stone_bricks");
     private static final int[] DX={1,0,-1,0}, DZ={0,1,0,-1};
     private record Layout(Plan route,Map<ChunkPos,Map<Point,BlockState>> streets,
-                          Map<ChunkPos,List<CapitalGateThroatSelector.Edit>> trim){}
+                          Map<ChunkPos,List<CapitalGateThroatSelector.Edit>> trim,Set<String> singleLane){}
     private static Layout design(List<Gate> entries,Point market,Map<Point,Integer> survey,
                                  Map<Point,CapitalGateThroatSelector.Column> columns){
         var work=new LinkedHashMap<ChunkPos,Map<Point,BlockState>>();
@@ -112,8 +112,19 @@ public final class CapitalCarriageConstruction {
                 }
             }else corrected.add(gate);
         }
-        var p=network(corrected,market,(x,z)->survey.getOrDefault(new Point(x,z),0),3,4);
-        if(!p.fullNetwork()||p.joins().size()<2)return new Layout(p,work,trim);
+        Ground ground=(x,z)->survey.getOrDefault(new Point(x,z),0);
+        var primary=network(corrected,market,ground,3,4);
+        var joins=new ArrayList<>(primary.joins());var blocked=new ArrayList<String>();var single=new TreeSet<String>();
+        for(var gate:corrected){
+            if(!primary.blocked().contains(gate.id()))continue;
+            // Never advertise two-lane traffic here. A 5-wide branch with 7-wide bends can
+            // serve a single vehicle; actual Trotting-Wagons driving remains separate QA.
+            var p2=network(List.of(gate),market,ground,2,3);
+            if(p2.fullNetwork()){joins.addAll(p2.joins());single.add(gate.id());}
+            else blocked.add(gate.id());
+        }
+        var p=new Plan(joins,blocked);
+        if(!p.fullNetwork()||p.joins().size()<2)return new Layout(p,work,trim,single);
         var marks=new HashMap<Point,Integer>();
         for(var j:p.joins())for(var center:j.route().centers()){
             for(int u=-4;u<=4;u++)for(int v=-4;v<=4;v++){
@@ -126,7 +137,7 @@ public final class CapitalCarriageConstruction {
             if((pt.x()>>4)==(market.x()>>4)&&(pt.z()>>4)==(market.z()>>4))return;
             work.computeIfAbsent(new ChunkPos(pt.x()>>4,pt.z()>>4),k->new HashMap<>()).put(pt,b);
         });
-        return new Layout(p,work,trim);
+        return new Layout(p,work,trim,single);
     }
     private static boolean isExpected(ServerLevel l,CapitalGateThroatSelector.Edit a,BlockPos p){
         return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock()).toString()
@@ -152,7 +163,7 @@ public final class CapitalCarriageConstruction {
                 if(layout==null){
                     if(!search.isDone())return false;
                     layout=search.join();
-                    LOG.info("GODONE_CARRIAGE_CLEARANCE links={} blocked={}",layout.route.joins().stream().map(j->j.from()+":"+j.route().centers().size()).toList(),layout.route.blocked());
+                    LOG.info("GODONE_CARRIAGE_CLEARANCE links={} singleLane={} blocked={}",layout.route.joins().stream().map(j->j.from()+":"+j.route().centers().size()).toList(),layout.singleLane,layout.route.blocked());
                     for(var entry:layout.trim.entrySet()){
                         var c=entry.getKey();var nativeChunk=l.getChunk(c.x,c.z);
                         // Recheck every expected profile before cutting either protrusion.

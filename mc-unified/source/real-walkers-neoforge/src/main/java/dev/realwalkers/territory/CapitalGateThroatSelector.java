@@ -41,7 +41,14 @@ public final class CapitalGateThroatSelector {
                 Point point=new Point(x,z);
                 blockers.put(point,new Blocker(point,along,c));
             }
-            if(!okay||blockers.size()!=2)continue;
+            if(!okay)continue;
+            var shifted=new Gate(original.id(),center,original.inward());
+            if(blockers.isEmpty()){
+                var existing=network(List.of(shifted),market,installed,straightHalf,turningHalf);
+                if(existing.fullNetwork())return Optional.of(new Fix(shifted,List.of(),existing.joins().getFirst().route()));
+                continue;
+            }
+            if(blockers.size()!=2)continue;
             var two=new ArrayList<>(blockers.values());
             if(two.get(0).along!=-two.get(1).along)continue;
             int lateral0=(two.get(0).point.x()-center.x())*rightX+(two.get(0).point.z()-center.z())*rightZ;
