@@ -190,9 +190,9 @@ public final class CapitalConstruction {
                 !g.ward().contains(p.getX()+.5,p.getY()+.5,p.getZ()+.5))
                 throw new IllegalStateException("Construction exceeds its lot: "+p);
             if(old.equals(after))continue;
-            if(u.preserveExisting.contains(p)&&CapitalInteriorSurvey.isStoneStreet(old))continue;
+            if(u.preserveExisting.contains(p)&&CapitalInteriorSurvey.isOriginalPaving(old))continue;
             if(l.getBlockEntity(p)!=null||!old.getFluidState().isEmpty()|| (p.getY()==y
-                ? !CapitalInteriorSurvey.isKnownGround(old)||CapitalInteriorSurvey.isStoneStreet(old)
+                ? !CapitalInteriorSurvey.isKnownGround(old)||CapitalInteriorSurvey.isOriginalPaving(old)
                 : !old.isAir()&&!old.is(Blocks.SHORT_GRASS)&&!old.is(Blocks.FERN)))
                 throw new IllegalStateException("Existing block protected at "+p+" in "+u.label+" ("+old+")");
             if(u.preserveExisting.contains(p)&&(!l.isEmptyBlock(p.above())||!l.isEmptyBlock(p.above(2))))

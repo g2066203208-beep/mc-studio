@@ -81,7 +81,7 @@ public final class CapitalInteriorSurvey {
                 var base=new BlockPos(x0(c)+x,floor,z0(c)+z);
                 var bottom=nativeChunk.getBlockState(base);
                 if(!isKnownGround(bottom)||!bottom.getFluidState().isEmpty()){obstacle=true;break;}
-                boolean isRoad=isStoneStreet(bottom);
+                boolean isRoad=isOriginalPaving(bottom);
                 if(isRoad)paving++;
                 if(x>=4&&x<=11&&z>=4&&z<=11&&(isRoad||bottom.is(Blocks.DIRT_PATH)))centerRoad++;
                 for(int h=1;h<=5;h++){
@@ -123,7 +123,11 @@ public final class CapitalInteriorSurvey {
         return new Result(proposed,inner.size(),loaded,protectedCells,inner.size()-loaded,List.copyOf(fromGates));
     }
     static boolean isKnownGround(BlockState s){
-        return isStoneStreet(s)||s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.COARSE_DIRT)||s.is(Blocks.DIRT_PATH)||s.is(Blocks.ROOTED_DIRT)||s.is(Blocks.PACKED_MUD);
+        return isOriginalPaving(s)||s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.COARSE_DIRT)||s.is(Blocks.DIRT_PATH)||s.is(Blocks.ROOTED_DIRT)||s.is(Blocks.PACKED_MUD);
+    }
+    static boolean isOriginalPaving(BlockState s){
+        return isStoneStreet(s)||s.is(Blocks.SANDSTONE)||s.is(Blocks.SMOOTH_SANDSTONE)||s.is(Blocks.SAND)
+            ||s.is(Blocks.OAK_PLANKS)||s.is(Blocks.SPRUCE_PLANKS)||s.is(Blocks.STRIPPED_SPRUCE_LOG);
     }
     static boolean isStoneStreet(BlockState s){
         return s.is(Blocks.STONE_BRICKS)||s.is(Blocks.SMOOTH_STONE)||s.is(Blocks.POLISHED_ANDESITE)||s.is(Blocks.COBBLESTONE);
