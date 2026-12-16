@@ -15,17 +15,26 @@ public final class FactionRoadJourney {
     private static int naturalCenter(int s){
         return (int)Math.round(4*Math.sin(s*.061)+2*Math.sin(s*.019+1));
     }
+    public static final int BANK_EXTENT=34;
+    private static double channelCenter(int z){
+        return 103.5+3.5*Math.sin(z*.095)+1.25*Math.sin(z*.20);
+    }
+    private static double halfWater(int z){
+        double cap=Math.max(0,(Math.abs(z)-17)/16.0);
+        return 11.5-7.5*cap*cap+1.0*Math.sin(z*.17+.7);
+    }
     public static boolean water(int s,int z){
-        // Two gently ragged banks, signaled by a much deeper sand apron.
-        int shift=(int)Math.round(2*Math.sin(z*.13)+Math.cos(z*.071));
-        return Math.abs(z)<=26&&s>=WATER_START+shift&&s<=WATER_END+shift;
+        return Math.abs(z)<=32&&Math.abs(s-channelCenter(z))<=halfWater(z);
     }
     public static boolean sandApron(int s,int z,long seed){
-        if(Math.abs(z)>22)return false;
-        double wave=FactionRoadMaterials.blendNoise(s,z,11,seed);
-        boolean west=s>59+(int)(13*wave)&&s<WATER_START+3;
-        boolean east=s>WATER_END-3&&s<139+(int)(14*wave);
-        return west||east;
+        if(Math.abs(z)>BANK_EXTENT)return false;
+        double n=FactionRoadMaterials.blendNoise(s,z,7,seed);
+        return Math.abs(s-channelCenter(z))<=halfWater(z)+1.1+3.2*n;
+    }
+    public static boolean meadow(int s,int lane,int x,int z,long seed){
+        if(s>133||Math.abs(lane)<8||Math.abs(lane)>15)return false;
+        return FactionRoadMaterials.blendNoise(x,z,5,seed^0x2af97a31L)>.77
+            && FactionRoadMaterials.blendNoise(x,z,13,seed^0x4009ab31L)>.47;
     }
     public static Tile road(int s,int lane,int x,int z,long seed){
         int side=Math.abs(lane);
@@ -47,14 +56,17 @@ public final class FactionRoadJourney {
             double fade=(s+23)/22.0+(n-.5)*.6;
             if(fade>.75)return FactionRoadMaterials.naturalPlains(x,z,s,lane,seed);
             if(side>5&&n<.62)return null;
-            if(fade>.43)return fleck<.56?Tile.GRAVEL:Tile.COARSE_DIRT;
-            return side>=4&&n<.63?Tile.COBBLESTONE:fleck<.79?Tile.GRAVEL:Tile.ANDESITE;
+            if(fade>.43)return fleck<.69?Tile.GRAVEL:Tile.COARSE_DIRT;
+            return side==5&&n<.28?Tile.COBBLESTONE:fleck>.90?Tile.ANDESITE:Tile.GRAVEL;
         }
         if(s<BRIDGE_START){
-            if(side>5){if(!sandApron(s,z-center(s),seed))return FactionRoadMaterials.naturalPlains(x,z,s,lane,seed);return null;}
+            if(side>5){if(!sandApron(s,lane+center(s),seed))return FactionRoadMaterials.naturalPlains(x,z,s,lane,seed);return null;}
             double sand=(s-53)/27.0+(n-.5)*.36+(side-.5)*.017;
-            if(sand<.44)return FactionRoadMaterials.naturalPlains(x,z,s,lane,seed);
-            if(sand<.65)return n<.55?Tile.COARSE_DIRT:Tile.SANDSTONE;
+            if(sand<.44){
+                // Worn track reads as one earthy surface rather than painted patches.
+                return side>=5&&n<.50?Tile.COARSE_DIRT:fleck<.17?Tile.ROOTED_DIRT:Tile.PACKED_MUD;
+            }
+            if(sand<.65)return n<.59?Tile.PACKED_MUD:Tile.SANDSTONE;
             return side>=4||fleck>.64?Tile.SAND:n<.48?Tile.SANDSTONE:Tile.SMOOTH_SANDSTONE;
         }
         // Short apron between bridge and the straight, full-width stone header.
