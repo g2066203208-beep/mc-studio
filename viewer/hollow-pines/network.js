@@ -93,7 +93,7 @@ export class RoomNetwork{
   conn.on('open',onOpen);
   this.onPeer({type:'connection-stage',phase:'transport'});
   let rejecting=false;
-  const rejectHello=(reason,message)=>{rejecting=true;clearPending();this._pendingConnections.add(conn);try{conn.send({type:'reject',reason:message});}catch{terminate('handshake',reason);return;}deadline=this.timeout(()=>terminate('handshake',reason),150);};
+  const rejectHello=(reason,message)=>{rejecting=true;clearPending();this._pendingConnections.add(conn);try{conn.send({type:'reject',reason:message});}catch{terminate('handshake',reason);return;}if(!ended)deadline=this.timeout(()=>terminate('handshake',reason),150);};
   const hello=data=>{
    if(ended||rejecting||welcomed||this.closed||!conn.open||data?.type!=='hello')return;
    if(data.protocol!==PROTOCOL)return rejectHello('protocol','双方游戏版本不一致，请刷新后重试。');
