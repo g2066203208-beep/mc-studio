@@ -1,0 +1,57 @@
+package dev.realwalkers;
+
+import java.util.List;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.ArmorMaterials;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.DeferredItem;
+
+public final class WhiteTowerArmor {
+    static final String[] IDS={"patrol","archer","lancer","shield","scout","banner"};
+    private static final String[] NAMES={"城巡兵","长弓兵","长矛兵","盾卫","斥候","护旗兵"};
+    static final String[] SLOTS={"helmet","chestplate","leggings","boots"};
+    private static final String[] PIECES={"头盔","胸甲","护腿","靴"};
+    private static final ArmorItem.Type[] TYPES={ArmorItem.Type.HELMET,ArmorItem.Type.CHESTPLATE,ArmorItem.Type.LEGGINGS,ArmorItem.Type.BOOTS};
+    private static final DeferredRegister<ArmorMaterial> MATERIALS=DeferredRegister.create(Registries.ARMOR_MATERIAL,"realwalkers");
+    private static final DeferredRegister.Items ITEMS=DeferredRegister.createItems("realwalkers");
+    private static final Holder<ArmorMaterial> MATERIAL=MATERIALS.register("white_tower",()->{
+        var m=ArmorMaterials.IRON.value();
+        return new ArmorMaterial(m.defense(),m.enchantmentValue(),m.equipSound(),m.repairIngredient(),List.of(),m.toughness(),m.knockbackResistance());
+    });
+    private static final DeferredItem<?>[][] PIECE=new DeferredItem[IDS.length][TYPES.length];
+    static{
+        for(int a=0;a<IDS.length;a++)for(int b=0;b<TYPES.length;b++){
+            final int variant=a,slot=b;
+            PIECE[a][b]=ITEMS.register(id(a,b),()->new Piece(variant,slot));
+        }
+    }
+    private WhiteTowerArmor(){}
+    static String id(int variant,int slot){return "white_tower_"+IDS[variant]+"_"+SLOTS[slot];}
+    static void register(IEventBus bus){MATERIALS.register(bus);ITEMS.register(bus);}
+    private static final class Piece extends ArmorItem{
+        final int variant;
+        final int slot;
+        Piece(int variant,int slot){
+            super(MATERIAL,TYPES[slot],new Item.Properties().durability(TYPES[slot].getDurability(15)));
+            this.variant=variant;this.slot=slot;
+        }
+        @Override public Component getName(ItemStack stack){return Component.literal("众志成城 · "+NAMES[variant]+PIECES[slot]);}
+    }
+    static int variant(ItemStack item){return item.getItem() instanceof Piece p?p.variant:-1;}
+    static ItemStack gear(int set,int slot){return new ItemStack(PIECE[set][slot].get());}
+    static void equipEmptyGateGuard(Walker guard){
+        var slots=new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
+        for(var slot:slots)if(!guard.getItemBySlot(slot).isEmpty())return;
+        // Flag-bearer stays reserved for designated NPCs; never assigned from public guard rotation.
+        int set=Math.floorMod(guard.getUUID().hashCode(),5);
+        for(int i=0;i<slots.length;i++){guard.setItemSlot(slots[i],gear(set,i));guard.setDropChance(slots[i],0);}
+    }
+}
