@@ -370,7 +370,7 @@ public final class FactionNightCamp {
             var bits=new BitSet(wanted.size());
             for(int j=0;j<wanted.size();j++){
                 var point=wanted.get(j);
-                if(Math.abs(point.x-p.getX()-.5)<=2.33&&Math.abs(point.z-p.getZ()-.5)<=2.33)bits.set(j);
+                if(Math.abs(point.x-p.getX()-.5)<=RoadPrayerWard.CAMP_HALF_SIZE-.67&&Math.abs(point.z-p.getZ()-.5)<=RoadPrayerWard.CAMP_HALF_SIZE-.67)bits.set(j);
             }
             coverage.put(p,bits);
         }
