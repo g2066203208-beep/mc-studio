@@ -38,6 +38,8 @@ public final class RoadNightCamp {
     private static final boolean TRACE=Boolean.getBoolean("godone.roadTravelerSocialProbe");
     private static final String NIGHT="GodoneLastCampNight", MOUNT="GodoneCampNativeSeat", GROUND_SLEEP="GodoneGroundSleep";
     private static final Map<UUID,Group> BY_WALKER=new HashMap<>();
+    private static final Map<UUID,Long> PRAY_SINCE=new HashMap<>();
+    private static final java.util.Set<UUID> PRAYED=new java.util.HashSet<>();
     private static final Map<Camp,Group> CAMPS=new HashMap<>();
     private static final java.util.Set<Camp> LIT_BY_GROUP=new java.util.HashSet<>();
     private static final org.slf4j.Logger LOG=LogUtils.getLogger();
@@ -45,7 +47,7 @@ public final class RoadNightCamp {
     private RoadNightCamp() {}
 
     @SubscribeEvent public static void start(ServerStartedEvent e) {
-        definitions=List.of();BY_WALKER.clear();CAMPS.clear();LIT_BY_GROUP.clear();
+        definitions=List.of();BY_WALKER.clear();CAMPS.clear();LIT_BY_GROUP.clear();PRAY_SINCE.clear();PRAYED.clear();
         var src=e.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-road-night-camps.tsv");
         if(!Files.isRegularFile(src))return;
         try {
@@ -144,6 +146,21 @@ public final class RoadNightCamp {
             }
             var other=w==g.watcher()?g.guest():g.watcher();
             boolean ready=other.position().distanceToSqr(Vec3.atBottomCenterOf(g.target(other)))<=3.5;
+            if (ready && Math.floorMod(l.getDayTime(),24_000L)>=NightCampClock.NIGHT
+                    && Math.floorMod(l.getDayTime(),24_000L)<NightCampClock.BEDTIME
+                    && !PRAYED.contains(w.getUUID()) && !w.getPersistentData().getString("GodoneDeity").isBlank()) {
+                long began=PRAY_SINCE.computeIfAbsent(w.getUUID(),unused->l.getGameTime());
+                if (l.getGameTime()-began<40) {
+                    if(w.isPassenger())unmount(w);
+                    w.setShiftKeyDown(true);
+                    return Rest.WAIT;
+                }
+                PRAY_SINCE.remove(w.getUUID());
+                PRAYED.add(w.getUUID());
+                w.setShiftKeyDown(false);
+                if(RoadPrayerWard.start(l,w)&&TRACE)
+                    LOG.info("GODONE_ROAD_CAMP_PRAYER actor={} pos={}",w.getUUID(),w.position());
+            }
             if(w==g.watcher()) {
                 if (ready && tick % 20 == 0 && Math.floorMod(l.getDayTime(),24_000L)>=NightCampClock.NIGHT
                         && Math.floorMod(l.getDayTime(),24_000L)<NightCampClock.BEDTIME) {
@@ -225,7 +242,9 @@ public final class RoadNightCamp {
                 l.setBlockAndUpdate(g.camp().fire(),fire.setValue(CampfireBlock.LIT,false));
         }
         for(var w:List.of(g.watcher(),g.guest())) {
-            BY_WALKER.remove(w.getUUID(),g);wake(w);unmount(w);w.getNavigation().stop();
+            BY_WALKER.remove(w.getUUID(),g);RoadPrayerWard.stop(w);
+            if(PRAY_SINCE.remove(w.getUUID())!=null)w.setShiftKeyDown(false);PRAYED.remove(w.getUUID());
+            wake(w);unmount(w);w.getNavigation().stop();
         }
         if(TRACE)LOG.info("GODONE_ROAD_CAMP leave watcher={} guest={} reason={}",g.watcher().getUUID(),g.guest().getUUID(),reason);
     }

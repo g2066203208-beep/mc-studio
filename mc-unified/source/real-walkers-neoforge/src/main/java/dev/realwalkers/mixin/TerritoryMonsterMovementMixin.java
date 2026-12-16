@@ -13,6 +13,7 @@ public abstract class TerritoryMonsterMovementMixin {
     @ModifyVariable(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
         at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 1)
     private Vec3 godone$protectFactionBorder(Vec3 movement) {
-        return TerritoryMonsterBarrier.clip((Entity)(Object)this, movement);
+        var entity=(Entity)(Object)this;
+        return dev.realwalkers.RoadPrayerWard.clip(entity,TerritoryMonsterBarrier.clip(entity,movement));
     }
 }

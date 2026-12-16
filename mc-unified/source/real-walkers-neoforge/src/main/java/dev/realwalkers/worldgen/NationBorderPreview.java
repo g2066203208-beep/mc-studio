@@ -1,6 +1,7 @@
 package dev.realwalkers.worldgen;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import dev.realwalkers.RoadPrayerWard;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -38,7 +39,7 @@ public final class NationBorderPreview {
     // The native asset peaks at 171/255 alpha. A 1.4 multiplier makes
     // the central stripe strongly colored without filling transparent gaps.
     private static final float PEAK_OPACITY = 1.40f;
-    private record Edge(int x1,int z1,int x2,int z2,int negativeRgb,int positiveRgb) {
+    private record Edge(double x1,double z1,double x2,double z2,int negativeRgb,int positiveRgb,double floorY) {
         int visibleColor(Vec3 eye) {
             boolean negative = x1 == x2 ? eye.x < x1 : eye.z < z1;
             return negative ? negativeRgb : positiveRgb;
@@ -68,9 +69,18 @@ public final class NationBorderPreview {
     public static void draw(RenderLevelStageEvent event) {
         // This hook is dispatched immediately before the real world-border pass,
         // still in the world camera transform, including the vanilla weather target.
-        if (FILE == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || edges.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
         var mc = Minecraft.getInstance();
-        if (mc.level != world) return;
+        if (mc.level == null) return;
+        var prayerWalls=RoadPrayerWard.walls(mc.getSingleplayerServer(),mc.level.dimension().location());
+        boolean drawCities=mc.level==world&&!edges.isEmpty();
+        if (!drawCities&&prayerWalls.isEmpty())return;
+        var visible=new ArrayList<Edge>();
+        if(drawCities)visible.addAll(edges);
+        for(var wall:prayerWalls) {
+            var e=wall.edge();
+            visible.add(new Edge(e.x0(),e.z0(),e.x1(),e.z1(),wall.rgb(),wall.rgb(),wall.floorY()));
+        }
         var eye = event.getCamera().getPosition();
         double range = Math.min(PREVIEW_RANGE, mc.options.getEffectiveRenderDistance() * 16.0);
         double rangeSquared = range * range;
@@ -79,7 +89,7 @@ public final class NationBorderPreview {
         float vTop = scroll - (float)Mth.frac(eye.y * 0.5);
         int drawn = 0;
         var colors = new LinkedHashMap<Integer,Map<Integer,List<Edge>>>();
-        for (Edge edge : edges) {
+        for (Edge edge : visible) {
             double distance = distanceSquared(edge,eye);
             if (distance >= rangeSquared) continue;
             double fraction = 1.0 - Math.sqrt(distance) / range;
@@ -126,7 +136,7 @@ public final class NationBorderPreview {
                 RenderSystem.depthMask(Minecraft.useShaderTransparency());
             }
         }
-        if (drawn > 0 && firstDraw) {
+        if (drawn > 0 && firstDraw && drawCities) {
             firstDraw = false;
             LogUtils.getLogger().info("JJ_FORCEFIELD native grid pass drew {} territory edges",drawn);
         }
@@ -151,12 +161,15 @@ public final class NationBorderPreview {
         // Chunk multiples are even, so adjoining straight spans meet without a UV seam.
         float x1=(float)(e.x1-eye.x), z1=(float)(e.z1-eye.z);
         float x2=(float)(e.x2-eye.x), z2=(float)(e.z2-eye.z);
-        float u2=scroll + (e.x2-e.x1+e.z2-e.z1)*0.5f;
-        float vBottom=vTop+far;
-        buffer.addVertex(x1,-far,z1).setUv(scroll,vBottom);
-        buffer.addVertex(x2,-far,z2).setUv(u2,vBottom);
-        buffer.addVertex(x2,far,z2).setUv(u2,vTop);
-        buffer.addVertex(x1,far,z1).setUv(scroll,vTop);
+        float u2=scroll + (float)(e.x2-e.x1+e.z2-e.z1)*0.5f;
+        boolean temporary=Double.isFinite(e.floorY);
+        float lower=temporary?(float)(e.floorY-eye.y):-far;
+        float upper=temporary?lower+1:far;
+        float vBottom=vTop+(temporary?.5f:far);
+        buffer.addVertex(x1,lower,z1).setUv(scroll,vBottom);
+        buffer.addVertex(x2,lower,z2).setUv(u2,vBottom);
+        buffer.addVertex(x2,upper,z2).setUv(u2,vTop);
+        buffer.addVertex(x1,upper,z1).setUv(scroll,vTop);
     }
 
     private static List<Edge> read(Path file) {
@@ -169,7 +182,7 @@ public final class NationBorderPreview {
                 if ((t.length!=5 && t.length!=6) || result.size()==LIMIT) return List.of();
                 var e = new Edge(Integer.parseInt(t[0]),Integer.parseInt(t[1]),
                     Integer.parseInt(t[2]),Integer.parseInt(t[3]),Integer.parseUnsignedInt(t[4],16),
-                    Integer.parseUnsignedInt(t[t.length-1],16));
+                    Integer.parseUnsignedInt(t[t.length-1],16),Double.NaN);
                 if (Math.abs((long)e.x2-e.x1)+Math.abs((long)e.z2-e.z1)!=16 ||
                     e.x1%16!=0 || e.z1%16!=0 || e.x2%16!=0 || e.z2%16!=0 ||
                     ((e.negativeRgb | e.positiveRgb) & 0xff000000)!=0) return List.of();
