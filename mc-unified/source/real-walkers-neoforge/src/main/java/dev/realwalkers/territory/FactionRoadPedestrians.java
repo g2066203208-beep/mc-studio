@@ -115,6 +115,8 @@ public final class FactionRoadPedestrians {
                 w.getNavigation().stop();
                 target=path.get(next);
             }
+            if(dev.realwalkers.NpcFieldAwareness.step(level,w,target,this::safe,
+                    n.getBoolean("GodoneRoadEscort")&&!n.getString("GodoneRoadSquad").isBlank()))return;
             if(w.getNavigation().isDone()&&safe(target)){
                 var physicalPath=w.getNavigation().createPath(target,0);
                 if(physicalPath!=null&&physicalPath.canReach())
@@ -210,7 +212,7 @@ public final class FactionRoadPedestrians {
             if(round==0){
                 if(wagon.getPassengers().size()!=crew.size()||!wagon.getPassengers().containsAll(crew))return false;
                 if(pullout==null){
-                    if(day<dev.realwalkers.camp.NightCampClock.DUSK||day>=15_000||now-lastSearch<26)return true;
+                    if(day<12_000||day>=15_000||now-lastSearch<26)return true;
                     lastSearch=now;
                     int nearest=node;double score=Double.POSITIVE_INFINITY;
                     for(int i=node;i<road.size();i++){
