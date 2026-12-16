@@ -41,7 +41,9 @@ public final class CityGateInspection {
     private static final class Visit {
         Gate gate; Vec3 last; int still; long clearance; long lastPrompt=-100;
         boolean refused, summoned, accepted;
-        void reset(){summoned=false;refused=false;accepted=false;}
+        UUID inspector;
+        long inspectUntil;
+        void reset(){summoned=false;refused=false;accepted=false;inspector=null;}
         Visit(Gate gate,Vec3 last){this.gate=gate;this.last=last;}
     }
     private static List<Gate> gates(){
@@ -76,6 +78,27 @@ public final class CityGateInspection {
             }
         }
         return best;
+    }
+    /** Move the active inspector a couple of blocks up the verge, never across the lane. */
+    static boolean attend(ServerLevel level,CityGateGuards.Post post,Walker guard){
+        for(var row:visits.entrySet()){
+            var v=row.getValue();
+            if(!guard.getUUID().equals(v.inspector)||!v.summoned||v.refused||v.clearance>level.getGameTime()
+               ||!(level.getEntity(row.getKey()) instanceof Walker visitor)||!visitor.isAlive())continue;
+            var pos=visitor.getVehicle()==null?visitor.position():visitor.getVehicle().position();
+            if(!v.gate.apron(pos))continue;
+            var g=v.gate;int side=(int)Math.signum(g.side(Vec3.atBottomCenterOf(post.at())));
+            var at=g.axisX?post.at().offset(0,0,-2*side):post.at().offset(-2*side,0,0);
+            if(level.hasChunkAt(at)&&level.getBlockState(at.below()).isFaceSturdy(level,at.below(),net.minecraft.core.Direction.UP)){
+                var dst=Vec3.atBottomCenterOf(at);
+                if(guard.distanceToSqr(dst)>.72&&guard.getNavigation().isDone()&&
+                    level.noCollision(guard,guard.getBoundingBox().move(dst.subtract(guard.position()))))
+                    guard.getNavigation().moveTo(dst.x,dst.y,dst.z,.65);
+            }
+            guard.getLookControl().setLookAt(visitor,45,30);
+            return true;
+        }
+        return false;
     }
     private static void announce(Walker guard,LivingEntity entrant,String line){
         guard.lookAt(entrant,45,30);
@@ -128,9 +151,12 @@ public final class CityGateInspection {
         UUID id=actor.getUUID();Visit v=visits.get(id);
         if(v==null||!v.gate.equals(gate)){visits.put(id,new Visit(gate,pos));return;}
         double current=gate.front(pos), previous=gate.front(v.last);
-        var guard=guard(l,gate,actor);
+        Walker guard;
+        if(v.inspector==null)guard=guard(l,gate,actor);
+        else guard=l.getEntity(v.inspector) instanceof Walker onDuty&&onDuty.isAlive()&&onDuty.getTarget()==null?onDuty:null;
+        if(v.summoned&&v.clearance==0&&now>v.inspectUntil){v.reset();}
         if(gate.apron(pos)&&current<previous-.005&&!v.summoned&&!cleared(v,gate,now)&&guard!=null){
-            v.summoned=true;
+            v.summoned=true;v.inspector=guard.getUUID();v.inspectUntil=now+160;
             guard.setGesture(now,SocialGesture.HERE);
             announce(guard,actor,actor.getVehicle()!=null?"靠边停一下。人和车都要查。":"先别进。停一下，我查查。");
             LogUtils.getLogger().info("GODONE_GATE_HALT city={} actor={}",gate.city,id);

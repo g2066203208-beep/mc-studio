@@ -77,7 +77,10 @@ public final class CityGateGuards {
                 continue;
             }
             if(actor==null && Math.floorMod(t/10+i,10)==0)spawn(level,p);
-            if(actor instanceof Walker guard&&guard.isAlive()&&p.id.equals(guard.getPersistentData().getString(POST)))hold(level,p,guard);
+            if(actor instanceof Walker guard&&guard.isAlive()&&p.id.equals(guard.getPersistentData().getString(POST))){
+                if(p.id.startsWith("capital_"))WhiteTowerArmor.upgradeLegacyShieldPost(guard);
+                hold(level,p,guard);
+            }
         }
     }
     private static void discoverCapitalPosts(ServerLevel level){
@@ -144,6 +147,7 @@ public final class CityGateGuards {
     }
     private static void hold(ServerLevel w,Post p,Walker g){
         if(g.isPassenger()||!g.onGround())return;
+        if(g.getTarget()==null&&CityGateInspection.attend(w,p,g))return;
         var home=Vec3.atBottomCenterOf(p.at);
         if(g.distanceToSqr(home)>2.25){
             if(g.getNavigation().isDone())g.getNavigation().moveTo(home.x,home.y,home.z,.74);
@@ -154,7 +158,17 @@ public final class CityGateGuards {
             double dist=g.distanceToSqr(mob);
             if(dist<best&&!g.isAlliedTo(mob)&&++seen<=4&&g.hasLineOfSight(mob)){target=mob;best=dist;}
         }
-        if(target==null){settle(g);return;}
+        if(target==null){
+            settle(g);
+            long scan=w.getGameTime()+(g.getId()&31);
+            if(scan%44<10){
+                var toward=Vec3.atBottomCenterOf(p.gate).subtract(home);
+                double phase=Math.sin(scan/43.0)*2;
+                g.getLookControl().setLookAt(home.x+toward.x*.55+toward.z*.12*phase,g.getEyeY()-.15,
+                    home.z+toward.z*.55-toward.x*.12*phase,30,15);
+            }
+            return;
+        }
         g.setTarget(target);g.lookAt(target,35,30);g.journeyCombatVisual(true);
         if(Duel.weaponEligible(g)){
             if(Duel.battlePending(g)==null&&Duel.inRange(g,target)&&Duel.canContact(g,target))Duel.requestAttack(g,target);

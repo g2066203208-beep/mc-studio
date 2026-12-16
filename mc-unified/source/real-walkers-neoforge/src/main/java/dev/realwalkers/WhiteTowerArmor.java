@@ -47,11 +47,31 @@ public final class WhiteTowerArmor {
     }
     static int variant(ItemStack item){return item.getItem() instanceof Piece p?p.variant:-1;}
     static ItemStack gear(int set,int slot){return new ItemStack(PIECE[set][slot].get());}
+    static final int SHIELD_GUARD=3;
     static void equipEmptyGateGuard(Walker guard){
         var slots=new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
         for(var slot:slots)if(!guard.getItemBySlot(slot).isEmpty())return;
-        // Flag-bearer stays reserved for designated NPCs; never assigned from public guard rotation.
-        int set=Math.floorMod(guard.getUUID().hashCode(),5);
-        for(int i=0;i<slots.length;i++){guard.setItemSlot(slots[i],gear(set,i));guard.setDropChance(slots[i],0);}
+        for(int i=0;i<slots.length;i++){guard.setItemSlot(slots[i],gear(SHIELD_GUARD,i));guard.setDropChance(slots[i],0);}
+    }
+    /** Only change the old, complete office-issued set; never replace a mixed or customized outfit. */
+    static void upgradeLegacyShieldPost(Walker guard){
+        var bag=((dev.realwalkers.work.WorkerInventory)(Object)guard).realwalkersWorkInventory();
+        var slots=new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
+        int previous=variant(guard.getItemBySlot(slots[0]));
+        if(previous<0||previous==SHIELD_GUARD)return;
+        for(var slot:slots){
+            var item=guard.getItemBySlot(slot);
+            if(variant(item)!=previous||item.getDamageValue()!=0||item.isEnchanted()||
+                item.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME))return;
+        }
+        int free=0;
+        for(int i=0;i<bag.getContainerSize();i++)if(bag.getItem(i).isEmpty())free++;
+        if(free<slots.length)return;
+        for(int i=0;i<slots.length;i++){
+            bag.addItem(guard.getItemBySlot(slots[i]).copy());
+            guard.setItemSlot(slots[i],gear(SHIELD_GUARD,i));
+            guard.setDropChance(slots[i],0);
+        }
+        com.mojang.logging.LogUtils.getLogger().info("GODONE_SHIELD_GUARD_UPGRADE npc={} previous={}",guard.getUUID(),IDS[previous]);
     }
 }
