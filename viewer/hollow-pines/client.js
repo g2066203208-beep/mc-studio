@@ -188,6 +188,14 @@ async function copyRoom() {
 }
 
 function player() { return state?.players?.[localId]; }
+// One ray query per displayed camera pose, shared by every fixed simulation
+// substep, network interpolation and the on-screen reticle. The player angle
+// is still recalculated from the current authoritative player position.
+let frameAim = null;
+function sampleFrameAim() {
+  frameAim = mouse.active && mode !== 'demo' && mode !== 'menu'
+    ? renderer.screenToWorld(mouse.x, mouse.y) : null;
+}
 function rawInput(consume = true) {
   const p = player();
   const input = neutral();
@@ -197,9 +205,8 @@ function rawInput(consume = true) {
   if(renderer.cameraBasis){const b=renderer.cameraBasis,sx=input.mx,sy=input.my;input.mx=sx*b.right.x+sy*b.down.x;input.my=sx*b.right.y+sy*b.down.y;}
   input.angle = p?.angle ?? 1.55;
   if (touch.aim) { const b=renderer.cameraBasis; input.angle=b?Math.atan2(Math.cos(touch.angle)*b.right.y+Math.sin(touch.angle)*b.down.y,Math.cos(touch.angle)*b.right.x+Math.sin(touch.angle)*b.down.x):touch.angle; }
-  else if (mouse.active && p) {
-    const aim = renderer.screenToWorld(mouse.x, mouse.y);
-    input.angle = Math.atan2(aim.y - p.y, aim.x - p.x);
+  else if (frameAim && p) {
+    input.angle = Math.atan2(frameAim.y - p.y, frameAim.x - p.x);
   } else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
   // A complete click/tap may happen between slow rendering frames.
   input.fire = Boolean(pulses.fire) || mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
@@ -514,6 +521,7 @@ function updateDiagnostics(dt){
 function frame(now){
   const dt=Math.min(.25,Math.max(.001,(now-lastFrame)/1000));lastFrame=now;
   if(state){
+    sampleFrameAim();
     if(mode==='menu'){state.time+=dt;document.body.dataset.dayPhase=Sim.environmentAt(state).phase;}
     else if((mode==='solo'||mode==='demo')&&!paused&&!endShown){
       accumulator=Math.min(accumulator+dt,.25);
@@ -527,7 +535,7 @@ function frame(now){
     }else if(mode==='online'&&session){session.sendInput(rawInput(true));session.update?.(dt);}
     const drawState=interpolateState(dt),p=drawState?.players?.[localId];
     let aim;
-    if(mouse.active&&mode!=='demo'&&mode!=='menu')aim=renderer.screenToWorld(mouse.x,mouse.y);
+    if(frameAim)aim=frameAim;
     else if(p)aim={x:p.x+Math.cos(p.angle)*100,y:p.y+Math.sin(p.angle)*100};
     renderer.render(drawState,localId,dt,{demo:mode==='demo',paused,aim,camera:cameraOverride||undefined});
     if($('loading')&&!$('loading').hidden)show('loading',false);

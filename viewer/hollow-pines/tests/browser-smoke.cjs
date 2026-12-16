@@ -86,7 +86,7 @@ async function realWebRTC(browser){
   const initial=await guest.evaluate(()=>{const s=window.__game.state;return {p:s.players[window.__game.playerId],loot:s.loot.find(l=>l.id==='ammo-start')};});
   assert(initial.loot&&!initial.loot.taken,'Starting ammo must be unclaimed');
   await moveTo(guest,initial.loot);
-  await guest.keyboard.press('KeyE');await guest.waitForTimeout(500);
+  await guest.keyboard.press('KeyE');await guest.waitForFunction(n=>window.__game.state.loot.find(l=>l.id==='ammo-start').taken&&window.__game.state.players[window.__game.playerId].reserve===n,initial.p.reserve+initial.loot.amount,{timeout:15000});
   const first=await guest.evaluate(()=>({player:window.__game.state.players[window.__game.playerId],taken:window.__game.state.loot.find(l=>l.id==='ammo-start').taken}));
   assert(first.taken&&first.player.reserve===initial.p.reserve+initial.loot.amount,'Guest input must collect shared ammo on the host');
   assert(Math.hypot(first.player.x-initial.p.x,first.player.y-initial.p.y)>20,'The remote player must move, not receive a teleported test state');
@@ -147,14 +147,16 @@ async function realWebRTC(browser){
   const desktopHud=await page.evaluate(()=>({objective:parseFloat(getComputedStyle(document.querySelector('.mission p')).fontSize),hints:parseFloat(getComputedStyle(document.querySelector('.controls-hint')).fontSize),inventory:parseFloat(getComputedStyle(document.querySelector('.item-slot>span')).fontSize)}));
   check('desktop objective and field HUD readable in CSS pixels',desktopHud.objective>=14&&desktopHud.hints>=12&&desktopHud.inventory>=12,desktopHud);
   const start=await page.evaluate(()=>window.__game.inspect().players[0]);
-  await page.keyboard.down('KeyD');await page.waitForTimeout(550);await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyD');try{await page.waitForFunction(x=>window.__game.inspect().players[0].x>x+20,start.x,{timeout:15000});}finally{await page.keyboard.up('KeyD');}
   const moved=await page.evaluate(()=>window.__game.inspect().players[0]);check('keyboard moves actual player',moved.x>start.x+20,{distance:moved.x-start.x});
   const lit=await page.evaluate(()=>window.__game.state.players[window.__game.playerId].light);
-  await page.keyboard.press('KeyF');await page.waitForTimeout(180);check('flashlight toggles',await page.evaluate(()=>window.__game.state.players[window.__game.playerId].light)!==lit);
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyF');await page.waitForFunction(lit=>window.__game.state.players[window.__game.playerId].light!==lit,lit,{timeout:15000});check('flashlight toggles',await page.evaluate(()=>window.__game.state.players[window.__game.playerId].light)!==lit);
+  const toggledAt=await page.evaluate(()=>window.__game.state.time);
+  await page.waitForFunction(t=>window.__game.state.time>t+.035,toggledAt,{timeout:15000});
+  await page.keyboard.press('KeyF');await page.waitForFunction(lit=>window.__game.state.players[window.__game.playerId].light===lit,lit,{timeout:15000});
   check('supply location walkable',await page.evaluate(()=>{const l=window.__game.state.loot.find(l=>l.id==='ammo-start');return window.__game.teleport(l.x,l.y);}));
   const before=await page.evaluate(()=>window.__game.state.players[window.__game.playerId].reserve);
-  await page.keyboard.press('KeyE');await page.waitForTimeout(180);
+  await page.keyboard.press('KeyE');await page.waitForFunction(n=>window.__game.state.players[window.__game.playerId].reserve===n+8,before,{timeout:15000});
   check('keyboard E picks real shared loot',await page.evaluate(()=>window.__game.state.players[window.__game.playerId].reserve)===before+8);
   // Send a short press without requiring a rendered frame between down/up.
   await page.keyboard.press('Space');
@@ -182,7 +184,7 @@ async function realWebRTC(browser){
   const mobileStart=await m.evaluate(()=>window.__game.inspect().players[0]);const cdp=await mobile.newCDPSession(m);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy,id:1,radiusX:4,radiusY:4}]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cx+box.width*.32,y:cy,id:1,radiusX:4,radiusY:4}]});
-  await m.waitForTimeout(550);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  try{await m.waitForFunction(x=>window.__game.inspect().players[0].x>x+15,mobileStart.x,{timeout:15000});}finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
   const mobileAfter=await m.evaluate(()=>window.__game.inspect().players[0]);check('actual touch joystick moves player',mobileAfter.x>mobileStart.x+15,{distance:mobileAfter.x-mobileStart.x});
   await m.screenshot({path:path.join(OUT,'mobile-landscape.png')});await mobile.close();
   await realWebRTC(browser);
