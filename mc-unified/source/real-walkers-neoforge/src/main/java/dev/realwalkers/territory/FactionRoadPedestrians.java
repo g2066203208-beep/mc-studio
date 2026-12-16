@@ -121,6 +121,23 @@ public final class FactionRoadPedestrians {
                     level.getBlockState(feet.below()).is(net.minecraft.world.level.block.Blocks.DIRT_PATH));
         }
     }
+    /** An optional vehicle receives the same route job as a pedestrian, but owns its physics. */
+    public record WagonJob(UUID driver,List<BlockPos> waypoints){}
+    private static final Map<net.minecraft.world.entity.Entity,WagonJob> wagonJobs=new WeakHashMap<>();
+    public static boolean assignWagon(net.minecraft.world.entity.Entity wagon,Walker driver,List<BlockPos> waypoints){
+        if(!(wagon.level() instanceof ServerLevel level)||!level.getServer().isSameThread()
+                ||driver.getVehicle()!=wagon||wagon.getFirstPassenger()!=driver||!driver.isAlive()
+                ||waypoints.size()<2||waypoints.size()>10_000
+                ||!wagon.blockPosition().closerThan(waypoints.getFirst(),4))return false;
+        for(int i=0;i<waypoints.size();i++){
+            var point=waypoints.get(i);
+            if(!FactionRoadConstructionData.get(level).done.contains(new ChunkPos(point).toLong())||
+               (i>0&&point.distSqr(waypoints.get(i-1))>5))return false;
+        }
+        wagonJobs.put(wagon,new WagonJob(driver.getUUID(),List.copyOf(waypoints)));
+        return true;
+    }
+    public static WagonJob wagonJob(net.minecraft.world.entity.Entity wagon){return wagonJobs.get(wagon);}
     private static Service active;
     private FactionRoadPedestrians(){}
     public static boolean ownsMotion(Walker w){return w.getPersistentData().getBoolean(MARK);}
@@ -154,5 +171,6 @@ public final class FactionRoadPedestrians {
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event){
         if(active!=null&&active.level==event.getServer().overworld()){active.release();active=null;}
+        wagonJobs.keySet().removeIf(w->w.level().getServer()==event.getServer());
     }
 }
