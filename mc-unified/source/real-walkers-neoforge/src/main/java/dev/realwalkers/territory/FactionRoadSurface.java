@@ -7,34 +7,37 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Bounded, idempotent superflat demo construction. Never forces terrain or replaces structures. */
+/** Curved footprint, bounded asynchronous chunk tickets, durable block-backed completion. */
 final class FactionRoadSurface {
-    private record Strip(int x0,int z0,int x1,int z1,int fromX,int fromZ,int dx,int dz,int station) {
-        int lane(int x,int z){ return dx!=0?z-fromZ:x-fromX; }
-        FactionRoadMaterials.Tile tile(int x,int z,long seed){
-            return FactionRoadMaterials.naturalPlains(x,z,station+(x-fromX)*dx+(z-fromZ)*dz,lane(x,z),seed);
-        }
-    }
-    private final Map<Long,List<Strip>> byChunk=new HashMap<>();
+    private static final net.minecraft.server.level.TicketType<Long> TICKET=net.minecraft.server.level.TicketType.create(
+        "godone_curved_road_paving",Comparator.<Long>naturalOrder(),360);
+    private final Map<Long,byte[]> masks=new HashMap<>();
+    private final Map<FactionRoadGraph.Link,Set<Long>> lineChunks=new LinkedHashMap<>();
+    private final Map<Long,Integer> waiting=new LinkedHashMap<>();
+    private final Set<Long> blocked=new LinkedHashSet<>();
+    private final Deque<Long> planQueue=new ArrayDeque<>();
     private final Set<Long> examined=new HashSet<>();
-    private int laid;
-    FactionRoadSurface(FactionRoadGraph graph){
-        int w=FactionRoadGraph.OUTER_HALF_WIDTH;
+    private boolean initialized,reported;
+    private int placed, checkpoint;
+    FactionRoadSurface(FactionRoadGraph graph,List<TerritoryHundredPlan.Claim> claims){
         for(var link:graph.links()){
-          int station=0;
-          for(int i=1;i<link.points().size();i++){
-            var p=link.points().get(i-1);var q=link.points().get(i);
-            int dx=Integer.signum(q.x()-p.x()),dz=Integer.signum(q.z()-p.z());
-            int length=Math.abs(q.x()-p.x())+Math.abs(q.z()-p.z());
-            int x0=Math.min(p.x(),q.x())-w,z0=Math.min(p.z(),q.z())-w;
-            int x1=Math.max(p.x(),q.x())+w,z1=Math.max(p.z(),q.z())+w;
-            for(int cx=x0>>4;cx<=x1>>4;cx++)for(int cz=z0>>4;cz<=z1>>4;cz++){
-                int x=cx<<4,z=cz<<4;
-                var cut=new Strip(Math.max(x,x0),Math.max(z,z0),Math.min(x+15,x1),Math.min(z+15,z1),p.x(),p.z(),dx,dz,station);
-                byChunk.computeIfAbsent(ChunkPos.asLong(cx,cz),key->new ArrayList<>()).add(cut);
+            var chunks=new LinkedHashSet<Long>();
+            lineChunks.put(link,chunks);
+            for(var m:FactionRoadAlignment.sample(link,claims)){
+                int bonus=m.bend()?1:0, bound=FactionRoadGraph.OUTER_HALF_WIDTH+bonus+1;
+                int left=(int)Math.floor(m.x()),north=(int)Math.floor(m.z());
+                for(int x=left-bound;x<=left+bound;x++)for(int z=north-bound;z<=north+bound;z++){
+                    double dx=x-m.x(),dz=z-m.z(),s=dx*dx+dz*dz;
+                    if(s>(bound-.5)*(bound-.5))continue;
+                    int lane=Math.max(0,(int)Math.floor(Math.sqrt(s)+.499)-bonus);
+                    if(lane>FactionRoadGraph.OUTER_HALF_WIDTH)continue;
+                    long key=ChunkPos.asLong(x>>4,z>>4);
+                    var mask=masks.computeIfAbsent(key,ignored->{var a=new byte[256];Arrays.fill(a,(byte)127);return a;});
+                    int pos=(x&15)+16*(z&15);
+                    mask[pos]=(byte)Math.min(lane,mask[pos]);
+                    if(lane<=FactionRoadGraph.HALF_WIDTH)chunks.add(key);
+                }
             }
-            station+=length;
-          }
         }
     }
     static net.minecraft.world.level.block.state.BlockState block(FactionRoadMaterials.Tile t,boolean eastWest){
@@ -50,46 +53,102 @@ final class FactionRoadSurface {
                 eastWest?net.minecraft.core.Direction.Axis.X:net.minecraft.core.Direction.Axis.Z)
             : b.defaultBlockState();
     }
-    void tick(ServerLevel level){
-        for(var player:level.players()){
-            if(player.isSpectator())continue;
-            var here=player.chunkPosition();
+    void tick(ServerLevel l){
+        if(Boolean.getBoolean("godone.curvedRoads.buildAll")){batch(l);return;}
+        var data=FactionRoadConstructionData.get(l);
+        for(var p:l.players()){
+            var here=p.chunkPosition();
             for(int r=0;r<=4;r++)for(int dz=-r;dz<=r;dz++)for(int dx=-r;dx<=r;dx++){
                 if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;
-                int x=here.x+dx,z=here.z+dz;long key=ChunkPos.asLong(x,z);
-                if(examined.contains(key)||!byChunk.containsKey(key))continue;
-                var chunk=level.getChunkSource().getChunkNow(x,z);
-                if(chunk==null)continue;
+                long key=ChunkPos.asLong(here.x+dx,here.z+dz);
+                if(data.done.contains(key)||!masks.containsKey(key)||examined.contains(key))continue;
+                if(l.getChunkSource().getChunkNow(here.x+dx,here.z+dz)==null)continue;
                 examined.add(key);
-                // Two crossing links can share the same position; rasterize each column once.
-                var desired=new Strip[256];
-                for(var s:byChunk.get(key))for(int k=s.x0;k<=s.x1;k++)for(int j=s.z0;j<=s.z1;j++)
-                    {
-                        int at=(k&15)+16*(j&15);
-                        if(desired[at]==null||Math.abs(s.lane(k,j))<Math.abs(desired[at].lane(k,j)))desired[at]=s;
-                    }
-                int placed=0;
-                for(int b=0;b<desired.length;b++){
-                    var strip=desired[b];if(strip==null)continue;
-                    int bx=(x<<4)+(b&15),bz=(z<<4)+(b>>4);
-                    int h=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,bx&15,bz&15);
-                    var ground=new BlockPos(bx,h,bz);
-                    // This demo's surveyed superflat terrain is grass at Y64. Never pave over farms/structures or under bridges.
-                    if(h!=64||!level.getBlockState(ground).is(Blocks.GRASS_BLOCK)
-                         ||!level.getBlockState(ground.above()).isAir()||!level.getBlockState(ground.above(2)).isAir()
-                         ||!level.getBlockState(ground.above(3)).isAir())continue;
-                    var tile=strip.tile(bx,bz,level.getSeed());
-                    if(tile==null)continue;
-                    if(tile==FactionRoadMaterials.Tile.SAND &&
-                       !level.getBlockState(ground.below()).isFaceSturdy(level,ground.below(),net.minecraft.core.Direction.UP))continue;
-                    if(level.setBlock(ground,block(tile,strip.dx()!=0),3))placed++;
-                }
-                if(placed>0){
-                    boolean first=laid==0;laid+=placed;
-                    if(first)com.mojang.logging.LogUtils.getLogger().info("GODONE_INTERFACTION_FIRST_SURFACE chunk={},{} placed={}",x,z,placed);
-                }
-                return; // At most one already-loaded chunk per tick; no synchronous chunk loads.
+                if(pave(l,key))data.complete(key);
+                return;
             }
         }
     }
+    private void batch(ServerLevel l){
+        var data=FactionRoadConstructionData.get(l);
+        var server=l.getServer();var source=l.getChunkSource();int now=server.getTickCount();
+        if(!initialized){
+            var target=new LinkedHashSet<Long>();
+            for(var line:lineChunks.values())target.addAll(line);
+            for(long k:target)if(!data.done.contains(k))planQueue.add(k);
+            initialized=true;checkpoint=data.done.size();
+            log("GODONE_CURVED_ROADS_START chunks="+target.size()+" resumed="+checkpoint+" links="+lineChunks.size());
+        }
+        if(reported)return;
+        int budget=6;
+        for(var it=waiting.entrySet().iterator();it.hasNext();){
+            var e=it.next();long k=e.getKey();var cp=new ChunkPos(k);
+            if(source.getChunkNow(cp.x,cp.z)!=null&&budget>0){
+                if(pave(l,k))data.complete(k);else blocked.add(k);
+                budget--;source.removeRegionTicket(TICKET,cp,0,k);it.remove();
+            }else if(now-e.getValue()>310){
+                blocked.add(k);source.removeRegionTicket(TICKET,cp,0,k);it.remove();
+            }
+        }
+        if(data.done.size()-checkpoint>=128){
+            checkpoint=data.done.size();
+            log("GODONE_CURVED_ROADS_PROGRESS chunks="+checkpoint+" open="+planQueue.size()+" active="+waiting.size()+" blocked="+blocked.size()+" placed="+placed);
+        }
+        if(now%2==0&&server.getCurrentSmoothedTickTime()<58){
+            for(int i=0;i<7&&waiting.size()<24&&!planQueue.isEmpty();i++){
+                long key=planQueue.removeFirst();
+                if(data.done.contains(key))continue;
+                var cp=new ChunkPos(key);waiting.put(key,now);source.addRegionTicket(TICKET,cp,0,key);
+            }
+        }
+        if(waiting.isEmpty()&&planQueue.isEmpty()){
+            var graph=new HashMap<String,List<String>>();
+            int complete=0;
+            for(var e:lineChunks.entrySet()){
+                var a=e.getKey().from();var b=e.getKey().to();
+                graph.computeIfAbsent(a,k->new ArrayList<>());graph.computeIfAbsent(b,k->new ArrayList<>());
+                if(!data.done.containsAll(e.getValue()))continue;
+                graph.get(a).add(b);graph.get(b).add(a);complete++;
+            }
+            var visited=new HashSet<String>();var q=new ArrayDeque<String>();q.add("realm_001");visited.add("realm_001");
+            while(!q.isEmpty())for(var v:graph.getOrDefault(q.remove(),List.of()))if(visited.add(v))q.add(v);
+            // Position blocks and completion ledger are flushed together before any success marker.
+            server.saveEverything(true,false,true);
+            log("GODONE_CURVED_ROADS_SAVED chunks="+data.done.size()+" links="+complete+"/"+lineChunks.size()+
+                    " citiesReachable="+visited.size()+" blocked="+blocked.size()+" sampleBlocked="+blocked.stream().limit(6).map(ChunkPos::new).toList());
+            reported=true;
+        }
+    }
+    void release(ServerLevel l){
+        for(long key:waiting.keySet())l.getChunkSource().removeRegionTicket(TICKET,new ChunkPos(key),0,key);
+        waiting.clear();
+    }
+    private boolean pave(ServerLevel l,long key){
+        var cp=new ChunkPos(key);var mask=masks.get(key);if(mask==null)return false;
+        var c=l.getChunkSource().getChunkNow(cp.x,cp.z);if(c==null)return false;
+        boolean allCore=true;
+        for(int i=0;i<256;i++){
+            int lane=mask[i];if(lane>FactionRoadGraph.OUTER_HALF_WIDTH)continue;
+            var p=new BlockPos(cp.getMinBlockX()+(i&15),64,cp.getMinBlockZ()+(i>>4));
+            var floor=l.getBlockState(p);
+            boolean clear=l.getBlockState(p.above()).isAir()&&l.getBlockState(p.above(2)).isAir()&&l.getBlockState(p.above(3)).isAir();
+            if(!clear){if(lane<=5)allCore=false;continue;}
+            var tile=FactionRoadMaterials.naturalPlains(p.getX(),p.getZ(),p.getX(),lane,l.getSeed());
+            if(floor.is(Blocks.GRASS_BLOCK)&&tile!=null){
+                boolean wrote=l.setBlock(p,block(tile,true),2);
+                if(wrote)placed++;else if(lane<=5)allCore=false;
+            } else if(lane<=5&&!alreadyRoad(floor)){
+                allCore=false;
+            }
+        }
+        return allCore;
+    }
+    private static boolean alreadyRoad(net.minecraft.world.level.block.state.BlockState s){
+        return s.is(Blocks.DIRT_PATH)||s.is(Blocks.PACKED_MUD)||s.is(Blocks.COARSE_DIRT)||s.is(Blocks.ROOTED_DIRT)
+               ||s.is(Blocks.SAND)||s.is(Blocks.SANDSTONE)||s.is(Blocks.SMOOTH_SANDSTONE)||s.is(Blocks.GRAVEL)
+               ||s.is(Blocks.OAK_PLANKS)||s.is(Blocks.SPRUCE_PLANKS)||s.is(Blocks.STRIPPED_SPRUCE_LOG)
+               ||s.is(Blocks.STONE_BRICKS)||s.is(Blocks.ANDESITE)||s.is(Blocks.COBBLESTONE)
+               ||s.is(Blocks.BRICKS)||s.is(Blocks.GRANITE);
+    }
+    private static void log(String line){com.mojang.logging.LogUtils.getLogger().info(line);}
 }

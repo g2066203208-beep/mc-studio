@@ -43,7 +43,7 @@ public final class TerritoryHundredRuntime {
                 roads=FactionRoadGraph.build(claims);
                 if (level.getChunkSource().getGenerator() instanceof FlatLevelSource &&
                         "Godone 超平坦".equals(server.getWorldData().getLevelName()))
-                    surface=new FactionRoadSurface(roads);
+                    surface=new FactionRoadSurface(roads,claims);
                 LogUtils.getLogger().info("GODONE_INTERFACTION_GRAPH realms={} links={} example={}",claims.size(),roads.links().size(),roads.route("realm_001","realm_100"));
             }catch(IllegalStateException ex){
                 LogUtils.getLogger().warn("Godone could not safely connect every faction",ex);
@@ -53,7 +53,7 @@ public final class TerritoryHundredRuntime {
         LogUtils.getLogger().info("GODONE_TERRITORY_ATLAS_LOADED count={}",claims.size());
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event){
-        var s=latest;if(s!=null&&s.world()==event.getServer())latest=null;
+        var s=latest;if(s!=null&&s.world()==event.getServer()){if(s.surface()!=null)s.surface().release(s.world().overworld());latest=null;}
     }
     @SubscribeEvent public static void roadTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event){
         var s=latest;

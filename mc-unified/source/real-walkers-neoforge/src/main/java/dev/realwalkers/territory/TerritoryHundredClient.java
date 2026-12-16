@@ -28,7 +28,11 @@ public final class TerritoryHundredClient {
     private static final class Atlas extends Screen{
         private final List<TerritoryHundredPlan.Claim> claims;
         private final FactionRoadGraph roads;
-        Atlas(List<TerritoryHundredPlan.Claim> claims,FactionRoadGraph roads){super(Component.literal("Godone Territory Atlas"));this.claims=claims;this.roads=roads;}
+        private final List<List<FactionRoadAlignment.Mark>> plan;
+        Atlas(List<TerritoryHundredPlan.Claim> claims,FactionRoadGraph roads){
+            super(Component.literal("Godone Territory Atlas"));this.claims=claims;this.roads=roads;
+            plan=roads==null?List.of():roads.links().stream().map(e->FactionRoadAlignment.sample(e,claims)).toList();
+        }
         @Override public boolean isPauseScreen(){return false;}
         @Override public void render(GuiGraphics g,int mx,int my,float dt){
             g.fill(0,0,width,height,0xff141e24);
@@ -39,8 +43,8 @@ public final class TerritoryHundredClient {
             int hx=claims.stream().mapToInt(TerritoryHundredPlan.Claim::maxX).max().orElse(0),hz=claims.stream().mapToInt(TerritoryHundredPlan.Claim::maxZ).max().orElse(0);
             double scale=Math.min((width-22.0)/(hx-lx+1),(height-57.0)/(hz-lz+1));
             int px=(int)((width-(hx-lx+1)*scale)/2), pz=38;
-            if(roads!=null) for(var edge:roads.links()) for(int i=1;i<edge.points().size();i++){
-                var a=edge.points().get(i-1);var b=edge.points().get(i);
+            for(var edge:plan) for(int i=1;i<edge.size();i++){
+                var a=edge.get(i-1);var b=edge.get(i);
                 int x0=px+(int)((a.x()/16.0-lx)*scale),z0=pz+(int)((a.z()/16.0-lz)*scale);
                 int x1=px+(int)((b.x()/16.0-lx)*scale),z1=pz+(int)((b.z()/16.0-lz)*scale);
                 g.fill(Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1)+1,Math.max(z0,z1)+1,0xffc7ac6c);
