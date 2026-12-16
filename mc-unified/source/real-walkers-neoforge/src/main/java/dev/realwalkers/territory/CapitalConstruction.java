@@ -43,6 +43,10 @@ public final class CapitalConstruction {
         if(l!=l.getServer().overworld()||JOBS.containsKey(l.getServer()))return 0;
         var g=CapitalInteriorSurvey.geometry(l).orElseThrow(()->new IllegalStateException("原城门、城墙或广场锚点未核齐"));
         var job=new Job(l,g,build);JOBS.put(l.getServer(),job);
+        var snapshot=surveyData(l);
+        if(snapshot.complete&&build){JOBS.remove(l.getServer());return 0;}
+        var prior=snapshot.recover(g,l.getSeed());
+        if(!prior.isEmpty()){job.rows.putAll(prior);job.pending.clear();}
         LOG.info("GODONE_CITY_INTERIOR_SURVEY_BEGIN chunks={}",g.interior().size());
         return g.interior().size();
     }
@@ -52,6 +56,40 @@ public final class CapitalConstruction {
         catch(Exception ex){JOBS.remove(s);j.release();LOG.error("GODONE_CITY_INTERIOR_STOP {}",j.status(),ex);}
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent e){var j=JOBS.remove(e.getServer());if(j!=null)j.release();}
+    static SurveyData surveyData(ServerLevel l){
+        return l.getDataStorage().computeIfAbsent(SurveyData.FACTORY,"godone_capital_construction_survey");
+    }
+    /** Reuses the original ground survey if an interruption occurred after the first placement. */
+    static final class SurveyData extends net.minecraft.world.level.saveddata.SavedData {
+        static final Factory<SurveyData> FACTORY=new Factory<>(SurveyData::new,SurveyData::load,null);
+        long seed; int[] packed=new int[0];boolean complete;
+        static SurveyData load(net.minecraft.nbt.CompoundTag tag,net.minecraft.core.HolderLookup.Provider p){
+            var d=new SurveyData();d.seed=tag.getLong("Seed");d.packed=tag.getIntArray("Plots");d.complete=tag.getBoolean("Complete");return d;
+        }
+        public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,net.minecraft.core.HolderLookup.Provider p){
+            tag.putLong("Seed",seed);tag.putIntArray("Plots",packed);tag.putBoolean("Complete",complete);return tag;
+        }
+        Map<Cell,Survey> recover(CapitalInteriorSurvey.Geometry g,long worldSeed){
+            if(seed!=worldSeed||packed.length!=g.interior().size()*5)return Map.of();
+            var out=new TreeMap<Cell,Survey>();
+            for(int i=0;i<packed.length;i+=5){
+                var c=new Cell(packed[i],packed[i+1]);int u=packed[i+2],y=packed[i+3];
+                if(!g.interior().contains(c)||out.containsKey(c)||u<0||u>=Use.values().length||y!=g.ward().core()-1)return Map.of();
+                var sides=EnumSet.noneOf(Side.class);
+                for(var side:Side.values())if((packed[i+4]&(1<<side.ordinal()))!=0)sides.add(side);
+                out.put(c,new Survey(c,Use.values()[u],y,sides));
+            }
+            return out;
+        }
+        void remember(Map<Cell,Survey> rows,long s){
+            int[] a=new int[rows.size()*5];int i=0;
+            for(var row:rows.values()){
+                a[i++]=row.cell().x();a[i++]=row.cell().z();a[i++]=row.use().ordinal();a[i++]=row.floorY();
+                int mask=0;for(var side:row.ports())mask|=1<<side.ordinal();a[i++]=mask;
+            }
+            seed=s;packed=a;setDirty();
+        }
+    }
     private static final class Job {
         final ServerLevel level;
         final CapitalInteriorSurvey.Geometry geometry;
@@ -99,9 +137,13 @@ public final class CapitalConstruction {
                 if(preflight){
                     LOG.info("GODONE_CITY_INTERIOR_PREFLIGHT modules={}",units.size());
                     if(!build)return true;
+                    var snapshot=surveyData(level);
+                    snapshot.remember(rows,level.getSeed());
+                    level.getDataStorage().save();
                     preflight=false;index=0;return false;
                 }
                 level.getServer().saveEverything(true,false,true);
+                var snapshot=surveyData(level);snapshot.complete=true;snapshot.setDirty();level.getDataStorage().save();
                 LOG.info("GODONE_CITY_INTERIOR_SAVED modules={} blocks={}",applied,blocks);
                 return true;
             }
