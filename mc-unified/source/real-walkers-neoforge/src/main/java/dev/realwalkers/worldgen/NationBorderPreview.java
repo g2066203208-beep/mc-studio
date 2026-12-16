@@ -196,7 +196,7 @@ public final class NationBorderPreview {
             float lo=camp?(float)(e.floorY()-eye.y):-far;
             float hi=camp?lo+1:far;
             double upperY=camp?e.floorY()+1:eye.y+far;
-            float v0=(float)Mth.frac(-upperY*scale)+scroll;
+            float v0=(float)Mth.frac(-upperY*scale)+(camp?0f:scroll);
             float v1=v0+(hi-lo)*scale;
             buffer.addVertex(x1,lo,z1).setUv(u0,v1);
             buffer.addVertex(x2,lo,z2).setUv(u1,v1);
@@ -208,11 +208,12 @@ public final class NationBorderPreview {
         boolean temporary=Double.isFinite(e.floorY);
         float lower=temporary?(float)(e.floorY-eye.y):-far;
         float upper=temporary?lower+1:far;
-        float vBottom=vTop+(temporary?.5f:far);
+        float top=temporary?(float)Mth.frac(-(e.floorY()+1)*.5):vTop;
+        float vBottom=top+(temporary?.5f:far);
         buffer.addVertex(x1,lower,z1).setUv(scroll,vBottom);
         buffer.addVertex(x2,lower,z2).setUv(u2,vBottom);
-        buffer.addVertex(x2,upper,z2).setUv(u2,vTop);
-        buffer.addVertex(x1,upper,z1).setUv(scroll,vTop);
+        buffer.addVertex(x2,upper,z2).setUv(u2,top);
+        buffer.addVertex(x1,upper,z1).setUv(scroll,top);
     }
 
     private static List<Edge> read(Path file) {
