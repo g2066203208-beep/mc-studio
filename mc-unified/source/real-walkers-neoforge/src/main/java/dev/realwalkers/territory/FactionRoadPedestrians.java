@@ -164,13 +164,43 @@ public final class FactionRoadPedestrians {
         return true;
     }
     public static WagonJob wagonJob(net.minecraft.world.entity.Entity wagon){return wagonJobs.get(wagon);}
+    /** Native dismount to distinct, clear exits on the actual shoulder side of a stopped wagon. */
+    static boolean dismountCampCrew(ServerLevel l,net.minecraft.world.entity.Entity wagon,List<Walker> crew,
+                                    net.minecraft.world.phys.Vec3 outward){
+        if(outward.horizontalDistanceSqr()<.5||crew.isEmpty()||!wagon.getPassengers().containsAll(crew))return false;
+        var flank=outward.normalize();
+        var along=new net.minecraft.world.phys.Vec3(flank.z,0,-flank.x);
+        var exits=new ArrayList<net.minecraft.world.phys.Vec3>();
+        var reserved=new ArrayList<net.minecraft.world.phys.AABB>();
+        for(var w:crew){
+            net.minecraft.world.phys.Vec3 exit=null;
+            for(double side:new double[]{2.05,2.65,3.15}){
+                for(double lane:new double[]{0,.95,-.95,1.9,-1.9,2.65,-2.65}){
+                    var point=wagon.position().add(flank.scale(side)).add(along.scale(lane));
+                    var base=BlockPos.containing(point);
+                    if(!l.hasChunkAt(base)||!l.getBlockState(base.below()).isFaceSturdy(l,base.below(),Direction.UP))continue;
+                    var box=w.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(point).inflate(.10,0,.10);
+                    if(box.intersects(wagon.getBoundingBox())||!l.noCollision(w,box)||reserved.stream().anyMatch(box::intersects)
+                       ||!l.getEntities(w,box,e->e.isAlive()&&!crew.contains(e)).isEmpty())continue;
+                    exit=point;reserved.add(box);break;
+                }
+                if(exit!=null)break;
+            }
+            if(exit==null)return false;
+            exits.add(exit);
+        }
+        for(int i=crew.size()-1;i>=0;i--){
+            var w=crew.get(i);var at=exits.get(i);w.stopRiding();w.dismountTo(at.x,at.y,at.z);w.getNavigation().stop();
+        }
+        return true;
+    }
     private static final Map<net.minecraft.world.entity.Entity,WagonNight> wagonNights=new WeakHashMap<>();
     private static final class WagonNight {
         final Walker driver;
         final List<Walker> crew;
         final List<BlockPos> road;
         List<BlockPos> pullout,campRoad;
-        net.minecraft.world.phys.Vec3 last,rear,outboard;
+        net.minecraft.world.phys.Vec3 last,outboard;
         int node,still,round;
         long lastSearch=-1000,deadline;
         WagonNight(Walker driver,List<Walker> crew,List<BlockPos> road){this.driver=driver;this.crew=crew;this.road=road;}
@@ -207,26 +237,11 @@ public final class FactionRoadPedestrians {
                 outboard=Math.abs(away.x)>Math.abs(away.z)?new net.minecraft.world.phys.Vec3(Math.signum(away.x),0,0)
                     :new net.minecraft.world.phys.Vec3(0,0,Math.signum(away.z));
                 if(outboard.lengthSqr()<.5)return false;
-                rear=last.subtract(net.minecraft.world.phys.Vec3.directionFromRotation(0,wagon.getYRot()).scale(5.25));
+                if(!dismountCampCrew(l,wagon,crew,outboard))return now<=deadline;
                 var search=new ArrayList<>(road);search.add(parked);
                 campRoad=List.copyOf(search);
-                for(int i=crew.size()-1;i>=0;i--)crew.get(i).stopRiding();
-                deadline=now+320;round=1;
+                deadline=now+115;round=3;
                 LOG.info("Godone wagon stopped at {}; {} travelers dismounted",parked,crew.size());
-                return true;
-            }
-            if(round<=2){
-                if(now>deadline)return false;
-                boolean gathered=true;
-                for(int i=0;i<crew.size();i++){
-                    var w=crew.get(i);
-                    var goal=rear.add(outboard.scale((round==1?-2.3:2.8)+(i-(crew.size()-1)/2.0)*.45));
-                    if(w.position().subtract(goal).horizontalDistance()>1.30){
-                        gathered=false;
-                        if(w.getNavigation().isDone()||now%23==0)w.getNavigation().moveTo(goal.x,goal.y,goal.z,.90);
-                    }else w.getNavigation().stop();
-                }
-                if(gathered){round++;deadline=now+115;}
                 return true;
             }
             if(round==3){
