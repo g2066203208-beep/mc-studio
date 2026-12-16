@@ -90,6 +90,68 @@ public final class CapitalCarriageLandmarks {
   p.at(13,1,5,"hay_block[axis=y]");p.at(13,2,5,"hay_block[axis=x]");
   return p.finish(face);
  }
+ /** One-chunk Gothic church; an alternate footprint, not a compression of the longer church. */
+ public static Blueprint compactGothicChurch(Facing face){
+  var p=new Lot(16,16);
+  p.fill(1,0,1,14,0,14,"stone_bricks");
+  p.fill(4,0,2,11,0,13,"polished_andesite");p.fill(7,0,0,9,0,13,"smooth_stone");
+  for(int x=3;x<=12;x++)for(int z=2;z<=13;z++){
+   if(x!=3&&x!=12&&z!=2&&z!=13)continue;
+   for(int y=1;y<=13;y++){
+    boolean quoin=(x==3||x==12)&&(z==2||z==13);
+    p.at(x,y,z,quoin||y<=2||y==12?"stone_bricks":y==6?"polished_andesite":"calcite");
+   }
+  }
+  for(int z:new int[]{5,8,11})for(int x:new int[]{3,12}){
+   for(int y=4;y<=9;y++)p.at(x,y,z,y==4?"purple_stained_glass":y==6?"light_blue_stained_glass":"blue_stained_glass");
+   p.at(x,10,z,"yellow_stained_glass");
+   for(int u:new int[]{z-1,z+1}){
+    p.at(x,10,u,stairs("stone_brick",u<z?Facing.SOUTH:Facing.NORTH));
+   }
+   p.at(x,11,z,"chiseled_stone_bricks");
+  }
+  for(int z:new int[]{4,7,10,13})for(boolean west:new boolean[]{true,false}){
+   int outer=west?1:14, middle=west?2:13, wall=west?3:12;
+   Facing inward=west?Facing.EAST:Facing.WEST;
+   p.fill(outer,1,z,outer,6,z,"stone_bricks");p.at(outer,7,z,stairs("stone_brick",inward));
+   // Hollow below the strut: a genuinely flying knee, not a second exterior wall.
+   p.at(middle,7,z,stairs("stone_brick",inward));p.at(middle,8,z,"stone_brick_slab[type=bottom]");
+   p.at(wall,8,z,"stone_bricks");p.at(wall,9,z,"chiseled_stone_bricks");
+   p.at(outer,5,z==13?14:z-1,"stone_brick_slab[type=top]");
+  }
+  p.door(8,2,"dark_oak");
+  for(int x:new int[]{6,10}){
+   p.fill(x,1,1,x,4,1,"stone_bricks");p.at(x,5,1,stairs("stone_brick",x<8?Facing.EAST:Facing.WEST));
+  }
+  p.at(7,6,1,stairs("stone_brick",Facing.EAST));p.at(9,6,1,stairs("stone_brick",Facing.WEST));
+  p.at(8,7,1,"chiseled_stone_bricks");p.at(8,3,2,"red_stained_glass");p.at(8,4,2,"blue_stained_glass");
+  p.at(8,9,2,"yellow_stained_glass");p.at(7,9,2,"blue_stained_glass");p.at(9,9,2,"blue_stained_glass");
+  p.at(8,8,2,"red_stained_glass");p.at(8,10,2,"red_stained_glass");
+  for(int x=2;x<=13;x++){
+   int h=Math.min(x-2,13-x);
+   for(int z=1;z<=14;z++)p.at(x,14+h,z,x==7||x==8?"deepslate_tile_slab[type=top]":stairs("deepslate_tile",x<7?Facing.EAST:Facing.WEST));
+   for(int z:new int[]{2,13})for(int y=14;y<14+h;y++)
+    p.at(x,y,z,x==7||x==8?"polished_andesite":"calcite");
+  }
+  for(int z:new int[]{4,7,10})for(int x:new int[]{5,6,10,11})p.at(x,1,z,stairs("spruce",Facing.NORTH));
+  for(int z:new int[]{5,9,12}){
+   for(int x:new int[]{4,11}){p.fill(x,1,z,x,9,z,"polished_andesite");p.at(x,10,z,stairs("stone_brick",x<8?Facing.EAST:Facing.WEST));}
+   for(int x:new int[]{5,10})p.at(x,11,z,stairs("stone_brick",x<8?Facing.EAST:Facing.WEST));
+   for(int x=6;x<=9;x++)p.at(x,12,z,"stone_brick_slab[type=bottom]");
+   p.at(8,11,z,"lantern[hanging=true]");
+  }
+  p.fill(6,1,12,10,1,12,"polished_andesite");p.pulpit(8,12);
+  for(int y=4;y<=10;y++)p.at(8,y,13,y%3==0?"yellow_stained_glass":"purple_stained_glass");
+  // Distinct front-left belfry, with four open vents and a bell hung under the pinnacle.
+  for(int y=12;y<=22;y++)for(int x=3;x<=6;x++)for(int z=2;z<=5;z++)
+   if(x==3||x==6||z==2||z==5)
+    p.at(x,y,z,(x==3||x==6)&&(z==2||z==5)||y<=19||y==22?"stone_bricks":"iron_bars");
+  p.fill(4,22,3,5,22,4,"stripped_spruce_log[axis=x]");p.at(4,21,3,"bell[attachment=ceiling,facing=north,powered=false]");
+  for(int x:new int[]{3,6})for(int z:new int[]{2,5})p.at(x,23,z,"stone_brick_wall");
+  p.fill(4,23,3,5,23,4,"deepslate_tiles");
+  p.at(4,24,3,"deepslate_tile_wall");p.at(4,25,3,"lightning_rod[facing=up,powered=false,waterlogged=false]");
+  return p.finish(face);
+ }
  private static void tower(Lot p){
   p.fill(2,0,2,13,0,13,"stone_bricks");p.fill(7,0,0,9,0,7,"polished_andesite");
   for(int y=1;y<=25;y++)for(int x=3;x<=12;x++)for(int z=3;z<=12;z++){

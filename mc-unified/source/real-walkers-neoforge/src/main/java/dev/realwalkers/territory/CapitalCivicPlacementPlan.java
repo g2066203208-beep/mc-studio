@@ -27,10 +27,13 @@ public final class CapitalCivicPlacementPlan {
         for(var use:Use.values()){
             var choices=new ArrayList<Placement>();
             var variants=new EnumMap<Facing,Blueprint[]>(Facing.class);
-            for(var f:Facing.values())variants.put(f,new Blueprint[]{building(use,f,0),use==Use.TALL_HOUSE?building(use,f,1):null});
+            for(var f:Facing.values())variants.put(f,new Blueprint[]{building(use,f,0),use==Use.TALL_HOUSE?building(use,f,1):use==Use.CHURCH?CapitalCarriageLandmarks.compactGothicChurch(f):null});
             for(var at:open)for(var face:Facing.values()){
                 if(kept.contains(at)||frontage.contains(at)||connectedStreet.contains(at))continue;
-                var b=variants.get(face)[use==Use.TALL_HOUSE?(int)(stir(seed,at)&1):0];
+                var menus=variants.get(face);
+                var forms=use==Use.CHURCH?List.of(menus[0],menus[1]):
+                    List.of(menus[use==Use.TALL_HOUSE?(int)(stir(seed,at)&1):0]);
+                for(var b:forms){
                 var footprint=new HashSet<Plot>();var front=new HashSet<Plot>();boolean valid=true;
                 for(int x=0;x<(b.width()+15)/16;x++)for(int z=0;z<(b.depth()+15)/16;z++){
                     var p=new Plot(at.x+x,at.z+z);
@@ -45,6 +48,7 @@ public final class CapitalCivicPlacementPlan {
                     front.add(street);
                 }
                 if(valid&&!front.isEmpty())choices.add(new Placement(use,at,face,b,footprint,front));
+                }
             }
             choices.sort(Comparator.comparingInt((Placement p)->cost(p,publicSquare,result))
                 .thenComparingLong(p->stir(seed,p.anchor)).thenComparingInt(p->p.face.ordinal()));
@@ -64,7 +68,7 @@ public final class CapitalCivicPlacementPlan {
         int distance=distance(p.anchor,square);
         int rank=switch(p.use){
             case CLOCKTOWER->distance*8;
-            case CHURCH->Math.abs(distance-4)*6;
+            case CHURCH->Math.abs(distance-4)*6+(p.footprint.size()==1?25:0);
             case GOLDEN_WHEAT->Math.abs(distance-2)*6;
             case TALL_HOUSE->Math.abs(distance-6)*5;
         };

@@ -1,7 +1,5 @@
-# Capital carriage and landmarks checkpoint
+# Capital civic structures and carriage QA
 
-The native capital coordinator now scans existing grades and four blocks of vertical clearance. Routes require seven clear blocks at straights and nine-block turning/assembly squares. It will not pave incomplete surveys or route through a protected farm, bath, garden, palace lot, or occupied corridor. This is geometric clearance, not a proof that a loaded wagon can drive it.
+Native GodoneSuperflat generated and saved the market square, clocktower and Golden Wheat bakery. Saved construction resumes by stage and per-landmark markers. The compact Gothic church fallback and tall house select load-verified open plots and a physically walkable street frontage; no existing house is demolished. Water sites are chosen conservatively and enclosed before sources are placed. Bridge placement requires two actual paved and clear approaches; lack of a suitable site must not be represented as completed.
 
-Read-only original save survey: two connections (east and north) passed the conservative envelope; the south access needs physical redesign. The original save was not rebuilt in this checkpoint. The landmark and water blueprints are reusable source and are not yet placed by this version; water must be sealed before source placement. A bridge must be checked with actual loaded wagons after placement.
-
-Compile and smoke suite: carriage topology (including blocked exit and insufficient turning) passed; 480 rotated water/bridge/square cases passed; tower, church, bakery and tall house entrance/shape suites passed.
+Carriage placement checks floor and four blocks of height, seven-block width and nine-block turning spaces. It recognizes and preserves an existing mud approach and timber bridge deck at East Gate. Gate trim only accepts the exact matched auxiliary-gate pier pattern and verifies the local opening before editing. Full roadway paving is not marked complete while a protected-access route remains disconnected. Actual loaded wagon motion must be verified separately from block-clearance checks.
