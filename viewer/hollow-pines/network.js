@@ -7,7 +7,7 @@ const safeInput=i=>({mx:Math.max(-1,Math.min(1,Number(i?.mx)||0)),my:Math.max(-1
 function randomCode(n=6){const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',bytes=new Uint8Array(n);crypto.getRandomValues(bytes);return Array.from(bytes,b=>alphabet[b%alphabet.length]).join('');}
 function readableError(e){const t=e?.type||'';if(t==='peer-unavailable')return '没有找到这个房间。请确认房主仍在线，且房间码正确。';if(t==='unavailable-id')return '房间码已被占用，请重新创建房间。';if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return '联机信令服务暂不可达。请检查网络，或先玩单人模式。';if(t==='webrtc')return '两台设备未能建立 WebRTC 连接。该网络可能限制了点对点连接。';return e?.message||'连接中断，请重试。';}
 export class RoomNetwork{
- constructor({onState=()=>{},onStatus=()=>{},onPeers=()=>{},onPeer=()=>{},onError=()=>{}}={}){this.onState=onState;this.onStatus=onStatus;this.onPeers=onPeers;this.onPeer=onPeer;this.onError=onError;this.role=null;this.code=null;this.playerId=null;this.state=null;this.peer=null;this.conn=null;this.connections=new Map();this.inputs={};this.pending={};this.tokens=new Map();this.closed=false;this.seq=0;this.lastLocal={};this.localInput={};this._timers=new Set();this._pendingConnections=new Set();this._pendingJoin=null;this._resumeToken=randomCode(20);this._lastSnapshot=0;this._lastInputSent=0;this._lastStateAt=0;this._hostTickAt=0;this._tickCount=0;}
+ constructor({onState=()=>{},onStatus=()=>{},onPeers=()=>{},onPeer=()=>{},onError=()=>{}}={}){this.onState=onState;this.onStatus=onStatus;this.onPeers=onPeers;this.onPeer=onPeer;this.onError=onError;this.role=null;this.code=null;this.playerId=null;this.state=null;this.peer=null;this.conn=null;this.connections=new Map();this.inputs={};this.pending={};this.tokens=new Map();this.closed=false;this.seq=0;this.lastLocal={};this.localInput={};this._timers=new Set();this._pendingConnections=new Set();this._pendingJoin=null;this._pendingSignal=null;this._resumeToken=randomCode(20);this._lastSnapshot=0;this._lastInputSent=0;this._lastStateAt=0;this._hostTickAt=0;this._tickCount=0;}
  status(status,text,extra={}){this.onStatus({status,text,role:this.role,code:this.code,playerId:this.playerId,...extra});}
  fail(e){const message=readableError(e);this.status('error',message);this.onError(Object.assign(new Error(message),{cause:e}));}
  timeout(fn,ms){const timer=setTimeout(()=>{this._timers.delete(timer);fn();},ms);this._timers.add(timer);return timer;}
@@ -18,17 +18,20 @@ export class RoomNetwork{
   if(typeof globalThis.Peer!=='function')throw new Error('多人组件未加载。请刷新页面后重试。');
   const peer=new globalThis.Peer(id,{debug:0});this.peer=peer;
   return new Promise((resolve,reject)=>{
-   let done=false;const timer=this.timeout(()=>{if(done)return;done=true;reject(new Error('信令连接超时。该网络暂时无法建立联机房间。'));},14000);
-   peer.on('open',()=>{if(this.closed)return;if(done){this.status('connected','信令连接已恢复。');return;}done=true;clearTimeout(timer);this._timers.delete(timer);resolve(peer);});
-   peer.on('error',e=>{if(!done){done=true;clearTimeout(timer);this._timers.delete(timer);reject(new Error(readableError(e)));}else if(!this.closed){if(this._pendingJoin)this._pendingJoin(this.phaseError('transport',readableError(e),e?.type||'peer-error'));else this.fail(e);}});
+   let done=false,timer=null;
+   const abort=e=>{if(done)return;done=true;this.clearTimer(timer);this._pendingSignal=null;reject(e);};
+   this._pendingSignal=abort;
+   timer=this.timeout(()=>abort(this.phaseError('signaling','信令连接超时。该网络暂时无法建立联机房间。')),14000);
+   peer.on('open',()=>{if(this.closed)return;if(done){this.status('connected','信令连接已恢复。');return;}done=true;this.clearTimer(timer);this._pendingSignal=null;resolve(peer);});
+   peer.on('error',e=>{if(!done){abort(this.phaseError('signaling',readableError(e),e?.type||'peer-error'));}else if(!this.closed){if(this._pendingJoin)this._pendingJoin(this.phaseError('transport',readableError(e),e?.type||'peer-error'));else this.fail(e);}});
    peer.on('disconnected',()=>{if(this.closed)return;this.status('reconnecting','信令连接断开，正在重新连接…');if(!peer.destroyed)try{peer.reconnect();}catch(e){this.fail(e);}});
-   peer.on('close',()=>{if(!this.closed)this.status('disconnected','房间信令已关闭。');});
+   peer.on('close',()=>{if(!this.closed){if(!done)abort(this.phaseError('signaling','房间信令已关闭。','closed'));else if(this._pendingJoin)this._pendingJoin(this.phaseError('transport','房间信令已关闭。','closed'));else this.status('disconnected','房间信令已关闭。');}});
   });
  }
  async host(name,seed=SEED){
   this.role='host';this.code=randomCode();this.playerId='host';this.closed=false;this.status('connecting','正在建立多人房间…');
   try{
-   await this.openPeer(PREFIX+this.code.toLowerCase());this.state=createState(Number(seed)>>>0);addPlayer(this.state,this.playerId,safeName(name));this.inputs.host={input:{},at:performance.now()};
+   await this.openPeer(PREFIX+this.code.toLowerCase());if(this.closed)throw this.phaseError('signaling','已取消创建房间。','cancelled');this.state=createState(Number(seed)>>>0);addPlayer(this.state,this.playerId,safeName(name));this.inputs.host={input:{},at:performance.now()};
    this.peer.on('connection',c=>this.accept(c));this._hostTickAt=performance.now();this._lastSnapshot=this._hostTickAt;this.interval(()=>this.hostTick(),1000/30);
    this.status('connected','房间已建立。把房间码告诉同伴。');this.notifyPeers();this.onState(snapshot(this.state));return {code:this.code,playerId:this.playerId,state:snapshot(this.state)};
   }catch(e){this.close();throw e;}
@@ -36,7 +39,7 @@ export class RoomNetwork{
  async join(code,name){
   this.role='guest';this.code=String(code||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase().slice(0,6);if(this.code.length!==6)throw new Error('请输入 6 位房间码。');this.closed=false;this.status('connecting','正在联系房主…');
   try{
-   await this.openPeer();const conn=this.peer.connect(PREFIX+this.code.toLowerCase(),{reliable:true,serialization:'json',metadata:{protocol:PROTOCOL,name:safeName(name),token:this._resumeToken}});this.conn=conn;
+   await this.openPeer();if(this.closed)throw this.phaseError('signaling','已取消加入房间。','cancelled');const conn=this.peer.connect(PREFIX+this.code.toLowerCase(),{reliable:true,serialization:'json',metadata:{protocol:PROTOCOL,name:safeName(name),token:this._resumeToken}});this.conn=conn;
    return await new Promise((resolve,reject)=>{
     let joined=false,settled=false,opened=false,timer=null;
     const abort=e=>{
@@ -99,7 +102,7 @@ export class RoomNetwork{
   };
   conn.on('data',data=>{
    if(!data||typeof data!=='object')return;if(data.type==='hello')return hello(data);
-   if(!welcomed||!playerId)return;
+   if(ended||this.closed||!welcomed||!playerId)return;
    if(data.type==='input'){
     const old=this.inputs[playerId];const seq=Number(data.seq)||0;if(seq<=old.seq)return;
     const input=safeInput(data.input);this.inputs[playerId]={input,at:performance.now(),seq};const pend=this.pending[playerId]||(this.pending[playerId]={});for(const key of ACTIONS)if(input[key])pend[key]=true;
@@ -144,7 +147,7 @@ export class RoomNetwork{
  notifyPeers(){this.handlePeers(this.peerList());}
  update(){} // SetInterval owns the authoritative online simulation; local rendering stays RAF.
  close(){
-  if(this.closed)return;this.closed=true;this._pendingJoin?.(this.phaseError('transport','已取消加入房间。','cancelled'));for(const c of this._pendingConnections)try{c.close();}catch{}this._pendingConnections.clear();for(const t of this._timers){clearInterval(t);clearTimeout(t);}this._timers.clear();
+  if(this.closed)return;this.closed=true;this._pendingSignal?.(this.phaseError('signaling','已取消信令连接。','cancelled'));this._pendingJoin?.(this.phaseError('transport','已取消加入房间。','cancelled'));for(const c of this._pendingConnections)try{c.close();}catch{}this._pendingConnections.clear();for(const t of this._timers){clearInterval(t);clearTimeout(t);}this._timers.clear();
   if(this.role==='host')for(const c of this.connections.values()){if(c.open)try{c.send({type:'closing'});}catch{}try{c.close();}catch{}}
   else if(this.conn){if(this.conn.open)try{this.conn.send({type:'leave'});}catch{}try{this.conn.close();}catch{}}
   this.connections.clear();try{this.peer?.destroy();}catch{}this.status('closed','已退出联机房间。');
