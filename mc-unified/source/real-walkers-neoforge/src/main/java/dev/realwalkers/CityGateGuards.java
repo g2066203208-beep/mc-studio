@@ -152,7 +152,6 @@ public final class CityGateGuards {
     private static void hold(ServerLevel w,Post p,Walker g){
         if(g.isPassenger()||!g.onGround())return;
         if(g.getTarget()==null&&CityGateInspection.attend(w,p,g))return;
-        GuardKit.stowLens(g);
         var home=Vec3.atBottomCenterOf(p.at);
         if(g.distanceToSqr(home)>.65){
             if(g.getNavigation().isDone())g.getNavigation().moveTo(home.x,home.y,home.z,.74);

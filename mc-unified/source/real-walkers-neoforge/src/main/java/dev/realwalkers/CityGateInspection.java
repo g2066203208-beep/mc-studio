@@ -309,15 +309,10 @@ public final class CityGateInspection {
                 var aim=searchPoint(target);
                 guard.getLookControl().setLookAt(aim.x,aim.y,aim.z,45,35);
                 if(facing(guard,target)){
-                    if(!GuardKit.bringLens(guard)||!InspectionLens.heldBy(guard)){
-                        if(v.examining==0)announce(guard,actor,"我的放大镜不在，暂时不能放行。");
-                        v.examining=-1;v.last=pos;return;
-                    }
-                    if(v.examining<0)v.examining=0;
                     if(++v.examining==1){
                         guard.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                         if(v.bagsChecked)WalkerAmbientSpeech.gate(guard,"我再看看这件随行货物。");
-                        LogUtils.getLogger().info("GODONE_GATE_CLOSE_LOOK city={} type={} lens=true blocks={}",gate.city,
+                        LogUtils.getLogger().info("GODONE_GATE_CLOSE_LOOK city={} type={} blocks={}",gate.city,
                             v.bagsChecked?"cargo":"bag",Math.sqrt(guard.distanceToSqr(target)));
                     }
                     if(v.examining>=22){
