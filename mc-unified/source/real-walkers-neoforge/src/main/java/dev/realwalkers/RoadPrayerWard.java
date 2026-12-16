@@ -29,8 +29,8 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 /** Temporary NPC prayer wards. Coordinates are immutable until the camp disbands. */
 @EventBusSubscriber(modid="realwalkers")
 public final class RoadPrayerWard {
-    public record Wall(PrayerPerimeter.Edge edge,double floorY,int rgb) {}
-    private record Footprint(ResourceLocation deity,PrayerPerimeter.Prayer area,double y,int color) {}
+    public record Wall(PrayerPerimeter.Edge edge,double floorY,int rgb,ResourceLocation material) {}
+    private record Footprint(ResourceLocation deity,PrayerPerimeter.Prayer area,double y,int color,ResourceLocation material) {}
     private record Snapshot(MinecraftServer server,ResourceLocation dimension,List<Wall> walls) {}
     private static final Map<ServerLevel,Map<UUID,Footprint>> BY_LEVEL=new WeakHashMap<>();
     private static volatile List<Snapshot> snapshots=List.of();
@@ -44,8 +44,11 @@ public final class RoadPrayerWard {
         if(sites.containsKey(npc.getUUID()))return true;
         if(sites.size()>=32)return false;
         var color=DyeColor.byName(ConcreteTerritories.color(npc.social.faction),DyeColor.WHITE);
+        var sprite=dev.realwalkers.territory.TerritoryHundredRuntime.claims(level.getServer()).stream()
+            .filter(c->c.id().equals(npc.social.faction)).findFirst()
+            .map(c->dev.realwalkers.territory.TerritoryNativeItems.sprite(c.banner())).orElse(null);
         sites.put(npc.getUUID(),new Footprint(deity,new PrayerPerimeter.Prayer(npc.getX(),npc.getZ(),3.0),
-            npc.getY(),color.getTextureDiffuseColor()));
+            npc.getY(),color.getTextureDiffuseColor(),sprite));
         publish();return true;
     }
     static void stop(Walker npc) {
@@ -71,7 +74,7 @@ public final class RoadPrayerWard {
                     var closest=group.stream().min(java.util.Comparator.<Footprint>comparingDouble(f->
                         Math.pow(x-f.area().x(),2)+Math.pow(z-f.area().z(),2))
                         .thenComparingDouble(f->f.area().x()).thenComparingDouble(f->f.area().z())).orElseThrow();
-                    walls.add(new Wall(edge,closest.y(),closest.color()));
+                    walls.add(new Wall(edge,closest.y(),closest.material()==null?closest.color():0xffffff,closest.material()));
                 }
             }
             result.add(new Snapshot(level.getServer(),level.dimension().location(),List.copyOf(walls)));
@@ -93,8 +96,9 @@ public final class RoadPrayerWard {
         }
         return false;
     }
+    static boolean protects(Entity e) { return covered(e); }
     private static boolean covered(Entity e) {
-        return e.level() instanceof ServerLevel l && covered(l,e.getX(),e.getZ());
+        return e!=null && e.level() instanceof ServerLevel l && covered(l,e.getX(),e.getZ());
     }
     private static boolean hostile(Entity e) {
         return e instanceof Mob && e.getType().getCategory()==MobCategory.MONSTER;
@@ -131,6 +135,9 @@ public final class RoadPrayerWard {
             if(m instanceof NeutralMob neutral)neutral.stopBeingAngry();
             m.setTarget(null);
         }
+        if(event.getEntity() instanceof NeutralMob neutral && event.getEntity() instanceof Mob mob && hostile(mob)
+                && neutral.getPersistentAngerTarget()!=null
+                && covered(l.getEntity(neutral.getPersistentAngerTarget())))neutral.stopBeingAngry();
         if(event.getEntity() instanceof Projectile p && hostile(p.getOwner()) && covered(p))p.discard();
     }
     @SubscribeEvent public static void teleport(EntityTeleportEvent event){
