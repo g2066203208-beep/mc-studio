@@ -27,6 +27,7 @@ final class GreetingClient {
    private boolean nativeActive;
    private SocialGesture seatedFallback=SocialGesture.NONE;
    private int seatedAge;
+   private boolean eatingRight,eatingSeated;
    private Object applier;
    private static Constructor<?> nativeApplier;
    private static Method setDelta;
@@ -84,6 +85,15 @@ final class GreetingClient {
       long var3 = var2.greetingWaveAt();
       SocialGesture var5 = var2.greetingGesture();
       this.seatedFallback=SocialGesture.NONE;
+      if(var1.isUsingItem()&&!var1.getUseItem().isEmpty()&&
+         var1.getUseItem().getUseAnimation()==net.minecraft.world.item.UseAnim.EAT){
+         this.seatedFallback=SocialGesture.EAT;
+         this.seatedAge=var1.getTicksUsingItem();
+         var primary=var2.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT;
+         this.eatingRight=var1.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND?primary:!primary;
+         this.eatingSeated=var2.isPassenger();
+         return;
+      }
       long age=var2.level().getGameTime()-var3;
       if(var5==SocialGesture.PRAY&&var3!=0&&age>=0&&age<var5.ticks){
          this.seatedFallback=var5;this.seatedAge=(int)age;return;
@@ -167,6 +177,22 @@ final class GreetingClient {
 
    void apply(HumanoidModel<?> var1, float var2) {
       if(!this.nativeActive&&this.seatedFallback!=SocialGesture.NONE){
+         if(this.seatedFallback==SocialGesture.EAT){
+            if(this.eatingSeated){
+               var1.rightLeg.xRot=var1.leftLeg.xRot=-1.41f;
+               var1.rightLeg.yRot=.31f;var1.leftLeg.yRot=-.31f;
+            }
+            float time=this.seatedAge+var2;
+            float blend=Math.max(0f,Math.min(1f,time/4f));
+            var arm=this.eatingRight?var1.rightArm:var1.leftArm;
+            var opposite=this.eatingRight?var1.leftArm:var1.rightArm;
+            arm.xRot=(-1.50f+.13f*(float)Math.sin(time*.95f))*blend;
+            arm.yRot=(this.eatingRight?.40f:-.40f)*blend;
+            arm.zRot=(this.eatingRight?-.11f:.11f)*blend;
+            opposite.xRot=-.26f*blend;
+            var1.head.xRot=.16f*blend;
+            return;
+         }
          if(this.seatedFallback==SocialGesture.PRAY){
             float t=this.seatedAge+var2;
             float blend=Math.max(0f,Math.min(1f,Math.min(t/8f,(54f-t)/8f)));
