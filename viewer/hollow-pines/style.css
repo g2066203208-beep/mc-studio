@@ -71,3 +71,13 @@
  .joystick>div,.aim-pad>div{left:17px;top:17px}
  .touch-actions{right:calc(max(12px,env(safe-area-inset-right)) + 78px + 8px)}
 }
+
+@media(pointer:coarse) and (orientation:landscape){
+ .field-note{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px)}
+ .interaction-hint{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 222px)}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:740px){
+ .mission{max-width:180px}.mission p{font-size:12px}
+ .room-badge{font-size:11px;gap:4px}
+ .field-note{max-width:175px;flex-wrap:wrap;gap:4px}
+}
