@@ -42,10 +42,11 @@ public final class FactionNightCamp {
         final Map<Walker,Long> individualPrayer=new HashMap<>();
         final Map<Walker,Long> lastStep=new HashMap<>();
         final Set<Walker> bed=new HashSet<>();
+        final Map<Walker,BlockPos> sleepGoals=new HashMap<>();
         long packingAt=-1;int packingStage;
         final BlockPos pot;
         Display.TextDisplay bubble;
-        Walker bubbleSpeaker;
+        Walker bubbleSpeaker,bubbleListener;
         long prayerAt=-1, nextCook, nextLine,eatAt;
         int ingredients, lines, meals, served, sleeping;
         boolean fired,usesPot,brew,vanillaFuel,done,heldForClick;
@@ -68,6 +69,23 @@ public final class FactionNightCamp {
             w.getPersistentData().putString(SQUAD,squad);
     }
     static boolean ownsMotion(Walker w){return camps.containsKey(w.getUUID());}
+    static UUID wardHousehold(Walker w){
+        var camp=camps.get(w.getUUID());
+        return camp==null?w.getUUID():camp.host.getUUID();
+    }
+    static dev.realwalkers.camp.PrayerPerimeter.Prayer wardEnvelope(Walker walker){
+        var camp=camps.get(walker.getUUID());
+        if(camp==null)return new dev.realwalkers.camp.PrayerPerimeter.Prayer(walker.getX(),walker.getZ(),3.0);
+        double loX=camp.fire.getX()+.5,hiX=loX,loZ=camp.fire.getZ()+.5,hiZ=loZ;
+        for(var work:camp.spots){
+            loX=Math.min(loX,work.getX()+.5);hiX=Math.max(hiX,work.getX()+.5);
+            loZ=Math.min(loZ,work.getZ()+.5);hiZ=Math.max(hiZ,work.getZ()+.5);
+        }
+        // Stable envelope from the work area chosen for this specific camp,
+        // rather than independent radius circles that leave blind notches.
+        return new dev.realwalkers.camp.PrayerPerimeter.Prayer((loX+hiX)*.5,(loZ+hiZ)*.5,
+                Math.max(2.5,(hiX-loX)*.5+1.55),Math.max(2.5,(hiZ-loZ)*.5+1.55));
+    }
     public record Witness(BlockPos fire,int group,int prayed,int meals,int seats,int exchanges,int asleep,boolean lit){}
     public static Witness witness(Walker host){
         var c=camps.get(host.getUUID());
@@ -144,7 +162,7 @@ public final class FactionNightCamp {
         int ring=Math.max(2,(int)Math.ceil(members.size()/4.0));
         for(int radius:new int[]{10,12,14,16})for(Direction side:Direction.Plane.HORIZONTAL){
             var site=anchor.relative(side,radius);
-            var spots=seatsAround(site,side,members.size(),ring);
+            var spots=nearbyWorkSpots(l,site,road,members,ring);
             if(spots.size()!=members.size()||!clear(l,site)||spots.stream().anyMatch(p->!clear(l,p))||!l.isEmptyBlock(site.above(2))
                     ||nearRoad(road,site)||spots.stream().anyMatch(p->nearRoad(road,p))
                     ||camps.values().stream().anyMatch(c->c.level==l&&c.fire.distSqr(site)<144))continue;
@@ -155,16 +173,28 @@ public final class FactionNightCamp {
         }
         return false;
     }
-    private static List<BlockPos> seatsAround(BlockPos fire,Direction outward,int count,int radius){
-        var spots=new ArrayList<BlockPos>();
-        for(int i=0;i<count;i++){
-            double a=2*Math.PI*i/count;
-            int forward=(int)Math.round(radius*Math.cos(a)), sideways=(int)Math.round(radius*Math.sin(a));
-            var seat=fire.relative(outward,forward).relative(outward.getClockWise(),sideways);
-            if(spots.contains(seat))return List.of();
-            spots.add(seat);
+    private static List<BlockPos> nearbyWorkSpots(ServerLevel level,BlockPos fire,List<BlockPos> road,
+                                                    List<Walker> members,int ring){
+        var candidates=new ArrayList<BlockPos>();
+        for(int dx=-ring-1;dx<=ring+1;dx++)for(int dz=-ring-1;dz<=ring+1;dz++){
+            double r=Math.hypot(dx,dz);
+            if(r<1.6||r>ring+1)continue;
+            var p=fire.offset(dx,0,dz);
+            if(clear(level,p)&&!nearRoad(road,p))candidates.add(p);
         }
-        return List.copyOf(spots);
+        var result=new ArrayList<BlockPos>();
+        for(int i=0;i<members.size();i++){
+            var walker=members.get(i);
+            final boolean fireWorker=i==0,cookWorker=i==1;
+            var best=candidates.stream()
+                .filter(p->!fireWorker&&!cookWorker||p.distSqr(fire)<=8)
+                .filter(p->result.stream().noneMatch(q->q.distSqr(p)<3.9))
+                .min(Comparator.comparingDouble(p->walker.position().distanceToSqr(Vec3.atBottomCenterOf(p))
+                          +(fireWorker||cookWorker?.27*p.distSqr(fire):0))).orElse(null);
+            if(best==null)return List.of();
+            result.add(best);candidates.remove(best);
+        }
+        return List.copyOf(result);
     }
     private static boolean nearRoad(List<BlockPos> road,BlockPos p){
         return road.stream().anyMatch(q->p.distSqr(q)<81);
@@ -242,18 +272,25 @@ public final class FactionNightCamp {
             for(int i=0;i<c.members.size();i++){
                 var w=c.members.get(i);
                 if(c.bed.contains(w)||local<NightCampClock.BEDTIME+8*i||w.isUsingItem())continue;
-                var ground=c.spots.get(i);
-                if(!clear(l,ground))continue;
                 if(c.seats.containsKey(w)){w.stopRiding();c.seats.remove(w).discard();}
+                var ground=c.sleepGoals.get(w);
+                if(ground==null||!sleepSite(c,w,ground)){
+                    ground=nearestSleep(c,w);
+                    if(ground==null){c.sleepGoals.remove(w);continue;}
+                    c.sleepGoals.put(w,ground);
+                }
                 var feet=Vec3.atBottomCenterOf(ground);
-                if(w.position().subtract(feet).horizontalDistance()>1.65){
-                    if(w.getNavigation().isDone())w.getNavigation().moveTo(feet.x,feet.y,feet.z,.88);
+                if(w.position().subtract(feet).horizontalDistance()>.58||Math.abs(w.getY()-feet.y)>.65){
+                    if(w.getNavigation().isDone()||now-c.lastStep.getOrDefault(w,-100L)>32){
+                        c.lastStep.put(w,now);
+                        var path=w.getNavigation().createPath(ground,0);
+                        if(path!=null&&path.canReach())w.getNavigation().moveTo(path,.82);
+                        else c.sleepGoals.remove(w);
+                    }
                     continue;
                 }
-                w.getNavigation().stop();w.clearGesture();
-                // A marker seat's native dismount can use a temporary off-ground offset.
-                // Anchor each sleeper to its own known, clear ground spot first.
-                w.dismountTo(feet.x,feet.y,feet.z);face(w,c.fire);w.setXRot(0);
+                if(!w.onGround())continue;
+                w.getNavigation().stop();w.clearGesture();face(w,c.fire);w.setXRot(0);
                 w.setPose(Pose.SLEEPING);
                 if(w.getPose()==Pose.SLEEPING){c.bed.add(w);c.sleeping=c.bed.size();
                     LOG.info("GODONE_FACTION_NIGHT_SLEEP actor={} feet={} count={} time={}",w.getUUID(),w.position(),c.sleeping,local);}
@@ -275,24 +312,56 @@ public final class FactionNightCamp {
         // Do not interrupt the real held-item eating animation with a gesture.
         if(c.served<c.members.size()||c.members.stream().anyMatch(Walker::isUsingItem)||now-c.eatAt<40)return;
         if(c.nextLine==0)c.nextLine=now+12;
-        if(c.bubble!=null&&c.bubbleSpeaker!=null)placeBubble(c.bubble,c.bubbleSpeaker);
+        if(c.bubble!=null&&c.bubbleSpeaker!=null){
+            placeBubble(c.bubble,c.bubbleSpeaker);
+            if(c.bubbleListener!=null){turnToward(c,c.bubbleSpeaker,c.bubbleListener);turnToward(c,c.bubbleListener,c.bubbleSpeaker);}
+        }
         if(now>=c.nextLine&&c.members.size()>1&&c.lines<4){
             var speaker=c.members.get(c.lines%c.members.size());var listener=c.members.get((c.lines+1)%c.members.size());
             String[] lines={"火够暖。你那边还好吧？","好。吃完了就歇一会儿。","明早再赶路。","嗯，我把碗收起来。"};
-            speaker.getLookControl().setLookAt(listener,20,15);listener.getLookControl().setLookAt(speaker,20,15);
+            turnToward(c,speaker,listener);turnToward(c,listener,speaker);
             // Reuse the normal Walker gesture channel: the same emote renderer
             // used by daytime greetings also receives this seated conversation.
             if(c.lines==0)speaker.setGesture(now,SocialGesture.WAVE);
             else if(c.lines==1)speaker.setGesture(now,SocialGesture.CLAP);
-            show(c,speaker,lines[c.lines]);c.lines++;c.nextLine=now+72;
+            show(c,speaker,lines[c.lines]);c.bubbleListener=listener;c.lines++;c.nextLine=now+72;
             LOG.info("GODONE_FACTION_NIGHT_TALK exchange={} actor={}",c.lines,speaker.getUUID());
         }else if(c.lines>=4&&now>=c.nextLine)clearBubble(c);
+    }
+    private static BlockPos nearestSleep(Camp c,Walker w){
+        var start=w.blockPosition();BlockPos best=null;double distance=Double.POSITIVE_INFINITY;
+        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++){
+            var p=start.offset(x,0,z);
+            if(!sleepSite(c,w,p))continue;
+            double d=w.position().distanceToSqr(Vec3.atBottomCenterOf(p));
+            if(d<distance){best=p;distance=d;}
+        }
+        return best;
+    }
+    private static boolean sleepSite(Camp c,Walker w,BlockPos p){
+        if(!clear(c.level,p)||!RoadPrayerWard.protectsGround(c.level,p))return false;
+        double fromFire=Math.hypot(p.getX()-c.fire.getX(),p.getZ()-c.fire.getZ());
+        if(fromFire<1.9||fromFire>4.1)return false;
+        for(var e:c.sleepGoals.entrySet())if(e.getKey()!=w&&e.getValue().distSqr(p)<5)return false;
+        var at=Vec3.atBottomCenterOf(p);
+        return c.level.getEntities(w,new net.minecraft.world.phys.AABB(at.x-.65,at.y,at.z-.65,
+             at.x+.65,at.y+.8,at.z+.65),other->other instanceof net.minecraft.world.entity.LivingEntity&&other.isAlive()).isEmpty();
     }
     private static Walker diner(Camp c,int position){
         if(position==c.members.size()-1)return c.cook;
         int i=0;
         for(var w:c.members)if(w!=c.cook&&i++==position)return w;
         return c.cook;
+    }
+    private static void turnToward(Camp c,Walker speaker,Walker listener){
+        var difference=listener.position().subtract(speaker.position());
+        if(difference.horizontalDistanceSqr()<.2)return;
+        float target=(float)Math.toDegrees(Math.atan2(-difference.x,difference.z));
+        float yaw=speaker.getYRot()+net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(target-speaker.getYRot()),-18f,18f);
+        var seat=c.seats.get(speaker);
+        if(seat!=null)seat.setYRot(yaw);
+        speaker.setYRot(yaw);speaker.setYHeadRot(yaw);speaker.setYBodyRot(yaw);
+        speaker.getLookControl().setLookAt(listener,22,15);
     }
     private static void face(Walker w,BlockPos target){
         var at=target.getCenter();
@@ -405,18 +474,20 @@ public final class FactionNightCamp {
     }
     private static void sit(Camp c,Walker w,int index){
         if(w.isPassenger())return;
-        var feet=c.spots.get(index);
-        var seat=new ArmorStand(c.level,feet.getX()+.5,feet.getY()+.13,feet.getZ()+.5);
+        var at=w.position();
+        var feet=w.blockPosition();
+        if(!w.onGround()||!clear(c.level,feet)||w.distanceToSqr(c.fire.getCenter())<1.7||!RoadPrayerWard.protects(w))return;
+        var seat=new ArmorStand(c.level,at.x,feet.getY()+.13,at.z);
         var flags=new CompoundTag();flags.putBoolean("Marker",true);flags.putBoolean("Invisible",true);
         flags.putBoolean("NoGravity",true);flags.putBoolean("Invulnerable",true);seat.load(flags);
-        seat.setPos(feet.getX()+.5,feet.getY()+.16,feet.getZ()+.5);
+        seat.setPos(at.x,feet.getY()+.16,at.z);
         seat.addTag("godone_ephemeral_camp_seat");
         var d=c.fire.getCenter().subtract(seat.position());float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
         seat.setYRot(yaw);w.setYRot(yaw);w.setYBodyRot(yaw);w.setYHeadRot(yaw);
         if(c.level.addFreshEntity(seat)&&w.startRiding(seat,true)){c.seats.put(w,seat);LOG.info("GODONE_FACTION_NIGHT_SIT actor={}",w.getUUID());}
         else seat.discard();
     }
-    private static void clearBubble(Camp c){if(c.bubble!=null){c.bubble.discard();c.bubble=null;c.bubbleSpeaker=null;}}
+    private static void clearBubble(Camp c){if(c.bubble!=null){c.bubble.discard();c.bubble=null;c.bubbleSpeaker=null;c.bubbleListener=null;}}
     private static void show(Camp c,Walker w,String line){
         clearBubble(c);
         var text=EntityType.TEXT_DISPLAY.create(c.level);if(text==null)return;
