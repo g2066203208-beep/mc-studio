@@ -24,3 +24,7 @@ Godone 的 `FactionRoadHandcart.assign` 可为步行 Walker 和其身后的空�
 5d90277e3d41121b29d59a2a0ff97ca85256cfcb73df31ebd8e54c298644819a  Godone-玩家正面拉小车-重录.mp4
 ccd7a2daa5f84b5be12cc4303ab6f534ef90a6c47d72ed6957a67faeb106ef2b  Godone-玩家拉手车和马拉小货车-实机.mp4
 ```
+
+## NPC 手车实机
+
+2026-12-16 20:12（北京时间），在同一个超平坦存档的 001–002 弯道，已披挂的 Godone Walker 使用皮肤库的皮肤，沿路牵引原装手车 40.86 格并到达。由 NPC 自己寻路迈步，测试玩家只在旁观察。NPC 接受出发任务后无需每帧传送。未覆盖城市间长程卸载后自动续航。
