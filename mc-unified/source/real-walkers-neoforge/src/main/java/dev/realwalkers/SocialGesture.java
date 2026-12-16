@@ -8,7 +8,8 @@ enum SocialGesture {
    POINT("931b2bda-a25e-4e55-957a-88c46f5e9a7b", 84),
    CLAP("96506a5e-a69c-4a18-9add-d43dfd272fa6", 47),
    HERE("3045b335-12ca-4ddb-aca5-0aef450a5e4c", 79),
-   PRAY(null, 54);
+   PRAY(null, 54),
+   EAT(null, 32);
 
    final UUID id;
    final int ticks;
