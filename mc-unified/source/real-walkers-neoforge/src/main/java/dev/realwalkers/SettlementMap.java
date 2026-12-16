@@ -190,6 +190,49 @@ public final class SettlementMap extends SavedData {
       return true;
    }
 
+   public java.util.List<dev.realwalkers.territory.TerritoryHundredPlan.Claim> atlasClaims() {
+      var result=new java.util.ArrayList<dev.realwalkers.territory.TerritoryHundredPlan.Claim>();
+      towns.forEach((id,footprint)->{
+         if(!id.matches("realm_[0-9]{3}")||footprint.isEmpty())return;
+         int n=Integer.parseInt(id.substring(6)), x=Integer.MAX_VALUE,z=Integer.MAX_VALUE;
+         int maxX=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
+         if(n<1||n>100)return;
+         for(ChunkPos c:footprint){x=Math.min(x,c.x);z=Math.min(z,c.z);maxX=Math.max(maxX,c.x);maxZ=Math.max(maxZ,c.z);}
+         int w=maxX-x+1,d=maxZ-z+1;
+         if((long)w*d==footprint.size() && footprint.size()>=500 && footprint.size()<=600)
+           result.add(new dev.realwalkers.territory.TerritoryHundredPlan.Claim(id,x,z,w,d,n,dev.realwalkers.territory.TerritoryHundredPlan.color(n)));
+      });
+      result.sort(java.util.Comparator.comparingInt(dev.realwalkers.territory.TerritoryHundredPlan.Claim::banner));
+      return java.util.List.copyOf(result);
+   }
+
+   public java.util.Set<Long> occupiedChunksForPlanning() {
+      var result=new java.util.HashSet<Long>();
+      towns.values().forEach(chunks->chunks.forEach(c->result.add(dev.realwalkers.territory.ChunkTerritoryIndex.key(c.x,c.z))));
+      return java.util.Set.copyOf(result);
+   }
+
+   /** Atomic install: validation does not force chunks or write region/terrain files. */
+   public boolean installTerritoryHundred(java.util.List<dev.realwalkers.territory.TerritoryHundredPlan.Claim> plans) {
+      if(plans.size()!=100 || towns.size()+plans.size()>MAX_TOWNS)return false;
+      var occupied=new java.util.HashSet<>(occupiedChunksForPlanning());
+      var staged=new java.util.LinkedHashMap<String,java.util.LinkedHashSet<ChunkPos>>();
+      for(var plan:plans) {
+         if(!validName(plan.id())||!plan.id().matches("realm_[0-9]{3}")||towns.containsKey(plan.id())
+               ||staged.containsKey(plan.id())||plan.width()<1||plan.depth()<1
+               ||(long)plan.width()*plan.depth()<500||(long)plan.width()*plan.depth()>600)return false;
+         var footprint=new java.util.LinkedHashSet<ChunkPos>();
+         for(int dz=0;dz<plan.depth();dz++)for(int dx=0;dx<plan.width();dx++) {
+            var c=new ChunkPos(plan.minX()+dx,plan.minZ()+dz);
+            if(!validChunk(c)||!occupied.add(dev.realwalkers.territory.ChunkTerritoryIndex.key(c.x,c.z)))return false;
+            footprint.add(c);
+         }
+         staged.put(plan.id(),footprint);
+      }
+      towns.putAll(staged);
+      setDirty();return true;
+   }
+
    boolean hasDefaultLayout() {
       return this.starterNodes.size() >= 2;
    }
@@ -251,7 +294,7 @@ public final class SettlementMap extends SavedData {
             this.towns.put(var1, var3);
          }
 
-         if (var3.size() < 64 && (var3.isEmpty() || !var3.stream().noneMatch(var1x -> adjacent(var2, var1x)))) {
+         if (var3.size() < (var1.matches("realm_[0-9]{3}") ? 600 : MAX_TOWN_CHUNKS) && (var3.isEmpty() || !var3.stream().noneMatch(var1x -> adjacent(var2, var1x)))) {
             var3.add(var2);
             this.setDirty();
             return true;

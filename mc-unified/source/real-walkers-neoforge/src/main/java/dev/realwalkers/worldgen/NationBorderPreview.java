@@ -2,6 +2,7 @@ package dev.realwalkers.worldgen;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.realwalkers.RoadPrayerWard;
+import dev.realwalkers.territory.TerritoryHundredRuntime;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -74,9 +75,25 @@ public final class NationBorderPreview {
         if (mc.level == null) return;
         var prayerWalls=RoadPrayerWard.walls(mc.getSingleplayerServer(),mc.level.dimension().location());
         boolean drawCities=mc.level==world&&!edges.isEmpty();
-        if (!drawCities&&prayerWalls.isEmpty())return;
+        var realms=mc.level.dimension().equals(Level.OVERWORLD)
+             ? TerritoryHundredRuntime.claims(mc.getSingleplayerServer()) : java.util.List.<dev.realwalkers.territory.TerritoryHundredPlan.Claim>of();
+        if (!drawCities&&prayerWalls.isEmpty()&&realms.isEmpty())return;
         var visible=new ArrayList<Edge>();
         if(drawCities)visible.addAll(edges);
+        var eyePos=event.getCamera().getPosition();
+        for(var c:realms){
+            int ax=c.minX()*16,az=c.minZ()*16,bx=(c.maxX()+1)*16,bz=(c.maxZ()+1)*16;
+            if(eyePos.x<ax-64||eyePos.x>bx+64||eyePos.z<az-64||eyePos.z>bz+64)continue;
+            // Split at normal native 16-block texture joins, so the city grid repeats at the proper scale.
+            for(int x=ax;x<bx;x+=16){
+                visible.add(new Edge(x,az,x+16,az,c.rgb(),c.rgb(),Double.NaN));
+                visible.add(new Edge(x,bz,x+16,bz,c.rgb(),c.rgb(),Double.NaN));
+            }
+            for(int z=az;z<bz;z+=16){
+                visible.add(new Edge(ax,z,ax,z+16,c.rgb(),c.rgb(),Double.NaN));
+                visible.add(new Edge(bx,z,bx,z+16,c.rgb(),c.rgb(),Double.NaN));
+            }
+        }
         for(var wall:prayerWalls) {
             var e=wall.edge();
             visible.add(new Edge(e.x0(),e.z0(),e.x1(),e.z1(),wall.rgb(),wall.rgb(),wall.floorY()));

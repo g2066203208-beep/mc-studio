@@ -13,9 +13,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap.Types;
 
 final class ConcreteTerritories {
    static final List<String> IDS = List.of(
@@ -24,32 +21,12 @@ final class ConcreteTerritories {
    static final List<String> COLORS = List.of(
       "light_blue", "orange", "magenta", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black", "white"
    );
-   private static final Block[] FLOORS = new Block[]{
-      Blocks.LIGHT_BLUE_CONCRETE,
-      Blocks.ORANGE_CONCRETE,
-      Blocks.MAGENTA_CONCRETE,
-      Blocks.YELLOW_CONCRETE,
-      Blocks.LIME_CONCRETE,
-      Blocks.PINK_CONCRETE,
-      Blocks.GRAY_CONCRETE,
-      Blocks.LIGHT_GRAY_CONCRETE,
-      Blocks.CYAN_CONCRETE,
-      Blocks.PURPLE_CONCRETE,
-      Blocks.BLUE_CONCRETE,
-      Blocks.BROWN_CONCRETE,
-      Blocks.GREEN_CONCRETE,
-      Blocks.RED_CONCRETE,
-      Blocks.BLACK_CONCRETE,
-      Blocks.WHITE_CONCRETE
-   };
-
    static String color(String var0) {
       int var1 = IDS.indexOf(var0);
       return var1 < 0 ? "" : COLORS.get(var1);
    }
 
    static void create(ServerLevel var0, SettlementMap var1, ChunkPos var2, Direction var3, BlockPos var4) {
-      int var5 = 0;
       Direction var6 = var3.getClockWise();
 
       for (int var7 = 0; var7 < IDS.size(); var7++) {
@@ -72,47 +49,9 @@ final class ConcreteTerritories {
             var1.flagShelter(var8, true);
          }
 
-         int var22 = 0;
-
-         for (ChunkPos var24 : var1.town(var8)) {
-            LevelChunk var15 = var0.getChunk(var24.x, var24.z);
-
-            for (int var16 = 0; var16 < 16; var16++) {
-               for (int var17 = 0; var17 < 16; var17++) {
-                  int var18 = var24.getMinBlockX() + var17;
-                  int var19 = var24.getMinBlockZ() + var16;
-                  int var20 = var15.getHeight(Types.WORLD_SURFACE, var17, var16);
-                  BlockPos var21 = new BlockPos(var18, var20, var19);
-                  if (canPaint(var0, var21) && var0.setBlock(var21, FLOORS[var7].defaultBlockState(), 18)) {
-                     var22++;
-                  }
-               }
-            }
-         }
-
-         var5 += var22;
-         LogUtils.getLogger()
-            .info("[Civilization Floors] faction={} color={} chunks={} blocks={}", new Object[]{var8, COLORS.get(var7), var1.town(var8).size(), var22});
       }
-
       survivalCamp(var0, var4);
-      LogUtils.getLogger().info("[Civilization Floors] factions={} concrete blocks={} starter camp at {}", new Object[]{IDS.size(), var5, var4});
-   }
-
-   private static boolean canPaint(ServerLevel var0, BlockPos var1) {
-      if (var0.getWorldBorder().isWithinBounds(var1) && var0.getFluidState(var1).isEmpty() && var0.isEmptyBlock(var1.above())) {
-         BlockState var2 = var0.getBlockState(var1);
-         return var2.is(Blocks.GRASS_BLOCK)
-            || var2.is(Blocks.DIRT)
-            || var2.is(Blocks.COARSE_DIRT)
-            || var2.is(Blocks.STONE)
-            || var2.is(Blocks.PODZOL)
-            || var2.is(Blocks.SAND)
-            || var2.is(Blocks.GRAVEL)
-            || var2.is(Blocks.ROOTED_DIRT);
-      } else {
-         return false;
-      }
+      LogUtils.getLogger().info("[Godone settlements] factions={} starter camp at {}", IDS.size(), var4);
    }
 
    private static void survivalCamp(ServerLevel var0, BlockPos var1) {
@@ -147,7 +86,9 @@ final class ConcreteTerritories {
       for (int var11 = 0; var11 < 3; var11++) {
          for (int var6 = 0; var6 < 4; var6++) {
             BlockPos var7 = var8.offset(var6, 0, var11);
-            var10 &= var0.isEmptyBlock(var7) && var0.isEmptyBlock(var7.above()) && var0.getBlockState(var7.below()).is(Blocks.LIGHT_BLUE_CONCRETE);
+            var10 &= var0.isEmptyBlock(var7) && var0.isEmptyBlock(var7.above()) && (var0.getBlockState(var7.below()).is(Blocks.GRASS_BLOCK)
+               ||var0.getBlockState(var7.below()).is(Blocks.DIRT)
+               ||var0.getBlockState(var7.below()).is(Blocks.LIGHT_BLUE_CONCRETE));
          }
       }
 
@@ -158,8 +99,8 @@ final class ConcreteTerritories {
                if (var13 == 1 && var12 == 1) {
                   var0.setBlockAndUpdate(var14, Blocks.WATER.defaultBlockState());
                } else {
-                  var0.setBlockAndUpdate(var14, (BlockState)Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
-                  var0.setBlockAndUpdate(var14.above(), (BlockState)Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
+                  var0.setBlockAndUpdate(var14, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+                  var0.setBlockAndUpdate(var14.above(), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
                }
             }
          }
