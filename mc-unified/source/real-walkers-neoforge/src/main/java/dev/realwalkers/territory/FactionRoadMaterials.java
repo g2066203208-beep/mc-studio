@@ -41,6 +41,7 @@ public final class FactionRoadMaterials {
         if(earth<.29)return Tile.ROOTED_DIRT;
         return Tile.COARSE_DIRT;
     }
+    static double blendNoise(int x,int z,int scale,long seed){return noise(x,z,scale,seed);}
     private static double noise(int x,int z,int scale,long seed){
         int gx=Math.floorDiv(x,scale),gz=Math.floorDiv(z,scale);
         double a=(double)Math.floorMod(x,scale)/scale,b=(double)Math.floorMod(z,scale)/scale;

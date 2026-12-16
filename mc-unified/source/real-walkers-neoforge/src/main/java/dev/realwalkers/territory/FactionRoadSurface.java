@@ -37,7 +37,7 @@ final class FactionRoadSurface {
           }
         }
     }
-    private static net.minecraft.world.level.block.state.BlockState block(FactionRoadMaterials.Tile t,boolean eastWest){
+    static net.minecraft.world.level.block.state.BlockState block(FactionRoadMaterials.Tile t,boolean eastWest){
         var b=switch(t){
             case PACKED_MUD->Blocks.PACKED_MUD;case COARSE_DIRT->Blocks.COARSE_DIRT;case ROOTED_DIRT->Blocks.ROOTED_DIRT;
             case SAND->Blocks.SAND;case SANDSTONE->Blocks.SANDSTONE;case SMOOTH_SANDSTONE->Blocks.SMOOTH_SANDSTONE;
