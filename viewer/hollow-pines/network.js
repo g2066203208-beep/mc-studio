@@ -46,7 +46,7 @@ export class RoomNetwork{
      if(settled)return;settled=true;this.clearTimer(timer);this._pendingJoin=null;
      reject(e);if(!this.closed){this.status('error',e.message,{phase:e.phase||'handshake',errorType:e.type||'connection-error'});this.close();}
     };
-    this._pendingJoin=abort;
+    this._pendingJoin=e=>{if(opened&&e.phase==='transport')e.phase='handshake';abort(e);};
     timer=this.timeout(()=>abort(this.phaseError('transport','点对点通道建立超时（45 秒）。请检查网络后重试。')),CONNECT_MS);
     const onOpen=()=>{
      if(settled||opened||this.closed)return;opened=true;this.clearTimer(timer);
@@ -78,10 +78,11 @@ export class RoomNetwork{
   let welcomed=false,playerId=null,ended=false,opened=false,deadline=null;
   this._pendingConnections.add(conn);
   const clearPending=()=>{this.clearTimer(deadline);this._pendingConnections.delete(conn);};
+  const removePlayer=()=>{if(playerId&&this.connections.get(playerId)===conn){this.connections.delete(playerId);delete this.inputs[playerId];delete this.pending[playerId];const p=this.state?.players[playerId];if(p){this.onPeer({type:'left',playerId,name:p.name});delete this.state.players[playerId];}this.notifyPeers();this.broadcastState();}};
   const terminate=(phase,reason)=>{
    if(ended)return;ended=true;clearPending();
    this.onPeer({type:'connection-ended',phase,reason});
-   try{conn.close();}catch{}
+   try{conn.close();}catch{}removePlayer();
   };
   const onOpen=()=>{
    if(ended||welcomed||opened||this.closed)return;opened=true;this.clearTimer(deadline);
@@ -91,14 +92,16 @@ export class RoomNetwork{
   deadline=this.timeout(()=>terminate('transport','open-timeout'),CONNECT_MS);
   conn.on('open',onOpen);
   this.onPeer({type:'connection-stage',phase:'transport'});
+  let rejecting=false;
+  const rejectHello=(reason,message)=>{rejecting=true;clearPending();this._pendingConnections.add(conn);try{conn.send({type:'reject',reason:message});}catch{terminate('handshake',reason);return;}deadline=this.timeout(()=>terminate('handshake',reason),150);};
   const hello=data=>{
-   if(ended||welcomed||this.closed||!conn.open||data?.type!=='hello')return;
-   if(data.protocol!==PROTOCOL){conn.send({type:'reject',reason:'双方游戏版本不一致，请刷新后重试。'});this.timeout(()=>terminate('handshake','protocol'),150);return;}
-   if(this.connections.size>=3){conn.send({type:'reject',reason:'房间已经满员，最多 4 位守夜人。'});this.timeout(()=>terminate('handshake','room-full'),150);return;}
-   if(this.state.phase==='won'||this.state.phase==='lost'){conn.send({type:'reject',reason:'这一局已经结束，请房主创建新房间。'});this.timeout(()=>terminate('handshake','game-ended'),150);return;}
+   if(ended||rejecting||welcomed||this.closed||!conn.open||data?.type!=='hello')return;
+   if(data.protocol!==PROTOCOL)return rejectHello('protocol','双方游戏版本不一致，请刷新后重试。');
+   if(this.connections.size>=3)return rejectHello('room-full','房间已经满员，最多 4 位守夜人。');
+   if(this.state.phase==='won'||this.state.phase==='lost')return rejectHello('game-ended','这一局已经结束，请房主创建新房间。');
    welcomed=true;clearPending();playerId='p-'+randomCode(8).toLowerCase();
    this.connections.set(playerId,conn);const p=addPlayer(this.state,playerId,safeName(data.name));this.inputs[playerId]={input:{},at:performance.now(),seq:-1};this.pending[playerId]={};
-   conn.send({type:'welcome',protocol:PROTOCOL,playerId,code:this.code,state:snapshot(this.state),peers:this.peerList()});this.notifyPeers();this.broadcastState();this.onPeer({type:'joined',playerId,name:p.name});
+   try{conn.send({type:'welcome',protocol:PROTOCOL,playerId,code:this.code,state:snapshot(this.state),peers:this.peerList()});}catch{terminate('handshake','welcome-send-error');return;}this.notifyPeers();this.broadcastState();this.onPeer({type:'joined',playerId,name:p.name});
   };
   conn.on('data',data=>{
    if(!data||typeof data!=='object')return;if(data.type==='hello')return hello(data);
@@ -109,7 +112,7 @@ export class RoomNetwork{
    }else if(data.type==='ping'){conn.send({type:'pong',time:data.time});}
    else if(data.type==='leave'){conn.close();}
   });
-  conn.on('close',()=>{ended=true;clearPending();if(playerId&&this.connections.get(playerId)===conn){this.connections.delete(playerId);delete this.inputs[playerId];delete this.pending[playerId];const p=this.state?.players[playerId];if(p){this.onPeer({type:'left',playerId,name:p.name});delete this.state.players[playerId];}this.notifyPeers();this.broadcastState();}});
+  conn.on('close',()=>{ended=true;clearPending();removePlayer();});
   conn.on('error',()=>terminate(welcomed?'ready':opened?'handshake':'transport','connection-error'));
   if(conn.open)onOpen();
  }
