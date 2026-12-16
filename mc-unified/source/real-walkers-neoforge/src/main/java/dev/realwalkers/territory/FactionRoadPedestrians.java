@@ -134,6 +134,7 @@ public final class FactionRoadPedestrians {
             if(!FactionRoadConstructionData.get(level).done.contains(new ChunkPos(point).toLong())||
                (i>0&&point.distSqr(waypoints.get(i-1))>5))return false;
         }
+        driver.ensureCatalogSkin();
         wagonJobs.put(wagon,new WagonJob(driver.getUUID(),List.copyOf(waypoints)));
         return true;
     }
