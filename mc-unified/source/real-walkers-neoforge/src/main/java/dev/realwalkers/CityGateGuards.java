@@ -29,6 +29,7 @@ public final class CityGateGuards {
     private static List<Post> posts=List.of();
     private static final Map<Post,Boolean> roadSafe=new HashMap<>();
     private static Object routeVersion;
+    private static boolean capitalResolved;
     private CityGateGuards(){}
     record Post(String id,String faction,BlockPos gate,BlockPos at){
         UUID uuid(long seed){return UUID.nameUUIDFromBytes(("godone/gate/"+seed+"/"+id).getBytes(StandardCharsets.UTF_8));}
@@ -45,7 +46,7 @@ public final class CityGateGuards {
         return new Post(p[0],p[1],gate,at);
     }
     @SubscribeEvent public static void start(ServerStartedEvent ev){
-        posts=List.of();roadSafe.clear();routeVersion=null;
+        posts=List.of();roadSafe.clear();routeVersion=null;capitalResolved=false;
         var f=ev.getServer().getWorldPath(LevelResource.ROOT).resolve("data/godone-city-gate-posts.tsv");
         try{
             if(!Files.isRegularFile(f)||Files.size(f)>8192)return;
@@ -60,11 +61,12 @@ public final class CityGateGuards {
             LogUtils.getLogger().info("GODONE_GUARD_POSTS count={}",posts.size());
         }catch(Exception ex){LogUtils.getLogger().warn("Godone city guard posts invalid",ex);}
     }
-    @SubscribeEvent public static void stop(ServerStoppedEvent e){posts=List.of();roadSafe.clear();routeVersion=null;}
+    @SubscribeEvent public static void stop(ServerStoppedEvent e){posts=List.of();roadSafe.clear();routeVersion=null;capitalResolved=false;}
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
-        if(posts.isEmpty())return;
         var clock=e.getServer();var level=clock.overworld();int t=clock.getTickCount();
         if(t%10!=0||level.players().isEmpty())return;
+        discoverCapitalPosts(level);
+        if(posts.isEmpty())return;
         for(int i=0;i<posts.size();i++){
             Post p=posts.get(i);
             if(!level.isPositionEntityTicking(p.at))continue;
@@ -77,6 +79,31 @@ public final class CityGateGuards {
             if(actor instanceof Walker guard&&guard.isAlive()&&p.id.equals(guard.getPersistentData().getString(POST)))hold(level,p,guard);
         }
     }
+    private static void discoverCapitalPosts(ServerLevel level){
+        if(capitalResolved)return;
+        var server=level.getServer();
+        var claims=dev.realwalkers.territory.TerritoryHundredRuntime.claims(server);
+        var road=dev.realwalkers.territory.TerritoryHundredRuntime.roadNetwork(server);
+        var ward=dev.realwalkers.territory.CapitalWard.active(level);
+        if(ward==null||claims.isEmpty()||road.isEmpty())return;
+        var capital=claims.getFirst();
+        var b=dev.realwalkers.territory.VillageCapitalWalls.plan(capital,claims,road.get(),ward,level.getSeed());
+        var out=new ArrayList<>(posts);
+        for(var gate:b.gates()){
+            var origin=new BlockPos(gate.x(),ward.core(),gate.z());
+            for(int side:new int[]{-1,1}){
+                // Stand clear of the eleven-block carriageway and on the apron in front of the tower.
+                int outward=gate.alongX()?Integer.signum(gate.z()-capital.centerZ()):Integer.signum(gate.x()-capital.centerX());
+                if(outward==0)outward=1;
+                var at=gate.alongX()?origin.offset(side*8,0,outward*7):origin.offset(outward*7,0,side*8);
+                if(ward.contains(at.getX()+.5,at.getY()+.5,at.getZ()+.5))
+                    out.add(new Post("capital_"+gate.x()+"_"+gate.z()+"_"+(side>0?"b":"a"),"realm_001",origin,at));
+            }
+        }
+        posts=List.copyOf(out);capitalResolved=true;
+        LogUtils.getLogger().info("GODONE_CAPITAL_GUARD_POSTS capital={} posts={}",capital.id(),posts.stream().filter(p->p.faction().equals("realm_001")).count());
+    }
+
     private static void settle(Walker guard){
         if(!guard.getNavigation().isDone())guard.getNavigation().stop();
         if(guard.getTarget()!=null)guard.setTarget(null);
@@ -110,7 +137,7 @@ public final class CityGateGuards {
         guard.moveTo(feet.x,feet.y,feet.z,yaw,0);
         if(!w.noCollision(guard,guard.getBoundingBox()))return;
         guard.setPersistenceRequired();guard.assignSocial(p.faction,"reserved");guard.getPersistentData().putString(POST,p.id);
-        guard.setCustomName(Component.literal("Gate Guard"));
+        guard.setCustomName(Component.literal(p.faction.equals("realm_001")?"村民城守卫":"Gate Guard"));
         NpcUniforms.forGate(guard,p.faction);
         if(w.addFreshEntity(guard))LogUtils.getLogger().info("GODONE_GATE_GUARD post={} npc={} armor={}",p.id,guard.getUUID(),guard.getItemBySlot(EquipmentSlot.CHEST));
     }
