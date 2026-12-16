@@ -48,10 +48,10 @@ public final class CapitalPalaceBlueprint {
             for(int x:new int[]{4,17,30,43}){
                 put(x,1,2,"polished_andesite");put(x,2,2,"lantern");
             }
-            // Shallow lined reflecting troughs preserve the broad straight main approach.
+            // Glazed blue courtyard inlays preserve the broad straight main approach.
             for(int x:new int[]{12,31}){
                 fill(x,1,5,x+4,1,9,"stone_bricks");
-                fill(x+1,1,6,x+3,1,8,"water[level=0]");
+                fill(x+1,1,6,x+3,1,8,"light_blue_stained_glass");
                 put(x+2,1,7,"chiseled_stone_bricks");
             }
         }

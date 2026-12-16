@@ -119,6 +119,10 @@ public final class CapitalRebuild {
                     now.isAir()||now.is(Blocks.SHORT_GRASS)||now.is(Blocks.FERN);
                 boolean replace=sameOld||(vacant&&(e.previous==null||now.isAir()||originalFloor||
                      (e.sourceStreet&&CapitalInteriorSurvey.isOriginalPaving(now))));
+                // Recover only temporary shallow trough spills from the earlier palace preview.
+                // The original nine parcels were dry; unrelated water or deeper fluids remain protected.
+                if(now.is(Blocks.WATER)&&royal.grounds().contains(c)&&e.pos.getY()==floor+1&&
+                    (e.expected.isAir()||e.expected.is(Blocks.LIGHT_BLUE_STAINED_GLASS)||e.expected.is(Blocks.STONE_BRICKS)))replace=true;
                 if(e.destinationStreet&&originalFloor&&CapitalInteriorSurvey.isOriginalPaving(now)&&!e.expected.is(Blocks.BRICKS))continue;
                 // Preserve player contents and protected changes, including editable blocks not owned by the old plan.
                 if(!replace||(tile instanceof Container con&&!con.isEmpty())||(tile!=null&&!sameOld)){
