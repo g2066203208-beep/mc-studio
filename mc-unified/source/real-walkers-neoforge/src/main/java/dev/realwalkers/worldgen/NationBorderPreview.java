@@ -109,6 +109,7 @@ public final class NationBorderPreview {
         double rangeSquared = range * range;
         double far = mc.gameRenderer.getDepthFar();
         float scroll = (Util.getMillis() % 3000L) / 3000.0f;
+        float spin = (Util.getMillis() % 4200L) * (float)(2 * Math.PI / 4200.0);
         float vTop = scroll - (float)Mth.frac(eye.y * 0.5);
         int drawn = 0;
         var colors = new LinkedHashMap<Face,Map<Integer,List<Edge>>>();
@@ -146,8 +147,8 @@ public final class NationBorderPreview {
                     float alpha = i * PEAK_OPACITY / OPACITY_BUCKETS;
                     // A one-texel dark rim keeps the white faction distinct over snow.
                     boolean pale = (rgb >> 16 & 255) > 208 && (rgb >> 8 & 255) > 208 && (rgb & 255) > 208;
-                    if (pale && !nativeItem) drawBatch(batch,eye,(float)far,scroll+1f/16f,vTop,0x3C4A5E,alpha*.72f);
-                    drawBatch(batch,eye,(float)far,scroll,vTop,rgb,nativeItem?Math.min(.98f,alpha):alpha);
+                    if (pale && !nativeItem) drawBatch(batch,eye,(float)far,scroll+1f/16f,vTop,spin,0x3C4A5E,alpha*.72f);
+                    drawBatch(batch,eye,(float)far,scroll,vTop,spin,rgb,nativeItem?Math.min(.98f,alpha):alpha);
                     drawn += batch.size();
                 }
             } finally {
@@ -166,10 +167,10 @@ public final class NationBorderPreview {
         }
     }
 
-    private static void drawBatch(List<Edge> edges,Vec3 eye,float far,float scroll,float vTop,int rgb,float alpha) {
+    private static void drawBatch(List<Edge> edges,Vec3 eye,float far,float scroll,float vTop,float spin,int rgb,float alpha) {
         RenderSystem.setShaderColor((rgb >> 16 & 255) / 255f,(rgb >> 8 & 255) / 255f,(rgb & 255) / 255f,alpha);
         var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX);
-        for (Edge edge : edges) append(buffer,edge,eye,far,scroll,vTop);
+        for (Edge edge : edges) append(buffer,edge,eye,far,scroll,vTop,spin);
         var mesh = buffer.build();
         if (mesh != null) BufferUploader.drawWithShader(mesh);
     }
@@ -180,31 +181,33 @@ public final class NationBorderPreview {
         return dx*dx + dz*dz;
     }
 
-    private static void append(BufferBuilder buffer,Edge e,Vec3 eye,float far,float scroll,float vTop) {
+    private static void append(BufferBuilder buffer,Edge e,Vec3 eye,float far,float scroll,float vTop,float spin) {
         // Each chunk edge advances eight texture repetitions at native density.
         // Chunk multiples are even, so adjoining straight spans meet without a UV seam.
         float x1=(float)(e.x1-eye.x), z1=(float)(e.z1-eye.z);
         float x2=(float)(e.x2-eye.x), z2=(float)(e.z2-eye.z);
-        if(e.material()!=null&&Double.isFinite(e.floorY)){
-            // The camp uses the same faction sprite, not the full-height city projection.
-            float base=(float)(e.floorY-eye.y), top=base+1f;
-            float length=(float)Math.abs(e.x1==e.x2?e.z2-e.z1:e.x2-e.x1);
-            buffer.addVertex(x1,base,z1).setUv(0,1);
-            buffer.addVertex(x2,base,z2).setUv(length,1);
-            buffer.addVertex(x2,top,z2).setUv(length,0);
-            buffer.addVertex(x1,top,z1).setUv(0,0);
-            return;
-        }
-        if(e.material()!=null){
-            // Source sprite repeats every four blocks, aligned to the true perimeter.
-            double h=Math.ceil(far/4.0)*4;
-            double along=e.x1==e.x2?e.z2-e.z1:e.x2-e.x1;
-            float top=(float)-Mth.frac(-(eye.y+h)*.25), bottom=top+(float)(h*.5);
-            float length=(float)(along*.25);
-            buffer.addVertex(x1,(float)-h,z1).setUv(0,bottom);
-            buffer.addVertex(x2,(float)-h,z2).setUv(length,bottom);
-            buffer.addVertex(x2,(float)h,z2).setUv(length,top);
-            buffer.addVertex(x1,(float)h,z1).setUv(0,top);
+        if(e.material()!=null || Double.isFinite(e.floorY())){
+            boolean camp=Double.isFinite(e.floorY());
+            float along=Mth.sqrt((x2-x1)*(x2-x1)+(z2-z1)*(z2-z1));
+            if(along<1e-5f)return;
+            int columns=Math.max(1,Mth.ceil(along/(camp?1f:4f)));
+            float width=Math.min(camp?.90f:3.65f,along/columns*.93f);
+            float height=camp?.90f:3.65f;
+            int first=camp?0:Mth.floor((eye.y-far)/4.0);
+            int last=camp?0:Mth.ceil((eye.y+far)/4.0)-1;
+            for(int i=0;i<columns;i++){
+                float t=(i+.5f)/columns;
+                float x=Mth.lerp(t,x1,x2), z=Mth.lerp(t,z1,z2);
+                for(int row=first;row<=last;row++){
+                    float y=(float)((camp?e.floorY()+.5:row*4.0+2.0)-eye.y);
+                    // Fixed centers preserve the exact perimeter. Crossed planes prevent
+                    // the rotating badge from vanishing when one plane turns edge-on.
+                    float angle=spin+(float)((e.x1+(e.x2-e.x1)*t)*.032+(e.z1+(e.z2-e.z1)*t)*.024);
+                    float dx=Mth.cos(angle)*width*.5f,dz=Mth.sin(angle)*width*.5f;
+                    badge(buffer,x,y,z,dx,dz,height*.5f);
+                    badge(buffer,x,y,z,-dz,dx,height*.5f);
+                }
+            }
             return;
         }
         float u2=scroll + (float)(e.x2-e.x1+e.z2-e.z1)*0.5f;
@@ -216,6 +219,13 @@ public final class NationBorderPreview {
         buffer.addVertex(x2,lower,z2).setUv(u2,vBottom);
         buffer.addVertex(x2,upper,z2).setUv(u2,vTop);
         buffer.addVertex(x1,upper,z1).setUv(scroll,vTop);
+    }
+
+    private static void badge(BufferBuilder b,float x,float y,float z,float dx,float dz,float halfHeight){
+        b.addVertex(x-dx,y-halfHeight,z-dz).setUv(0,1);
+        b.addVertex(x+dx,y-halfHeight,z+dz).setUv(1,1);
+        b.addVertex(x+dx,y+halfHeight,z+dz).setUv(1,0);
+        b.addVertex(x-dx,y+halfHeight,z-dz).setUv(0,0);
     }
 
     private static List<Edge> read(Path file) {
