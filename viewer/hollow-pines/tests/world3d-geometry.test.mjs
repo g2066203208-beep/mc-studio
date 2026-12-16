@@ -67,3 +67,29 @@ test('survivor and creature rigs animate finite joints while renderer retains ro
     actor.dispose();
   }
 });
+
+test('tree LOD preserves deterministic branch anchors, finite surfaces and the pine leader', () => {
+  for (const seed of [73013, 42, 912345]) for (let variant = 0; variant < 3; variant++) {
+    const high = assets.buildTreePrototype(seed, variant);
+    const low = assets.buildTreePrototype(seed, variant, true);
+    const repeat = assets.buildTreePrototype(seed, variant);
+    for (const name of ['bark', 'foliage']) {
+      const hp = high[name].attributes.position, lp = low[name].attributes.position;
+      if (!hp) { assert.equal(variant, 2); assert.equal(name, 'foliage'); continue; }
+      assert(lp.count <= hp.count);
+      assert.deepEqual(hp.array, repeat[name].attributes.position.array);
+      for (const g of [high[name], low[name]]) {
+        assert.equal(g.attributes.position.count % 3, 0);
+        assert.equal(g.attributes.normal.count, g.attributes.position.count);
+        assert.equal(g.attributes.uv.count, g.attributes.position.count);
+        assert(g.attributes.position.array.every(Number.isFinite));
+      }
+    }
+    if (variant === 0) {
+      assert(low.foliage.attributes.position.count < high.foliage.attributes.position.count);
+      high.foliage.computeBoundingBox(); low.foliage.computeBoundingBox();
+      assert(Math.abs(high.foliage.boundingBox.max.y - low.foliage.boundingBox.max.y) < 1e-5, 'leader tip survives LOD');
+    }
+    for (const p of [high, low, repeat]) { p.bark.dispose(); p.foliage.dispose(); }
+  }
+});

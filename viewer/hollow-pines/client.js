@@ -131,7 +131,7 @@ function acceptSnapshot(next) {
 function networkStatus(data) {
   const s = typeof data === 'string' ? {status: data, text: data} : data || {};
   connectionStatus = s.status || connectionStatus;
-  diagnosticEvent('status', `${s.status||''} · ${s.text||''}`);
+  diagnosticEvent('status', `${s.status||''}${s.phase ? ` [${s.phase}]` : ''}${s.errorType ? ` (${s.errorType})` : ''} · ${s.text||''}`);
   if (s.code) roomCode = s.code;
   if (s.playerId) localId = s.playerId;
   if (mode === 'online' || connecting) {
@@ -175,7 +175,7 @@ async function connectRoom(kind, code = '', name = inputName()) {
     if (generation !== connectGeneration) return null;
     if (session) { try { session.close(); } catch (_) {} session = null; }
     setBusy(false); connectionStatus = 'error';
-    diagnosticEvent('join/host failed',error?.message||String(error));
+    diagnosticEvent('join/host failed',`${error?.phase ? `[${error.phase}] ` : ''}${error?.type ? `(${error.type}) ` : ''}${error?.message||String(error)}`);
     visibleError(error?.message || '无法建立联机连接。可先独行，或更换网络后重试。');
     return null;
   }
@@ -188,6 +188,14 @@ async function copyRoom() {
 }
 
 function player() { return state?.players?.[localId]; }
+// One ray query per displayed camera pose, shared by every fixed simulation
+// substep, network interpolation and the on-screen reticle. The player angle
+// is still recalculated from the current authoritative player position.
+let frameAim = null;
+function sampleFrameAim() {
+  frameAim = mouse.active && mode !== 'demo' && mode !== 'menu'
+    ? renderer.screenToWorld(mouse.x, mouse.y) : null;
+}
 function rawInput(consume = true) {
   const p = player();
   const input = neutral();
@@ -197,11 +205,11 @@ function rawInput(consume = true) {
   if(renderer.cameraBasis){const b=renderer.cameraBasis,sx=input.mx,sy=input.my;input.mx=sx*b.right.x+sy*b.down.x;input.my=sx*b.right.y+sy*b.down.y;}
   input.angle = p?.angle ?? 1.55;
   if (touch.aim) { const b=renderer.cameraBasis; input.angle=b?Math.atan2(Math.cos(touch.angle)*b.right.y+Math.sin(touch.angle)*b.down.y,Math.cos(touch.angle)*b.right.x+Math.sin(touch.angle)*b.down.x):touch.angle; }
-  else if (mouse.active && p) {
-    const aim = renderer.screenToWorld(mouse.x, mouse.y);
-    input.angle = Math.atan2(aim.y - p.y, aim.x - p.x);
+  else if (frameAim && p) {
+    input.angle = Math.atan2(frameAim.y - p.y, frameAim.x - p.x);
   } else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
-  input.fire = mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
+  // A complete click/tap may happen between slow rendering frames.
+  input.fire = Boolean(pulses.fire) || mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
   input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.sprint;
   for (const k of ['interact','reload','useMed','flashlight']) input[k] = Boolean(pulses[k]);
   if (selectedWeapon) input.weapon = selectedWeapon;
@@ -225,6 +233,7 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   const actions = {KeyE:'interact',KeyR:'reload',KeyF:'flashlight',KeyQ:'useMed'};
   if (actions[e.code]) pulse(actions[e.code]);
+  if (e.code === 'Space') pulse('fire');
   if (e.code === 'Digit1') selectedWeapon = 'shotgun';
   if (e.code === 'Digit2') selectedWeapon = 'axe';
   if (e.code === 'Digit3') selectedWeapon = 'flare';
@@ -244,7 +253,7 @@ canvas.addEventListener('pointerdown', e => {
   if (mode === 'menu' || paused || e.button > 0) return;
   audio.unlock();
   if (e.pointerType === 'touch') { mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; }
-  else { mouse.down = true; mouse.active = true; mouse.x = e.clientX; mouse.y = e.clientY; }
+  else { mouse.down = true; pulse('fire'); mouse.active = true; mouse.x = e.clientX; mouse.y = e.clientY; }
 });
 window.addEventListener('pointerup', () => mouse.down = false);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -270,7 +279,7 @@ function bindPad(padId, knobId, kind) {
 bindPad('move-pad','move-stick','move');bindPad('aim-pad','aim-stick','aim');
 function holdButton(id, field) {
   const b=$(id);if(!b)return;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio.unlock();b.setPointerCapture(e.pointerId);touch[field]=true;b.classList.add('active');});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio.unlock();b.setPointerCapture(e.pointerId);touch[field]=true;if(field==='firing')pulse('fire');b.classList.add('active');});
   const end=()=>{touch[field]=false;b.classList.remove('active');};
   b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end);
 }
@@ -512,6 +521,7 @@ function updateDiagnostics(dt){
 function frame(now){
   const dt=Math.min(.25,Math.max(.001,(now-lastFrame)/1000));lastFrame=now;
   if(state){
+    sampleFrameAim();
     if(mode==='menu'){state.time+=dt;document.body.dataset.dayPhase=Sim.environmentAt(state).phase;}
     else if((mode==='solo'||mode==='demo')&&!paused&&!endShown){
       accumulator=Math.min(accumulator+dt,.25);
@@ -525,7 +535,7 @@ function frame(now){
     }else if(mode==='online'&&session){session.sendInput(rawInput(true));session.update?.(dt);}
     const drawState=interpolateState(dt),p=drawState?.players?.[localId];
     let aim;
-    if(mouse.active&&mode!=='demo'&&mode!=='menu')aim=renderer.screenToWorld(mouse.x,mouse.y);
+    if(frameAim)aim=frameAim;
     else if(p)aim={x:p.x+Math.cos(p.angle)*100,y:p.y+Math.sin(p.angle)*100};
     renderer.render(drawState,localId,dt,{demo:mode==='demo',paused,aim,camera:cameraOverride||undefined});
     if($('loading')&&!$('loading').hidden)show('loading',false);
