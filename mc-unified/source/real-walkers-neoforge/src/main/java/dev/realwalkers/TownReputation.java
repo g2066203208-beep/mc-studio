@@ -24,7 +24,7 @@ public final class TownReputation extends SavedData {
     enum Act {
         TRADE(2,24000,"按规矩结账"), THEFT(-22,0,"带未付款商品离店"),
         ASSAULT(-12,160,"目击袭击居民"), PRIVATE_ASSAULT(-26,160,"本人被袭击"),
-        BOUNTY(8,0,"依法交接通缉对象");
+        ROBBERY(-18,160,"目击抢夺"), STOLEN_GOOD(-16,160,"目击偷窃"), BOUNTY(8,0,"依法交接通缉对象");
         final int amount, interval; final String text;
         Act(int amount,int interval,String text){this.amount=amount;this.interval=interval;this.text=text;}
     }
@@ -80,6 +80,12 @@ public final class TownReputation extends SavedData {
         publish(l,town,hunter,Act.BOUNTY);
         if(qualifies(hunter))get(l).apply(new Key(town,receiving.getUUID(),hunter.getUUID()),Act.BOUNTY,l.getGameTime());
     }
+    static void confirmIncident(ServerLevel l,String town,Walker actor,Walker victim,Walker witness,CitySafety.Crime crime){
+        Act act=switch(crime){case THEFT->Act.STOLEN_GOOD;case ROBBERY->Act.ROBBERY;default->Act.ASSAULT;};
+        var db=get(l);long now=l.getGameTime();
+        db.apply(new Key(town,null,actor.getUUID()),act,now);
+        db.apply(new Key(town,witness.getUUID(),actor.getUUID()),act,now);
+    }
     static boolean sameTown(ServerLevel l,String town,Entity e){return town.equals(WantedWarrants.location(l,e.blockPosition()));}
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void hit(LivingDamageEvent.Post e){
         if(e.getNewDamage()<=0||!(e.getEntity() instanceof Walker victim)||!(victim.level() instanceof ServerLevel l)
@@ -104,6 +110,7 @@ public final class TownReputation extends SavedData {
             if(seen.getViewVector(1).dot(towards.normalize())<.25)continue;
             db.apply(pub,Act.ASSAULT,now);
             db.apply(new Key(town,seen.getUUID(),actor.getUUID()),Act.ASSAULT,now);
+            CitySafety.recordAssault(l,town,actor,victim,seen);
             break;
         }
     }

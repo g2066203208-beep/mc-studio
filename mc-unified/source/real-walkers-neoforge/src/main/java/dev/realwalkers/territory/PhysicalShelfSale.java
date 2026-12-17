@@ -72,6 +72,7 @@ public final class PhysicalShelfSale {
   wanted.report(l,due.city(),p.getUUID());
   ledger.reported.add(due.token());
   dev.realwalkers.TownReputation.theft(l,due.city(),p,due.cashier());
+  dev.realwalkers.CitySafety.unpaid(l,due.city(),p,due.cashier(),due.token());
   ledger.setDirty();return true;
  }
  private static boolean tagged(ItemStack i,UUID token){

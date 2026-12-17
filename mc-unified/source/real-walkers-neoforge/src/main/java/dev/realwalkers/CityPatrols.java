@@ -168,6 +168,7 @@ public final class CityPatrols extends SavedData {
         return null;
     }
     static int steer(ServerLevel l,String area,Town town,Walker w,int idx,int permits){
+        if(CivicCell.busy(l,w))return permits;
         var nav=w.getNavigation();var s=town.steps.computeIfAbsent(w.getUUID(),k->new Step());long now=l.getGameTime();
         if(!loaded(l,w.blockPosition())||!audience(l,w)||w.isPassenger()||w.isLawfullyRestrained()||!w.isAlive()){
             if(!w.isLawfullyRestrained()&&s.goal!=null)nav.stop();
@@ -179,13 +180,15 @@ public final class CityPatrols extends SavedData {
         var alarm=town.alarm;
         if(alarm!=null&&alarm.expiry>now&&mode==1){
             var entity=alarm.target==null?null:l.getEntity(alarm.target);
-            var place=entity instanceof LivingEntity x&&x.isAlive()&&area.equals(area(l,x.blockPosition()))?x.blockPosition():alarm.place;
+            var place=entity instanceof LivingEntity x&&x.isAlive()&&area.equals(area(l,x.blockPosition()))
+                &&(!CitySafety.isReported(l,area,x.getUUID())||w.hasLineOfSight(x))?x.blockPosition():alarm.place;
             if(place.distSqr(w.blockPosition())<=48*48&&loaded(l,place)){
                 to=stopNear(l,place,area,idx);
                 if(to!=null){
                     mode=2;
                     if(entity instanceof LivingEntity x&&x.isAlive()&&w.hasLineOfSight(x)){
                         w.getLookControl().setLookAt(x,30,25);
+                        if(CitySafety.attend(l,area,w,x)){town.alarm=null;nav.stop();return permits;}
                         if(x instanceof Enemy&&w.distanceToSqr(x)<5&&now%20==0){w.swing(InteractionHand.MAIN_HAND);w.doHurtTarget(x);}
                     }
                 }

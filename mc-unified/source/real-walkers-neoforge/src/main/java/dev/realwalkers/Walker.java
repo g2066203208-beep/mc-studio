@@ -562,6 +562,7 @@ public final class Walker extends PathfinderMob {
          return;
       }
 
+      if (CitySafety.ownsMotion(this) || JusticePrecinct.owns(this)) { TownCivilLife.release(this); return; }
       if (this.journey == null && this.level() instanceof ServerLevel civic && TownCivilLife.step(this, civic)) return;
 
       if (this.duelOpponent != null) {

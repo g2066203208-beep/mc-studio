@@ -92,6 +92,10 @@ public final class GodoneRestraints {
         return enforce(target);
     }
 
+    public static boolean restoreCivicHold(Walker officer, Walker target) { return resumeCustody(officer,target); }
+
+    public static void releaseCivicHold(UUID officer, Walker target) { endCustody(officer,target); }
+
     static void endCustody(UUID officer, Walker target) {
         if (officer.equals(BOUND.get(target))) {
             BOUND.remove(target);
