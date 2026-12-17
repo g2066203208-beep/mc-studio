@@ -62,6 +62,7 @@ public final class DetectiveCases {
  private static CompoundTag tag(ItemStack i){return i.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();}
  private static Data data(ServerLevel l){return l.getDataStorage().computeIfAbsent(Data.FACTORY,"godone_detective_cases");}
  private static boolean latest(ServerLevel l,File f){return !f.closed()&&l.getGameTime()-f.at<MAX_AGE;}
+ static boolean sceneOpen(ServerLevel l,UUID id){var f=data(l).files.get(id);return f!=null&&latest(l,f);}
  public static int count(ServerLevel l){return works(l)?data(l).files.size():0;}
  private static String district(ServerLevel l,BlockPos p){return WantedWarrants.location(l,p);}
  @SubscribeEvent(priority=EventPriority.LOWEST) public static void death(LivingDeathEvent e){
@@ -98,7 +99,7 @@ public final class DetectiveCases {
   var drop=new ItemEntity(l,victim.getX(),victim.getY()+.2,victim.getZ(),item);
   drop.setPickUpDelay(18);drop.setUnlimitedLifetime();
   if(!l.addFreshEntity(drop))return false;
-  d.files.put(id,file);d.setDirty();ForensicTrail.capture(l,id,victim,culprit,damage);
+  d.files.put(id,file);d.setDirty();ForensicTrail.capture(l,id,victim,culprit,damage);DetectiveSceneMarks.begin(l,id,victim.blockPosition());
   // Refer to the native Sable body if one already exists; otherwise bind the
   // Sable-created physics corpse to this recorded real death, not to a fake player.
   try{
@@ -194,12 +195,14 @@ public final class DetectiveCases {
  @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
   var server=e.getServer();if(server.getTickCount()%4!=0)return;var l=server.overworld();long now=l.getGameTime();
   var exam=EXAMS.get(server);
-  if(server.getTickCount()%40==0&&sable()&&!l.players().isEmpty()){
+  if(server.getTickCount()%12==0&&sable()&&!l.players().isEmpty()){
    var active=data(l).files.values().stream().filter(f->latest(l,f)&&f.assembly!=null)
       .filter(f->l.players().stream().anyMatch(p->f.scene.closerToCenterThan(p.position(),96))).limit(12).toList();
    if(!active.isEmpty())try{
     var positions=DetectiveSableBridge.torsos(l,active.stream().map(File::assembly).collect(java.util.stream.Collectors.toSet()));
-    for(var f:active)if(positions.containsKey(f.assembly))ForensicTrail.observe(l,f.id,positions.get(f.assembly));
+    for(var f:active)if(positions.containsKey(f.assembly)){
+     var at=positions.get(f.assembly);ForensicTrail.observe(l,f.id,at);DetectiveSceneMarks.follow(l,f.id,at);
+    }
    }catch(LinkageError ignored){}
   }
   if(exam!=null)for(var it=exam.values().iterator();it.hasNext();){
