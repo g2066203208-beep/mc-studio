@@ -27,7 +27,7 @@ public final class WantedBountyCommands{
      var p=c.getSource().getPlayerOrException();var draft=p.getMainHandItem();var d=data(draft);
      if(!draft.is(WantedNotice.NOTICE)||!d.hasUUID("SourcePhoto"))return 0;
      var source=WantedPhotoEvidence.db(p.serverLevel()).entries.get(d.getUUID("SourcePhoto"));
-     if(source==null||!source.getBoolean("Person"))return 0;
+     if(!WantedPhotoEvidence.validPortrait(source))return 0;
      var city=StringArgumentType.getString(c,"issuer");var amount=IntegerArgumentType.getInteger(c,"coins");
      var seal=WantedWarrants.signId(p,city,source.getUUID("Target"),amount);
      if(seal==null){tell(p,"签发条件、有效通缉记录、或天使币余额不满足。");return 0;}
