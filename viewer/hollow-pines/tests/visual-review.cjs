@@ -12,7 +12,7 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
  const browser=await chromium.launch(launch);
  try{
   const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});
-  const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
+  const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|gl_invalid/i.test(m.text()))report.errors.push(m.text());});
   await page.goto(URL+'?solo=1&seed=73013',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.__game?.renderer?.stats?.pipeline==='pixel-lightness-depth-v1',null,{timeout:60000});
   await page.evaluate(()=>{const g=window.__game;g.pause();g.state.time=0;g.renderer.setQuality('balanced');});
@@ -87,7 +87,38 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   assert(axe.some(f=>f.pose?.action==='axe-strike'),'Actual axe animation must be observed');
   report.motionCoverage={walkDistance:Math.hypot(walk.at(-1).player.x-walk[0].player.x,walk.at(-1).player.y-walk[0].player.y),axeCooldownRange:[Math.min(...axe.map(f=>f.player.cooldown)),Math.max(...axe.map(f=>f.player.cooldown))],poses:[...new Set(axe.map(f=>f.pose?.action))],scope:'Actual render frames; timing retained per frame, no smooth-FPS claim.'};
   assert(axe.some(f=>f.player.cooldown>.35)&&axe.some(f=>f.player.cooldown<.25),'Capture early and late real axe phases');
-  assert.equal(report.errors.length,0,'No WebGL review page errors');
+  // Compare real outdoor foliage with the new camera-only mask disabled/enabled.
+  await page.evaluate(()=>window.__game.pause());
+  const outdoor=await page.evaluate(async()=>{
+   const Sim=await import('./shared.js'),THREE=await import('three'),g=window.__game,r=g.renderer,v=r.view;
+   const leaves=[];r.environment.group.traverse(o=>{if(o.isInstancedMesh&&o.material.userData.canopyTarget)leaves.push(o);});
+   const dirX=Math.sin(v.yaw),dirZ=Math.cos(v.yaw),distance=v.distance,horizontal=Math.cos(v.pitch)*distance;
+   const ray=new THREE.Raycaster();r.scene.updateMatrixWorld(true);
+   for(const t of g.world.trees){
+    if(t.variant===4)continue;
+    for(const d of [75,100,125]){
+     const x=t.x-dirX*d,y=t.y-dirZ*d;
+     if(x<50||y<50||x>g.world.width-50||y>g.world.height-50||Sim.collides(g.world,x,y,14,g.state.door)||g.world.buildings.some(b=>x>b.x-80&&x<b.x+b.w+80&&y>b.y-80&&y<b.y+b.h+80))continue;
+     const p=new THREE.Vector3((x-g.world.width/2)*.04,Sim.terrainHeight(g.world,x,y)+.98,(y-g.world.height/2)*.04);
+     const origin=p.clone().add(new THREE.Vector3(dirX*horizontal,Math.sin(v.pitch)*distance-.58,dirZ*horizontal));
+     ray.set(origin,p.clone().sub(origin).normalize());ray.far=origin.distanceTo(p)-.3;
+     const hit=ray.intersectObjects(leaves,false)[0];
+     if(hit&&g.teleport(x,y)){g.state.cycle.startHour=15;g.state.time=0;r.environment.canopy.enabled=false;return{x,y,tree:{x:t.x,y:t.y},hitDistance:hit.distance,scope:'Outdoor ray-intersecting real foliage fixture; no collision or model override'};}
+    }
+   }
+   return null;
+  });
+  report.outdoorPlacement=outdoor;
+  if(outdoor){
+   await page.waitForFunction(()=>{const g=window.__game,p=g.state.players[g.playerId],r=g.renderer;return Math.hypot(r.camera.x-p.x-Math.cos(p.angle||0)*14,r.camera.y-p.y-Math.sin(p.angle||0)*14)<.3&&r.focus.distanceTo(r.desiredFocus)<.02;},null,{timeout:30000});
+   async function frameTimes(){return page.evaluate(async()=>{const times=[];let prev=await new Promise(requestAnimationFrame);for(let i=0;i<12;i++){const t=await new Promise(requestAnimationFrame);times.push(t-prev);prev=t;}return times;});}
+   await settle();await capture('outdoor-canopy-before.png');const before=await frameTimes();
+   await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=true);
+   await settle();await capture('outdoor-canopy-after.png');const after=await frameTimes();
+   report.canopyFrameTimes={before,after,scope:'Same fixture/quality/resolution, 12 actual RAF intervals each; SwiftShader only; not a hardware performance gate'};
+   assert(await page.evaluate(()=>window.__game.renderer.environment.canopy.target.value.w===1),'Local cutaway uniform enabled');
+  }else report.canopyReview='INCONCLUSIVE: no candidate center ray hit a leaf; no outdoor before/after claim';
+  assert.equal(report.errors.length,0,'No WebGL review page or shader errors');
   await context.close();
  }finally{fs.writeFileSync(path.join(OUT,'visual-review.json'),JSON.stringify(report,null,2));await browser.close();}
 })().catch(e=>{report.failure=e.stack;fs.writeFileSync(path.join(OUT,'visual-review.json'),JSON.stringify(report,null,2));console.error(e);process.exitCode=1;});

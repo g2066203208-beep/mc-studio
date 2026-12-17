@@ -369,7 +369,7 @@ export class Renderer{
   const nearest=[...this.staticLights].sort((a,b)=>a.light.position.distanceToSquared(this.focus)-b.light.position.distanceToSquared(this.focus));
   const activeLights=new Set(nearest.slice(0,lightBudget));
   for(const l of this.staticLights){l.light.visible=activeLights.has(l)&&l.light.position.distanceToSquared(this.focus)<(this.qualityTier==='low'?144:400);let k=l.type==='generator'?(state.progress?.generator?1:.12):1;const daylightScale=.32+.68*this.atmosphere.night;l.light.intensity=l.base*k*daylightScale*(1+.008*Math.sin(this.clock*.8+l.phase)+.006*Math.sin(this.clock*1.7+l.phase));}
-  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);
+  this.environment.update?.(this.windClock,dt,state,p,mode==='menu'||mode==='preview'?null:this.camera3D);
   // Roof cutaways and doors change the occluders immediately. Refresh their
   // shadow map in this frame instead of leaving a hidden roof's tile lattice
   // on the floor until the performance-throttled shadow refresh is due.
