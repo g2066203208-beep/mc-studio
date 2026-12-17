@@ -57,6 +57,11 @@ public final class TownResidentDay {
   n.putLongArray("Field",a.field().stream().mapToLong(BlockPos::asLong).toArray());n.putLong("Supply",a.supply().asLong());n.putLong("Delivery",a.delivery().asLong());
   w.getPersistentData().put(KEY,n);register(w,l,n);return true;
  }
+ public static boolean mayWatch(Walker w){
+  var r=LOADED.get(w.getUUID());if(r==null||r.npc!=w)return true;
+  var when=period(r.level.getDayTime(),r.stagger);
+  return when==Period.MIDDAY||when==Period.EVENING;
+ }
  public static boolean ownsMotion(Walker w){var r=LOADED.get(w.getUUID());return r!=null&&r.npc==w&&r.busy;}
  private static boolean safeStand(ServerLevel l,BlockPos p){
   if(!l.hasChunkAt(p)||!l.isEmptyBlock(p)||!l.isEmptyBlock(p.above()))return false;
@@ -87,6 +92,7 @@ public final class TownResidentDay {
   Period last;long nextAction,nextPath;boolean busy;BlockPos previousGoal;
   Resident(ServerLevel l,Walker w,Assignment a){level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);}
   void step(){
+   if(dev.realwalkers.NpcCrowd.owns(npc)&&mayWatch(npc)){busy=true;return;}
    if(npc.isRemoved()||!npc.isAlive()||npc.isPassenger()||npc.getTarget()!=null||NpcPhysicalShopping.ownsMotion(npc)||NpcShelfRestock.ownsMotion(npc)||dev.realwalkers.shelf.NativeShelfRefill.ownsMotion(npc)||
      FactionRoadPedestrians.ownsMotion(npc)||FactionRoadHandcart.ownsMotion(npc)){busy=false;return;}
    long now=level.getGameTime();var phase=period(level.getDayTime(),stagger);busy=true;
