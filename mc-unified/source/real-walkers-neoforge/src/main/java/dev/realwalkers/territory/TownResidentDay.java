@@ -125,6 +125,7 @@ public final class TownResidentDay {
     case WORK_AM,WORK_PM->{
      if(plan.role==Role.FARMER)harvest();
      if(plan.role==Role.PORTER)transfer();
+     if(plan.role==Role.TRADESPERSON)dev.realwalkers.TownCivilLife.bakeAtWork(npc,level,plan.workStand);
      // Store's registered clerk and shelf schedulers act independently on real stock.
     }
     case MIDDAY->takeMeal();

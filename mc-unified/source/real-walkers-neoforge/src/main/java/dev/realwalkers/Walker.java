@@ -535,6 +535,7 @@ public final class Walker extends PathfinderMob {
    protected void customServerAiStep() {
       super.customServerAiStep();
       if (dev.realwalkers.encounter.GodoneRestraints.enforce(this)) {
+         TownCivilLife.release(this);
          // Keep uncomplicated walking and escort movement, but no social/work/duel activity.
          if (this.duelOpponent != null) this.finishDuel();
          if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
@@ -546,19 +547,22 @@ public final class Walker extends PathfinderMob {
          return;
       }
       if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
-      if (CityGateGuards.ownsMotion(this) || CityGateInspection.yields(this)) return;
-      if (CityPatrols.ownsMotion(this)) return;
-      if (RoadTravelers.ownsMotion(this)) return; // the traffic scheduler owns this walker only
+      if (CityGateGuards.ownsMotion(this) || CityGateInspection.yields(this)) {TownCivilLife.release(this);return;}
+      if (CityPatrols.ownsMotion(this)) {TownCivilLife.release(this);return;}
+      if (RoadTravelers.ownsMotion(this)) {TownCivilLife.release(this);return;} // the traffic scheduler owns this walker only
       if (this.tickCount % 120 == 0) this.ensureCatalogSkin();
       if (dev.realwalkers.territory.FactionRoadPedestrians.ownsMotion(this)
           || dev.realwalkers.territory.FactionRoadHandcart.ownsMotion(this)
           || FactionNightCamp.ownsMotion(this)
           || dev.realwalkers.territory.NpcPhysicalShopping.ownsMotion(this)
           || dev.realwalkers.territory.NpcShelfRestock.ownsMotion(this)
-          || dev.realwalkers.territory.TownResidentDay.ownsMotion(this)) return;
+          || dev.realwalkers.territory.TownResidentDay.ownsMotion(this)) {TownCivilLife.release(this);return;}
       if (this.level() instanceof ServerLevel var1 && Battle.step(this, var1)) {
+         TownCivilLife.release(this);
          return;
       }
+
+      if (this.journey == null && this.level() instanceof ServerLevel civic && TownCivilLife.step(this, civic)) return;
 
       if (this.duelOpponent != null) {
          this.fight();
