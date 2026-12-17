@@ -61,6 +61,8 @@ public final class DivineLawCouncil extends SavedData {
     final Set<String> npcSuggested=new HashSet<>();
     final EnumSet<Motion> npcMotions=EnumSet.noneOf(Motion.class);
     long proposedSession;
+    long playerProposalSession;
+    final Set<UUID> playerProposed=new HashSet<>();
     static DivineLawCouncil get(MinecraftServer s){return s.overworld().getDataStorage().computeIfAbsent(FACTORY,"godone_divine_laws");}
     static boolean onVote(MinecraftServer s){return get(s).active!=null;}
     static String words(String raw){
@@ -87,11 +89,18 @@ public final class DivineLawCouncil extends SavedData {
         if(d.active!=null||m.due==0||now<m.due||d.laws.size()>=MAX_LAWS||speaker==null
                 ||!speaker.proxy().id().equals(initiator)||!present(s,m,speaker))return false;
         var text=words(type==Motion.POPULATION&&rule!=null?rule.preview():type.text);
-        if(text.isEmpty()||type==Motion.POPULATION&&rule==null||type!=Motion.POPULATION&&rule!=null||rule!=null&&!DivineWorldRules.canSchedule(s,rule)
+        if(text.isEmpty()||type==Motion.POPULATION&&rule==null||type!=Motion.POPULATION&&rule!=null
             ||rule==null&&d.laws.stream().anyMatch(x->x.rule==null&&x.title.equals(text)))return false;
+        if(rule!=null&&!DivineProposalPolicy.review(s,rule).admissible())return false;
+        if(speaker.proxy().player()&&d.playerProposalSession==m.due&&d.playerProposed.contains(initiator))return false;
         var ballot=new Ballot(UUID.randomUUID(),initiator,speaker.deity(),text,type,m.due,now,now+WINDOW,assemble(s,m,initiator));
         if(ballot.electorate.isEmpty())return false;
-        ballot.rule=rule;if(rule!=null)ballot.evidence=DivineLawReview.snapshot(s,rule);d.active=ballot;d.setDirty();
+        ballot.rule=rule;if(rule!=null)ballot.evidence=DivineLawReview.snapshot(s,rule);
+        if(speaker.proxy().player()){
+            if(d.playerProposalSession!=m.due){d.playerProposalSession=m.due;d.playerProposed.clear();}
+            d.playerProposed.add(initiator);
+        }
+        d.active=ballot;d.setDirty();
         var preview=text.codePoints().limit(17).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();
         announce(s,m,"提案："+preview+(preview.equals(text)?"":"…"),0xe9d7a7,rule==null?"文字记录，不自动执行":rule.preview());
         for(var el:ballot.electorate.values())if(el.player&&s.getPlayerList().getPlayer(el.proxy) instanceof ServerPlayer voter)
@@ -201,6 +210,16 @@ public final class DivineLawCouncil extends SavedData {
     @SubscribeEvent public static void commands(RegisterCommandsEvent e){
         var root=Commands.literal("council_law");
         root.then(DivineLawMenu.build());
+        root.then(Commands.literal("panel").executes(c->DivineLawMenu.panel(c.getSource().getPlayerOrException())?1:0));
+        var reviewMenu=Commands.literal("review");
+        for(var mode:PopulationMode.values())reviewMenu.then(Commands.literal(mode.name().toLowerCase(Locale.ROOT))
+            .then(Commands.argument("entity",ResourceLocationArgument.id()).then(Commands.argument("scope",ResourceLocationArgument.id()).executes(c->{
+                var p=c.getSource().getPlayerOrException();
+                try{return DivineLawMenu.reviewPanel(p,new PopulationRule(ResourceLocationArgument.getId(c,"entity"),
+                    ResourceLocationArgument.getId(c,"scope"),mode))?1:0;}
+                catch(IllegalArgumentException e1){return 0;}
+            }))));
+        root.then(reviewMenu);
         root.then(Commands.literal("preview").executes(c->{
             var d=get(c.getSource().getServer());var b=d.active;
             if(b==null)return 0;
@@ -215,7 +234,9 @@ public final class DivineLawCouncil extends SavedData {
                 var p=c.getSource().getPlayerOrException();
                 try{
                     var rule=new PopulationRule(ResourceLocationArgument.getId(c,"entity"),ResourceLocationArgument.getId(c,"scope"),mode);
-                    if(!propose(p.getServer(),p.getUUID(),Motion.POPULATION,rule.preview(),rule)){
+                    var review=DivineProposalPolicy.review(p.getServer(),rule);
+                if(!review.admissible()){c.getSource().sendFailure(Component.literal(review.detail()));return 0;}
+                if(!propose(p.getServer(),p.getUUID(),Motion.POPULATION,rule.preview(),rule)){
                         c.getSource().sendFailure(Component.literal("当前不能提案，或该规则已生效、范围不存在。"));return 0;
                     }
                     c.getSource().sendSuccess(()->Component.literal("提交表决："+rule.preview()),false);
@@ -257,6 +278,9 @@ public final class DivineLawCouncil extends SavedData {
         var d=new DivineLawCouncil();
         try{d.last=Outcome.valueOf(n.getString("Last"));}catch(IllegalArgumentException ignored){}
         d.closed=n.getLong("Closed");d.proposedSession=n.getLong("ProposedSession");
+        d.playerProposalSession=n.getLong("PlayerProposalSession");
+        for(var id:n.getList("PlayerProposed",Tag.TAG_INT_ARRAY))if(d.playerProposed.size()<DivineGallery.SPEAKER_RANKS)
+            try{d.playerProposed.add(net.minecraft.nbt.NbtUtils.loadUUID(id));}catch(IllegalArgumentException ignored){}
         for(var raw:n.getList("NPCMotions",Tag.TAG_STRING))try{d.npcMotions.add(Motion.valueOf(raw.getAsString()));}catch(IllegalArgumentException ignored){}
         for(var raw:n.getList("Nominations",Tag.TAG_STRING))if(d.npcSuggested.size()<DivineGallery.SPEAKER_RANKS)d.npcSuggested.add(raw.getAsString());
         for(var raw:n.getList("Laws",Tag.TAG_COMPOUND)){
@@ -298,6 +322,8 @@ public final class DivineLawCouncil extends SavedData {
     }
     @Override public CompoundTag save(CompoundTag n,HolderLookup.Provider ignored){
         n.putString("Last",last.name());n.putLong("Closed",closed);n.putLong("ProposedSession",proposedSession);
+        n.putLong("PlayerProposalSession",playerProposalSession);
+        var passedBy=new ListTag();playerProposed.forEach(x->passedBy.add(net.minecraft.nbt.NbtUtils.createUUID(x)));n.put("PlayerProposed",passedBy);
         var nominations=new ListTag();npcSuggested.forEach(x->nominations.add(StringTag.valueOf(x)));n.put("Nominations",nominations);
         var motions=new ListTag();npcMotions.forEach(m->motions.add(StringTag.valueOf(m.name())));n.put("NPCMotions",motions);
         var history=new ListTag();

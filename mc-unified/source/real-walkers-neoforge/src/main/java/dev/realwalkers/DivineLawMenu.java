@@ -24,7 +24,7 @@ final class DivineLawMenu {
             .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,Component.literal(label))));
     }
     static void offer(ServerPlayer p){
-        p.sendSystemMessage(Component.literal("神明会议 · 轮到你发言  ").append(button("组合法令",MENU))
+        p.sendSystemMessage(Component.literal("神明会议 · 轮到你发言  ").append(button("组合法令","/council_law panel"))
             .append("  ").append(button("跳过发言","/council pass")));
     }
     static void inviteVote(ServerPlayer p,String consequence){
@@ -36,6 +36,30 @@ final class DivineLawMenu {
     private static boolean entitled(ServerPlayer p){
         return p.getServer()!=null&&!DivineLawCouncil.onVote(p.getServer())&&
             DivineCouncilSpeech.currentSpeaker(p.getServer()).map(x->x.proxy().id().equals(p.getUUID())).orElse(false);
+    }
+    static boolean panel(ServerPlayer p){
+        if(!entitled(p))return false;
+        DivineCouncilSpeech.reserveProposalTime(p);
+        return DivineProposalPacket.send(p,new DivineProposalPacket("","",false));
+    }
+    static boolean reviewPanel(ServerPlayer p,PopulationRule rule){
+        if(!entitled(p))return false;
+        var s=p.getServer();var audit=DivineProposalPolicy.review(s,rule);var m=DivineMeeting.get(s);
+        var facts=DivineLawReview.snapshot(s,rule);
+        var msg=new StringBuilder(rule.preview()).append("\n").append(audit.detail());
+        var totals=new EnumMap<DivineLawCouncil.Vote,Integer>(DivineLawCouncil.Vote.class);
+        var comments=new ArrayList<String>();
+        for(var el:DivineLawCouncil.assemble(s,m,p.getUUID())){
+            if(el.player()||!(DivineMeeting.resolve(s,new DivineMeeting.Proxy(el.proxy(),false)) instanceof Walker w))continue;
+            var decision=DivineLawReview.consider(s,m,w,rule,facts);
+            totals.merge(decision.vote(),1,Integer::sum);
+            if(comments.size()<5)comments.add(el.deity()+" · "+switch(decision.vote()){case YES->"支持";case NO->"反对";case ABSTAIN->"弃权";}+"："+decision.reason());
+        }
+        msg.append("\nNPC 意向：支持 ").append(totals.getOrDefault(DivineLawCouncil.Vote.YES,0))
+            .append(" · 反对 ").append(totals.getOrDefault(DivineLawCouncil.Vote.NO,0)).append(" · 弃权 ")
+            .append(totals.getOrDefault(DivineLawCouncil.Vote.ABSTAIN,0));
+        for(var c:comments)msg.append("\n").append(c);
+        return DivineProposalPacket.send(p,new DivineProposalPacket(rule.entity()+" "+key(rule.mode())+" "+rule.scope(),msg.toString(),audit.admissible()));
     }
     static LiteralArgumentBuilder<CommandSourceStack> build(){
         var root=Commands.literal("menu").executes(c->{
@@ -71,7 +95,12 @@ final class DivineLawMenu {
                 if(!entitled(p)||!ANIMALS.containsKey(t.toString())||!knownScope(p.getServer(),scope))return 0;
                 var rule=new PopulationRule(t,scope,mode);
                 var server=p.getServer();
-                if(!canSchedule(server,rule)){p.sendSystemMessage(Component.literal("该规则已生效，或没有可解除的限制。"));return 0;}
+                var audit=DivineProposalPolicy.review(server,rule);
+                p.sendSystemMessage(Component.literal("影响审查 · "+audit.detail()));
+                if(!audit.admissible()){
+                    p.sendSystemMessage(button("改为只限制新增",MENU+" "+t+" prevent "+scope));
+                    return 1;
+                }
                 var meeting=DivineMeeting.get(server);var facts=DivineLawReview.snapshot(server,rule);
                 p.sendSystemMessage(Component.literal("后果预览 · "+rule.preview()));
                 int shown=0,total=0;

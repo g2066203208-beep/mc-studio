@@ -37,6 +37,16 @@ public final class DivineWorldRulesTest {
         var read=DivineLawCouncil.load(d.save(new CompoundTag(),null),null);
         check(prevent.equals(read.laws.getFirst().rule())&&prevent.equals(read.active.rule),"typed effect survives NBT persist");
         check(PopulationRule.load(new CompoundTag())==null,"old prose deeds are not executable");
+        var dense=new DivineLawReview.Evidence(28,25);
+        check(DivineLawReview.decide(PREVENT,true,false,true,dense,false).vote()==DivineLawCouncil.Vote.YES,"real crowding supports the limited action");
+        check(DivineLawReview.decide(PREVENT,true,true,false,dense,false).vote()==DivineLawCouncil.Vote.NO,"affected worker votes for livelihood");
+        check(DivineLawReview.decide(PREVENT,false,false,true,dense,false).vote()==DivineLawCouncil.Vote.ABSTAIN,"out of scope abstains");
+        check(!DivineProposalPolicy.classify(purge,java.util.Map.of(WORLD,dense),true).admissible(),"global irreversible cleanup rejected");
+        var localPurge=new PopulationRule(PIG,WORLD,PURGE);
+        check(!DivineProposalPolicy.classify(localPurge,java.util.Map.of(WORLD,new DivineLawReview.Evidence(50,25)),true).admissible(),"over-limit local cleanup rejected");
+        check(DivineProposalPolicy.classify(prevent,java.util.Map.of(WORLD,dense),true).admissible(),"lower-impact alternative admitted");
+        check(!DivineProposalPolicy.classify(prevent,java.util.Map.of(WORLD,dense),false).admissible(),"conflict/repeat rejected");
+
         System.out.println("DIVINE_WORLD_RULES_PASS spawn gate, loaded guidance, scope, priority, repeal, genuine ballot and persistence");
     }
 }

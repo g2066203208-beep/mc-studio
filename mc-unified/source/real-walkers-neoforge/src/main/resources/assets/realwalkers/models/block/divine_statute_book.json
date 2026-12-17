@@ -1,0 +1,23 @@
+{
+  "textures": {
+    "cover":"minecraft:block/purple_terracotta",
+    "leaf":"minecraft:block/birch_planks",
+    "edge":"minecraft:block/gold_block",
+    "particle":"minecraft:block/purple_terracotta"
+  },
+  "elements": [
+    {"from":[3,0,4],"to":[13,1,12],"faces":{
+      "up":{"texture":"#cover"},"down":{"texture":"#cover"},
+      "west":{"texture":"#cover"},"east":{"texture":"#cover"},
+      "north":{"texture":"#cover"},"south":{"texture":"#cover"}}},
+    {"from":[4,1,5],"to":[12.5,3,11],"faces":{
+      "west":{"texture":"#cover"},"east":{"texture":"#leaf"},
+      "north":{"texture":"#leaf"},"south":{"texture":"#leaf"}}},
+    {"from":[3,3,4],"to":[13,4,12],"faces":{
+      "up":{"texture":"#cover"},"west":{"texture":"#cover"},"east":{"texture":"#cover"},
+      "north":{"texture":"#cover"},"south":{"texture":"#cover"}}},
+    {"from":[7,4,7],"to":[9,4.25,9],"faces":{
+      "up":{"texture":"#edge"},"west":{"texture":"#edge"},"east":{"texture":"#edge"},
+      "north":{"texture":"#edge"},"south":{"texture":"#edge"}}}
+  ]
+}
