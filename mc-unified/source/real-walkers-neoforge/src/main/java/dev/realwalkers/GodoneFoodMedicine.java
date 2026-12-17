@@ -156,13 +156,15 @@ public final class GodoneFoodMedicine {
    event.setCancellationResult(InteractionResult.SUCCESS);event.setCanceled(true);
   }
  }
- private static String diagnosis(LivingEntity patient){
-  StringBuilder report=new StringBuilder();
-  for(var type:Strain.values())if(active(patient,type)){
-   var stage=patient.getPersistentData().getCompound(type.key());
-   if(!report.isEmpty())report.append("；");
-   report.append(type.name).append(patient.level().getGameTime()<stage.getLong("Onset")?"（潜伏）":"（发作）").append("，对应药品 ").append(type.remedy);
+ static String clinicalComplaint(LivingEntity patient){
+  for(var type:Strain.values())if(active(patient,type)&&patient.level().getGameTime()>=patient.getPersistentData().getCompound(type.key()).getLong("Onset")){
+   return type==Strain.FROST?"吃过东西后四肢沉，走路不利索":"吃过东西后全身没力气";
   }
-  return report.isEmpty()?"未发现 Godone 侵蚀。":report.toString();
+  return "";
+ }
+ private static String diagnosis(LivingEntity patient){
+  String complaint=clinicalComplaint(patient);
+  return complaint.isEmpty()?"观察未发现明显异常；单次观察不能排除潜伏问题。":
+    "可见异常："+complaint+"。症状不是确诊；可用病历记录问诊和查体结果。";
  }
 }
