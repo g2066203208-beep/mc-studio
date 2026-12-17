@@ -87,6 +87,29 @@ module.exports=async function mobileControls(browser,{boot,check,OUT}){
    await dispatch('touchCancel',[]);
    await page.locator('#touch-reload').click();
    await page.waitForFunction(()=>{const g=window.__game,p=g.state.players[g.playerId];return p.ammo===2&&p.reload===0;},null,{timeout:30000});
+   // Two-thumb use: release the silent aim stick to reach Attack without
+   // losing heading, then drag that same Attack finger to turn while moving.
+   await dispatch('touchStart',[move]);await dispatch('touchStart',[move,aim]);await dispatch('touchMove',[move,aim]);
+   await page.waitForFunction(()=>{const g=window.__game,c=g.controls();return c.aim&&c.mx>.2;},null,{timeout:10000});
+   const aimStartTime=await page.evaluate(()=>window.__game.state.time);
+   await page.waitForFunction(t=>window.__game.state.time>t+.15,aimStartTime,{timeout:15000});
+   const heldHeading=await page.evaluate(()=>{const g=window.__game;return{angle:g.state.players[g.playerId].angle,time:g.state.time};});
+   await dispatch('touchEnd',[aim]);
+   await page.waitForFunction(t=>window.__game.state.time>t+.15,heldHeading.time,{timeout:15000});
+   const retained=await page.evaluate(()=>{const g=window.__game;return{angle:g.state.players[g.playerId].angle,controls:g.controls()};});
+   const angleDifference=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+   check(`mobile ${orientation} releasing aim preserves heading while moving`,retained.controls.aimLatched&&!retained.controls.aim&&retained.controls.mx>.2&&angleDifference(retained.angle,heldHeading.angle)<.02,retained);
+   await dispatch('touchStart',[move,fire]);
+   const dragged={...fire,x:fire.x+25,y:fire.y+20};await dispatch('touchMove',[move,dragged]);
+   await page.waitForFunction(a=>{const g=window.__game,p=g.state.players[g.playerId],c=g.controls();return c.fireAiming&&c.firing&&c.mx>.2&&Math.abs(Math.atan2(Math.sin(p.angle-a),Math.cos(p.angle-a)))>.4&&p.ammo<2;},heldHeading.angle,{timeout:15000});
+   const twinThumb=await page.evaluate(()=>{const g=window.__game;return{controls:g.controls(),player:{...g.state.players[g.playerId]}};});
+   check(`mobile ${orientation} two fingers move aim and attack together`,twinThumb.controls.fireAiming&&twinThumb.controls.firing&&twinThumb.controls.mx>.2,twinThumb);
+   await dispatch('touchEnd',[dragged]);
+   const releasedDrag=await page.evaluate(()=>window.__game.controls());
+   check(`mobile ${orientation} attack-drag release preserves movement and clears firing`,releasedDrag.mx>.2&&!releasedDrag.fireAiming&&!releasedDrag.firing,releasedDrag);
+   await dispatch('touchCancel',[]);
+   await page.locator('#touch-reload').click();
+   await page.waitForFunction(()=>{const g=window.__game,p=g.state.players[g.playerId];return p.ammo===2&&p.reload===0;},null,{timeout:30000});
    await page.touchscreen.tap(fire.x,fire.y);
    await page.waitForFunction(()=>{const g=window.__game;return g.state.players[g.playerId].ammo===1;},null,{timeout:15000});
    const tappedAt=await page.evaluate(()=>window.__game.state.time);

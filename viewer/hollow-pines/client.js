@@ -17,7 +17,7 @@ const neutral = () => ({mx: 0, my: 0, angle: 1.55, sprint: false, fire: false, i
 let state, localId = 'preview', mode = 'menu', paused = false, session = null;
 let connectionStatus = 'offline', roomCode = '', peerInfo = [], connecting = false, localIsHost = false;
 let keys = new Set(), pulses = {}, selectedWeapon = null, mouse = {x: 0, y: 0, active: false, down: false};
-let touch = {mx: 0, my: 0, angle: 1.55, aim: false, firing: false, sprint: false, stickFire: false};
+let touch = {mx: 0, my: 0, angle: 1.55, aim: false, aimLatched: false, aimAngle: 1.55, fireAiming: false, fireAngle: 1.55, firing: false, sprint: false, stickFire: false};
 const controlResetters = new Map(), controlPointers = new Map();
 let mousePointer = null, orbitPointer = null, orbitLast = null;
 let kitOpen = false, settingsOpen = false, objectiveOpen = false;
@@ -54,8 +54,10 @@ function setBusy(busy) {
   ['play-solo', 'create-room', 'join-room', 'watch-demo'].forEach(id => { const e = $(id); if (e) { e.disabled = busy; e.setAttribute('aria-busy', String(busy)); } });
 }
 function clearControls() {
+  const facing=player()?.angle;
+  if(touch.aimLatched&&Number.isFinite(facing))touch.aimAngle=facing;
   keys.clear(); pulses = {}; mouse.down = false; mouse.active = false;
-  touch.mx = touch.my = 0; touch.aim = touch.firing = touch.sprint = touch.stickFire = false;
+  touch.mx = touch.my = 0; touch.aim = touch.fireAiming = touch.firing = touch.sprint = touch.stickFire = false;
   for (const reset of controlResetters.values()) reset();
   for (const pointer of [mousePointer, orbitPointer]) {
     if (pointer != null && canvas.hasPointerCapture?.(pointer)) { try { canvas.releasePointerCapture(pointer); } catch (_) {} }
@@ -67,7 +69,7 @@ function stopActiveInput() {
   clearControls();
   // Network ticks may continue while rendering is suspended. Clear the transport's
   // cached input at the event boundary, rather than waiting for the next frame.
-  if(session)session.sendInput(neutral());
+  if(session)session.sendInput({...neutral(),angle:player()?.angle??1.55});
 }
 function toggleKit(force) {
   const next = force == null ? !kitOpen : Boolean(force);
@@ -94,7 +96,7 @@ function syncInputLayout() {
 function resetTracking() {
   eventSeen.clear(); fxSeen.clear(); playerMemory.clear(); smoothPlayers.clear(); demoBrains.clear();
   accumulator = 0; damageFlash = 0; hudClock = 1; endShown = false; endAt = 0; peerListStamp = ''; hintsMuted = false;
-  audio.reset(); clearControls(); toggleKit(false); toggleSettings(false); toggleObjective(false); clearTimeout(toastTimer); show('toast',false); selectedWeapon=null; show('end-screen', false); show('pause-menu', false); show('menu-message', false);
+  audio.reset(); clearControls(); touch.aimLatched=false; touch.aimAngle=player()?.angle??1.55; toggleKit(false); toggleSettings(false); toggleObjective(false); clearTimeout(toastTimer); show('toast',false); selectedWeapon=null; show('end-screen', false); show('pause-menu', false); show('menu-message', false);
 }
 function makePreview() {
   syncWorld(selectedSeed()); state = Sim.createState(world.seed);
@@ -149,7 +151,7 @@ function setPaused(value) {
   show('pause-menu', paused); show('touch-controls', !paused && !mapOpen && !endShown && narrowScreen());
   text('pause-detail', mode === 'online' ? '联机房间仍在运行。你的角色会停在原地。' : '时间已暂停。稍作呼吸，再继续前行。');
   text('restart',mode==='online'?'退出房间并返回大厅':'重新开始本局');
-  if (paused && session) session.sendInput(neutral());
+  if (paused && session) session.sendInput({...neutral(),angle:player()?.angle??1.55});
 }
 
 async function loadNetwork() {
@@ -240,10 +242,13 @@ function rawInput(consume = true) {
   const len = Math.hypot(input.mx, input.my); if (len > 1) { input.mx /= len; input.my /= len; }
   if(renderer.cameraBasis){const b=renderer.cameraBasis,sx=input.mx,sy=input.my;input.mx=sx*b.right.x+sy*b.down.x;input.my=sx*b.right.y+sy*b.down.y;}
   input.angle = p?.angle ?? 1.55;
-  if (touch.aim) { const b=renderer.cameraBasis; input.angle=b?Math.atan2(Math.cos(touch.angle)*b.right.y+Math.sin(touch.angle)*b.down.y,Math.cos(touch.angle)*b.right.x+Math.sin(touch.angle)*b.down.x):touch.angle; }
-  else if (frameAim && p) {
+  if (touch.fireAiming || touch.aim) {
+    const a=touch.fireAiming?touch.fireAngle:touch.angle,b=renderer.cameraBasis;
+    input.angle=b?Math.atan2(Math.cos(a)*b.right.y+Math.sin(a)*b.down.y,Math.cos(a)*b.right.x+Math.sin(a)*b.down.x):a;
+  } else if (frameAim && p) {
     input.angle = Math.atan2(frameAim.y - p.y, frameAim.x - p.x);
-  } else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
+  } else if (touch.aimLatched && Number.isFinite(touch.aimAngle)) input.angle=touch.aimAngle;
+  else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
   // A complete click/tap may happen between slow rendering frames.
   input.fire = Boolean(pulses.fire) || mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
   input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.sprint;
@@ -302,12 +307,20 @@ canvas.addEventListener('pointercancel',endCanvasPointer);canvas.addEventListene
 canvas.addEventListener('wheel',e=>{if(mode==='menu'||paused||mapOpen)return;e.preventDefault();renderer.zoomBy?.(e.deltaY);},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
+// Keep the released touch direction in world space, so walking or a later camera
+// change cannot silently redirect the next shot. A live mouse may still take over.
+function rememberTouchAim(screenAngle) {
+  const b=renderer.cameraBasis;
+  touch.aimAngle=b?Math.atan2(Math.cos(screenAngle)*b.right.y+Math.sin(screenAngle)*b.down.y,Math.cos(screenAngle)*b.right.x+Math.sin(screenAngle)*b.down.x):screenAngle;
+  touch.aimLatched=true;
+}
 function bindPad(padId, knobId, kind) {
   const pad=$(padId),knob=$(knobId);if(!pad)return;
   let pointer=null;
   const reset=()=>{
     const old=pointer;pointer=null;controlPointers.delete(padId);pad.classList.remove('active');if(knob)knob.style.transform='translate(0px, 0px)';
-    if(kind==='move')touch.mx=touch.my=0;else{touch.aim=false;touch.stickFire=false;}
+    if(kind==='move')touch.mx=touch.my=0;
+    else{if(touch.aim&&!touch.fireAiming)rememberTouchAim(touch.angle);touch.aim=false;touch.stickFire=false;}
     release(pad,old);
   };
   controlResetters.set(padId,reset);
@@ -318,7 +331,7 @@ function bindPad(padId, knobId, kind) {
     const dead=length<.12;
     if(knob)knob.style.transform=`translate(${x*radius}px, ${y*radius}px)`;
     if(kind==='move'){touch.mx=dead?0:x;touch.my=dead?0:y;}
-    else{touch.aim=!dead;touch.stickFire=false;if(!dead)touch.angle=Math.atan2(y,x);}
+    else{touch.aim=!dead;touch.stickFire=false;if(!dead){touch.angle=Math.atan2(y,x);if(!touch.fireAiming)rememberTouchAim(touch.angle);}}
   };
   pad.addEventListener('pointerdown',e=>{
     if(pointer!==null||!canControl())return;e.preventDefault();e.stopPropagation();audio.unlock();mouse.active=false;pointer=e.pointerId;controlPointers.set(padId,pointer);capture(pad,pointer);pad.classList.add('active');update(e);
@@ -329,11 +342,34 @@ function bindPad(padId, knobId, kind) {
 }
 bindPad('move-pad','move-stick','move');bindPad('aim-pad','aim-stick','aim');
 function holdButton(id,field){
-  const b=$(id);if(!b)return;let pointer=null;
-  const reset=()=>{const old=pointer;pointer=null;controlPointers.delete(id);touch[field]=false;b.classList.remove('active');release(b,old);};
+  const b=$(id);if(!b)return;let pointer=null,origin=null;
+  const reset=()=>{
+    const old=pointer;pointer=null;origin=null;controlPointers.delete(id);
+    if(field==='firing'){
+      if(touch.fireAiming)rememberTouchAim(touch.fireAngle);
+      touch.fireAiming=false;
+    }
+    touch[field]=false;b.classList.remove('active');release(b,old);
+  };
   controlResetters.set(id,reset);
   b.addEventListener('pointerdown',e=>{
-    if(pointer!==null||!canControl())return;e.preventDefault();e.stopPropagation();audio.unlock();mouse.active=false;pointer=e.pointerId;controlPointers.set(id,pointer);capture(b,pointer);touch[field]=true;if(field==='firing')pulse('fire');b.classList.add('active');
+    if(pointer!==null||!canControl())return;
+    e.preventDefault();e.stopPropagation();audio.unlock();mouse.active=false;
+    pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};controlPointers.set(id,pointer);capture(b,pointer);touch[field]=true;
+    if(field==='firing'){
+      // Pressing fires along the existing heading; only a deliberate drag steers.
+      touch.fireAiming=false;
+      if(!touch.aimLatched){touch.aimAngle=player()?.angle??1.55;touch.aimLatched=true;}
+      pulse('fire');
+    }
+    b.classList.add('active');
+  });
+  b.addEventListener('pointermove',e=>{
+    if(field!=='firing'||e.pointerId!==pointer||!origin)return;
+    e.preventDefault();
+    const dx=e.clientX-origin.x,dy=e.clientY-origin.y;
+    if(Math.hypot(dx,dy)<10)return;
+    touch.fireAiming=true;touch.fireAngle=Math.atan2(dy,dx);rememberTouchAim(touch.fireAngle);
   });
   const end=e=>{if(e.pointerId!==pointer)return;if(field==='firing'&&e.type!=='pointerup')delete pulses.fire;reset();};
   b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end);
@@ -627,7 +663,7 @@ window.__game={
   camera:(x,y)=>{cameraOverride=x==null?null:{x,y};},
   inspect:()=>({mode,paused,roomCode,connectionStatus,playerId:localId,players:Object.values(state.players||{}).map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,hp:p.hp,weapon:p.weapon,downed:p.downed})),progress:state.progress,phase:state.phase,time:state.time,peers:peerInfo}),
   teleport:(x,y)=>{if(mode==='online')return false;const p=player();if(!p||Sim.collides(world,x,y,10,state.door))return false;p.x=x;p.y=y;return true;},
-  controls:()=>({pointers:Object.fromEntries(controlPointers),mousePointer,orbitPointer,mx:touch.mx,my:touch.my,aim:touch.aim,firing:touch.firing,sprint:touch.sprint,stickFire:touch.stickFire,mouseDown:mouse.down,keys:[...keys],kitOpen,settingsOpen,objectiveOpen,mapOpen,pendingFire:Boolean(pulses.fire)}),
+  controls:()=>({pointers:Object.fromEntries(controlPointers),mousePointer,orbitPointer,mx:touch.mx,my:touch.my,aim:touch.aim,aimLatched:touch.aimLatched,latchedAngle:touch.aimAngle,fireAiming:touch.fireAiming,firing:touch.firing,sprint:touch.sprint,stickFire:touch.stickFire,mouseDown:mouse.down,keys:[...keys],kitOpen,settingsOpen,objectiveOpen,mapOpen,pendingFire:Boolean(pulses.fire)}),
   capture:()=>canvas.toDataURL('image/png')
 };
 requestAnimationFrame(frame);

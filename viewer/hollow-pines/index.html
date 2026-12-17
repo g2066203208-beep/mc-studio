@@ -41,13 +41,13 @@
   <div id="toast" class="toast" role="status" hidden></div>
   <div class="controls-hint"><span><kbd>W A S D</kbd> 移动</span><span><kbd>SHIFT</kbd> 冲刺</span><span><kbd>E</kbd> 拾取 / 使用</span><span><kbd>R</kbd> 装填</span><span><kbd>F</kbd> 手电</span><span><kbd>M</kbd> 地图</span><span>右键旋转 · 滚轮缩放</span></div>
  </section>
- <section id="pause-menu" class="overlay" hidden><div class="dialog"><span class="eyebrow">林间喘息</span><h2>别走出光里。</h2><p id="pause-detail">时间已暂停。</p><button id="resume" class="primary">继续生存</button><button id="restart" class="secondary">重新开始单人</button><button id="back-menu" class="text-button">返回主菜单</button><details><summary>操作说明</summary><p>WASD 移动，鼠标瞄准，左键攻击。E 交互，R 装填，Shift 冲刺，F 手电，Q 治疗。1／2／3 切换猎枪、手斧和信号棒。右键拖动旋转三维镜头，滚轮缩放。</p><p>手机：左侧摇杆移动，右侧摇杆只负责瞄准。按住「攻击」持续攻击，轻点只发出一次指令。「装备」展开武器、治疗、手电、冲刺和地图；再次点击收起。手指松开或被系统打断时停止输入。</p></details></div></section>
+ <section id="pause-menu" class="overlay" hidden><div class="dialog"><span class="eyebrow">林间喘息</span><h2>别走出光里。</h2><p id="pause-detail">时间已暂停。</p><button id="resume" class="primary">继续生存</button><button id="restart" class="secondary">重新开始单人</button><button id="back-menu" class="text-button">返回主菜单</button><details><summary>操作说明</summary><p>WASD 移动，鼠标瞄准，左键攻击。E 交互，R 装填，Shift 冲刺，F 手电，Q 治疗。1／2／3 切换猎枪、手斧和信号棒。右键拖动旋转三维镜头，滚轮缩放。</p><p>手机：左摇杆移动，右摇杆静默瞄准，松手保留方向。按住攻击可拖动瞄准，左拇指仍能移动；起按沿当前朝向攻击，轻点只发出一次指令。「装备」展开武器、治疗、手电、冲刺和地图；再次点击收起。手指松开或被系统打断时停止输入。</p></details></div></section>
  <section id="end-screen" class="overlay" hidden><div class="dialog ending"><span class="eyebrow">这片森林仍在呼吸</span><h2 id="end-title">你回来了。</h2><p id="end-detail"></p><button data-action="restart" class="primary">再入森林</button><button data-action="menu" class="secondary">返回主菜单</button></div></section>
  <section id="touch-controls" class="touch-controls" hidden aria-label="触屏操作">
   <div id="move-pad" class="joystick" role="group" aria-label="移动摇杆"><div id="move-stick"></div><span>移动</span></div>
   <div id="aim-pad" class="joystick aim-pad" role="group" aria-label="瞄准摇杆，不自动攻击"><div id="aim-stick"></div><span>瞄准</span></div>
   <button id="touch-weapon" class="touch-loadout" aria-label="切换武器" title="点按切换武器">猎枪 · 2/18 ↻</button>
-  <div class="touch-actions"><button id="touch-fire" class="touch-fire" aria-label="攻击，按住持续攻击">攻击</button><button id="touch-interact" aria-label="拾取或使用">互动</button><button id="touch-reload">装填</button><button id="touch-more" aria-controls="touch-utilities" aria-expanded="false">装备</button></div>
+  <div class="touch-actions"><button id="touch-fire" class="touch-fire" aria-label="攻击，按住可拖动瞄准" title="按住攻击可拖动瞄准；松手停止">攻击</button><button id="touch-interact" aria-label="拾取或使用">互动</button><button id="touch-reload">装填</button><button id="touch-more" aria-controls="touch-utilities" aria-expanded="false">装备</button></div>
   <div id="touch-utilities" class="touch-utilities" hidden><button id="touch-med">治疗</button><button id="touch-light" aria-pressed="false">手电</button><button id="touch-sprint" title="按住冲刺">冲刺</button><button id="touch-map">地图</button></div>
  </section>
  <div id="rotate-hint" class="rotate-hint">横屏可看见更广阔的森林</div>

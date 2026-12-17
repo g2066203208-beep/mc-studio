@@ -41,11 +41,15 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   // places this labelled art fixture; motion itself uses normal game controls.
   const placement=await page.evaluate(async()=>{
    const Sim=await import('./shared.js'),g=window.__game,b=g.renderer.cameraBasis.right;
-   for(let radius=0;radius<600;radius+=45)for(let j=0;j<16;j++){
-    const a=j*Math.PI/8,x=g.world.spawn.x+Math.cos(a)*radius,y=g.world.spawn.y+Math.sin(a)*radius;
-    let clear=true;for(let d=0;d<=400;d+=10)if(Sim.collides(g.world,x+b.x*d,y+b.y*d,14,g.state.door)){clear=false;break;}
-    if(clear&&g.teleport(x,y))return{x,y,walkDirection:b,length:400};
-   }throw new Error('No collision-free motion review corridor');
+   const cabin=g.world.buildings[0];
+   // The previous collision-free outdoor path ran behind canopies. Keep this
+   // animation fixture in the actual cutaway cabin, with a clear full body.
+   for(const ox of [0,-20,20])for(const oy of [0,-15,15]){
+    const x=g.world.spawn.x-b.x*95+ox,y=g.world.spawn.y-b.y*95+oy;
+    let clear=true;for(let d=0;d<=210;d+=10){const xx=x+b.x*d,yy=y+b.y*d;
+     if(xx<cabin.x+24||xx>cabin.x+cabin.w-24||yy<cabin.y+24||yy>cabin.y+cabin.h-24||Sim.collides(g.world,xx,yy,14,g.state.door)){clear=false;break;}}
+    if(clear&&g.teleport(x,y))return{x,y,walkDirection:b,length:210,scope:'Unoccluded indoor animation review fixture'};
+   }throw new Error('No collision-free indoor motion review corridor');
   });
   report.motionPlacement=placement;await settle();
   await page.waitForFunction(()=>{const g=window.__game,p=g.state.players[g.playerId],r=g.renderer;return Math.hypot(r.camera.x-p.x-Math.cos(p.angle||0)*14,r.camera.y-p.y-Math.sin(p.angle||0)*14)<.3&&r.focus.distanceTo(r.desiredFocus)<.02;},null,{timeout:30000});
@@ -56,8 +60,8 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   async function motion(action,count){
    const frames=await page.evaluate(async({action,count})=>{
     const frames=[],g=window.__game;let previous=-1;
-    const began=g.state.time;
-    for(let attempts=0;(frames.length<count||g.state.time-began<1.4)&&attempts<count*40;attempts++){
+    const began=g.state.time,duration=action==='walk'?1.2:1.4;
+    for(let attempts=0;(frames.length<count||g.state.time-began<duration)&&attempts<count*40;attempts++){
      await new Promise(requestAnimationFrame);
      if(g.state.time===previous)continue;previous=g.state.time;
      const p=g.state.players[g.playerId];
@@ -70,8 +74,12 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
     fs.writeFileSync(path.join(OUT,file),Buffer.from(frame.png.split(',')[1],'base64'));delete frame.png;report.motion.push({file,...frame});
    }return frames;
   }
-  await page.keyboard.down('KeyD');const walk=await motion('walk',12);await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyD');const walk=await motion('walk',6);await page.keyboard.up('KeyD');
   assert(Math.hypot(walk.at(-1).player.x-walk[0].player.x,walk.at(-1).player.y-walk[0].player.y)>25,'Motion review must actually walk, not push into one wall');
+  const axePlacement=await page.evaluate(()=>{const g=window.__game;g.pause();if(!g.teleport(g.world.spawn.x,g.world.spawn.y))throw new Error('Cabin axe fixture not walkable');return{x:g.world.spawn.x,y:g.world.spawn.y,scope:'Same real renderer, separate clear-view axe fixture'};});
+  report.axePlacement=axePlacement;await settle();
+  await page.waitForFunction(()=>{const g=window.__game,p=g.state.players[g.playerId],r=g.renderer;return Math.hypot(r.camera.x-p.x-Math.cos(p.angle||0)*14,r.camera.y-p.y-Math.sin(p.angle||0)*14)<.3&&r.environment.cabins.every(c=>c.fade<.01);},null,{timeout:30000});
+  await page.evaluate(()=>window.__game.resume());
   await page.keyboard.press('Digit2');
   await page.waitForFunction(()=>window.__game.state.players[window.__game.playerId].weapon==='axe',null,{timeout:15000});
   await page.keyboard.down('Space');const axe=await motion('axe',16);await page.keyboard.up('Space');
