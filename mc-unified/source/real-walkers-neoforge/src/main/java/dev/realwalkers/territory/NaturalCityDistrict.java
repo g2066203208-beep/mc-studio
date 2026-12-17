@@ -205,6 +205,22 @@ public final class NaturalCityDistrict {
                 int limit=lot.place()==Place.HOUSING?18:lot.place()==Place.SHOPHOUSE?8:lot.place()==Place.WORKSHOP?5:1;
                 int already=placed.getOrDefault(lot.place(),0)+(lot.place()==Place.HOUSING?0:previous.getOrDefault(lot.place(),0));
                 if(already>=limit){k++;return false;}
+                if(lot.place()==Place.TOWN_HALL){
+                    if(!onRoad.contains(lot.cell().move(lot.facing()))){k++;return false;}
+                    var large=form(lot);
+                    var compact=CivicHallDesign.compact(GodoneNaturalRealms.patron(town),VillageCapitalBlueprints.Facing.valueOf(lot.facing().name()));
+                    for(var hall:List.of(large,compact)){
+                        var area=footprint(lot.cell(),hall);
+                        if(area.isEmpty())continue;
+                        var access=new LinkedHashSet<>(area);access.add(lot.cell().move(lot.facing()));
+                        if(!acquire(access)){if(wait<=160)return false;continue;}
+                        if(!frontage(lot.cell(),lot.facing())||!erect(lot,hall,area))continue;
+                        used.addAll(area);placed.merge(Place.TOWN_HALL,1,Integer::sum);
+                        LOG.info("GODONE_NATURAL_CITY_LANDMARK town={} role=TOWN_HALL at={} {} form={}",town,lot.cell().x(),lot.cell().z(),hall==large?"full":"compact");
+                        break;
+                    }
+                    k++;clear();return false;
+                }
                 var field=form(lot);var usedParcels=footprint(lot.cell(),field);
                 if(field==null||usedParcels.isEmpty()||!onRoad.contains(lot.cell().move(lot.facing()))){k++;return false;}
                 var access=new LinkedHashSet<>(usedParcels);
@@ -225,7 +241,7 @@ public final class NaturalCityDistrict {
             if(!supplemented){
                 supplemented=true;
                 var extra=new ArrayList<Lot>();
-                var need=List.of(Place.HOUSING,Place.TOWN_HALL,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE);
+                var need=List.of(Place.TOWN_HALL,Place.HOUSING,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE);
                 var ordered=tested.keySet().stream().filter(c->!onRoad.contains(c)&&!used.contains(c)&&!protectedLots.contains(c))
                     .filter(c->Arrays.stream(Side.values()).anyMatch(x->likelyFrontage(c,x)))
                     .sorted(Comparator.<Cell>comparingInt(c->tested.get(c).range)
