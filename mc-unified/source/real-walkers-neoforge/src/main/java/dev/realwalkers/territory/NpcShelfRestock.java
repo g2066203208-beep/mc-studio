@@ -56,7 +56,10 @@ public final class NpcShelfRestock {
     if(f==null||!f.getItem().isEmpty()){if(carried.isEmpty())return finish();returning=true;}
     if(!carried.isEmpty()&&!ItemStack.matches(clerk.getMainHandItem(),carried))return finish();
     var target=carried.isEmpty()||returning?plan.stockStand():plan.shelfStand();
-    if(!target.closerToCenterThan(clerk.position(),1.8)){
+    boolean stockSide=carried.isEmpty()||returning;
+    boolean canReach=stockSide?plan.stock().closerToCenterThan(clerk.getEyePosition(),3):
+       f!=null&&clerk.getEyePosition().distanceToSqr(f.position())<=9;
+    if(!target.closerToCenterThan(clerk.position(),1.8)||!canReach){
       if(ticks%16==4)clerk.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.85);
       return false;
     }
@@ -68,7 +71,9 @@ public final class NpcShelfRestock {
       for(int i=0;i<b.getContainerSize();i++)if(b.getItem(i).is(plan.product())){
         carried=b.removeItem(i,1);
         if(carried.isEmpty())return finish();
-        clerk.setItemInHand(InteractionHand.MAIN_HAND,carried);clerk.swing(InteractionHand.MAIN_HAND);b.setChanged();ticks=0;return false;
+        clerk.setItemInHand(InteractionHand.MAIN_HAND,carried);clerk.swing(InteractionHand.MAIN_HAND);b.setChanged();
+        com.mojang.logging.LogUtils.getLogger().info("GODONE_NPC_STOCK_TAKEN realBarrel={} product={}",plan.stock(),plan.product());
+        ticks=0;return false;
       }
       return finish();
     }
