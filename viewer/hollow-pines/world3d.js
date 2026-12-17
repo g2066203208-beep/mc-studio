@@ -99,13 +99,27 @@ function windMaterial(mat,strength=.08){const m=mat.clone(),uniform={value:0};m.
  float sway=sin(uForestTime*1.13+wp.x*.37+wp.z*.22)+.4*sin(uForestTime*2.03+wp.z*.83);
  transformed.x+=sway*${strength.toFixed(4)}*min(1.5,windH*.19+.15);
  transformed.z+=cos(uForestTime*.91+wp.x*.32)*${(strength*.55).toFixed(4)}*min(1.5,windH*.19+.15);`);};m.customProgramCacheKey=()=>`forestwind-${strength}`;m.userData.windUniform=uniform;return m;}
-function needleTexture(){
- const size=32,pixels=new Uint8Array(size*size*4),palette=[0x3d6258,0x52796a,0x71917b,0x90aa8b].map(c=>new THREE.Color(c).convertLinearToSRGB());
+export function needleTexture(){
+ const size=32,pixels=new Uint8Array(size*size*4);
+ // Original directional needle packets: cool recesses, mossy body and muted
+ // warm growing tips. The texture is opaque; no alpha cards or extra passes.
+ const palette=[0x304c43,0x496d52,0x66865a,0x83995e,0xa5af75].map(c=>new THREE.Color(c).convertLinearToSRGB());
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  // Quiet, connected clusters describe a mass of needles at game scale.
-  // Repeated diagonal stitches became visual noise on every tiny triangle.
-  const n=smoothNoise(x/7,y/6,347)*.72+smoothNoise(x/3,y/3,151)*.28;
-  const band=n<.25?0:n<.46?1:n>.72?3:2;
+  const flank=Math.abs(y-15.5),side=y<16?0:1;
+  const n=smoothNoise(x/9,y/7,347)*.72+smoothNoise(x/4,y/4,151)*.28;
+  let band=n<.29?0:n<.48?1:n>.72?3:2;
+  // Short, staggered packets project from the woody axis instead of
+  // painting random green blotches over a broad leaf.
+  const packetX=x-Math.floor(flank*.55)+side*3;
+  const packet=Math.floor(packetX/8),phase=packetX-packet*8;
+  const width=5+Math.floor(hash(packet,side,149)*6);
+  const start=2+Math.floor(hash(packet,side,193)*3);
+  if(flank>=start&&flank<start+width){
+   if(phase===0||phase===1)band=Math.max(0,band-1);
+   if(phase===2||phase===3)band=Math.min(3,band+1);
+   if(phase===4&&flank>start+width-3&&hash(packet,side,283)>.54)band=4;
+  }
+  if(flank<1.6&&x<25)band=Math.min(band,1);
   const c=palette[band],i=(y*size+x)*4;pixels.set([c.r*255,c.g*255,c.b*255,255],i);
  }
  return dataTexture(pixels,size,true);
@@ -187,13 +201,15 @@ export function buildTreePrototype(seed,variant,lod=false){
  if(variant===0){
   const fan=needleFan(seed,lod),layers=5;
   for(let layer=0;layer<layers;layer++){
-   const t=layer/(layers-1),y=3.05+t*3.30+(r()-.5)*.14,reach=Math.pow(1-t,.78)*1.65+.38,offset=layer*2.399+r()*.35;
+   // Open the playable ground below the crown. Preserve the leader and
+   // the tree's solid trunk/collision; shorten the longest lower branches.
+   const t=layer/(layers-1),y=3.52+t*2.83+(r()-.5)*.14,reach=Math.pow(1-t,.78)*1.36+.38,offset=layer*2.399+r()*.35;
    for(let j=0;j<4;j++){
     const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.90+r()*.20),pitch=-.035+(r()-.5)*.10,width=.93+r()*.16;
     // Raised live branches leave a readable trunk beneath five open whorls.
     // A bough's length/width is about 2:1, rather than the old 9:1 sprays.
     if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.82,y-.12,Math.sin(a)*L*.82],.045*(1-t)+.012,.008);
-    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.50*width,0,-a,pitch));
+    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.47*width,0,-a,pitch));
    }
   }
   // One compact vertical crown joins the final whorl to the living leader.

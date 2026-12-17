@@ -149,7 +149,7 @@ test('pine boughs have closed volume, open lower trunks and matching LOD extents
   assert(high.foliage.attributes.position.count/3<=588,'do not exceed the previous high-detail leaf budget');
   assert(low.foliage.attributes.position.count/3<=300,'do not exceed the previous mobile leaf budget');
   high.foliage.computeBoundingBox();low.foliage.computeBoundingBox();
-  assert(high.foliage.boundingBox.min.y>2.5,'live crown leaves an open lower trunk');
+  assert(high.foliage.boundingBox.min.y>3.0,'raised live crown leaves a readable lower trunk and more ground sightlines');
   assert(high.foliage.boundingBox.min.distanceTo(low.foliage.boundingBox.min)<1e-5);
   assert(high.foliage.boundingBox.max.distanceTo(low.foliage.boundingBox.max)<1e-5);
   for(const p of [high,low]){
@@ -206,4 +206,19 @@ test('seeded forest floor has bounded discrete ramps and local tree litter witho
  assert.notDeepEqual(pixel(a,100,100),pixel(b,100,100),'actual tree changes local floor');
  assert.deepEqual(pixel(a,480,480),pixel(b,480,480),'distant texel unchanged');
  const c=pixel(b,100,100);assert(c[0]>c[1]&&c[1]>c[2],'warm dry needles');a.dispose();b.dispose();
+});
+
+
+test('directional needle atlas is deterministic, opaque and nearest-sampled', () => {
+ const a=assets.needleTexture(),b=assets.needleTexture();
+ assert.equal(a.image.width,32);assert.equal(a.image.height,32);
+ assert.equal(a.colorSpace,THREE.SRGBColorSpace);
+ assert.equal(a.minFilter,THREE.NearestFilter);assert.equal(a.magFilter,THREE.NearestFilter);
+ assert.deepEqual(a.image.data,b.image.data);
+ const colors=new Set();
+ for(let i=0;i<a.image.data.length;i+=4){
+  assert.equal(a.image.data[i+3],255);colors.add(a.image.data.slice(i,i+3).join(','));
+ }
+ assert.equal(colors.size,5,'five discrete recess/body/tip colors');
+ a.dispose();b.dispose();
 });
