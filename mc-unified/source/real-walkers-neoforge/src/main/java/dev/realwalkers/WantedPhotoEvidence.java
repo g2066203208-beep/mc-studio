@@ -106,6 +106,10 @@ public final class WantedPhotoEvidence extends SavedData {
  static boolean validPortrait(CompoundTag record){
   return record!=null&&record.getBoolean("Person")&&record.getBoolean("ClearFace");
  }
+ static boolean printable(CompoundTag record){
+  return validPortrait(record)||record!=null&&record.getBoolean("Person")&&record.hasUUID("ExposureFrame")
+     &&!record.getString("RawExposure").isEmpty();
+ }
  static class FieldCamera extends Item {
   FieldCamera(){super(new Item.Properties().stacksTo(1));}
   @Override public InteractionResultHolder<ItemStack> use(Level level,Player p,InteractionHand hand){
@@ -185,18 +189,20 @@ public final class WantedPhotoEvidence extends SavedData {
       .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,command)));
  }
  static int print(ServerPlayer p,List<Map.Entry<UUID,CompoundTag>> rows){
-  var eligible=rows.stream().filter(e->validPortrait(e.getValue())).toList();
-  if(eligible.isEmpty()){p.sendSystemMessage(Component.literal("没有能制令的正脸照片。"));return 0;}
+  var eligible=rows.stream().filter(e->printable(e.getValue())).toList();
+  if(eligible.isEmpty()){p.sendSystemMessage(Component.literal("没有可打印的人物记录。"));return 0;}
   var bag=p.getInventory();int free=0;
   for(int i=0;i<36;i++)if(bag.getItem(i).isEmpty())free++;
   if(free<eligible.size()){p.sendSystemMessage(Component.literal("背包空间不足，未打印任何一张。"));return 0;}
   for(var e:eligible){
    var data=e.getValue().copy();data.putUUID("SourcePhoto",e.getKey());
+   boolean anonymous=!validPortrait(data);
+   if(anonymous){data.putBoolean("Anonymous",true);data.putString("Name","身份不明");data.remove("Target");data.remove("Skin");data.remove("Player");}
    var draft=new ItemStack(WantedNotice.NOTICE);draft.set(DataComponents.CUSTOM_DATA,CustomData.of(data));
-   draft.set(DataComponents.CUSTOM_NAME,Component.literal("通缉令草稿 · "+data.getString("Name")));
+   draft.set(DataComponents.CUSTOM_NAME,Component.literal(anonymous?"匿名目击单 · 待核实":"通缉令草稿 · "+data.getString("Name")));
    if(!bag.add(draft))throw new IllegalStateException("Draft slots changed during server print");
   }
-  p.sendSystemMessage(Component.literal("已打印 "+eligible.size()+" 张未盖章草稿。"));
+  p.sendSystemMessage(Component.literal("已打印 "+eligible.size()+" 张记录，均未盖章。"));
   return eligible.size();
  }
  @EventBusSubscriber(modid="realwalkers")

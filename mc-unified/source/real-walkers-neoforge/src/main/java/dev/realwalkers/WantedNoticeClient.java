@@ -41,13 +41,32 @@ public final class WantedNoticeClient {
   static final ResourceLocation BG=ResourceLocation.fromNamespaceAndPath("realwalkers","textures/gui/godone_notice_details.png");
   static final ResourceLocation WAX=ResourceLocation.fromNamespaceAndPath("realwalkers","textures/gui/godone_contract_wax.png");
   static final Map<Integer,ResourceLocation> EMBOSSED=new HashMap<>();
-  Parchment(WantedNotice w){super(Component.literal("通缉单"));poster=w;}
+  final net.minecraft.world.item.ItemStack anonymousPhoto;
+  Parchment(WantedNotice w){super(Component.literal(w.anonymous()?"匿名目击单":"通缉单"));poster=w;
+   anonymousPhoto=w.anonymous()?WantedPhotoScreen.ExposurePreview.rawPrint(w.sourceExposure()):net.minecraft.world.item.ItemStack.EMPTY;
+  }
   @Override public boolean isPauseScreen(){return false;}
   @Override public void render(GuiGraphics g,int mx,int my,float tick){
    g.fill(0,0,width,height,0x9a191612);
    float factor=Math.min(1f,Math.min((width-6f)/WIDTH,(height-6f)/HEIGHT));
    g.pose().pushPose();g.pose().translate((width-WIDTH*factor)*.5f,(height-HEIGHT*factor)*.5f,0);g.pose().scale(factor,factor,1);
    g.blit(BG,0,0,0,0,WIDTH,HEIGHT,WIDTH,HEIGHT);
+   if(poster.anonymous()){
+    centered(g,"现场影像记录",WIDTH/2,27,INK_SOFT,.85f);
+    centered(g,"匿 名 目 击 单",WIDTH/2,40,INK_DARK,1.28f);
+    g.hLine(27,184,57,LINE);
+    g.fill(62,65,151,154,0xff8e7658);
+    if(anonymousPhoto.isEmpty()||!WantedPhotoScreen.ExposurePreview.render(g,anonymousPhoto,64,67,85))
+     centered(g,"正在读取原照片",WIDTH/2,103,INK_DARK,.86f);
+    String state=switch(poster.faceView()){
+     case "HELMET"->"戴头盔，身份不明";case "BACK"->"背对镜头，身份不明";case "SIDE"->"侧脸，身份不明";
+     case "DISTANCE"->"距离过远，身份不明";default->"脸部未拍清，身份不明";
+    };
+    centered(g,state,WIDTH/2,162,INK_DARK,1.06f);
+    centered(g,"没有姓名或个人肖像",WIDTH/2,180,INK_SOFT,.92f);
+    centered(g,"仅供查证 · 不能盖章通缉",WIDTH/2,196,INK_SOFT,.89f);
+    g.pose().popPose();return;
+   }
    centered(g,"国境悬赏契约",WIDTH/2,27,INK_SOFT,.85f);
    centered(g,"通 缉 令",WIDTH/2,40,INK_DARK,1.58f);
    g.hLine(27,184,57,LINE);g.hLine(44,167,59,0x7f8c7457);

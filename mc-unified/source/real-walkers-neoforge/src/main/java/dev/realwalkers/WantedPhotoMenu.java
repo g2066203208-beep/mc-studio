@@ -40,7 +40,7 @@ public final class WantedPhotoMenu{
   var rows=new ListTag();
   for(var entry:candidates){
    var raw=entry.getValue();var row=new CompoundTag();boolean ok=WantedPhotoEvidence.validPortrait(raw);
-   row.putString("Status",raw.getString("FaceView"));row.putBoolean("Eligible",ok);
+   row.putString("Status",raw.getString("FaceView"));row.putBoolean("Eligible",ok);row.putBoolean("Printable",WantedPhotoEvidence.printable(raw));row.putUUID("Slot",entry.getKey());
    row.putString("Name",ok?raw.getString("Name"):raw.getBoolean("Person")?"无法辨认":raw.getString("Name"));
    if(ok){row.putUUID("Target",raw.getUUID("Target"));row.putString("Skin",raw.getString("Skin"));row.putBoolean("Player",raw.getBoolean("Player"));}
    rows.add(row);
@@ -53,8 +53,8 @@ public final class WantedPhotoMenu{
    var rows=WantedPhotoEvidence.candidates(p,id);
    Set<UUID> chosen=new HashSet<>();var list=payload.getList("Selected",Tag.TAG_COMPOUND);
    for(int i=0;i<Math.min(list.size(),10);i++)if(list.getCompound(i).hasUUID("Id"))chosen.add(list.getCompound(i).getUUID("Id"));
-   if(!payload.getBoolean("All"))rows=rows.stream().filter(x->chosen.contains(x.getValue().getUUID("Target"))).toList();
-   count=WantedPhotoEvidence.print(p,rows);status=count>0?"已打印 "+count+" 张未盖章草稿。":"未打印：请选择可辨认的对象，并检查背包空间。";
+   if(!payload.getBoolean("All"))rows=rows.stream().filter(x->chosen.contains(x.getKey())).toList();
+   count=WantedPhotoEvidence.print(p,rows);status=count>0?"已打印 "+count+" 张记录，均未盖章。":"未打印：请选择可辨认的对象，并检查背包空间。";
   }
   var reply=new CompoundTag();if(payload.hasUUID("Photo"))reply.putUUID("Photo",payload.getUUID("Photo"));
   reply.putString("Result",status);reply.putBoolean("Success",count>0);PacketDistributor.sendToPlayer(p,new Menu(reply));

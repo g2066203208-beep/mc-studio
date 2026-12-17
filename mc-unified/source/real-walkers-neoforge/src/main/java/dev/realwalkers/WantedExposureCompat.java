@@ -63,7 +63,11 @@ final class WantedExposureCompat {
     var verdict=WantedPhotoEvidence.faceView(p,target);
     UUID keyForSubject=UUID.nameUUIDFromBytes((key+":"+target.getUUID()).getBytes(StandardCharsets.UTF_8));
     var row=WantedPhotoEvidence.recordSubject(p,target,keyForSubject,verdict==WantedPhotoEvidence.View.CLEAR);
-    if(row!=null){row.putUUID("ExposureFrame",key);row.putString("FaceView",verdict.name());}
+    if(row!=null){
+     row.putUUID("ExposureFrame",key);row.putString("FaceView",verdict.name());
+     String raw=(String)id.invoke(identifier.invoke(f));
+     if(raw.matches("[A-Za-z0-9_.-]{1,128}"))row.putString("RawExposure",raw);
+    }
    }
   }catch(ReflectiveOperationException e){LOG.warn("Could not authenticate Exposure frame",e);}
  }
