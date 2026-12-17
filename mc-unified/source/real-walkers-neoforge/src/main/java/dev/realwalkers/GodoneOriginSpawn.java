@@ -52,9 +52,9 @@ public final class GodoneOriginSpawn extends SavedData {
         // These two shipped capital identities have verified city profiles; do not infer the others by index.
         return switch(town){case "realm_001"->"villager";case "realm_002"->"mechanical";default->"";};
     }
-    private static String country(SettlementMap map,String town){
+    private static String country(ServerLevel l,SettlementMap map,String town){
         var explicit=map.nationSite(town).map(SettlementMap.NationSite::country).orElse("");
-        return explicit.isBlank()?canonicalPatron(town):explicit;
+        return explicit.isBlank()?(GodoneNaturalRealms.enabled(l)?GodoneNaturalRealms.patron(town):canonicalPatron(town)):explicit;
     }
     static String settledFaction(MinecraftServer server,UUID player){
         var a=data(server.overworld()).arrivals.get(player);
@@ -184,7 +184,7 @@ public final class GodoneOriginSpawn extends SavedData {
         var map=SettlementMap.get(l);
         var entries=map.save(new CompoundTag(),l.registryAccess()).getCompound("Towns");
         var out=new LinkedHashSet<ChunkPos>();
-        for(var town:entries.getAllKeys())if(acceptsTown(town,country(map,town),faction))out.addAll(map.town(town));
+        for(var town:entries.getAllKeys())if(acceptsTown(town,country(l,map,town),faction))out.addAll(map.town(town));
         return new ArrayList<>(out);
     }
     static Arrival findHouse(ServerLevel l,List<ChunkPos> candidates,Set<BlockPos> reserved,int start){
@@ -220,8 +220,11 @@ public final class GodoneOriginSpawn extends SavedData {
         var random=new Random(level.getSeed()^p.getUUID().getLeastSignificantBits());
         Arrival arrival=null;
         if(choice.kind()==GodoneOrigin.Kind.EXISTING){
+            GodoneNaturalRealms.prepareBirth(level,choice.faction());
             var candidates=candidateTowns(level,choice.faction());
             Collections.shuffle(candidates,random);
+            var natural=GodoneNaturalRealms.homes(level,choice.faction());
+            candidates.sort(Comparator.comparingInt(c->natural.contains(c)?0:1));
             var reserved=nativeAssignedBeds(level);if(reserved==null)return original;
             for(var a:db.arrivals.values())if(a.house())reserved.add(a.bed);
             for(int i=0;i<Math.min(4,candidates.size());i++){

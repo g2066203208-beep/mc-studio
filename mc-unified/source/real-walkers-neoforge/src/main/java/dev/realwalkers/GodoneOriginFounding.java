@@ -24,7 +24,7 @@ public final class GodoneOriginFounding {
     private static final Map<MinecraftServer,Set<String>> DONE=new WeakHashMap<>();
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private record Palette(Block floor,Block wall,Block corner,Block roof,Block door,Block bed,Block glass){}
-    private record House(Map<BlockPos,BlockState> blocks,BlockPos bed,AABB volume){}
+    private record House(Map<BlockPos,BlockState> blocks,BlockPos bed,BlockPos entry,AABB volume){}
     private static final class Attempt{
         ChunkPos hold;long added,retry;int scan;
         void clear(ServerLevel l){
@@ -94,7 +94,7 @@ public final class GodoneOriginFounding {
         var state=set.bed.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.OCCUPIED,false);
         result.put(bed.south(),state.setValue(BedBlock.PART,BedPart.FOOT));
         result.put(bed,state.setValue(BedBlock.PART,BedPart.HEAD));
-        return new House(result,bed,bounds);
+        return new House(result,bed,entry,bounds);
     }
     private static boolean validateBuilt(ServerLevel l,House h){
         // The two house designs are single closed rooms. Check the actual written states and real stand beside the bed.
@@ -141,6 +141,57 @@ public final class GodoneOriginFounding {
             }
         }
         return false;
+    }
+    /** Existing reusable house geometry; place it only on a surveyed, claimed natural plot. */
+    static BlockPos buildNaturalRoom(ServerLevel l,ChunkPos c,String town,String patron,int ordinal){
+        var map=SettlementMap.get(l);
+        if(!map.settlementAt(c).filter(town::equals).isPresent())return null;
+        var set=palette(patron);if(set==null)set=palette("villager");
+        int[][] offsets={{2,2},{9,2},{2,8},{9,8},{5,4}};
+        for(int q=0;q<offsets.length;q++){
+            var off=offsets[Math.floorMod(ordinal+q,offsets.length)];var house=plan(l,c,off[0],off[1],set);
+            if(house==null)continue;
+            var changed=new ArrayList<BlockPos>();boolean accepted=false;
+            try{
+                for(var edit:house.blocks.entrySet()){
+                    if(!l.getBlockState(edit.getKey()).isAir()||!l.setBlock(edit.getKey(),edit.getValue(),FLAGS))break;
+                    changed.add(edit.getKey());
+                }
+                if(changed.size()!=house.blocks.size()||!validateBuilt(l,house))continue;
+                var a=GodoneOriginSpawn.verifiedHome(l,house.bed,town,Set.of());
+                if(a==null)continue;
+                accepted=true;
+                paveFrontage(l,house.entry,patron);
+                return a.bed();
+            }finally{
+                if(!accepted)for(var pos:changed.reversed())l.setBlock(pos,Blocks.AIR.defaultBlockState(),FLAGS);
+            }
+        }
+        return null;
+    }
+    private static void paveFrontage(ServerLevel l,BlockPos door,String patron){
+        var lane=switch(patron){
+            case "mechanical"->Blocks.ANDESITE;
+            case "arcane","angel"->Blocks.STONE_BRICKS;
+            case "undead","illager"->Blocks.COBBLESTONE;
+            default->Blocks.DIRT_PATH;
+        };
+        int prev=door.getY();
+        for(int z=door.getZ();z<door.getZ()+12;z++){
+            var middle=new BlockPos(door.getX(),0,z);
+            if(!GodoneOriginSpawn.loaded(l,middle))break;
+            int y=height(l,middle.getX(),middle.getZ());
+            if(Math.abs(y-prev)>1)break;
+            var row=new ArrayList<BlockPos>();
+            for(int dx=-1;dx<=1;dx++){
+                var at=middle.offset(dx,y,0);var b=l.getBlockState(at.below());
+                if(!GodoneOriginSpawn.safe(l,at)||!b.is(net.minecraft.tags.BlockTags.DIRT))break;
+                row.add(at.below());
+            }
+            if(row.size()!=3)break;
+            for(var at:row)l.setBlock(at,lane.defaultBlockState(),FLAGS);
+            prev=y;
+        }
     }
     static ChunkPos neighborhood(ChunkPos base,int index,long seed){
         if(index==0)return base;
