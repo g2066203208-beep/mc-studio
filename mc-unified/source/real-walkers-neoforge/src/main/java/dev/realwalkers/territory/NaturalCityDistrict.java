@@ -26,7 +26,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 public final class NaturalCityDistrict {
     private static final TicketType<Long> TICKET=TicketType.create("godone_natural_city",Long::compare);
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
-    private static final int SURVEY_REVISION=3;
+    private static final int SURVEY_REVISION=4;
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final Map<MinecraftServer,Job> RUNS=new IdentityHashMap<>();
     private static final Set<String> DRY=Set.of("grass_block","dirt","coarse_dirt","rooted_dirt","podzol","mycelium",
@@ -410,34 +410,61 @@ public final class NaturalCityDistrict {
             var c=lot.cell();var tile=tested.get(c);
             var entrance=form.entrances().stream().findFirst().orElse(null);
             if(entrance==null)return false;
-            int dx=c.x()*16,dz=c.z()*16;
+            if(lot.place()!=Place.HOUSING)return fit(lot,form,tile,entrance,c.x()*16,c.z()*16,false);
+            var toStreet=c.move(lot.facing());
+            int alongX=Math.abs(toStreet.z()-c.z()),alongZ=Math.abs(toStreet.x()-c.x());
+            for(int delta:new int[]{0,1,-1,2,-2,3,-3}){
+                int x=c.x()*16+delta*alongX,z=c.z()*16+delta*alongZ;
+                boolean escapes=form.cells().stream().anyMatch(v->!v.blockState().equals("minecraft:air")&&
+                    (((x+v.pos().x())>>4)!=c.x()||((z+v.pos().z())>>4)!=c.z()));
+                if(escapes)continue;
+                if(fit(lot,form,tile,entrance,x,z,true))return true;
+            }
+            return false;
+        }
+        private boolean fit(Lot lot,VillageCapitalBlueprints.Blueprint form,Tile tile,VillageCapitalBlueprints.Entrance entrance,
+                            int dx,int dz,boolean house)throws Exception{
             var front=entrance.approach();var near=ground(l,dx+front.x(),dz+front.z());
             if(near==null)return rejected(lot,"blocked-entrance");
             int base=near.getY();
+            if(house){
+                var c=lot.cell();var to=c.move(lot.facing());
+                var edge=ground(l,near.getX()+to.x()-c.x(),near.getZ()+to.z()-c.z());
+                if(edge==null||!alreadyPaved(l.getBlockState(edge))||Math.abs(edge.getY()-base)>1)
+                    return rejected(lot,"door-does-not-meet-street");
+            }
             if(Math.abs(base-tile.floor)>4)return rejected(lot,"entrance-grade");
             var sample=new ArrayList<NaturalPlotEarthworks.Column>();
             for(var entry:form.cells()){
                 if(entry.pos().y()!=0)continue;
                 int x=dx+entry.pos().x(),z=dz+entry.pos().z();var soil=ground(l,x,z);
-                if(soil==null)return rejected(lot,"obstructed-footprint");
+                if(soil==null){
+                    int roof=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
+                    var top=l.getBlockState(new BlockPos(x,roof,z));
+                    return rejected(lot,"footprint-"+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(top.getBlock()).getPath());
+                }
                 var layer=l.getBlockState(soil);
                 sample.add(new NaturalPlotEarthworks.Column(x,z,soil.getY(),softEnoughToCut(layer),dry(layer),alreadyPaved(layer)));
             }
             var benches=NaturalPlotEarthworks.rank(sample,base,1,3,3);
             if(benches.isEmpty())return rejected(lot,"foundation-grade");
             for(var bench:benches){
-                if(erectAt(form,dx,dz,bench.gradeY())){
+                if(erectAt(form,dx,dz,bench.gradeY(),house?lot.cell():null)){
                     LOG.info("GODONE_NATURAL_CITY_BENCH town={} grade={} cut={} fill={} doorStep={}",town,bench.gradeY(),bench.cut(),bench.fill(),Math.abs(base-bench.gradeY()));
                     return true;
                 }
             }
             return rejected(lot,"building-envelope");
         }
-        private boolean erectAt(VillageCapitalBlueprints.Blueprint form,int dx,int dz,int base)throws Exception{
+        private boolean erectAt(VillageCapitalBlueprints.Blueprint form,int dx,int dz,int base,Cell bounds)throws Exception{
             var plan=new LinkedHashMap<BlockPos,Edit>();
             var owner=SettlementMap.get(l);
             for(var v:form.cells()){
                 var p=v.pos();var at=new BlockPos(dx+p.x(),base+p.y(),dz+p.z());
+                if(bounds!=null&&((at.getX()>>4)!=bounds.x()||(at.getZ()>>4)!=bounds.z())){
+                    if(v.blockState().equals("minecraft:air"))continue;
+                    return false;
+                }
                 if(!owner.settlementAt(new ChunkPos(at)).filter(town::equals).isPresent()||l.getBlockEntity(at)!=null)return false;
                 var old=l.getBlockState(at);
                 var target=states.get(v.blockState());
