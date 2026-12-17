@@ -31,7 +31,9 @@ public final class FarmOriginTutorial {
         var d=p.getPersistentData();var rows=d.getCompound("PlayerPersisted");rows.put(KEY,n);d.put("PlayerPersisted",rows);
     }
     static void enroll(ServerPlayer p,GodoneOrigin.Choice origin,GodoneOriginSpawn.Arrival home){
-        if(origin.kind()!=GodoneOrigin.Kind.EXISTING||!"villager".equals(origin.god())||!home.house())return;
+        if(origin.kind()!=GodoneOrigin.Kind.EXISTING||!home.house()||
+            !(origin.background()==GodoneOrigin.Background.FARM||
+              origin.background()==GodoneOrigin.Background.DEFAULT&&"villager".equals(origin.god())))return;
         if(read(p).contains("Stage"))return;
         var n=new CompoundTag();n.putInt("Stage",HOME);n.putLong("Bed",home.bed().asLong());
         n.putLong("Home",home.spawn().asLong());n.putString("Town",home.town());save(p,n);

@@ -10,6 +10,7 @@ import net.minecraft.nbt.NbtIo;
 /** Versioned, world-owned origin selected before creating the world. Absent on legacy saves. */
 public final class GodoneOrigin {
     public enum Kind { EXISTING, RISING, WILD, GODLESS }
+    public enum Background { DEFAULT, FARM, ORPHANAGE, SEWER, NOBLE, APPRENTICE, MERCHANT, GUARD, COURIER, HEALER, TRAVELER }
     public record Deity(String id,String name,String icon,int color,String lore){}
     private static final String FILE="godone-origin.dat";
     private static final List<Deity> CATALOG=List.of(
@@ -19,9 +20,14 @@ public final class GodoneOrigin {
         new Deity("undead","亡灵神","minecraft:rotten_flesh",0xff99b782,"僵尸与亡灵的神明。夜行亡灵以此神为庇护。"),
         new Deity("illager","灾厄神","minecraft:ominous_bottle",0xffde8c87,"灾厄村民的神明。灾厄村民与法术施行者的庇护神。"),
         new Deity("angel","天使神","minecraft:feather",0xfff2dba1,"天界与秩序。天界的主神，主持神明议会。"));
-    public record Choice(Kind kind,String god,String faithId,String faction) {
+    public record Choice(Kind kind,String god,String faithId,String faction,Background background) {
+        public Choice(Kind kind,String god,String faithId,String faction){
+            this(kind,god,faithId,faction,Background.DEFAULT);
+        }
         public Choice{
             Objects.requireNonNull(kind);Objects.requireNonNull(god);Objects.requireNonNull(faithId);Objects.requireNonNull(faction);
+            Objects.requireNonNull(background);
+            if(background!=Background.DEFAULT&&!supportsBackground(kind,god))throw new IllegalArgumentException("Background is not available for this faith");
             switch(kind){
                 case EXISTING->{if(existing(god).isEmpty()||!faithId.equals("godone:"+god)||!faction.equals(god))throw new IllegalArgumentException();}
                 case RISING,WILD->{
@@ -34,14 +40,18 @@ public final class GodoneOrigin {
         public boolean hardcore(){return kind==Kind.GODLESS;}
         CompoundTag tag(){
             var n=new CompoundTag();n.putInt("Version",1);n.putString("Kind",kind.name());
-            n.putString("God",god);n.putString("Faith",faithId);n.putString("Faction",faction);return n;
+            n.putString("God",god);n.putString("Faith",faithId);n.putString("Faction",faction);n.putString("Background",background.name());return n;
         }
     }
     public static List<Deity> catalogue(){return CATALOG;}
     public static Optional<Deity> existing(String id){return CATALOG.stream().filter(d->d.id.equals(id)).findFirst();}
-    public static Choice choose(Kind kind,String key){
+    public static boolean supportsBackground(Kind kind,String god){return kind==Kind.EXISTING&&!"angel".equals(god);}
+    public static Choice choose(Kind kind,String key){return choose(kind,key,Background.DEFAULT);}
+    public static Choice choose(Kind kind,String key,Background background){
+        Objects.requireNonNull(background);
+        if(background!=Background.DEFAULT&&!supportsBackground(kind,key))throw new IllegalArgumentException("Background is not available for this faith");
         return switch(kind){
-            case EXISTING->new Choice(kind,key,"godone:"+key,key);
+            case EXISTING->new Choice(kind,key,"godone:"+key,key,background);
             case GODLESS->new Choice(kind,"","","godless");
             case WILD->throw new IllegalArgumentException("Wild is legacy only");
             case RISING->{
@@ -52,7 +62,8 @@ public final class GodoneOrigin {
     }
     static Optional<Choice> decode(CompoundTag n){
         if(n.getInt("Version")!=1)return Optional.empty();
-        try{return Optional.of(new Choice(Kind.valueOf(n.getString("Kind")),n.getString("God"),n.getString("Faith"),n.getString("Faction")));}
+        try{return Optional.of(new Choice(Kind.valueOf(n.getString("Kind")),n.getString("God"),n.getString("Faith"),n.getString("Faction"),
+            n.contains("Background")?Background.valueOf(n.getString("Background")):Background.DEFAULT));}
         catch(IllegalArgumentException e){return Optional.empty();}
     }
     public static Optional<Choice> read(Path root) throws IOException {

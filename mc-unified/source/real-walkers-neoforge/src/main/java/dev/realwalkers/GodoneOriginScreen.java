@@ -38,13 +38,21 @@ public final class GodoneOriginScreen extends Screen {
         int rowX=(width-(8*cardW+28))/2;
         for(int i=0;i<cards.size();i++){
             var c=cards.get(i);
-            addRenderableWidget(new PixelButton(rowX+i*(cardW+4),rowY,cardW,cardH,c.name,c,()->{picked=c;if(confirm!=null)confirm.active=true;}));
+            addRenderableWidget(new PixelButton(rowX+i*(cardW+4),rowY,cardW,cardH,c.name,c,()->{picked=c;refreshConfirm();}));
         }
         addRenderableWidget(new PixelButton(left,height-22,71,17,"返回设置",null,this::onClose));
         confirm=addRenderableWidget(new PixelButton(left+W-87,height-22,87,17,"确认开局",null,()->{
-            if(picked!=null)submit.accept(GodoneOrigin.choose(picked.kind,picked.id));
+            if(picked==null)return;
+            if(GodoneOrigin.supportsBackground(picked.kind,picked.id)&&minecraft!=null){
+                minecraft.setScreen(new BackgroundScreen(picked));
+            }else submit.accept(GodoneOrigin.choose(picked.kind,picked.id));
         }));
+        refreshConfirm();
+    }
+    private void refreshConfirm(){
+        if(confirm==null)return;
         confirm.active=picked!=null;
+        confirm.setMessage(Component.literal(picked!=null&&GodoneOrigin.supportsBackground(picked.kind,picked.id)?"选择出身":"确认开局"));
     }
     public int previewCardX(int i){return (width-(8*cardW+28))/2+i*(cardW+4)+cardW/2;}
     public int previewCardY(){return rowY+cardH/2;}
@@ -102,6 +110,115 @@ public final class GodoneOriginScreen extends Screen {
             }else g.drawCenteredString(font,getMessage(),x+w/2,y+(h-8)/2,active?tone:0xff78838c);
         }
     }
+    private record OriginOption(GodoneOrigin.Background key,String label,String icon,int tint,String story){}
+    private final class BackgroundScreen extends Screen {
+        private final Card faith;
+        private final List<OriginOption> options;
+        private OriginOption selected;
+        private BackgroundButton accept;
+        private int detailY, panelX,panelW;
+        private final long entered=System.nanoTime();
+        BackgroundScreen(Card faith){
+            super(Component.literal("Godone · 选择出身"));
+            this.faith=faith;
+            options=List.of(
+                new OriginOption(GodoneOrigin.Background.DEFAULT,"原有开局",faith.icon,faith.tone,"按所属阵营的原有故事开局。"),
+                new OriginOption(GodoneOrigin.Background.FARM,"农夫家庭","minecraft:wheat",0xffdfc27c,"清晨，老爸在床边叫醒你，带你去田里干活。"),
+                new OriginOption(GodoneOrigin.Background.ORPHANAGE,"教堂孤儿院","minecraft:candle",0xffddd4a9,"在教堂的集体寝室醒来，由照看你的修女领你开始一天。"),
+                new OriginOption(GodoneOrigin.Background.SEWER,"地下水道流民","minecraft:lantern",0xff98b8a2,"从排水渠的临时铺位起身，跟着同住的流民去找值夜人。"),
+                new OriginOption(GodoneOrigin.Background.NOBLE,"贵族家庭","minecraft:book",0xffd5b589,"在家族宅邸醒来，跟管家前往会客厅见家主。"),
+                new OriginOption(GodoneOrigin.Background.APPRENTICE,"工坊学徒","minecraft:smithing_table",0xffeabf8f,"在工坊旁醒来，师傅交给你第一件活，先学会照看工具。"),
+                new OriginOption(GodoneOrigin.Background.MERCHANT,"商贩家庭","minecraft:emerald",0xffb2d5a0,"住在铺面后屋，清点货箱，再跟家人去市集开张。"),
+                new OriginOption(GodoneOrigin.Background.GUARD,"守卫新兵","minecraft:shield",0xffb5c9db,"从守卫寝室起身，到值岗处向队长报到。"),
+                new OriginOption(GodoneOrigin.Background.COURIER,"驿站信使","minecraft:writable_book",0xffefd096,"在驿站醒来，拿上第一封信，跟着指引走完送信路线。"),
+                new OriginOption(GodoneOrigin.Background.HEALER,"诊所学徒","minecraft:potion",0xffd8b9d0,"从诊所的住处起身，随医师清点药箱，准备接诊。"),
+                new OriginOption(GodoneOrigin.Background.TRAVELER,"异乡旅人","minecraft:compass",0xffb4cee3,"在旅舍醒来，向店主问路，第一次出门认识这座城。")
+            );
+        }
+        @Override protected void init(){
+            panelW=Math.min(width-18,550);panelX=(width-panelW)/2;
+            int columns=6, rows=2, gap=width<300?3:5;
+            int itemW=(panelW-(columns-1)*gap)/columns;
+            int top=height>=205?42:32, detail=height>=155?34:8;
+            int itemH=Math.clamp((height-top-28-detail-gap)/rows,24,65);
+            for(int i=0;i<options.size();i++){
+                var option=options.get(i);
+                int row=i/columns, rowSize=Math.min(columns,options.size()-row*columns);
+                int rowX=(width-rowSize*itemW-(rowSize-1)*gap)/2;
+                addRenderableWidget(new BackgroundButton(rowX+i%columns*(itemW+gap),top+row*(itemH+gap),
+                    itemW,itemH,option.label,option,()->{
+                        selected=option;
+                        accept.active=true;
+                    }));
+            }
+            detailY=top+rows*itemH+gap+6;
+            int buttonW=Math.min(87,(panelW-6)/2);
+            addRenderableWidget(new BackgroundButton(panelX,height-22,buttonW,17,"返回信仰",null,this::onClose));
+            accept=addRenderableWidget(new BackgroundButton(panelX+panelW-buttonW,height-22,buttonW,17,"确认开局",null,()->{
+                if(selected!=null)submit.accept(GodoneOrigin.choose(faith.kind,faith.id,selected.key));
+            }));
+            accept.active=selected!=null;
+        }
+        @Override public void onClose(){if(minecraft!=null)minecraft.setScreen(GodoneOriginScreen.this);}
+        @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt){}
+        @Override public void render(GuiGraphics g,int mx,int my,float dt){
+            GodoneOriginArt.hall(g,width,height,(System.nanoTime()-entered)/1_000_000_000.0,mx,my);
+            g.drawCenteredString(font,"选择出身",width/2,height>=205?12:6,CREAM);
+            g.drawCenteredString(font,"已选信仰 · "+faith.name,width/2,height>=205?27:18,faith.tone);
+            if(detailY+10<height-23){
+                int bottom=height-27;
+                g.fill(panelX,detailY,panelX+panelW,bottom,0xe92c2024);
+                frame(g,panelX,detailY,panelX+panelW,bottom,0xffaa8059,0xff65483d);
+                String story=selected==null?"选择一个出身，信仰不会改变。":selected.story;
+                int y=detailY+5;
+                for(var line:font.split(Component.literal(story),panelW-18)){
+                    if(y+8>=bottom)break;
+                    g.drawString(font,line,panelX+9,y,selected==null?MUTED:INK,false);y+=10;
+                }
+            }
+            super.render(g,mx,my,dt);
+        }
+        private final class BackgroundButton extends AbstractButton {
+            private final OriginOption option;
+            private final Runnable press;
+            BackgroundButton(int x,int y,int w,int h,String title,OriginOption option,Runnable press){
+                super(x,y,w,h,Component.literal(title));this.option=option;this.press=press;
+            }
+            @Override public void onPress(){press.run();}
+            @Override protected void updateWidgetNarration(NarrationElementOutput output){defaultButtonNarrationText(output);}
+            @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt){
+                int x=getX(),y=getY(),w=getWidth(),h=getHeight(),middle=x+w/2;
+                boolean chosen=option!=null&&selected==option, hover=active&&isHoveredOrFocused();
+                int border=chosen?0xfff1c878:hover?0xffcca573:0xff86644f;
+                g.fill(x+1,y+2,x+w+1,y+h+3,0xa002080d);
+                g.fill(x,y,x+w,y+h,0xff130e14);
+                g.fillGradient(x+1,y+1,x+w-1,y+h-1,chosen||hover?0xff5b3d30:0xff3b2b2d,0xff211820);
+                frame(g,x+1,y+1,x+w-1,y+h-1,border,0xff5d453b);
+                int textColor=!active?0xff78838c:chosen&&option!=null?option.tint:CREAM;
+                if(option==null){
+                    g.drawCenteredString(font,font.plainSubstrByWidth(getMessage().getString(),w-4),middle,y+(h-8)/2,textColor);
+                    return;
+                }
+                var lines=font.split(getMessage(),Math.max(12,w-6));
+                int lineGap=8, textHeight=lines.size()*lineGap;
+                boolean emblem=h>=textHeight+30&&w>=24;
+                if(emblem){
+                    int midY=y+(h-textHeight-4)/2;
+                    diamond(g,middle,y+6,chosen?option.tint:0xff92705c);
+                    g.flush();
+                    GodoneOriginArt.emblem(g,option.icon,middle,midY,option.tint);
+                }
+                int labelY=emblem?y+h-textHeight-4:y+Math.max(2,(h-textHeight)/2);
+                g.pose().pushPose();
+                g.pose().translate(middle,labelY,0);
+                float scale=Math.min(1f,(h-4f)/Math.max(lineGap,textHeight));
+                g.pose().scale(scale,scale,1);
+                int ly=0;
+                for(var line:lines){g.drawString(font,line,-font.width(line)/2,ly,textColor,false);ly+=lineGap;}
+                g.pose().popPose();
+            }
+        }
+    }
     private static void diamond(GuiGraphics g,int x,int y,int color){
         g.fill(x,y-2,x+1,y+3,color);g.fill(x-1,y-1,x+2,y+2,color);g.fill(x-2,y,x+3,y+1,color);
     }
@@ -141,7 +258,7 @@ public final class GodoneOriginScreen extends Screen {
             g.drawString(font,picked.name,titleX,py,picked.tone,false);
             py=block(g,picked.story,titleX,py+12,usable,INK)+2;
             var lines=switch(picked.kind){
-                case EXISTING->"身份：普通平民    出生：主世界所属阵营    复活：同一间房";
+                case EXISTING->GodoneOrigin.supportsBackground(picked.kind,picked.id)?"选定信仰后，再选择家庭或出生地。两项独立设置。":"天使保留原有天界开局，无需选择出身。";
                 case RISING,WILD->"出生：领地外野地    复活：野外起点";
                 case GODLESS->"出生：领地外野地    极限模式：死亡后无法复活";
             };

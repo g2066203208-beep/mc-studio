@@ -10,6 +10,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -40,34 +41,36 @@ final class OriginSpeechClient {
         if(clip.w<=.1f)return;sx=.5f+.5f*clip.x/clip.w;sy=.5f-.5f*clip.y/clip.w;
         if(sx<.02f||sx>.98f||sy<.06f||sy>.99f)return;projected=System.nanoTime();
     }
-    @SubscribeEvent static void render(RenderGuiEvent.Post e){
+    @SubscribeEvent(priority=EventPriority.LOWEST) static void render(RenderGuiEvent.Post e){
         hit=null;var m=Minecraft.getInstance();var b=bubble;
         if(b==null||m.level!=b.level||System.nanoTime()-projected>250_000_000L||m.screen!=null)return;
-        var g=e.getGuiGraphics();int W=Math.min(196,g.guiWidth()-16);
-        var lines=m.font.split(Component.literal(b.say.text()),W-20);
+        var g=e.getGuiGraphics();int max=Math.min(144,g.guiWidth()-16);
+        var lines=m.font.split(Component.literal(b.say.text()),max-16);
         if(lines.isEmpty())return;
         int a=Math.round(sx*g.guiWidth()),tip=Math.round(sy*g.guiHeight()),rows=Math.min(6,lines.size());
-        boolean choice=!b.say.button().isBlank();int H=rows*10+(choice?23:11);
-        int x=Math.clamp(a-W/2,4,g.guiWidth()-W-4),y=Math.max(4,tip-H-6);
-        int btnY=y+rows*10+7;int cx=g.guiWidth()/2,cy=g.guiHeight()/2;
-        boolean over=choice&&cx>=x&&cx<x+W&&cy>=y&&cy<y+H+6;
-        int shadow=0xf0272030,border=b.say.style()==0?0xffb99a57:0xff846749,paper=b.say.style()==0?0xfff3e6c8:0xffead4a3;
-        g.fill(x+4,y+H,x+W-2,y+H+2,shadow);
-        g.fill(x+2,y,x+W-2,y+H,border);g.fill(x,y+2,x+W,y+H-2,border);
-        g.fill(x+2,y+2,x+W-2,y+H-2,paper);
-        int tail=Math.clamp(a,x+8,x+W-9);
-        g.fill(tail-4,y+H-2,tail+5,y+H+1,border);g.fill(tail-2,y+H,tail+3,y+H+3,border);
-        g.fill(tail-1,y+H+2,tail+2,y+H+5,border);g.fill(tail-2,y+H-2,tail+3,y+H,paper);
-        g.fill(x+5,y+5,x+7,y+7,border);g.fill(x+W-7,y+5,x+W-5,y+7,border);
-        for(int i=0;i<rows;i++)g.drawString(m.font,lines.get(i),x+10,y+6+i*10,0xff332b2d,false);
-        if(choice){
-            g.fill(x+8,btnY,x+W-8,btnY+13,over?0xff654b32:0xffc6a778);
-            g.drawCenteredString(m.font,b.say.button()+"  ▸",x+W/2,btnY+2,over?0xffffe2a4:0xffffffff);
-            hit=new Hit(x,y,W,H,b.say.token(),over);
-        }
+        int widest=0;for(int i=0;i<rows;i++)widest=Math.max(widest,m.font.width(lines.get(i)));
+        int W=Math.clamp(widest+16,32,max),H=rows*10+10;
+        int x=Math.clamp(a-W/2,4,g.guiWidth()-W-4),y=Math.max(4,tip-H-5);
+        int cx=g.guiWidth()/2,cy=g.guiHeight()/2,tail=Math.clamp(a,x+7,x+W-8);
+        boolean choice=!b.say.button().isBlank();
+        boolean over=choice&&(cx>=x&&cx<x+W&&cy>=y&&cy<y+H||
+            cx>=tail-4&&cx<=tail+4&&cy>=y+H&&cy<y+H+5);
+        int outline=over?0xff364c55:0xff282d38;
+        int paper=over?(b.say.style()==0?0xffe1f0f0:0xfff7ebca):
+            (b.say.style()==0?0xfff2f4ee:0xfff1e6cf);
+        g.flush();g.pose().pushPose();g.pose().translate(0,0,420);
+        // One continuous paper silhouette. No interior button, badge, horizontal rule, or instruction row.
+        g.fill(x+4,y+H,x+W-1,y+H+2,0x70401927);
+        g.fill(x+2,y,x+W-2,y+H,outline);g.fill(x,y+2,x+W,y+H-2,outline);
+        g.fill(x+2,y+1,x+W-2,y+H-1,paper);g.fill(x+1,y+2,x+W-1,y+H-2,paper);
+        g.fill(tail-4,y+H-1,tail+5,y+H+1,outline);g.fill(tail-2,y+H,tail+3,y+H+3,outline);
+        g.fill(tail-1,y+H+2,tail+2,y+H+5,outline);g.fill(tail-2,y+H-1,tail+3,y+H,paper);
+        for(int i=0;i<rows;i++)g.drawString(m.font,lines.get(i),x+8,y+5+i*10,0xff252933,false);
+        if(choice)hit=new Hit(x,y,W,H,b.say.token(),over);
+        g.flush();g.pose().popPose();
     }
     @SubscribeEvent static void use(InputEvent.InteractionKeyMappingTriggered e){
-        var h=hit;if(h==null||!h.hot||!e.isUseItem()||e.getHand()!=InteractionHand.MAIN_HAND||Minecraft.getInstance().screen!=null)return;
+        var h=hit;if(h==null||!h.hot||!(e.isUseItem()||e.isAttack())||e.getHand()!=InteractionHand.MAIN_HAND||Minecraft.getInstance().screen!=null)return;
         e.setCanceled(true);e.setSwingHand(false);
         PacketDistributor.sendToServer(new OriginSpeech.Click(h.token));hit=null;
     }
