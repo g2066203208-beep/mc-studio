@@ -11,7 +11,7 @@ public class DivineLawCouncilTest {
         var proposer=UUID.randomUUID();var floor=UUID.randomUUID();var gallery=UUID.randomUUID();
         var b=new Ballot(UUID.randomUUID(),proposer,"angel","验收提案",Motion.CUSTOM,1400,1500,2100,List.of(
             new Elector("angel",proposer,true,0),new Elector("dragon",floor,true,1),
-            new Elector("gallery",gallery,false,6),new Elector("gallery",UUID.randomUUID(),true,7)));
+            new Elector("gallery",gallery,false,8),new Elector("gallery",UUID.randomUUID(),true,9)));
         check(b.electorate.size()==2);
         check(!b.vote(proposer,Vote.YES));
         check(b.vote(floor,Vote.YES));

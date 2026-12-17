@@ -47,10 +47,12 @@ final class DivineGroundedHall {
         if(!l.getEntities((net.minecraft.world.entity.Entity)null,bounds(old),e->!e.isSpectator()).isEmpty())return;
         if(generated==null){
             inventory=DivineGallery.build(old);
+            inventory.removeIf(p->DivineGallery.isCompactFurniture(old,p));
+            inventory.addAll(DivineGallery.oldFurniture(old));
             generated=new ArrayList<>(inventory);
             iconPlaces=new HashSet<>();
-            for(int i=0;i<DivineGallery.SPEAKER_RANKS;i++){
-                var p=DivineGallery.mainIcon(old,i);
+            for(int i:DivineGallery.oldMainSources()){
+                var p=DivineCloudHall.iconAnchor(old,i);
                 if(p!=null){iconPlaces.add(p);if(!inventory.contains(p))generated.add(p);}
             }
         }
@@ -82,7 +84,7 @@ final class DivineGroundedHall {
             if(result==DivineGalleryConstruction.Progress.OBSTRUCTED){
                 target=null;build=null;if(++attempt>24)disabled=true;return;
             }
-            d.previousFloatingHall=old;d.hall=target;d.planned=null;d.placedIconRevision=0;d.iconRevision++;d.setDirty();
+            d.previousFloatingHall=old;d.hall=target;d.layoutVersion=4;d.planned=null;d.placedIconRevision=0;d.iconRevision++;d.setDirty();
             d.ensureIcons(l);
             System.out.println("GODONE_DIVINE_GROUNDED "+target+" old="+old);
         }

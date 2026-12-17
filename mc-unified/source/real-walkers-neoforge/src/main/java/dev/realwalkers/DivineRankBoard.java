@@ -9,7 +9,7 @@ import net.minecraft.nbt.Tag;
 
 /** Ordered council admission, independent of the permanent floor plan. Server thread only. */
 public final class DivineRankBoard {
-    public static final int LIMIT = 6;
+    public static final int LIMIT = DivineGallery.SPEAKER_RANKS;
     private static final String KEY = "DivineRankBoard";
     private static final String CHIEF = "angel";
     private static final String SEALED = "demon";
@@ -38,10 +38,10 @@ public final class DivineRankBoard {
         return changed;
     }
 
-    /** Active Angel chief first, followed by up to five other main-table gods. */
+    /** Active Angel chief first, followed by up to seven other main-table gods. */
     public List<Entry> ranked() { return top; }
 
-    /** All active gods, including ranked gallery participants at index 6 and beyond. */
+    /** All active gods, including ranked gallery participants at index 8 and beyond. */
     public List<Entry> allRanked() { return all; }
 
     public boolean eligible(String deityId) { return deityId != null && topIds.contains(deityId); }

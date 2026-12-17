@@ -10,17 +10,17 @@ public final class DivineCouncilSpeechTest {
     }
     private static void need(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     public static void main(String[] args){
-        var h=new BlockPos(-127,154,18);var center=DivineCloudHall.focus(h,0);
+        var h=new BlockPos(-127,154,18);var center=DivineGallery.tableCenter(h);
         need(DivineCouncilSpeech.clockwise(h,h.north(5))==0,"north origin");
         need(DivineCouncilSpeech.clockwise(h,h.east(5))==Math.PI/2,"east clockwise");
         need(DivineCouncilSpeech.clockwise(h,h.south(5))==Math.PI,"south clockwise");
         need(DivineCouncilSpeech.clockwise(h,h.west(5))==3*Math.PI/2,"west clockwise");
-        var candidates=List.of(seat(2),seat(3),seat(1),seat(0),seat(6),seat(19),seat(5),seat(3),seat(4),
+        var candidates=List.of(seat(2),seat(3),seat(1),seat(0),seat(6),seat(7),seat(8),seat(19),seat(5),seat(3),seat(4),
             new DivineMeeting.Seat(4,"demon",new DivineMeeting.Proxy(new UUID(4,4),false)));
         var ordered=DivineCouncilSpeech.order(h,candidates);
-        need(ordered.size()==6&&ordered.getFirst().office()==0&&ordered.getLast().office()==1,"angel first, separate dragon last, sealed and duplicate excluded");
+        need(ordered.size()==8&&ordered.getFirst().office()==0&&ordered.getLast().office()==7,"angel first, single-table clockwise, sealed and duplicate excluded");
         double last=-1;
-        for(var s:ordered.subList(1,ordered.size()-1)){
+        for(var s:ordered.subList(1,ordered.size())){
             double now=DivineCouncilSpeech.clockwise(center,DivineGallery.mainSeat(h,s.office()));
             need(now>=last,"monotonic clockwise");last=now;
         }

@@ -19,7 +19,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class DivineLawCouncil extends SavedData {
     static final Factory<DivineLawCouncil> FACTORY=new Factory<>(DivineLawCouncil::new,DivineLawCouncil::load,null);
-    static final int MAX_ELECTORS=325,MAX_LAWS=512,WINDOW=600;
+    static final int MAX_ELECTORS=DivineGalleryAttendance.RANK_CAPACITY-1,MAX_LAWS=512,WINDOW=600;
     enum Vote { YES,NO,ABSTAIN }
     enum Outcome { OPEN,PASSED,REJECTED,ABORTED }
     enum Motion {
@@ -208,7 +208,7 @@ public final class DivineLawCouncil extends SavedData {
         var d=new DivineLawCouncil();
         try{d.last=Outcome.valueOf(n.getString("Last"));}catch(IllegalArgumentException ignored){}
         d.closed=n.getLong("Closed");d.proposedSession=n.getLong("ProposedSession");
-        for(var raw:n.getList("Nominations",Tag.TAG_STRING))if(d.npcSuggested.size()<6)d.npcSuggested.add(raw.getAsString());
+        for(var raw:n.getList("Nominations",Tag.TAG_STRING))if(d.npcSuggested.size()<DivineGallery.SPEAKER_RANKS)d.npcSuggested.add(raw.getAsString());
         for(var raw:n.getList("Laws",Tag.TAG_COMPOUND)){
             if(d.laws.size()>=MAX_LAWS)break;
             var a=(CompoundTag)raw;if(!a.hasUUID("Id"))continue;

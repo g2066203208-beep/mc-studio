@@ -11,7 +11,7 @@ public final class DivineGalleryTest {
         need(!obsolete.isEmpty()&&obsolete.stream().noneMatch(b::contains),"old roof/sill are genuine old voxels only");
         var physical=new HashSet<BlockPos>();
         var seatOrder=new HashSet<Integer>();
-        for(int rank=7;rank<327;rank++){
+        for(int rank=9;rank<329;rank++){
             int i=DivineGallery.geometrySlot(rank);need(seatOrder.add(i),"rank unique");
             var p=DivineGallery.seat(a,i);need(physical.add(p),"each gallery seat unique");
             need(b.contains(p.below()),"seat support "+i);
@@ -24,19 +24,20 @@ public final class DivineGalleryTest {
                 need(!b.contains(q),"sightline "+i+" at "+q);
             }
         }
-        need(physical.size()==320&&DivineGallery.geometrySlot(6)<0&&DivineGallery.geometrySlot(327)<0,"capacity exactly 320");
-        int active=0,visible=0;
-        for(int i=0;i<36;i++){
-            var p=DivineCloudHall.seat(a,i);
-            if(DivineGallery.mainSourceSeat(i)){
-                visible++;need(b.contains(p.below())&&!b.contains(p)&&!b.contains(p.above()),"six visible main chair positions");
-            }else if(i!=DivineOffices.DEMON)need(!b.contains(p.below()),"no vacated old chair "+i);
-            if(DivineGallery.isSpeakerOffice(i)){
-                active++;var pos=DivineGallery.mainSeat(a,i);var icon=DivineGallery.mainIcon(a,i);
-                need(pos!=null&&b.contains(pos.below())&&icon!=null&&b.contains(icon.below())&&!b.contains(icon),"real speaker body and icon");
-            }
+        need(physical.size()==320&&DivineGallery.geometrySlot(8)<0&&DivineGallery.geometrySlot(329)<0,"capacity exactly 320");
+        int active=0;
+        var floor=new HashSet<BlockPos>();
+        var icons=new HashSet<BlockPos>();
+        for(int i=0;i<8;i++){
+            need(DivineGallery.isSpeakerOffice(i),"eight eligible offices");
+            active++;var p=DivineGallery.mainSeat(a,i);var icon=DivineGallery.mainIcon(a,i);
+            need(floor.add(p)&&icons.add(icon)&&b.contains(p.below())&&!b.contains(p)&&!b.contains(p.above()),"eight compact chair positions");
+            need(b.contains(icon.below())&&!b.contains(icon),"eight icon bases");
+            need(p.distSqr(DivineGallery.tableCenter(a))<=25,"seat stays close to common table");
         }
-        need(visible==6&&active==6&&DivineGallery.mainSeat(a,2)!=null,"ranks one through six genuinely usable; dead Demon has no geometry");
+        need(active==8&&!DivineGallery.isSpeakerOffice(8),"position nine is audience");
+        for(int y=4;y<DivineGallery.HEIGHT;y++)for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++)
+            need(!b.contains(DivineGallery.tableCenter(a).offset(x,y-2,z)),"sky aperture above compact table");
         var tomb=DivineCloudHall.seat(a,DivineOffices.DEMON);
         need(!b.contains(tomb)&&!b.contains(tomb.above())&&!b.contains(tomb.above(2)),"old demon chamber gone");
         for(var p:b)need(Math.abs(p.getX()-a.getX())<=56&&Math.abs(p.getZ()-a.getZ())<=56&&p.getY()<a.getY()+40,"bounded expanded shell");

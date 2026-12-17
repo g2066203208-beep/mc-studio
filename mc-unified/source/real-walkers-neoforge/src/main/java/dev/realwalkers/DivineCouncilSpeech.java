@@ -55,12 +55,12 @@ public final class DivineCouncilSpeech extends SavedData {
         return a<0?a+2*Math.PI:a;
     }
     static List<DivineMeeting.Seat> order(BlockPos hall,List<DivineMeeting.Seat> eligible){
-        var center=DivineCloudHall.focus(hall,DivineOffices.ANGEL);
+        var center=DivineGallery.tableCenter(hall);
         var seenOffices=new HashSet<Integer>();var seenProxies=new HashSet<UUID>();
         return eligible.stream()
             .filter(s->DivineGallery.isSpeakerOffice(s.office())&&!DivineOffices.DEMON_ID.equals(s.deity()))
             .sorted(Comparator
-                .comparingInt((DivineMeeting.Seat s)->DivineOffices.ANGEL_ID.equals(s.deity())?0:DivineOffices.DRAGON_ID.equals(s.deity())?2:1)
+                .comparingInt((DivineMeeting.Seat s)->DivineOffices.ANGEL_ID.equals(s.deity())?0:1)
                 .thenComparingDouble(s->clockwise(center,DivineGallery.mainSeat(hall,s.office())))
                 .thenComparingDouble(s->DivineGallery.mainSeat(hall,s.office()).distSqr(center))
                 .thenComparingInt(DivineMeeting.Seat::office))

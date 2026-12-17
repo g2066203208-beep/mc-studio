@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-/** Shared destinations and authoritative presence checks for the six-rank floor and 320 audience places. */
+/** Shared destinations and authoritative presence checks for the eight-rank floor and 320 audience places. */
 final class DivineGalleryAttendance {
     static final int RANK_CAPACITY=DivineGallery.FIRST_AUDIENCE_RANK-1+DivineGallery.CAPACITY;
     private DivineGalleryAttendance(){}
@@ -18,7 +18,7 @@ final class DivineGalleryAttendance {
     }
     static BlockPos focus(BlockPos hall,int office){
         if(hall==null)return null;
-        if(DivineGallery.isSpeakerOffice(office))return DivineCloudHall.focus(hall,office);
+        if(DivineGallery.isSpeakerOffice(office))return DivineGallery.tableCenter(hall);
         int index=DivineGallery.geometrySlot(office+1);
         return index<0?null:DivineGallery.focus(hall,index);
     }

@@ -18,17 +18,21 @@ final class DivineGalleryConstruction {
     private final List<BlockPos> volume, obsolete, expiredPlinths;
     private int check,place,remove,icons;
     private boolean blocked;
-    DivineGalleryConstruction(BlockPos hall,boolean ownsOriginalHall){
+    DivineGalleryConstruction(BlockPos hall,boolean ownsOriginalHall){this(hall,ownsOriginalHall,false);}
+    DivineGalleryConstruction(BlockPos hall,boolean ownsOriginalHall,boolean ownsSixSeatHall){
         this.hall=hall.immutable();
         var build=DivineGallery.build(hall);volume=List.copyOf(build);
         var oldIcons=new LinkedHashSet<BlockPos>();
         if(ownsOriginalHall){
             for(int i=0;i<DivineCloudHall.SEATS;i++){
                 var p=DivineCloudHall.iconAnchor(hall,i);
-                if(p!=null&&!DivineGallery.mainSourceSeat(i))oldIcons.add(p);
+                if(p!=null)oldIcons.add(p);
             }
         }
-        obsolete=ownsOriginalHall?List.copyOf(DivineGallery.replacedObsoleteCloud(hall)):List.of();
+        if(ownsSixSeatHall)for(int i:DivineGallery.oldMainSources())oldIcons.add(DivineCloudHall.iconAnchor(hall,i));
+        for(int i=0;i<DivineGallery.SPEAKER_RANKS;i++)oldIcons.remove(DivineGallery.mainIcon(hall,i));
+        obsolete=ownsOriginalHall?List.copyOf(DivineGallery.replacedObsoleteCloud(hall)):
+            ownsSixSeatHall?List.copyOf(DivineGallery.obsoleteFurniture(hall)):List.of();
         expiredPlinths=List.copyOf(oldIcons);
     }
     BlockPos hall(){return hall;}
@@ -37,7 +41,7 @@ final class DivineGalleryConstruction {
     }
     static boolean validate(ServerLevel l,BlockPos h){
         if(h==null||!l.hasChunkAt(h)||!l.getBlockState(h).equals(DivineMeeting.cloud()))return false;
-        for(int office=0;office<6;office++)
+        for(int office=0;office<DivineGallery.SPEAKER_RANKS;office++)
             if(!DivineMeeting.standing(l,DivineGalleryAttendance.destination(h,office)))return false;
         for(int side=0;side<4;side++)
             for(int i:new int[]{0,79})

@@ -89,8 +89,8 @@ public final class DivineMeeting extends SavedData {
         var h=hall!=null?hall:planned;
         if(h==null){h=anchor(l,0);planned=h;setDirty();}
         DivineGalleryConstruction.warm(l,h);
-        if(layoutVersion>=3&&hall!=null&&validate(l,hall))return;
-        if(galleryConstruction==null)galleryConstruction=new DivineGalleryConstruction(h,hall!=null&&layoutVersion==2);
+        if(layoutVersion>=4&&hall!=null&&validate(l,hall))return;
+        if(galleryConstruction==null)galleryConstruction=new DivineGalleryConstruction(h,hall!=null&&layoutVersion==2,hall!=null&&layoutVersion==3);
         var observed=galleryConstruction.tick(l);
         if(observed==DivineGalleryConstruction.Progress.WORKING)return;
         if(observed==DivineGalleryConstruction.Progress.OBSTRUCTED){
@@ -98,11 +98,11 @@ public final class DivineMeeting extends SavedData {
             if(hall!=null||step>=23){failedRoom=true;galleryConstruction=null;return;}
             planned=anchor(l,step+1);galleryConstruction=null;setDirty();return;
         }
-        hall=h;planned=null;galleryConstruction=null;layoutVersion=3;
+        hall=h;planned=null;galleryConstruction=null;layoutVersion=4;
         placedIconRevision=0;setDirty();System.out.println("GODONE_DIVINE_GRAND_GALLERY_READY "+h+" capacity="+LIMIT);
     }
     void ensureIcons(ServerLevel l){
-        if(layoutVersion<3||placedIconRevision==iconRevision||hall==null||!validate(l,hall))return;
+        if(layoutVersion<4||placedIconRevision==iconRevision||hall==null||!validate(l,hall))return;
         if(BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("realwalkers","seat_icon_plinth")).isEmpty())return;
         boolean complete=true;
         for(int i=0;i<DivineGallery.SPEAKER_RANKS;i++){
@@ -190,7 +190,7 @@ public final class DivineMeeting extends SavedData {
         return l.noCollision(e,bounds)&&l.getEntities(e,bounds,a->!a.isSpectator()).isEmpty();
     }
     void call(MinecraftServer s,ServerLevel heaven){
-        if(layoutVersion<3||!validate(heaven,hall))return;
+        if(layoutVersion<4||!validate(heaven,hall))return;
         int moves=0;
         for(int i=0;i<agenda.size()&&moves<8;i++){
             var booked=agenda.get(i);
@@ -267,16 +267,16 @@ public final class DivineMeeting extends SavedData {
         if(due!=0||roster.isEmpty()||minutes<1||minutes>1440)return false;
         if(rankings.update(influence.scores(),influence::active))setDirty();
         var old=new TreeMap<>(stableMain);
-        stableMain.entrySet().removeIf(e->!rankings.eligible(e.getKey())||e.getValue()<0||e.getValue()>=6||e.getValue()==0&&!e.getKey().equals("angel"));
+        stableMain.entrySet().removeIf(e->!rankings.eligible(e.getKey())||e.getValue()<0||e.getValue()>=DivineGallery.SPEAKER_RANKS||e.getValue()==0&&!e.getKey().equals("angel"));
         if(influence.active("angel"))stableMain.put("angel",0);
         if(rankings.eligible("dragon")&&!stableMain.containsKey("dragon")&&!stableMain.containsValue(1))stableMain.put("dragon",1);
         for(var r:rankings.ranked()){
             if(stableMain.containsKey(r.deityId()))continue;
-            for(int i=1;i<6;i++)if(!stableMain.containsValue(i)){stableMain.put(r.deityId(),i);break;}
+            for(int i=1;i<DivineGallery.SPEAKER_RANKS;i++)if(!stableMain.containsValue(i)){stableMain.put(r.deityId(),i);break;}
         }
         agenda.clear();
         stableMain.forEach((id,seat)->{var p=roster.get(id);if(p!=null)agenda.add(new Seat(seat,id,p));});
-        int gallery=6;
+        int gallery=DivineGallery.SPEAKER_RANKS;
         for(var g:rankings.allRanked()){
             if(stableMain.containsKey(g.deityId())||gallery>=LIMIT)continue;
             var p=roster.get(g.deityId());if(p!=null)agenda.add(new Seat(gallery++,g.deityId(),p));
@@ -299,6 +299,10 @@ public final class DivineMeeting extends SavedData {
                 &&(d.previousFloatingHall!=null||d.hall!=null&&d.layoutVersion==3&&d.hall.getY()>Gate.HEAVEN_FLOOR+8)){
                 if(d.groundMove==null)d.groundMove=new DivineGroundedHall(d);
                 d.groundMove.tick(heaven,d);
+            } else if(heaven!=null&&d.hall!=null&&d.layoutVersion==3&&!d.failedRoom&&
+                      !s.getPlayerList().getPlayers().isEmpty()&&d.returns.isEmpty()){
+                d.prepare(heaven,now);
+                if(d.layoutVersion==4)d.ensureIcons(heaven);
             }
             return;
         }
@@ -390,7 +394,7 @@ public final class DivineMeeting extends SavedData {
         d.layoutVersion=Math.max(2,n.getInt("LayoutVersion"));d.due=n.getLong("Due");
         for(var raw:n.getList("StableMain",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)raw;var id=row.getString("Deity");int i=row.getInt("Seat");
-            if(d.influence.active(id)&&i>=0&&i<6&&(i!=0||id.equals("angel"))&&!d.stableMain.containsValue(i))d.stableMain.put(id,i);
+            if(d.influence.active(id)&&i>=0&&i<DivineGallery.SPEAKER_RANKS&&(i!=0||id.equals("angel"))&&!d.stableMain.containsValue(i))d.stableMain.put(id,i);
         }
         d.iconRevision=Math.max(1,n.getLong("IconRevision"));d.placedIconRevision=n.getLong("PlacedIconRevision");
         for(var raw:n.getList("Icons",Tag.TAG_COMPOUND)){
@@ -412,7 +416,8 @@ public final class DivineMeeting extends SavedData {
         }
         for(var raw:n.getList("Agenda",Tag.TAG_COMPOUND)){
             var x=(CompoundTag)raw;var id=x.getString("Deity");
-            int seat=x.contains("Seat")?x.getInt("Seat"):d.offices.usable(id);
+            int originalSeat=x.contains("Seat")?x.getInt("Seat"):d.offices.usable(id);
+            final int seat=d.layoutVersion==3&&originalSeat>=6?originalSeat+DivineGallery.SPEAKER_RANKS-6:originalSeat;
             if(d.agenda.size()<LIMIT&&seat>=0&&seat<LIMIT&&d.influence.active(id)&&x.hasUUID("Person")
                 &&d.agenda.stream().noneMatch(a->a.office==seat||a.proxy.id.equals(x.getUUID("Person"))))
                 d.agenda.add(new Seat(seat,id,new Proxy(x.getUUID("Person"),x.getBoolean("Player"))));
