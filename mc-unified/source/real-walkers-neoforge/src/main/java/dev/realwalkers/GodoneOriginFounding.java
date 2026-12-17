@@ -16,13 +16,13 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/** Sparse optional residential founding for one selected established deity in a marker-selected new save. */
+/** One starter residence per fixed deity, in the divine dimension of marker-selected new saves. */
 @EventBusSubscriber(modid="realwalkers")
 public final class GodoneOriginFounding {
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final TicketType<Long> SEARCH=TicketType.create("godone_founding_probe",Long::compare);
     private static final Map<MinecraftServer,Attempt> ACTIVE=new WeakHashMap<>();
-    private static final Set<MinecraftServer> DONE=Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Map<MinecraftServer,Set<String>> DONE=new WeakHashMap<>();
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private record Palette(Block floor,Block wall,Block corner,Block roof,Block door,Block bed,Block glass){}
     private record House(Map<BlockPos,BlockState> blocks,BlockPos bed,AABB volume){}
@@ -112,20 +112,19 @@ public final class GodoneOriginFounding {
         if(map.settlementAt(chunk).isPresent()||!GodoneOriginSpawn.candidateTowns(l,faction).isEmpty())return false;
         for(int z:new int[]{2,5,8}){
             var a=plan(l,chunk,1,z,palette);if(a==null)continue;
-            var b=plan(l,chunk,9,z,palette);if(b==null)continue;
+            
             var touched=new ArrayList<BlockPos>();
             boolean claim=false;
             try{
-                for(var house:List.of(a,b))for(var edit:house.blocks.entrySet()){
+                for(var edit:a.blocks.entrySet()){
                     if(!l.getBlockState(edit.getKey()).isAir()||!l.setBlock(edit.getKey(),edit.getValue(),FLAGS))return false;
                     touched.add(edit.getKey());
                 }
-                if(!validateBuilt(l,a)||!validateBuilt(l,b)||!map.addTownChunk(faction,chunk))return false;
+                if(!validateBuilt(l,a)||!map.addTownChunk(faction,chunk))return false;
                 claim=true;
                 var first=GodoneOriginSpawn.verifiedHome(l,a.bed,faction,Set.of());
-                var second=GodoneOriginSpawn.verifiedHome(l,b.bed,faction,Set.of());
-                if(first==null||second==null)LOG.warn("GODONE_ORIGIN_FOUNDED faction={} chunk={} roofs completed, {} verified empty homes",faction,chunk,(first!=null?1:0)+(second!=null?1:0));
-                else LOG.info("GODONE_ORIGIN_FOUNDED faction={} chunk={} verified_empty_homes=2",faction,chunk);
+                if(first==null)LOG.warn("GODONE_ORIGIN_FOUNDED faction={} chunk={} entrance not yet verified",faction,chunk);
+                else LOG.info("GODONE_ORIGIN_FOUNDED dimension={} faction={} chunk={} verified_empty_homes=1",l.dimension().location(),faction,chunk);
                 return true;
             }finally{
                 if(!claim)for(var p:touched.reversed())l.setBlock(p,Blocks.AIR.defaultBlockState(),FLAGS);
@@ -139,34 +138,60 @@ public final class GodoneOriginFounding {
         int reach=Math.min(48,3+index/6);
         return new ChunkPos(base.x+r.nextInt(-reach,reach+1),base.z+r.nextInt(-reach,reach+1));
     }
+    static ChunkPos realmBase(String faction){
+        var list=GodoneOrigin.catalogue();
+        for(int i=0;i<list.size();i++)if(list.get(i).id().equals(faction))
+            return new ChunkPos(32+(i%3)*12,32+(i/3)*12);
+        throw new IllegalArgumentException("Unknown divine quarter");
+    }
+    static ChunkPos divineSite(ChunkPos center,int rawIndex){
+        int idx=Math.floorMod(rawIndex,81);if(idx==0)return center;
+        // Co-prime stride covers each chunk exactly once and keeps quarters disjoint.
+        int offset=Math.floorMod(40+idx*31,81);
+        return new ChunkPos(center.x+offset%9-4,center.z+offset/9-4);
+    }
+    static void prepareInitial(ServerLevel level,String faction){
+        if(!GodoneOriginSpawn.candidateTowns(level,faction).isEmpty())return;
+        var origin=realmBase(faction);
+        for(int i=0;i<3;i++){
+            var c=divineSite(origin,i);
+            if(!level.getWorldBorder().isWithinBounds(c))continue;
+            level.getChunk(c.x,c.z);
+            if(tryFound(level,c,faction,palette(faction)))return;
+        }
+    }
     @SubscribeEvent(priority=EventPriority.HIGH)
     public static void tick(ServerTickEvent.Post e){
-        var s=e.getServer();if(s.getTickCount()<50||s.getTickCount()%20!=0||DONE.contains(s))return;
-        var choice=GodoneOriginRuntime.choice(s).orElse(null);if(choice==null||choice.kind()!=GodoneOrigin.Kind.EXISTING)return;
-        var l=s.overworld();if(l.players().isEmpty())return;
-        String faction=choice.faction();var set=palette(faction);if(set==null)return;
+        var s=e.getServer();if(s.getTickCount()<30||s.getTickCount()%10!=0)return;
+        var choice=GodoneOriginRuntime.choice(s).orElse(null);if(choice==null||s.getPlayerList().getPlayers().isEmpty())return;
+        var l=s.getLevel(angelgate.Gate.HEAVEN);if(l==null)return;
+        var done=DONE.computeIfAbsent(s,k->new HashSet<>());
+        String faction=choice.kind()==GodoneOrigin.Kind.EXISTING&&!done.contains(choice.faction())?choice.faction()
+            :GodoneOrigin.catalogue().stream().map(GodoneOrigin.Deity::id).filter(id->!done.contains(id)).findFirst().orElse(null);
+        if(faction==null)return;
+        var set=palette(faction);
         var existing=ACTIVE.get(s);
         if(!GodoneOriginSpawn.candidateTowns(l,faction).isEmpty()){
             if(existing!=null){existing.clear(l);ACTIVE.remove(s);}
-            DONE.add(s);return; // Never create another quarter for a registered faction.
+            done.add(faction);return; // Never create another quarter for a registered faction.
         }
         var attempt=ACTIVE.computeIfAbsent(s,ignored->new Attempt());long now=l.getGameTime();if(now<attempt.retry)return;
-        var spawn=new ChunkPos(l.getSharedSpawnPos());
+        var spawn=realmBase(faction);
         if(attempt.hold!=null){
             if(l.getChunkSource().getChunkNow(attempt.hold.x,attempt.hold.z)==null&&now-attempt.added<75)return;
-            try{if(tryFound(l,attempt.hold,faction,set)){ACTIVE.remove(s);DONE.add(s);return;}}finally{attempt.clear(l);}
+            try{if(tryFound(l,attempt.hold,faction,set)){ACTIVE.remove(s);done.add(faction);return;}}finally{attempt.clear(l);}
         }
         var map=SettlementMap.get(l);
         for(int i=0;i<5;i++){
-            var part=neighborhood(spawn,attempt.scan++,l.getSeed()^faction.hashCode());
+            var part=divineSite(spawn,attempt.scan++);
             if(map.settlementAt(part).isPresent()||!l.getWorldBorder().isWithinBounds(part))continue;
             if(l.getChunkSource().getChunkNow(part.x,part.z)!=null){
-                if(tryFound(l,part,faction,set)){ACTIVE.remove(s);DONE.add(s);return;}
+                if(tryFound(l,part,faction,set)){ACTIVE.remove(s);done.add(faction);return;}
             }else{attempt.ticket(l,part,now);break;}
         }
-        if(attempt.scan>=288){attempt.scan=0;attempt.retry=now+1200;}
+        if(attempt.scan>=81){attempt.scan=0;attempt.retry=now+1200;}
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent e){
-        DONE.remove(e.getServer());var a=ACTIVE.remove(e.getServer());if(a!=null)a.clear(e.getServer().overworld());
+        DONE.remove(e.getServer());var a=ACTIVE.remove(e.getServer());var heaven=e.getServer().getLevel(angelgate.Gate.HEAVEN);if(a!=null&&heaven!=null)a.clear(heaven);
     }
 }

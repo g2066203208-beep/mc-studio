@@ -141,7 +141,7 @@ public final class GodoneOriginScreen extends Screen {
             g.drawString(font,picked.name,titleX,py,picked.tone,false);
             py=block(g,picked.story,titleX,py+12,usable,INK)+2;
             var lines=switch(picked.kind){
-                case EXISTING->"出生：神域城镇的空屋    复活：同一间屋";
+                case EXISTING->"出生：天界所属神明的空房    复活：同一间房";
                 case RISING,WILD->"出生：领地外野地    复活：野外起点";
                 case GODLESS->"出生：领地外野地    极限模式：死亡后无法复活";
             };

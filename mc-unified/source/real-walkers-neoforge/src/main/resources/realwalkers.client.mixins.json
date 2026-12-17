@@ -44,6 +44,7 @@
     "defaultRequire": 0
   },
   "mixins": [
+    "GodoneOriginFirstLoginMixin",
     "HandsFollowerMixin",
     "RobotBlockCollisionMixin",
     "RobotEmptyTargetMixin",
