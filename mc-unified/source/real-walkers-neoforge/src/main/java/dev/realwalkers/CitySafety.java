@@ -193,11 +193,16 @@ public final class CitySafety extends SavedData {
     };}
     static void nominate(ServerLevel l,ServerPlayer p){
         var d=get(l);String town=WantedWarrants.location(l,p.blockPosition());
+        if(town.isEmpty()&&p.isSpectator())town=JusticePrecinct.get(l).sites.entrySet().stream()
+            .filter(x->x.getValue().office().distSqr(p.blockPosition())<=40*40)
+            .min(Comparator.comparingDouble(x->x.getValue().office().distSqr(p.blockPosition())))
+            .map(Map.Entry::getKey).orElse("");
+        final var district=town;
         var roster=CityPatrols.get(l).towns.get(town);long now=l.getGameTime();
         if(town.isEmpty()||roster==null||roster.roster.isEmpty()||d.errands.size()>=MAX_MOTIONS
            ||now<d.lastAmbient.getOrDefault(town,0L))return;
         var nearby=l.getEntitiesOfClass(Walker.class,p.getBoundingBox().inflate(30,3,30),
-                w->available(w)&&same(l,town,w)&&!RoadTravelers.ownsMotion(w)&&!FactionNightCamp.ownsMotion(w)
+                w->available(w)&&same(l,district,w)&&!RoadTravelers.ownsMotion(w)&&!FactionNightCamp.ownsMotion(w)
                    &&!dev.realwalkers.territory.NpcPhysicalShopping.ownsMotion(w));
         if(nearby.size()<4)return; // Small towns must not turn every resident into an offender.
         for(var from:nearby.stream().limit(12).toList()){
@@ -207,10 +212,14 @@ public final class CitySafety extends SavedData {
             for(var victim:nearby.stream().limit(12).toList()){
                 if(victim==from||victim.distanceToSqr(from)>18*18||d.errands.containsKey(victim.getUUID())
                    ||crime!=Crime.ASSAULT&&slot(crime,inventory(victim))<0)continue;
-                var at=CityPatrols.stopNear(l,victim.blockPosition(),town,0);
-                if(at==null)continue;
-                var path=from.getNavigation().createPath(at,0);
-                if(!CityPatrols.sameLoadedPath(l,path,town)||!from.getNavigation().moveTo(path,.75))return;
+                boolean nav=false;
+                for(var face:Direction.Plane.HORIZONTAL){
+                    var at=victim.blockPosition().relative(face,2);
+                    if(!CityPatrols.walkable(l,at)||!town.equals(WantedWarrants.location(l,at)))continue;
+                    var path=from.getNavigation().createPath(at,0);
+                    if(CityPatrols.sameLoadedPath(l,path,town)&&from.getNavigation().moveTo(path,.75)){nav=true;break;}
+                }
+                if(!nav){d.lastAmbient.put(town,now+180);return;}
                 d.errands.put(from.getUUID(),new Errand(from,victim,crime,town,now+240));
                 d.lastAmbient.put(town,now+1800);from.getPersistentData().putLong(COOLDOWN,now+24000);return;
             }
