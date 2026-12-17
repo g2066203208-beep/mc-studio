@@ -47,7 +47,7 @@ public final class PlayerLandRegistry {
  public static Plot at(ServerLevel l,ChunkPos c){return active(l)?data(l).parcels.get(c.toLong()):null;}
  public static boolean reservedForPlayers(ServerLevel l,ChunkPos c){return at(l,c)!=null;}
  private static boolean inTown(ServerLevel l,ChunkPos c,String town){return SettlementMap.get(l).settlementAt(c).filter(town::equals).isPresent();}
- private static boolean member(ServerPlayer p,String town){
+ static boolean member(ServerPlayer p,String town){
   String faction=p.getPersistentData().getCompound("PlayerPersisted").getString("RealWalkersStartFaction");
   var l=p.serverLevel();
   if(faction.isBlank()||faction.equals("wanderer"))return false;
@@ -233,6 +233,7 @@ public final class PlayerLandRegistry {
   if(!active(l)||p.isSpectator()||!p.isAlive()||!p.chunkPosition().equals(c))return Result.UNSAFE;
   var d=data(l);var row=d.parcels.get(c.toLong());if(row==null||!inTown(l,c,row.town))return Result.NOT_LISTED;
   if(row.stage==Stage.OFFERED){
+   if(HouseInspection.holdsListing(l,c))return Result.UNSAFE;
    if(!member(p,row.town))return Result.NOT_MEMBER;
    if(prepare(l,c,row.street)==null)return Result.UNSAFE;
    var coin=BuiltInRegistries.ITEM.getOptional(PlayerStorefront.COIN).orElse(null);
@@ -299,15 +300,27 @@ public final class PlayerLandRegistry {
   say(p,detail);
  }
  private static boolean forbidden(ServerLevel l,BlockPos pos,UUID id){
-  var row=at(l,new ChunkPos(pos));return row!=null&&row.owner!=null&&!row.owner.equals(id);
+  var chunk=new ChunkPos(pos);var row=at(l,chunk);
+  return row!=null&&(row.owner!=null&&!row.owner.equals(id)||HouseInspection.holdsListing(l,chunk));
  }
  @SubscribeEvent(priority=EventPriority.HIGHEST) public static void breakBlock(BlockEvent.BreakEvent e){
-  if(e.getLevel() instanceof ServerLevel l&&forbidden(l,e.getPos(),e.getPlayer().getUUID())){e.setCanceled(true);if(e.getPlayer() instanceof ServerPlayer p)say(p,"这是别人的住宅地块。");}
+  if(e.getLevel() instanceof ServerLevel l&&forbidden(l,e.getPos(),e.getPlayer().getUUID())&&!HouseInspection.canUndo(l,e.getPos(),e.getPlayer().getUUID())){e.setCanceled(true);if(e.getPlayer() instanceof ServerPlayer p)say(p,"这是别人的住宅地块。");}
  }
  @SubscribeEvent(priority=EventPriority.HIGHEST) public static void placeBlock(BlockEvent.EntityPlaceEvent e){
-  if(e.getEntity() instanceof ServerPlayer p&&e.getLevel() instanceof ServerLevel l&&forbidden(l,e.getPos(),p.getUUID())){e.setCanceled(true);say(p,"这是别人的住宅地块。");}
+  if(e.getEntity() instanceof ServerPlayer p&&e.getLevel() instanceof ServerLevel l&&forbidden(l,e.getPos(),p.getUUID())&&!HouseInspection.canPlace(l,e.getPos(),p.getUUID())){e.setCanceled(true);say(p,"这是别人的住宅地块。");}
  }
  private static void say(ServerPlayer p,String t){p.displayClientMessage(Component.literal(t),true);}
+ static boolean reserveCityFunds(ServerLevel l,String town,int amount){
+  if(!active(l)||amount<=0)return false;var d=data(l);long balance=d.treasury.getOrDefault(town,0L);
+  if(balance<amount)return false;
+  d.treasury.put(town,balance-amount);d.setDirty();return true;
+ }
+ static void finishMunicipal(ServerLevel l,ChunkPos c,String town){
+  if(!active(l))return;var d=data(l);var row=d.parcels.get(c.toLong());
+  if(row==null||row.stage!=Stage.OFFERED||!row.town.equals(town))return;
+  var owner=UUID.nameUUIDFromBytes(("godone_municipal:"+town).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  d.parcels.put(c.toLong(),row.after(Stage.BUILT,owner,0));d.setDirty();
+ }
  private static final class Data extends SavedData{
   static final Factory<Data> FACTORY=new Factory<>(Data::new,Data::load,null);
   final Map<Long,Plot> parcels=new LinkedHashMap<>();final Map<String,Long> treasury=new HashMap<>();

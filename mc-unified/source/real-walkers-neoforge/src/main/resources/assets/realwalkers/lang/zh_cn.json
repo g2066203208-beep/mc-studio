@@ -13,12 +13,13 @@
   "item.realwalkers.remedy_frost": "焰露",
   "item.realwalkers.clinical_chart": "诊疗病历",
   "item.realwalkers.recovery_wrap": "支护带",
-  "item.realwalkers.arcade_neon": "霓虹脉冲",
-  "item.realwalkers.arcade_echo": "回声扇束",
-  "item.realwalkers.arcade_beacon": "信标连发",
-  "item.realwalkers.arcade_long_night": "长夜蓄能",
-  "item.realwalkers.pixel_cell": "像素能芯",
-  "item.realwalkers.arcade_chip_capacitor": "扩容芯片",
-  "item.realwalkers.arcade_chip_cooler": "散热芯片",
-  "item.realwalkers.arcade_chip_visor": "聚焦芯片"
+  "item.realwalkers.arcade_neon": "哨兵式短铳",
+  "item.realwalkers.arcade_echo": "渡口式散射铳",
+  "item.realwalkers.arcade_beacon": "长街式连发铳",
+  "item.realwalkers.arcade_long_night": "灰岭式长铳",
+  "item.realwalkers.pixel_cell": "训练弹盒",
+  "item.realwalkers.arcade_chip_capacitor": "备用弹袋",
+  "item.realwalkers.arcade_chip_cooler": "耐热护件",
+  "item.realwalkers.arcade_chip_visor": "稳姿带",
+  "item.realwalkers.inspection_ledger": "房屋验收簿"
 }
