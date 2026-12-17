@@ -40,6 +40,8 @@ public final class NaturalCityDistrict {
         final Map<String,EnumMap<Place,Integer>> progress=new LinkedHashMap<>();
         final Map<String,Set<Long>> zones=new LinkedHashMap<>();
         final Map<String,Set<Long>> tried=new LinkedHashMap<>();
+        final Map<String,Set<Long>> surveyedSectors=new LinkedHashMap<>();
+        final Map<String,Set<Long>> builtSectors=new LinkedHashMap<>();
         final Set<String> resurvey=new LinkedHashSet<>();
         static Index load(CompoundTag t,HolderLookup.Provider p){
             var d=new Index();for(var n:t.getList("Finished",Tag.TAG_STRING))d.completed.add(n.getAsString());
@@ -52,6 +54,8 @@ public final class NaturalCityDistrict {
             }else{
                 d.tried.clear();d.resurvey.addAll(d.hubs.keySet());d.setDirty();
             }
+            readSectors(t,"SurveyedSectors",d.surveyedSectors);
+            readSectors(t,"BuiltSectors",d.builtSectors);
             d.hubs.forEach((town,pos)->d.zones.computeIfAbsent(town,k->new LinkedHashSet<>()).add(new ChunkPos(pos).toLong()));
             var pset=t.getCompound("Roles");for(var key:pset.getAllKeys()){
                 var bucket=new EnumMap<Place,Integer>(Place.class);var row=pset.getCompound(key);
@@ -68,11 +72,21 @@ public final class NaturalCityDistrict {
                 }
                 d.progress.put(entry.getKey(),bucket);
             }
-            d.completed.removeIf(k->!complete(d.progress.get(k)));
+            d.completed.clear(); // Completion must be re-verified across the regional network.
             return d;
+        }
+        private static void readSectors(CompoundTag t,String key,Map<String,Set<Long>> into){
+            var tag=t.getCompound(key);for(var town:tag.getAllKeys()){
+                var cells=new LinkedHashSet<Long>();for(long x:tag.getLongArray(town))cells.add(x);into.put(town,cells);
+            }
+        }
+        private static void writeSectors(CompoundTag t,String key,Map<String,Set<Long>> from){
+            var tag=new CompoundTag();from.forEach((town,cells)->tag.putLongArray(town,cells.stream().mapToLong(Long::longValue).toArray()));
+            t.put(key,tag);
         }
         @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider p){
             t.putInt("SurveyRevision",SURVEY_REVISION);
+            writeSectors(t,"SurveyedSectors",surveyedSectors);writeSectors(t,"BuiltSectors",builtSectors);
             var pending=new ListTag();resurvey.forEach(q->pending.add(StringTag.valueOf(q)));t.put("Resurvey",pending);
             var a=new ListTag();completed.stream().sorted().forEach(s->a.add(StringTag.valueOf(s)));t.put("Finished",a);
             var b=new CompoundTag();stats.forEach(b::putString);t.put("Stats",b);var h=new CompoundTag();hubs.forEach((key,pos)->h.putLong(key,pos.asLong()));t.put("Hubs",h);
@@ -129,13 +143,17 @@ public final class NaturalCityDistrict {
         final EnumMap<Place,Integer> previous;
         final Map<String,Integer> housingRejections=new TreeMap<>();
         boolean supplemented;
+        final boolean regional;
+        int visited;
         List<Road> roads;List<Lot> lots;Cell hub;int i,j,k,wait,roadBlocks,wideRoadBlocks;String status="SURVEY";
-        Job(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos anchor,Map<Place,Integer> previous){
+        Job(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos anchor,Map<Place,Integer> previous,boolean regional){
             this.l=l;town=claim.id();seed=l.getSeed()^((long)town.hashCode()*0x9E3779B97F4A7C15L);
+            this.regional=regional;
             this.previous=new EnumMap<>(Place.class);this.previous.putAll(previous);
             target=new Cell(anchor.getX()>>4,anchor.getZ()>>4);
             var region=new ArrayList<Cell>();
-            for(int x=target.x()-6;x<=target.x()+6;x++)for(int z=target.z()-6;z<=target.z()+6;z++)
+            int extent=regional?4:6;
+            for(int x=target.x()-extent;x<=target.x()+extent;x++)for(int z=target.z()-extent;z<=target.z()+extent;z++)
                 if(claim.owns(x,z))region.add(new Cell(x,z));
             region.sort(Comparator.<Cell>comparingInt(c->dist(c,target)).thenComparing(Comparator.naturalOrder()));scan=List.copyOf(region);
         }
@@ -153,11 +171,13 @@ public final class NaturalCityDistrict {
         }
         boolean step() throws Exception {
             if(i<scan.size()){
-                int until=Math.min(scan.size(),i+6);
+                int until=Math.min(scan.size(),i+(regional?4:6));
+                if(regional&&!acquire(scan.subList(i,until))&&wait<=80)return false;
                 for(;i<until;i++){
                     var c=scan.get(i);
                     var n=l.getChunkSource().getChunkNow(c.x(),c.z());
                     if(n==null)continue;
+                    visited++;
                     if(!n.getBlockEntities().isEmpty())protectedLots.add(c);
                     if(hasExistingStreet(c))onRoad.add(c);
                     var heights=new ArrayList<Integer>();int existingRoad=0;
@@ -167,6 +187,7 @@ public final class NaturalCityDistrict {
                         if(range<=5)tested.put(c,new Tile(c,heights.get(heights.size()/2),range,heights.size(),existingRoad));
                     }
                 }
+                if(regional)clear();
                 if(i>=scan.size())LOG.info("GODONE_NATURAL_CITY_SURVEY town={} candidates={} dry={}",town,scan.size(),tested.size());
                 return false;
             }
@@ -184,8 +205,10 @@ public final class NaturalCityDistrict {
                 if(already>=limit){k++;return false;}
                 var field=form(lot);var usedParcels=footprint(lot.cell(),field);
                 if(field==null||usedParcels.isEmpty()||!onRoad.contains(lot.cell().move(lot.facing()))){k++;return false;}
-                if(!acquire(usedParcels)){if(wait>160){k++;clear();}return false;}
-                if(erect(lot,field,usedParcels)){
+                var access=new LinkedHashSet<>(usedParcels);
+                if(regional)access.add(lot.cell().move(lot.facing()));
+                if(!acquire(access)){if(wait>160){k++;clear();}return false;}
+                if((!regional||frontage(lot.cell(),lot.facing()))&&erect(lot,field,usedParcels)){
                     used.addAll(usedParcels);placed.merge(lot.place(),1,Integer::sum);
                     LOG.info("GODONE_NATURAL_CITY_LANDMARK town={} role={} at={} {}",town,lot.place(),lot.cell().x(),lot.cell().z());
                 }
@@ -196,11 +219,11 @@ public final class NaturalCityDistrict {
                 var extra=new ArrayList<Lot>();
                 var need=List.of(Place.HOUSING,Place.TOWN_HALL,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE);
                 var ordered=tested.keySet().stream().filter(c->!onRoad.contains(c)&&!used.contains(c)&&!protectedLots.contains(c))
-                    .filter(c->Arrays.stream(Side.values()).anyMatch(x->frontage(c,x)))
+                    .filter(c->Arrays.stream(Side.values()).anyMatch(x->likelyFrontage(c,x)))
                     .sorted(Comparator.<Cell>comparingInt(c->tested.get(c).range)
                         .thenComparingInt(c->dist(c,hub)).thenComparing(Comparator.naturalOrder())).limit(64).toList();
                 for(var role:need)for(var c:ordered)for(var facing:Side.values())
-                    if(frontage(c,facing))extra.add(new Lot(c,role,0,0,15,15,facing,8,8,3,2));
+                    if(likelyFrontage(c,facing))extra.add(new Lot(c,role,0,0,15,15,facing,8,8,3,2));
                 if(!extra.isEmpty()){var more=new ArrayList<>(lots);more.addAll(extra);lots=List.copyOf(more);return false;}
             }
             if(!housingRejections.isEmpty())LOG.info("GODONE_NATURAL_CITY_HOUSING_REJECTIONS town={} reasons={}",town,housingRejections);
@@ -243,6 +266,9 @@ public final class NaturalCityDistrict {
                 .sorted(Comparator.<Lot>comparingInt(x->priority(x.place())).thenComparingInt(x->dist(x.cell(),hub))).toList();
             LOG.info("GODONE_NATURAL_CITY_PLAN town={} survey={} roadCells={} originalPlannerLots={} status={}",town,tested.size(),roads.size(),lots.size(),best.status());
             return true;
+        }
+        boolean likelyFrontage(Cell c,Side side){
+            return regional?onRoad.contains(c.move(side))&&seam(c,side):frontage(c,side);
         }
         boolean frontage(Cell c,Side side){
             var neighbor=c.move(side);
@@ -564,6 +590,16 @@ public final class NaturalCityDistrict {
             .thenComparingLong(a->Long.rotateLeft(l.getSeed()^a.asLong(),27)));
         return candidates.isEmpty()?null:candidates.getFirst();
     }
+    /** A fixed world-aligned sector ledger keeps world-scale work independent of the player's render distance. */
+    private static List<Cell> sectors(TerritoryHundredPlan.Claim claim,BlockPos hub){
+        var tiles=new HashMap<Cell,Integer>();
+        for(int x=claim.minX();x<=claim.maxX();x++)for(int z=claim.minZ();z<=claim.maxZ();z++)
+            if(claim.owns(x,z))tiles.merge(new Cell(Math.floorDiv(x,9)*9+4,Math.floorDiv(z,9)*9+4),1,Integer::sum);
+        var center=new Cell(hub.getX()>>4,hub.getZ()>>4);
+        return tiles.keySet().stream().filter(c->tiles.get(c)>=25)
+            .sorted(Comparator.<Cell>comparingInt(c->dist(c,center))
+                .thenComparingInt(c->-tiles.get(c)).thenComparing(Comparator.naturalOrder())).toList();
+    }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         var s=e.getServer();var l=s.overworld();
         if(!GodoneNaturalRealms.enabled(l)||s.getPlayerList().getPlayers().isEmpty())return;
@@ -581,16 +617,33 @@ public final class NaturalCityDistrict {
                 l.getChunkSource().getChunkNow(oldHub.getX()>>4,oldHub.getZ()>>4)!=null){
                 anchor=oldHub;index.resurvey.remove(town);index.setDirty();
             }
+            boolean regional=false;
+            if(oldHub!=null&&(!index.tried.getOrDefault(town,Set.of()).isEmpty()||anchor==null)){
+                var candidates=sectors(claim,oldHub);
+                var checked=index.surveyedSectors.getOrDefault(town,Set.of());
+                var next=candidates.stream().filter(c->!checked.contains(ChunkPos.asLong(c.x(),c.z()))).findFirst();
+                if(next.isPresent()){
+                    var c=next.get();anchor=new BlockPos(c.x()*16+8,oldHub.getY(),c.z()*16+8);regional=true;
+                    LOG.info("GODONE_NATURAL_CITY_SECTOR town={} sector={} surveyed={}/{} territoryChunks={}",town,c,checked.size(),candidates.size(),claim.size());
+                }
+            }
             if(anchor==null){index.retry.put(town,l.getGameTime()+360);return;}
-            job=new Job(l,claim,anchor,index.progress.getOrDefault(town,new EnumMap<>(Place.class)));RUNS.put(s,job);LOG.info("GODONE_NATURAL_CITY_ENTER town={} anchor={}",town,where.toShortString());
+            job=new Job(l,claim,anchor,index.progress.getOrDefault(town,new EnumMap<>(Place.class)),regional);RUNS.put(s,job);
+            LOG.info("GODONE_NATURAL_CITY_ENTER town={} anchor={} regional={}",town,anchor.toShortString(),regional);
         }
         try{if(!job.step())return;}
         catch(Exception ex){job.status="STOPPED";LOG.error("GODONE_NATURAL_CITY_STOP {}",job.town,ex);}
         job.clear();RUNS.remove(s);
         String proof=job.describe();
         var progress=index.progress.computeIfAbsent(job.town,k->new EnumMap<>(Place.class));job.placed.forEach((k,n)->progress.merge(k,n,Integer::sum));
-        if(complete(progress))index.completed.add(job.town);
-        else index.retry.put(job.town,l.getGameTime()+(job.placed.isEmpty()?220:780));
+        long sector=ChunkPos.asLong(job.target.x(),job.target.z());
+        if(job.regional&&job.visited*4>=job.scan.size()*3){
+            index.surveyedSectors.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(sector);
+            if(job.placed.getOrDefault(Place.HOUSING,0)>=4&&job.wideRoadBlocks>0)
+                index.builtSectors.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(sector);
+        }
+        // Do not certify a complete city from one prosperous district or unused territory alone.
+        index.retry.put(job.town,l.getGameTime()+(job.placed.isEmpty()?220:780));
         if(job.placed.isEmpty())index.tried.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(ChunkPos.asLong(job.target.x(),job.target.z()));
         if(!job.placed.isEmpty()&&!job.onRoad.isEmpty()){
             if(job.hub!=null)index.zones.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(ChunkPos.asLong(job.hub.x(),job.hub.z()));
