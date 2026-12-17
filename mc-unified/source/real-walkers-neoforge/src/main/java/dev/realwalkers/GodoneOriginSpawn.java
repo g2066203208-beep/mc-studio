@@ -290,6 +290,16 @@ public final class GodoneOriginSpawn extends SavedData {
             parcels.sort(Comparator.comparingInt(c->l.getChunkSource().getChunkNow(c.x,c.z)==null?1:0));
             Set<BlockPos> reserved=nativeAssignedBeds(l);if(reserved==null){probe.release(l);probe.nextSearch=now+100;return;}
             for(var a:db.arrivals.values())if(a.house())reserved.add(a.bed);
+            var prepared=GodoneNaturalRealms.homes(l,choice.faction());
+            for(var c:prepared){
+                if(l.getChunkSource().getChunkNow(c.x,c.z)==null){
+                    if(probe.ticket==null)probe.load(l,c,now);
+                    continue;
+                }
+                var naturalHome=findHouse(l,List.of(c),reserved,0);
+                if(naturalHome!=null){place(l,player,db,probe,naturalHome,choice);return;}
+            }
+            if(!prepared.isEmpty()&&probe.ticket!=null&&now-probe.ticketAt<70)return;
             var home=findHouse(l,parcels,reserved,probe.scan);
             if(home!=null){place(l,player,db,probe,home,choice);return;}
             var target=parcels.get(Math.floorMod(probe.scan++,parcels.size()));
