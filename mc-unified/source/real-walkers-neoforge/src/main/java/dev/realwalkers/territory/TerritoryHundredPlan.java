@@ -9,12 +9,20 @@ import java.util.function.LongPredicate;
 /** Exact native chunk footprints: seeded, closed, connected, separated, and hole-free. */
 public final class TerritoryHundredPlan {
     public static final int COUNT=100, STRIDE=32;
-    public record Claim(String id,int minX,int minZ,int width,int depth,int banner,int rgb){
+    public record Claim(String id,int minX,int minZ,int width,int depth,int banner,int rgb,java.util.Set<Long> footprint){
+        public Claim(String id,int minX,int minZ,int width,int depth,int banner,int rgb){
+            this(id,minX,minZ,width,depth,banner,rgb,java.util.Set.of());
+        }
+        public Claim {footprint=java.util.Set.copyOf(footprint);}
+        public boolean owns(int x,int z){
+            return footprint.isEmpty()?x>=minX&&x<=maxX()&&z>=minZ&&z<=maxZ():
+                footprint.contains(net.minecraft.world.level.ChunkPos.asLong(x,z));
+        }
         public int maxX(){return minX+width-1;}
         public int maxZ(){return minZ+depth-1;}
         public int centerX(){return (minX+width/2)*16+8;}
         public int centerZ(){return (minZ+depth/2)*16+8;}
-        public int size(){return width*depth;}
+        public int size(){return footprint.isEmpty()?width*depth:footprint.size();}
     }
     private TerritoryHundredPlan(){}
     public static List<Claim> make(long seed,int regionChunkX,int regionChunkZ,LongPredicate occupied){
@@ -42,3 +50,4 @@ public final class TerritoryHundredPlan {
         return p[(n*7+n/10)%p.length];
     }
 }
+

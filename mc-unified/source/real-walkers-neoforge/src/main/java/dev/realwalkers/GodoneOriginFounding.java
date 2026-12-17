@@ -55,17 +55,21 @@ public final class GodoneOriginFounding {
             &&!b.is(Blocks.MAGMA_BLOCK)&&!b.is(Blocks.BEE_NEST)&&!b.is(Blocks.CACTUS)&&!b.is(Blocks.POWDER_SNOW);
     }
     private static House plan(ServerLevel l,ChunkPos c,int ox,int oz,Palette set){
+        return plan(l,c,ox,oz,set,6,6);
+    }
+    private static House plan(ServerLevel l,ChunkPos c,int ox,int oz,Palette set,int width,int depth){
+        if(ox+width>=16||oz+depth>=16)return null;
         int x=c.getMinBlockX()+ox,z=c.getMinBlockZ()+oz;
         int lo=Integer.MAX_VALUE,hi=Integer.MIN_VALUE;
-        for(int i=0;i<6;i++)for(int j=0;j<6;j++){int y=height(l,x+i,z+j);lo=Math.min(lo,y);hi=Math.max(hi,y);}
+        for(int i=0;i<width;i++)for(int j=0;j<depth;j++){int y=height(l,x+i,z+j);lo=Math.min(lo,y);hi=Math.max(hi,y);}
         if(hi-lo>1||l.isOutsideBuildHeight(new BlockPos(x,hi+4,z)))return null;
-        var entry=new BlockPos(x+2,hi+1,z+6);
+        var entry=new BlockPos(x+2,hi+1,z+depth);
         if(!l.getWorldBorder().isWithinBounds(entry)||!l.getBlockState(entry).isAir()
             ||!l.getBlockState(entry.above()).isAir()||Math.abs(height(l,entry.getX(),entry.getZ())-entry.getY())>1)return null;
-        var bounds=new AABB(x,lo,z,x+6,hi+5,z+6);
+        var bounds=new AABB(x,lo,z,x+width,hi+5,z+depth);
         if(!l.getEntitiesOfClass(LivingEntity.class,bounds,w->w.isAlive()&&!w.isSpectator()).isEmpty())return null;
         var result=new LinkedHashMap<BlockPos,BlockState>();
-        for(int i=0;i<6;i++)for(int j=0;j<6;j++){
+        for(int i=0;i<width;i++)for(int j=0;j<depth;j++){
             var cell=new BlockPos(x+i,hi,z+j);
             if(!l.getWorldBorder().isWithinBounds(cell))return null;
             if(GodoneOriginSpawn.underRoof(l,cell.above(4)))return null;
@@ -76,12 +80,12 @@ public final class GodoneOriginFounding {
             }
             result.put(cell,set.floor.defaultBlockState());
             result.put(cell.above(4),set.roof.defaultBlockState());
-            boolean edge=i==0||i==5||j==0||j==5;
+            boolean edge=i==0||i==width-1||j==0||j==depth-1;
             if(!edge)continue;
-            boolean corner=(i==0||i==5)&&(j==0||j==5);
+            boolean corner=(i==0||i==width-1)&&(j==0||j==depth-1);
             for(int y=1;y<=3;y++){
                 var wall=corner?set.corner:set.wall;
-                if(y==2&&(j==0&&(i==2||i==3)||i==0&&j==2||i==5&&j==3))wall=set.glass;
+                if(y==2&&(j==0&&(i==2||i==3)||i==0&&j==2||i==width-1&&j==3))wall=set.glass;
                 result.put(cell.above(y),wall.defaultBlockState());
             }
         }
@@ -149,7 +153,12 @@ public final class GodoneOriginFounding {
         var set=palette(patron);if(set==null)set=palette("villager");
         int[][] offsets={{2,2},{9,2},{2,8},{9,8},{5,4}};
         for(int q=0;q<offsets.length;q++){
-            var off=offsets[Math.floorMod(ordinal+q,offsets.length)];var house=plan(l,c,off[0],off[1],set);
+            long salt=l.getSeed()^c.toLong()^((long)ordinal*0x9E3779B97F4A7C15L);
+            var rng=new SplittableRandom(salt+q*337L);
+            var off=offsets[Math.floorMod(ordinal+q+Math.floorMod((int)salt,offsets.length),offsets.length)];
+            int w=5+rng.nextInt(3),d=5+rng.nextInt(3);
+            var house=plan(l,c,Math.min(off[0],15-w),Math.min(off[1],15-d),set,w,d);
+            if(house==null)house=plan(l,c,off[0],off[1],set);
             if(house==null)continue;
             var changed=new ArrayList<BlockPos>();boolean accepted=false;
             try{

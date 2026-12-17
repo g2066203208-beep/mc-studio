@@ -38,7 +38,7 @@ public final class TerritoryHundredRuntime {
         }
         FactionRoadGraph roads=null;
         FactionRoadSurface surface=null;
-        if(claims.size()==100){
+        if(claims.size()==100&&claims.stream().allMatch(c->c.footprint().isEmpty())){
             try{
                 roads=FactionRoadGraph.build(claims);
                 if (level.getChunkSource().getGenerator() instanceof FlatLevelSource &&
@@ -59,6 +59,12 @@ public final class TerritoryHundredRuntime {
         var s=latest;
         if(s!=null&&s.world()==event.getServer()&&s.surface()!=null) s.surface().tick(s.world().overworld());
     }
+    public static void refreshTerrain(MinecraftServer server,List<TerritoryHundredPlan.Claim> exact){
+        var old=latest;
+        if(old!=null&&old.world()==server&&old.surface()==null){
+            latest=new Snapshot(server,List.copyOf(exact),null,null);
+        }
+    }
     public static java.util.Optional<FactionRoadGraph> roadNetwork(MinecraftServer server){
         var s=latest;return s!=null&&s.world()==server?java.util.Optional.ofNullable(s.roads()):java.util.Optional.empty();
     }
@@ -66,3 +72,4 @@ public final class TerritoryHundredRuntime {
         var s=latest;return s!=null&&s.world()==server?s.claims():List.of();
     }
 }
+

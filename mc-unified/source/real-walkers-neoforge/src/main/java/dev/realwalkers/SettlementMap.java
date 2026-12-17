@@ -199,8 +199,11 @@ public final class SettlementMap extends SavedData {
          if(n<1||n>100)return;
          for(ChunkPos c:footprint){x=Math.min(x,c.x);z=Math.min(z,c.z);maxX=Math.max(maxX,c.x);maxZ=Math.max(maxZ,c.z);}
          int w=maxX-x+1,d=maxZ-z+1;
-         if((long)w*d==footprint.size() && footprint.size()>=500 && footprint.size()<=600)
-           result.add(new dev.realwalkers.territory.TerritoryHundredPlan.Claim(id,x,z,w,d,n,dev.realwalkers.territory.TerritoryHundredPlan.color(n)));
+         if(footprint.size()>=500 && footprint.size()<=600){
+            var exact=(long)w*d==footprint.size()?java.util.Set.<Long>of():
+                footprint.stream().map(ChunkPos::toLong).collect(java.util.stream.Collectors.toUnmodifiableSet());
+            result.add(new dev.realwalkers.territory.TerritoryHundredPlan.Claim(id,x,z,w,d,n,dev.realwalkers.territory.TerritoryHundredPlan.color(n),exact));
+         }
       });
       result.sort(java.util.Comparator.comparingInt(dev.realwalkers.territory.TerritoryHundredPlan.Claim::banner));
       return java.util.List.copyOf(result);
@@ -210,6 +213,18 @@ public final class SettlementMap extends SavedData {
       var result=new java.util.HashSet<Long>();
       towns.values().forEach(chunks->chunks.forEach(c->result.add(dev.realwalkers.territory.ChunkTerritoryIndex.key(c.x,c.z))));
       return java.util.Set.copyOf(result);
+   }
+
+   public boolean reshapeNaturalRealm(String realm,java.util.Set<Long> exact){
+      var existing=towns.get(realm);
+      if(existing==null||!realm.matches("realm_[0-9]{3}")||exact.size()<500||exact.size()>600
+          ||!dev.realwalkers.territory.TerrainClaimShape.connected(exact))return false;
+      var replacement=new java.util.LinkedHashSet<ChunkPos>();
+      for(long key:exact){
+         var c=new ChunkPos(key);if(!validChunk(c)||settlementAt(c).filter(owner->!owner.equals(realm)).isPresent())return false;
+         replacement.add(c);
+      }
+      towns.put(realm,replacement);setDirty();return true;
    }
 
    /** Atomic install: validation does not force chunks or write region/terrain files. */
@@ -445,3 +460,4 @@ public final class SettlementMap extends SavedData {
    static record Road(String a, String b, List<ChunkPos> chunks) {
    }
 }
+

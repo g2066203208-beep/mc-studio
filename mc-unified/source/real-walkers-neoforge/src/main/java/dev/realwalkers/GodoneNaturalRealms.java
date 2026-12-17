@@ -24,6 +24,7 @@ public final class GodoneNaturalRealms extends SavedData {
     private final Map<String,ArrayList<BlockPos>> bedrooms=new LinkedHashMap<>();
     private final Map<String,Integer> cursors=new HashMap<>();
     private int round;
+    private final Set<String> shaped=new HashSet<>();
     private static final int STARTER_ROOMS=4;
     static boolean enabled(ServerLevel l){
         return l.dimension()==Level.OVERWORLD
@@ -60,7 +61,7 @@ public final class GodoneNaturalRealms extends SavedData {
         var origin=l.getSharedSpawnPos();
         int cx=Math.max(a.minX()+2,Math.min(a.maxX()-2,origin.getX()>>4));
         int cz=Math.max(a.minZ()+2,Math.min(a.maxZ()-2,origin.getZ()>>4));
-        if(!realm.equals("realm_001")){cx=a.centerX();cz=a.centerZ();}
+        if(!realm.equals("realm_001")){cx=a.centerX()>>4;cz=a.centerZ()>>4;}
         final int bx=cx,bz=cz;
         return parts.stream().sorted(Comparator.<ChunkPos>comparingInt(c->Math.abs(c.x-bx)+Math.abs(c.z-bz))
             .thenComparingLong(ChunkPos::toLong)).toList();
@@ -102,6 +103,11 @@ public final class GodoneNaturalRealms extends SavedData {
         var d=data(l);var claims=SettlementMap.get(l).atlasClaims();
         if(claims.isEmpty())return;
         var player=s.getPlayerList().getPlayers().getFirst();var p=player.blockPosition();
+        if(s.getTickCount()%140==0){
+            var toShape=claims.stream().filter(c->!d.shaped.contains(c.id()))
+                .min(Comparator.comparingLong(c->Math.abs((long)c.centerX()-p.getX())+Math.abs((long)c.centerZ()-p.getZ()))).orElse(null);
+            if(toShape!=null)d.shape(l,toShape);
+        }
         // First finish the player's district; never keep distant borders loaded just to build.
         var own=SettlementMap.get(l).settlementAt(new ChunkPos(p)).orElse("");
         var faith=GodoneOriginRuntime.choice(s).orElse(null);
@@ -110,11 +116,43 @@ public final class GodoneNaturalRealms extends SavedData {
         }
         if(!own.isEmpty())d.build(l,own,3,false);
         var next=claims.get(Math.floorMod(d.round++,claims.size()));
-        if(Math.abs((p.getX()>>4)-next.centerX())<=21&&Math.abs((p.getZ()>>4)-next.centerZ())<=21)
+        if(Math.abs((p.getX()>>4)-(next.centerX()>>4))<=21&&Math.abs((p.getZ()>>4)-(next.centerZ()>>4))<=21)
             d.build(l,next.id(),3,false);
+    }
+    private void shape(ServerLevel l,TerritoryHundredPlan.Claim claim){
+        var map=SettlementMap.get(l);
+        var guard=new HashSet<Long>();
+        for(var p:bedrooms.getOrDefault(claim.id(),new ArrayList<>())){
+            var c=new ChunkPos(p);
+            for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++)if(claim.owns(c.x+x,c.z+z))guard.add(ChunkPos.asLong(c.x+x,c.z+z));
+        }
+        var g=l.getChunkSource().getGenerator();var rng=l.getChunkSource().randomState();
+        var score=new HashMap<Long,Integer>();
+        var fit=dev.realwalkers.territory.TerrainClaimShape.fit(claim,l.getSeed(),guard,key->{
+            var c=new ChunkPos(key);
+            for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++)
+                if(map.settlementAt(new ChunkPos(c.x+x,c.z+z)).filter(n->!n.equals(claim.id())).isPresent())return false;
+            return l.getWorldBorder().isWithinBounds(c);
+        },c->{
+            // One survey sample per 3x3 chunk tile, plus an uphill difference.
+            int x=Math.floorDiv(c.x,3)*48+24,z=Math.floorDiv(c.z,3)*48+24;
+            return score.computeIfAbsent(ChunkPos.asLong(x,z),ignored->{
+                int floor=g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,l,rng);
+                int high=g.getBaseHeight(x,z,Heightmap.Types.WORLD_SURFACE_WG,l,rng);
+                int neighbor=g.getBaseHeight(x+19,z+19,Heightmap.Types.OCEAN_FLOOR_WG,l,rng);
+                return high-floor>=2?18+Math.min(20,high-floor):Math.min(16,Math.abs(floor-neighbor)/2);
+            });
+        });
+        if(!fit.isEmpty()&&map.reshapeNaturalRealm(claim.id(),fit)){
+            cursors.put(claim.id(),0);
+            dev.realwalkers.territory.TerritoryHundredRuntime.refreshTerrain(l.getServer(),map.atlasClaims());
+            LOG.info("GODONE_NATURAL_EDGE realm={} chunks={} samples={}",claim.id(),fit.size(),score.size());
+        }
+        shaped.add(claim.id());setDirty();
     }
     private static GodoneNaturalRealms load(CompoundTag t,HolderLookup.Provider p){
         var d=new GodoneNaturalRealms();
+        for(var name:t.getList("Shaped",Tag.TAG_STRING))d.shaped.add(name.getAsString());
         for(var item:t.getList("Plans",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)item;var name=row.getString("Town");var beds=new ArrayList<BlockPos>();
             for(long pos:row.getLongArray("Beds"))beds.add(BlockPos.of(pos));
@@ -124,6 +162,6 @@ public final class GodoneNaturalRealms extends SavedData {
     @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider p){
         var out=new ListTag();
         bedrooms.forEach((name,beds)->{var row=new CompoundTag();row.putString("Town",name);row.putInt("Cursor",cursors.getOrDefault(name,0));row.putLongArray("Beds",beds.stream().mapToLong(BlockPos::asLong).toArray());out.add(row);});
-        t.put("Plans",out);return t;
+        t.put("Plans",out);var done=new ListTag();shaped.stream().sorted().forEach(name->done.add(StringTag.valueOf(name)));t.put("Shaped",done);return t;
     }
 }

@@ -25,6 +25,12 @@ public final class TerritoryHundredClient {
         shown=true;
         mc.setScreen(new Atlas(claims,TerritoryHundredRuntime.roadNetwork(mc.getSingleplayerServer()).orElse(null)));
     }
+    @SubscribeEvent public static void openAtlas(net.neoforged.neoforge.client.event.InputEvent.Key event){
+        if(event.getKey()!=org.lwjgl.glfw.GLFW.GLFW_KEY_F10||event.getAction()!=org.lwjgl.glfw.GLFW.GLFW_PRESS)return;
+        var mc=Minecraft.getInstance();if(mc.screen!=null||mc.player==null||mc.getSingleplayerServer()==null)return;
+        var claims=TerritoryHundredRuntime.claims(mc.getSingleplayerServer());
+        if(!claims.isEmpty())mc.setScreen(new Atlas(claims,TerritoryHundredRuntime.roadNetwork(mc.getSingleplayerServer()).orElse(null)));
+    }
     private static final class Atlas extends Screen{
         private final List<TerritoryHundredPlan.Claim> claims;
         private final FactionRoadGraph roads;
@@ -54,7 +60,32 @@ public final class TerritoryHundredClient {
                 int x1=px+(int)((c.minX()-lx)*scale),z1=pz+(int)((c.minZ()-lz)*scale);
                 int x2=px+(int)((c.maxX()+1-lx)*scale),z2=pz+(int)((c.maxZ()+1-lz)*scale);
                 int fill=0xff000000|((c.rgb()&0xfcfcfc)>>2);
-                g.fill(x1,z1,x2,z2,fill);g.renderOutline(x1,z1,x2-x1,z2-z1,0xff000000|c.rgb());
+                if(c.footprint().isEmpty()){
+                    g.fill(x1,z1,x2,z2,fill);g.renderOutline(x1,z1,x2-x1,z2-z1,0xff000000|c.rgb());
+                }else{
+                    // Rasterize actual owned runs; the rectangle is only the viewport extent.
+                    for(int z=c.minZ();z<=c.maxZ();z++){
+                        int row0=pz+(int)((z-lz)*scale),row1=pz+(int)((z+1-lz)*scale);
+                        int run=Integer.MIN_VALUE;
+                        for(int x=c.minX();x<=c.maxX()+1;x++){
+                            boolean own=c.owns(x,z);
+                            if(own&&run==Integer.MIN_VALUE)run=x;
+                            if(!own&&run!=Integer.MIN_VALUE){
+                                int a0=px+(int)((run-lx)*scale),a1=px+(int)((x-lx)*scale);
+                                g.fill(a0,row0,Math.max(a0+1,a1),Math.max(row0+1,row1),fill);
+                                run=Integer.MIN_VALUE;
+                            }
+                            if(own){
+                                int a0=px+(int)((x-lx)*scale),a1=px+(int)((x+1-lx)*scale);
+                                int border=0xff000000|c.rgb();
+                                if(!c.owns(x,z-1))g.fill(a0,row0,Math.max(a0+1,a1),row0+1,border);
+                                if(!c.owns(x-1,z))g.fill(a0,row0,a0+1,Math.max(row0+1,row1),border);
+                                if(!c.owns(x,z+1))g.fill(a0,row1,Math.max(a0+1,a1),row1+1,border);
+                                if(!c.owns(x+1,z))g.fill(a1,row0,a1+1,Math.max(row0+1,row1),border);
+                            }
+                        }
+                    }
+                }
                 int cx=(x1+x2)/2,cz=(z1+z2)/2;
                 // 10 distinct shapes x 10 badge heraldry stripes, not 100 copies of a marker.
                 int kind=(c.banner()-1)%10, stripe=(c.banner()-1)/10;
@@ -68,10 +99,11 @@ public final class TerritoryHundredClient {
                     g.fill(cx-2+col,cz-3+k,cx-1+col,cz-2+k,0xff000000|c.rgb());
                 }
                 for(int k=0;k<4;k++)if((stripe&(1<<k))!=0)g.fill(cx-3+k*2,cz+2,cx-2+k*2,cz+3,0xffe3d4a7);
-                if(mx>=x1&&mx<x2&&my>=z1&&my<z2)hovered=c;
+                if(mx>=x1&&mx<x2&&my>=z1&&my<z2&&c.owns(lx+(int)((mx-px)/scale),lz+(int)((my-pz)/scale)))hovered=c;
             }
             var line=hovered==null?"Exact borders  ·  Gold = planned roads  ·  Esc to return":"Realm "+hovered.banner()+"  |  "+hovered.size()+" chunks  |  X "+hovered.centerX()+" / Z "+hovered.centerZ();
             g.drawCenteredString(font,line,width/2,height-14,0xffb6c7be);
         }
     }
 }
+
