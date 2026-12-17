@@ -117,7 +117,8 @@ public final class CivicOriginTutorial {
     private static void confirm(ServerPlayer p,Walker b,Story story){
         if(OriginSpeech.pending(p,b))return;
         OriginSpeech.show(p,b,story.request,story.deliver,1,v->{
-            var n=read(v);if(n.getInt("Stage")!=DELIVER||!v.closerThan(b,4))return;
+            var n=read(v);
+            if(n.getInt("Stage")!=DELIVER||!v.closerThan(b,6))return;
             var inv=v.getInventory();
             for(int i=0;i<inv.getContainerSize();i++){
                 var stack=inv.getItem(i);if(!stack.is(story.parcel))continue;
@@ -135,6 +136,8 @@ public final class CivicOriginTutorial {
                 var a=actor(v.serverLevel(),n,"Mentor");if(a!=null)a.getPersistentData().remove(OWNER);
                 b.getPersistentData().remove(OWNER);return;
             }
+            if(Boolean.getBoolean("godone.qa.originBatch"))
+                System.out.println("ORIGINS_MISSING_PARCEL role="+n.getString("Role")+" speakerDistance="+Math.sqrt(v.distanceToSqr(b)));
             OriginSpeech.show(v,b,"东西还没交到我手里。找到以后再来。","",1,null);
         });
     }

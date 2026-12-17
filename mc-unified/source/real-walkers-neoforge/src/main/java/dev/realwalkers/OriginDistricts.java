@@ -44,38 +44,73 @@ final class OriginDistricts extends SavedData {
         if(known.size()>=24)return Optional.empty();
         var palette=palette(choice.god());
         var center=new ChunkPos(near);
+        boolean sewer=type.equals("SEWER");
+        var diagnostics=new Rejections();
         var options=own.stream().filter(c->Math.max(Math.abs(c.x-center.x),Math.abs(c.z-center.z))<=5)
             .filter(c->level.getChunkSource().getChunkNow(c.x,c.z)!=null)
             .sorted(Comparator.<ChunkPos>comparingInt(c->Math.abs(c.x-center.x)+Math.abs(c.z-center.z)).thenComparingLong(ChunkPos::toLong))
             .limit(20).toList();
         for(var c:options)for(int[] shift:SAMPLES) {
             int x=c.getMiddleBlockX()+shift[0],z=c.getMiddleBlockZ()+shift[1];var p=new BlockPos(x,0,z);
-            if(!level.getWorldBorder().isWithinBounds(p))continue;
-            int y;
-            if(type.equals("SEWER")) {
+            if(!level.getWorldBorder().isWithinBounds(p)){diagnostics.no("center_border",p,"");continue;}
+            if(sewer){
                 int surface=nativeTop(level,p,SURFACE);
-                if(surface==Integer.MIN_VALUE)continue;
-                y=surface+1;
-            } else {
-                y=platformY(level,map,town,p,type.equals("NOBLE"));
-                if(y==Integer.MIN_VALUE)continue;
+                if(surface==Integer.MIN_VALUE){diagnostics.no("center_ground",p,"");continue;}
+                if(surface<level.getMinBuildHeight()+12||surface>level.getMaxBuildHeight()-10)continue;
+                // Vary both heading and outlet rise. Never change claim membership or tunnel into liquid.
+                for(var rotation:Rotation.values())for(int depth:new int[]{7,8,6}){
+                    var root=p.atY(surface+1-depth);
+                    for(int rise:new int[]{7,6,8,5,9,10}){
+                        var street=root.offset(new BlockPos(0,rise,6+rise).rotate(rotation));
+                        if(!streetApproach(level,map,town,street,diagnostics))continue;
+                        var plan=drain(root,palette,rotation,rise);
+                        if(!check(level,map,town,plan,true,diagnostics))continue;
+                        if(install(level,town,choice,type,plan,known,all,diagnostics))return Optional.of(plan.site);
+                    }
+                }
+            }else{
+                int y=platformY(level,map,town,p,type.equals("NOBLE"));
+                if(y==Integer.MIN_VALUE||y<level.getMinBuildHeight()+12||y>level.getMaxBuildHeight()-10)continue;
+                var plan=building(p.atY(y),palette,type.equals("NOBLE"),choice.god());
+                if(!addFootings(level,plan,palette.base())||!check(level,map,town,plan,false,diagnostics))continue;
+                if(install(level,town,choice,type,plan,known,all,diagnostics))return Optional.of(plan.site);
             }
-            if(y<level.getMinBuildHeight()+12||y>level.getMaxBuildHeight()-10)continue;
-            var b=new BlockPos(x,y,z);
-            var plan=type.equals("SEWER")?drain(b,palette):building(b,palette,type.equals("NOBLE"),choice.god());
-            if(!type.equals("SEWER")&&!addFootings(level,plan,palette.base()))continue;
-            if(!check(level,map,town,plan,type.equals("SEWER")))continue;
-            for(var row:plan.blocks.entrySet())level.setBlock(row.getKey(),row.getValue(),FLAGS);
-            if(plan.water!=null)level.scheduleTick(plan.water,net.minecraft.world.level.material.Fluids.WATER,1);
-            known.add(plan.site);all.setDirty();
-            if(!valid(level,plan.site)) {
-                LOG.warn("GODONE_ORIGIN_DISTRICT_INVALID town={} type={} birth={}",town,type,plan.site.born());
-                return Optional.empty();
-            }
-            LOG.info("GODONE_ORIGIN_DISTRICT_READY town={} faith={} type={} bed={}",town,choice.god(),type,plan.site.bed());
-            return Optional.of(plan.site);
         }
+        diagnostics.log(town,type,center,options.size());
         return Optional.empty();
+    }
+    private static final class Rejections {
+        final boolean enabled=Boolean.getBoolean("godone.qa.originBatch")||Boolean.getBoolean("godone.qa.originDistricts");
+        final Map<String,Integer> counts=new LinkedHashMap<>();
+        final Map<String,String> first=new LinkedHashMap<>();
+        boolean no(String reason,BlockPos at,Object detail) {
+            if(enabled){counts.merge(reason,1,Integer::sum);first.putIfAbsent(reason,at.toShortString()+"/"+detail);}
+            return false;
+        }
+        void log(String town,String type,ChunkPos center,int count){
+            if(enabled)LOG.info("GODONE_ORIGIN_DISTRICT_REJECT town={} type={} center={} warmedOptions={} reasons={} examples={}",
+                town,type,center,count,counts,first);
+        }
+    }
+    private static boolean install(ServerLevel l,String town,GodoneOrigin.Choice choice,String type,Plan p,List<Site> known,OriginDistricts owner,Rejections why){
+        // All old states were checked to have no tile data. Roll back atomically if native bed/stand checks reject.
+        var before=new LinkedHashMap<BlockPos,BlockState>();
+        for(var row:p.blocks.entrySet()){
+            var old=l.getBlockState(row.getKey());
+            if(old==row.getValue())continue;
+            before.put(row.getKey(),old);l.setBlock(row.getKey(),row.getValue(),FLAGS);
+        }
+        if(!valid(l,p.site)){
+            var bed=l.getBlockState(p.site.bed());
+            var detail="bed="+bed+",born="+GodoneOriginSpawn.safe(l,p.site.born())+",mentor="+GodoneOriginSpawn.safe(l,p.site.mentor())+
+                ",destination="+GodoneOriginSpawn.safe(l,p.site.destination());
+            before.forEach((at,state)->l.setBlock(at,state,FLAGS));
+            return why.no("post_install_native",p.site.born(),detail);
+        }
+        if(p.water!=null)l.scheduleTick(p.water,net.minecraft.world.level.material.Fluids.WATER,1);
+        known.add(p.site);owner.setDirty();
+        LOG.info("GODONE_ORIGIN_DISTRICT_READY town={} faith={} type={} bed={}",town,choice.god(),type,p.site.bed());
+        return true;
     }
     private static boolean valid(ServerLevel l,Site s) {
         if(!GodoneOriginSpawn.loaded(l,s.bed())||!GodoneOriginSpawn.safe(l,s.born())||
@@ -140,10 +175,13 @@ final class OriginDistricts extends SavedData {
         final Map<BlockPos,BlockState> blocks=new LinkedHashMap<>();
         final Set<BlockPos> surfaceFootprint=new HashSet<>();
         final BlockPos root;
+        final Rotation rotation;
         Site site;BlockPos water,street;
-        Plan(BlockPos root){this.root=root;}
+        Plan(BlockPos root){this(root,Rotation.NONE);}
+        Plan(BlockPos root,Rotation rotation){this.root=root;this.rotation=rotation;}
+        BlockPos at(int x,int y,int z){return root.offset(new BlockPos(x,y,z).rotate(rotation));}
         void block(int x,int y,int z,Block b){state(x,y,z,b.defaultBlockState());}
-        void state(int x,int y,int z,BlockState b){blocks.put(root.offset(x,y,z),b);}
+        void state(int x,int y,int z,BlockState b){blocks.put(at(x,y,z),rotation==Rotation.NONE?b:b.rotate(rotation));}
         void bed(int x,int y,int z,Block b){
             state(x,y,z,b.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.HEAD));
             state(x,y,z+1,b.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.FOOT));
@@ -192,9 +230,8 @@ final class OriginDistricts extends SavedData {
         plan.site=new Site(b.offset(-w+1,1,back+1),b.offset(-w+2,1,back+1),b.offset(0,1,back+1),b.offset(0,1,2));
         return plan;
     }
-    private static Plan drain(BlockPos surface,Palette m) {
-        var b=surface.below(7);
-        var plan=new Plan(b);
+    private static Plan drain(BlockPos root,Palette m,Rotation rotation,int rise) {
+        var plan=new Plan(root,rotation);
         for(int z=-5;z<=5;z++)for(int x=-4;x<=4;x++)for(int y=-1;y<=4;y++) {
             boolean wall=Math.abs(x)==4||Math.abs(z)==5;
             plan.block(x,y,z,y==-1||y>=4?m.base():wall?m.pillar():y==0?m.floor():Blocks.AIR);
@@ -204,56 +241,74 @@ final class OriginDistricts extends SavedData {
             plan.block(2,0,z,z==3?Blocks.WATER:Blocks.AIR);
             plan.block(2,-1,z,m.base());
         }
-        plan.water=b.offset(2,0,3);
+        plan.water=plan.at(2,0,3);
         for(int z:new int[]{-3,0,3})plan.block(-3,1,z,Blocks.LANTERN);
         plan.bed(-2,1,-4,m.bed());
         plan.block(-2,1,1,Blocks.BARREL);
-        for(int step=0;step<=7;step++){
+        for(int step=0;step<=rise;step++){
             int z=5+step,y=step;
             for(int x=-2;x<=2;x++)for(int h=0;h<=3;h++){
                 if(Math.abs(x)==2){plan.block(x,y+h,z,m.pillar());continue;}
                 if(h>0){plan.block(x,y+h,z,Blocks.AIR);continue;}
-                if(step==0||step==7)plan.block(x,y,z,m.base());
+                if(step==0||step==rise)plan.block(x,y,z,m.base());
                 else plan.state(x,y,z,Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,Direction.SOUTH));
             }
             for(int x=-1;x<=1;x++)plan.block(x,y-1,z,m.base());
         }
-        plan.street=b.offset(0,7,13);
-        plan.site=new Site(b.offset(-2,1,-4),b.offset(-1,1,-4),b.offset(0,1,-4),b.offset(0,1,4));
+        plan.street=plan.at(0,rise,6+rise);
+        plan.site=new Site(plan.at(-2,1,-4),plan.at(-1,1,-4),plan.at(0,1,-4),plan.at(0,1,4));
         return plan;
     }
-    private static boolean check(ServerLevel l,SettlementMap map,String town,Plan p,boolean sewer) {
+    private static boolean streetApproach(ServerLevel l,SettlementMap map,String town,BlockPos pos,Rejections why){
+        if(!GodoneOriginSpawn.loaded(l,pos))return why.no("street_unloaded",pos,"");
+        if(map.settlementAt(new ChunkPos(pos)).filter(town::equals).isEmpty())return why.no("street_other_claim",pos,"");
+        int ground=nativeTop(l,pos,SURFACE);
+        if(ground==Integer.MIN_VALUE)return why.no("street_no_native_ground",pos,"");
+        if(Math.abs(ground-pos.getY())>1)return why.no("street_rise",pos,ground);
+        for(int dy=1;dy<=2;dy++){
+            var at=pos.atY(ground+dy);var state=l.getBlockState(at);
+            if(!state.isAir()&&!soft(state)||!l.getFluidState(at).isEmpty())return why.no("street_clearance",at,state);
+        }
+        return true;
+    }
+    private static boolean check(ServerLevel l,SettlementMap map,String town,Plan p,boolean sewer,Rejections why) {
         var chunks=new HashSet<ChunkPos>();
         for(var at:p.blocks.keySet())chunks.add(new ChunkPos(at));
-        if(p.street!=null)chunks.add(new ChunkPos(p.street));
-        for(var c:chunks)if(l.getChunkSource().getChunkNow(c.x,c.z)==null||map.settlementAt(c).filter(town::equals).isEmpty())return false;
-        if(p.street!=null){
-            int ground=nativeTop(l,p.street,SURFACE);
-            if(ground==Integer.MIN_VALUE||Math.abs(ground-p.street.getY())>1)return false;
-            for(int dy=1;dy<=2;dy++){
-                var pos=p.street.atY(ground+dy);var state=l.getBlockState(pos);
-                if(!state.isAir()&&!soft(state)||!l.getFluidState(pos).isEmpty())return false;
-            }
+        for(var c:chunks){
+            if(l.getChunkSource().getChunkNow(c.x,c.z)==null)return why.no("volume_unloaded",c.getMiddleBlockPosition(p.root.getY()),"");
+            if(map.settlementAt(c).filter(town::equals).isEmpty())return why.no("volume_other_claim",c.getMiddleBlockPosition(p.root.getY()),"");
         }
-        long ratio=0;
+        if(p.street!=null&&!streetApproach(l,map,town,p.street,why))return false;
+        long cavity=0;
+        int minX=Integer.MAX_VALUE,minY=minX,minZ=minX,maxX=Integer.MIN_VALUE,maxY=maxX,maxZ=maxX;
         for(var row:p.blocks.entrySet()){
-            var at=row.getKey();if(l.isOutsideBuildHeight(at)||!l.getWorldBorder().isWithinBounds(at)||
-                !l.getFluidState(at).isEmpty()||l.getBlockEntity(at)!=null)return false;
+            var at=row.getKey();
+            minX=Math.min(at.getX(),minX);minY=Math.min(at.getY(),minY);minZ=Math.min(at.getZ(),minZ);
+            maxX=Math.max(at.getX(),maxX);maxY=Math.max(at.getY(),maxY);maxZ=Math.max(at.getZ(),maxZ);
+            if(l.isOutsideBuildHeight(at)||!l.getWorldBorder().isWithinBounds(at))return why.no("volume_border",at,"");
+            if(!l.getFluidState(at).isEmpty())return why.no("volume_existing_fluid",at,l.getFluidState(at));
+            if(l.getBlockEntity(at)!=null)return why.no("volume_block_entity",at,l.getBlockState(at));
             var old=l.getBlockState(at);
             if(old.isAir()){
-                if(sewer&&at.getY()<=p.root.getY()+3)ratio++;
+                if(sewer&&at.getY()<=p.root.getY()+3)cavity++;
                 continue;
             }
             if(soft(old))continue;
-            if(!sewer||!UNDER.contains(old.getBlock()))return false;
-            // Only construction slices beneath native surface may be carved, not exposed roads or terrain works.
-            if(at.getY()>p.root.getY()+7)return false;
+            if(!sewer||!UNDER.contains(old.getBlock()))return why.no("volume_non_native",at,old);
+            // Never carve up into an obstruction above the proposed exterior landing plane.
+            if(at.getY()>p.street.getY())return why.no("volume_above_landing",at,old);
         }
-        if(sewer&&ratio>24)return false; // avoid carving a dry-looking section into an open cave.
-        int r=sewer?14:8;
-        var q=p.root;
-        var bounds=new AABB(q.getX()-r,q.getY()-1,q.getZ()-r,q.getX()+r+1,q.getY()+11,q.getZ()+r+1);
-        return l.getEntities((Entity)null,bounds,e->!e.isSpectator()).isEmpty();
+        if(sewer&&cavity>24)return why.no("volume_existing_cave",p.root,cavity);
+        // Entity safety is based on voxels actually changed, not an unrelated aboveground radius.
+        var box=new AABB(minX,minY,minZ,maxX+1,maxY+1,maxZ+1);
+        for(var actor:l.getEntities((Entity)null,box,e->!e.isSpectator())){
+            var body=actor.getBoundingBox();
+            for(var row:p.blocks.entrySet()){
+                var at=row.getKey();
+                if(l.getBlockState(at)!=row.getValue()&&body.intersects(new AABB(at)))return why.no("volume_occupied",at,actor.getType());
+            }
+        }
+        return true;
     }
     private static OriginDistricts load(CompoundTag root,HolderLookup.Provider registries){
         var d=new OriginDistricts();
