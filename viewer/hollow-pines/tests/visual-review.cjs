@@ -87,11 +87,51 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   assert(axe.some(f=>f.pose?.action==='axe-strike'),'Actual axe animation must be observed');
   report.motionCoverage={walkDistance:Math.hypot(walk.at(-1).player.x-walk[0].player.x,walk.at(-1).player.y-walk[0].player.y),axeCooldownRange:[Math.min(...axe.map(f=>f.player.cooldown)),Math.max(...axe.map(f=>f.player.cooldown))],poses:[...new Set(axe.map(f=>f.pose?.action))],scope:'Actual render frames; timing retained per frame, no smooth-FPS claim.'};
   assert(axe.some(f=>f.player.cooldown>.35)&&axe.some(f=>f.player.cooldown<.25),'Capture early and late real axe phases');
+  // Real WebGL diagnostic using the production pixel pipeline and actual
+  // stencil materials. Flat planes are labelled diagnostic geometry, not art.
+  // It proves a foreground leaf hides a nearer hostile/trunk, even with the
+  // local player behind it, and that stencil is cleared between frames.
+  report.stencilDiagnostic=await page.evaluate(async()=>{
+   const THREE=await import('three'),{PixelPipeline}=await import('./pixel-pipeline.js');
+   const g=window.__game,r=g.renderer,scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,.15,140);
+   scene.background=new THREE.Color(0x101010);scene.add(new THREE.AmbientLight(0xffffff,2));
+   let leaf,local;r.environment.group.traverse(o=>{if(o.isMesh&&o.material.userData.canopyLeaf)leaf=o.material;});
+   g.renderer.actors.get(g.playerId).group.traverse(o=>{if(o.isMesh&&o.material.stencilWrite)local=o.material;});
+   if(!leaf||!local)throw Error('Missing runtime stencil materials');
+   const actorMat=local.clone();actorMat.map=null;actorMat.color.setHex(0xeeb94d);
+   const hostileMat=new THREE.MeshBasicMaterial({color:0xff00ff}),trunkMat=new THREE.MeshBasicMaterial({color:0x432618});
+   const geometry=new THREE.PlaneGeometry(2,2);
+   function plane(mat,z,order){const m=new THREE.Mesh(geometry,mat);m.position.z=z;m.renderOrder=order;scene.add(m);return m;}
+   const leaves=plane(leaf,-3,20),actor=plane(actorMat,-5,10),hostile=plane(hostileMat,-4,0),trunk=plane(trunkMat,-4,0);
+   const pp=new PixelPipeline(r.gpu,scene,cam);pp.setSize(96,96);pp.uniforms.pixelStyle.value=0;pp.uniforms.vignette.value=0;
+   const oldLeaf=leaf.stencilWrite,oldShadow=r.gpu.shadowMap.needsUpdate,oldAuto=r.gpu.shadowMap.autoUpdate;
+   const sample=document.createElement('canvas');sample.width=sample.height=1;const ctx=sample.getContext('2d',{willReadFrequently:true});
+   const draw=(enabled,h=false,t=false,a=true,l=true,hostileZ=-4)=>{
+    leaf.stencilWrite=enabled;hostile.visible=h;hostile.position.z=hostileZ;trunk.visible=t;actor.visible=a;leaves.visible=l;
+    pp.render();ctx.drawImage(r.canvas,Math.floor(r.canvas.width/2),Math.floor(r.canvas.height/2),1,1,0,0,1,1);
+    return Array.from(ctx.getImageData(0,0,1,1).data.slice(0,3));
+   };
+   const same=(a,b)=>a.every((v,i)=>v===b[i]);
+   try{
+    r.gpu.shadowMap.autoUpdate=false;r.gpu.shadowMap.needsUpdate=false;
+    const actorOnly=draw(false,false,false,true,false),leafOnly=draw(false,false,false,false,true);
+    const enemyOnly=draw(false,true,false,false,false),trunkOnly=draw(false,false,true,false,false);
+    const masked=draw(true),unmasked=draw(false);
+    const nearerEnemy=draw(true,true),nearerTrunk=draw(true,false,true),farEnemy=draw(true,true,false,true,true,-6);
+    const afterActorLeaves=draw(true,false,false,false,true);
+    const visibleEnemy=draw(true,true,false,true,false);
+    const result={actorOnly,leafOnly,enemyOnly,trunkOnly,masked,unmasked,nearerEnemy,nearerTrunk,farEnemy,afterActorLeaves,visibleEnemy,
+     pass:!same(actorOnly,leafOnly)&&!same(enemyOnly,leafOnly)&&same(masked,actorOnly)&&same(unmasked,leafOnly)&&same(nearerEnemy,leafOnly)&&same(nearerTrunk,leafOnly)&&same(farEnemy,actorOnly)&&same(afterActorLeaves,leafOnly)&&same(visibleEnemy,enemyOnly),
+     scope:'Actual WebGL production materials/order and packed depth-stencil target; flat blocker geometry, center pixel, not game art or performance'};
+    return result;
+   }finally{leaf.stencilWrite=oldLeaf;r.gpu.shadowMap.needsUpdate=oldShadow;r.gpu.shadowMap.autoUpdate=oldAuto;pp.dispose();geometry.dispose();actorMat.dispose();hostileMat.dispose();trunkMat.dispose();r.pipeline.render();}
+  });
+  assert(report.stencilDiagnostic.pass,'Actual WebGL stencil: reveal only player pixels, preserve occluding hostile/trunk, clear between frames');
   // Compare real outdoor foliage with the new camera-only mask disabled/enabled.
   await page.evaluate(()=>window.__game.pause());
   const outdoor=await page.evaluate(async()=>{
    const Sim=await import('./shared.js'),THREE=await import('three'),g=window.__game,r=g.renderer,v=r.view;
-   const leaves=[];r.environment.group.traverse(o=>{if(o.isInstancedMesh&&o.material.userData.canopyTarget)leaves.push(o);});
+   const leaves=[];r.environment.group.traverse(o=>{if(o.isInstancedMesh&&o.material.userData.canopyLeaf)leaves.push(o);});
    const dirX=Math.sin(v.yaw),dirZ=Math.cos(v.yaw),distance=v.distance,horizontal=Math.cos(v.pitch)*distance;
    const ray=new THREE.Raycaster();r.scene.updateMatrixWorld(true);
    for(const t of g.world.trees){
@@ -116,7 +156,61 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
    await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=true);
    await settle();await capture('outdoor-canopy-after.png');const after=await frameTimes();
    report.canopyFrameTimes={before,after,scope:'Same fixture/quality/resolution, 12 actual RAF intervals each; SwiftShader only; not a hardware performance gate'};
-   assert(await page.evaluate(()=>window.__game.renderer.environment.canopy.target.value.w===1),'Local cutaway uniform enabled');
+   assert(await page.evaluate(()=>window.__game.renderer.environment.canopy.active===true),'Local stencil enabled');
+   // Place an existing real enemy model at controlled offsets along the
+   // camera/player sightline. Freeze the actual scene between renders. An
+   // unlit magenta ID material is used ONLY for a diagnostic count; normal
+   // screenshots below retain the game's original materials and lighting.
+   const negative=await page.evaluate(async()=>{
+    const THREE=await import('three'),g=window.__game,r=g.renderer,actor=r.actors.get(g.playerId)?.group,enemy=[...r.enemies.values()][0]?.group;
+    if(!actor||!enemy)return {status:'INCONCLUSIVE',reason:'No real actor or resident enemy group'};
+    const leaves=[];r.environment.group.traverse(o=>{if(o.isMesh&&o.material.userData.canopyLeaf)leaves.push(o);});
+    const leaf=leaves[0]?.material;if(!leaf)return {status:'INCONCLUSIVE',reason:'No leaf material'};
+    const old={position:enemy.position.clone(),visible:enemy.visible,leaf:leaf.stencilWrite,shadow:r.gpu.shadowMap.needsUpdate,auto:r.gpu.shadowMap.autoUpdate,
+      pixel:r.pipeline.uniforms.pixelStyle.value,vignette:r.pipeline.uniforms.vignette.value,hurt:r.pipeline.uniforms.hurt.value};
+    const original=new Map();enemy.traverse(o=>{if(o.isMesh)original.set(o,o.material);});
+    const id=new THREE.MeshBasicMaterial({color:new THREE.Color(.65,0,.65),fog:false,toneMapped:false});
+    const canvas=document.createElement('canvas');canvas.width=r.canvas.width;canvas.height=r.canvas.height;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const cameraDirection=r.camera3D.position.clone().sub(actor.position);cameraDirection.y=0;cameraDirection.normalize();
+    const right=new THREE.Vector3(cameraDirection.z,0,-cameraDirection.x),results=[],leafVisibility=leaves.map(o=>o.visible);
+    function pixels(mask,hideLeaves=false){
+     leaf.stencilWrite=mask;leaves.forEach((o,i)=>o.visible=!hideLeaves&&leafVisibility[i]);
+     r.pipeline.render();ctx.drawImage(r.canvas,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+     const set=new Set();for(let i=0;i<data.length;i+=4)if(data[i]>145&&data[i+1]<85&&data[i+2]>145&&Math.abs(data[i]-data[i+2])<12)set.add(i/4);return set;
+    }
+    try{
+     r.gpu.shadowMap.needsUpdate=false;r.gpu.shadowMap.autoUpdate=false;
+     r.pipeline.uniforms.pixelStyle.value=0;r.pipeline.uniforms.vignette.value=0;r.pipeline.uniforms.hurt.value=0;
+     enemy.visible=true;for(const o of original.keys())o.material=id;
+     for(const [forward,side] of [[.6,0],[.8,.5],[1.4,-.4],[-.7,.55]]){
+      enemy.position.copy(actor.position).addScaledVector(cameraDirection,forward).addScaledVector(right,side);
+      enemy.updateMatrixWorld(true);
+      const clear=pixels(false,true),off=pixels(false),on=pixels(true);
+      results.push({forward,side,uncovered:clear.size,off:off.size,on:on.size,newEnemyPixels:[...on].filter(i=>!off.has(i)).length,occludedByLeaves:[...clear].filter(i=>!off.has(i)).length});
+     }
+     const covered=results.some(v=>v.occludedByLeaves>10),leak=results.some(v=>v.newEnemyPixels>0);
+     return {status:leak?'FAIL':covered?'PASS':'INCONCLUSIVE',results,scope:'Actual resident enemy geometry in frozen outdoor world, diagnostic ID pixels; no gameplay teleport or visual acceptance claim'};
+    }finally{
+     for(const [o,m]of original)o.material=m;id.dispose();enemy.position.copy(old.position);enemy.visible=old.visible;enemy.updateMatrixWorld(true);
+     leaves.forEach((o,i)=>o.visible=leafVisibility[i]);leaf.stencilWrite=old.leaf;r.pipeline.uniforms.pixelStyle.value=old.pixel;r.pipeline.uniforms.vignette.value=old.vignette;r.pipeline.uniforms.hurt.value=old.hurt;r.gpu.shadowMap.needsUpdate=old.shadow;r.gpu.shadowMap.autoUpdate=old.auto;r.pipeline.render();
+    }
+   });
+   report.outdoorEnemyOcclusion=negative;
+   assert.notEqual(negative.status,'FAIL','Player cutaway must never add hostile ID pixels');
+   // Real night and phone-sized viewport comparisons at the same world point.
+   // This is viewport emulation; dedicated native touch tests remain separate.
+   async function pair(prefix){
+    await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=false);await settle();await capture(prefix+'-off.png');
+    await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=true);await settle();await capture(prefix+'-on.png');
+   }
+   await page.evaluate(()=>{window.__game.state.cycle.startHour=23;});
+   await page.waitForFunction(()=>window.__game.renderer.stats.environment.daylight<.04,null,{timeout:60000});
+   await pair('outdoor-night');
+   await page.evaluate(()=>{const g=window.__game;g.state.cycle.startHour=15;g.renderer.setQuality('low');});
+   await page.waitForFunction(()=>window.__game.renderer.stats.environment.daylight>.99&&window.__game.renderer.stats.tier==='low',null,{timeout:60000});
+   await page.setViewportSize({width:844,height:390});await settle();await pair('outdoor-landscape-low');
+   await page.setViewportSize({width:390,height:844});await settle();await pair('outdoor-portrait-low');
   }else report.canopyReview='INCONCLUSIVE: no candidate center ray hit a leaf; no outdoor before/after claim';
   assert.equal(report.errors.length,0,'No WebGL review page or shader errors');
   await context.close();

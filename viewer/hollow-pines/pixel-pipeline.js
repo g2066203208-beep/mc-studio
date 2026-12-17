@@ -92,12 +92,15 @@ export class PixelPipeline {
      minFilter: THREE.NearestFilter,
      magFilter: THREE.NearestFilter,
      depthBuffer: true,
-     stencilBuffer: false,
+     stencilBuffer: true,
      generateMipmaps: false,
    });
    this.target.texture.name = 'Hollow Pines linear beauty';
    this.target.texture.colorSpace = THREE.LinearSRGBColorSpace;
-   this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+   // A packed depth/stencil attachment lets the same beauty pass isolate the
+   // local survivor's visible opaque pixels without a second scene pass.
+   this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type);
+   this.target.depthTexture.format = THREE.DepthStencilFormat;
    this.target.depthTexture.name = 'Hollow Pines view depth';
    this.target.depthTexture.minFilter = this.target.depthTexture.magFilter = THREE.NearestFilter;
    this.uniforms = {

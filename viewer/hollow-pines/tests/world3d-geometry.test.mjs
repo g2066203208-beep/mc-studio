@@ -109,23 +109,36 @@ test('tree LOD preserves deterministic branch anchors, finite surfaces and the p
 });
 
 
-test('only foreground foliage receives the camera cutaway and the target resets', () => {
+test('canopy stencil isolates local opaque geometry, not shared material or other actors', () => {
  const world=simulation.createWorld(73013),environment=assets.buildWorld(THREE,world),state=simulation.createState(73013);
  const player=simulation.addPlayer(state,'cutaway','Cutaway QA');
- const camera=new THREE.PerspectiveCamera(38,1,.15,140),x=(player.x-world.width/2)*assets.SCALE,z=(player.y-world.height/2)*assets.SCALE;
- camera.position.set(x-5,14,z+8);camera.lookAt(x,1,z);camera.updateMatrixWorld(true);
- environment.update(0,1/60,state,player,camera);
- const u=environment.canopy.target;
- assert.equal(u.value.w,1);assert(u.value.z<0);
- const materials=new Set();environment.group.traverse(o=>{if(o.isMesh&&o.material.userData.canopyTarget)materials.add(o.material)});
- assert.equal(materials.size,1);
- const mat=[...materials][0];assert.equal(mat.userData.canopyTarget,u);
- assert.equal(mat.transparent,false);assert.equal(mat.depthWrite,true);
- const shader={uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>\n#include <project_vertex>',fragmentShader:'#include <common>\n#include <clipping_planes_fragment>'};
- mat.onBeforeCompile(shader);
- assert.equal(shader.uniforms.uCanopyTarget,u);assert(shader.vertexShader.includes('vCanopyView = mvPosition.xyz'));
- assert(shader.fragmentShader.includes('d<t-0.10'));assert(shader.fragmentShader.includes('discard'));
- environment.canopy.enabled=false;environment.update(0,1/60,state,player,camera);assert.equal(u.value.w,0);
- environment.canopy.enabled=true;environment.update(0,1/60,state,player,null);assert.equal(u.value.w,0);
- environment.dispose();
+ const camera=new THREE.PerspectiveCamera(38,1,.15,140);
+ const leaves=[],solids=[];environment.group.traverse(o=>{
+  if(!o.isMesh)return;
+  if(o.material.userData.canopyLeaf)leaves.push(o);else if(!o.material.transparent)solids.push(o);
+ });
+ assert(leaves.length>0&&solids.length>0);
+ const leaf=leaves[0].material;
+ assert(leaves.every(o=>o.material===leaf&&o.renderOrder===20&&o.castShadow));
+ assert.equal(leaf.transparent,false);assert.equal(leaf.depthWrite,true);
+ assert.equal(leaf.stencilFunc,THREE.NotEqualStencilFunc);assert.equal(leaf.stencilWriteMask,0);
+ assert.equal(leaf.stencilZPass,THREE.KeepStencilOp);
+ const local=assets.createSurvivor(THREE,player,true),remote=assets.createSurvivor(THREE,player,false),enemy=assets.createEnemy(THREE,{type:'stalker'});
+ let localMeshes=0;
+ local.group.traverse(o=>{
+  if(o.isGroup)assert.equal(o.renderOrder,0,'nested group ordering must not override mesh order');
+  if(!o.isMesh)return;localMeshes++;
+  assert.equal(o.renderOrder,10);assert.equal(o.material.stencilWrite,true);
+  assert.equal(o.material.stencilFunc,THREE.AlwaysStencilFunc);assert.equal(o.material.stencilZPass,THREE.ReplaceStencilOp);
+  assert.equal(o.material.stencilZFail,THREE.KeepStencilOp);assert.equal(o.material.stencilWriteMask,1);
+ });
+ assert(localMeshes>20);
+ for(const actor of [remote,enemy])actor.group.traverse(o=>{if(o.isMesh)solids.push(o);});
+ assert(solids.every(o=>o.renderOrder<10&&!o.material.stencilWrite),'world and other actors must not mark local stencil');
+ environment.setQuality({software:true});assert(leaves.every(o=>o.material===leaf));
+ environment.update(0,1/60,state,player,camera);assert.equal(environment.canopy.active,true);assert.equal(leaf.stencilWrite,true);
+ environment.canopy.enabled=false;environment.update(0,1/60,state,player,camera);assert.equal(leaf.stencilWrite,false);
+ environment.canopy.enabled=true;environment.update(0,1/60,state,player,null);assert.equal(leaf.stencilWrite,false);
+ environment.update(0,1/60,state,{...player,extracted:true},camera);assert.equal(leaf.stencilWrite,false);
+ local.dispose();remote.dispose();enemy.dispose();environment.dispose();
 });

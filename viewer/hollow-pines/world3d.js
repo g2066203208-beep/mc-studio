@@ -111,35 +111,33 @@ function needleTexture(){
  }
  return dataTexture(pixels,size,true);
 }
-// Camera-only opening in foreground leaves. Shadow geometry, trunks,
- // buildings, enemies and collision do not use this fragment mask.
+// Draw opaque terrain, structures and hostile actors first; then mark only
+// depth-passing local survivor fragments in stencil bit 0. Draw leaves last,
+// testing that bit. This preserves every non-player pixel (including enemies)
+// and never reveals a player through a nearer opaque trunk, wall or creature.
+// Shadows use the original foliage geometry and its regular shadow materials.
+const LOCAL_SURVIVOR_ORDER=10,CANOPY_LEAF_ORDER=20;
 function leafMaterial(){
  const m=windMaterial(new THREE.MeshLambertMaterial({map:needleTexture(),color:0xffffff,vertexColors:true,side:THREE.FrontSide}),.045);
- const windCompile=m.onBeforeCompile,target={value:new THREE.Vector4(0,0,0,0)};
- m.userData.canopyTarget=target;
- m.onBeforeCompile=shader=>{
-  windCompile(shader);shader.uniforms.uCanopyTarget=target;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCanopyView;').replace('#include <project_vertex>','#include <project_vertex>\nvCanopyView = mvPosition.xyz;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
- uniform vec4 uCanopyTarget;
- varying vec3 vCanopyView;
- // Ordered 4x4 screen-pixel threshold, never time-dependent noise.
- float canopyBayer(vec2 pixel){
-  vec2 a=mod(floor(pixel),2.0),b=mod(floor(pixel*0.5),2.0);
-  return (4.0*(2.0*mod(a.x+a.y,2.0)+a.y)+2.0*mod(b.x+b.y,2.0)+b.y+0.5)/16.0;
- }`).replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
- if(uCanopyTarget.w>0.5){
-  float d=-vCanopyView.z,t=-uCanopyTarget.z;
-  if(d>0.0 && t>0.0 && d<t-0.10){
-   vec2 offset=(vCanopyView.xy*(t/d)-uCanopyTarget.xy)/vec2(0.72,1.08);
-   float edge=1.0-smoothstep(0.78,1.48,length(offset));
-   float opening=edge*smoothstep(0.10,0.55,t-d);
-   if(opening>canopyBayer(gl_FragCoord.xy))discard;
-  }
- }`);
- };
- m.customProgramCacheKey=()=> 'forestwind-0.045-local-canopy-v1';
+ m.userData.canopyLeaf=true;
+ m.stencilWrite=false;m.stencilRef=1;m.stencilFunc=THREE.NotEqualStencilFunc;
+ m.stencilFuncMask=1;m.stencilWriteMask=0;
+ m.stencilFail=m.stencilZFail=m.stencilZPass=THREE.KeepStencilOp;
  return m;
+}
+function markLocalSurvivor(actor){
+ // Some weapon/accessory materials are shared with buildings and enemies.
+ // Never put a stencil write on the global material: clone only shared ones.
+ const shared=new Set(Object.values(materials())),clones=new Map();
+ actor.group.traverse(o=>{
+  if(!o.isMesh||o.material.transparent||!o.material.depthWrite)return;
+  let m=o.material;
+  if(shared.has(m)){if(!clones.has(m))clones.set(m,m.clone());m=clones.get(m);o.material=m;}
+  o.renderOrder=LOCAL_SURVIVOR_ORDER;
+  m.stencilWrite=true;m.stencilRef=1;m.stencilFunc=THREE.AlwaysStencilFunc;
+  m.stencilFuncMask=1;m.stencilWriteMask=1;
+  m.stencilFail=m.stencilZFail=THREE.KeepStencilOp;m.stencilZPass=THREE.ReplaceStencilOp;
+ });
 }
 // A closed, shallow fan of needle sprays. Serrated silhouettes are modelled geometry;
 // this is neither a billboard nor a smooth cone or ellipsoid covered in noise.
@@ -201,7 +199,7 @@ function makeForest(group,world,mats,wind){
  for(let variant=0;variant<3;variant++){
   const p=buildTreePrototype(world.seed+variant*109,variant),low=buildTreePrototype(world.seed+variant*109,variant,true),trunks=types[variant].map(t=>({matrix:t.matrix}));
   for(const m of chunkedInstances(group,p.bark,variant===1?mats.birch:mats.bark,trunks,true,42))m.userData.lowGeometry=low.bark;
-  if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],true,36))m.userData.lowGeometry=low.foliage;}else{p.foliage.dispose();low.foliage.dispose();}
+  if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],true,36)){m.userData.lowGeometry=low.foliage;m.renderOrder=CANOPY_LEAF_ORDER;}}else{p.foliage.dispose();low.foliage.dispose();}
  }
  return leaf;
 }
@@ -283,7 +281,7 @@ function applyEnvironmentQuality(group,options={}){
  for(const texture of textures){const value=1;if(texture.anisotropy!==value){texture.anisotropy=value;texture.needsUpdate=true;}}
 }
 function disposeOwned(group){const protectedGeometry=new Set(Object.values(GEO)),protectedMaterials=new Set(Object.values(materials())),protectedTextures=new Set(),disposeMaterials=new Set(),disposeTextures=new Set(),geometries=new Set();for(const material of protectedMaterials)for(const key of['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','bumpMap','aoMap'])if(material[key])protectedTextures.add(material[key]);group.traverse(o=>{for(const geo of[o.geometry,o.userData.nativeGeometry,o.userData.lowGeometry])if(geo&&!protectedGeometry.has(geo))geometries.add(geo);for(const material of[...(o.material?(Array.isArray(o.material)?o.material:[o.material]):[]),o.userData.nativeMaterial])if(material&&!protectedMaterials.has(material))disposeMaterials.add(material);});for(const[source,proxy]of group.userData.lambertMaterials||[]){LAMBERT_PROXIES.get(source)?.delete(proxy);if(LAMBERT_PROXIES.get(source)?.size===0)LAMBERT_PROXIES.delete(source);disposeMaterials.add(proxy);}for(const geo of geometries)geo.dispose();for(const material of disposeMaterials){for(const key of['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','bumpMap','aoMap'])if(material[key]&&!protectedTextures.has(material[key]))disposeTextures.add(material[key]);material.dispose();}for(const texture of disposeTextures)texture.dispose();group.removeFromParent();}
-export function buildEnvironment(scene,world){const group=new THREE.Group();group.name='runtime-forest';const mats=materials(),wind=[],cabins=[],moving=[];const terrain=groundMesh(group,world,mats),leaf=makeForest(group,world,mats,wind),canopy={enabled:true,target:leaf.userData.canopyTarget},canopyPoint=new THREE.Vector3();vegetation(group,world,mats,wind);for(const b of world.buildings||[])cabins.push(buildCabin(group,world,b,mats));const staticBatches=new Map();for(let i=0;i<(world.props||[]).length;i++){const p=world.props[i],asset=propGeometry(p.type,mats,world.seed+i*31),v=position(world,p.x,p.y);asset.position.set(v.x,propsHeight(world,p.x,p.y),v.z);asset.rotation.y=-(p.angle||0);if(p.type==='rock'){const size=(p.r||18)*SCALE;asset.scale.set(size,size,size);}asset.name=p.id||p.type;asset.updateMatrixWorld(true);if(['radio','generator'].includes(p.type)){group.add(asset);moving.push({asset,prop:p});}else{const key=Math.floor(v.x/16)+','+Math.floor(v.z/16);if(!staticBatches.has(key))staticBatches.set(key,new Batch(group));const staticBatch=staticBatches.get(key);asset.traverse(obj=>{if(!obj.isMesh)return;const list=staticBatch.parts.get(obj.material)||[];list.push(transformed(obj.geometry,obj.matrixWorld));staticBatch.parts.set(obj.material,list);});asset.traverse(obj=>{if(obj.isMesh)obj.geometry.dispose();});}}for(const batch of staticBatches.values())batch.finish(true);if(scene)scene.add(group);const cells=[];group.traverse(o=>{if(o.userData.forestCell)cells.push(o);});let doorAngle=0;return{group,terrain,cabins,canopy,setQuality:options=>applyEnvironmentQuality(group,options),update(dt,time,state,player,camera){for(const u of wind)u.value=time;const center=player?position(world,player.x,player.y):new THREE.Vector3();const cut=canopy.target.value;cut.w=0;if(canopy.enabled&&player&&camera?.matrixWorldInverse){canopyPoint.copy(center);canopyPoint.y=propsHeight(world,player.x,player.y)+.98;canopyPoint.applyMatrix4(camera.matrixWorldInverse);if(canopyPoint.z<-.15)cut.set(canopyPoint.x,canopyPoint.y,canopyPoint.z,1);}for(const cell of cells){const c=cell.userData.forestCell;cell.visible=Math.hypot(c.x-center.x,c.z-center.z)<(QUALITY.software?c.lowRange:c.range)+12.8;}for(const c of cabins){const b=c.bounds,inside=player&&player.x>b.x-14&&player.x<b.x+b.w+14&&player.y>b.y-14&&player.y<b.y+b.h+22,target=inside?0:1;c.fade=THREE.MathUtils.damp(c.fade,target,6,dt);c.roof.visible=c.fade>.02;for(const mesh of c.roofMeshes){mesh.material.opacity=c.fade;mesh.material.depthWrite=c.fade>.9;mesh.castShadow=c.fade>.6;}if(c.cutaway!==!!inside){c.cutaway=!!inside;for(const mesh of c.wallMeshes){mesh.material.clippingPlanes=inside?c.cutPlanes:null;mesh.material.needsUpdate=true;}}const targetAngle=state?.door?.hp<=0?-1.65:state?.door?.open?-PI*.55:0;c.door.rotation.y=THREE.MathUtils.damp(c.door.rotation.y,targetAngle,9,dt);c.door.visible=state?.door?.hp!==0;}for(const item of moving){if(item.prop.type==='generator'&&state?.progress?.generator)item.asset.rotation.z=Math.sin(time*75)*.0025;}},dispose(){disposeOwned(group);}};}
+export function buildEnvironment(scene,world){const group=new THREE.Group();group.name='runtime-forest';const mats=materials(),wind=[],cabins=[],moving=[];const terrain=groundMesh(group,world,mats),leaf=makeForest(group,world,mats,wind),canopy={enabled:true,active:false};vegetation(group,world,mats,wind);for(const b of world.buildings||[])cabins.push(buildCabin(group,world,b,mats));const staticBatches=new Map();for(let i=0;i<(world.props||[]).length;i++){const p=world.props[i],asset=propGeometry(p.type,mats,world.seed+i*31),v=position(world,p.x,p.y);asset.position.set(v.x,propsHeight(world,p.x,p.y),v.z);asset.rotation.y=-(p.angle||0);if(p.type==='rock'){const size=(p.r||18)*SCALE;asset.scale.set(size,size,size);}asset.name=p.id||p.type;asset.updateMatrixWorld(true);if(['radio','generator'].includes(p.type)){group.add(asset);moving.push({asset,prop:p});}else{const key=Math.floor(v.x/16)+','+Math.floor(v.z/16);if(!staticBatches.has(key))staticBatches.set(key,new Batch(group));const staticBatch=staticBatches.get(key);asset.traverse(obj=>{if(!obj.isMesh)return;const list=staticBatch.parts.get(obj.material)||[];list.push(transformed(obj.geometry,obj.matrixWorld));staticBatch.parts.set(obj.material,list);});asset.traverse(obj=>{if(obj.isMesh)obj.geometry.dispose();});}}for(const batch of staticBatches.values())batch.finish(true);if(scene)scene.add(group);const cells=[];group.traverse(o=>{if(o.userData.forestCell)cells.push(o);});let doorAngle=0;return{group,terrain,cabins,canopy,setQuality:options=>applyEnvironmentQuality(group,options),update(dt,time,state,player,camera){for(const u of wind)u.value=time;const center=player?position(world,player.x,player.y):new THREE.Vector3();canopy.active=!!(canopy.enabled&&player&&player.alive!==false&&!player.extracted&&camera);leaf.stencilWrite=canopy.active;for(const cell of cells){const c=cell.userData.forestCell;cell.visible=Math.hypot(c.x-center.x,c.z-center.z)<(QUALITY.software?c.lowRange:c.range)+12.8;}for(const c of cabins){const b=c.bounds,inside=player&&player.x>b.x-14&&player.x<b.x+b.w+14&&player.y>b.y-14&&player.y<b.y+b.h+22,target=inside?0:1;c.fade=THREE.MathUtils.damp(c.fade,target,6,dt);c.roof.visible=c.fade>.02;for(const mesh of c.roofMeshes){mesh.material.opacity=c.fade;mesh.material.depthWrite=c.fade>.9;mesh.castShadow=c.fade>.6;}if(c.cutaway!==!!inside){c.cutaway=!!inside;for(const mesh of c.wallMeshes){mesh.material.clippingPlanes=inside?c.cutPlanes:null;mesh.material.needsUpdate=true;}}const targetAngle=state?.door?.hp<=0?-1.65:state?.door?.open?-PI*.55:0;c.door.rotation.y=THREE.MathUtils.damp(c.door.rotation.y,targetAngle,9,dt);c.door.visible=state?.door?.hp!==0;}for(const item of moving){if(item.prop.type==='generator'&&state?.progress?.generator)item.asset.rotation.z=Math.sin(time*75)*.0025;}},dispose(){disposeOwned(group);}};}
 export function buildWorld(_THREE,world){const env=buildEnvironment(null,world);return{...env,update:(time,dt,state,player,camera)=>env.update(dt,time,state,player,camera)};}
 function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function limb(parent,mat,x,y,z,length,radius,endMat=null){const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);mesh(pivot,new THREE.CapsuleGeometry(radius,Math.max(.02,length-radius*2),4,7),mat,0,-length/2,0);if(endMat)mesh(pivot,GEO.sphere,endMat,0,-length,0,radius*.9,radius*.7,radius*.9);return pivot;}
@@ -353,5 +351,5 @@ function humanoid(palette={}){const mats=materials(),group=new THREE.Group(),bod
 
 function creature(kind,palette={}){const mats=materials(),group=new THREE.Group(),body=new THREE.Group();group.add(body);const skin=mats.bone.clone();skin.color.set(kind==='crawler'?0x70786d:0x71776a);const dark=mats.cloth.clone();dark.color.set(0x3a443d);const crawler=kind==='crawler',bodyY=crawler?.53:1.3;body.position.y=bodyY;mesh(body,GEO.sphere,skin,0,0,0,crawler?.3:.23,crawler?.24:.48,crawler?.55:.23);mesh(body,GEO.sphere,dark,0,.08,-.1,.24,crawler?.23:.43,.19);for(let i=0;i<5;i++)mesh(body,GEO.sphere,mats.bone,0,crawler?.2:.35-i*.13,crawler?-.28+i*.13:-.23,.055,.055,.07);const head=new THREE.Group();head.position.set(0,crawler?.06:.5,crawler?.49:.13);body.add(head);mesh(head,GEO.sphere,skin,0,0,0,.17,.22,.2);mesh(head,GEO.sphere,mats.black,0,-.055,.168,.115,.095,.04);mesh(head,GEO.sphere,mats.black,-.065,.045,.172,.04,.035,.025);mesh(head,GEO.sphere,mats.black,.065,.045,.172,.04,.035,.025);for(const x of[-.062,-.02,.02,.062])mesh(head,GEO.cone,mats.bone,x,-.027,.196,.014,.06,.012,0,0,PI);const limbs=[],lower=[];const pairs=crawler?3:2;for(let pair=0;pair<pairs;pair++)for(const side of[-1,1]){const z=crawler?-.32+pair*.34:0,y=crawler?0:pair===0?.33:-.34,x=side*(crawler?.26:pair===0?.25:.13),len=crawler?.4:pair===0?.64:.52;const l=limb(body,skin,x,y,z,len,crawler?.052:pair===0?.066:.075);l.rotation.z=side*(crawler?1.15:pair===0?.3:0);const knee=limb(l,skin,0,-len,0,crawler?.45:pair===0?.6:.5,.043);mesh(knee,GEO.sphere,mats.black,0,-(crawler?.44:.5),.06,.06,.045,.12);for(let claw=0;claw<3;claw++)mesh(knee,GEO.cone,mats.black,(claw-1)*.034,-(crawler?.44:.5),.14,.012,.13,.012,PI/2);limbs.push(l);lower.push(knee);}return{group,body,head,limbs,lower,phase:0,update(p,dt,time){const speed=p._renderSpeed??(p.alive?35:0),amount=clamp(speed/60,0,1.4);this.phase+=dt*(6+amount*5);body.position.y=bodyY+Math.sin(this.phase*2)*.025*amount;head.rotation.z=Math.sin(time*1.6+(String(p.id).length))*.11;head.rotation.x=-.1+Math.sin(time*.85)*.06;for(let i=0;i<limbs.length;i++){const swing=Math.sin(this.phase+i*PI+(i>1?PI*.6:0));limbs[i].rotation.x=swing*(crawler?.62:.5)*amount+(crawler?.2:i<2?-.15:0);lower[i].rotation.x=(crawler?-.8:0)+Math.max(0,-swing)*.65*amount;}if(p.attackCd>1){body.rotation.x=-.26;head.rotation.x=-.3;}else body.rotation.x=crawler?.1:.08;if(p.alive===false){body.rotation.z=PI/2;body.position.y=.16;}else body.rotation.z=Math.sin(this.phase)*.03;}};}
 export function buildActor(kind='survivor',palette={}){const actor=kind==='survivor'||kind==='player'||kind==='human'?humanoid(palette):creature(kind,palette);actor.group.name=`actor-${kind}`;actor.dispose=()=>disposeOwned(actor.group);return actor;}
-export function createSurvivor(_THREE,p={},isLocal=false){return buildActor('survivor',{coat:isLocal?0xf0d59b:0x91c7c4});}
+export function createSurvivor(_THREE,p={},isLocal=false){const actor=buildActor('survivor',{coat:isLocal?0xf0d59b:0x91c7c4});if(isLocal)markLocalSurvivor(actor);return actor;}
 export function createEnemy(_THREE,e={}){return buildActor(e.type||'stalker');}
