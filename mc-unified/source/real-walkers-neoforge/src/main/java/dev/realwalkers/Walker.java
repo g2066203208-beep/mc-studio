@@ -49,6 +49,9 @@ public final class Walker extends PathfinderMob {
    private static final EntityDataAccessor<String> NPC_SKIN_KEY = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.STRING);
    private static final EntityDataAccessor<Boolean> LAWFULLY_RESTRAINED = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.BOOLEAN);
    private static final EntityDataAccessor<Boolean> DUEL_VISUAL = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.BOOLEAN);
+   private static final java.util.List<EntityDataAccessor<Long>> NPC_PARTS =
+       java.util.stream.IntStream.range(0,NpcPerformance.Part.values().length)
+         .mapToObj(i->SynchedEntityData.defineId(Walker.class,EntityDataSerializers.LONG)).toList();
    private UUID duelOpponent;
    private long duelAt;
    private Object oldNativeAttack;
@@ -128,6 +131,7 @@ public final class Walker extends PathfinderMob {
       var1.define(NPC_SKIN_KEY, "");
       var1.define(ANGEL_WINGS, 0);
       var1.define(UNDEAD_STAGE, 0);
+      for(var key:NPC_PARTS)var1.define(key,0L);
    }
 
    public boolean isLawfullyRestrained() {
@@ -145,6 +149,10 @@ public final class Walker extends PathfinderMob {
    public long npcPerformance() {return this.entityData.get(NPC_PERFORMANCE);}
 
    public void setNpcPerformance(long packed) {this.entityData.set(NPC_PERFORMANCE, packed);}
+
+   public long npcPerformancePart(NpcPerformance.Part part){return this.entityData.get(NPC_PARTS.get(part.ordinal()));}
+
+   public void setNpcPerformancePart(NpcPerformance.Part part,long packed){this.entityData.set(NPC_PARTS.get(part.ordinal()),packed);}
 
    public boolean nativePerformanceHandsBusy() {return this.greetingGesture()!=SocialGesture.NONE||this.duelOpponent!=null||this.entityData.get(DUEL_VISUAL);}
 

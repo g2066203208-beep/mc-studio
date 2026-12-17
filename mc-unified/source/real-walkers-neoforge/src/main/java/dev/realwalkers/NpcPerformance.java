@@ -6,9 +6,10 @@ public final class NpcPerformance {
   BREATHE,SHIFT_WEIGHT,LOOK_AROUND,STRETCH,EXPLAIN,LISTEN,AGREE,DISAGREE,OFFER,INSPECT,
   COUNT,WRAP,WIPE,CHECK_EQUIPMENT,SCAN,LISTEN_ALERT,RECOVER,COMPOSE,THANK,BECKON
  }
+ public enum Part{HEAD,FACE,BODY,RIGHT_ARM,LEFT_ARM,RIGHT_LEG,LEFT_LEG}
  public enum Mood{CALM,FRIENDLY,CONCERNED,STERN,TIRED}
  public record Pose(float headX,float headY,float headZ,float bodyX,float bodyY,float bodyZ,
-                    float rightX,float rightY,float rightZ,float leftX,float leftY,float leftZ,float mouth,float brow){}
+                    float rightX,float rightY,float rightZ,float leftX,float leftY,float leftZ,float rightLegX,float rightLegZ,float leftLegX,float leftLegZ,float mouth,float brow){}
  private record Rhythm(float prep,float stroke,float rest,float second,float emphasis,int duration){}
  private static final Rhythm[] RHYTHMS={
   new Rhythm(.14f,.34f,.67f,0,1,46), new Rhythm(.22f,.44f,.72f,0,.85f,62),
@@ -19,6 +20,7 @@ public final class NpcPerformance {
  };
  public static final int COUNT=Action.values().length*Mood.values().length*RHYTHMS.length;
  private static final int STRIDE=1024;
+ private static final Pose REST=new Pose(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
  private static final Mood[] MOODS=Mood.values();
  private static final Action[] ACTIONS=Action.values();
  public static int code(Action a,Mood m,int rhythm){return 1+a.ordinal()*50+m.ordinal()*10+Math.floorMod(rhythm,10);}
@@ -36,7 +38,7 @@ public final class NpcPerformance {
   return q*q*(3-2*q);
  }
  public static Pose sample(int code,float tick){
-  if(code<1||code>COUNT||tick<=0||tick>=duration(code))return new Pose(0,0,0,0,0,0,0,0,0,0,0,0,0,0);
+  if(code<1||code>COUNT||tick<=0||tick>=duration(code))return REST;
   var r=rhythm(code);float t=tick/r.duration;
   float env=peak(t,0,.5f,1), main=peak(t,r.prep*.35f,r.stroke,r.rest);
   float repeat=r.second==0?0:.67f*peak(t,r.rest*.83f,r.second,1);
@@ -72,6 +74,37 @@ public final class NpcPerformance {
    case STERN->{mouth-=.37f*env;brow-=.32f*env;bz+=.045f*env;rx-=.055f*env;}
    case TIRED->{mouth-=.1f*env;hx+=.15f*env;bx+=.13f*env;brow-=.16f*env;lx+=.06f*env;}
   }
-  return new Pose(hx,hy,hz,bx,by,bz,rx,ry,rz,lx,ly,lz,mouth,brow);
+  float legX=0,legZ=0,otherX=0,otherZ=0;
+  switch(action(code)){
+   case SHIFT_WEIGHT->{legZ=-.10f*u;otherZ=.12f*u;legX=.11f*a;}
+   case STRETCH->{legX=.20f*a;otherX=-.08f*a;legZ=-.08f*a;otherZ=.08f*a;}
+   case CHECK_EQUIPMENT,INSPECT->{legX=.10f*a;otherX=-.06f*a;}
+   case SCAN,LISTEN_ALERT->{legZ=-.095f*a;otherZ=.08f*a;}
+   case RECOVER->{legX=.13f*a;otherX=.095f*a;legZ=-.034f*a;otherZ=.034f*a;}
+   case THANK->{legX=.12f*a;otherX=-.1f*a;}
+   case WIPE->{legX=.12f*a;otherZ=.074f*a;}
+   case COMPOSE->{legX=-.05f*a;otherX=.065f*a;}
+   default->{}
+  }
+  return new Pose(hx,hy,hz,bx,by,bz,rx,ry,rz,lx,ly,lz,legX,legZ,otherX,otherZ,mouth,brow);
+ }
+ public static boolean active(long token,long now){
+  int id=unpack(token);return id!=0&&now-start(token)<duration(id);
+ }
+ private static Pose track(long global,long[] tracks,Part p,long tick,float partial){
+  long own=tracks[p.ordinal()];long token=active(own,tick)?own:global;
+  int id=unpack(token);return id==0?REST:sample(id,(float)(tick-start(token))+partial);
+ }
+ public static Pose mix(long global,long[] tracks,long tick,float partial){
+  if(tracks.length!=7)throw new IllegalArgumentException("seven body tracks required");
+  var h=track(global,tracks,Part.HEAD,tick,partial);
+  var f=track(global,tracks,Part.FACE,tick,partial);
+  var b=track(global,tracks,Part.BODY,tick,partial);
+  var a=track(global,tracks,Part.RIGHT_ARM,tick,partial);
+  var aa=track(global,tracks,Part.LEFT_ARM,tick,partial);
+  var l=track(global,tracks,Part.RIGHT_LEG,tick,partial);
+  var ll=track(global,tracks,Part.LEFT_LEG,tick,partial);
+  return new Pose(h.headX,h.headY,h.headZ,b.bodyX,b.bodyY,b.bodyZ,a.rightX,a.rightY,a.rightZ,
+                  aa.leftX,aa.leftY,aa.leftZ,l.rightLegX,l.rightLegZ,ll.leftLegX,ll.leftLegZ,f.mouth,f.brow);
  }
 }

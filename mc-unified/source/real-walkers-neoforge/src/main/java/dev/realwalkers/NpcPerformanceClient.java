@@ -8,27 +8,39 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 /** Renders a small mouth and brow layer without replacing the user's skin or native eye/blink frames. */
 public final class NpcPerformanceClient {
+ private static final NpcPerformance.Part[] PARTS=NpcPerformance.Part.values();
  private static final RenderType INK=RenderType.entityCutoutNoCull(ResourceLocation.withDefaultNamespace("textures/misc/white.png"));
  private static NpcPerformance.Pose pose(Walker npc,float partial){
   if(!npc.isAlive()||npc.isSleeping()||npc.isPassenger()||npc.isLawfullyRestrained()||npc.isInWater()||npc.isInvisible()||
      npc.distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition())>42*42)return null;
-  var token=npc.npcPerformance();int id=NpcPerformance.unpack(token);if(id==0)return null;
-  float age=(float)(npc.level().getGameTime()-NpcPerformance.start(token))+partial;if(age<0||age>=NpcPerformance.duration(id))return null;
-  return NpcPerformance.sample(id,age);
+  var token=npc.npcPerformance();long now=npc.level().getGameTime();boolean show=NpcPerformance.active(token,now);
+  long[] partTokens=new long[PARTS.length];
+  for(var p:PARTS){long t=npc.npcPerformancePart(p);partTokens[p.ordinal()]=t;show|=NpcPerformance.active(t,now);}
+  return show?NpcPerformance.mix(token,partTokens,now,partial):null;
  }
  public static void motion(Walker npc,HumanoidModel<?> m,float partial){
   var p=pose(npc,partial);if(p==null)return;
   boolean moving=npc.walkAnimation.speed(partial)>.23f;
-  boolean hands=!npc.nativePerformanceHandsBusy()&&!npc.isUsingItem()&&!npc.swinging&&!moving;
+  boolean hands=!npc.nativePerformanceHandsBusy();
   float strength=moving?.35f:1;
   m.head.xRot+=p.headX()*strength;m.head.yRot+=p.headY()*strength;m.head.zRot+=p.headZ()*strength;m.hat.copyFrom(m.head);
   if(!moving&&!npc.isUsingItem()){m.body.xRot+=p.bodyX();m.body.yRot+=p.bodyY();m.body.zRot+=p.bodyZ();}
   if(hands){
-   if(npc.getMainHandItem().isEmpty()){m.rightArm.xRot+=p.rightX();m.rightArm.yRot+=p.rightY();m.rightArm.zRot+=p.rightZ();}
-   if(npc.getOffhandItem().isEmpty()){m.leftArm.xRot+=p.leftX();m.leftArm.yRot+=p.leftY();m.leftArm.zRot+=p.leftZ();}
+   boolean dominantRight=npc.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT;
+   var used=npc.getUsedItemHand();
+   boolean usingRight=npc.isUsingItem()&&((used==net.minecraft.world.InteractionHand.MAIN_HAND)==dominantRight);
+   boolean swingingRight=npc.swinging&&((npc.swingingArm==net.minecraft.world.InteractionHand.MAIN_HAND)==dominantRight);
+   boolean freeRight=(dominantRight?npc.getMainHandItem():npc.getOffhandItem()).isEmpty();
+   boolean freeLeft=(dominantRight?npc.getOffhandItem():npc.getMainHandItem()).isEmpty();
+   if(freeRight&&!usingRight&&!swingingRight){m.rightArm.xRot+=p.rightX();m.rightArm.yRot+=p.rightY();m.rightArm.zRot+=p.rightZ();}
+   if(freeLeft&&(!npc.isUsingItem()||usingRight)&&(!npc.swinging||swingingRight)){m.leftArm.xRot+=p.leftX();m.leftArm.yRot+=p.leftY();m.leftArm.zRot+=p.leftZ();}
+  }
+  if(!moving&&npc.onGround()){
+   m.rightLeg.xRot+=p.rightLegX();m.rightLeg.zRot+=p.rightLegZ();
+   m.leftLeg.xRot+=p.leftLegX();m.leftLeg.zRot+=p.leftLegZ();
   }
   if(m instanceof PlayerModel<?> skin){
-   skin.jacket.copyFrom(m.body);skin.rightSleeve.copyFrom(m.rightArm);skin.leftSleeve.copyFrom(m.leftArm);
+   skin.jacket.copyFrom(m.body);skin.rightSleeve.copyFrom(m.rightArm);skin.leftSleeve.copyFrom(m.leftArm);skin.leftPants.copyFrom(m.leftLeg);skin.rightPants.copyFrom(m.rightLeg);
   }
  }
  public static void face(Walker npc,HumanoidModel<?> m,float partial,PoseStack stack,MultiBufferSource buffers,int light){
