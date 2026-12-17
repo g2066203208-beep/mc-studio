@@ -81,10 +81,14 @@ public final class PlayerStorefrontLongPlay{
    case 10->walk(mc,f.shelf.north(),3,now);
    case 3->{if(mc.player.getInventory().getItem(1).isEmpty()){finish(mc,false);return;}select(mc,1);sneak(mc,true);last=now;phase=4;}
    case 4->{use(mc,f.shelf);last=now;phase=5;}
-   case 5->{if(cycle==0){select(mc,2);use(mc,f.shelf);phase=11;}else{phase=12;}last=now;}
+   case 5->{fixtureCheck(mc,"shelf-stock");phase=15;last=now;}
+   case 15->{if(outcome==null)return;outcome=null;
+    if(cycle==0){select(mc,2);use(mc,f.shelf);phase=11;}else{phase=12;}last=now;}
    case 11->{phase=12;last=now;}
    case 12->{sneak(mc,false);select(mc,0);last=now;phase=6;}
-   case 6->{use(mc,f.shelf);last=now;phase=7;latest=now;}
+   case 6->{use(mc,f.shelf);last=now;phase=16;}
+   case 16->{fixtureCheck(mc,"take");phase=17;last=now;}
+   case 17->{if(outcome==null)return;outcome=null;phase=7;latest=now;}
    case 7->walk(mc,f.till.north(),8,now);
    case 8->{use(mc,f.till);last=now;phase=9;}
    case 9->{ask(mc,cycle+1);last=now;phase=13;}
@@ -110,6 +114,18 @@ public final class PlayerStorefrontLongPlay{
   try(var img=Screenshot.takeScreenshot(mc.getMainRenderTarget())){
    img.writeToFile(Path.of("/tmp/godone-player-shop/live/春明城-商铺结账实机.png"));
   }catch(Exception ex){System.out.println("GODONE_SHOP_LONG_PHOTO_FAILED "+ex);}
+ }
+ static void fixtureCheck(Minecraft mc,String stage){
+  outcome=null;var f=fixture;mc.getSingleplayerServer().execute(()->{
+   var p=mc.getSingleplayerServer().getPlayerList().getPlayer(f.buyer);
+   if(p==null){outcome=new Outcome(false,stage+" player missing");return;}
+   var l=p.serverLevel();var shelf=l.getBlockEntity(f.shelf);
+   var label=shelf instanceof MarketShelf.Shelf s?s.label(1):"missing shelf";var due=PhysicalShelfSale.due(p);
+   boolean ok=stage.equals("take")?due.filter(q->q.cost()==3).isPresent()&&p.getMainHandItem().is(Items.BREAD):
+      !label.contains("售罄")&&!label.equals("未设商品")&&!label.equals("missing shelf");
+   outcome=new Outcome(ok,stage+" actual="+label+" due="+due.map(PhysicalShelfSale.Due::cost).orElse(0)
+     +" item="+p.getMainHandItem().getHoverName().getString()+" at="+p.blockPosition());
+  });
  }
  static void ask(Minecraft mc,int paid){
   outcome=null;var f=fixture;

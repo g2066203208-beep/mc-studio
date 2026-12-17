@@ -187,6 +187,19 @@ public final class MarketShelf extends BaseEntityBlock {
  }
  @EventBusSubscriber(modid="realwalkers")
  public static class ServerEvents{
+  @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.HIGH)
+  public static void manageRealClick(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
+   if(e.getHand()!=InteractionHand.MAIN_HAND||!e.getEntity().isShiftKeyDown()||
+      e.getEntity().getMainHandItem().isEmpty()||!(e.getEntity() instanceof ServerPlayer p)||p.isSpectator()||
+      !e.getPos().closerToCenterThan(p.position(),4.5))return;
+   var level=p.serverLevel();var state=level.getBlockState(e.getPos());
+   if(!state.is(BLOCK))return;
+   // Vanilla otherwise skips a block's item-interaction when sneaking with an item.
+   var result=BLOCK.useItemOn(p.getMainHandItem(),state,level,e.getPos(),p,InteractionHand.MAIN_HAND,e.getHitVec());
+   if(result==ItemInteractionResult.CONSUME||result==ItemInteractionResult.SUCCESS){
+    e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);
+   }
+  }
   @SubscribeEvent public static void protect(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
    if(e.getLevel().getBlockEntity(e.getPos()) instanceof Shelf h && h.owner!=null && !h.owner.equals(e.getPlayer().getUUID()))e.setCanceled(true);
   }

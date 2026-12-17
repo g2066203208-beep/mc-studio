@@ -70,9 +70,9 @@ public final class PlayerStorefrontWitness{
    var state=l.getBlockState(shelf);var pick=hit(shelf,Direction.NORTH);
    MarketShelf.BLOCK.setPlacedBy(l,shelf,state,p,ItemStack.EMPTY);
    hand(p,new ItemStack(net.minecraft.world.item.Items.BREAD,2));p.setShiftKeyDown(true);
-   state.useItemOn(p.getMainHandItem(),l,p,InteractionHand.MAIN_HAND,pick);
+   click(p,shelf);
    yes(p.getMainHandItem().getCount()==1,"no actual stock removed");
-   hand(p,new ItemStack(coin,3));state.useItemOn(p.getMainHandItem(),l,p,InteractionHand.MAIN_HAND,pick);
+   hand(p,new ItemStack(coin,3));click(p,shelf);
    yes(p.getMainHandItem().getCount()==3,"price setting consumed money");
    var barrel=(BarrelBlockEntity)l.getBlockEntity(till);
    p.setShiftKeyDown(false);hand(p,ItemStack.EMPTY);
@@ -84,9 +84,9 @@ public final class PlayerStorefrontWitness{
    click(p,till);yes(inv.getItem(8).getCount()==3&&barrel.countItem(coin)==3,"repeat altered balances");
    hand(p,ItemStack.EMPTY);state.useWithoutItem(l,p,pick);yes(p.getMainHandItem().isEmpty(),"sold out");
    p.setShiftKeyDown(true);hand(p,new ItemStack(net.minecraft.world.item.Items.BREAD));
-   state.useItemOn(p.getMainHandItem(),l,p,InteractionHand.MAIN_HAND,pick);
+   click(p,shelf);
    p.setShiftKeyDown(false);state.useWithoutItem(l,p,pick);yes(PhysicalShelfSale.due(p).isPresent(),"restock");
-   p.setShiftKeyDown(true);state.useItemOn(p.getMainHandItem(),l,p,InteractionHand.MAIN_HAND,pick);
+   p.setShiftKeyDown(true);click(p,shelf);
    yes(p.getMainHandItem().isEmpty()&&PhysicalShelfSale.due(p).isEmpty()&&barrel.countItem(coin)==3,"return changed balances");
    p.setShiftKeyDown(false);click(p,till);yes(!PlayerStorefront.at(l,till).open(),"close");
    state.useWithoutItem(l,p,pick);yes(p.getMainHandItem().isEmpty(),"closed shop sold goods");
