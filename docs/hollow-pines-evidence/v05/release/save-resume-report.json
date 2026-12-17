@@ -1,0 +1,27 @@
+{
+  "scope": "Real Chromium localStorage, UI confirmation and page reload; isolated test profile, not cross-device/cloud saves.",
+  "saved": {
+    "time": 4.9166666666666545,
+    "seed": 42,
+    "phase": "explore",
+    "rng": 1514614019,
+    "enemyCount": 18
+  },
+  "restored": {
+    "time": 4.9166666666666545,
+    "seed": 42,
+    "phase": "explore",
+    "rng": 1514614019,
+    "enemyCount": 18
+  },
+  "nightRestore": {
+    "mode": "solo",
+    "paused": true,
+    "daylight": 0,
+    "phase": "night",
+    "cameraError": 4.971419531740839e-14,
+    "lastHp": 100,
+    "hp": 100
+  },
+  "passed": true
+}

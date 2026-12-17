@@ -1,0 +1,1690 @@
+{
+  "url": "http://127.0.0.1:8772/hollow-pines/",
+  "externalWebRTC": {
+    "status": "PASS",
+    "scope": "Two isolated Chromium contexts, public PeerJS signalling, real WebRTC data channel. Does not establish every cross-device/NAT combination.",
+    "startedAt": "2026-12-17T06:38:11.535Z",
+    "realDataChannel": true,
+    "distinctPlayerIds": [
+      "host",
+      "p-da4p9uvb"
+    ],
+    "remoteMovementDistance": 132.37683261617093,
+    "sharedPickupExactlyOnce": true,
+    "host": {
+      "mode": "online",
+      "inspect": {
+        "mode": "online",
+        "paused": false,
+        "roomCode": "7LP4JJ",
+        "connectionStatus": "connected",
+        "playerId": "host",
+        "players": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "x": 1065.385156282043,
+            "y": 985.9957787734595,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          },
+          {
+            "id": "p-da4p9uvb",
+            "name": "CI 真实队友",
+            "x": 1064.37366804529,
+            "y": 1002.0984369466673,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          }
+        ],
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        },
+        "phase": "explore",
+        "time": 10.786800000000042,
+        "peers": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "host": true,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          },
+          {
+            "id": "p-da4p9uvb",
+            "name": "CI 真实队友",
+            "host": false,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          }
+        ]
+      },
+      "role": "host",
+      "peerOpen": true,
+      "peerDisconnected": false,
+      "connections": [
+        {
+          "transport": "data",
+          "open": true,
+          "reliable": true,
+          "connectionState": "connected",
+          "iceConnectionState": "connected",
+          "signalingState": "stable",
+          "iceGatheringState": "complete",
+          "candidatePairs": [
+            {
+              "state": "succeeded",
+              "nominated": true,
+              "bytesSent": 947890,
+              "bytesReceived": 47563,
+              "currentRoundTripTime": 0.001,
+              "localType": "host",
+              "remoteType": "host",
+              "protocol": "udp"
+            }
+          ]
+        }
+      ],
+      "transportAudit": {
+        "opened": false,
+        "channels": [
+          {
+            "label": "_PEERJSTEST",
+            "state": "closed",
+            "opened": false
+          }
+        ]
+      },
+      "message": ""
+    },
+    "guest": {
+      "mode": "online",
+      "inspect": {
+        "mode": "online",
+        "paused": false,
+        "roomCode": "7LP4JJ",
+        "connectionStatus": "connected",
+        "playerId": "p-da4p9uvb",
+        "players": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "x": 1065.385156282043,
+            "y": 985.9957787734595,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          },
+          {
+            "id": "p-da4p9uvb",
+            "name": "CI 真实队友",
+            "x": 1064.37366804529,
+            "y": 1002.0984369466673,
+            "hp": 100,
+            "weapon": "shotgun",
+            "downed": false
+          }
+        ],
+        "progress": {
+          "fuel": 0,
+          "fuse": 0,
+          "generator": false,
+          "radio": false,
+          "signal": 0,
+          "extract": 0,
+          "extracted": []
+        },
+        "phase": "explore",
+        "time": 10.720800000000043,
+        "peers": [
+          {
+            "id": "host",
+            "name": "CI 守夜人",
+            "host": true,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          },
+          {
+            "id": "p-da4p9uvb",
+            "name": "CI 真实队友",
+            "host": false,
+            "hp": 100,
+            "downed": false,
+            "extracted": false
+          }
+        ]
+      },
+      "role": "guest",
+      "peerOpen": true,
+      "peerDisconnected": false,
+      "connections": [
+        {
+          "transport": "data",
+          "open": true,
+          "reliable": true,
+          "connectionState": "connected",
+          "iceConnectionState": "connected",
+          "signalingState": "stable",
+          "iceGatheringState": "complete",
+          "candidatePairs": [
+            {
+              "state": "succeeded",
+              "nominated": true,
+              "bytesSent": 47563,
+              "bytesReceived": 947890,
+              "currentRoundTripTime": 0,
+              "localType": "host",
+              "remoteType": "host",
+              "protocol": "udp"
+            }
+          ]
+        }
+      ],
+      "transportAudit": {
+        "opened": true,
+        "channels": [
+          {
+            "label": "_PEERJSTEST",
+            "state": "closed",
+            "opened": false
+          },
+          {
+            "label": "dc_ljzxs35n8z",
+            "state": "open",
+            "opened": true
+          }
+        ]
+      },
+      "message": ""
+    }
+  },
+  "checks": [
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 720,
+      "height": 450,
+      "colors": 1578,
+      "range": 185
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1167,
+      "triangles": 176626,
+      "terrainVertices": 0
+    },
+    {
+      "name": "local survivor locator draws only behind real depth occlusion, hidden in menu",
+      "passed": true,
+      "clear": 0,
+      "occluded": 120,
+      "menuHidden": true
+    },
+    {
+      "name": "warm default day is the real shared environment",
+      "passed": true,
+      "environment": {
+        "hour": 15.09,
+        "phase": "day",
+        "daylight": 1,
+        "rain": 0,
+        "threat": 0.025
+      },
+      "renderer": {
+        "fps": 3.1,
+        "frameMs": 323,
+        "drawCalls": 304,
+        "triangles": 175414,
+        "geometries": 106,
+        "textures": 21,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "auto",
+        "tier": "low",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.09,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.025
+        }
+      },
+      "cycle": {
+        "secondsPerDay": 720,
+        "startHour": 15,
+        "weatherPeriod": 240
+      }
+    },
+    {
+      "name": "labelled preview continuously reaches the real night renderer",
+      "passed": true,
+      "environment": {
+        "hour": 23.24,
+        "phase": "night",
+        "daylight": 0.039,
+        "rain": 0,
+        "threat": 0.818
+      },
+      "cycle": {
+        "secondsPerDay": 720,
+        "startHour": 23,
+        "weatherPeriod": 240
+      }
+    },
+    {
+      "name": "pixel toggle preserves real 3D",
+      "passed": true
+    },
+    {
+      "name": "seed UI regenerates the rendered geometry and simulation world",
+      "passed": true,
+      "original": {
+        "seed": 73013,
+        "cabin": {
+          "x": 1149,
+          "y": 908,
+          "label": "守林人小屋"
+        },
+        "firstTree": {
+          "id": "tree-0",
+          "x": 1137,
+          "y": 199,
+          "r": 11,
+          "canopy": 66.71050694072619,
+          "variant": 1,
+          "elevation": 1.497006297447574
+        }
+      },
+      "changed": {
+        "seed": 42,
+        "cabin": {
+          "x": 1283,
+          "y": 874,
+          "label": "守林人小屋"
+        },
+        "firstTree": {
+          "id": "tree-0",
+          "x": 1171,
+          "y": 1435,
+          "r": 11,
+          "canopy": 55.74635050143115,
+          "variant": 0,
+          "elevation": 1.3468533031011556
+        },
+        "renderSeed": 42
+      }
+    },
+    {
+      "name": "desktop objective and field HUD readable in CSS pixels",
+      "passed": true,
+      "objective": 14,
+      "hints": 12,
+      "inventory": 12
+    },
+    {
+      "name": "keyboard moves actual player",
+      "passed": true,
+      "distance": 25.57173849449987
+    },
+    {
+      "name": "flashlight toggles",
+      "passed": true
+    },
+    {
+      "name": "supply location walkable",
+      "passed": true
+    },
+    {
+      "name": "keyboard E picks real shared loot",
+      "passed": true
+    },
+    {
+      "name": "short keyboard fire tap consumes exactly one shell",
+      "passed": true
+    },
+    {
+      "name": "reload starts and completes after real simulation time with ammo conservation",
+      "passed": true,
+      "simulationSeconds": 1.86666666666666,
+      "wallSeconds": 1.8731999999999824
+    },
+    {
+      "name": "solo pause freezes simulation",
+      "passed": true
+    },
+    {
+      "name": "single-player saves actual picked-up supplies and ammunition",
+      "passed": true
+    },
+    {
+      "name": "saved journey is offered after a real page reload",
+      "passed": true
+    },
+    {
+      "name": "cancelling a new journey preserves the existing save",
+      "passed": true
+    },
+    {
+      "name": "reload restores the complete single-player state and waits safely for resume",
+      "passed": true,
+      "time": 4.9166666666666545,
+      "seed": 42,
+      "phase": "explore",
+      "rng": 1514614019,
+      "enemyCount": 18
+    },
+    {
+      "name": "restored journey advances only after pressing resume",
+      "passed": true
+    },
+    {
+      "name": "AI demonstration and its background event preserve the single-player save",
+      "passed": true
+    },
+    {
+      "name": "damaged primary save offers recovery from the last valid backup",
+      "passed": true
+    },
+    {
+      "name": "backup can be restored through the normal continue control",
+      "passed": true,
+      "time": 5.966666666666651,
+      "seed": 42
+    },
+    {
+      "name": "night save restores its lighting and position immediately before resuming",
+      "passed": true,
+      "mode": "solo",
+      "paused": true,
+      "daylight": 0,
+      "phase": "night",
+      "cameraError": 4.971419531740839e-14,
+      "lastHp": 100,
+      "hp": 100
+    },
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 844,
+      "height": 390,
+      "colors": 1619,
+      "range": 188
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1167,
+      "triangles": 191827,
+      "terrainVertices": 0
+    },
+    {
+      "name": "mobile landscape menu play-solo reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "play-solo",
+          "x": 22,
+          "y": 210.359375,
+          "w": 340,
+          "h": 50,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape menu watch-demo reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "watch-demo",
+          "x": 22,
+          "y": 268.359375,
+          "w": 340,
+          "h": 50,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape menu player-name reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "player-name",
+          "x": 417,
+          "y": 122,
+          "w": 286,
+          "h": 48,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape menu create-room reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "create-room",
+          "x": 417,
+          "y": 178,
+          "w": 112.53125,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape menu room-code reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "room-code",
+          "x": 535.53125,
+          "y": 178,
+          "w": 97.859375,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape menu join-room reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "join-room",
+          "x": 639.390625,
+          "y": 178,
+          "w": 63.59375,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape primary targets >=44px, disjoint and hit-testable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "move-pad",
+          "x": 12,
+          "y": 270,
+          "w": 104,
+          "h": 104,
+          "hit": true
+        },
+        {
+          "id": "aim-pad",
+          "x": 728,
+          "y": 270,
+          "w": 104,
+          "h": 104,
+          "hit": true
+        },
+        {
+          "id": "touch-weapon",
+          "x": 600,
+          "y": 206,
+          "w": 116,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-fire",
+          "x": 652,
+          "y": 310,
+          "w": 64,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-interact",
+          "x": 652,
+          "y": 258,
+          "w": 64,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-reload",
+          "x": 600,
+          "y": 310,
+          "w": 44,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-more",
+          "x": 600,
+          "y": 258,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape default center unobstructed by HUD",
+      "passed": true,
+      "region": {
+        "x": 320.72,
+        "y": 148.2,
+        "w": 202.56,
+        "h": 93.6
+      },
+      "overlappingHUD": []
+    },
+    {
+      "name": "mobile landscape expanded equipment is accessible",
+      "passed": true,
+      "rects": [
+        {
+          "id": "move-pad",
+          "x": 12,
+          "y": 270,
+          "w": 104,
+          "h": 104,
+          "hit": true
+        },
+        {
+          "id": "aim-pad",
+          "x": 728,
+          "y": 270,
+          "w": 104,
+          "h": 104,
+          "hit": true
+        },
+        {
+          "id": "touch-weapon",
+          "x": 600,
+          "y": 206,
+          "w": 116,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-fire",
+          "x": 652,
+          "y": 310,
+          "w": 64,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-interact",
+          "x": 652,
+          "y": 258,
+          "w": 64,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-reload",
+          "x": 600,
+          "y": 310,
+          "w": 44,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-more",
+          "x": 600,
+          "y": 258,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-med",
+          "x": 613,
+          "y": 147,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "touch-light",
+          "x": 667,
+          "y": 147,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "touch-sprint",
+          "x": 721,
+          "y": 147,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "touch-map",
+          "x": 775,
+          "y": 147,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        844,
+        390
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile landscape equipment toggles actual flashlight",
+      "passed": true
+    },
+    {
+      "name": "mobile landscape map opens and clears controls",
+      "passed": true
+    },
+    {
+      "name": "mobile landscape move and aim independently without firing",
+      "passed": true,
+      "distance": 15.141177457922188,
+      "controls": {
+        "pointers": {
+          "move-pad": 2,
+          "aim-pad": 3
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941176988420443,
+        "my": 0,
+        "aim": true,
+        "aimLatched": true,
+        "latchedAngle": -1.0507963267948965,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      },
+      "ammo": 2
+    },
+    {
+      "name": "mobile landscape third finger attacks while move and aim stay active",
+      "passed": true,
+      "pointers": {
+        "move-pad": 2,
+        "aim-pad": 3,
+        "touch-fire": 4
+      },
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0.7941176988420443,
+      "my": 0,
+      "aim": true,
+      "aimLatched": true,
+      "latchedAngle": -1.0507963267948965,
+      "fireAiming": false,
+      "firing": true,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile landscape releasing attack preserves other two pointers",
+      "passed": true,
+      "pointers": {
+        "move-pad": 2,
+        "aim-pad": 3
+      },
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0.7941176988420443,
+      "my": 0,
+      "aim": true,
+      "aimLatched": true,
+      "latchedAngle": -1.0507963267948965,
+      "fireAiming": false,
+      "firing": false,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile landscape native touch cancel clears held controls",
+      "passed": true,
+      "pointers": {},
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0,
+      "my": 0,
+      "aim": false,
+      "aimLatched": true,
+      "latchedAngle": -1.0507963267948965,
+      "fireAiming": false,
+      "firing": false,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile landscape cancelled movement remains stopped",
+      "passed": true,
+      "distance": 0
+    },
+    {
+      "name": "mobile landscape blur handler clears held inputs",
+      "passed": true
+    },
+    {
+      "name": "mobile landscape releasing aim preserves heading while moving",
+      "passed": true,
+      "angle": -1.0507963267948965,
+      "controls": {
+        "pointers": {
+          "move-pad": 6
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941176988420443,
+        "my": 0,
+        "aim": false,
+        "aimLatched": true,
+        "latchedAngle": -1.0507963267948965,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      }
+    },
+    {
+      "name": "mobile landscape two fingers move aim and attack together",
+      "passed": true,
+      "controls": {
+        "pointers": {
+          "move-pad": 6,
+          "touch-fire": 8
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941176988420443,
+        "my": 0,
+        "aim": false,
+        "aimLatched": true,
+        "latchedAngle": 1.1947409422235526,
+        "fireAiming": true,
+        "firing": true,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      },
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1274.7323738643963,
+        "y": 1003.756853766489,
+        "elevation": 1.9650802193586392,
+        "angle": 1.1947409422235526,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 1,
+        "maxAmmo": 2,
+        "reserve": 17,
+        "medkits": 2,
+        "flares": 2,
+        "light": false,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.07999999999999963,
+        "hurt": 0,
+        "step": 24.599999999999945,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 9.866666666666736,
+        "safeUntil": 12,
+        "extracted": false
+      }
+    },
+    {
+      "name": "mobile landscape attack-drag release preserves movement and clears firing",
+      "passed": true,
+      "pointers": {
+        "move-pad": 6
+      },
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0.7941176988420443,
+      "my": 0,
+      "aim": false,
+      "aimLatched": true,
+      "latchedAngle": 1.1947409422235526,
+      "fireAiming": false,
+      "firing": false,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile landscape short fire tap is latched once with no stuck firing",
+      "passed": true,
+      "ammo": 1,
+      "controls": {
+        "pointers": {},
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0,
+        "my": 0,
+        "aim": false,
+        "aimLatched": true,
+        "latchedAngle": 1.1947409422235526,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      }
+    },
+    {
+      "name": "mobile landscape map cannot open behind pause overlay",
+      "passed": true
+    },
+    {
+      "name": "mobile landscape resume restores only game controls",
+      "passed": true
+    },
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 195,
+      "height": 422,
+      "colors": 1568,
+      "range": 143.66666666666666
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1167,
+      "triangles": 161431,
+      "terrainVertices": 0
+    },
+    {
+      "name": "mobile portrait menu play-solo reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "play-solo",
+          "x": 22,
+          "y": 500.359375,
+          "w": 346,
+          "h": 50,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait menu watch-demo reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "watch-demo",
+          "x": 22,
+          "y": 558.359375,
+          "w": 346,
+          "h": 50,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait menu player-name reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "player-name",
+          "x": 22,
+          "y": 672.359375,
+          "w": 346,
+          "h": 48,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait menu create-room reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "create-room",
+          "x": 22,
+          "y": 728.359375,
+          "w": 137.171875,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait menu room-code reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "room-code",
+          "x": 165.171875,
+          "y": 728.359375,
+          "w": 119.28125,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait menu join-room reachable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "join-room",
+          "x": 290.453125,
+          "y": 728.359375,
+          "w": 77.53125,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait primary targets >=44px, disjoint and hit-testable",
+      "passed": true,
+      "rects": [
+        {
+          "id": "move-pad",
+          "x": 12,
+          "y": 732,
+          "w": 96,
+          "h": 96,
+          "hit": true
+        },
+        {
+          "id": "aim-pad",
+          "x": 282,
+          "y": 732,
+          "w": 96,
+          "h": 96,
+          "hit": true
+        },
+        {
+          "id": "touch-weapon",
+          "x": 158,
+          "y": 660,
+          "w": 116,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-fire",
+          "x": 210,
+          "y": 764,
+          "w": 64,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-interact",
+          "x": 210,
+          "y": 712,
+          "w": 64,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-reload",
+          "x": 158,
+          "y": 764,
+          "w": 44,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-more",
+          "x": 158,
+          "y": 712,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait default center unobstructed by HUD",
+      "passed": true,
+      "region": {
+        "x": 148.2,
+        "y": 320.72,
+        "w": 93.6,
+        "h": 202.56
+      },
+      "overlappingHUD": []
+    },
+    {
+      "name": "mobile portrait expanded equipment is accessible",
+      "passed": true,
+      "rects": [
+        {
+          "id": "move-pad",
+          "x": 12,
+          "y": 732,
+          "w": 96,
+          "h": 96,
+          "hit": true
+        },
+        {
+          "id": "aim-pad",
+          "x": 282,
+          "y": 732,
+          "w": 96,
+          "h": 96,
+          "hit": true
+        },
+        {
+          "id": "touch-weapon",
+          "x": 158,
+          "y": 660,
+          "w": 116,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-fire",
+          "x": 210,
+          "y": 764,
+          "w": 64,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-interact",
+          "x": 210,
+          "y": 712,
+          "w": 64,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-reload",
+          "x": 158,
+          "y": 764,
+          "w": 44,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "touch-more",
+          "x": 158,
+          "y": 712,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "touch-med",
+          "x": 159,
+          "y": 591,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "touch-light",
+          "x": 213,
+          "y": 591,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "touch-sprint",
+          "x": 267,
+          "y": 591,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "touch-map",
+          "x": 321,
+          "y": 591,
+          "w": 48,
+          "h": 48,
+          "hit": true
+        }
+      ],
+      "overlaps": [],
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": false
+    },
+    {
+      "name": "mobile portrait equipment toggles actual flashlight",
+      "passed": true
+    },
+    {
+      "name": "mobile portrait map opens and clears controls",
+      "passed": true
+    },
+    {
+      "name": "mobile portrait move and aim independently without firing",
+      "passed": true,
+      "distance": 13.76470490997836,
+      "controls": {
+        "pointers": {
+          "move-pad": 2,
+          "aim-pad": 3
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941175909603343,
+        "my": 0,
+        "aim": true,
+        "aimLatched": true,
+        "latchedAngle": -1.0507963267948965,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      },
+      "ammo": 2
+    },
+    {
+      "name": "mobile portrait third finger attacks while move and aim stay active",
+      "passed": true,
+      "pointers": {
+        "move-pad": 2,
+        "aim-pad": 3,
+        "touch-fire": 4
+      },
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0.7941175909603343,
+      "my": 0,
+      "aim": true,
+      "aimLatched": true,
+      "latchedAngle": -1.0507963267948965,
+      "fireAiming": false,
+      "firing": true,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile portrait releasing attack preserves other two pointers",
+      "passed": true,
+      "pointers": {
+        "move-pad": 2,
+        "aim-pad": 3
+      },
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0.7941175909603343,
+      "my": 0,
+      "aim": true,
+      "aimLatched": true,
+      "latchedAngle": -1.0507963267948965,
+      "fireAiming": false,
+      "firing": false,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile portrait native touch cancel clears held controls",
+      "passed": true,
+      "pointers": {},
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0,
+      "my": 0,
+      "aim": false,
+      "aimLatched": true,
+      "latchedAngle": -1.0507963267948965,
+      "fireAiming": false,
+      "firing": false,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile portrait cancelled movement remains stopped",
+      "passed": true,
+      "distance": 0
+    },
+    {
+      "name": "mobile portrait blur handler clears held inputs",
+      "passed": true
+    },
+    {
+      "name": "mobile portrait releasing aim preserves heading while moving",
+      "passed": true,
+      "angle": -1.0507963267948965,
+      "controls": {
+        "pointers": {
+          "move-pad": 6
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941175909603343,
+        "my": 0,
+        "aim": false,
+        "aimLatched": true,
+        "latchedAngle": -1.0507963267948965,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      }
+    },
+    {
+      "name": "mobile portrait two fingers move aim and attack together",
+      "passed": true,
+      "controls": {
+        "pointers": {
+          "move-pad": 6,
+          "touch-fire": 8
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941175909603343,
+        "my": 0,
+        "aim": false,
+        "aimLatched": true,
+        "latchedAngle": 1.1947409422235526,
+        "fireAiming": true,
+        "firing": true,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      },
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1274.7323540664856,
+        "y": 1003.7568425238838,
+        "elevation": 1.9650802193586392,
+        "angle": 1.1947409422235526,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 1,
+        "maxAmmo": 2,
+        "reserve": 17,
+        "medkits": 2,
+        "flares": 2,
+        "light": false,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.3133333333333329,
+        "hurt": 0,
+        "step": 21.149999999999977,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 7.683333333333311,
+        "safeUntil": 12,
+        "extracted": false
+      }
+    },
+    {
+      "name": "mobile portrait attack-drag release preserves movement and clears firing",
+      "passed": true,
+      "pointers": {
+        "move-pad": 6
+      },
+      "mousePointer": null,
+      "orbitPointer": null,
+      "mx": 0.7941175909603343,
+      "my": 0,
+      "aim": false,
+      "aimLatched": true,
+      "latchedAngle": 1.1947409422235526,
+      "fireAiming": false,
+      "firing": false,
+      "sprint": false,
+      "stickFire": false,
+      "mouseDown": false,
+      "keys": [],
+      "kitOpen": false,
+      "settingsOpen": false,
+      "objectiveOpen": false,
+      "mapOpen": false,
+      "pendingFire": false
+    },
+    {
+      "name": "mobile portrait short fire tap is latched once with no stuck firing",
+      "passed": true,
+      "ammo": 1,
+      "controls": {
+        "pointers": {},
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0,
+        "my": 0,
+        "aim": false,
+        "aimLatched": true,
+        "latchedAngle": 1.1947409422235526,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      }
+    },
+    {
+      "name": "mobile portrait map cannot open behind pause overlay",
+      "passed": true
+    },
+    {
+      "name": "mobile portrait resume restores only game controls",
+      "passed": true
+    },
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 640,
+      "height": 400,
+      "colors": 1599,
+      "range": 184.33333333333331
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1167,
+      "triangles": 176626,
+      "terrainVertices": 0
+    },
+    {
+      "name": "real canvas rendered",
+      "passed": true,
+      "width": 640,
+      "height": 400,
+      "colors": 1600,
+      "range": 183.66666666666666
+    },
+    {
+      "name": "actual 3D WebGL geometry and perspective camera",
+      "passed": true,
+      "webGL": true,
+      "perspective": true,
+      "meshes": 1167,
+      "triangles": 176626,
+      "terrainVertices": 0
+    },
+    {
+      "name": "real WebRTC guest blur neutralizes independent network input cache",
+      "passed": true,
+      "scope": "Application blur handler in real connected guest; not physical OS background testing",
+      "input": {
+        "mx": 0,
+        "my": 0,
+        "angle": 2.602616153760655,
+        "sprint": false,
+        "fire": false,
+        "interact": false,
+        "reload": false,
+        "useMed": false,
+        "flashlight": false
+      },
+      "controls": {
+        "pointers": {},
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0,
+        "my": 0,
+        "aim": false,
+        "aimLatched": false,
+        "latchedAngle": 1.55,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      }
+    },
+    {
+      "name": "real two-context public PeerJS WebRTC movement and shared inventory",
+      "passed": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "errors": []
+}
