@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 
@@ -25,12 +24,13 @@ function addon(relative){
 for(const file of fs.readdirSync(root).filter(f=>f.endsWith('.js'))){
  for(const match of fs.readFileSync(path.join(root,file),'utf8').matchAll(/['"]three\/addons\/([^'"]+)['"]/g))addon(match[1]);
 }
-execFileSync('python3',[path.join(root,'scripts/fetch-surfaces.py')],{cwd:root,stdio:'inherit'});
+// All current game surface maps are generated from original pixel clusters.
+// Legacy PBR provenance is retained, but production no longer downloads photographs.
 const sourceFiles=fs.readdirSync(root).filter(f=>/\.(js|css)$/.test(f)).sort();
 const releaseId=process.env.GITHUB_SHA?.slice(0,12)||createHash('sha256').update(sourceFiles.map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n')).digest('hex').slice(0,12);
 let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 html=html.replace(/(<script type="importmap">)([\s\S]*?)(<\/script>)/,(_,a,json,b)=>{const map=JSON.parse(json);for(const f of sourceFiles.filter(f=>f.endsWith('.js')))map.imports['./'+f]='./'+f+'?v='+releaseId;return a+JSON.stringify(map)+b;});
 html=html.replace(/src="\.\/client\.js(?:\?v=[^\"]*)?"/,'src="./client.js?v='+releaseId+'"').replace(/href="\.\/style\.css(?:\?v=[^\"]*)?"/,'href="./style.css?v='+releaseId+'"');
 fs.writeFileSync(path.join(root,'index.html'),html);
-fs.writeFileSync(path.join(root,'build-info.json'),JSON.stringify({version:'0.3.0',releaseId,commit:process.env.GITHUB_SHA||'local',three:'0.180.0',peerjs:'1.5.5',addons:[...copied].sort()},null,2)+'\n');
+fs.writeFileSync(path.join(root,'build-info.json'),JSON.stringify({version:JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version,releaseId,commit:process.env.GITHUB_SHA||'local',three:'0.180.0',peerjs:'1.5.5',addons:[...copied].sort()},null,2)+'\n');
 console.log('HOLLOW_PINES_BUILD',JSON.stringify({three:'0.180.0',peerjs:'1.5.5',addons:copied.size}));

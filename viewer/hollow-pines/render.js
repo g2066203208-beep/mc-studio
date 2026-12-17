@@ -2,57 +2,65 @@
 import * as THREE from 'three';
 import * as Sim from './shared.js';
 import { buildWorld, createSurvivor, createEnemy } from './world3d.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { PixelPipeline } from './pixel-pipeline.js';
 
 const S=.04, TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const values=v=>Array.isArray(v)?v:Object.values(v||{});
 function random(seed=1){let a=seed>>>0;return()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
 const smooth=(a,b,dt,k=7)=>THREE.MathUtils.lerp(a,b,1-Math.exp(-Math.max(0,dt)*k));
 const pbr=(color,roughness=.65,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-// Alpha-tested leaf cards must not become opaque rectangles in the normal-only AO pass.
-class ForestSSAOPass extends SSAOPass{
- _overrideVisibility(){super._overrideVisibility();this.scene.traverse(o=>{if(!o.visible||!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>m&&(m.alphaTest>.01||(m.transparent&&m.opacity<.8)||(m.clippingPlanes?.length>0)))){o.visible=false;this._visibilityCache.push(o);}});}
-}
 function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;if(parent)parent.add(m);return m;}
 function box(w,h,d,mat,parent,x=0,y=0,z=0){return mesh(new THREE.BoxGeometry(w,h,d),mat,parent,x,y,z);}
 
-const GradeShader={
- uniforms:{tDiffuse:{value:null},time:{value:0},hurt:{value:0},vignette:{value:.18},pixelStyle:{value:0}},
- vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:`uniform sampler2D tDiffuse;uniform float time;uniform float hurt;uniform float vignette;uniform float pixelStyle;varying vec2 vUv;
- float noise(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7))+time)*43758.5453);}
- void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float vig=smoothstep(.22,.78,length((vUv-.5)*vec2(1.05,1.0)));c*=1.0-vig*vignette;c+=vec3(noise(vUv*vec2(1920.,1080.))-.5)*.003*(1.-pixelStyle);c=mix(c,vec3(c.r*.76+.14,c.g*.43,c.b*.35),hurt*vig*.32);gl_FragColor=vec4(c,1.);}`
-};
+// Displayed displacement and its matching clock, independent of the smaller
+// integration step used to keep the skeletal solver stable on slow frames.
+// The short distance/time window removes fixed-step jitter without prescribing
+// walking/running speeds or changing the authoritative player position.
+export function measureActorMotion(previous,x,y,seconds,reset=false){
+ const sample={x,y,speed:0,samples:[],discontinuous:false};
+ if(reset||!previous)return sample;
+ const distance=Math.hypot(x-previous.x,y-previous.y);
+ if(!Number.isFinite(distance)||distance>160||!Number.isFinite(seconds)||seconds<0){sample.discontinuous=true;return sample;}
+ // A render between two fixed simulation steps has no new motion sample.
+ if(seconds===0)return distance<1e-6?{...previous,x,y}:sample;
+ const history=(previous.samples||[]).map(s=>({...s}));history.push({distance,seconds});
+ let duration=history.reduce((sum,s)=>sum+s.seconds,0),travel=history.reduce((sum,s)=>sum+s.distance,0);
+ // Retain an exact 100 ms window, including only the needed fraction of the
+ // oldest interval. A 250 ms slow frame keeps its true distance/time ratio.
+ while(history.length&&duration>.1+1e-9){
+  const first=history[0],trim=Math.min(first.seconds,duration-.1),fraction=trim/first.seconds;
+  travel-=first.distance*fraction;duration-=trim;first.distance*=1-fraction;first.seconds-=trim;
+  if(first.seconds<1e-9)history.shift();
+ }
+ sample.speed=duration>0?Math.max(0,travel/duration):0;sample.samples=history;return sample;
+}
 
 export class Renderer{
  constructor(canvas,world){
   this.canvas=canvas;this.world=world;this.clock=0;this.windClock=0;this.pixelStyle=true;this.width=1;this.height=1;this.firstFrame=true;this.lastPositions=new Map();
   this.atmosphere={hour:15,day:1,phase:'day',daylight:1,twilight:0,night:0,rain:0,wind:.3,threat:0};
   this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};
-  this.view={yaw:-.22,pitch:.91,distance:25.8,targetYaw:-.22,targetPitch:.91,targetDistance:25.8};
+  // The default is a playable view, not a whole-cabin architectural overview.
+  // At the desktop pixel grid a standing survivor now occupies about 40 pixels.
+  this.view={yaw:-.52,pitch:.86,distance:18,targetYaw:-.52,targetPitch:.86,targetDistance:18};
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#172328');this.scene.fog=new THREE.FogExp2('#283539',.022);
   this.gpu=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:true});
   this.gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.5));this.gpu.outputColorSpace=THREE.SRGBColorSpace;
-  this.gpu.toneMapping=THREE.ACESFilmicToneMapping;this.gpu.toneMappingExposure=1.18;
-  this.gpu.shadowMap.enabled=true;this.gpu.shadowMap.type=THREE.PCFSoftShadowMap;this.gpu.shadowMap.autoUpdate=true;
+  // Colour is composed once in PixelPipeline, identically on every quality tier.
+  this.gpu.toneMapping=THREE.NoToneMapping;this.gpu.toneMappingExposure=1;
+  this.gpu.shadowMap.enabled=true;this.gpu.shadowMap.type=THREE.BasicShadowMap;this.gpu.shadowMap.autoUpdate=true;
   this.gpu.localClippingEnabled=true;
   const gl=this.gpu.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');this.hardware=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'';this.software=/swiftshader|llvmpipe|softpipe|software/i.test(this.hardware);
   this.quality='auto';this.qualityTier='low';this.realFrameCount=0;this.fastFrameSeconds=0;this.lastShadowAt=0;this.lastQualityChange=performance.now();
   this.gpu.info.autoReset=false;
-  this.camera3D=new THREE.PerspectiveCamera(48,1,.15,160);this.focus=new THREE.Vector3();this.desiredFocus=new THREE.Vector3();
+  this.camera3D=new THREE.PerspectiveCamera(38,1,.15,140);this.focus=new THREE.Vector3();this.desiredFocus=new THREE.Vector3();this.renderFocus=new THREE.Vector3();this.screenRight=new THREE.Vector3();this.screenUp=new THREE.Vector3();
   this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);this.rayResult=new THREE.Vector3();
   this.actors=new Map();this.enemies=new Map();this.lootMeshes=new Map();this.flareMeshes=new Map();this.staticLights=[];this.torches=new Map();
   this.effectGroup=new THREE.Group();this.scene.add(this.effectGroup);this.fxPools=[];this.lastHp=100;this.hurt=0;this.shake=0;
   this._environmentLighting();
   this.environment=buildWorld(THREE,world);this.scene.add(this.environment.group);
   this.terrain=this.environment.terrain;
-  this._lamps();this._weather();this._post();this._applyQuality();this.resize();
+  this._lamps();this._weather();this._createLocalMarker();this._post();this._applyQuality();this.resize();
   this._onContextLost=e=>{e.preventDefault();this.contextLost=true;};this._onContextRestored=()=>{this.contextLost=false;this.resize();};
   canvas.addEventListener('webglcontextlost',this._onContextLost);canvas.addEventListener('webglcontextrestored',this._onContextRestored);
   if(canvas.style){canvas.style.imageRendering=this.pixelStyle?'pixelated':'auto';canvas.style.width='100%';canvas.style.height='100%';}
@@ -64,22 +72,46 @@ export class Renderer{
  }
  _point(x,y,height=0,out=new THREE.Vector3()){return out.set((x-this.world.width/2)*S,this._ground(x,y)+height,(y-this.world.height/2)*S);}
  _environmentLighting(){
-  const hemi=new THREE.HemisphereLight('#a8c0cb','#354034',1.42);this.scene.add(hemi);this.hemi=hemi;
-  const ambient=new THREE.AmbientLight('#778c88',.20);this.scene.add(ambient);this.ambient=ambient;
-  this.moon=new THREE.DirectionalLight('#c6d8e2',2.6);this.moon.position.set(-18,35,-13);this.moon.castShadow=true;
-  Object.assign(this.moon.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:.5,far:95});this.moon.shadow.mapSize.set(1024,1024);this.moon.shadow.bias=-.00015;this.moon.shadow.normalBias=.035;this.moon.shadow.radius=2;
+  // Broad cool skylight in shade, restrained warm sunlight on the lit planes.
+  // Generated pixel albedo colours remain the source of the material palette.
+  this.hemi=new THREE.HemisphereLight('#c7e4ed','#998267',1.1);this.scene.add(this.hemi);
+  this.ambient=new THREE.AmbientLight('#aac7d7',.10);this.scene.add(this.ambient);
+  this.moon=new THREE.DirectionalLight('#ffe7bd',2.25);this.moon.position.set(-18,35,-13);this.moon.castShadow=true;
+  Object.assign(this.moon.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:.5,far:95});
+  this.moon.shadow.mapSize.set(1024,1024);this.moon.shadow.bias=-.00032;this.moon.shadow.normalBias=.085;this.moon.shadow.radius=1;
   this.scene.add(this.moon,this.moon.target);
   this.lightOffset=new THREE.Vector3(-18,35,-13);this.lightTarget=new THREE.Vector3();
-  this.atmosphereColors={daySky:new THREE.Color('#bad3dc'),nightSky:new THREE.Color('#111b25'),duskSky:new THREE.Color('#716271'),dayFog:new THREE.Color('#b4cbd0'),nightFog:new THREE.Color('#1b2b36'),duskFog:new THREE.Color('#6e6970'),daySun:new THREE.Color('#ffebcb'),nightSun:new THREE.Color('#91abc5'),duskSun:new THREE.Color('#edaa79'),dayFill:new THREE.Color('#b9cfe2'),nightFill:new THREE.Color('#7793a9'),dayGround:new THREE.Color('#52685e'),nightGround:new THREE.Color('#233831')};
-  // A generated HDR-like sky supplies real reflection directions to wet PBR surfaces.
-  const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');let g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#a2b6c6');g.addColorStop(.45,'#61767f');g.addColorStop(.52,'#314238');g.addColorStop(1,'#151f19');x.fillStyle=g;x.fillRect(0,0,512,256);
-  let glow=x.createRadialGradient(340,65,2,340,65,48);glow.addColorStop(0,'#e4ecec');glow.addColorStop(.15,'#c0d3d8');glow.addColorStop(1,'rgba(150,180,196,0)');x.fillStyle=glow;x.fillRect(280,5,120,120);
-  const tex=new THREE.CanvasTexture(c);tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;
-  const pmrem=new THREE.PMREMGenerator(this.gpu);this.envTarget=pmrem.fromEquirectangular(tex);this.scene.environment=this.envTarget.texture;this.scene.environmentIntensity=.42;tex.dispose();pmrem.dispose();
+  this.atmosphereColors={
+   daySky:new THREE.Color('#c4e4ed'),nightSky:new THREE.Color('#101b2b'),duskSky:new THREE.Color('#8f7289'),
+   dayFog:new THREE.Color('#ccdfdc'),nightFog:new THREE.Color('#1b3046'),duskFog:new THREE.Color('#827789'),
+   daySun:new THREE.Color('#ffe7bd'),nightSun:new THREE.Color('#8faed4'),duskSun:new THREE.Color('#ffc28d'),
+   dayFill:new THREE.Color('#c5e3f1'),nightFill:new THREE.Color('#799ac5'),
+   dayGround:new THREE.Color('#a18d70'),nightGround:new THREE.Color('#22394b')
+  };
+  // No photographic sky reflection: it flattened pixel hues and created plastic
+  // highlights. Dynamic direct/hemisphere illumination still follows the cycle.
+  this.scene.environment=null;
+ }
+ // A depth-buffer-tested HUD locator for the LOCAL survivor only. Never reveals threats.
+ // Render only the part behind solid world geometry, without modifying the forest or its shadows.
+ _createLocalMarker(){
+  const geometry=new THREE.RingGeometry(.21,.29,32);
+  const material=new THREE.MeshBasicMaterial({color:'#ffe1a0',transparent:true,opacity:.72,depthTest:true,depthFunc:THREE.GreaterDepth,depthWrite:false,fog:false,toneMapped:false});
+  const marker=new THREE.Mesh(geometry,material);marker.name='local-occlusion-locator';marker.renderOrder=1000;marker.visible=false;marker.castShadow=false;marker.receiveShadow=false;
+  this.localMarker=marker;this.scene.add(marker);
+ }
+ _updateLocalMarker(state,localId,options){
+  const player=values(state.players).find(p=>p.id===localId);
+  const actor=this.actors.get(localId),marker=this.localMarker;
+  marker.visible=!!(player&&actor&&localId!=='preview'&&!options.demo&&!player.extracted&&player.alive!==false);
+  if(!marker.visible)return;
+  marker.position.copy(actor.group.position);marker.position.y+=1.87;
+  marker.quaternion.copy(this.camera3D.quaternion);
+  marker.scale.setScalar(clamp(this.camera3D.position.distanceTo(marker.position)/25,.6,1.7));
  }
  _lamps(){
   const w=this.world,b=w.buildings[0],base=b.foundationHeight??this._height(b.x+b.w/2,b.y+b.h/2);
-  const positions=[{x:b.x+23,y:b.y+90,height:2.05,intensity:54,color:'#ffd19a'}, {x:b.x+b.w-30,y:b.y+50,height:2.05,intensity:36,color:'#ffbd73'}, {x:b.x+b.w-36,y:b.y+b.h-45,height:.6,intensity:9,color:'#f68b42'}];
+  const positions=[{x:b.x+23,y:b.y+90,height:2.05,intensity:46,color:'#ffdfb5'}, {x:b.x+b.w-30,y:b.y+50,height:2.05,intensity:32,color:'#ffd5a6'}, {x:b.x+b.w-36,y:b.y+b.h-45,height:.6,intensity:9,color:'#f68b42'}];
   for(let i=0;i<positions.length;i++){
    const p=positions[i],l=new THREE.PointLight(p.color,p.intensity,i===2?5:12,2);this._point(p.x,p.y,p.height,l.position);l.position.y=base+p.height;
    // Interior lamps deliberately avoid six cube-shadow renders per frame.
@@ -94,41 +126,61 @@ export class Renderer{
   this.flareLights=Array.from({length:4},()=>{const l=new THREE.PointLight('#ff8c52',0,12,2);l.visible=false;this.scene.add(l);return l;});
  }
  _post(){
-  this.composer=new EffectComposer(this.gpu);this.composer.addPass(new RenderPass(this.scene,this.camera3D));
-  this.ssao=new ForestSSAOPass(this.scene,this.camera3D,800,500,12);this.ssao.kernelRadius=1.15;this.ssao.minDistance=.002;this.ssao.maxDistance=.10;this.composer.addPass(this.ssao);
-  this.bloom=new UnrealBloomPass(new THREE.Vector2(800,500),.20,.5,1.15);this.composer.addPass(this.bloom);
-  this.composer.addPass(new OutputPass());this.fxaa=new ShaderPass(FXAAShader);this.composer.addPass(this.fxaa);
-  this.grade=new ShaderPass(GradeShader);this.composer.addPass(this.grade);
+  this.pipeline=new PixelPipeline(this.gpu,this.scene,this.camera3D);
+  this.grade=this.pipeline;
  }
  resize(){
-  const r=this.canvas.getBoundingClientRect(),w=Math.max(320,Math.round(r.width||innerWidth)),h=Math.max(240,Math.round(r.height||innerHeight));
-  this.width=w;this.height=h;let ratio=this.qualityTier==='high'?Math.min(devicePixelRatio||1,1.4):this.qualityTier==='balanced'?Math.min(devicePixelRatio||1,1,1400/w):Math.min(.7,800/w);
-  if(this.pixelStyle){const pixelSize=w>=900?2:1;ratio=Math.min(ratio,1/pixelSize);ratio=1/Math.ceil(1/ratio);}
-  this.gpu.setPixelRatio(ratio);this.gpu.setSize(w,h,false);this.camera3D.aspect=w/h;this.camera3D.updateProjectionMatrix();
-  this.composer.setPixelRatio(ratio);
-  this.composer.setSize(w,h);const dpr=this.gpu.getPixelRatio();this.ssao.setSize(Math.round(w*dpr*.65),Math.round(h*dpr*.65));this.fxaa.material.uniforms.resolution.value.set(1/(w*dpr),1/(h*dpr));
+  const r=this.canvas.getBoundingClientRect();
+  const w=Math.max(320,Math.round(r.width||innerWidth)),h=Math.max(240,Math.round(r.height||innerHeight));
+  this.width=w;this.height=h;
+  // An integer CSS scale is shared by every quality tier. Automatic performance
+  // changes never silently remove the pixel style or change its visual density.
+  // A short landscape phone must not collapse the survivor into < 20 pixels.
+  // Keep at least 320 internal rows where the physical viewport permits it;
+  // a one-CSS-pixel grid on a short screen still uses the same pixel pipeline.
+  this.pixelScale=this.pixelStyle?Math.max(1,Math.min(Math.max(2,Math.round(w/640)),Math.floor(h/320))):1;
+  let renderW,renderH;
+  if(this.pixelStyle){renderW=Math.max(160,Math.floor(w/this.pixelScale));renderH=Math.max(120,Math.floor(h/this.pixelScale));}
+  else{const ratio=this.qualityTier==='low'?Math.min(1,960/w):Math.min(devicePixelRatio||1,1.25);renderW=Math.round(w*ratio);renderH=Math.round(h*ratio);}
+  this.internalWidth=renderW;this.internalHeight=renderH;
+  this.gpu.setPixelRatio(1);this.gpu.setSize(renderW,renderH,false);
+  this.camera3D.aspect=w/h;this.camera3D.updateProjectionMatrix();
+  this.pipeline.setSize(renderW,renderH);
+  this.mistMaterial?.uniforms.pixelRatio&&(this.mistMaterial.uniforms.pixelRatio.value=renderH/h);
  }
- setPixelStyle(enabled=true){this.pixelStyle=!!enabled;this.canvas.style.imageRendering=this.pixelStyle?'pixelated':'auto';this.grade.uniforms.pixelStyle.value=this.pixelStyle?1:0;this.fxaa.enabled=!this.pixelStyle;this.resize();}
+ setPixelStyle(enabled=true){
+  this.pixelStyle=!!enabled;this.canvas.style.imageRendering=this.pixelStyle?'pixelated':'auto';
+  this.grade.uniforms.pixelStyle.value=this.pixelStyle?1:0;this.resize();
+ }
  setQuality(mode='auto'){
   if(mode==='mobile')mode='balanced';if(!['auto','high','balanced'].includes(mode))return;
   this.quality=mode;this.qualityTier=mode==='auto'?'low':mode;this.fastFrameSeconds=0;this.lastQualityChange=performance.now();this._applyQuality();this.resize();
  }
  _applyQuality(){
-  const high=this.qualityTier==='high',low=this.qualityTier==='low';this.ssao.enabled=high;this.bloom.enabled=!low;this.mist.visible=!low;this.rain.geometry.setDrawRange(0,low?400:high?2200:1400);
-  this.scene.environment=low?null:this.envTarget.texture;this.moon.castShadow=!low||this.atmosphere.daylight>.1;
+  const high=this.qualityTier==='high',low=this.qualityTier==='low';
+  this.mist.visible=!low;this.rain.geometry.setDrawRange(0,low?400:high?1600:1000);
+  this.scene.environment=null;this.moon.castShadow=!low||this.atmosphere.daylight>.1;
   this.environment?.setQuality?.({software:low,tier:this.qualityTier});
-  this.gpu.shadowMap.type=low?THREE.BasicShadowMap:THREE.PCFSoftShadowMap;
-  this.fxaa.enabled=!this.pixelStyle;this.grade.uniforms.pixelStyle.value=this.pixelStyle?1:0;
-  this.gpu.shadowMap.autoUpdate=false;this.gpu.shadowMap.needsUpdate=true;this.shadowInterval=high?1000/12:low?250:125;
-  const size=high?2048:low?512:1024;if(this.moon.shadow.mapSize.x!==size){this.moon.shadow.map?.dispose();this.moon.shadow.map=null;this.moon.shadow.mapSize.set(size,size);}
-  for(const t of this.torches.values()){const sz=high?1024:512;if(t.spot.shadow.mapSize.x!==sz){t.spot.shadow.map?.dispose();t.spot.shadow.map=null;t.spot.shadow.mapSize.set(sz,sz);}t.halo.visible=!low;}
+  // Hard-edged real shadows fit the pixel grid. A conservative normal offset
+  // reduces self-shadowing without detaching the cabin and survivor shadows.
+  this.gpu.shadowMap.type=THREE.BasicShadowMap;
+  this.grade.uniforms.pixelStyle.value=this.pixelStyle?1:0;
+  this.gpu.shadowMap.autoUpdate=false;this.gpu.shadowMap.needsUpdate=true;
+  this.shadowInterval=high?1000/10:low?250:160;
+  const size=high?2048:1024;
+  if(this.moon.shadow.mapSize.x!==size){this.moon.shadow.map?.dispose();this.moon.shadow.map=null;this.moon.shadow.mapSize.set(size,size);}
+  for(const t of this.torches.values()){
+   const sz=high?1024:512;
+   if(t.spot.shadow.mapSize.x!==sz){t.spot.shadow.map?.dispose();t.spot.shadow.map=null;t.spot.shadow.mapSize.set(sz,sz);}
+   t.halo.visible=!low;
+  }
  }
  setWorld(world){
   if(!world||world===this.world)return;
-  this._disposeScene();this.scene.clear();this.world=world;this.envTarget?.dispose();
+  this._disposeScene();this.scene.clear();this.world=world;
   this.actors.clear();this.enemies.clear();this.lootMeshes.clear();this.flareMeshes.clear();this.torches.clear();this.lastPositions.clear();this.staticLights=[];this.fxPools=[];this.tracers=null;
   this.effectGroup=new THREE.Group();this.scene.add(this.effectGroup);this._environmentLighting();this.environment=buildWorld(THREE,world);this.scene.add(this.environment.group);this.terrain=this.environment.terrain;
-  this._lamps();this._weather();this._applyQuality();this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
+  this._lamps();this._weather();this._createLocalMarker();this._applyQuality();this.shadowStructure=null;this.motionTime=null;this.motionMode=null;this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
  }
  _disposeScene(){
   this.environment?.dispose?.();for(const a of this.actors.values())a.dispose?.();for(const a of this.enemies.values())a.dispose?.();
@@ -137,7 +189,7 @@ export class Renderer{
   for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();
  }
  orbit(dx,dy){this.view.targetYaw-=dx*.006;this.view.targetPitch=clamp(this.view.targetPitch+dy*.004,.55,1.25);}
- zoomBy(delta){this.view.targetDistance=clamp(this.view.targetDistance*Math.exp(delta*.001),13,40);}
+ zoomBy(delta){this.view.targetDistance=clamp(this.view.targetDistance*Math.exp(delta*.001),12,34);}
  getCameraBasis(){const a=this.view.yaw;return{right:{x:Math.cos(a),y:-Math.sin(a)},forward:{x:-Math.sin(a),y:-Math.cos(a)},down:{x:Math.sin(a),y:Math.cos(a)},yaw:a};}
  get cameraBasis(){return this.getCameraBasis();}
  screenDeltaToWorld(x,y){const a=this.view.yaw;return{x:x*Math.cos(a)+y*Math.sin(a),y:-x*Math.sin(a)+y*Math.cos(a)};}
@@ -157,23 +209,24 @@ export class Renderer{
   const d=e.daylight,n=e.night,tw=e.twilight;
   this.scene.background.copy(c.nightSky).lerp(c.daySky,d).lerp(c.duskSky,tw*.65);
   this.scene.fog.color.copy(c.nightFog).lerp(c.dayFog,d).lerp(c.duskFog,tw*.45);
-  this.scene.fog.density=.0065*d+.026*n+.018*tw+e.rain*.007+n*e.threat*.003;
-  this.hemi.color.copy(c.nightFill).lerp(c.dayFill,d);this.hemi.groundColor.copy(c.nightGround).lerp(c.dayGround,d);this.hemi.intensity=.74+n*.1+d*.48+tw*.18;
-  this.ambient.color.copy(c.nightFill).lerp(c.dayGround,d);this.ambient.intensity=.11-d*.025;
+  this.scene.fog.density=.004*d+.021*n+.013*tw+e.rain*.006+n*e.threat*.002;
+  this.hemi.color.copy(c.nightFill).lerp(c.dayFill,d);this.hemi.groundColor.copy(c.nightGround).lerp(c.dayGround,d);this.hemi.intensity=.66*n+1.28*d+.94*tw;
+  this.ambient.color.copy(c.nightFill).lerp(c.dayFill,d);this.ambient.intensity=.08+.035*d;
   this.moon.color.copy(c.nightSun).lerp(c.daySun,d).lerp(c.duskSun,tw*.65);
-  this.moon.intensity=(.62*n+3.25*d+1.1*tw)*(1-e.rain*.28);
-  this.gpu.toneMappingExposure=1.08+.25*n-.03*tw;
-  this.scene.environmentIntensity=.20+.30*d;
+  this.moon.intensity=(.49*n+2.30*d+1.25*tw)*(1-e.rain*.32);
+  this.grade.uniforms.toneMappingExposure.value=.97+.15*n-.025*tw;
+  this.grade.uniforms.daylight.value=d;
   // A continuous solar trajectory. Night's moon arrives through a slow, low-intensity handover.
   const angle=(e.hour-6)/24*TAU,sunX=Math.cos(angle)*31,sunY=Math.max(8,Math.sin(angle)*40),moonX=-Math.cos(angle)*26,moonY=Math.max(12,-Math.sin(angle)*33);
   this.lightTarget.set(THREE.MathUtils.lerp(moonX,sunX,d),THREE.MathUtils.lerp(moonY,sunY,d),THREE.MathUtils.lerp(18,-17,d));this.lightOffset.lerp(this.lightTarget,1-Math.exp(-dt*.6));
   const low=this.qualityTier==='low',cast=!low||d>.12;
   if(this.moon.castShadow!==cast){this.moon.castShadow=cast;this.gpu.shadowMap.needsUpdate=true;}
-  const span=low?12:18;Object.assign(this.moon.shadow.camera,{left:-span,right:span,top:span,bottom:-span});this.moon.shadow.camera.updateProjectionMatrix();
+  const span=low?12:15,lightDistance=this.lightOffset.length();
+  Object.assign(this.moon.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:Math.max(.5,lightDistance-31),far:lightDistance+31});this.moon.shadow.camera.updateProjectionMatrix();
   this.rain.visible=e.rain>.035;this.splashes.visible=e.rain>.06;this.mist.visible=!low&&(n>.05||e.rain>.12);
   this.rainMaterial.uniforms.rain.value=e.rain;this.rainMaterial.uniforms.wind.value=e.wind;
   this.splashes.material.opacity=.13*e.rain;this.mistMaterial.uniforms.density.value=.009+.025*n+.014*e.rain;this.mistMaterial.uniforms.color.value.copy(c.nightFill).lerp(c.dayFog,d);
-  this.grade.uniforms.vignette.value=.07+.10*n+.04*n*e.threat;
+  this.grade.uniforms.vignette.value=.028+.13*n+.035*n*e.threat;
   this.windClock+=dt*(.16+e.wind*1.5);
  }
  _weather(){
@@ -194,15 +247,16 @@ export class Renderer{
   this.mist=new THREE.Points(fg,this.mistMaterial);this.scene.add(this.mist);
  }
  _torch(id,isLocal){
-  const spot=new THREE.SpotLight('#e5e1cf',150,25,.40,.55,2);spot.castShadow=isLocal&&this.atmosphere.night>.2;const size=this.qualityTier==='high'?1024:512;spot.shadow.mapSize.set(size,size);spot.shadow.bias=-.00015;spot.shadow.normalBias=.025;spot.shadow.camera.near=.15;spot.shadow.focus=1;
+  const spot=new THREE.SpotLight('#e5e1cf',150,25,.40,.55,2);spot.castShadow=isLocal&&this.atmosphere.night>.2;const size=this.qualityTier==='high'?1024:512;spot.shadow.mapSize.set(size,size);spot.shadow.bias=-.0003;spot.shadow.normalBias=.065;spot.shadow.camera.near=.15;spot.shadow.focus=1;
   this.scene.add(spot,spot.target);const halo=new THREE.PointLight('#afc4c8',1.4,3.8,2);halo.visible=this.qualityTier!=='low';this.scene.add(halo);const record={spot,halo,local:isLocal};this.torches.set(id,record);return record;
  }
- _updateActors(state,localId,dt){
+ _updateActors(state,localId,dt,motionDt,motionReset=false){
   const present=new Set();
   for(const p of values(state.players)){
    present.add(p.id);let actor=this.actors.get(p.id);if(!actor){actor=createSurvivor(THREE,p,p.id===localId);this.actors.set(p.id,actor);this.scene.add(actor.group);}
-   const last=this.lastPositions.get('p'+p.id),speed=last&&dt>0?Math.hypot(p.x-last.x,p.y-last.y)/dt:0;this.lastPositions.set('p'+p.id,{x:p.x,y:p.y});
+   const movement=measureActorMotion(this.lastPositions.get('p'+p.id),p.x,p.y,motionDt,motionReset),speed=movement.speed;this.lastPositions.set('p'+p.id,movement);
    this._point(p.x,p.y,0,actor.group.position);actor.group.rotation.y=Math.PI/2-(p.angle||0);actor.update?.({...p,_renderSpeed:speed,_renderMoving:speed>2},dt,this.clock);
+   actor.group.userData.motion={speed,seconds:motionDt,clock:this.motionClock,discontinuous:movement.discontinuous};
    actor.group.visible=!p.extracted;
    const t=this.torches.get(p.id)||this._torch(p.id,p.id===localId),live=p.alive!==false&&p.hp>0;
    const angle=p.angle||0,dx=Math.cos(angle),dz=Math.sin(angle),pos=actor.group.position;
@@ -211,13 +265,13 @@ export class Renderer{
    const shadow=t.local&&dark>.2;if(t.spot.castShadow!==shadow){t.spot.castShadow=shadow;this.gpu.shadowMap.needsUpdate=true;}
    t.halo.position.copy(pos).y+=1.3;t.halo.intensity=live?1.8*(.15+.85*dark):0;
   }
-  for(const[id,a]of this.actors)if(!present.has(id)){this.scene.remove(a.group);a.dispose?.();this.actors.delete(id);const t=this.torches.get(id);if(t){this.scene.remove(t.spot,t.spot.target,t.halo);t.spot.dispose?.();this.torches.delete(id);}}
+  for(const[id,a]of this.actors)if(!present.has(id)){this.scene.remove(a.group);a.dispose?.();this.actors.delete(id);this.lastPositions.delete('p'+id);const t=this.torches.get(id);if(t){this.scene.remove(t.spot,t.spot.target,t.halo);t.spot.dispose?.();this.torches.delete(id);}}
   const enemies=new Set();for(const e of values(state.enemies)){
    enemies.add(e.id);let a=this.enemies.get(e.id);if(!a){a=createEnemy(THREE,e);this.enemies.set(e.id,a);this.scene.add(a.group);}
-   const last=this.lastPositions.get('e'+e.id),speed=last&&dt>0?Math.hypot(e.x-last.x,e.y-last.y)/dt:0;this.lastPositions.set('e'+e.id,{x:e.x,y:e.y});
+   const movement=measureActorMotion(this.lastPositions.get('e'+e.id),e.x,e.y,motionDt,motionReset),speed=movement.speed;this.lastPositions.set('e'+e.id,movement);
    this._point(e.x,e.y,0,a.group.position);a.group.rotation.y=Math.PI/2-(e.angle||0);a.update?.({...e,_renderSpeed:speed,_renderMoving:speed>2},dt,this.clock);
   }
-  for(const[id,a]of this.enemies)if(!enemies.has(id)){this.scene.remove(a.group);a.dispose?.();this.enemies.delete(id);}
+  for(const[id,a]of this.enemies)if(!enemies.has(id)){this.scene.remove(a.group);a.dispose?.();this.enemies.delete(id);this.lastPositions.delete('e'+id);}
  }
  _loot(l){
   const group=new THREE.Group(),metal=pbr('#746749',.35,.6),rubber=pbr('#202d29',.8),ivory=pbr('#bfb7a0',.72),red=pbr('#853f2e',.66),type=l.type;
@@ -242,7 +296,7 @@ export class Renderer{
    const q=clamp(f.life/(f.maxLife||.35),0,1),t=1-q;if(['blood','kill','wood','hit'].includes(f.type)){
     const R=random((f.id||1)*771);for(let k=0;k<7;k++){const o=use('particle'),a=R()*TAU,rad=(.25+R()*.65)*t;this._point(f.x,f.y,.35+Math.sin(t*Math.PI)*.7,o.group.position);o.group.position.x+=Math.cos(a)*rad;o.group.position.z+=Math.sin(a)*rad;o.mesh.scale.setScalar(.5+q*1.1);o.mesh.material.color.set(f.type==='wood'?'#9b8055':'#75392c');}
    }else if(f.type==='muzzle'){
-    this._point(f.x,f.y,1.2,this.muzzleLight.position);this.muzzleLight.intensity=35*q;this.shake=Math.max(this.shake,.035*q);
+    this._point(f.x,f.y,1.2,this.muzzleLight.position);this.muzzleLight.intensity=35*q;// No forced camera shock, including weapon fire.
     const o=use('muzzle');o.group.position.copy(this.muzzleLight.position);o.mesh.scale.set(2.8*q,1.1*q,2.8*q);o.mesh.material.color.set('#ffcf80');o.mesh.material.emissive.set('#ffb85c');o.mesh.material.emissiveIntensity=3;
    }
   }
@@ -273,6 +327,14 @@ export class Renderer{
  }
  render(state={},localId,dt=1/60,options={}){
   if(this.contextLost)return;const now=performance.now(),realDt=this.lastRenderedAt?(now-this.lastRenderedAt)/1000:1/60;this.lastRenderedAt=now;this.realFrameCount++;
+  // client supplies an explicit mode: solo/demo positions advance in fixed
+  // simulation steps; online positions continue interpolating between snapshots.
+  // Snapshot state.time therefore cannot time online displayed displacement.
+  const mode=options.mode||'preview',simulationClock=mode==='solo'||mode==='demo',simulationTime=Number.isFinite(state.time)?state.time:null;
+  const motionReset=mode!==this.motionMode||(simulationTime!==null&&this.motionTime!==null&&this.motionTime!==undefined&&simulationTime<this.motionTime-1e-6)||(simulationClock&&!!options.paused);
+  const motionDt=simulationClock&&simulationTime!==null&&this.motionTime!==null&&this.motionTime!==undefined?Math.max(0,simulationTime-this.motionTime):Math.max(0,realDt);
+  this.motionClock=simulationClock?'simulation':'presentation';this.motionMode=mode;this.motionTime=simulationTime;
+  if(motionReset)this.lastPositions.clear();
   if(this.realFrameCount>2)this.meanFrameTime=this.meanFrameTime?this.meanFrameTime*.85+realDt*.15:realDt;
   if(this.quality==='auto'&&this.realFrameCount>3&&document.visibilityState==='visible'){
    const frame=this.meanFrameTime||realDt;this.fastFrameSeconds=frame<1/45?this.fastFrameSeconds+Math.min(realDt,.1):0;
@@ -289,21 +351,39 @@ export class Renderer{
   if(this.firstFrame){this.camera.x=x;this.camera.y=y;this.firstFrame=false;}else{this.camera.x=smooth(this.camera.x,x,dt,5);this.camera.y=smooth(this.camera.y,y,dt,5);}
   this._point(this.camera.x,this.camera.y,.4,this.desiredFocus);this.focus.lerp(this.desiredFocus,1-Math.exp(-dt*6));if(this.clock<.1)this.focus.copy(this.desiredFocus);
   const v=this.view;v.yaw=smooth(v.yaw,v.targetYaw,dt,9);v.pitch=smooth(v.pitch,v.targetPitch,dt,9);v.distance=smooth(v.distance,v.targetDistance/(options.zoom||1),dt,7);
-  const horizontal=Math.cos(v.pitch)*v.distance;this.camera3D.position.set(this.focus.x+Math.sin(v.yaw)*horizontal,this.focus.y+Math.sin(v.pitch)*v.distance,this.focus.z+Math.cos(v.yaw)*horizontal);this.camera3D.lookAt(this.focus.x+Math.sin(this.clock*73)*this.shake,this.focus.y,this.focus.z+Math.cos(this.clock*69)*this.shake);this.camera3D.updateMatrixWorld();
+  const horizontal=Math.cos(v.pitch)*v.distance;
+  const rf=this.renderFocus.copy(this.focus);
+  if(this.pixelStyle){
+   // Snap translation at the focus plane to whole internal pixels. Perspective
+   // parallax remains real, so this is not claimed as globally pixel-perfect.
+   const step=2*v.distance*Math.tan(THREE.MathUtils.degToRad(this.camera3D.fov)*.5)/this.internalHeight;
+   this.screenRight.set(Math.cos(v.yaw),0,-Math.sin(v.yaw));
+   this.screenUp.set(-Math.sin(v.yaw)*Math.sin(v.pitch),Math.cos(v.pitch),-Math.cos(v.yaw)*Math.sin(v.pitch));
+   const x=rf.dot(this.screenRight),y=rf.dot(this.screenUp);
+   rf.addScaledVector(this.screenRight,Math.round(x/step)*step-x).addScaledVector(this.screenUp,Math.round(y/step)*step-y);
+  }
+  this.camera3D.position.set(rf.x+Math.sin(v.yaw)*horizontal,rf.y+Math.sin(v.pitch)*v.distance,rf.z+Math.cos(v.yaw)*horizontal);
+  this.camera3D.lookAt(rf);this.camera3D.updateMatrixWorld();
   this.moon.position.copy(this.focus).add(this.lightOffset);this.moon.target.position.copy(this.focus);
-  const lightBudget=this.qualityTier==='low'?2:this.qualityTier==='balanced'?3:5;
+  const lightBudget=this.qualityTier==='low'?2:3;
   const nearest=[...this.staticLights].sort((a,b)=>a.light.position.distanceToSquared(this.focus)-b.light.position.distanceToSquared(this.focus));
   const activeLights=new Set(nearest.slice(0,lightBudget));
   for(const l of this.staticLights){l.light.visible=activeLights.has(l)&&l.light.position.distanceToSquared(this.focus)<(this.qualityTier==='low'?144:400);let k=l.type==='generator'?(state.progress?.generator?1:.12):1;const daylightScale=.32+.68*this.atmosphere.night;l.light.intensity=l.base*k*daylightScale*(1+.008*Math.sin(this.clock*.8+l.phase)+.006*Math.sin(this.clock*1.7+l.phase));}
-  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);this._updateActors(state,localId,dt);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
+  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);
+  // Roof cutaways and doors change the occluders immediately. Refresh their
+  // shadow map in this frame instead of leaving a hidden roof's tile lattice
+  // on the floor until the performance-throttled shadow refresh is due.
+  const shadowStructure=(this.environment.cabins||[]).map(c=>`${c.roof.visible?1:0}:${c.roofMeshes.some(m=>m.castShadow)?1:0}:${c.cutaway?1:0}:${c.door.visible?1:0}:${Math.round(c.door.rotation.y*12)}`).join('|');
+  if(shadowStructure!==this.shadowStructure){this.shadowStructure=shadowStructure;this.gpu.shadowMap.needsUpdate=true;this.lastShadowAt=now;}
+  this._updateActors(state,localId,dt,motionDt,motionReset);this._updateLocalMarker(state,localId,options);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
   this.muzzleLight.visible=this.muzzleLight.intensity>0;this.grade.uniforms.time.value=this.clock;this.grade.uniforms.hurt.value=this.hurt;
   const interval=Math.max(this.shadowInterval,(this.meanFrameTime||.016)*1000*2.4);if(now-this.lastShadowAt>interval){this.gpu.shadowMap.needsUpdate=true;this.lastShadowAt=now;}
-  this.gpu.info.reset();if(this.qualityTier==='low'){this.gpu.setRenderTarget(null);this.gpu.render(this.scene,this.camera3D);}else this.composer.render(dt);
-  this.stats={fps:Math.round(10/(this.meanFrameTime||realDt))/10,frameMs:Math.round((this.meanFrameTime||realDt)*1000),drawCalls:this.gpu.info.render.calls,triangles:this.gpu.info.render.triangles,geometries:this.gpu.info.memory.geometries,textures:this.gpu.info.memory.textures,resolution:[this.canvas.width,this.canvas.height],renderer:'Three.js / WebGL2',quality:this.quality,tier:this.qualityTier,pixel:this.pixelStyle,software:this.software,environment:{hour:Number(this.atmosphere.hour.toFixed(2)),phase:this.atmosphere.phase,daylight:Number(this.atmosphere.daylight.toFixed(3)),rain:Number(this.atmosphere.rain.toFixed(3)),threat:Number(this.atmosphere.threat.toFixed(3))}};
+  this.gpu.info.reset();this.pipeline.render();
+  this.stats={fps:Math.round(10/(this.meanFrameTime||realDt))/10,frameMs:Math.round((this.meanFrameTime||realDt)*1000),drawCalls:this.gpu.info.render.calls,triangles:this.gpu.info.render.triangles,geometries:this.gpu.info.memory.geometries,textures:this.gpu.info.memory.textures,resolution:[this.canvas.width,this.canvas.height],renderer:'Three.js / WebGL2',pipeline:'pixel-lightness-depth-v1',scenePasses:1,compositePasses:1,pixelScale:this.pixelScale,quality:this.quality,tier:this.qualityTier,pixel:this.pixelStyle,software:this.software,environment:{hour:Number(this.atmosphere.hour.toFixed(2)),phase:this.atmosphere.phase,daylight:Number(this.atmosphere.daylight.toFixed(3)),rain:Number(this.atmosphere.rain.toFixed(3)),threat:Number(this.atmosphere.threat.toFixed(3))}};
   this.canvas.dataset.fps=String(this.stats.fps);this.canvas.dataset.quality=this.qualityTier;
  }
  destroy(){
-  this.canvas.removeEventListener('webglcontextlost',this._onContextLost);this.canvas.removeEventListener('webglcontextrestored',this._onContextRestored);this._disposeScene();this.composer.dispose();this.ssao.dispose();this.bloom.dispose();this.envTarget.dispose();this.gpu.dispose();
+  this.canvas.removeEventListener('webglcontextlost',this._onContextLost);this.canvas.removeEventListener('webglcontextrestored',this._onContextRestored);this._disposeScene();this.pipeline.dispose();this.gpu.dispose();
  }
  dispose(){this.destroy();}
 }

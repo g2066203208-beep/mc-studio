@@ -1,0 +1,227 @@
+{
+  "scope": "Chromium emulated touch in landscape and portrait. Native pointer dispatch, actual shipped input/simulation. No physical-device performance claim.",
+  "viewports": [
+    {
+      "orientation": "landscape",
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "menu": [
+        {
+          "id": "play-solo",
+          "x": 22,
+          "y": 339.5625,
+          "w": 340,
+          "h": 50,
+          "hit": true
+        },
+        {
+          "id": "watch-demo",
+          "x": 22,
+          "y": 268.5625,
+          "w": 340,
+          "h": 50,
+          "hit": true
+        },
+        {
+          "id": "player-name",
+          "x": 417,
+          "y": 0,
+          "w": 286,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "create-room",
+          "x": 417,
+          "y": 56,
+          "w": 112.53125,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "room-code",
+          "x": 535.53125,
+          "y": 56,
+          "w": 97.859375,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "join-room",
+          "x": 639.390625,
+          "y": 56,
+          "w": 63.59375,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "primary": {
+        "rects": [
+          {
+            "id": "move-pad",
+            "x": 12,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "aim-pad",
+            "x": 728,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "touch-weapon",
+            "x": 600,
+            "y": 206,
+            "w": 116,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-fire",
+            "x": 652,
+            "y": 310,
+            "w": 64,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-interact",
+            "x": 652,
+            "y": 258,
+            "w": 64,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-reload",
+            "x": 600,
+            "y": 310,
+            "w": 44,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-more",
+            "x": 600,
+            "y": 258,
+            "w": 44,
+            "h": 44,
+            "hit": true
+          }
+        ],
+        "overlaps": [],
+        "viewport": [
+          844,
+          390
+        ],
+        "overflow": false
+      },
+      "equipment": {
+        "rects": [
+          {
+            "id": "move-pad",
+            "x": 12,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "aim-pad",
+            "x": 728,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "touch-weapon",
+            "x": 600,
+            "y": 206,
+            "w": 116,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-fire",
+            "x": 652,
+            "y": 310,
+            "w": 64,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-interact",
+            "x": 652,
+            "y": 258,
+            "w": 64,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-reload",
+            "x": 600,
+            "y": 310,
+            "w": 44,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-more",
+            "x": 600,
+            "y": 258,
+            "w": 44,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-med",
+            "x": 613,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-light",
+            "x": 667,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-sprint",
+            "x": 721,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-map",
+            "x": 775,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          }
+        ],
+        "overlaps": [],
+        "viewport": [
+          844,
+          390
+        ],
+        "overflow": false
+      },
+      "failure": "AssertionError [ERR_ASSERTION]: mobile landscape releasing attack preserves other two pointers\n    at check (/home/runner/work/mc-studio/mc-studio/viewer/hollow-pines/tests/browser-smoke.cjs:14:36)\n    at mobileControls (/home/runner/work/mc-studio/mc-studio/viewer/hollow-pines/tests/mobile-controls.cjs:71:4)\n    at async /home/runner/work/mc-studio/mc-studio/viewer/hollow-pines/tests/browser-smoke.cjs:189:3"
+    }
+  ]
+}

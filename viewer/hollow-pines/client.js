@@ -17,7 +17,10 @@ const neutral = () => ({mx: 0, my: 0, angle: 1.55, sprint: false, fire: false, i
 let state, localId = 'preview', mode = 'menu', paused = false, session = null;
 let connectionStatus = 'offline', roomCode = '', peerInfo = [], connecting = false, localIsHost = false;
 let keys = new Set(), pulses = {}, selectedWeapon = null, mouse = {x: 0, y: 0, active: false, down: false};
-let touch = {mx: 0, my: 0, angle: 1.55, aim: false, firing: false, sprint: false, stickFire: false};
+let touch = {mx: 0, my: 0, angle: 1.55, aim: false, aimLatched: false, aimAngle: 1.55, fireAiming: false, fireAngle: 1.55, firing: false, sprint: false, stickFire: false};
+const controlResetters = new Map(), controlPointers = new Map();
+let mousePointer = null, orbitPointer = null, orbitLast = null;
+let kitOpen = false, settingsOpen = false, objectiveOpen = false;
 let lastFrame = performance.now(), accumulator = 0, hudClock = 0, lastSnapshotAt = 0;
 let toastTimer = 0, eventSeen = new Set(), fxSeen = new Set(), playerMemory = new Map(), smoothPlayers = new Map();
 let endShown = false, endAt = 0, mapOpen = false, debugInput = null, debugUntil = 0, cameraOverride = null;
@@ -51,14 +54,49 @@ function setBusy(busy) {
   ['play-solo', 'create-room', 'join-room', 'watch-demo'].forEach(id => { const e = $(id); if (e) { e.disabled = busy; e.setAttribute('aria-busy', String(busy)); } });
 }
 function clearControls() {
-  keys.clear(); pulses = {}; mouse.down = false; touch.mx = touch.my = 0;
-  touch.aim = touch.firing = touch.sprint = touch.stickFire = false;
+  const facing=player()?.angle;
+  if(touch.aimLatched&&Number.isFinite(facing))touch.aimAngle=facing;
+  keys.clear(); pulses = {}; mouse.down = false; mouse.active = false;
+  touch.mx = touch.my = 0; touch.aim = touch.fireAiming = touch.firing = touch.sprint = touch.stickFire = false;
+  for (const reset of controlResetters.values()) reset();
+  for (const pointer of [mousePointer, orbitPointer]) {
+    if (pointer != null && canvas.hasPointerCapture?.(pointer)) { try { canvas.releasePointerCapture(pointer); } catch (_) {} }
+  }
+  mousePointer = orbitPointer = orbitLast = null;
   ['move-stick','aim-stick'].forEach(id => { const e = $(id); if (e) e.style.transform = 'translate(0px, 0px)'; });
 }
+function stopActiveInput() {
+  clearControls();
+  // Network ticks may continue while rendering is suspended. Clear the transport's
+  // cached input at the event boundary, rather than waiting for the next frame.
+  if(session)session.sendInput({...neutral(),angle:player()?.angle??1.55});
+}
+function toggleKit(force) {
+  const next = force == null ? !kitOpen : Boolean(force);
+  kitOpen = next && mode !== 'menu' && !paused && !endShown && narrowScreen();
+  document.body.classList.toggle('kit-open', kitOpen); show('touch-utilities', kitOpen);
+  const b=$('touch-more'); if(b){b.textContent=kitOpen?'收起':'装备';b.setAttribute('aria-expanded',String(kitOpen));}
+  if(!kitOpen)controlResetters.get('touch-sprint')?.();
+}
+function toggleSettings(force) {
+  settingsOpen=force==null?!settingsOpen:Boolean(force);
+  document.body.classList.toggle('settings-open',settingsOpen);
+  $('settings-toggle')?.setAttribute('aria-expanded',String(settingsOpen));
+}
+function toggleObjective(force) {
+  objectiveOpen=force==null?!objectiveOpen:Boolean(force);
+  document.body.classList.toggle('objective-open',objectiveOpen);
+  const b=$('objective-toggle');if(b){b.textContent=objectiveOpen?'⌃':'⌄';b.setAttribute('aria-expanded',String(objectiveOpen));b.setAttribute('aria-label',objectiveOpen?'收起任务详情':'展开任务详情');}
+}
+function syncInputLayout() {
+  const compact=narrowScreen();document.body.classList.toggle('compact-ui',compact);
+  if(!compact){toggleKit(false);toggleSettings(false);toggleObjective(false);}
+}
+
 function resetTracking() {
   eventSeen.clear(); fxSeen.clear(); playerMemory.clear(); smoothPlayers.clear(); demoBrains.clear();
   accumulator = 0; damageFlash = 0; hudClock = 1; endShown = false; endAt = 0; peerListStamp = ''; hintsMuted = false;
-  audio.reset(); clearControls(); selectedWeapon=null; show('end-screen', false); show('pause-menu', false); show('menu-message', false);
+  audio.reset(); clearControls(); touch.aimLatched=false; touch.aimAngle=player()?.angle??1.55; toggleKit(false); toggleSettings(false); toggleObjective(false); clearTimeout(toastTimer); show('toast',false); selectedWeapon=null; show('end-screen', false); show('pause-menu', false); show('menu-message', false);
 }
 function makePreview() {
   syncWorld(selectedSeed()); state = Sim.createState(world.seed);
@@ -69,7 +107,7 @@ function makePreview() {
   state.events.forEach(e => eventSeen.add(e.id));
   show('menu', true); show('hud', false); show('touch-controls', false); show('pause-menu', false); show('end-screen', false);
   show('room-badge', false); show('map-panel', false); mapOpen = false;
-  document.body.dataset.mode = 'menu'; document.body.classList.remove('is-playing');
+  document.body.dataset.mode = 'menu'; document.body.classList.remove('is-playing', 'map-open');
 }
 
 async function stopSession() {
@@ -82,9 +120,9 @@ function beginGame(nextMode) {
   mode = nextMode; paused = false; document.body.dataset.mode = mode;
   document.body.classList.add('is-playing');
   resetTracking(); show('menu', false); show('hud', true); show('pause-menu', false);
-  show('touch-controls', narrowScreen()); show('room-badge', mode === 'online' || mode === 'demo');
+  syncInputLayout(); show('touch-controls', narrowScreen()); show('room-badge', mode === 'online' || mode === 'demo');
   show('demo-label', mode === 'demo'); show('copy-room', mode === 'online');
-  show('map-panel', false); mapOpen = false;
+  show('map-panel', false); mapOpen = false; document.body.classList.remove('map-open');
   audio.setPaused(false); audio.unlock();
   renderer.resize?.();
   text('menu-message', '');
@@ -109,11 +147,11 @@ async function returnMenu() {
 }
 function setPaused(value) {
   if (mode === 'menu' || endShown) return;
-  paused = Boolean(value); clearControls(); audio.setPaused(paused);
-  show('pause-menu', paused); show('touch-controls', !paused && narrowScreen());
+  paused = Boolean(value); clearControls(); toggleKit(false); toggleSettings(false); if(paused && mapOpen)toggleMap(false); audio.setPaused(paused);
+  show('pause-menu', paused); show('touch-controls', !paused && !mapOpen && !endShown && narrowScreen());
   text('pause-detail', mode === 'online' ? '联机房间仍在运行。你的角色会停在原地。' : '时间已暂停。稍作呼吸，再继续前行。');
   text('restart',mode==='online'?'退出房间并返回大厅':'重新开始本局');
-  if (paused && session) session.sendInput(neutral());
+  if (paused && session) session.sendInput({...neutral(),angle:player()?.angle??1.55});
 }
 
 async function loadNetwork() {
@@ -204,10 +242,13 @@ function rawInput(consume = true) {
   const len = Math.hypot(input.mx, input.my); if (len > 1) { input.mx /= len; input.my /= len; }
   if(renderer.cameraBasis){const b=renderer.cameraBasis,sx=input.mx,sy=input.my;input.mx=sx*b.right.x+sy*b.down.x;input.my=sx*b.right.y+sy*b.down.y;}
   input.angle = p?.angle ?? 1.55;
-  if (touch.aim) { const b=renderer.cameraBasis; input.angle=b?Math.atan2(Math.cos(touch.angle)*b.right.y+Math.sin(touch.angle)*b.down.y,Math.cos(touch.angle)*b.right.x+Math.sin(touch.angle)*b.down.x):touch.angle; }
-  else if (frameAim && p) {
+  if (touch.fireAiming || touch.aim) {
+    const a=touch.fireAiming?touch.fireAngle:touch.angle,b=renderer.cameraBasis;
+    input.angle=b?Math.atan2(Math.cos(a)*b.right.y+Math.sin(a)*b.down.y,Math.cos(a)*b.right.x+Math.sin(a)*b.down.x):a;
+  } else if (frameAim && p) {
     input.angle = Math.atan2(frameAim.y - p.y, frameAim.x - p.x);
-  } else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
+  } else if (touch.aimLatched && Number.isFinite(touch.aimAngle)) input.angle=touch.aimAngle;
+  else if (len > 0.2) input.angle = Math.atan2(input.my, input.mx);
   // A complete click/tap may happen between slow rendering frames.
   input.fire = Boolean(pulses.fire) || mouse.down || keys.has('Space') || touch.firing || touch.stickFire;
   input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.sprint;
@@ -216,10 +257,10 @@ function rawInput(consume = true) {
   if (consume) pulses = {};
   if (debugInput && performance.now() < debugUntil) Object.assign(input, debugInput);
   else if (debugInput) debugInput = null;
-  if (paused || document.hidden || endShown) return {...neutral(), angle:p?.angle || 0};
+  if (paused || document.hidden || endShown || mapOpen) return {...neutral(), angle:p?.angle || 0};
   return input;
 }
-function pulse(key) { if (mode !== 'menu' && !paused && !endShown) pulses[key] = true; }
+function pulse(key) { if (mode !== 'menu' && !paused && !endShown && !mapOpen) pulses[key] = true; }
 const controlCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight','KeyE','KeyR','KeyF','KeyQ','Digit1','Digit2','Digit3','Escape','KeyM']);
 window.addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
@@ -228,7 +269,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (controlCodes.has(e.code) && mode !== 'menu') e.preventDefault();
-  if (e.code === 'Escape') { if (mapOpen) toggleMap(false); else setPaused(!paused); return; }
+  if (e.code === 'Escape') { if (mapOpen) toggleMap(false); else if(kitOpen)toggleKit(false); else if(settingsOpen)toggleSettings(false); else if(objectiveOpen&&narrowScreen())toggleObjective(false); else setPaused(!paused); return; }
   keys.add(e.code);
   if (e.repeat) return;
   const actions = {KeyE:'interact',KeyR:'reload',KeyF:'flashlight',KeyQ:'useMed'};
@@ -240,54 +281,104 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyM') toggleMap();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
-window.addEventListener('blur', clearControls);
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearControls(); });
-let orbitPointer=null,orbitLast=null;
-canvas.addEventListener('pointerdown',e=>{if(e.button===2){e.preventDefault();orbitPointer=e.pointerId;orbitLast={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);}});
-canvas.addEventListener('pointerup',e=>{if(e.pointerId===orbitPointer){orbitPointer=null;orbitLast=null;}});
-canvas.addEventListener('pointercancel',()=>{orbitPointer=null;orbitLast=null;});
-canvas.addEventListener('wheel',e=>{e.preventDefault();renderer.zoomBy?.(e.deltaY);},{passive:false});
-canvas.addEventListener('pointermove',e=>{if(orbitPointer===e.pointerId&&orbitLast){renderer.orbit?.(e.clientX-orbitLast.x,e.clientY-orbitLast.y);orbitLast={x:e.clientX,y:e.clientY};}});
-canvas.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; } });
-canvas.addEventListener('pointerdown', e => {
-  if (mode === 'menu' || paused || e.button > 0) return;
-  audio.unlock();
-  if (e.pointerType === 'touch') { mouse.x=e.clientX; mouse.y=e.clientY; mouse.active=true; }
-  else { mouse.down = true; pulse('fire'); mouse.active = true; mouse.x = e.clientX; mouse.y = e.clientY; }
+window.addEventListener('blur', stopActiveInput);
+window.addEventListener('pagehide', stopActiveInput);
+document.addEventListener('visibilitychange', () => { if(document.hidden)stopActiveInput(); });
+const canControl=()=>mode!=='menu'&&!paused&&!endShown&&!mapOpen&&!document.hidden;
+const capture=(el,id)=>{try{el.setPointerCapture(id);}catch(_){}};
+const release=(el,id)=>{if(id!=null&&el.hasPointerCapture?.(id)){try{el.releasePointerCapture(id);}catch(_){}}};
+canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||!canControl())return;
+  if(e.button===2){e.preventDefault();orbitPointer=e.pointerId;orbitLast={x:e.clientX,y:e.clientY};capture(canvas,e.pointerId);return;}
+  if(e.button!==0||mousePointer!==null)return;
+  e.preventDefault();audio.unlock();mousePointer=e.pointerId;mouse.down=true;mouse.active=true;mouse.x=e.clientX;mouse.y=e.clientY;pulse('fire');capture(canvas,e.pointerId);
 });
-window.addEventListener('pointerup', () => mouse.down = false);
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')return;
+  if(orbitPointer===e.pointerId&&orbitLast){renderer.orbit?.(e.clientX-orbitLast.x,e.clientY-orbitLast.y);orbitLast={x:e.clientX,y:e.clientY};}
+  mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;
+});
+const endCanvasPointer=e=>{
+  if(e.pointerId===mousePointer){mousePointer=null;mouse.down=false;if(e.type!=='pointerup')delete pulses.fire;release(canvas,e.pointerId);}
+  if(e.pointerId===orbitPointer){orbitPointer=null;orbitLast=null;release(canvas,e.pointerId);}
+};
+window.addEventListener('pointerup',endCanvasPointer);
+canvas.addEventListener('pointercancel',endCanvasPointer);canvas.addEventListener('lostpointercapture',endCanvasPointer);
+canvas.addEventListener('wheel',e=>{if(mode==='menu'||paused||mapOpen)return;e.preventDefault();renderer.zoomBy?.(e.deltaY);},{passive:false});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
+// Keep the released touch direction in world space, so walking or a later camera
+// change cannot silently redirect the next shot. A live mouse may still take over.
+function rememberTouchAim(screenAngle) {
+  const b=renderer.cameraBasis;
+  touch.aimAngle=b?Math.atan2(Math.cos(screenAngle)*b.right.y+Math.sin(screenAngle)*b.down.y,Math.cos(screenAngle)*b.right.x+Math.sin(screenAngle)*b.down.x):screenAngle;
+  touch.aimLatched=true;
+}
 function bindPad(padId, knobId, kind) {
-  const pad = $(padId), knob = $(knobId); if (!pad) return;
-  let pointer = null;
-  const update = e => {
-    const r = pad.getBoundingClientRect(), radius = Math.max(1, Math.min(r.width,r.height)*0.34);
-    let x=(e.clientX-r.left-r.width/2)/radius, y=(e.clientY-r.top-r.height/2)/radius;
-    const len=Math.hypot(x,y); if (len>1) {x/=len;y/=len;}
-    const dead=Math.hypot(x,y)<0.12;
-    if (knob) knob.style.transform=`translate(${x*radius}px, ${y*radius}px)`;
-    if (kind==='move') {touch.mx=dead?0:x;touch.my=dead?0:y;}
-    else if (!dead) {touch.aim=true;touch.angle=Math.atan2(y,x);touch.stickFire=len>0.58;}
-    else touch.stickFire=false;
+  const pad=$(padId),knob=$(knobId);if(!pad)return;
+  let pointer=null;
+  const reset=()=>{
+    const old=pointer;pointer=null;controlPointers.delete(padId);pad.classList.remove('active');if(knob)knob.style.transform='translate(0px, 0px)';
+    if(kind==='move')touch.mx=touch.my=0;
+    else{if(touch.aim&&!touch.fireAiming)rememberTouchAim(touch.angle);touch.aim=false;touch.stickFire=false;}
+    release(pad,old);
   };
-  pad.addEventListener('pointerdown', e => { if (pointer!==null || mode==='menu'||paused) return; e.preventDefault(); audio.unlock(); pointer=e.pointerId;pad.setPointerCapture(pointer);pad.classList.add('active');update(e); });
-  pad.addEventListener('pointermove', e => { if(e.pointerId===pointer){e.preventDefault();update(e);} });
-  const end=e=>{if(e.pointerId!==pointer)return;pointer=null;pad.classList.remove('active');if(knob)knob.style.transform='translate(0px, 0px)';if(kind==='move'){touch.mx=touch.my=0;}else{touch.stickFire=false;}};
+  controlResetters.set(padId,reset);
+  const update=e=>{
+    const r=pad.getBoundingClientRect(),radius=Math.max(1,Math.min(r.width,r.height)*.34);
+    let x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius;
+    const length=Math.hypot(x,y);if(length>1){x/=length;y/=length;}
+    const dead=length<.12;
+    if(knob)knob.style.transform=`translate(${x*radius}px, ${y*radius}px)`;
+    if(kind==='move'){touch.mx=dead?0:x;touch.my=dead?0:y;}
+    else{touch.aim=!dead;touch.stickFire=false;if(!dead){touch.angle=Math.atan2(y,x);if(!touch.fireAiming)rememberTouchAim(touch.angle);}}
+  };
+  pad.addEventListener('pointerdown',e=>{
+    if(pointer!==null||!canControl())return;e.preventDefault();e.stopPropagation();audio.unlock();mouse.active=false;pointer=e.pointerId;controlPointers.set(padId,pointer);capture(pad,pointer);pad.classList.add('active');update(e);
+  });
+  pad.addEventListener('pointermove',e=>{if(e.pointerId===pointer){e.preventDefault();update(e);}});
+  const end=e=>{if(e.pointerId===pointer)reset();};
   pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);pad.addEventListener('lostpointercapture',end);
 }
 bindPad('move-pad','move-stick','move');bindPad('aim-pad','aim-stick','aim');
-function holdButton(id, field) {
-  const b=$(id);if(!b)return;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio.unlock();b.setPointerCapture(e.pointerId);touch[field]=true;if(field==='firing')pulse('fire');b.classList.add('active');});
-  const end=()=>{touch[field]=false;b.classList.remove('active');};
+function holdButton(id,field){
+  const b=$(id);if(!b)return;let pointer=null,origin=null;
+  const reset=()=>{
+    const old=pointer;pointer=null;origin=null;controlPointers.delete(id);
+    if(field==='firing'){
+      if(touch.fireAiming)rememberTouchAim(touch.fireAngle);
+      touch.fireAiming=false;
+    }
+    touch[field]=false;b.classList.remove('active');release(b,old);
+  };
+  controlResetters.set(id,reset);
+  b.addEventListener('pointerdown',e=>{
+    if(pointer!==null||!canControl())return;
+    e.preventDefault();e.stopPropagation();audio.unlock();mouse.active=false;
+    pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};controlPointers.set(id,pointer);capture(b,pointer);touch[field]=true;
+    if(field==='firing'){
+      // Pressing fires along the existing heading; only a deliberate drag steers.
+      touch.fireAiming=false;
+      if(!touch.aimLatched){touch.aimAngle=player()?.angle??1.55;touch.aimLatched=true;}
+      pulse('fire');
+    }
+    b.classList.add('active');
+  });
+  b.addEventListener('pointermove',e=>{
+    if(field!=='firing'||e.pointerId!==pointer||!origin)return;
+    e.preventDefault();
+    const dx=e.clientX-origin.x,dy=e.clientY-origin.y;
+    if(Math.hypot(dx,dy)<10)return;
+    touch.fireAiming=true;touch.fireAngle=Math.atan2(dy,dx);rememberTouchAim(touch.fireAngle);
+  });
+  const end=e=>{if(e.pointerId!==pointer)return;if(field==='firing'&&e.type!=='pointerup')delete pulses.fire;reset();};
   b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end);
 }
 holdButton('touch-fire','firing');holdButton('touch-sprint','sprint');
 const bind=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn);};
 bind('play-solo',startSolo);bind('watch-demo',startDemo);bind('create-room',()=>connectRoom('host'));
 bind('join-room',()=>{const code=String($('room-code')?.value||'').trim();if(!code){visibleError('先输入同伴给你的房间码。');$('room-code')?.focus();return;}connectRoom('join',code);});
-bind('copy-room',copyRoom);bind('resume',()=>setPaused(false));
+bind('copy-room',copyRoom);bind('resume',()=>setPaused(false));bind('pause-toggle',()=>setPaused(!paused));
 bind('restart',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo());
 bind('back-menu',returnMenu);bind('end-back-menu',returnMenu);bind('end-restart',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo());
 bind('touch-interact',()=>pulse('interact'));bind('touch-reload',()=>pulse('reload'));bind('touch-med',()=>pulse('useMed'));bind('touch-light',()=>pulse('flashlight'));
@@ -301,12 +392,20 @@ bind('pixel-toggle',()=>{pixelStyle=!pixelStyle;localStorage.setItem('hollow-pin
 document.querySelectorAll('[data-preview-hour]').forEach(b=>b.addEventListener('click',()=>{if(mode!=='menu')return;previewHour=Number(b.dataset.previewHour);state.time=0;state.cycle={...state.cycle,startHour:previewHour};document.querySelectorAll('[data-preview-hour]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));text('chapter-time',previewHour===15?'午后 · 环境预览':'深夜 · 环境预览');}));
 bind('sound-toggle',()=>{audio.setEnabled(!audio.enabled);updateSoundButton();});
 bind('fullscreen-toggle',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){toast('当前浏览器不支持全屏，请横屏游玩。');}});
-bind('map-toggle',()=>toggleMap());
+bind('map-toggle',()=>toggleMap());bind('map-close',()=>toggleMap(false));bind('touch-map',()=>{toggleKit(false);toggleMap();});
+bind('touch-more',()=>toggleKit());bind('settings-toggle',()=>toggleSettings());bind('objective-toggle',()=>toggleObjective());
 document.querySelectorAll('[data-weapon]').forEach(b=>b.addEventListener('click',()=>{selectedWeapon=b.dataset.weapon;}));
 document.querySelectorAll('[data-action="restart"]').forEach(b=>b.addEventListener('click',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo()));
 document.querySelectorAll('[data-action="menu"]').forEach(b=>b.addEventListener('click',returnMenu));
-const aimCaption=$('aim-pad')?.querySelector('span');if(aimCaption)aimCaption.textContent='瞄准 / 射击';
-function toggleMap(force){if(mode==='menu')return;mapOpen=force==null?!mapOpen:Boolean(force);show('map-panel',mapOpen);if(mapOpen)drawMap();}
+const aimCaption=$('aim-pad')?.querySelector('span');if(aimCaption)aimCaption.textContent='瞄准';
+function toggleMap(force) {
+  const next=force==null?!mapOpen:Boolean(force);
+  // Paused/end overlays own input. Explicit closing remains available during cleanup.
+  if(mode==='menu'||(next&&(paused||endShown)))return;
+  mapOpen=next;clearControls();if(mapOpen)toggleKit(false);
+  show('map-panel',mapOpen);show('touch-controls',!mapOpen&&!paused&&!endShown&&narrowScreen());
+  document.body.classList.toggle('map-open',mapOpen);if(mapOpen)drawMap();
+}
 
 // Deterministic preview helpers. Every action below still goes through the shared simulation.
 // These are explicitly labelled AI actors, never substitutes for network peers.
@@ -430,10 +529,10 @@ function updateHUD(){
   document.body.dataset.dayPhase=env.phase;
   if(obj.target){const distance=Math.round(Math.hypot(obj.target.x-p.x,obj.target.y-p.y)*(Sim.WORLD_SCALE||.04)),a=Math.atan2(obj.target.y-p.y,obj.target.x-p.x);text('objective-distance',`${distance} m`);const arrow=$('objective-compass');if(arrow)arrow.style.transform=`rotate(${a+Math.PI/2}rad)`;}
   const hint=Sim.getInteractionHint(state,localId),hintEl=$('interaction-hint');
-  if(hintEl){hintEl.hidden=!hint||paused||mode==='demo';if(hint)hintEl.textContent=`${narrowScreen()?'互动':'E'} · ${hint.text}`;}
-  const touchInteract=$('touch-interact');if(touchInteract){touchInteract.classList.toggle('ready',Boolean(hint));touchInteract.title=hint?.text||'互动';}
-  const tl=$('touch-light');if(tl)tl.classList.toggle('active',p.light);
-  const tw=$('touch-weapon');if(tw)tw.textContent=p.weapon==='shotgun'?'猎枪':p.weapon==='axe'?'斧':'信号棒';
+  if(hintEl){hintEl.hidden=!hint||paused||mode==='demo'||narrowScreen();if(hint)hintEl.textContent=`${narrowScreen()?'互动':'E'} · ${hint.text}`;}
+  const touchInteract=$('touch-interact');if(touchInteract){touchInteract.classList.toggle('ready',Boolean(hint));touchInteract.title=hint?.text||'互动';touchInteract.setAttribute('aria-label',hint?.text||'拾取或使用');touchInteract.textContent=hint?'使用':'互动';}
+  const tl=$('touch-light');if(tl){tl.classList.toggle('active',p.light);tl.setAttribute('aria-pressed',String(p.light));}
+  const tw=$('touch-weapon');if(tw){const label=p.weapon==='shotgun'?'猎枪':p.weapon==='axe'?'手斧':'信号棒';const amount=p.weapon==='shotgun'?`${p.ammo}/${p.reserve}`:p.weapon==='flare'?String(p.flares):'';tw.textContent=p.reload>0?`装填 ${p.reload.toFixed(1)}s`:`${label} ${amount} ↻`;tw.setAttribute('aria-label',`切换武器，当前${label}`);}
   show('downed-message',p.downed);text('downed-message','你已倒下 · 等待同伴靠近后救援');
   if(mode==='online'){
     const count=Object.values(state.players).length;
@@ -537,7 +636,7 @@ function frame(now){
     let aim;
     if(frameAim)aim=frameAim;
     else if(p)aim={x:p.x+Math.cos(p.angle)*100,y:p.y+Math.sin(p.angle)*100};
-    renderer.render(drawState,localId,dt,{demo:mode==='demo',paused,aim,camera:cameraOverride||undefined});
+    renderer.render(drawState,localId,dt,{mode,demo:mode==='demo',paused,aim,camera:cameraOverride||undefined});
     if($('loading')&&!$('loading').hidden)show('loading',false);
     damageFlash=Math.max(0,damageFlash-dt*2.8);document.body.style.setProperty('--damage-flash',damageFlash.toFixed(3));
     if(mode!=='menu')audio.update(drawState,p,dt,world);
@@ -553,9 +652,9 @@ bind('new-forest',()=>{if(mode!=='menu')return;const a=new Uint32Array(1);crypto
 $('world-seed')?.addEventListener('change',()=>{if(mode==='menu'){resetTracking();makePreview();}});
 const savedName=localStorage.getItem('hollow-pines-name');if(savedName&&$('player-name'))$('player-name').value=savedName;
 const initialParams=new URLSearchParams(location.search);if(initialParams.get('room')&&$('room-code')){$('room-code').value=initialParams.get('room').toUpperCase();status('邀请已就绪 · 输入名字后加入房间','invite');}
-window.addEventListener('resize',()=>{renderer.resize?.();if(mode!=='menu')show('touch-controls',!paused&&!endShown&&narrowScreen());if(mapOpen)drawMap();});
+window.addEventListener('resize',()=>{stopActiveInput();syncInputLayout();renderer.resize?.();if(mode!=='menu')show('touch-controls',!paused&&!endShown&&!mapOpen&&narrowScreen());if(mapOpen)drawMap();});
 window.addEventListener('beforeunload',()=>{try{session?.close();}catch(_){}});
-makePreview();updateSoundButton();
+syncInputLayout();makePreview();updateSoundButton();
 window.__game={
   get state(){return state;},get world(){return world;},get mode(){return mode;},get playerId(){return localId;},get renderer(){return renderer;},get network(){return session;},
   startSolo,startDemo,hostRoom:(name)=>connectRoom('host','',name||inputName()),joinRoom:(code,name)=>connectRoom('join',code,name||inputName()),stop:returnMenu,
@@ -564,6 +663,7 @@ window.__game={
   camera:(x,y)=>{cameraOverride=x==null?null:{x,y};},
   inspect:()=>({mode,paused,roomCode,connectionStatus,playerId:localId,players:Object.values(state.players||{}).map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,hp:p.hp,weapon:p.weapon,downed:p.downed})),progress:state.progress,phase:state.phase,time:state.time,peers:peerInfo}),
   teleport:(x,y)=>{if(mode==='online')return false;const p=player();if(!p||Sim.collides(world,x,y,10,state.door))return false;p.x=x;p.y=y;return true;},
+  controls:()=>({pointers:Object.fromEntries(controlPointers),mousePointer,orbitPointer,mx:touch.mx,my:touch.my,aim:touch.aim,aimLatched:touch.aimLatched,latchedAngle:touch.aimAngle,fireAiming:touch.fireAiming,firing:touch.firing,sprint:touch.sprint,stickFire:touch.stickFire,mouseDown:mouse.down,keys:[...keys],kitOpen,settingsOpen,objectiveOpen,mapOpen,pendingFire:Boolean(pulses.fire)}),
   capture:()=>canvas.toDataURL('image/png')
 };
 requestAnimationFrame(frame);

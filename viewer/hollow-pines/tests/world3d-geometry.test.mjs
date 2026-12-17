@@ -29,6 +29,20 @@ test('the procedural environment uses finite real geometry, dynamic world anchor
   assert(meshes > 30 && instances > world.trees.length, 'world has batched 3D vegetation');
   const cabin = environment.cabins[0];
   assert(Math.abs(cabin.deckHeight - world.buildings[0].foundationHeight - .12) < 1e-9);
+  // Probe the actual rendered cabin geometry, not just the dimensions of its recipe.
+  // At plank centres only wood may be on the walkable deck plane; stone is below it.
+  environment.group.updateMatrixWorld(true);
+  const W = world.buildings[0].w * assets.SCALE, D = world.buildings[0].h * assets.SCALE;
+  const count = Math.ceil(W / .22);
+  const deckMeshes = cabin.group.children.filter(o => o.isMesh);
+  for (const k of [2, Math.floor(count / 2), count - 3]) {
+    const origin = cabin.group.localToWorld(new THREE.Vector3((k + .5) * W / count, .2, D * .37));
+    const ray = new THREE.Raycaster(origin, new THREE.Vector3(0,-1,0), 0, .6);
+    const hits = ray.intersectObjects(deckMeshes, false);
+    const top = hits.filter(h => Math.abs(h.point.y - cabin.deckHeight) < 1e-5);
+    assert.equal(new Set(top.map(h => h.object.uuid)).size, 1, 'no coplanar stone and deck top');
+    assert(hits.some(h => Math.abs(h.point.y - (cabin.deckHeight - .09)) < 1e-5), 'foundation supports underside of deck');
+  }
   const generator = environment.group.getObjectByName('generator');
   assert(Math.abs(generator.position.x - (world.pois.generator.x - world.width / 2) * .04) < 1e-8);
   assert(Math.abs(generator.position.z - (world.pois.generator.y - world.height / 2) * .04) < 1e-8);
