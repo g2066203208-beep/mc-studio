@@ -138,18 +138,19 @@ function markLocalSurvivor(actor){
   m.stencilFail=m.stencilZFail=THREE.KeepStencilOp;m.stencilZPass=THREE.ReplaceStencilOp;
  });
 }
-// A short, full bough with a scalloped rim and a deep underside. The previous
+// A short, full bough with three stepped needle shoulders and a deep underside. The previous
 // three metre-long tetrahedral sprays read as knife blades from the game camera.
-// This solid has a broad shoulder and a cropped end; its facets form a volume,
-// rather than pretending a thin leaf is a branch full of pine needles. Both LODs
-// keep every bough and the same main extents; low only simplifies the perimeter.
+// Returning each shoulder toward the branch axis separates short needle groups;
+// a continuously wide rim looked like one giant broad leaf in the actual camera.
+// Both LODs preserve the full outer whorls and tree extent. Low simplifies the
+// perimeter and omits one interior bough in each of the three middle whorls.
 function needleFan(seed,lod=false){
  const r=random(seed),positions=[],uv=[],colors=[];
  const shoulder=.96+r()*.08,skew=(r()-.5)*.05;
  const contour=lod?
-  [[.04,-.12],[.70,-.50],[1.32,-.12],[1.32,.12],[.70,.50],[.04,.12]]:
-  [[.04,-.12],[.25,-.29],[.48,-.50],[.69,-.43],[.91,-.49],[1.15,-.30],
-   [1.32,-.12],[1.32,.12],[1.08,.36],[.78,.50],[.53,.43],[.20,.29]];
+  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[1.32,0],[.70,.39],[.53,.17],[.30,.30]]:
+  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[.83,-.20],[1.10,-.28],
+   [1.32,0],[1.07,.26],[.88,.19],[.70,.39],[.53,.17],[.30,.30]];
  const points=contour.map(([x,z])=>[x,-.045-Math.max(0,x-.65)*.11,z*shoulder+skew]);
  const top=[.59,.38,skew],bottom=[.62,-.26,skew];
  const topTint=new THREE.Color(0xe8eedc),sideTint=new THREE.Color(0xd3e3d4),shadeTint=new THREE.Color(0xb2cac1);
@@ -161,7 +162,13 @@ function needleFan(seed,lod=false){
  };
  for(let j=0;j<points.length;j++){
   const next=points[(j+1)%points.length];
-  tri(top,next,points[j],j<6?topTint:sideTint);
+  const tint=j<6?topTint:sideTint;
+  if(!lod&&(j===1||j===5)){
+   // Small ridges give the near and terminal needle groups their own mass.
+   // They stay below the main crest; neither is a long, thin needle triangle.
+   const p=points[j],crest=[(top[0]+next[0]+p[0])/3,(top[1]+next[1]+p[1])/3+.10,(top[2]+next[2]+p[2])/3];
+   tri(top,next,crest,tint);tri(next,p,crest,tint);tri(p,top,crest,tint);
+  }else tri(top,next,points[j],tint);
   tri(bottom,points[j],next,shadeTint);
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
@@ -186,7 +193,7 @@ export function buildTreePrototype(seed,variant,lod=false){
     // Raised live branches leave a readable trunk beneath five open whorls.
     // A bough's length/width is about 2:1, rather than the old 9:1 sprays.
     if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.82,y-.12,Math.sin(a)*L*.82],.045*(1-t)+.012,.008);
-    append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.50*width,0,-a,pitch));
+    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.50*width,0,-a,pitch));
    }
   }
   // One compact vertical crown joins the final whorl to the living leader.

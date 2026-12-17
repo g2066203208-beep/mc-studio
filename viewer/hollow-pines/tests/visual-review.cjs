@@ -269,8 +269,8 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   });
   await page.waitForFunction(()=>{const r=window.__game.renderer,v=r.view;return r.stats.tier==='balanced'&&r.focus.distanceTo(r.desiredFocus)<.02&&Math.abs(v.distance-13)<.03&&Math.abs(v.pitch-.82)<.005;},null,{timeout:60000});
   for(const hour of [15,23]){
-   await page.evaluate(h=>{window.__game.state.cycle.startHour=h;},hour);
-   await page.waitForFunction(h=>h===15?window.__game.renderer.stats.environment.daylight>.99:window.__game.renderer.stats.environment.daylight<.01,hour,{timeout:60000});
+   await page.evaluate(h=>{const g=window.__game;g.state.cycle.startHour=h;g.renderer.restoreState(g.state,g.playerId);},hour);
+   await page.waitForFunction(h=>window.__game.renderer.stats.environment.daylight===(h===15?1:0),hour,{timeout:60000});
    await settle();await capture(hour===15?'forest-review-day.png':'forest-review-night.png');
    if(hour===15){
     await page.evaluate(()=>{window.__game.renderer.pipeline.uniforms.shadowHuePreservation.value=0;});
@@ -278,7 +278,7 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
     await page.evaluate(()=>{window.__game.renderer.pipeline.uniforms.shadowHuePreservation.value=1;});
    }
   }
-  report.fixedForestReview={baseline:'8842fad851b9021e5d8d469b57f189dcb26fafd1',position:[1174.2660103382802,133.91356152417626],seed:73013,quality:'balanced',scope:'Actual game meshes; labelled paused day/night art fixture using the previous review placement/lens, not a completed campaign.'};
+  report.fixedForestReview={baseline:'8842fad851b9021e5d8d469b57f189dcb26fafd1',position:[1174.2660103382802,133.91356152417626],seed:73013,quality:'balanced',scope:'Actual game meshes; labelled paused day/night art fixture using the previous review placement/lens with fully settled daylight 1/0. Prior baseline night capture retained a 0.02 daylight transition. Not a completed campaign.'};
   assert.equal(report.errors.length,0,'No WebGL review page or shader errors');
   await context.close();
  }finally{fs.writeFileSync(path.join(OUT,'visual-review.json'),JSON.stringify(report,null,2));await browser.close();}
