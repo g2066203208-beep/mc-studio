@@ -169,8 +169,10 @@ public final class HouseInspection{
   }
   if(!p.getUUID().equals(curr.worker)||!off.isEmpty()){say(p,"由接单人清空副手，在室内检查后提交验收。");return;}
   if(curr.placed.size()<12){say(p,"尚未记录到这笔委托的新施工，不能把既有建筑报作新房。");return;}
-  var result=inspect(l,at,e.getFace(),curr.use);var mistakes=HouseInspectionRules.defects(curr.use,result);
+  var inspection=inspectWork(l,at,e.getFace(),curr.use,curr.placed);var result=inspection.room();
+  var mistakes=HouseInspectionRules.defects(curr.use,result);
   if(!mistakes.isEmpty()){report(p,curr.use,result);return;}
+  if(inspection.workCount()<12){say(p,"这间客房或住宅本身还没有足够的新施工，不能拿其他位置的工程结账。");return;}
   if(!reward(p,curr.pay)){say(p,"验收合格，但背包放不下工钱，未结账。");return;}
   record.jobs.put(chunk.toLong(),curr.close());record.setDirty();
   if(curr.municipal)PlayerLandRegistry.finishMunicipal(l,chunk,curr.town);
@@ -206,11 +208,15 @@ public final class HouseInspection{
   return !b.getFluidState().isEmpty()||b.is(Blocks.FIRE)||b.is(Blocks.SOUL_FIRE)||b.is(Blocks.MAGMA_BLOCK)||
    b.is(Blocks.CACTUS)||b.is(Blocks.POWDER_SNOW)||b.is(BlockTags.CAMPFIRES)&&b.hasProperty(CampfireBlock.LIT)&&b.getValue(CampfireBlock.LIT);
  }
- private static boolean ceiling(ServerLevel l,BlockPos p){
+ private static BlockPos ceilingBlock(ServerLevel l,BlockPos p){
   for(int y=2;y<=8;y++){
-   var a=p.above(y);
-   if(l.getBlockState(a).isFaceSturdy(l,a,Direction.DOWN)||l.getBlockState(a).is(Blocks.GLASS)||l.getBlockState(a).is(Blocks.TINTED_GLASS))return true;
-  }return false;
+   var a=p.above(y);var s=l.getBlockState(a);
+   if(s.isFaceSturdy(l,a,Direction.DOWN)||s.is(Blocks.GLASS)||s.is(Blocks.TINTED_GLASS))return a;
+  }return null;
+ }
+ private static boolean ceiling(ServerLevel l,BlockPos p){return ceilingBlock(l,p)!=null;}
+ private static void related(ServerLevel l,ChunkPos chunk,BlockPos at,Set<Long> marked,Set<Long> connected){
+  if(marked.contains(at.asLong())&&new ChunkPos(at).equals(chunk)&&!l.getBlockState(at).isAir())connected.add(at.asLong());
  }
  private static BlockPos start(ServerLevel l,BlockPos at,Direction face){
   var st=l.getBlockState(at);
@@ -223,19 +229,33 @@ public final class HouseInspection{
   if(traversable(l,at.above(),false))return at.above();
   return null;
  }
+ private record WorkSurvey(HouseInspectionRules.Survey room,int workCount){}
  static HouseInspectionRules.Survey inspect(ServerLevel l,BlockPos at,Direction face,Use use){
+  return inspectWork(l,at,face,use,Set.of()).room();
+ }
+ private static WorkSurvey inspectWork(ServerLevel l,BlockPos at,Direction face,Use use,Set<Long> marked){
   var seed=start(l,at,face);
-  if(seed==null||!new ChunkPos(seed).equals(new ChunkPos(at)))return new HouseInspectionRules.Survey(0,0,0,0,0,0,false,false,false);
+  if(seed==null||!new ChunkPos(seed).equals(new ChunkPos(at)))return new WorkSurvey(new HouseInspectionRules.Survey(0,0,0,0,0,0,false,false,false),0);
+  Set<Long> connected=new HashSet<>();
   var origin=new ChunkPos(seed);var seen=new HashSet<BlockPos>();var doors=new HashSet<BlockPos>();
   var beds=new HashSet<BlockPos>();var store=new HashSet<BlockPos>();
   var q=new ArrayDeque<BlockPos>();q.add(seed);seen.add(seed);
   int count=0,covered=0,lit=0;boolean confined=true,hazard=false;
   while(!q.isEmpty()){
    var p=q.remove();if(++count>LIMIT_AREA){confined=false;break;}
-   if(ceiling(l,p))covered++;
+   var roof=ceilingBlock(l,p);if(roof!=null)covered++;
+   if(!marked.isEmpty()){
+    if(roof!=null)related(l,origin,roof,marked,connected);
+    related(l,origin,p.below(),marked,connected);
+    if(!l.getBlockState(p).isAir())related(l,origin,p,marked,connected);
+    if(!l.getBlockState(p.above()).isAir())related(l,origin,p.above(),marked,connected);
+   }
    if(l.getBrightness(LightLayer.BLOCK,p)>=7)lit++;
    for(var side:CARD){
     var adj=p.relative(side);var b=l.getBlockState(adj);
+    if(!marked.isEmpty()){
+     related(l,origin,adj,marked,connected);related(l,origin,adj.above(),marked,connected);
+    }
     hazard|=danger(b)||danger(l.getBlockState(adj.below()));
     if(b.getBlock() instanceof BedBlock){
      var head=b.getValue(BedBlock.PART)==BedPart.HEAD?adj:adj.relative(b.getValue(BedBlock.FACING));
@@ -264,7 +284,7 @@ public final class HouseInspection{
    }
    if(escape)break;
   }
-  return new HouseInspectionRules.Survey(count,covered,lit,beds.size(),store.size(),doors.size(),escape,confined,hazard);
+  return new WorkSurvey(new HouseInspectionRules.Survey(count,covered,lit,beds.size(),store.size(),doors.size(),escape,confined,hazard),connected.size());
  }
  private static boolean outside(ServerLevel l,BlockPos from,Set<BlockPos> inside){
   var queue=new ArrayDeque<BlockPos>();var seen=new HashSet<BlockPos>();queue.add(from);seen.add(from);
