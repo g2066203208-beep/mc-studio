@@ -9,6 +9,6 @@ import net.minecraft.network.chat.Component;
 final class DivineStatuteBookReader {
     static void show(List<String> pages){
         var view=new BookViewScreen.BookAccess(pages.stream().<Component>map(Component::literal).toList());
-        Minecraft.getInstance().setScreen(new BookViewScreen(view));
+        Minecraft.getInstance().setScreen(new BookViewScreen(view){@Override public boolean isPauseScreen(){return false;}});
     }
 }

@@ -19,12 +19,12 @@ public final class DivineWorldRulesTest {
         index.append(prevent,0);
         check(index.blocks(PIG,WORLD,false)&&!index.blocks(PIG,WORLD,true),"prevent new, keep existing");
         check(!index.blocks(PIG,HEAVEN,false)&&!index.blocks(SHEEP,WORLD,false),"respect dimension and entity");
-        index.append(purge,1);
-        check(index.blocks(PIG,WORLD,false)&&index.blocks(PIG,WORLD,true)&&index.blocks(PIG,HEAVEN,true),"purge covers old and new");
+        var named=UUID.randomUUID();index.append(purge,1,List.of(named));
+        check(index.blocks(PIG,WORLD,false)&&!index.blocks(PIG,WORLD,true)&&index.targeted(PIG,WORLD,named)&&!index.targeted(PIG,WORLD,UUID.randomUUID()),"purge touches only named existing and blocks future arrivals");
         index.append(restore,2);
-        check(!index.blocks(PIG,HEAVEN,false)&&index.blocks(PIG,WORLD,true),"local repeal overrides global only in the chosen dimension");
+        check(!index.blocks(PIG,HEAVEN,false)&&index.blocks(PIG,WORLD,false),"local repeal overrides global only in the chosen dimension");
         index.append(purge,3);
-        check(index.blocks(PIG,HEAVEN,true),"later matching voted law wins");
+        check(index.blocks(PIG,HEAVEN,false),"later matching voted law wins");
         try{new PopulationRule(ResourceLocation.parse("minecraft:player"),ALL,PURGE);throw new AssertionError("unregistered type allowed");}
         catch(IllegalArgumentException expected){}
         var author=UUID.randomUUID(); var voter=UUID.randomUUID();

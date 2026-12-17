@@ -27,7 +27,7 @@ public final class DivineWorldRules {
         public String preview(){
             return switch(mode){
                 case PREVENT->"禁止新出现；已有实体保留";
-                case PURGE->"移除已有实体并禁止新出现；撤销不复活";
+                case PURGE->"移除审核点名的现有实体，并禁止新增；撤销不复活";
                 case RESTORE->"允许重新出现；不生成或复活实体";
             }+" · "+entity+" · "+(scope.equals(ALL)?"所有维度":scope.toString());
         }
@@ -40,17 +40,27 @@ public final class DivineWorldRules {
         }
     }
     private record Scope(ResourceLocation entity,ResourceLocation dimension){}
-    private record Indexed(PopulationRule rule,int position){}
+    private record Indexed(PopulationRule rule,int position,Set<UUID> targets){}
     static final class Index {
         private final Map<Scope,Indexed> data=new HashMap<>();
-        void append(PopulationRule r,int i){if(r!=null)data.put(new Scope(r.entity,r.scope),new Indexed(r,i));}
-        PopulationRule at(ResourceLocation entity,ResourceLocation dimension){
+        void append(PopulationRule r,int i){append(r,i,List.of());}
+        void append(PopulationRule r,int i,List<UUID> targets){
+            if(r!=null)data.put(new Scope(r.entity,r.scope),new Indexed(r,i,Set.copyOf(targets)));
+        }
+        private Indexed entry(ResourceLocation entity,ResourceLocation dimension){
             var any=data.get(new Scope(entity,ALL));var local=data.get(new Scope(entity,dimension));
-            return local!=null&&(any==null||local.position>any.position)?local.rule:any==null?null:any.rule;
+            return local!=null&&(any==null||local.position>any.position)?local:any;
+        }
+        PopulationRule at(ResourceLocation entity,ResourceLocation dimension){
+            var e=entry(entity,dimension);return e==null?null:e.rule;
+        }
+        boolean targeted(ResourceLocation entity,ResourceLocation dimension,UUID id){
+            var row=entry(entity,dimension);
+            return row!=null&&row.rule.mode==PopulationMode.PURGE&&row.targets.contains(id);
         }
         boolean blocks(ResourceLocation entity,ResourceLocation dimension,boolean fromDisk){
             var r=at(entity,dimension);
-            return r!=null&&(r.mode==PopulationMode.PURGE||r.mode==PopulationMode.PREVENT&&!fromDisk);
+            return r!=null&&r.mode!=PopulationMode.RESTORE&&!fromDisk;
         }
     }
     private static final class Runtime {
@@ -65,7 +75,7 @@ public final class DivineWorldRules {
         var r=RUNTIMES.computeIfAbsent(s,key->new Runtime());
         var laws=DivineLawCouncil.get(s).laws;
         if(r.indexed>laws.size()){r.index.data.clear();r.indexed=0;}
-        while(r.indexed<laws.size()){r.index.append(laws.get(r.indexed).rule(),r.indexed);r.indexed++;}
+        while(r.indexed<laws.size()){r.index.append(laws.get(r.indexed).rule(),r.indexed,laws.get(r.indexed).purgeTargets());r.indexed++;}
         return r;
     }
     /** Effective setting exposed to gameplay modules. An unrecognized type has no active rule. */
@@ -81,14 +91,27 @@ public final class DivineWorldRules {
         if(!knownScope(s,rule.scope))return false;
         return population(s,rule.entity,rule.scope).map(old->!old.equals(rule)).orElse(rule.mode!=PopulationMode.RESTORE);
     }
-    static void enacted(MinecraftServer s,PopulationRule rule){
+    static List<UUID> collectTargets(MinecraftServer s,PopulationRule rule){
+        if(rule==null||rule.mode!=PopulationMode.PURGE)return List.of();
+        if(rule.scope.equals(ALL))return null;
+        var ids=new ArrayList<UUID>();
+        for(var level:s.getAllLevels())if(rule.scope.equals(level.dimension().location())){
+            for(var entity:level.getAllEntities()){
+                if(!entity.isAlive()||!BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).equals(rule.entity))continue;
+                if(ids.size()==DivineProposalPolicy.PURGE_VISIBLE_LIMIT)return null;
+                ids.add(entity.getUUID());
+            }
+            return List.copyOf(ids);
+        }
+        return null;
+    }
+    static void enacted(MinecraftServer s,PopulationRule rule,List<UUID> targets){
         if(rule==null)return;
         var r=runtime(s);
         if(rule.mode==PopulationMode.PURGE)for(var level:s.getAllLevels()){
-            if(!rule.scope.equals(ALL)&&!rule.scope.equals(level.dimension().location()))continue;
-            for(var entity:level.getAllEntities()){
-                if(!BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).equals(rule.entity))continue;
-                var job=new Removal(level.dimension(),entity.getUUID());
+            if(!rule.scope.equals(level.dimension().location()))continue;
+            for(var id:targets){
+                var job=new Removal(level.dimension(),id);
                 if(r.queued.add(job))r.pending.add(job);
             }
         }
@@ -98,8 +121,9 @@ public final class DivineWorldRules {
         var entity=e.getEntity();
         var type=BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         if(!MANAGED.contains(type.toString()))return;
-        if(runtime(l.getServer()).index.blocks(type,l.dimension().location(),e.loadedFromDisk())){
-            // A saved entity blocked by PURGE must not reappear when its chunk is loaded again.
+        var index=runtime(l.getServer()).index;
+        if(index.blocks(type,l.dimension().location(),e.loadedFromDisk())||
+           e.loadedFromDisk()&&index.targeted(type,l.dimension().location(),entity.getUUID())){
             if(e.loadedFromDisk())entity.discard();
             e.setCanceled(true);
         }
@@ -111,8 +135,7 @@ public final class DivineWorldRules {
             var l=s.getLevel(job.dimension);if(l==null)continue;
             Entity entity=l.getEntity(job.id);if(entity==null)continue;
             var t=BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-            var effective=runtime(s).index.at(t,l.dimension().location());
-            if(effective!=null&&effective.mode==PopulationMode.PURGE)entity.discard();
+            if(runtime(s).index.targeted(t,l.dimension().location(),entity.getUUID()))entity.discard();
         }
     }
 }

@@ -32,12 +32,18 @@ public final class DivineLawCouncil extends SavedData {
         final String text;Motion(String text){this.text=text;}
     }
     record Elector(String deity,UUID proxy,boolean player,int seat){}
-    record Law(UUID id,String title,String deity,int forVotes,int votesAgainst,int abstained,int entitled,long decidedAt,PopulationRule rule) {}
+    record Law(UUID id,String title,String deity,int forVotes,int votesAgainst,int abstained,int entitled,long decidedAt,PopulationRule rule,List<UUID> purgeTargets) {
+        Law(UUID id,String title,String deity,int yes,int no,int abstained,int entitled,long decidedAt,PopulationRule rule){
+            this(id,title,deity,yes,no,abstained,entitled,decidedAt,rule,List.of());
+        }
+        Law{purgeTargets=List.copyOf(purgeTargets);}
+    }
     static final class Ballot {
         final UUID id,proposer;
         final String deity,text;
         final Motion motion;
         PopulationRule rule;
+        List<UUID> namedTargets=List.of();
         transient Map<net.minecraft.resources.ResourceLocation,DivineLawReview.Evidence> evidence;
         final long meeting,opened,until;
         final LinkedHashMap<UUID,Elector> electorate=new LinkedHashMap<>();
@@ -95,7 +101,10 @@ public final class DivineLawCouncil extends SavedData {
         if(speaker.proxy().player()&&d.playerProposalSession==m.due&&d.playerProposed.contains(initiator))return false;
         var ballot=new Ballot(UUID.randomUUID(),initiator,speaker.deity(),text,type,m.due,now,now+WINDOW,assemble(s,m,initiator));
         if(ballot.electorate.isEmpty())return false;
-        ballot.rule=rule;if(rule!=null)ballot.evidence=DivineLawReview.snapshot(s,rule);
+        ballot.rule=rule;
+        var targets=DivineWorldRules.collectTargets(s,rule);if(targets==null)return false;
+        ballot.namedTargets=targets;
+        if(rule!=null)ballot.evidence=DivineLawReview.snapshot(s,rule);
         if(speaker.proxy().player()){
             if(d.playerProposalSession!=m.due){d.playerProposalSession=m.due;d.playerProposed.clear();}
             d.playerProposed.add(initiator);
@@ -196,9 +205,14 @@ public final class DivineLawCouncil extends SavedData {
     void close(MinecraftServer s,DivineMeeting m,Ballot b,Outcome out,long now){
         if(active!=b)return;
         int yes=b.count(Vote.YES),no=b.count(Vote.NO),abstain=b.electorate.size()-yes-no;
+        var targets=b.namedTargets;
+        if(out==Outcome.PASSED&&b.rule!=null&&b.rule.mode()==PopulationMode.PURGE&&
+            (!DivineProposalPolicy.review(s,b.rule).admissible()||!DivineWorldRules.knownScope(s,b.rule.scope()))){
+            out=Outcome.ABORTED;announce(s,m,"数量或范围已变化，本案未执行",0xf0c0b3,"请重新审查范围");
+        }
         if(out==Outcome.PASSED&&laws.size()<MAX_LAWS){
-            laws.add(new Law(b.id,b.text,b.deity,yes,no,abstain,b.electorate.size(),now,b.rule));
-            DivineWorldRules.enacted(s,b.rule);
+            laws.add(new Law(b.id,b.text,b.deity,yes,no,abstain,b.electorate.size(),now,b.rule,targets));
+            DivineWorldRules.enacted(s,b.rule,targets);
             m.influence.enacted(b.deity);m.setDirty();
         }
         LawBubbles.clear(s,b.meeting);
@@ -288,7 +302,8 @@ public final class DivineLawCouncil extends SavedData {
             var a=(CompoundTag)raw;if(!a.hasUUID("Id"))continue;
             String t=words(a.getString("Text"));int yes=a.getInt("Yes"),voters=a.getInt("Voters");
             if(!t.isEmpty()&&voters>0&&voters<=MAX_ELECTORS&&yes<=voters&&2L*yes>voters)
-                d.laws.add(new Law(a.getUUID("Id"),t,a.getString("Deity"),yes,a.getInt("No"),a.getInt("Abstain"),voters,a.getLong("Time"),PopulationRule.load(a.getCompound("Rule"))));
+                d.laws.add(new Law(a.getUUID("Id"),t,a.getString("Deity"),yes,a.getInt("No"),a.getInt("Abstain"),voters,a.getLong("Time"),
+                    PopulationRule.load(a.getCompound("Rule")),readTargets(a)));
         }
         if(n.contains("Active",Tag.TAG_COMPOUND)){
             var a=n.getCompound("Active");if(!a.hasUUID("Id")||!a.hasUUID("Proposer"))return d;
@@ -301,7 +316,7 @@ public final class DivineLawCouncil extends SavedData {
             try{
                 var b=new Ballot(a.getUUID("Id"),a.getUUID("Proposer"),a.getString("Deity"),words(a.getString("Text")),Motion.valueOf(a.getString("Motion")),
                     a.getLong("Meeting"),a.getLong("Opened"),a.getLong("Until"),people);
-                b.rule=PopulationRule.load(a.getCompound("Rule"));
+                b.rule=PopulationRule.load(a.getCompound("Rule"));b.namedTargets=readTargets(a);
                 if(a.contains("Rule")&&b.rule==null)return d;
                 if(a.contains("Evidence",Tag.TAG_LIST)){
                     var facts=new HashMap<net.minecraft.resources.ResourceLocation,DivineLawReview.Evidence>();
@@ -320,6 +335,14 @@ public final class DivineLawCouncil extends SavedData {
         }
         return d;
     }
+    private static List<UUID> readTargets(CompoundTag a){
+        var ids=new LinkedHashSet<UUID>();
+        for(var raw:a.getList("Targets",Tag.TAG_INT_ARRAY)){
+            if(ids.size()>=DivineProposalPolicy.PURGE_VISIBLE_LIMIT)break;
+            try{ids.add(net.minecraft.nbt.NbtUtils.loadUUID(raw));}catch(IllegalArgumentException ignored){}
+        }
+        return List.copyOf(ids);
+    }
     @Override public CompoundTag save(CompoundTag n,HolderLookup.Provider ignored){
         n.putString("Last",last.name());n.putLong("Closed",closed);n.putLong("ProposedSession",proposedSession);
         n.putLong("PlayerProposalSession",playerProposalSession);
@@ -332,12 +355,15 @@ public final class DivineLawCouncil extends SavedData {
             a.putInt("Yes",l.forVotes);a.putInt("No",l.votesAgainst);a.putInt("Abstain",l.abstained);
             a.putInt("Voters",l.entitled);a.putLong("Time",l.decidedAt);
             if(l.rule!=null)a.put("Rule",l.rule.save());
+            if(!l.purgeTargets.isEmpty()){var targets=new ListTag();l.purgeTargets.forEach(id->targets.add(net.minecraft.nbt.NbtUtils.createUUID(id)));a.put("Targets",targets);}
             history.add(a);
         }
         n.put("Laws",history);
         if(active!=null){
             var b=active;var a=new CompoundTag();a.putUUID("Id",b.id);a.putUUID("Proposer",b.proposer);a.putString("Deity",b.deity);a.putString("Text",b.text);
-            a.putString("Motion",b.motion.name());if(b.rule!=null)a.put("Rule",b.rule.save());a.putLong("Meeting",b.meeting);a.putLong("Opened",b.opened);a.putLong("Until",b.until);
+            a.putString("Motion",b.motion.name());if(b.rule!=null)a.put("Rule",b.rule.save());
+            if(!b.namedTargets.isEmpty()){var targets=new ListTag();b.namedTargets.forEach(id->targets.add(net.minecraft.nbt.NbtUtils.createUUID(id)));a.put("Targets",targets);}
+            a.putLong("Meeting",b.meeting);a.putLong("Opened",b.opened);a.putLong("Until",b.until);
             var people=new ListTag();
             for(var v:b.electorate.values()){
                 var row=new CompoundTag();row.putString("God",v.deity);row.putUUID("Proxy",v.proxy);
