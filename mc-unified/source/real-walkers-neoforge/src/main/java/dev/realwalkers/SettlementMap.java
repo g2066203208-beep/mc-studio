@@ -215,6 +215,25 @@ public final class SettlementMap extends SavedData {
       return java.util.Set.copyOf(result);
    }
 
+   /** Replace only incomplete naturally generated claim records; preserve valid shaped neighbours. */
+   public java.util.Set<String> repairIncompleteNaturalRealms(java.util.List<dev.realwalkers.territory.TerritoryHundredPlan.Claim> plans){
+      var repaired=new java.util.LinkedHashSet<String>();
+      if(plans.size()!=100)return repaired;
+      for(var plan:plans){
+         var current=towns.get(plan.id());
+         if(current!=null&&current.size()>=500)continue;
+         var replacement=new java.util.LinkedHashSet<ChunkPos>();boolean valid=true;
+         for(int z=plan.minZ();z<=plan.maxZ()&&valid;z++)for(int x=plan.minX();x<=plan.maxX();x++){
+            var c=new ChunkPos(x,z);
+            if(!validChunk(c)||settlementAt(c).filter(owner->!owner.equals(plan.id())).isPresent()){valid=false;break;}
+            replacement.add(c);
+         }
+         if(valid){towns.put(plan.id(),replacement);repaired.add(plan.id());}
+      }
+      if(!repaired.isEmpty())setDirty();
+      return repaired;
+   }
+
    public boolean reshapeNaturalRealm(String realm,java.util.Set<Long> exact){
       var existing=towns.get(realm);
       if(existing==null||!realm.matches("realm_[0-9]{3}")||exact.size()<500||exact.size()>600
@@ -396,7 +415,16 @@ public final class SettlementMap extends SavedData {
 
       for (String var6 : var3.getAllKeys()) {
          if (validName(var6)) {
-            for (long var10 : var3.getLongArray(var6)) {
+            long[] stored=var3.getLongArray(var6);
+            if(var6.matches("realm_[0-9]{3}")&&stored.length>=500&&stored.length<=600){
+               var exact=Arrays.stream(stored).boxed().collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+               if(exact.size()==stored.length&&dev.realwalkers.territory.TerrainClaimShape.connected(exact)
+                   &&exact.stream().map(ChunkPos::new).allMatch(c->validChunk(c)&&var2.settlementAt(c).isEmpty())){
+                  var2.towns.put(var6,exact.stream().map(ChunkPos::new).collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)));
+                  continue;
+               }
+            }
+            for (long var10 : stored) {
                if (!var2.addTownChunk(var6, new ChunkPos(var10))) {
                   break;
                }

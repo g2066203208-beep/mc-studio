@@ -52,6 +52,7 @@ public final class GodoneOriginFounding {
     private static boolean foundation(ServerLevel l,BlockPos p){
         var b=l.getBlockState(p);
         return b.getFluidState().isEmpty()&&b.isFaceSturdy(l,p,Direction.UP)&&!b.hasBlockEntity()
+            &&!b.is(net.minecraft.tags.BlockTags.ICE)
             &&!b.is(Blocks.MAGMA_BLOCK)&&!b.is(Blocks.BEE_NEST)&&!b.is(Blocks.CACTUS)&&!b.is(Blocks.POWDER_SNOW);
     }
     private static House plan(ServerLevel l,ChunkPos c,int ox,int oz,Palette set){

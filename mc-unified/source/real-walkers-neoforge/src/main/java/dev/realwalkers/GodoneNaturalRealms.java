@@ -26,13 +26,13 @@ public final class GodoneNaturalRealms extends SavedData {
     private int round;
     private final Set<String> shaped=new HashSet<>();
     private static final int STARTER_ROOMS=4;
-    static boolean enabled(ServerLevel l){
+    public static boolean enabled(ServerLevel l){
         return l.dimension()==Level.OVERWORLD
           &&l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator
           &&GodoneOriginRuntime.choice(l.getServer()).isPresent();
     }
     private static GodoneNaturalRealms data(ServerLevel l){return l.getDataStorage().computeIfAbsent(FACTORY,KEY);}
-    static String patron(String realm){
+    public static String patron(String realm){
         if(!realm.matches("realm_[0-9]{3}"))return "";
         int pos=Integer.parseInt(realm.substring(6))-1;
         var gods=GodoneOrigin.catalogue();
@@ -47,9 +47,20 @@ public final class GodoneNaturalRealms extends SavedData {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void start(ServerStartedEvent e){
         var l=e.getServer().overworld();if(!enabled(l))return;
-        var map=SettlementMap.get(l);if(!map.atlasClaims().isEmpty())return;
-        var c=new ChunkPos(l.getSharedSpawnPos());var occupied=map.occupiedChunksForPlanning();
-        var claims=TerritoryHundredPlan.make(l.getSeed(),c.x-15,c.z-15,occupied::contains);
+        var map=SettlementMap.get(l);
+        if(map.atlasClaims().size()==100)return;
+        var c=new ChunkPos(l.getSharedSpawnPos());
+        var nonRealm=new HashSet<Long>();
+        var known=map.save(new CompoundTag(),l.registryAccess()).getCompound("Towns");
+        for(var name:known.getAllKeys())if(!name.matches("realm_[0-9]{3}"))for(var pos:map.town(name))
+            nonRealm.add(dev.realwalkers.territory.ChunkTerritoryIndex.key(pos.x,pos.z));
+        var claims=TerritoryHundredPlan.make(l.getSeed(),c.x-15,c.z-15,nonRealm::contains);
+        if(known.getAllKeys().stream().anyMatch(key->key.matches("realm_[0-9]{3}"))){
+            var repaired=map.repairIncompleteNaturalRealms(claims);
+            var d=data(l);d.shaped.removeAll(repaired);d.setDirty();
+            LOG.info("GODONE_NATURAL_REALMS_REINDEX repaired={} complete={}",repaired.size(),map.atlasClaims().size());
+            return;
+        }
         if(map.installTerritoryHundred(claims))LOG.info("GODONE_NATURAL_REALMS_REGISTERED count={} terrain={}",claims.size(),l.getChunkSource().getGenerator().getClass().getSimpleName());
         else LOG.warn("GODONE_NATURAL_REALMS_REGISTRATION_FAILED count={}",claims.size());
     }
