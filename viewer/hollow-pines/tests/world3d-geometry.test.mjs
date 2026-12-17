@@ -305,3 +305,47 @@ test('two-scale ground atlas preserves macro classes and adds bounded connected 
  assert(changed>b.length/4*.05&&changed<b.length/4*.35,'visible detail without pervasive speckle');
  base.dispose();fine.dispose();repeat.dispose();
 });
+
+
+test('irregular micro-stamps do not reproduce a mandatory checkerboard parity', () => {
+ for(const seed of [73013,42,912345])for(let set=0;set<5;set++){
+  const counts=[0,0,0,0],masks=new Set();let marked=0;
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+   const m=assets.terrainDetailMask(x,y,seed,set);masks.add(m);
+   assert.equal(m,assets.terrainDetailMask(x,y,seed,set));
+   let n=0;for(let i=0;i<4;i++)if(m&(1<<i)){counts[i]++;n++;marked++;}
+   assert(n<=2);
+  }
+  assert(masks.size>=8 && marked>64*64*4*.06 && marked<64*64*4*.35);
+  assert(Math.max(...counts)/Math.min(...counts)<1.6,'no dominant globally repeated subpixel corner');
+ }
+});
+
+test('deadfall is deterministic small real geometry, anchored across both terrain LODs, outside paths', () => {
+ const w=simulation.createWorld(73013),items=assets.forestDebrisPlacements(w);
+ assert.deepEqual(items,assets.forestDebrisPlacements(w));
+ assert(items.length>=20&&items.length<=180);
+ const e=assets.buildWorld(THREE,w),mesh=e.group.getObjectByName('forest-deadfall');
+ assert(mesh?.isInstancedMesh&&!mesh.castShadow&&mesh.receiveShadow);
+ assert.equal(mesh.count,items.length);
+ assert(mesh.geometry.attributes.position.count/3<=60);
+ for(const low of [false,true]){
+  e.setQuality({software:low});e.group.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster(),matrix=new THREE.Matrix4(),down=new THREE.Vector3(0,-1,0);
+  for(let i=0;i<items.length;i+=5){
+   const t=items[i];mesh.getMatrixAt(i,matrix);
+   for(const side of [-.5,0,.5]){
+    const p=new THREE.Vector3(side,0,0).applyMatrix4(matrix);
+    ray.set(new THREE.Vector3(p.x,30,p.z),down);
+    const hit=ray.intersectObjects(e.terrain.children,false)[0];
+    assert(hit&&Math.abs(p.y-hit.point.y)<.13,'no large floating or buried branch at either LOD');
+    const x=p.x/assets.SCALE+w.width/2,y=p.z/assets.SCALE+w.height/2;
+    assert(Math.abs(hit.point.y-assets.renderedTerrainHeight(w,x,y,low?6:12))<1e-4,'analytic triangle interpolation matches actual raycast');
+    assert(simulation.terrainSample(w,x,y).pathMask<.6,'clear trail centre');
+   }
+  }
+ }
+ assert.equal(mesh.count,items.length);
+ assert(!w.obstacles.some(o=>o.id==='forest-deadfall'));
+ e.dispose();
+});
