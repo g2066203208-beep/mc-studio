@@ -1,0 +1,172 @@
+package dev.realwalkers;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.*;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** Sparse optional residential founding for one selected established deity in a marker-selected new save. */
+@EventBusSubscriber(modid="realwalkers")
+public final class GodoneOriginFounding {
+    private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
+    private static final TicketType<Long> SEARCH=TicketType.create("godone_founding_probe",Long::compare);
+    private static final Map<MinecraftServer,Attempt> ACTIVE=new WeakHashMap<>();
+    private static final Set<MinecraftServer> DONE=Collections.newSetFromMap(new WeakHashMap<>());
+    private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+    private record Palette(Block floor,Block wall,Block corner,Block roof,Block door,Block bed,Block glass){}
+    private record House(Map<BlockPos,BlockState> blocks,BlockPos bed,AABB volume){}
+    private static final class Attempt{
+        ChunkPos hold;long added,retry;int scan;
+        void clear(ServerLevel l){
+            if(hold!=null){l.getChunkSource().removeRegionTicket(SEARCH,hold,0,hold.toLong());hold=null;}
+        }
+        void ticket(ServerLevel l,ChunkPos p,long now){
+            clear(l);hold=p;added=now;l.getChunkSource().addRegionTicket(SEARCH,p,0,p.toLong());
+        }
+    }
+    private GodoneOriginFounding(){}
+    private static Palette palette(String f){
+        return switch(f){
+            case "villager"->new Palette(Blocks.OAK_PLANKS,Blocks.OAK_PLANKS,Blocks.STRIPPED_OAK_LOG,Blocks.SPRUCE_PLANKS,Blocks.OAK_DOOR,Blocks.WHITE_BED,Blocks.GLASS);
+            case "mechanical"->new Palette(Blocks.POLISHED_ANDESITE,Blocks.TUFF_BRICKS,Blocks.POLISHED_DEEPSLATE,Blocks.DEEPSLATE_BRICKS,Blocks.DARK_OAK_DOOR,Blocks.GRAY_BED,Blocks.GRAY_STAINED_GLASS);
+            case "arcane"->new Palette(Blocks.SPRUCE_PLANKS,Blocks.POLISHED_DIORITE,Blocks.PURPUR_PILLAR,Blocks.PURPUR_BLOCK,Blocks.SPRUCE_DOOR,Blocks.PURPLE_BED,Blocks.PURPLE_STAINED_GLASS);
+            case "undead"->new Palette(Blocks.DARK_OAK_PLANKS,Blocks.DEEPSLATE_BRICKS,Blocks.POLISHED_BASALT,Blocks.BLACKSTONE,Blocks.DARK_OAK_DOOR,Blocks.BLACK_BED,Blocks.GRAY_STAINED_GLASS);
+            case "illager"->new Palette(Blocks.DARK_OAK_PLANKS,Blocks.SPRUCE_PLANKS,Blocks.STRIPPED_DARK_OAK_LOG,Blocks.COBBLESTONE,Blocks.DARK_OAK_DOOR,Blocks.RED_BED,Blocks.ORANGE_STAINED_GLASS);
+            case "angel"->new Palette(Blocks.SMOOTH_QUARTZ,Blocks.WHITE_TERRACOTTA,Blocks.QUARTZ_PILLAR,Blocks.SMOOTH_QUARTZ,Blocks.BIRCH_DOOR,Blocks.WHITE_BED,Blocks.LIGHT_BLUE_STAINED_GLASS);
+            default->null;
+        };
+    }
+    private static int height(ServerLevel l,int x,int z){
+        return l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+    }
+    private static boolean foundation(ServerLevel l,BlockPos p){
+        var b=l.getBlockState(p);
+        return b.getFluidState().isEmpty()&&b.isFaceSturdy(l,p,Direction.UP)&&!b.hasBlockEntity()
+            &&!b.is(Blocks.MAGMA_BLOCK)&&!b.is(Blocks.BEE_NEST)&&!b.is(Blocks.CACTUS)&&!b.is(Blocks.POWDER_SNOW);
+    }
+    private static House plan(ServerLevel l,ChunkPos c,int ox,int oz,Palette set){
+        int x=c.getMinBlockX()+ox,z=c.getMinBlockZ()+oz;
+        int lo=Integer.MAX_VALUE,hi=Integer.MIN_VALUE;
+        for(int i=0;i<6;i++)for(int j=0;j<6;j++){int y=height(l,x+i,z+j);lo=Math.min(lo,y);hi=Math.max(hi,y);}
+        if(hi-lo>1||l.isOutsideBuildHeight(new BlockPos(x,hi+4,z)))return null;
+        var entry=new BlockPos(x+2,hi+1,z+6);
+        if(!l.getWorldBorder().isWithinBounds(entry)||!l.getBlockState(entry).isAir()
+            ||!l.getBlockState(entry.above()).isAir()||!l.canSeeSky(entry)||Math.abs(height(l,entry.getX(),entry.getZ())-entry.getY())>1)return null;
+        var bounds=new AABB(x,lo,z,x+6,hi+5,z+6);
+        if(!l.getEntitiesOfClass(LivingEntity.class,bounds,w->w.isAlive()&&!w.isSpectator()).isEmpty())return null;
+        var result=new LinkedHashMap<BlockPos,BlockState>();
+        for(int i=0;i<6;i++)for(int j=0;j<6;j++){
+            var cell=new BlockPos(x+i,hi,z+j);
+            if(!l.getWorldBorder().isWithinBounds(cell))return null;
+            if(!l.canSeeSky(cell.above(4)))return null;
+            for(int y=0;y<=4;y++)if(!l.getBlockState(cell.above(y)).isAir())return null;
+            if(!foundation(l,cell.below())){
+                if(!l.getBlockState(cell.below()).isAir()||!foundation(l,cell.below(2)))return null;
+                result.put(cell.below(),set.floor.defaultBlockState());
+            }
+            result.put(cell,set.floor.defaultBlockState());
+            result.put(cell.above(4),set.roof.defaultBlockState());
+            boolean edge=i==0||i==5||j==0||j==5;
+            if(!edge)continue;
+            boolean corner=(i==0||i==5)&&(j==0||j==5);
+            for(int y=1;y<=3;y++){
+                var wall=corner?set.corner:set.wall;
+                if(y==2&&(j==0&&(i==2||i==3)||i==0&&j==2||i==5&&j==3))wall=set.glass;
+                result.put(cell.above(y),wall.defaultBlockState());
+            }
+        }
+        var bottom=entry.north();
+        var door=set.door.defaultBlockState().setValue(DoorBlock.FACING,Direction.SOUTH).setValue(DoorBlock.OPEN,false)
+            .setValue(DoorBlock.POWERED,false).setValue(DoorBlock.HINGE,DoorHingeSide.LEFT);
+        result.put(bottom,door.setValue(DoorBlock.HALF,DoubleBlockHalf.LOWER));
+        result.put(bottom.above(),door.setValue(DoorBlock.HALF,DoubleBlockHalf.UPPER));
+        var bed=new BlockPos(x+2,hi+1,z+2);
+        var state=set.bed.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.OCCUPIED,false);
+        result.put(bed.south(),state.setValue(BedBlock.PART,BedPart.FOOT));
+        result.put(bed,state.setValue(BedBlock.PART,BedPart.HEAD));
+        return new House(result,bed,bounds);
+    }
+    private static boolean validateBuilt(ServerLevel l,House h){
+        // The two house designs are single closed rooms. Check the actual written states and real stand beside the bed.
+        if(h.blocks.entrySet().stream().anyMatch(e->!l.getBlockState(e.getKey()).equals(e.getValue())))return false;
+        var bed=l.getBlockState(h.bed);
+        if(!(bed.getBlock() instanceof BedBlock)||bed.getValue(BedBlock.PART)!=BedPart.HEAD||bed.getValue(BedBlock.OCCUPIED))return false;
+        var stand=GodoneOriginSpawn.neighbors(h.bed,bed.getValue(BedBlock.FACING)).stream()
+            .anyMatch(q->GodoneOriginSpawn.safe(l,q)&&!l.canSeeSky(q));
+        return stand&&h.blocks.values().stream().anyMatch(b->b.getBlock() instanceof DoorBlock&&!b.getValue(DoorBlock.OPEN));
+    }
+    private static boolean tryFound(ServerLevel l,ChunkPos chunk,String faction,Palette palette){
+        if(l.getChunkSource().getChunkNow(chunk.x,chunk.z)==null||!l.getWorldBorder().isWithinBounds(chunk))return false;
+        var map=SettlementMap.get(l);
+        if(map.settlementAt(chunk).isPresent()||!GodoneOriginSpawn.candidateTowns(l,faction).isEmpty())return false;
+        for(int z:new int[]{2,5,8}){
+            var a=plan(l,chunk,1,z,palette);if(a==null)continue;
+            var b=plan(l,chunk,9,z,palette);if(b==null)continue;
+            var touched=new ArrayList<BlockPos>();
+            boolean claim=false;
+            try{
+                for(var house:List.of(a,b))for(var edit:house.blocks.entrySet()){
+                    if(!l.getBlockState(edit.getKey()).isAir()||!l.setBlock(edit.getKey(),edit.getValue(),FLAGS))return false;
+                    touched.add(edit.getKey());
+                }
+                if(!validateBuilt(l,a)||!validateBuilt(l,b)||!map.addTownChunk(faction,chunk))return false;
+                claim=true;
+                var first=GodoneOriginSpawn.verifiedHome(l,a.bed,faction,Set.of());
+                var second=GodoneOriginSpawn.verifiedHome(l,b.bed,faction,Set.of());
+                if(first==null||second==null)LOG.warn("GODONE_ORIGIN_FOUNDED faction={} chunk={} roofs completed, {} verified empty homes",faction,chunk,(first!=null?1:0)+(second!=null?1:0));
+                else LOG.info("GODONE_ORIGIN_FOUNDED faction={} chunk={} verified_empty_homes=2",faction,chunk);
+                return true;
+            }finally{
+                if(!claim)for(var p:touched.reversed())l.setBlock(p,Blocks.AIR.defaultBlockState(),FLAGS);
+            }
+        }
+        return false;
+    }
+    static ChunkPos neighborhood(ChunkPos base,int index,long seed){
+        if(index==0)return base;
+        var r=new Random(seed+0x9E3779B97F4A7C15L*index);
+        int reach=Math.min(48,3+index/6);
+        return new ChunkPos(base.x+r.nextInt(-reach,reach+1),base.z+r.nextInt(-reach,reach+1));
+    }
+    @SubscribeEvent(priority=EventPriority.HIGH)
+    public static void tick(ServerTickEvent.Post e){
+        var s=e.getServer();if(s.getTickCount()<50||s.getTickCount()%20!=0||DONE.contains(s))return;
+        var choice=GodoneOriginRuntime.choice(s).orElse(null);if(choice==null||choice.kind()!=GodoneOrigin.Kind.EXISTING)return;
+        var l=s.overworld();if(l.players().isEmpty())return;
+        String faction=choice.faction();var set=palette(faction);if(set==null)return;
+        var existing=ACTIVE.get(s);
+        if(!GodoneOriginSpawn.candidateTowns(l,faction).isEmpty()){
+            if(existing!=null){existing.clear(l);ACTIVE.remove(s);}
+            DONE.add(s);return; // Never create another quarter for a registered faction.
+        }
+        var attempt=ACTIVE.computeIfAbsent(s,ignored->new Attempt());long now=l.getGameTime();if(now<attempt.retry)return;
+        var spawn=new ChunkPos(l.getSharedSpawnPos());
+        if(attempt.hold!=null){
+            if(l.getChunkSource().getChunkNow(attempt.hold.x,attempt.hold.z)==null&&now-attempt.added<75)return;
+            try{if(tryFound(l,attempt.hold,faction,set)){ACTIVE.remove(s);DONE.add(s);return;}}finally{attempt.clear(l);}
+        }
+        var map=SettlementMap.get(l);
+        for(int i=0;i<5;i++){
+            var part=neighborhood(spawn,attempt.scan++,l.getSeed()^faction.hashCode());
+            if(map.settlementAt(part).isPresent()||!l.getWorldBorder().isWithinBounds(part))continue;
+            if(l.getChunkSource().getChunkNow(part.x,part.z)!=null){
+                if(tryFound(l,part,faction,set)){ACTIVE.remove(s);DONE.add(s);return;}
+            }else{attempt.ticket(l,part,now);break;}
+        }
+        if(attempt.scan>=288){attempt.scan=0;attempt.retry=now+1200;}
+    }
+    @SubscribeEvent public static void stop(ServerStoppingEvent e){
+        DONE.remove(e.getServer());var a=ACTIVE.remove(e.getServer());if(a!=null)a.clear(e.getServer().overworld());
+    }
+}
