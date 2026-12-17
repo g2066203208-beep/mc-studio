@@ -126,6 +126,21 @@ async function realWebRTC(browser){
  try{
   const desktop=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});const page=await desktop.newPage();await boot(page);
   await page.screenshot({path:path.join(OUT,'desktop-menu.png')});
+  // Real WebGL depth test using the actual production locator geometry/material. Isolated
+  // framebuffer avoids altering the game scene or assuming a fixed procedural occluder.
+  const locator=await page.evaluate(async()=>{
+   const THREE=await import('three'),r=window.__game.renderer,gpu=r.gpu,marker=r.localMarker;
+   const scene=new THREE.Scene();scene.background=new THREE.Color(0x000000);
+   const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,10);camera.position.z=4;camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
+   const ring=new THREE.Mesh(marker.geometry,marker.material);ring.renderOrder=marker.renderOrder;scene.add(ring);
+   const wall=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({color:0x111111}));wall.position.z=1;scene.add(wall);
+   const target=new THREE.WebGLRenderTarget(64,64),previous=gpu.getRenderTarget(),shadowDirty=gpu.shadowMap.needsUpdate;
+   const capture=(occluded,show)=>{wall.visible=occluded;ring.visible=show;gpu.setRenderTarget(target);gpu.clear();gpu.render(scene,camera);const data=new Uint8Array(64*64*4);gpu.readRenderTargetPixels(target,0,0,64,64,data);return data;};
+   const changes=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>12)n++;return n;};
+   try{return{clear:changes(capture(false,false),capture(false,true)),occluded:changes(capture(true,false),capture(true,true)),menuHidden:!marker.visible};}
+   finally{gpu.setRenderTarget(previous);gpu.shadowMap.needsUpdate=shadowDirty;target.dispose();wall.geometry.dispose();wall.material.dispose();}
+  });
+  check('local survivor locator draws only behind real depth occlusion, hidden in menu',locator.clear===0&&locator.occluded>10&&locator.menuHidden,locator);
   const day=await page.evaluate(()=>({environment:window.__game.renderer.stats.environment,renderer:window.__game.renderer.stats,cycle:window.__game.state.cycle}));
   check('warm default day is the real shared environment',day.environment?.daylight>.9&&day.environment?.rain<.01,day);
   await page.locator('[data-preview-hour="23"]').click();

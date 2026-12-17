@@ -52,7 +52,7 @@ export class Renderer{
   this._environmentLighting();
   this.environment=buildWorld(THREE,world);this.scene.add(this.environment.group);
   this.terrain=this.environment.terrain;
-  this._lamps();this._weather();this._post();this._applyQuality();this.resize();
+  this._lamps();this._weather();this._createLocalMarker();this._post();this._applyQuality();this.resize();
   this._onContextLost=e=>{e.preventDefault();this.contextLost=true;};this._onContextRestored=()=>{this.contextLost=false;this.resize();};
   canvas.addEventListener('webglcontextlost',this._onContextLost);canvas.addEventListener('webglcontextrestored',this._onContextRestored);
   if(canvas.style){canvas.style.imageRendering=this.pixelStyle?'pixelated':'auto';canvas.style.width='100%';canvas.style.height='100%';}
@@ -70,12 +70,29 @@ export class Renderer{
   Object.assign(this.moon.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:.5,far:95});this.moon.shadow.mapSize.set(1024,1024);this.moon.shadow.bias=-.00015;this.moon.shadow.normalBias=.035;this.moon.shadow.radius=2;
   this.scene.add(this.moon,this.moon.target);
   this.lightOffset=new THREE.Vector3(-18,35,-13);this.lightTarget=new THREE.Vector3();
-  this.atmosphereColors={daySky:new THREE.Color('#bad3dc'),nightSky:new THREE.Color('#111b25'),duskSky:new THREE.Color('#716271'),dayFog:new THREE.Color('#b4cbd0'),nightFog:new THREE.Color('#1b2b36'),duskFog:new THREE.Color('#6e6970'),daySun:new THREE.Color('#ffebcb'),nightSun:new THREE.Color('#91abc5'),duskSun:new THREE.Color('#edaa79'),dayFill:new THREE.Color('#b9cfe2'),nightFill:new THREE.Color('#7793a9'),dayGround:new THREE.Color('#52685e'),nightGround:new THREE.Color('#233831')};
+  this.atmosphereColors={daySky:new THREE.Color('#c7e0ec'),nightSky:new THREE.Color('#111b25'),duskSky:new THREE.Color('#716271'),dayFog:new THREE.Color('#d7d9c5'),nightFog:new THREE.Color('#1b2b36'),duskFog:new THREE.Color('#6e6970'),daySun:new THREE.Color('#ffcf89'),nightSun:new THREE.Color('#91abc5'),duskSun:new THREE.Color('#edaa79'),dayFill:new THREE.Color('#d4e4ef'),nightFill:new THREE.Color('#7793a9'),dayGround:new THREE.Color('#8b7959'),nightGround:new THREE.Color('#233831')};
   // A generated HDR-like sky supplies real reflection directions to wet PBR surfaces.
   const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');let g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#a2b6c6');g.addColorStop(.45,'#61767f');g.addColorStop(.52,'#314238');g.addColorStop(1,'#151f19');x.fillStyle=g;x.fillRect(0,0,512,256);
   let glow=x.createRadialGradient(340,65,2,340,65,48);glow.addColorStop(0,'#e4ecec');glow.addColorStop(.15,'#c0d3d8');glow.addColorStop(1,'rgba(150,180,196,0)');x.fillStyle=glow;x.fillRect(280,5,120,120);
   const tex=new THREE.CanvasTexture(c);tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;
   const pmrem=new THREE.PMREMGenerator(this.gpu);this.envTarget=pmrem.fromEquirectangular(tex);this.scene.environment=this.envTarget.texture;this.scene.environmentIntensity=.42;tex.dispose();pmrem.dispose();
+ }
+ // A depth-buffer-tested HUD locator for the LOCAL survivor only. Never reveals threats.
+ // Render only the part behind solid world geometry, without modifying the forest or its shadows.
+ _createLocalMarker(){
+  const geometry=new THREE.RingGeometry(.21,.29,32);
+  const material=new THREE.MeshBasicMaterial({color:'#ffe1a0',transparent:true,opacity:.72,depthTest:true,depthFunc:THREE.GreaterDepth,depthWrite:false,fog:false,toneMapped:false});
+  const marker=new THREE.Mesh(geometry,material);marker.name='local-occlusion-locator';marker.renderOrder=1000;marker.visible=false;marker.castShadow=false;marker.receiveShadow=false;
+  this.localMarker=marker;this.scene.add(marker);
+ }
+ _updateLocalMarker(state,localId,options){
+  const player=values(state.players).find(p=>p.id===localId);
+  const actor=this.actors.get(localId),marker=this.localMarker;
+  marker.visible=!!(player&&actor&&localId!=='preview'&&!options.demo&&!player.extracted&&player.alive!==false);
+  if(!marker.visible)return;
+  marker.position.copy(actor.group.position);marker.position.y+=1.87;
+  marker.quaternion.copy(this.camera3D.quaternion);
+  marker.scale.setScalar(clamp(this.camera3D.position.distanceTo(marker.position)/25,.6,1.7));
  }
  _lamps(){
   const w=this.world,b=w.buildings[0],base=b.foundationHeight??this._height(b.x+b.w/2,b.y+b.h/2);
@@ -128,7 +145,7 @@ export class Renderer{
   this._disposeScene();this.scene.clear();this.world=world;this.envTarget?.dispose();
   this.actors.clear();this.enemies.clear();this.lootMeshes.clear();this.flareMeshes.clear();this.torches.clear();this.lastPositions.clear();this.staticLights=[];this.fxPools=[];this.tracers=null;
   this.effectGroup=new THREE.Group();this.scene.add(this.effectGroup);this._environmentLighting();this.environment=buildWorld(THREE,world);this.scene.add(this.environment.group);this.terrain=this.environment.terrain;
-  this._lamps();this._weather();this._applyQuality();this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
+  this._lamps();this._weather();this._createLocalMarker();this._applyQuality();this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
  }
  _disposeScene(){
   this.environment?.dispose?.();for(const a of this.actors.values())a.dispose?.();for(const a of this.enemies.values())a.dispose?.();
@@ -295,7 +312,7 @@ export class Renderer{
   const nearest=[...this.staticLights].sort((a,b)=>a.light.position.distanceToSquared(this.focus)-b.light.position.distanceToSquared(this.focus));
   const activeLights=new Set(nearest.slice(0,lightBudget));
   for(const l of this.staticLights){l.light.visible=activeLights.has(l)&&l.light.position.distanceToSquared(this.focus)<(this.qualityTier==='low'?144:400);let k=l.type==='generator'?(state.progress?.generator?1:.12):1;const daylightScale=.32+.68*this.atmosphere.night;l.light.intensity=l.base*k*daylightScale*(1+.008*Math.sin(this.clock*.8+l.phase)+.006*Math.sin(this.clock*1.7+l.phase));}
-  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);this._updateActors(state,localId,dt);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
+  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);this._updateActors(state,localId,dt);this._updateLocalMarker(state,localId,options);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
   this.muzzleLight.visible=this.muzzleLight.intensity>0;this.grade.uniforms.time.value=this.clock;this.grade.uniforms.hurt.value=this.hurt;
   const interval=Math.max(this.shadowInterval,(this.meanFrameTime||.016)*1000*2.4);if(now-this.lastShadowAt>interval){this.gpu.shadowMap.needsUpdate=true;this.lastShadowAt=now;}
   this.gpu.info.reset();if(this.qualityTier==='low'){this.gpu.setRenderTarget(null);this.gpu.render(this.scene,this.camera3D);}else this.composer.render(dt);
