@@ -43,5 +43,6 @@
   "block.realwalkers.market_shelf": "Double-sided Market Shelf",
   "item.realwalkers.wanted_notice": "Wanted Notice",
   "item.realwalkers.field_camera": "Field Camera",
-  "item.realwalkers.subject_photo": "Subject Photo"
+  "item.realwalkers.subject_photo": "Subject Photo",
+  "block.realwalkers.seat_icon_plinth": "Cloud Icon Plinth"
 }

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"realwalkers:block/seat_icon_plinth"},"facing=east":{"model":"realwalkers:block/seat_icon_plinth","y":90},"facing=south":{"model":"realwalkers:block/seat_icon_plinth","y":180},"facing=west":{"model":"realwalkers:block/seat_icon_plinth","y":270}}}
