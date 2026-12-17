@@ -26,7 +26,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 public final class NaturalCityDistrict {
     private static final TicketType<Long> TICKET=TicketType.create("godone_natural_city",Long::compare);
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
-    private static final int SURVEY_REVISION=4;
+    private static final int SURVEY_REVISION=5;
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final Map<MinecraftServer,Job> RUNS=new IdentityHashMap<>();
     private static final Set<String> DRY=Set.of("grass_block","dirt","coarse_dirt","rooted_dirt","podzol","mycelium",
@@ -435,9 +435,11 @@ public final class NaturalCityDistrict {
             }
             if(Math.abs(base-tile.floor)>4)return rejected(lot,"entrance-grade");
             var sample=new ArrayList<NaturalPlotEarthworks.Column>();
+            var trunks=new LinkedHashMap<BlockPos,BlockState>();
             for(var entry:form.cells()){
                 if(entry.pos().y()!=0)continue;
                 int x=dx+entry.pos().x(),z=dz+entry.pos().z();var soil=ground(l,x,z);
+                if(soil==null&&house)soil=spruceGround(x,z,trunks);
                 if(soil==null){
                     int roof=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
                     var top=l.getBlockState(new BlockPos(x,roof,z));
@@ -449,15 +451,42 @@ public final class NaturalCityDistrict {
             var benches=NaturalPlotEarthworks.rank(sample,base,1,3,3);
             if(benches.isEmpty())return rejected(lot,"foundation-grade");
             for(var bench:benches){
-                if(erectAt(form,dx,dz,bench.gradeY(),house?lot.cell():null)){
+                if(erectAt(form,dx,dz,bench.gradeY(),house?lot.cell():null,trunks)){
                     LOG.info("GODONE_NATURAL_CITY_BENCH town={} grade={} cut={} fill={} doorStep={}",town,bench.gradeY(),bench.cut(),bench.fill(),Math.abs(base-bench.gradeY()));
                     return true;
                 }
             }
             return rejected(lot,"building-envelope");
         }
-        private boolean erectAt(VillageCapitalBlueprints.Blueprint form,int dx,int dz,int base,Cell bounds)throws Exception{
+        /** Treat only upright spruce with a matching natural canopy and rooted soil as clearable. */
+        private BlockPos spruceGround(int x,int z,Map<BlockPos,BlockState> trunks){
+            int top=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
+            var head=new BlockPos(x,top,z);var state=l.getBlockState(head);
+            if(!state.is(Blocks.SPRUCE_LOG)||state.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)!=Direction.Axis.Y)return null;
+            int length=0;
+            while(length<18){
+                var b=l.getBlockState(head.below(length));
+                if(!b.is(Blocks.SPRUCE_LOG)||b.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)!=Direction.Axis.Y)break;
+                length++;
+            }
+            if(length<4||length>=18)return null;
+            var root=head.below(length);if(!l.getBlockState(root).is(BlockTags.DIRT))return null;
+            int leaves=0;
+            for(var d:Direction.Plane.HORIZONTAL){
+                for(int dy=-2;dy<=1;dy++){
+                    var q=head.relative(d).offset(0,dy,0);
+                    if(l.getChunkSource().getChunkNow(q.getX()>>4,q.getZ()>>4)==null)return null;
+                    var b=l.getBlockState(q);
+                    if(b.is(Blocks.SPRUCE_LEAVES)&&!b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))leaves++;
+                }
+            }
+            if(leaves<3)return null;
+            for(int i=0;i<length;i++){var q=head.below(i);trunks.put(q,l.getBlockState(q));}
+            return root;
+        }
+        private boolean erectAt(VillageCapitalBlueprints.Blueprint form,int dx,int dz,int base,Cell bounds,Map<BlockPos,BlockState> trunks)throws Exception{
             var plan=new LinkedHashMap<BlockPos,Edit>();
+            trunks.forEach((q,b)->plan.put(q,new Edit(q,b,Blocks.AIR.defaultBlockState())));
             var owner=SettlementMap.get(l);
             for(var v:form.cells()){
                 var p=v.pos();var at=new BlockPos(dx+p.x(),base+p.y(),dz+p.z());
@@ -472,14 +501,15 @@ public final class NaturalCityDistrict {
                 if(target.equals(old))continue;
                 if(p.y()==0){
                     var soil=ground(l,at.getX(),at.getZ());
+                    if(soil==null&&!trunks.isEmpty())soil=spruceGround(at.getX(),at.getZ(),new HashMap<>());
                     if(soil==null||alreadyPaved(l.getBlockState(soil))||Math.abs(soil.getY()-base)>3)return false;
                     if(soil.getY()<base)for(int y=soil.getY()+1;y<base;y++){var q=at.atY(y);var b=l.getBlockState(q);
-                         if(!loose(b)||!b.getFluidState().isEmpty())return false;
-                         plan.putIfAbsent(q,new Edit(q,b,Blocks.COBBLESTONE.defaultBlockState()));}
+                         if((!loose(b)&&!trunks.containsKey(q))||!b.getFluidState().isEmpty())return false;
+                         plan.put(q,new Edit(q,b,Blocks.COBBLESTONE.defaultBlockState()));}
                     if(soil.getY()>base)for(int y=base+1;y<=soil.getY();y++){var q=at.atY(y);var b=l.getBlockState(q);
                          if(!softEnoughToCut(b)||l.getBlockEntity(q)!=null)return false;
                          plan.putIfAbsent(q,new Edit(q,b,Blocks.AIR.defaultBlockState()));}
-                    if(!dry(old)&&!loose(old)||!old.getFluidState().isEmpty())return false;
+                    if((!dry(old)&&!loose(old)&&!trunks.containsKey(at))||!old.getFluidState().isEmpty())return false;
                 }else if(!plan.containsKey(at)&&(!loose(old)||!old.getFluidState().isEmpty()))return false;
                 plan.put(at,new Edit(at,old,target));
             }
