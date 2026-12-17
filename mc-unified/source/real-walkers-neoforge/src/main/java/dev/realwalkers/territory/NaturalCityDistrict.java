@@ -114,7 +114,7 @@ public final class NaturalCityDistrict {
     private record Edit(BlockPos p,BlockState old,BlockState next){}
     private static final class Job{
         final ServerLevel l;final String town;final long seed;final Cell target;final List<Cell> scan;
-        final Map<Cell,Tile> tested=new TreeMap<>();final Set<Cell> onRoad=new HashSet<>(),used=new HashSet<>();
+        final Map<Cell,Tile> tested=new TreeMap<>();final Set<Cell> onRoad=new HashSet<>(),used=new HashSet<>(),protectedLots=new HashSet<>();
         final Map<String,BlockState> states=new HashMap<>();final EnumMap<Place,Integer> placed=new EnumMap<>(Place.class);
         final Set<ChunkPos> held=new HashSet<>();
         final EnumMap<Place,Integer> previous;
@@ -147,7 +147,9 @@ public final class NaturalCityDistrict {
                 for(;i<until;i++){
                     var c=scan.get(i);
                     var n=l.getChunkSource().getChunkNow(c.x(),c.z());
-                    if(n==null||!n.getBlockEntities().isEmpty())continue;
+                    if(n==null)continue;
+                    if(!n.getBlockEntities().isEmpty())protectedLots.add(c);
+                    if(hasExistingStreet(c))onRoad.add(c);
                     var heights=new ArrayList<Integer>();int existingRoad=0;
                     for(int x=2;x<16;x+=4)for(int z=2;z<16;z+=4){
                         var g=ground(l,c.x()*16+x,c.z()*16+z);if(g!=null){heights.add(g.getY());if(alreadyPaved(l.getBlockState(g)))existingRoad++;}}
@@ -182,8 +184,8 @@ public final class NaturalCityDistrict {
             if(!supplemented){
                 supplemented=true;
                 var extra=new ArrayList<Lot>();
-                var need=List.of(Place.TOWN_HALL,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE,Place.HOUSING);
-                var ordered=tested.keySet().stream().filter(c->!onRoad.contains(c)&&!used.contains(c))
+                var need=List.of(Place.HOUSING,Place.TOWN_HALL,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE);
+                var ordered=tested.keySet().stream().filter(c->!onRoad.contains(c)&&!used.contains(c)&&!protectedLots.contains(c))
                     .sorted(Comparator.<Cell>comparingInt(c->dist(c,hub)).thenComparing(Comparator.naturalOrder())).limit(42).toList();
                 for(var role:need)for(var c:ordered){
                     var facing=Arrays.stream(Side.values()).filter(x->onRoad.contains(c.move(x))).findFirst().orElse(null);
@@ -194,7 +196,7 @@ public final class NaturalCityDistrict {
             status="CHECKED";return true;
         }
         boolean plan(){
-            if(tested.size()<20){status="INSUFFICIENT_DRY_LAND";return false;}
+            if(tested.size()<20)return extendExisting("INSUFFICIENT_DRY_LAND");
             var options=tested.values().stream().filter(a->a.points>=14&&a.range<=3)
                 .sorted(Comparator.<Tile>comparingInt(a->a.range*4+dist(a.cell,target)).thenComparing(Tile::cell)).limit(12).toList();
             Plan best=null;Cell bestHub=null;int points=-1;
@@ -221,7 +223,7 @@ public final class NaturalCityDistrict {
                 int utility=p.lots().size()+3*(int)p.lots().values().stream().map(Lot::place).distinct().count();
                 if(utility>points){points=utility;best=p;bestHub=h.cell;}
             }
-            if(best==null||best.lots().isEmpty()){status="NO_CONNECTED_CITY_SITE";return false;}
+            if(best==null||best.lots().isEmpty())return extendExisting("NO_CONNECTED_CITY_SITE");
             hub=bestHub;
             roads=best.roads().values().stream().sorted(Comparator.<Road>comparingInt(q->dist(q.cell(),hub)).thenComparing(Road::cell)).toList();
             final Set<Cell> roadCells=best.roads().keySet();
@@ -230,6 +232,33 @@ public final class NaturalCityDistrict {
                 .sorted(Comparator.<Lot>comparingInt(x->priority(x.place())).thenComparingInt(x->dist(x.cell(),hub))).toList();
             LOG.info("GODONE_NATURAL_CITY_PLAN town={} survey={} roadCells={} originalPlannerLots={} status={}",town,tested.size(),roads.size(),lots.size(),best.status());
             return true;
+        }
+        boolean extendExisting(String reason){
+            var nearest=onRoad.stream().filter(c->tested.containsKey(c)).min(
+                Comparator.<Cell>comparingInt(c->dist(c,target)).thenComparing(Comparator.naturalOrder()));
+            if(nearest.isEmpty()){status=reason;return false;}
+            hub=nearest.get();roads=List.of();lots=List.of();
+            LOG.info("GODONE_NATURAL_CITY_INFILL town={} existingRoadParcels={} origin={}",town,onRoad.size(),hub);
+            return true;
+        }
+        boolean hasExistingStreet(Cell c){
+            int x=c.x()*16+8,z=c.z()*16+8;
+            var middle=ground(l,x,z);
+            if(middle==null||!alreadyPaved(l.getBlockState(middle)))return false;
+            int joins=0;
+            for(var side:Side.values()){
+                var n=c.move(side);
+                int dx=n.x()-c.x(),dz=n.z()-c.z();
+                int length=dx+dz>0?7:8;
+                var from=middle;
+                for(int i=1;i<=length;i++){
+                    var at=ground(l,x+dx*i,z+dz*i);
+                    if(at==null||Math.abs(from.getY()-at.getY())>1||!alreadyPaved(l.getBlockState(at))){from=null;break;}
+                    from=at;
+                }
+                if(from!=null)joins++;
+            }
+            return joins>=2;
         }
         Set<Cell> reachable(Cell start){
             var found=new TreeSet<Cell>();var visit=new ArrayDeque<Cell>();found.add(start);visit.add(start);
@@ -345,7 +374,7 @@ public final class NaturalCityDistrict {
             if(shape==null)return Set.of();
             var cells=new LinkedHashSet<Cell>();
             for(int x=0;x<(shape.width()+15)/16;x++)for(int z=0;z<(shape.depth()+15)/16;z++){
-                var p=new Cell(c.x()+x,c.z()+z);if(!tested.containsKey(p)||used.contains(p)||onRoad.contains(p))return Set.of();
+                var p=new Cell(c.x()+x,c.z()+z);if(!tested.containsKey(p)||used.contains(p)||onRoad.contains(p)||protectedLots.contains(p))return Set.of();
                 cells.add(p);
             }return cells;
         }
