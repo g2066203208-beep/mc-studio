@@ -1,0 +1,46 @@
+{
+  "scope": "Final workflow-context correction; real baseline ZIP restoration and offline API/vendor fixtures, not game or production validation",
+  "tests": 37,
+  "passed": 37,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "seconds": 19.323,
+  "sourceFiles": [
+    {
+      "path": ".github/workflows/deploy-viewer.yml",
+      "bytes": 35741,
+      "sha256": "1ce351cdc254c42231e14d15e80c4c4a94470c389939d20cf7d983b575007159",
+      "gitBlob": "8a43840d2b59dd878ba3e359183b5b46d327beed"
+    },
+    {
+      "path": ".github/workflows/hollow-pines-preflight.yml",
+      "bytes": 4230,
+      "sha256": "deb4b2e6e656f9c722de5a3b5cd3c99740366ddb9eada76059b7490095f42019",
+      "gitBlob": "847624401bebf5a7c97e7d9e80b5de5c912cf63a"
+    },
+    {
+      "path": "viewer/hollow-pines/scripts/isolated-pages.py",
+      "bytes": 30455,
+      "sha256": "2dd7decc2db72660962c299fa4592371d8c0039a6fcdf3673fe7d83e54e37c9a",
+      "gitBlob": "40f013f7ecf7528c935869bb15cb9fda4b8fac33"
+    },
+    {
+      "path": "viewer/hollow-pines/tests/isolated-pages.test.py",
+      "bytes": 30803,
+      "sha256": "0240aaf5af30101e388d212c28849ee6ebae8846e8357c35559fbff60a905641",
+      "gitBlob": "8801464787d74bddb0ed6647867f2589ea2285bd"
+    }
+  ],
+  "realZip": {
+    "bytes": 51416448,
+    "sha256": "4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b"
+  },
+  "realRecovery": {
+    "nonHollowFiles": 16215,
+    "nonHollowBytes": 64566584,
+    "rootIndexTamperingRejected": true,
+    "hollowSourceTamperingRejected": true
+  },
+  "diagnostics": []
+}

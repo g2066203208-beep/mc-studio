@@ -1,0 +1,41 @@
+{
+  "scope": "Read-only review of existing PR 213 CI artifact. No source changes, no workflow rerun, no merge or publication.",
+  "repository": "g2066203208-beep/mc-studio",
+  "pr": 213,
+  "head": "4110b6d99e1e350f9c23e969e3fb0b4ec55e2780",
+  "run": 49951574292,
+  "artifact_id": 17069323460,
+  "artifact_sha256": "58a32d9599a20c3b18e357da359af9e6e2eb3d7e6ae27e33041b36ac6dddd10e",
+  "test_merge_source": "c1605664fe45ed77573bda1d8d6b7e0d1b61f7b5",
+  "actually_viewed": {
+    "outdoor-canopy-before.png": "49051ecfbc7f91d3f626a0bde5c0763c9ba2bcec751ea4a346c7770021f1f069",
+    "outdoor-canopy-after.png": "b9bfd2126a193195ec7498c79d899bef91203e96f794f73e2b3ee0d40e9d8f62",
+    "pixel-night.png": "afa56a1caefa594f123c0411cf597e9854832c44a28e25ee6a6c21790d9a5063",
+    "mobile-portrait.png": "1093aa9debaa3c181c6ef49439e4fe00574eb33e30ac84008313a0f162136908",
+    "mobile-landscape.png": "9000fedc274dd4775d597ca7abc655123b6368a1af83ce7c903b42b4a0e8ce5f"
+  },
+  "visual_findings": [
+    "Outdoor mask comparison visibly restores the local survivor chest, arms and legs that near foliage had obscured.",
+    "Surrounding canopy, trunks and ground shadows remain visible; no whole-forest removal is visible in this pair.",
+    "The oval mask transition contains a noticeable fine ordered-dot border; functional readability improvement is visible, final aesthetic refinement is not claimed.",
+    "Indoor night image retains warm interior and cool exterior separation without observed checker shadow regression.",
+    "Portrait and landscape mobile screenshots show controls and scene without a new visible layout break. Existing cabin beams can still obscure part of the player; foliage-only mask does not establish architectural occlusion handling."
+  ],
+  "artifact_checks": {
+    "browser_checks": 72,
+    "browser_errors": 0,
+    "mobile_orientations_passed": [
+      "portrait",
+      "landscape"
+    ],
+    "mobile_primary_control_count_each": 7,
+    "mobile_overlap_or_overflow_reported": false
+  },
+  "not_passed_or_not_covered": [
+    "Enemy non-disclosure: no visible enemy negative-control fixture or masked/unmasked enemy pair in artifact; pending, not a pass.",
+    "Outdoor mask at night: no night outdoor mask toggle comparison in artifact.",
+    "Mask readability on mobile: mobile UI captures are present, but no mobile canopy mask toggle comparison.",
+    "Physical phone input and hardware performance: Chromium touch emulation and SwiftShader records do not establish these."
+  ],
+  "decision": "Local-player daylight visibility improvement confirmed for the recorded fixture. Do not describe PR 213 as proving enemy non-disclosure or all-angle/night/mobile canopy validation. Keep separate from current v0.4 publication."
+}

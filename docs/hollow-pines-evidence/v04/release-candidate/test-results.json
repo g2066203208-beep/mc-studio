@@ -1,0 +1,28 @@
+{
+  "scope": "Offline local Git/bare-repository semantics and workflow structure; no GitHub/browser/deployment or acceleration benchmark",
+  "baseline_commit": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "tested_at_utc": "2026-12-17T01:55:53.760782+00:00",
+  "candidate_sha256": {
+    "deploy-viewer.yml": "49d0fe28152f8adfc99b077e9b1040654f62a10cf24841690954660e54b9c6d7",
+    "reuse-pages-site.sh": "3f17e3a126e375c3cec70b3ce4b477b82a1c04ceaf587b9791d40bcafbc69e10",
+    "test_release_fix.py": "ad493b29f4317b2be2beb8d1d72c5bc2a03a4283a132931848e2b5c844955178"
+  },
+  "tests": [
+    "__main__.ReleaseFix.test_allowed_skin_snapshot_still_reuses_with_current_skin",
+    "__main__.ReleaseFix.test_api_failure_keeps_full_build_without_fetch",
+    "__main__.ReleaseFix.test_failed_diff_never_downloads_a_reuse_artifact",
+    "__main__.ReleaseFix.test_full_checkout_never_adds_fetch",
+    "__main__.ReleaseFix.test_invalid_sha_is_skipped_before_fetch",
+    "__main__.ReleaseFix.test_large_non_whitelist_diff_cannot_be_reused",
+    "__main__.ReleaseFix.test_many_candidate_runs_have_at_most_one_exact_fetch",
+    "__main__.ReleaseFix.test_non_whitelist_blueprint_change_keeps_full_build_and_sources",
+    "__main__.ReleaseFix.test_shallow_exact_fetch_and_snapshot_diff",
+    "__main__.ReleaseFix.test_unfetchable_valid_sha_falls_back_without_source_changes",
+    "__main__.ReleaseFix.test_yaml_has_only_conditional_checkout_change"
+  ],
+  "run": 11,
+  "failures": [],
+  "errors": [],
+  "skipped": [],
+  "passed": true
+}

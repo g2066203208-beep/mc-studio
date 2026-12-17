@@ -197,21 +197,34 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
     }
    });
    report.outdoorEnemyOcclusion=negative;
-   assert.notEqual(negative.status,'FAIL','Player cutaway must never add hostile ID pixels');
+   assert.equal(negative.status,'PASS','Player cutaway needs a genuinely occluded hostile negative case with no new hostile ID pixels');
    // Real night and phone-sized viewport comparisons at the same world point.
    // This is viewport emulation; dedicated native touch tests remain separate.
-   async function pair(prefix){
-    await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=false);await settle();await capture(prefix+'-off.png');
-    await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=true);await settle();await capture(prefix+'-on.png');
+   async function pair(prefix,phone=false){
+    await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=false);await settle();
+    const off=await capture(prefix+'-off.png');
+    if(phone)await page.screenshot({path:path.join(OUT,prefix+'-off-ui.png')});
+    await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=true);await settle();
+    const on=await capture(prefix+'-on.png');
+    if(phone)await page.screenshot({path:path.join(OUT,prefix+'-on-ui.png')});
+    assert.equal(on.state.seed,off.state.seed);assert.equal(on.state.time,off.state.time);
+    assert.equal(on.renderer.tier,off.renderer.tier);assert.deepEqual(on.renderer.resolution,off.renderer.resolution);
+    assert(Math.hypot(...on.camera.map((n,i)=>n-off.camera[i]))<.05,'Camera must settle for the before/after pair');
+    assert(Math.abs(on.renderer.environment.daylight-off.renderer.environment.daylight)<.015,'Lighting must settle for the before/after pair');
    }
    await page.evaluate(()=>{window.__game.state.cycle.startHour=23;});
    await page.waitForFunction(()=>window.__game.renderer.stats.environment.daylight<.04,null,{timeout:60000});
    await pair('outdoor-night');
-   await page.evaluate(()=>{const g=window.__game;g.state.cycle.startHour=15;g.renderer.setQuality('low');});
+   await page.evaluate(()=>{const g=window.__game;g.state.cycle.startHour=15;const select=document.getElementById('quality-select');select.value='low';if(select.value!=='low')throw Error('Missing explicit low quality menu option');select.dispatchEvent(new Event('change',{bubbles:true}));});
    await page.waitForFunction(()=>window.__game.renderer.stats.environment.daylight>.99&&window.__game.renderer.stats.tier==='low',null,{timeout:60000});
-   await page.setViewportSize({width:844,height:390});await settle();await pair('outdoor-landscape-low');
-   await page.setViewportSize({width:390,height:844});await settle();await pair('outdoor-portrait-low');
-  }else report.canopyReview='INCONCLUSIVE: no candidate center ray hit a leaf; no outdoor before/after claim';
+   for(const [width,height,orientation] of [[844,390,'landscape'],[390,844,'portrait']]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(()=>{const r=window.__game.renderer;return r.stats.quality==='low'&&r.stats.tier==='low'&&r.stats.pixel===true&&r.focus.distanceTo(r.desiredFocus)<.02;},null,{timeout:30000});
+    await settle();await pair('outdoor-'+orientation+'-low',true);
+   }
+   report.explicitLowQuality={mode:await page.evaluate(()=>localStorage.getItem('hollow-pines-quality')),scope:'Actual settings change handler, frozen outdoor viewport pairs; touch input tested separately'};
+   assert.equal(report.explicitLowQuality.mode,'low','Explicit low setting persists');
+  }else {report.canopyReview='INCONCLUSIVE: no candidate center ray hit a leaf; no outdoor before/after claim';assert.fail(report.canopyReview);}
   assert.equal(report.errors.length,0,'No WebGL review page or shader errors');
   await context.close();
  }finally{fs.writeFileSync(path.join(OUT,'visual-review.json'),JSON.stringify(report,null,2));await browser.close();}

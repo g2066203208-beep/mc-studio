@@ -1,0 +1,69 @@
+{
+  "scope": "Actual public production website interaction through the supported cloud browser UI; not a physical phone, GPU benchmark or cross-network multiplayer test",
+  "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/?v=49af52c8764b",
+  "expectedCommit": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+  "matchingHttpEvidence": "online-resources.json",
+  "browser": "Cloud Chrome via supported CUA API; version not queried",
+  "viewport": {
+    "width": 1363,
+    "height": 936
+  },
+  "title": "HOLLOW PINES · 枯松林",
+  "checks": [
+    {
+      "name": "Enter solo survival",
+      "passed": true,
+      "observed": "独行模式 · 本地生存; actual 3D cabin/forest and HUD visible"
+    },
+    {
+      "name": "Native keyboard movement",
+      "passed": true,
+      "input": "D for 900ms",
+      "observed": "Objective distance 24 m to 26 m; player movement visible in saved gameplay screenshot"
+    },
+    {
+      "name": "Native mouse shooting",
+      "passed": true,
+      "input": "80ms left click in game area",
+      "observed": "Ammo 2 / 18 to 1 / 18 on subsequent AX observation"
+    },
+    {
+      "name": "Reload",
+      "passed": true,
+      "input": "R",
+      "observed": "装填 1.6s then ammo 2 / 17"
+    },
+    {
+      "name": "Map open and close",
+      "passed": true,
+      "input": "M then visible close button",
+      "observed": "map-panel/关闭地图 appeared then removed"
+    },
+    {
+      "name": "Pause and resume",
+      "passed": true,
+      "input": "Pause button then 继续生存",
+      "observed": "时间已暂停; pause menu removed after resume"
+    }
+  ],
+  "consoleCapture": {
+    "gameOriginWarningsOrErrors": [],
+    "browserExtensionMessages": 9,
+    "extensionMessage": "Error sending browser metadata to extension: [object Object]",
+    "note": "Extension transport errors were observed and kept separate from game-origin console messages; this is not a claim of zero errors in the whole browser."
+  },
+  "screenshot": {
+    "path": "online-gameplay.jpg",
+    "bytes": 198346,
+    "sha256": "ab91f8901a22a73dd368fdc7cf85c54add5845969ef08e4485b9e262fedf3ce7",
+    "format": "JPEG",
+    "observation": "Actual released page after native movement; not generated artwork"
+  },
+  "passed": true,
+  "unverified": [
+    "Physical Android and iOS interaction/performance",
+    "Cloud-browser audio listening",
+    "Cross-network four-player long-running session",
+    "Commercial release completeness"
+  ]
+}

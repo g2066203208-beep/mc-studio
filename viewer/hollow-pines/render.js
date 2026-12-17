@@ -153,7 +153,7 @@ export class Renderer{
   this.grade.uniforms.pixelStyle.value=this.pixelStyle?1:0;this.resize();
  }
  setQuality(mode='auto'){
-  if(mode==='mobile')mode='balanced';if(!['auto','high','balanced'].includes(mode))return;
+  if(mode==='mobile')mode='balanced';if(!['auto','high','balanced','low'].includes(mode))return;
   this.quality=mode;this.qualityTier=mode==='auto'?'low':mode;this.fastFrameSeconds=0;this.lastQualityChange=performance.now();this._applyQuality();this.resize();
  }
  _applyQuality(){

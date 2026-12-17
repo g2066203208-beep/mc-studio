@@ -1,0 +1,885 @@
+{
+  "scope": "Normal-TLS HTTPS deployment, cache-key and byte verification; no browser or gameplay claim",
+  "started_at_utc": "2026-12-17T02:36:43.693689+00:00",
+  "base_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/",
+  "expected_commit": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+  "expected_version": "0.4.0",
+  "expected_release_id": "49af52c8764b",
+  "source_root": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/viewer/hollow-pines",
+  "requests": [
+    {
+      "path": "build-info.json",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/build-info.json",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/build-info.json",
+      "bytes": 203,
+      "sha256": "440702b99279a693f99d5ed0a964143650eb5155c938d7337d40329fccd3b0d8",
+      "error": null,
+      "content_type": "application/json; charset=utf-8",
+      "etag": "\"6b234a9f-cb\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "index.html",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/index.html",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/index.html",
+      "bytes": 11104,
+      "sha256": "78631ece57dd3b683494843f86c5e8104aa4a6ced3d6c2060d922251df9baf7d",
+      "error": null,
+      "content_type": "text/html; charset=utf-8",
+      "etag": "\"6b234aa0-2b60\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:16 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "client.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/client.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/client.js",
+      "bytes": 49712,
+      "sha256": "a4f59b1efe2d8933b41471544cd5ca4919138047642aac10d7d311adfb868d45",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234aa0-c230\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:16 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "render.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/render.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/render.js",
+      "bytes": 37598,
+      "sha256": "15028d89cde0e853abfef44b4831a44270bce98735b4541a8dcb7c2048495dcd",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-92de\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "pixel-pipeline.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/pixel-pipeline.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/pixel-pipeline.js",
+      "bytes": 5711,
+      "sha256": "070b7b9146150cb46d38cfd4ae69627ab77915beda2b735e5e5a977af1f3b8ab",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-164f\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "world3d.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/world3d.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/world3d.js",
+      "bytes": 52059,
+      "sha256": "8fc6c47cefd6076e3875bfa4e58516d56c89895ac6298afdbfcdd23f915628d2",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-cb5b\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "shared.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/shared.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/shared.js",
+      "bytes": 30891,
+      "sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-78ab\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "network.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/network.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/network.js",
+      "bytes": 15402,
+      "sha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-3c2a\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "audio.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/audio.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/audio.js",
+      "bytes": 21429,
+      "sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-53b5\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "style.css",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/style.css",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/style.css",
+      "bytes": 21786,
+      "sha256": "f0cb87925af762ceb1ff350ebee7256b29718275ad618ef18c430ff86ed47c3a",
+      "error": null,
+      "content_type": "text/css; charset=utf-8",
+      "etag": "\"6b234aa0-551a\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:16 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "vendor/three/three.module.min.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/three.module.min.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/three.module.min.js",
+      "bytes": 338908,
+      "sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-52bdc\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "vendor/three/three.core.min.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/three.core.min.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/three.core.min.js",
+      "bytes": 381124,
+      "sha256": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-5d0c4\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "vendor/three/addons/postprocessing/Pass.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/addons/postprocessing/Pass.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/addons/postprocessing/Pass.js",
+      "bytes": 4218,
+      "sha256": "444b409c235ead986893c472e720da1b779a56985c7d10b279c7944b52bd61c5",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-107a\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "vendor/peerjs.min.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/peerjs.min.js",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/peerjs.min.js",
+      "bytes": 86948,
+      "sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234aa0-153a4\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:16 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "vendor/three/LICENSE",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/LICENSE",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/three/LICENSE",
+      "bytes": 1081,
+      "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+      "error": null,
+      "content_type": "application/octet-stream",
+      "etag": "\"6b234a9f-439\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "vendor/peerjs-LICENSE",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/peerjs-LICENSE",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/vendor/peerjs-LICENSE",
+      "bytes": 1108,
+      "sha256": "9407807dba7f47a79bfb3ac55759d63d77c9371ebd0616d5a093e97d3e810397",
+      "error": null,
+      "content_type": "application/octet-stream",
+      "etag": "\"6b234aa0-454\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:16 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "client.js?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/client.js?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/client.js?v=49af52c8764b",
+      "bytes": 49712,
+      "sha256": "a4f59b1efe2d8933b41471544cd5ca4919138047642aac10d7d311adfb868d45",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234aa0-c230\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:16 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "render.js?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/render.js?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/render.js?v=49af52c8764b",
+      "bytes": 37598,
+      "sha256": "15028d89cde0e853abfef44b4831a44270bce98735b4541a8dcb7c2048495dcd",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-92de\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "pixel-pipeline.js?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/pixel-pipeline.js?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/pixel-pipeline.js?v=49af52c8764b",
+      "bytes": 5711,
+      "sha256": "070b7b9146150cb46d38cfd4ae69627ab77915beda2b735e5e5a977af1f3b8ab",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-164f\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "world3d.js?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/world3d.js?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/world3d.js?v=49af52c8764b",
+      "bytes": 52059,
+      "sha256": "8fc6c47cefd6076e3875bfa4e58516d56c89895ac6298afdbfcdd23f915628d2",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-cb5b\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "shared.js?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/shared.js?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/shared.js?v=49af52c8764b",
+      "bytes": 30891,
+      "sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-78ab\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "network.js?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/network.js?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/network.js?v=49af52c8764b",
+      "bytes": 15402,
+      "sha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-3c2a\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "audio.js?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/audio.js?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/audio.js?v=49af52c8764b",
+      "bytes": 21429,
+      "sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+      "error": null,
+      "content_type": "application/javascript; charset=utf-8",
+      "etag": "\"6b234a9f-53b5\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:15 GMT",
+      "cache_control": "max-age=600"
+    },
+    {
+      "path": "style.css?v=49af52c8764b",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/style.css?v=49af52c8764b",
+      "status": 200,
+      "final_url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/style.css?v=49af52c8764b",
+      "bytes": 21786,
+      "sha256": "f0cb87925af762ceb1ff350ebee7256b29718275ad618ef18c430ff86ed47c3a",
+      "error": null,
+      "content_type": "text/css; charset=utf-8",
+      "etag": "\"6b234aa0-551a\"",
+      "last_modified": "Thu, 17 Dec 2026 02:36:16 GMT",
+      "cache_control": "max-age=600"
+    }
+  ],
+  "checks": [
+    {
+      "name": "local package version",
+      "passed": true,
+      "detail": "0.4.0"
+    },
+    {
+      "name": "local pinned dependencies",
+      "passed": true,
+      "detail": {
+        "three": "0.180.0",
+        "peerjs": "1.5.5"
+      }
+    },
+    {
+      "name": "HTTP resource: build-info.json",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: index.html",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: client.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: render.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: pixel-pipeline.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: world3d.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: shared.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: network.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: audio.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: style.css",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: vendor/three/three.module.min.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: vendor/three/three.core.min.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: vendor/three/addons/postprocessing/Pass.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: vendor/peerjs.min.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: vendor/three/LICENSE",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: vendor/peerjs-LICENSE",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: client.js?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: render.js?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: pixel-pipeline.js?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: world3d.js?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: shared.js?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: network.js?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: audio.js?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "HTTP resource: style.css?v=49af52c8764b",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "build-info commit",
+      "passed": true,
+      "detail": {
+        "expected": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+        "actual": "49af52c8764b585e5c383225a6a505ad8697d2dc"
+      }
+    },
+    {
+      "name": "build-info version",
+      "passed": true,
+      "detail": {
+        "expected": "0.4.0",
+        "actual": "0.4.0"
+      }
+    },
+    {
+      "name": "build-info releaseId",
+      "passed": true,
+      "detail": {
+        "expected": "49af52c8764b",
+        "actual": "49af52c8764b"
+      }
+    },
+    {
+      "name": "build-info three",
+      "passed": true,
+      "detail": {
+        "expected": "0.180.0",
+        "actual": "0.180.0"
+      }
+    },
+    {
+      "name": "build-info peerjs",
+      "passed": true,
+      "detail": {
+        "expected": "1.5.5",
+        "actual": "1.5.5"
+      }
+    },
+    {
+      "name": "build-info includes actual pixel pipeline addon",
+      "passed": true,
+      "detail": [
+        "postprocessing/Pass.js"
+      ]
+    },
+    {
+      "name": "index exact local build transformation",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "78631ece57dd3b683494843f86c5e8104aa4a6ced3d6c2060d922251df9baf7d",
+        "actual_sha256": "78631ece57dd3b683494843f86c5e8104aa4a6ced3d6c2060d922251df9baf7d"
+      }
+    },
+    {
+      "name": "index has one importmap",
+      "passed": true,
+      "detail": 1
+    },
+    {
+      "name": "Three importmap entry",
+      "passed": true,
+      "detail": "./vendor/three/three.module.min.js"
+    },
+    {
+      "name": "Three addons importmap prefix",
+      "passed": true,
+      "detail": "./vendor/three/addons/"
+    },
+    {
+      "name": "importmap cache version: client.js",
+      "passed": true,
+      "detail": "./client.js?v=49af52c8764b"
+    },
+    {
+      "name": "importmap cache version: render.js",
+      "passed": true,
+      "detail": "./render.js?v=49af52c8764b"
+    },
+    {
+      "name": "importmap cache version: pixel-pipeline.js",
+      "passed": true,
+      "detail": "./pixel-pipeline.js?v=49af52c8764b"
+    },
+    {
+      "name": "importmap cache version: world3d.js",
+      "passed": true,
+      "detail": "./world3d.js?v=49af52c8764b"
+    },
+    {
+      "name": "importmap cache version: shared.js",
+      "passed": true,
+      "detail": "./shared.js?v=49af52c8764b"
+    },
+    {
+      "name": "importmap cache version: network.js",
+      "passed": true,
+      "detail": "./network.js?v=49af52c8764b"
+    },
+    {
+      "name": "importmap cache version: audio.js",
+      "passed": true,
+      "detail": "./audio.js?v=49af52c8764b"
+    },
+    {
+      "name": "versioned module entry",
+      "passed": true,
+      "detail": [
+        {
+          "src": "./vendor/peerjs.min.js"
+        },
+        {
+          "type": "module",
+          "src": "./client.js?v=49af52c8764b"
+        }
+      ]
+    },
+    {
+      "name": "versioned stylesheet entry",
+      "passed": true,
+      "detail": [
+        "./style.css?v=49af52c8764b"
+      ]
+    },
+    {
+      "name": "local PeerJS script entry",
+      "passed": true,
+      "detail": [
+        {
+          "src": "./vendor/peerjs.min.js"
+        },
+        {
+          "type": "module",
+          "src": "./client.js?v=49af52c8764b"
+        }
+      ]
+    },
+    {
+      "name": "source bytes match: client.js",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "a4f59b1efe2d8933b41471544cd5ca4919138047642aac10d7d311adfb868d45",
+        "actual_sha256": "a4f59b1efe2d8933b41471544cd5ca4919138047642aac10d7d311adfb868d45"
+      }
+    },
+    {
+      "name": "source bytes match: client.js?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "a4f59b1efe2d8933b41471544cd5ca4919138047642aac10d7d311adfb868d45",
+        "actual_sha256": "a4f59b1efe2d8933b41471544cd5ca4919138047642aac10d7d311adfb868d45"
+      }
+    },
+    {
+      "name": "source bytes match: render.js",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "15028d89cde0e853abfef44b4831a44270bce98735b4541a8dcb7c2048495dcd",
+        "actual_sha256": "15028d89cde0e853abfef44b4831a44270bce98735b4541a8dcb7c2048495dcd"
+      }
+    },
+    {
+      "name": "source bytes match: render.js?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "15028d89cde0e853abfef44b4831a44270bce98735b4541a8dcb7c2048495dcd",
+        "actual_sha256": "15028d89cde0e853abfef44b4831a44270bce98735b4541a8dcb7c2048495dcd"
+      }
+    },
+    {
+      "name": "source bytes match: pixel-pipeline.js",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "070b7b9146150cb46d38cfd4ae69627ab77915beda2b735e5e5a977af1f3b8ab",
+        "actual_sha256": "070b7b9146150cb46d38cfd4ae69627ab77915beda2b735e5e5a977af1f3b8ab"
+      }
+    },
+    {
+      "name": "source bytes match: pixel-pipeline.js?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "070b7b9146150cb46d38cfd4ae69627ab77915beda2b735e5e5a977af1f3b8ab",
+        "actual_sha256": "070b7b9146150cb46d38cfd4ae69627ab77915beda2b735e5e5a977af1f3b8ab"
+      }
+    },
+    {
+      "name": "source bytes match: world3d.js",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "8fc6c47cefd6076e3875bfa4e58516d56c89895ac6298afdbfcdd23f915628d2",
+        "actual_sha256": "8fc6c47cefd6076e3875bfa4e58516d56c89895ac6298afdbfcdd23f915628d2"
+      }
+    },
+    {
+      "name": "source bytes match: world3d.js?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "8fc6c47cefd6076e3875bfa4e58516d56c89895ac6298afdbfcdd23f915628d2",
+        "actual_sha256": "8fc6c47cefd6076e3875bfa4e58516d56c89895ac6298afdbfcdd23f915628d2"
+      }
+    },
+    {
+      "name": "source bytes match: shared.js",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+        "actual_sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7"
+      }
+    },
+    {
+      "name": "source bytes match: shared.js?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+        "actual_sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7"
+      }
+    },
+    {
+      "name": "source bytes match: network.js",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca",
+        "actual_sha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca"
+      }
+    },
+    {
+      "name": "source bytes match: network.js?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca",
+        "actual_sha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca"
+      }
+    },
+    {
+      "name": "source bytes match: audio.js",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+        "actual_sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f"
+      }
+    },
+    {
+      "name": "source bytes match: audio.js?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+        "actual_sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f"
+      }
+    },
+    {
+      "name": "source bytes match: style.css",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "f0cb87925af762ceb1ff350ebee7256b29718275ad618ef18c430ff86ed47c3a",
+        "actual_sha256": "f0cb87925af762ceb1ff350ebee7256b29718275ad618ef18c430ff86ed47c3a"
+      }
+    },
+    {
+      "name": "source bytes match: style.css?v=49af52c8764b",
+      "passed": true,
+      "detail": {
+        "expected_sha256": "f0cb87925af762ceb1ff350ebee7256b29718275ad618ef18c430ff86ed47c3a",
+        "actual_sha256": "f0cb87925af762ceb1ff350ebee7256b29718275ad618ef18c430ff86ed47c3a"
+      }
+    },
+    {
+      "name": "vendor has non-HTML content: vendor/three/three.module.min.js",
+      "passed": true,
+      "detail": {
+        "bytes": 338908,
+        "minimum": 20000
+      }
+    },
+    {
+      "name": "Three module loads local core",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "vendor matches local pinned copy: vendor/three/three.module.min.js",
+      "passed": true,
+      "detail": {
+        "local_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/viewer/hollow-pines/vendor/three/three.module.min.js",
+        "expected_sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6",
+        "actual_sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"
+      }
+    },
+    {
+      "name": "vendor has non-HTML content: vendor/three/three.core.min.js",
+      "passed": true,
+      "detail": {
+        "bytes": 381124,
+        "minimum": 50000
+      }
+    },
+    {
+      "name": "Three core revision marker",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "vendor matches local pinned copy: vendor/three/three.core.min.js",
+      "passed": true,
+      "detail": {
+        "local_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/viewer/hollow-pines/vendor/three/three.core.min.js",
+        "expected_sha256": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de",
+        "actual_sha256": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de"
+      }
+    },
+    {
+      "name": "vendor has non-HTML content: vendor/three/addons/postprocessing/Pass.js",
+      "passed": true,
+      "detail": {
+        "bytes": 4218,
+        "minimum": 1000
+      }
+    },
+    {
+      "name": "postprocessing Pass exports",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "vendor matches local pinned copy: vendor/three/addons/postprocessing/Pass.js",
+      "passed": true,
+      "detail": {
+        "local_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/viewer/hollow-pines/vendor/three/addons/postprocessing/Pass.js",
+        "expected_sha256": "444b409c235ead986893c472e720da1b779a56985c7d10b279c7944b52bd61c5",
+        "actual_sha256": "444b409c235ead986893c472e720da1b779a56985c7d10b279c7944b52bd61c5"
+      }
+    },
+    {
+      "name": "vendor has non-HTML content: vendor/peerjs.min.js",
+      "passed": true,
+      "detail": {
+        "bytes": 86948,
+        "minimum": 20000
+      }
+    },
+    {
+      "name": "PeerJS distribution marker",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "vendor matches local pinned copy: vendor/peerjs.min.js",
+      "passed": true,
+      "detail": {
+        "local_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/viewer/hollow-pines/vendor/peerjs.min.js",
+        "expected_sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
+        "actual_sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168"
+      }
+    },
+    {
+      "name": "vendor has non-HTML content: vendor/three/LICENSE",
+      "passed": true,
+      "detail": {
+        "bytes": 1081,
+        "minimum": 500
+      }
+    },
+    {
+      "name": "MIT license text: vendor/three/LICENSE",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "vendor matches local pinned copy: vendor/three/LICENSE",
+      "passed": true,
+      "detail": {
+        "local_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/viewer/hollow-pines/vendor/three/LICENSE",
+        "expected_sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+        "actual_sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+      }
+    },
+    {
+      "name": "vendor has non-HTML content: vendor/peerjs-LICENSE",
+      "passed": true,
+      "detail": {
+        "bytes": 1108,
+        "minimum": 500
+      }
+    },
+    {
+      "name": "MIT license text: vendor/peerjs-LICENSE",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "vendor matches local pinned copy: vendor/peerjs-LICENSE",
+      "passed": true,
+      "detail": {
+        "local_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/viewer/hollow-pines/vendor/peerjs-LICENSE",
+        "expected_sha256": "9407807dba7f47a79bfb3ac55759d63d77c9371ebd0616d5a093e97d3e810397",
+        "actual_sha256": "9407807dba7f47a79bfb3ac55759d63d77c9371ebd0616d5a093e97d3e810397"
+      }
+    }
+  ],
+  "errors": [],
+  "local_source_sha256": {
+    "client.js": "a4f59b1efe2d8933b41471544cd5ca4919138047642aac10d7d311adfb868d45",
+    "render.js": "15028d89cde0e853abfef44b4831a44270bce98735b4541a8dcb7c2048495dcd",
+    "pixel-pipeline.js": "070b7b9146150cb46d38cfd4ae69627ab77915beda2b735e5e5a977af1f3b8ab",
+    "world3d.js": "8fc6c47cefd6076e3875bfa4e58516d56c89895ac6298afdbfcdd23f915628d2",
+    "shared.js": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+    "network.js": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca",
+    "audio.js": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+    "style.css": "f0cb87925af762ceb1ff350ebee7256b29718275ad618ef18c430ff86ed47c3a"
+  },
+  "observed_build_info": {
+    "version": "0.4.0",
+    "releaseId": "49af52c8764b",
+    "commit": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+    "three": "0.180.0",
+    "peerjs": "1.5.5",
+    "addons": [
+      "postprocessing/Pass.js"
+    ]
+  },
+  "finished_at_utc": "2026-12-17T02:36:59.703751+00:00",
+  "passed": true,
+  "summary": {
+    "http_requests": 24,
+    "checks": 80,
+    "failed_checks": 0,
+    "source_files": 8
+  }
+}

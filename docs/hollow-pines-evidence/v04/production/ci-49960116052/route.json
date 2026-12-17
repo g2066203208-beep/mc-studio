@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "repository": "g2066203208-beep/mc-studio",
+  "workflow_id": 390770353,
+  "target_sha": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+  "run_id": 49960116052,
+  "baseline_run_id": 49932393722,
+  "baseline_attempt": 1,
+  "baseline_deployed_at": "2026-12-16T23:48:15Z",
+  "baseline_sha": "a062477d5f08e2855cade4f855156baf0030e512",
+  "created_at_utc": "2026-12-17T02:32:36.466843+00:00",
+  "decision": "quick",
+  "changed_allowed_paths": [
+    ".github/workflows/deploy-viewer.yml",
+    ".github/workflows/hollow-pines-preflight.yml",
+    "docs/HANDOFF.md",
+    "docs/HOLLOW_PINES_PROGRESS.md",
+    "docs/hollow-pines-evidence",
+    "viewer/hollow-pines"
+  ],
+  "game_tree_sha": "97c662249029839c68bd507d602b5d958bcd9772",
+  "artifact": {
+    "id": 17062861440,
+    "name": "github-pages",
+    "size_in_bytes": 51416448,
+    "digest": "sha256:4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b",
+    "expired": false
+  }
+}

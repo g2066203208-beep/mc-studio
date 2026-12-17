@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "scope": "Offline isolated-release safety semantics and restoration of the exact real successful Pages archive; no publication, live GitHub route replay, game runtime, visual quality or performance claim.",
+  "result": "PASS",
+  "test_counts": {
+    "ran": 37,
+    "passed": 37,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "elapsed_seconds": 21.912,
+  "test_command": "HOLLOW_BASELINE_ARCHIVE=/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/qa/release-baseline/github-pages-run-49932393722.zip python3 -B /workspace/scratch/221a0af566c2/hollow-pines-release-rescue/viewer/hollow-pines/tests/isolated-pages.test.py",
+  "default_ci_command": "python3 -B /workspace/scratch/221a0af566c2/hollow-pines-release-rescue/viewer/hollow-pines/tests/isolated-pages.test.py",
+  "default_ci_note": "Without HOLLOW_BASELINE_ARCHIVE the optional real-archive test is skipped: 36 pass and 1 skip. Actual restore/verify in the isolated Pages workflow separately requires its current official API route and downloaded baseline ZIP.",
+  "real_baseline_archive": {
+    "path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/qa/release-baseline/github-pages-run-49932393722.zip",
+    "source_run_id": 49932393722,
+    "source_commit": "a062477d5f08e2855cade4f855156baf0030e512",
+    "artifact_id": 17062861440,
+    "size_in_bytes": 51416448,
+    "sha256": "4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b",
+    "digest_verified": true
+  },
+  "actual_recovery": {
+    "local_game_source_files": 40,
+    "preserved_non_hollow_files": 16215,
+    "preserved_non_hollow_bytes": 64566584,
+    "file_set_size_sha256_equal": true,
+    "staging": "Temporary newly created test directory, automatically removed after test"
+  },
+  "real_recovered_directory_negative_cases": [
+    {
+      "mutation": "Append tampered bytes to recovered site/index.html",
+      "outcome": "verify-manifest rejected non-Hollow byte change"
+    },
+    {
+      "mutation": "Replace recovered site/hollow-pines/render.js with altered source",
+      "outcome": "verify-manifest rejected target source Git blob mismatch"
+    }
+  ],
+  "covered_semantics": [
+    "Strict recursive Git tree scope and mixed-change full routing, including > 300 changed files",
+    "Exact deploy/preflight Git blob bootstrap pins",
+    "Duplicate/deployed target skip; stale, old or diverged targets stop",
+    "Actual deployment time ordering including older run ID reruns",
+    "Newer deployment followed by workflow failure stops",
+    "Uncertain recent rerun stops; confirmed older rerun does not block a newer successful baseline",
+    "Any other queued, active or waiting Pages run stops",
+    "Missing, duplicate, mismatched or truncated metadata rejects unsafe assembly",
+    "Artifact digest, archive paths, duplicate entries, links, devices and ancestor file conflicts",
+    "Full source blob verification and protected non-Hollow path/size/SHA256 manifest",
+    "Saved route replay prevents prepare/verify fallback to a full build",
+    "Expected generated index, runtime/license files and build identity; node_modules and unexpected outputs rejected"
+  ],
+  "fixture_boundaries": {
+    "git_api": "In-memory offline GitHub API fixtures; current local source bytes are represented by computed Git blobs. This is not a live API target-commit check.",
+    "generated_vendor": "Synthetic nonempty vendor/license/build outputs exercise assembly validation only. They are not a real dependency build or runtime proof.",
+    "required_next_gates": "Existing workflow must perform npm ci/build/all game tests, real desktop/touch/WebRTC browser checks, visual evidence gates, then fresh official API replay and manifest verification before upload."
+  },
+  "frozen_source_sha256": {
+    "viewer/hollow-pines/scripts/isolated-pages.py": "13da9c301ea422a76a5093b2b5cda6f5756fa03fd88e301cd261bd77c0e8bd5d",
+    "viewer/hollow-pines/tests/isolated-pages.test.py": "0240aaf5af30101e388d212c28849ee6ebae8846e8357c35559fbff60a905641"
+  },
+  "workflow_blob_pins": {
+    "deploy-viewer.yml": "438bb7a27250bf9c7abc1dcbc08bbdd702711920",
+    "hollow-pines-preflight.yml": "847624401bebf5a7c97e7d9e80b5de5c912cf63a"
+  },
+  "actions_performed": {
+    "github_write": false,
+    "deployment": false,
+    "browser_execution": false,
+    "other_project_source_change": false
+  }
+}

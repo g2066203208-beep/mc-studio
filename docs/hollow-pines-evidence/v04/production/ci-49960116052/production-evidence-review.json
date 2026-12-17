@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "repository": "g2066203208-beep/mc-studio",
+  "run_id": 49960116052,
+  "target_commit": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+  "artifact": {
+    "id": 17072354256,
+    "name": "hollow-pines-isolated-release-evidence",
+    "size_in_bytes": 11753099,
+    "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/artifacts/17072354256",
+    "archive_download_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/artifacts/17072354256/zip",
+    "expired": false,
+    "created_at": "2026-12-17T02:35:55Z",
+    "expires_at": "2027-01-16T02:35:53Z",
+    "updated_at": "2026-12-17T02:35:55Z",
+    "digest": "sha256:3dc0976d9eb11d286589b95ea690a5bf72de4c21d8b719ba4cad736943796e88",
+    "workflow_run": {
+      "id": 49960116052,
+      "repository_id": 1426804241,
+      "head_repository_id": 1426804241,
+      "head_branch": "main",
+      "head_sha": "49af52c8764b585e5c383225a6a505ad8697d2dc"
+    }
+  },
+  "artifact_download": {
+    "verified_sha256": "3dc0976d9eb11d286589b95ea690a5bf72de4c21d8b719ba4cad736943796e88",
+    "verified_bytes": 11753099,
+    "safe_extract_pass": true,
+    "files": 55,
+    "expanded_bytes": 13806654
+  },
+  "workflow": {
+    "id": 49960116052,
+    "head_sha": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+    "head_branch": "main",
+    "path": ".github/workflows/deploy-viewer.yml",
+    "status": "completed",
+    "conclusion": "success",
+    "run_attempt": 1,
+    "created_at": "2026-12-17T02:32:18Z",
+    "updated_at": "2026-12-17T02:36:20Z",
+    "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49960116052"
+  },
+  "route_decision": "quick",
+  "production_node_tests": {
+    "top_level_passed": 9,
+    "top_level_total": 9,
+    "failed": 0,
+    "render_motion_internal_checks": 14,
+    "simulation_internal_checks": 17,
+    "scope": "Node test runner and its documented mocked subsystems; not audio listening or WebGL rendering."
+  },
+  "production_helper_tests": {
+    "passed": 36,
+    "failed": 0,
+    "skipped": 1,
+    "skip_reason": "Optional authorized real baseline archive env is not supplied to offline helper test; production prepare/verify independently restores and verifies the real artifact."
+  },
+  "browser": {
+    "passed": 72,
+    "total": 72,
+    "errors": 0,
+    "scope": "Actual Chromium/WebGL, shipped controls/simulation, real browser task execution"
+  },
+  "mobile": {
+    "browser_version": "158.0.8127.88",
+    "scope": "Chromium emulated touch in landscape and portrait. Native pointer dispatch, actual shipped input/simulation. No physical-device performance claim.",
+    "orientations": [
+      {
+        "orientation": "landscape",
+        "viewport": {
+          "width": 844,
+          "height": 390
+        },
+        "passed": true
+      },
+      {
+        "orientation": "portrait",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "passed": true
+      }
+    ]
+  },
+  "webrtc": {
+    "status": "PASS",
+    "scope": "Two isolated Chromium contexts, public PeerJS signalling, real WebRTC data channel. Does not establish every cross-device/NAT combination.",
+    "realDataChannel": true,
+    "distinctPlayerIds": [
+      "host",
+      "p-x4lnxnjd"
+    ],
+    "remoteMovementDistance": 120.89075434365704,
+    "sharedPickupExactlyOnce": true
+  },
+  "visual": {
+    "source": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+    "environment": "GitHub Actions Chromium SwiftShader",
+    "scope": "Actual WebGL captures, controlled art-review state. Not a campaign or subjective art pass.",
+    "static_capture_count": 4,
+    "motion_count": 25,
+    "motion_groups": {
+      "walk": 9,
+      "axe": 16
+    },
+    "unique_motion_png_sha256_count": 25,
+    "errors": 0,
+    "coverage": {
+      "walkDistance": 110.93333333332899,
+      "axeCooldownRange": [
+        0.0366666666666664,
+        0.5699999999999998
+      ],
+      "poses": [
+        "axe-strike"
+      ],
+      "scope": "Actual render frames; timing retained per frame, no smooth-FPS claim."
+    },
+    "walk_run_values": [
+      0
+    ],
+    "walk_speed_range": [
+      103.99999999999561,
+      103.9999999999963
+    ],
+    "inspected_images": [
+      "pixel-day.png",
+      "pixel-night.png",
+      "mobile-portrait.png",
+      "mobile-landscape.png",
+      "motion/walk-04.png",
+      "motion/axe-06.png"
+    ],
+    "review_note": "Reviewed representative actual screenshots: day/night lighting differ, player and held axe visible in clear indoor fixtures, touch controls shown in both orientations. This is development-demo evidence, not commercial art/animation approval or a GPU performance benchmark."
+  },
+  "preserved_other_sites": {
+    "production_manifest_verified": true,
+    "file_count": 16215,
+    "bytes": 64566584,
+    "production_baseline_manifest_matches_independent_original_zip_scan": true,
+    "baseline_manifest_file_sha256": "707ec40311ab9cb288ccb6206cd3ae4d0cf4faf5dee56c3bb9fd522bb15a0a37",
+    "baseline_run_id": 49932393722,
+    "baseline_commit": "a062477d5f08e2855cade4f855156baf0030e512",
+    "baseline_artifact_sha256": "sha256:4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b",
+    "scope": "Production verifier attests the final staging non-Hollow path/size/SHA256 set; the downloaded evidence baseline list was independently matched to the original success ZIP. This review did not redownload the entire newly published site artifact."
+  },
+  "source_identity": {
+    "exported_git_source_files": 34,
+    "built_game_files": 42,
+    "immutable_runtime_js_css_count": 8,
+    "all_eight_production_source_local_sha256_equal": true
+  },
+  "limitations": [
+    "Mobile controls were tested with Chromium emulated touch; no physical-phone performance claim.",
+    "WebRTC used two isolated browser contexts and public signalling; this does not establish every NAT/device combination.",
+    "SwiftShader frame timing is retained but not presented as hardware FPS or a speedup.",
+    "Official production workflow and its live-version step succeeded; separate root-owned live UI/HTTP review is not claimed by this evidence-file audit."
+  ],
+  "evidence_sources": {
+    "workflow_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49960116052",
+    "build_job_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49960116052/job/153993240406",
+    "artifact_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/artifacts/17072354256"
+  },
+  "selected_build_log_facts": [
+    "2026-12-17T02:33:22.7166195Z Ran 37 tests in 0.113s",
+    "2026-12-17T02:33:22.7166360Z OK (skipped=1)",
+    "2026-12-17T02:33:24.7615726Z HOLLOW_PINES_BUILD {\"three\":\"0.180.0\",\"peerjs\":\"1.5.5\",\"addons\":1}",
+    "2026-12-17T02:33:30.6082694Z # tests 9",
+    "2026-12-17T02:33:30.6083139Z # pass 9",
+    "2026-12-17T02:33:30.6083271Z # fail 0",
+    "2026-12-17T02:35:40.5478413Z HOLLOW_REQUIRED_EVIDENCE_PASS 72 PASS 25"
+  ]
+}
