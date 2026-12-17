@@ -21,5 +21,12 @@
   "item.realwalkers.arcade_chip_capacitor": "Spare Pouch",
   "item.realwalkers.arcade_chip_cooler": "Heat Guard",
   "item.realwalkers.arcade_chip_visor": "Steady Sling",
-  "item.realwalkers.inspection_ledger": "Building Inspection Ledger"
+  "item.realwalkers.inspection_ledger": "Building Inspection Ledger",
+  "item.realwalkers.arcane_codex": "Geometer Codex",
+  "item.realwalkers.arcane_powder": "Stardust",
+  "item.realwalkers.arcane_rune_curve": "Curve Rune",
+  "item.realwalkers.arcane_rune_effect": "Effect Rune",
+  "item.realwalkers.arcane_rune_tempo": "Rhythm Rune",
+  "item.realwalkers.arcane_rune_plane": "Plane Rune",
+  "item.realwalkers.arcane_rune_scale": "Scale Rune"
 }

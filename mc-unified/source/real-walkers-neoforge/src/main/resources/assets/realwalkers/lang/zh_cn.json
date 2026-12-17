@@ -21,5 +21,12 @@
   "item.realwalkers.arcade_chip_capacitor": "备用弹袋",
   "item.realwalkers.arcade_chip_cooler": "耐热护件",
   "item.realwalkers.arcade_chip_visor": "稳姿带",
-  "item.realwalkers.inspection_ledger": "房屋验收簿"
+  "item.realwalkers.inspection_ledger": "房屋验收簿",
+  "item.realwalkers.arcane_codex": "几何魔典",
+  "item.realwalkers.arcane_powder": "星尘",
+  "item.realwalkers.arcane_rune_curve": "曲率符文",
+  "item.realwalkers.arcane_rune_effect": "效应符文",
+  "item.realwalkers.arcane_rune_tempo": "节奏符文",
+  "item.realwalkers.arcane_rune_plane": "平面符文",
+  "item.realwalkers.arcane_rune_scale": "尺度符文"
 }
