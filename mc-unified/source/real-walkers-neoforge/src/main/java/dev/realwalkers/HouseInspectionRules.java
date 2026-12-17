@@ -16,5 +16,9 @@ public final class HouseInspectionRules{
   if(x.hazard)bad.add("通道可接触积水或危险方块");
   return List.copyOf(bad);
  }
+ public static boolean usableDoor(boolean hands,boolean lower,boolean alignedUpper){return hands&&lower&&alignedUpper;}
+ public static boolean doorAxis(boolean x,int dx,int dy,int dz){
+  return dy==0&&(x?Math.abs(dx)==1&&dz==0:Math.abs(dz)==1&&dx==0);
+ }
  private HouseInspectionRules(){}
 }

@@ -30,6 +30,7 @@ public final class HouseInspection{
  private static final int LIMIT_AREA=128,MAX_CONTRACTS=1024,MAX_WORK_BLOCKS=2400;
  private record Job(String town,UUID patron,UUID worker,int pay,Use use,boolean municipal,boolean complete,Set<Long> placed){
   Job accept(UUID u){return new Job(town,patron,u,pay,use,municipal,false,new HashSet<>());}
+  Job drop(){return new Job(town,patron,null,pay,use,municipal,false,Set.of());}
   Job close(){return new Job(town,patron,worker,pay,use,municipal,true,Set.of());}
  }
  private static final class Data extends SavedData{
@@ -156,6 +157,10 @@ public final class HouseInspection{
    record.jobs.put(chunk.toLong(),curr.accept(p.getUUID()));record.setDirty();
    say(p,"已接单。可以在该地块放置方块，并拆回自己刚放的方块。");return;
   }
+  if(p.getUUID().equals(curr.worker)&&off.is(Items.PAPER)){
+   curr.placed.clear();record.jobs.put(chunk.toLong(),curr.drop());record.setDirty();
+   say(p,"已退出委托。已施工方块留在现场，托管款没有支付，其他人可以接单。");return;
+  }
   if(!p.getUUID().equals(curr.worker)||!off.isEmpty()){say(p,"由接单人清空副手，在室内检查后提交验收。");return;}
   if(curr.placed.size()<12){say(p,"尚未记录到这笔委托的新施工，不能把既有建筑报作新房。");return;}
   var result=inspect(l,at,e.getFace(),curr.use);var mistakes=HouseInspectionRules.defects(curr.use,result);
@@ -174,8 +179,22 @@ public final class HouseInspection{
  private static boolean traversable(ServerLevel l,BlockPos p,boolean door){
   if(!floor(l,p))return false;
   var a=l.getBlockState(p);var b=l.getBlockState(p.above());
-  if(door&&a.getBlock() instanceof DoorBlock&&b.getBlock()==a.getBlock())return true;
+  if(a.getBlock() instanceof DoorBlock)return door&&operable(a,b);
   return a.getFluidState().isEmpty()&&b.getFluidState().isEmpty()&&a.getCollisionShape(l,p).isEmpty()&&b.getCollisionShape(l,p.above()).isEmpty();
+ }
+ private static boolean operable(BlockState lower,BlockState upper){
+  return lower.getBlock() instanceof DoorBlock door&&HouseInspectionRules.usableDoor(door.type().canOpenByHand(),
+   lower.getValue(DoorBlock.HALF)==DoubleBlockHalf.LOWER,
+   upper.getBlock()==door&&upper.getValue(DoorBlock.HALF)==DoubleBlockHalf.UPPER&&
+   upper.getValue(DoorBlock.FACING)==lower.getValue(DoorBlock.FACING));
+ }
+ private static boolean crosses(ServerLevel l,BlockPos from,BlockPos to){
+  for(var point:List.of(from,to)){
+   var state=l.getBlockState(point);if(!(state.getBlock() instanceof DoorBlock))continue;
+   boolean facingX=state.getValue(DoorBlock.FACING).getAxis()==Direction.Axis.X;
+   if(!HouseInspectionRules.doorAxis(facingX,to.getX()-from.getX(),to.getY()-from.getY(),to.getZ()-from.getZ()))return false;
+  }
+  return true;
  }
  private static boolean danger(BlockState b){
   return !b.getFluidState().isEmpty()||b.is(Blocks.FIRE)||b.is(Blocks.SOUL_FIRE)||b.is(Blocks.MAGMA_BLOCK)||
@@ -221,7 +240,7 @@ public final class HouseInspection{
     }
     if(b.getBlock() instanceof BarrelBlock||b.getBlock() instanceof ChestBlock)store.add(adj);
     if(b.getBlock() instanceof DoorBlock&&b.getValue(DoorBlock.HALF)==DoubleBlockHalf.LOWER){
-     if(l.getBlockState(adj.above()).getBlock()==b.getBlock())doors.add(adj);continue;
+     if(operable(b,l.getBlockState(adj.above())))doors.add(adj);continue;
     }
     if(traversable(l,adj,false)){
      if(!new ChunkPos(adj).equals(origin)){confined=false;continue;}
@@ -231,7 +250,10 @@ public final class HouseInspection{
   }
   boolean escape=false;
   for(var door:doors){
-   for(var d:CARD){var other=door.relative(d);if(seen.contains(other)||!traversable(l,other,true))continue;
+   var front=l.getBlockState(door).getValue(DoorBlock.FACING);
+   for(var d:List.of(front,front.getOpposite())){
+    var other=door.relative(d);var inward=door.relative(d.getOpposite());
+    if(!seen.contains(inward)||seen.contains(other)||!traversable(l,other,true)||!crosses(l,door,other))continue;
     if(outside(l,other,seen)){escape=true;break;}
    }
    if(escape)break;
@@ -244,7 +266,7 @@ public final class HouseInspection{
    var p=queue.remove();if(l.canSeeSky(p.above())&&!ceiling(l,p))return true;
    for(var d:CARD)for(int dy:new int[]{0,1,-1}){
     var n=p.relative(d).offset(0,dy,0);
-    if(inside.contains(n)||!l.hasChunkAt(n)||!traversable(l,n,true)||seen.contains(n))continue;
+    if(inside.contains(n)||!l.hasChunkAt(n)||!traversable(l,n,true)||seen.contains(n)||!crosses(l,p,n))continue;
     if(dy==1&&!l.getBlockState(p.above(2)).getCollisionShape(l,p.above(2)).isEmpty())continue;
     if(dy==-1&&!l.getBlockState(n.above(2)).getCollisionShape(l,n.above(2)).isEmpty())continue;
     seen.add(n);queue.add(n);

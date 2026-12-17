@@ -13,6 +13,11 @@ public final class HouseInspectionRulesTest {
    if(defects(use,survey).isEmpty()!=expected)throw new AssertionError(survey);
    cases++;
   }
+  for(int flags=0;flags<8;flags++)if(usableDoor((flags&1)!=0,(flags&2)!=0,(flags&4)!=0)!=(flags==7))throw new AssertionError("door halves and hand-operated lock");
+  for(boolean x:new boolean[]{false,true})for(int a=-2;a<=2;a++)for(int z=-2;z<=2;z++)for(int y=-2;y<=2;y++){
+   boolean expected=y==0&&Math.abs(a)+Math.abs(z)==1&&(x?z==0:a==0);
+   if(doorAxis(x,a,y,z)!=expected)throw new AssertionError("door crossing");
+  }
   System.out.println("GODONE_HOUSE_RULES_PASS cases="+cases);
  }
 }
