@@ -74,16 +74,21 @@ public final class GodoneOriginScreen extends Screen {
                 g.pose().translate(-x-w*.5,-y-h*.5,0);
             }
             g.fill(x,y,x+w,y+h,0xff101720);
+            if(card!=null)g.pose().translate(0,0,1.25);
             g.fill(x+1,y+1,x+w-1,y+h-1,card==null?(hover?0xff425457:0xff29383e):on?0xff354949:0xff26383f);
+            if(card!=null)g.pose().translate(0,0,1.25);
             g.fill(x+2,y+1,x+w-2,y+2,edge);g.fill(x+2,y+h-2,x+w-2,y+h-1,0xff7e7a63);
             g.fill(x+1,y+2,x+2,y+h-2,0xff65736d);g.fill(x+w-2,y+2,x+w-1,y+h-2,0xff434e53);
             if(card!=null){
                 int midX=x+w/2, midY=y+h/2-5;
                 int med=Math.min(15,(w-7)/2);
                 g.fill(midX-med,midY-16,midX+med,midY+16,0xff1c2a32);
+                g.pose().translate(0,0,1.25);
                 g.fill(midX-med+2,midY-17,midX+med-2,midY-16,edge);
                 g.fill(midX-med+2,midY+16,midX+med-2,midY+17,0xff5b6966);
                 g.fill(midX-3,y+8,midX+3,y+9,tone);g.fill(midX-1,y+6,midX+1,y+11,tone);
+                g.pose().translate(0,0,1.25);
+                g.flush();
                 GodoneOriginArt.emblem(g,card.icon,midX,midY,tone);
                 int ny=y+h-15;
                 g.fill(x+6,ny-4,x+w-6,ny-3,0xff788071);
