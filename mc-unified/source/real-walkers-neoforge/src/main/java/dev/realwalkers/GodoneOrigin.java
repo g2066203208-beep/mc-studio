@@ -14,7 +14,7 @@ public final class GodoneOrigin {
     private static final String FILE="godone-origin.dat";
     private static final List<Deity> CATALOG=List.of(
         new Deity("villager","村民神","minecraft:emerald",0xff69dab3,"市集、耕作与互助。护佑务农的居民、工匠与行商。"),
-        new Deity("mechanical","机械神","minecraft:piston",0xffe6b36e,"齿轮、工坊与机械。崇尚机械协作与工坊制造。"),
+        new Deity("mechanical","机械神","create:cogwheel",0xffe6b36e,"齿轮、工坊与机械。崇尚机械协作与工坊制造。"),
         new Deity("arcane","奥术神","minecraft:ender_eye",0xffb59ce9,"秘法、知识与探索。门徒以秘术探索未知与遗迹。"),
         new Deity("undead","亡灵神","minecraft:rotten_flesh",0xff99b782,"僵尸与亡灵的神明。夜行亡灵以此神为庇护。"),
         new Deity("illager","灾厄神","minecraft:ominous_bottle",0xffde8c87,"灾厄村民的神明。灾厄村民与法术施行者的庇护神。"),
@@ -43,7 +43,8 @@ public final class GodoneOrigin {
         return switch(kind){
             case EXISTING->new Choice(kind,key,"godone:"+key,key);
             case GODLESS->new Choice(kind,"","","godless");
-            case RISING,WILD->{
+            case WILD->throw new IllegalArgumentException("Wild is legacy only");
+            case RISING->{
                 String id=(kind==Kind.RISING?"rising_":"wild_")+UUID.randomUUID().toString().replace("-","").substring(0,12);
                 yield new Choice(kind,id,"godone:"+id,id);
             }

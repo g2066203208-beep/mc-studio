@@ -33,18 +33,24 @@ public final class GodoneOriginScreen extends Screen {
         this.back=back;this.submit=submit;this.fault=fault;var list=new ArrayList<Card>();
         for(var d:GodoneOrigin.catalogue())list.add(new Card(GodoneOrigin.Kind.EXISTING,d.id(),d.name(),d.icon(),d.color(),d.lore()));
         list.add(new Card(GodoneOrigin.Kind.RISING,"","无名神","minecraft:air",0xffd7c4f3,""));
-        list.add(new Card(GodoneOrigin.Kind.WILD,"","野神","minecraft:compass",0xffaad4a9,"不加入已有神域。在领地以外开始，可正常复活。"));
         list.add(new Card(GodoneOrigin.Kind.GODLESS,"","无神","minecraft:dead_bush",0xfff29984,"没有神明庇护。以原版极限模式开局，死后只能旁观。"));
         cards=List.copyOf(list);
     }
-    private static ItemStack stack(String id){return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)));}
+    private static ItemStack stack(String id){
+        var resource=ResourceLocation.parse(id);
+        var item=BuiltInRegistries.ITEM.getOptional(resource).orElseGet(()->BuiltInRegistries.ITEM
+            .get(ResourceLocation.fromNamespaceAndPath("minecraft","piston")));
+        return new ItemStack(item);
+    }
     @Override protected void init(){
         W=Math.min(510,width-24);left=(width-W)/2;top=9;innerBot=height-33;
         catalogueW=Math.max(132,W*62/100);infoX=left+catalogueW+11;infoW=W-catalogueW-11;
         cardW=(catalogueW-10)/3;cardH=Math.min(55,Math.max(31,(innerBot-top-51)/3));
         for(int i=0;i<cards.size();i++){
-            var c=cards.get(i);int x=left+4+i%3*(cardW+3),y=top+34+i/3*(cardH+4);
-            addRenderableWidget(new PixelButton(x,y,cardW,cardH,c.name,c,()->{picked=c;if(confirm!=null)confirm.active=true;}));
+            var c=cards.get(i);
+            int tileW=i<6?cardW:(catalogueW-10)/2;
+            int x=left+4+(i<6?i%3:i-6)*(tileW+3),y=top+34+i/3*(cardH+4);
+            addRenderableWidget(new PixelButton(x,y,tileW,cardH,c.name,c,()->{picked=c;if(confirm!=null)confirm.active=true;}));
         }
         addRenderableWidget(new PixelButton(left,height-26,61,18,"返回设置",null,this::onClose));
         confirm=addRenderableWidget(new PixelButton(left+W-92,height-26,92,18,"确认开局",null,()->{
