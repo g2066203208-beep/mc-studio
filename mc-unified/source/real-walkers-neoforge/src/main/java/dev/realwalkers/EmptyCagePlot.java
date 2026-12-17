@@ -13,5 +13,10 @@ public final class EmptyCagePlot {
   };
  }
  public static boolean readyForBank(int proof){return (proof&TRAIN)==TRAIN;}
+ public static java.util.List<String> publicNotice(boolean bankKnown){
+  String identity="姓名：？（不明）\n外貌：？（不明）\n身份：？（不明）\n人数：？（不明）\n行踪：？（不明）";
+  String links="在查卷宗：空笼列车"+(bankKnown?"、空白金库":"")+"。没有可公开的个人身份。";
+  return java.util.List.of("断角会\n机械城悬赏告示\n\n"+identity,links);
+ }
  private EmptyCagePlot(){}
 }

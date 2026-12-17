@@ -16,6 +16,12 @@ public class EmptyCagePlotTest{
    for(int b:order){check(!readyForBank(p));p=record(p,b);}
    check(readyForBank(p));check(record(record(record(p,BANK_LEDGER),BANK_ECHO),CLOSED)==63);
   }
+  for(boolean bank:new boolean[]{false,true}){
+   var all=String.join("\n",publicNotice(bank));
+   for(String field:new String[]{"姓名","外貌","身份","人数","行踪"})check(all.contains(field+"：？（不明）"));
+   for(String name:new String[]{"岑砺","荷锈","乌汀","温棠"})check(!all.contains(name));
+   check(all.contains("空白金库")==bank);
+  }
   System.out.println("GODONE_EMPTY_CAGE_PASS assertions="+count);
  }
 }

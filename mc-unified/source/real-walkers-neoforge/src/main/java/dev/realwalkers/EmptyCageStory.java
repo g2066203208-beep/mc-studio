@@ -5,6 +5,11 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
@@ -34,7 +39,7 @@ public final class EmptyCageStory extends SavedData {
   boolean matches(BlockState s){return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(block);}
  }
  private enum Actor{
-  WITNESS("温棠","机械城检票员","断角会那三个人我只见过一次。列车到站前，银角鹿的影子已经从空笼里走了出来。"),
+  WITNESS("温棠","机械城检票员","我没看清来了几个人。列车到站前，银角鹿的影子已经从空笼里走了出来。"),
   GAO("岑砺","断角会领头人","他见过银角鹿栖息地被拍卖，后来却把自己变成了另一位卖家。"),
   HE("荷锈","断角会驯养人","她要带走的是活物，不是钱。鹿的脚环上还有她刻下的放生地名字。"),
   HU("乌汀","断角会契约师","空笼里的回声和银行账页上的回声，是同一道契约。");
@@ -93,7 +98,7 @@ public final class EmptyCageStory extends SavedData {
   var id=presentTrain(l,at);
   if(id==null){msg(p,"等机械动力的实际列车停靠本站。矿车不会启动这一章。");return;}
   train=id;since=l.getGameTime();stage=1;setDirty();points(l,at,0);
-  msg(p,"《空笼列车》：车站钟停了一拍。三道人影从刻着银角的封印里闪过。");
+  msg(p,"《空笼列车》：车站钟停了一拍。几道辨不清的影子从银角封印里闪过。");
  }
  @SubscribeEvent public static void tick(ServerTickEvent.Post e){
   if(e.getServer().getTickCount()%10!=0)return;
@@ -103,31 +108,46 @@ public final class EmptyCageStory extends SavedData {
   d.stage=2;d.setDirty();points(l,cage,0);
   for(var entry:d.actors.entrySet())if(entry.getKey()!=Actor.WITNESS&&l.getEntity(entry.getValue()) instanceof Walker npc&&npc.distanceToSqr(Vec3.atCenterOf(cage))<20*20)
    NpcPerformanceRuntime.play(npc,NpcPerformance.Action.SCAN,NpcPerformance.Mood.STERN,5);
-  for(var p:l.players())if(p.distanceToSqr(Vec3.atCenterOf(station))<28*28)msg(p,"钟声恢复。银角鹿不见了，空笼里只剩三道符印。");
+  for(var p:l.players())if(p.distanceToSqr(Vec3.atCenterOf(station))<28*28)msg(p,"钟声恢复。银角鹿不见了，空笼里只剩模糊的符印。");
  }
  private void add(ServerPlayer p,int bit,String line){
   int was=files.getOrDefault(p.getUUID(),0), now=record(was,bit);
   if(now!=was){files.put(p.getUUID(),now);setDirty();}
   msg(p,line);
-  if(!readyForBank(was)&&readyForBank(now))msg(p,"三份线索互证：断角会不是图箱里的钱。去机械城银行，查银角鹿被写进了哪张契约。");
+  if(!readyForBank(was)&&readyForBank(now))msg(p,"三份线索互证：断角会的组织记号与符印相同，但无法指认个人。去机械城银行，查银角鹿被写进了哪张契约。");
  }
  @SubscribeEvent(priority=EventPriority.HIGH) public static void click(PlayerInteractEvent.RightClickBlock e){
   if(!(e.getEntity() instanceof ServerPlayer p)||!(e.getLevel() instanceof ServerLevel l)||!primary(l)||!play(p)||
-   e.getHand()!=InteractionHand.MAIN_HAND||!p.isShiftKeyDown()||!p.getMainHandItem().isEmpty())return;
+   e.getHand()!=InteractionHand.MAIN_HAND||!p.isShiftKeyDown())return;
   var d=at(l);var q=e.getPos();
   var site=d.sites.entrySet().stream().filter(v->v.getValue().equals(q)&&v.getKey().matches(l.getBlockState(q))).map(Map.Entry::getKey).findFirst().orElse(null);
-  if(site==null)return;used(e);
+  if(site==null)return;
+  if(site==Site.BOARD&&p.getMainHandItem().is(Items.PAPER)){
+   used(e);
+   if(d.stage!=2){msg(p,"悬赏簿尚未刊出。");return;}
+   var proof=d.files.getOrDefault(p.getUUID(),0);
+   ItemStack notice=new ItemStack(Items.WRITTEN_BOOK);
+   notice.set(DataComponents.WRITTEN_BOOK_CONTENT,new WrittenBookContent(Filterable.passThrough("断角会悬赏令"),"机械城告示署",0,
+      EmptyCagePlot.publicNotice((proof&BANK_LEDGER)!=0).stream().map(x->Filterable.<Component>passThrough(Component.literal(x))).toList(),true));
+   var paper=p.getMainHandItem();
+   if(paper.getCount()==1)p.setItemInHand(InteractionHand.MAIN_HAND,notice);
+   else if(p.getInventory().add(notice))paper.shrink(1);
+   else{msg(p,"背包没有空位，未消耗纸张。");return;}
+   p.inventoryMenu.broadcastChanges();msg(p,"已领到断角会悬赏令。");return;
+  }
+  if(!p.getMainHandItem().isEmpty())return;
+  used(e);
   if(site==Site.STATION){d.begin(l,p,q);return;}
   if(d.stage!=2){msg(p,"这一处还没有案情。");return;}
   int proof=d.files.getOrDefault(p.getUUID(),0);
   if((site==Site.BANK||site==Site.ECHO||site==Site.BOARD)&&!readyForBank(proof)){msg(p,"先核对列车上的符印、货运簿和检票员证词。");return;}
   switch(site){
-   case CAGE->{points(l,q,0);d.add(p,SEAL,"空笼的银角封印：三枚印记分别署名岑砺、荷锈、乌汀。被带走的不是现款。");}
+   case CAGE->{points(l,q,0);d.add(p,SEAL,"空笼的银角封印：几道刻痕的落款全都磨掉了。被带走的不是现款。");}
    case MANIFEST->d.add(p,EmptyCagePlot.MANIFEST,"货运簿：车上交接的是活着的银角鹿。付款栏盖的是银行的兽契印。");
    case BANK->d.add(p,BANK_LEDGER,"《空白金库》：账簿显示银角鹿的契约被转卖。银行所谓失窃的，是一页会记得签名的魔法账纸。");
-   case ECHO->{points(l,q,1);d.add(p,BANK_ECHO,"回声石重现了两个签名：兽契转卖不是检票员做的；银行出具的收据和乌汀的副本对不上。");}
+   case ECHO->{points(l,q,1);d.add(p,BANK_ECHO,"回声石重现了两份契约：兽契转卖不是检票员做的；银行出具的收据和一份无名副本对不上。");}
    case BOARD->{if(record(proof,CLOSED)==proof&&(proof&CLOSED)==0){msg(p,"结案前还要亲自对照银行账簿和回声石。");return;}
-    d.add(p,CLOSED,"结案：确认断角会带走银角鹿；另立案调查银行转卖兽契。温棠不因这一案被列为嫌疑人。");}
+    d.add(p,CLOSED,"结案：确认此案与断角会有关，个人身份仍不明；另立案调查银行转卖兽契。温棠不因这一案被列为嫌疑人。");}
    default->{}
   }
  }
@@ -135,11 +155,10 @@ public final class EmptyCageStory extends SavedData {
   if(!(e.getEntity() instanceof ServerPlayer p)||!(e.getLevel() instanceof ServerLevel l)||!primary(l)||!play(p)||
     e.getHand()!=InteractionHand.MAIN_HAND||!p.isShiftKeyDown()||!p.getMainHandItem().isEmpty())return;
   var d=at(l);if(d.stage!=2||d.actors.isEmpty()||!p.hasLineOfSight(e.getTarget())||p.distanceToSqr(e.getTarget())>16)return;
-  for(var pair:d.actors.entrySet())if(pair.getValue().equals(e.getTarget().getUUID())){
+  for(var pair:d.actors.entrySet())if(pair.getKey()==Actor.WITNESS&&pair.getValue().equals(e.getTarget().getUUID())){
    var a=pair.getKey();used(e);
    if(e.getTarget() instanceof Walker npc)NpcPerformanceRuntime.play(npc,NpcPerformance.Action.EXPLAIN,NpcPerformance.Mood.CONCERNED,3);
-   if(a==Actor.WITNESS)d.add(p,TESTIMONY,a.name+"（"+a.role+"）："+a.line);else if(readyForBank(d.files.getOrDefault(p.getUUID(),0)))msg(p,a.name+"（"+a.role+"）："+a.line);
-   else msg(p,"对方不愿开口。先核对车站证据。");
+   d.add(p,TESTIMONY,a.name+"（"+a.role+"）："+a.line);
    return;
   }
  }
