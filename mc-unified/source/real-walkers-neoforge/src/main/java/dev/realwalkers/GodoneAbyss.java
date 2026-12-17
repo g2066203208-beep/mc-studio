@@ -1,0 +1,370 @@
+package dev.realwalkers;
+
+import dev.realwalkers.territory.TerritoryHundredRuntime;
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.core.particles.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.*;
+import net.minecraft.server.*;
+import net.minecraft.server.level.*;
+import net.minecraft.sounds.*;
+import net.minecraft.world.*;
+import net.minecraft.world.effect.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.*;
+import net.neoforged.bus.api.*;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.*;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.*;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import org.joml.Vector3f;
+
+/** Godone's fictional night realm: city wards, phasing shades, native dimension transfer and tower trials. */
+@EventBusSubscriber(modid="realwalkers")
+public final class GodoneAbyss {
+ static final ResourceKey<Level> REALM=ResourceKey.create(Registries.DIMENSION,id("abyss"));
+ private static final ResourceLocation MUD=id("abyss_mud");
+ private static Block mud;
+ static final int FLOOR=64, STEP=10, FLOORS=9, DROP_Y=249, DROP_X=44, RADIUS=55;
+ private static final String GUIDE="godone_abyss_citizen",HOSTILE="godone_abyss_echo",WILD="godone_abyss_wild",SHADE="godone_abyss_shade";
+ private static final String FALL="GodoneAbyssArrival", GRACE="GodoneAbyssGrace";
+ private static final DustParticleOptions SLUDGE=new DustParticleOptions(new Vector3f(.095f,.047f,.135f),1.38f);
+ private static final Map<MinecraftServer,Runtime> LIVE=new WeakHashMap<>();
+ private record Hunt(UUID person,UUID mob,long start,int grab){}
+ private static final class Runtime{
+  final Map<UUID,Hunt> hunts=new LinkedHashMap<>();final Map<UUID,Long> huntNext=new HashMap<>();
+
+ }
+ private record Progress(int points,int floor,int kills,boolean joined){}
+ private static ResourceLocation id(String n){return ResourceLocation.fromNamespaceAndPath("realwalkers",n);}
+ @EventBusSubscriber(modid="realwalkers",bus=EventBusSubscriber.Bus.MOD)
+ public static final class Registration {
+  @SubscribeEvent public static void blocks(RegisterEvent e){e.register(Registries.BLOCK,MUD,()->{
+   mud=new Block(net.minecraft.world.level.block.state.BlockBehaviour.Properties.ofFullCopy(Blocks.BLACK_CONCRETE).noCollission().noOcclusion().isSuffocating((st,w,pos)->false).strength(-1,3600000));
+   return mud;
+  });}
+ }
+ private static final class State extends SavedData{
+  static final Factory<State> FACTORY=new Factory<>(State::new,State::load,null);
+  int built;boolean citizens;
+  final Map<UUID,Progress> people=new HashMap<>();
+  static State load(CompoundTag n,HolderLookup.Provider provider){
+   var s=new State();s.built=Math.clamp(n.getInt("Built"),0,GRID*GRID);s.citizens=n.getBoolean("Citizens");
+   for(var value:n.getList("People",Tag.TAG_COMPOUND)){
+    var t=(CompoundTag)value;if(!t.hasUUID("Id")||s.people.size()>=8192)continue;
+    s.people.put(t.getUUID("Id"),new Progress(Math.clamp(t.getInt("Points"),0,1000000),Math.clamp(t.getInt("Floor"),0,FLOORS),Math.clamp(t.getInt("Kills"),0,3),t.getBoolean("Joined")));
+   }return s;
+  }
+  @Override public CompoundTag save(CompoundTag n,HolderLookup.Provider provider){
+   n.putInt("Built",built);n.putBoolean("Citizens",citizens);var byPlayer=new ListTag();
+   people.forEach((u,p)->{var t=new CompoundTag();t.putUUID("Id",u);t.putInt("Points",p.points);t.putInt("Floor",p.floor);t.putInt("Kills",p.kills);t.putBoolean("Joined",p.joined);byPlayer.add(t);});
+   n.put("People",byPlayer);return n;
+  }
+ }
+ private static State state(ServerLevel l){return l.getServer().overworld().getDataStorage().computeIfAbsent(State.FACTORY,"godone_abyss");}
+ private static Progress progress(State s,UUID u){return s.people.getOrDefault(u,new Progress(0,0,0,false));}
+ private static void save(State s,UUID u,Progress p){if(s.people.containsKey(u)||s.people.size()<8192){s.people.put(u,p);s.setDirty();}}
+ private static boolean inside(ServerLevel l,BlockPos p){
+  if(!WantedWarrants.location(l,p).isBlank())return true;
+  int x=p.getX()>>4,z=p.getZ()>>4;
+  return TerritoryHundredRuntime.claims(l.getServer()).stream().anyMatch(c->c.owns(x,z));
+ }
+ private static boolean protectedByWard(ServerLevel l,LivingEntity p){return inside(l,p.blockPosition())||RoadPrayerWard.protects(p);}
+ private static boolean prey(ServerLevel l,LivingEntity e){
+  return e.isAlive()&&!e.isSpectator()&&!e.isPassenger()&&!e.isVehicle()&&!e.isSleeping()&&
+    (!(e instanceof Walker w)||!w.isLawfullyRestrained())&&(!(e instanceof ServerPlayer p)||!p.isCreative())&&
+    e.getPersistentData().getLong(GRACE)<l.getGameTime()&&!protectedByWard(l,e);
+ }
+ private static boolean night(ServerLevel l){long phase=Math.floorMod(l.getDayTime(),24000L);return phase>=13200&&phase<=22600;}
+ private static void announce(ServerPlayer p,String s){p.displayClientMessage(Component.literal(s),true);}
+ private static void dust(ServerLevel l,Vec3 v,int count){l.sendParticles(SLUDGE,v.x,v.y,v.z,count,.33,.52,.33,.022);}
+ @SubscribeEvent public static void server(ServerTickEvent.Post event){
+  var server=event.getServer();var dark=server.getLevel(REALM);if(dark==null||mud==null)return;
+  var over=server.overworld();var rt=LIVE.computeIfAbsent(server,k->new Runtime());var state=state(over);long tick=over.getGameTime();
+  if(tick%200==0)rt.huntNext.entrySet().removeIf(e->e.getValue()<tick-200);
+  if(state.built<GRID*GRID&&(state.built>0||!dark.players().isEmpty()||night(over)&&over.players().stream().anyMatch(p->prey(over,p)))){
+   if(tick%4==0)build(dark,state);
+   return; // Don't abduct people into an incomplete landing pad or tower.
+  }
+  if(state.built<GRID*GRID)return;
+  if(tick%25==0&&!dark.players().isEmpty()){
+   if(!state.citizens)citizens(dark,state);
+   for(var p:dark.players())if(p.getPersistentData().getLong(FALL)<dark.getGameTime()&&!p.isSpectator()&&!p.isCreative())belowTower(dark,state,p);
+  }
+  if(tick%100==0&&!dark.players().isEmpty()){
+   for(var p:dark.players())spawnWild(dark,p);
+  }
+  if(tick%2==0)advanceHunts(over,dark,state,rt);
+  if(!night(over)||over.players().isEmpty()||tick%40!=0)return;
+  for(var player:over.players()){
+   if(rt.hunts.size()>=4)break;
+   var nearby=over.getEntitiesOfClass(Walker.class,player.getBoundingBox().inflate(24,6,24),w->prey(over,w));
+   var target=(LivingEntity)(prey(over,player)&&over.random.nextBoolean()?player:nearby.stream().filter(w->!rt.hunts.containsKey(w.getUUID())).findFirst().orElse(null));
+   if(target==null&&prey(over,player))target=player;
+   if(target==null||rt.hunts.containsKey(target.getUUID())||rt.huntNext.getOrDefault(target.getUUID(),0L)>tick)continue;
+   Vec3 point=spawnNear(over,target);
+   if(point==null)continue;
+   var phantom=EntityType.VEX.create(over);if(phantom==null)continue;
+   phantom.addTag(SHADE);phantom.setNoAi(true);phantom.setInvisible(true);phantom.setSilent(true);phantom.setLimitedLife(20*13);
+   phantom.moveTo(point.x,point.y,point.z,0,0);
+   if(over.addFreshEntity(phantom)){
+    rt.huntNext.put(target.getUUID(),tick+20*48);
+    rt.hunts.put(target.getUUID(),new Hunt(target.getUUID(),phantom.getUUID(),tick,0));dust(over,point,20);
+   }
+  }
+ }
+ private static Vec3 spawnNear(ServerLevel l,LivingEntity target){
+  for(int n=0;n<12;n++){
+   double angle=l.random.nextDouble()*Math.PI*2,dist=9+l.random.nextInt(8);
+   var v=target.position().add(Math.cos(angle)*dist,.2,Math.sin(angle)*dist);var pos=BlockPos.containing(v);
+   if(l.hasChunkAt(pos)&&!inside(l,pos)&&!RoadPrayerWard.protectsGround(l,pos))return v;
+  }return null;
+ }
+ private static void advanceHunts(ServerLevel over,ServerLevel dark,State db,Runtime rt){
+  var it=rt.hunts.entrySet().iterator();
+  while(it.hasNext()){
+   var entry=it.next();var h=entry.getValue();var e=over.getEntity(h.person);var shade=over.getEntity(h.mob);
+   if(!(e instanceof LivingEntity target)||shade==null||!shade.isAlive()||!night(over)||
+       !prey(over,target)||over.getGameTime()-h.start>240){if(shade!=null)shade.discard();it.remove();continue;}
+   var start=shade.position();var to=target.position().add(0,.28,0);var step=to.subtract(start);
+   var pos=step.lengthSqr()<.17?to:start.add(step.normalize().scale(.54));
+   if(inside(over,BlockPos.containing(pos))||RoadPrayerWard.protectsGround(over,BlockPos.containing(pos))){shade.discard();it.remove();continue;}
+   // Direct no-clip step is the creature's own movement; solid blocks don't provide shelter without an active ward.
+   shade.setPos(pos);if(over.getGameTime()%4==0)dust(over,pos,6);
+   if(pos.distanceToSqr(to)>1.5){if(h.grab!=0)entry.setValue(new Hunt(h.person,h.mob,h.start,0));continue;}
+   int grab=h.grab+2;
+   if(grab==2){
+    target.addEffect(new MobEffectInstance(MobEffects.DARKNESS,70,0,false,false,false));
+    if(target instanceof ServerPlayer p)announce(p,"黑泥抓住了你，冲进守护边界可以挣脱。");
+    over.playSound(null,target.blockPosition(),SoundEvents.SCULK_BLOCK_SPREAD,SoundSource.HOSTILE,.95f,.63f);
+   }
+   // A temporary drag into a dark visual patch, without overwriting Overworld terrain.
+   if(over.getGameTime()%4==0)dust(over,target.position().add(0,.07,0),15);
+   target.setDeltaMovement(target.getDeltaMovement().multiply(.65,1,.65));
+   if(grab==8)dark.getChunk(DROP_X>>4,0);
+   if(grab<30){entry.setValue(new Hunt(h.person,h.mob,h.start,grab));continue;}
+   var arrival=new Vec3(DROP_X+.5,DROP_Y-.35,.5);var move=target.changeDimension(new DimensionTransition(dark,arrival,new Vec3(0,-.035,0),0,18,DimensionTransition.PLACE_PORTAL_TICKET));
+   if(move instanceof LivingEntity passenger){
+    passenger.getPersistentData().putLong(FALL,dark.getGameTime()+850);passenger.fallDistance=0;
+    var uuid=passenger.getUUID();
+    if(passenger instanceof ServerPlayer){
+     var p=progress(db,uuid);save(db,uuid,new Progress(p.points,0,0,true));
+    }
+    dust(dark,arrival,32);
+   }
+   shade.discard();it.remove();
+  }
+ }
+ @SubscribeEvent public static void arrive(EntityTickEvent.Post event){
+  if(!(event.getEntity() instanceof LivingEntity p)||!(p.level() instanceof ServerLevel l)||l.dimension()!=REALM)return;
+  var tag=p.getPersistentData();if(!tag.contains(FALL))return;
+  if(p.onGround()&&p.getY()<FLOOR+3){
+   tag.remove(FALL);p.removeEffect(MobEffects.DARKNESS);
+   if(p instanceof ServerPlayer player)announce(player,"你落在了黑塔城外。进城找猎人，天使币在这里换不到东西。");
+   return;
+  }
+  if(l.getGameTime()>tag.getLong(FALL)){tag.remove(FALL);return;}
+  p.fallDistance=0;
+  if(p.getY()>=242){p.setDeltaMovement(p.getDeltaMovement().x*.82,Math.max(-.20,p.getDeltaMovement().y*.68),p.getDeltaMovement().z*.82);if(p.tickCount%4==0)dust(l,p.position(),15);}
+ }
+ @SubscribeEvent public static void landing(LivingFallEvent e){
+  if(e.getEntity().level() instanceof ServerLevel l&&l.dimension()==REALM&&e.getEntity().getPersistentData().getLong(FALL)>l.getGameTime())e.setDamageMultiplier(0);
+ }
+ private static void belowTower(ServerLevel l,State s,ServerPlayer p){
+  if(p.getY()<FLOOR-8){p.teleportTo(l,DROP_X+.5,FLOOR+1.2,.5,90,0);return;}
+  int level=Math.floorDiv(p.getBlockY()-FLOOR-1,STEP);
+  if(level<0||level>=FLOORS||Math.abs(p.getX())>11||Math.abs(p.getZ())>11)return;
+  var run=progress(s,p.getUUID());
+  if(!run.joined||run.floor!=level)return;
+  var area=new AABB(-12,FLOOR+level*STEP+1,-12,12,FLOOR+(level+1)*STEP,12);
+  int outstanding=l.getEntitiesOfClass(Monster.class,area,m->m.getTags().contains(HOSTILE)&&m.getPersistentData().hasUUID("Hunter")&&m.getPersistentData().getUUID("Hunter").equals(p.getUUID())).size();
+  for(int i=0;i<Math.max(0,3-run.kills-outstanding);i++){
+   var mob=EntityType.HUSK.create(l);if(mob==null)break;
+   var at=new Vec3(-4+4*i,FLOOR+level*STEP+1.05,3.5);
+   if(!l.noCollision(mob,mob.getBoundingBox().move(at.subtract(mob.position()))))continue;
+   mob.addTag(HOSTILE);mob.getPersistentData().putUUID("Hunter",p.getUUID());mob.getPersistentData().putInt("AbyssFloor",level);
+   mob.setCustomName(Component.literal("暗蚀残影 · "+(level+1)+"层"));mob.moveTo(at.x,at.y,at.z,0,0);
+   if(level>=5){mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST,20*120,0));}
+   if(level>=7){mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,20*120,0));}
+   l.addFreshEntity(mob);
+  }
+ }
+ private static void spawnWild(ServerLevel l,ServerPlayer player){
+  if(player.isCreative()||player.isSpectator()||!player.onGround()||Math.max(Math.abs(player.getX()),Math.abs(player.getZ()))<57)return;
+  if(l.getEntitiesOfClass(Monster.class,player.getBoundingBox().inflate(26,8,26),m->m.getTags().contains(WILD)).size()>=4)return;
+  for(int tries=0;tries<8;tries++){
+   var pos=player.blockPosition().offset(l.random.nextInt(27)-13,0,l.random.nextInt(27)-13);
+   if(!l.hasChunkAt(pos)||pos.distSqr(player.blockPosition())<64||Math.max(Math.abs(pos.getX()),Math.abs(pos.getZ()))<56)continue;
+   var at=l.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos);
+   var mob=EntityType.HUSK.create(l);if(mob==null)return;
+   mob.addTag(WILD);mob.setCustomName(Component.literal("城外暗蚀兽"));
+   mob.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+   if(l.noCollision(mob)&&l.addFreshEntity(mob))return;
+  }
+ }
+ @SubscribeEvent(priority=EventPriority.LOWEST) public static void respawn(PlayerRespawnPositionEvent e){
+  if(!(e.getEntity() instanceof ServerPlayer p)||p.serverLevel().dimension()!=REALM||p.serverLevel().getLevelData().isHardcore())return;
+  var old=e.getDimensionTransition();var l=p.serverLevel();
+  if(!progress(state(l),p.getUUID()).joined)return;
+  e.setDimensionTransition(new DimensionTransition(l,new Vec3(16.5,FLOOR+1,4.5),Vec3.ZERO,0,0,old.postDimensionTransition()));
+ }
+ @SubscribeEvent(priority=EventPriority.LOWEST) public static void kills(LivingDeathEvent e){
+  var monster=e.getEntity();if(!(monster.level() instanceof ServerLevel l)||l.dimension()!=REALM||(!monster.getTags().contains(HOSTILE)&&!monster.getTags().contains(WILD))||
+    !(e.getSource().getEntity() instanceof ServerPlayer player)||player.isCreative()||player.isSpectator())return;
+  var tag=monster.getPersistentData();
+  if(tag.getBoolean("Credited"))return;
+  var s=state(l);var p=progress(s,player.getUUID());if(!p.joined)return;
+  if(monster.getTags().contains(WILD)){
+   tag.putBoolean("Credited",true);save(s,player.getUUID(),new Progress(Math.min(1000000,p.points+1),p.floor,p.kills,true));announce(player,"猎鬼积分 +1");return;
+  }
+  if(!tag.hasUUID("Hunter")||!tag.getUUID("Hunter").equals(player.getUUID())||p.floor!=tag.getInt("AbyssFloor")||p.kills>=3)return;
+  tag.putBoolean("Credited",true);
+  int gain=2+p.floor;
+  save(s,player.getUUID(),new Progress(Math.min(1000000,p.points+gain),p.floor,p.kills+1,true));
+  announce(player,"猎鬼积分 +"+gain+" · 本层 "+(p.kills+1)+"/3");
+ }
+ @SubscribeEvent(priority=EventPriority.HIGH) public static void use(PlayerInteractEvent.RightClickBlock e){
+  if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||p.isCreative()||p.isSpectator()||
+      !(e.getLevel() instanceof ServerLevel l)||l.dimension()!=REALM||!e.getPos().closerToCenterThan(p.position(),4.5))return;
+  var at=e.getPos();var s=state(l);var v=progress(s,p.getUUID());if(!v.joined)return;
+  if(at.getX()==0&&at.getZ()==0&&at.getY()>=FLOOR+1&&(at.getY()-FLOOR-1)%STEP==0&&l.getBlockState(at).is(Blocks.CRYING_OBSIDIAN)){
+   int f=(at.getY()-FLOOR-1)/STEP;
+   if(f>=FLOORS)return;
+   e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+   if(v.floor!=f||v.kills<3){announce(p,"回声未消散。须依次通过各层；当前 "+(v.floor+1)+" 层 "+v.kills+"/3。");return;}
+   save(s,p.getUUID(),new Progress(v.points,f+1,0,true));p.swing(e.getHand(),true);
+   announce(p,"第 "+(f+1)+" 层已通过。"+(f==FLOORS-1?"上屋顶可返回原世界。":"走边上的楼梯继续。"));return;
+  }
+  if(at.equals(new BlockPos(0,FLOOR+FLOORS*STEP+1,0))&&l.getBlockState(at).is(Blocks.LODESTONE)){
+   e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+   if(v.floor<FLOORS){announce(p,"屋顶门只回应已通关全部九层的猎人。");return;}
+   var dest=l.getServer().overworld();BlockPos home=dest.getSharedSpawnPos();
+   var safe=dest.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,home);
+   if(p.changeDimension(new DimensionTransition(dest,Vec3.atBottomCenterOf(safe),Vec3.ZERO,0,0,DimensionTransition.PLACE_PORTAL_TICKET))!=null){
+    p.getPersistentData().putLong(GRACE,dest.getGameTime()+1200);announce(p,"你从黑塔回到了主世界。猎鬼积分仍留在恶魔世界。");
+   }
+  }
+ }
+ @SubscribeEvent(priority=EventPriority.HIGH) public static void trade(PlayerInteractEvent.EntityInteract e){
+  if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||p.isSpectator()||
+    !(e.getTarget() instanceof Villager v)||!v.getTags().contains(GUIDE)||p.distanceToSqr(v)>16||
+    !(e.getLevel() instanceof ServerLevel l)||l.dimension()!=REALM)return;
+  e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+  int role=v.getPersistentData().getInt("AbyssRole");var s=state(l);var run=progress(s,p.getUUID());
+  if(role==0){announce(p,"还愿望着回去的猎人：从塔底往上，三只残影一层，摸中厅的黑印才算过。");return;}
+  if(role==1){announce(p,"放弃的住民：我把灯点着就好。你要走，别在塔里打第二层之前忘了第一层。");return;}
+  Item stock=role==2?Items.BREAD:role==3?Items.TORCH:Items.COOKED_BEEF;
+  int amount=role==2?2:role==3?8:2,cost=role==2?3:role==3?2:6;
+  String item=role==2?"面包 ×2":role==3?"火把 ×8":"熟肉 ×2";
+  if(!p.isShiftKeyDown()){announce(p,item+" · "+cost+" 猎鬼积分 · 余额 "+run.points+"。蹲下交易，天使币无效。");return;}
+  if(!run.joined||run.points<cost){announce(p,"猎鬼积分不足，天使币不收。");return;}
+  var stack=new ItemStack(stock,amount);
+  // Place the whole purchase in a single existing stack or empty slot, atomically.
+  int slot=-1;
+  for(int i=0;i<p.getInventory().items.size();i++){
+   var a=p.getInventory().items.get(i);
+   if(a.isEmpty()||ItemStack.isSameItemSameComponents(a,stack)&&a.getCount()+amount<=a.getMaxStackSize()){slot=i;break;}
+  }
+  if(slot<0){announce(p,"背包装不下，积分未扣。");return;}
+  var existing=p.getInventory().items.get(slot);
+  if(existing.isEmpty())p.getInventory().setItem(slot,stack);else existing.grow(amount);
+  p.getInventory().setChanged();save(s,p.getUUID(),new Progress(run.points-cost,run.floor,run.kills,true));
+  p.swing(e.getHand(),true);announce(p,"买到 "+item+"，剩余 "+(run.points-cost)+" 猎鬼积分。");
+ }
+ private static final int CHUNK_MIN=-4,GRID=8;
+ private static void build(ServerLevel l,State s){
+  int idx=s.built,cx=CHUNK_MIN+idx%GRID,cz=CHUNK_MIN+idx/GRID;
+  l.getChunk(cx,cz);
+  for(int dx=0;dx<16;dx++)for(int dz=0;dz<16;dz++){
+   int x=cx*16+dx,z=cz*16+dz;
+   if(Math.abs(x)>RADIUS||Math.abs(z)>RADIUS)continue;
+   // Three distinct areas around the tower; trim to broad hexagonal corners.
+   int ax=Math.abs(x),az=Math.abs(z);
+   if(ax+az>91)continue;
+   if(ax<4||az<4||Math.abs(ax-24)<2||Math.abs(az-24)<2)
+    set(l,x,FLOOR,z,(x+z)%7==0?Blocks.POLISHED_DEEPSLATE:Blocks.DEEPSLATE_TILES);
+   else set(l,x,FLOOR,z,((x*31+z*17)&3)==0?Blocks.BASALT:Blocks.BLACKSTONE);
+   if(ax<=13&&az<=13)tower(l,x,z,ax,az);
+   if((ax==53&&az<40||az==53&&ax<40)&&ax>3&&az>3){
+    for(int y=1;y<=4;y++)set(l,x,FLOOR+y,z,y==4?Blocks.POLISHED_BLACKSTONE_BRICK_WALL:Blocks.POLISHED_BLACKSTONE_BRICKS);
+   }
+   if(ax>=14&&az>=7&&ax+az<79)house(l,x,z);
+   if(Math.abs(x-DROP_X)<=3&&az<=3){
+    set(l,x,FLOOR,z,Blocks.SCULK);for(int yy=243;yy<=250;yy++)set(l,x,yy,z,mud);
+   }
+   if((az==5&&x%11==0)||(ax==5&&z%11==0))set(l,x,FLOOR+1,z,Blocks.SOUL_LANTERN);
+  }
+  s.built++;s.setDirty();
+ }
+ private static void tower(ServerLevel l,int x,int z,int ax,int az){
+  for(int f=0;f<=FLOORS;f++){
+   int y=FLOOR+f*STEP;
+   int priorStair=f%2==0?-9:9;boolean stairOpening=f>0&&Math.abs(x-priorStair)<=1&&Math.abs(z-(f%2==0?-4:4))<=2;
+   if(!stairOpening)set(l,x,y,z,(ax>=12||az>=12)?Blocks.POLISHED_BLACKSTONE_BRICKS:Blocks.DEEPSLATE_TILES);
+   if(f==FLOORS){if(ax==13||az==13)set(l,x,y+1,z,Blocks.POLISHED_BLACKSTONE_BRICK_WALL);continue;}
+   if(ax==13||az==13){
+    for(int i=1;i<STEP;i++){
+     boolean door=(f==0&&ax<3&&az==13&&i<=4);
+     boolean window=((ax==13&&z%5==0)||(az==13&&x%5==0))&&i>4&&i<8;
+     if(!door&&!window)set(l,x,y+i,z,(x+z+i+f)%11==0?Blocks.CRACKED_DEEPSLATE_BRICKS:Blocks.POLISHED_BLACKSTONE_BRICKS);
+    }
+   }
+   int stairX=f%2==0?9:-9;int step=f%2==0?z+5:5-z;
+   if(step>=1&&step<=10&&Math.abs(x-stairX)<=1){
+    var stair=Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,f%2==0?Direction.SOUTH:Direction.NORTH);
+    l.setBlock(new BlockPos(x,y+step,z),stair,2);
+   }
+   if(ax==8&&az==8)set(l,x,y+1,z,Blocks.SOUL_LANTERN);
+   if(x==0&&z==0)set(l,x,y+1,z,Blocks.CRYING_OBSIDIAN);
+  }
+  if(x==0&&z==0)set(l,x,FLOOR+FLOORS*STEP+1,z,Blocks.LODESTONE);
+ }
+ private static void house(ServerLevel l,int x,int z){
+  int xx=Math.floorMod(x+4,13)-4,zz=Math.floorMod(z+4,14)-4;
+  long style=(Math.floorDiv(x+4,13)*19L+Math.floorDiv(z+4,14)*13L)&3;
+  int depth=style==1?4:3,height=style==2?6:4;
+  if(Math.abs(xx)>4||Math.abs(zz)>depth||Math.abs(Math.abs(x)-24)<3||Math.abs(Math.abs(z)-24)<3)return;
+  set(l,x,FLOOR,z,Blocks.DARK_OAK_PLANKS);
+  boolean wall=Math.abs(xx)==4||Math.abs(zz)==depth;
+  if(wall)for(int h=1;h<=height;h++){
+   if(xx==0&&Math.abs(zz)==depth&&h<3)continue;
+   boolean window=h==2&&(Math.abs(xx)==2||Math.abs(zz)==2);
+   set(l,x,FLOOR+h,z,window?Blocks.TINTED_GLASS:style==0?Blocks.COBBLED_DEEPSLATE:Blocks.BLACKSTONE);
+  }
+  int roof=height+1+(4-Math.abs(xx))/2;
+  set(l,x,FLOOR+roof,z,style==3?Blocks.DARK_OAK_PLANKS:Blocks.DEEPSLATE_TILES);
+  if(xx==0&&Math.abs(zz)==2)set(l,x,FLOOR+1,z,Blocks.SOUL_LANTERN);
+ }
+ private static void set(ServerLevel l,int x,int y,int z,Block b){l.setBlock(new BlockPos(x,y,z),b.defaultBlockState(),2);}
+ private static void citizens(ServerLevel l,State s){
+  int i=0;
+  for(int[] q:new int[][]{{4,8},{-4,9},{7,3},{-7,3},{7,-3},{-7,-3},{5,16},{-5,16},{3,-8}}){
+   var at=new BlockPos(q[0],FLOOR+1,q[1]);l.getChunkAt(at);
+   var v=EntityType.VILLAGER.create(l);if(v!=null){
+    v.addTag(GUIDE);v.getPersistentData().putInt("AbyssRole",i%5);v.setPersistenceRequired();
+    v.setCustomName(Component.literal(new String[]{"执灯猎人","留城住民","炉饼商贩","灯油铺","守夜厨师"}[i%5]));
+    v.moveTo(q[0]+.5,FLOOR+1,q[1]+.5,0,0);l.addFreshEntity(v);
+   }
+   i++;
+  }
+  s.citizens=true;s.setDirty();
+ }
+ @SubscribeEvent(priority=EventPriority.HIGH) public static void breakTower(BlockEvent.BreakEvent e){
+  if(e.getLevel() instanceof ServerLevel l&&l.dimension()==REALM&&!e.getPlayer().isCreative()&&
+    Math.abs(e.getPos().getX())<=13&&Math.abs(e.getPos().getZ())<=13&&e.getPos().getY()>=FLOOR&&e.getPos().getY()<=FLOOR+FLOORS*STEP+1)e.setCanceled(true);
+ }
+ @SubscribeEvent public static void stop(ServerStoppingEvent e){LIVE.remove(e.getServer());}
+}

@@ -1,0 +1,1 @@
+{"type":"realwalkers:abyss","generator":{"type":"minecraft:flat","settings":{"biome":"minecraft:the_void","features":false,"lakes":false,"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:deepslate","height":123},{"block":"minecraft:blackstone","height":5}],"structure_overrides":[]}}}
