@@ -18,6 +18,18 @@ public class LifeSquadRulesTest {
    }
   var spots=new HashSet<String>();
   for(int i=0;i<5;i++)if(!spots.add(Arrays.toString(LifeSquadRules.slot(i))))throw new AssertionError("overlapping slots");else n++;
+  for(int fatigue=0;fatigue<=100;fatigue++)for(var effort:LifeSquadRules.Effort.values()){
+   int next=LifeSquadRules.fatigue(fatigue,effort);
+   if(next<0||next>100)throw new AssertionError("fatigue not bounded");
+   if((effort==LifeSquadRules.Effort.REST||effort==LifeSquadRules.Effort.SLEEP)?next>fatigue:next<fatigue)throw new AssertionError("fatigue direction");n+=2;
+  }
+  for(int f=0;f<=100;f++)for(boolean healing:new boolean[]{false,true}){
+   if(LifeSquadRules.needsRest(f,healing)!=(healing?f>35:f>=75))throw new AssertionError("rest hysteresis");n++;
+  }
+  for(int offset=-8;offset<=8;offset++)for(long week=-4;week<=4;week++)for(boolean shifts:new boolean[]{false,true}){
+   int days=0;for(int j=0;j<7;j++)if(LifeSquadRules.workday(7*week+j,shifts,offset))days++;
+   if(days!=5)throw new AssertionError("work/rest week");n++;
+  }
   System.out.println("GODONE_LIFE_SQUAD "+n+" assertions passed");
  }
 }

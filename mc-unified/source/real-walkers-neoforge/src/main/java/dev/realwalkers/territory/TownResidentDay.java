@@ -2,6 +2,7 @@ package dev.realwalkers.territory;
 
 import java.util.*;
 import dev.realwalkers.Walker;
+import dev.realwalkers.LifeSquadRules;
 import dev.realwalkers.work.WorkerInventory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -64,17 +65,22 @@ public final class TownResidentDay {
  }
  public static String squadStatus(Walker w){
   var r=LOADED.get(w.getUUID());if(r==null||r.npc!=w)return "没有登记的住处或工作";
-  if(r.meeting!=null&&r.meeting.closerToCenterThan(w.position(),1.25))return "已到集合点";
-  if(r.meeting!=null)return "正步行赴约";
-  return switch(period(r.level.getDayTime(),r.stagger)){
+  if(r.resting)return "累了，回家休息 · 疲劳 "+r.fatigue+"/100";
+  if(r.meeting!=null&&r.meeting.closerToCenterThan(w.position(),1.25))return "已到集合点 · 疲劳 "+r.fatigue+"/100";
+  if(r.meeting!=null)return "正步行赴约 · 疲劳 "+r.fatigue+"/100";
+  return (switch(r.current()){
    case SLEEP->"睡觉或休息";case PREPARE->"准备上工";case WORK_AM,WORK_PM->"在工作";
-   case MIDDAY->"午饭时间";case EVENING->"自己的晚间时间";case RETURN->"准备回家";
-  };
+   case MIDDAY->"午饭时间";case EVENING->"自己的空闲时间";case RETURN->"准备回家";
+  })+" · 疲劳 "+r.fatigue+"/100";
+ }
+ public static boolean canSocialize(Walker w){
+  var r=LOADED.get(w.getUUID());return r!=null&&r.npc==w&&!r.resting&&r.fatigue<LifeSquadRules.TIRED&&r.current()==Period.EVENING&&
+   w.isAlive()&&!w.isSleeping()&&!w.isUsingItem()&&!w.isOnFire()&&!w.isLawfullyRestrained()&&!w.isPassenger()&&w.getTarget()==null;
  }
  public static String squadInvite(Walker w){
   var r=LOADED.get(w.getUUID());
   if(r==null||r.npc!=w)return "我没有在这儿安顿下来。";
-  if(w.isSleeping())return "我现在在休息，白天再来吧。";
+  if(w.isSleeping()||r.resting)return "我现在累了，要回家休息。";
   if(!w.isAlive()||w.isPassenger()||w.isLawfullyRestrained()||w.getTarget()!=null||
      w.isOnFire()||w.getHealth()<w.getMaxHealth()*.45f)return "现在不方便，过会儿再聊。";
   return "";
@@ -106,18 +112,49 @@ public final class TownResidentDay {
  }
  private static final class Resident{
   final ServerLevel level;final Walker npc;final Assignment plan;final int stagger;
-  Period last;long nextAction,nextPath;boolean busy;BlockPos previousGoal,meeting,lastMeetGoal;long arrived=-1,failedUntil;
-  Resident(ServerLevel l,Walker w,Assignment a){level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);}
+  Period last;long nextAction,nextPath,nextFatigue;boolean busy,resting;int fatigue;BlockPos previousGoal,meeting,lastMeetGoal;long arrived=-1,failedUntil;
+  Resident(ServerLevel l,Walker w,Assignment a){
+   level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);fatigue=Math.clamp(npc.getPersistentData().getInt("GodoneResidentFatigue"),0,100);
+   resting=LifeSquadRules.needsRest(fatigue,npc.getPersistentData().getBoolean("GodoneResidentResting"));
+   nextFatigue=l.getGameTime()+75+Math.floorMod(w.getUUID().hashCode(),50);
+  }
+  Period current(){
+   var phase=period(level.getDayTime(),stagger);
+   var work=LifeSquadRules.workday(Math.floorDiv(level.getDayTime(),24000),plan.role==Role.SHOPKEEPER||plan.role==Role.PORTER,npc.getUUID().hashCode());
+   return !work&&(phase==Period.WORK_AM||phase==Period.WORK_PM)?Period.EVENING:phase;
+  }
+  void fatigueStep(long now,Period phase){
+   if(now<nextFatigue)return;nextFatigue=now+100;
+   boolean home=plan.homeStand.closerToCenterThan(npc.position(),1.5);
+   var effort=npc.isSleeping()?LifeSquadRules.Effort.SLEEP:(resting&&home)?LifeSquadRules.Effort.REST:
+     meeting!=null||resting?LifeSquadRules.Effort.WALK:phase==Period.WORK_AM||phase==Period.WORK_PM?LifeSquadRules.Effort.WORK:
+     home?LifeSquadRules.Effort.REST:LifeSquadRules.Effort.FREE;
+   fatigue=LifeSquadRules.fatigue(fatigue,effort);
+   resting=LifeSquadRules.needsRest(fatigue,resting);
+   npc.getPersistentData().putInt("GodoneResidentFatigue",fatigue);
+   npc.getPersistentData().putBoolean("GodoneResidentResting",resting);
+  }
   void step(){
-   if(dev.realwalkers.NpcCrowd.owns(npc)&&mayWatch(npc)&&meeting==null){busy=true;return;}
    if(npc.isRemoved()||!npc.isAlive()||npc.isPassenger()||npc.getTarget()!=null||NpcPhysicalShopping.ownsMotion(npc)||NpcShelfRestock.ownsMotion(npc)||dev.realwalkers.shelf.NativeShelfRefill.ownsMotion(npc)||
      FactionRoadPedestrians.ownsMotion(npc)||FactionRoadHandcart.ownsMotion(npc)){meeting=null;busy=false;return;}
-   long now=level.getGameTime();var phase=period(level.getDayTime(),stagger);busy=true;
+   long now=level.getGameTime();var phase=current();busy=true;fatigueStep(now,phase);
+   if(dev.realwalkers.NpcCrowd.owns(npc)&&mayWatch(npc)&&meeting==null&&!resting)return;
    if(last!=phase){
       last=phase;nextAction=now;nextPath=now;previousGoal=null;
       LOG.info("GODONE_RESIDENT_PHASE city={} resident={} role={} phase={} tick={}",plan.city,npc.getUUID(),plan.role,phase,level.getDayTime());
    }
-   var rendezvous=dev.realwalkers.LifeSquad.rendezvous(level,npc,phase==Period.EVENING);
+   if(resting&&phase!=Period.SLEEP){
+    if(meeting!=null){meeting=null;previousGoal=null;nextPath=now;}
+    if(plan.homeStand.closerToCenterThan(npc.position(),1.5)){npc.getNavigation().stop();return;}
+    if(level.hasChunkAt(plan.homeStand)&&now>=nextPath){
+     nextPath=now+40;var nav=npc.getNavigation();
+     if(nav instanceof GroundPathNavigation g){g.setCanOpenDoors(true);g.setCanPassDoors(true);}
+     var path=nav.createPath(plan.homeStand,0);if(path!=null&&path.canReach())nav.moveTo(path,.77);
+    }
+    openDoorAhead();return;
+   }
+   boolean workShift=(phase==Period.WORK_AM||phase==Period.WORK_PM)&&plan.role==Role.TRADESPERSON;
+   var rendezvous=dev.realwalkers.LifeSquad.rendezvous(level,npc,phase==Period.EVENING,workShift,plan.workStand);
    if(!Objects.equals(rendezvous,lastMeetGoal)){lastMeetGoal=rendezvous;arrived=-1;failedUntil=0;nextPath=now;}
    if(rendezvous!=null&&now>=failedUntil&&(arrived<0||now-arrived<240)){
     if(rendezvous.closerToCenterThan(npc.position(),1.25)){

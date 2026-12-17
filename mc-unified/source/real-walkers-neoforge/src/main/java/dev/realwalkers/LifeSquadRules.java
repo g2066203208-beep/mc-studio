@@ -1,8 +1,20 @@
 package dev.realwalkers;
 import java.util.*;
-final class LifeSquadRules {
+public final class LifeSquadRules {
  static final int MAX_NPCS=5;
  static final long MAX_WAIT=24_000, VISIT_TIME=240;
+ public static final int TIRED=75, RECOVERED=35;
+ public enum Effort{SLEEP,REST,WORK,WALK,FREE}
+ public static int fatigue(int current,Effort effort){
+  return Math.clamp(current+switch(effort){case SLEEP->-9;case REST->-5;case WORK->4;case WALK->3;case FREE->1;},0,100);
+ }
+ public static boolean needsRest(int fatigue,boolean already){return already?fatigue>RECOVERED:fatigue>=TIRED;}
+ public static boolean workday(long day,boolean shopOrTransport,int offset){
+  int weekday=(int)Math.floorMod(day,7);
+  if(!shopOrTransport)return weekday<5;
+  int off=Math.floorMod(offset,5);
+  return weekday!=off&&weekday!=(off+2)%5;
+ }
  static boolean canJoin(UUID host,UUID member,Set<UUID> roster,Set<UUID> occupied){
   return host!=null&&member!=null&&!host.equals(member)&&roster.size()<MAX_NPCS&&!roster.contains(member)&&!occupied.contains(member);
  }

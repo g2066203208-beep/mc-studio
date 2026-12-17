@@ -64,6 +64,10 @@ public final class HouseInspection{
  private static boolean local(ServerLevel l,ChunkPos c,String town){
   return l==l.getServer().overworld()&&!town.isBlank()&&SettlementMap.get(l).settlementAt(c).filter(town::equals).isPresent();
  }
+ static boolean squadTaskAt(ServerLevel l,BlockPos target,UUID worker){
+  var j=job(l,target);
+  return j!=null&&!j.complete&&worker.equals(j.worker)&&local(l,new ChunkPos(target),j.town);
+ }
  static boolean holdsListing(ServerLevel l,ChunkPos c){var j=data(l).jobs.get(c.toLong());return j!=null&&j.municipal&&!j.complete;}
  static boolean canPlace(ServerLevel l,BlockPos at,UUID builder){
   var j=job(l,at);return j!=null&&!j.complete&&builder.equals(j.worker)&&j.placed.size()<MAX_WORK_BLOCKS&&local(l,new ChunkPos(at),j.town);
