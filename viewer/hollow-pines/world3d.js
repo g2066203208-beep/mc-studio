@@ -100,13 +100,12 @@ function windMaterial(mat,strength=.08){const m=mat.clone(),uniform={value:0};m.
  transformed.x+=sway*${strength.toFixed(4)}*min(1.5,windH*.19+.15);
  transformed.z+=cos(uForestTime*.91+wp.x*.32)*${(strength*.55).toFixed(4)}*min(1.5,windH*.19+.15);`);};m.customProgramCacheKey=()=>`forestwind-${strength}`;m.userData.windUniform=uniform;return m;}
 function needleTexture(){
- const size=32,pixels=new Uint8Array(size*size*4),palette=[0x365c4e,0x4d7256,0x67875f,0x7f986a].map(c=>new THREE.Color(c).convertLinearToSRGB());
+ const size=32,pixels=new Uint8Array(size*size*4),palette=[0x3d6258,0x52796a,0x71917b,0x90aa8b].map(c=>new THREE.Color(c).convertLinearToSRGB());
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  // Overlapping five-pixel needle sprays, not random light/dark speckles.
-  const row=Math.floor(y/6),xx=(x+row*3)%8,yy=y%6;
-  let band=2;if((yy===2&&xx<3)||(yy===3&&xx<2))band=3;
-  if((yy===5&&xx>2&&xx<6)||(yy===4&&xx>4&&xx<7))band=1;
-  if(xx>5&&yy>3&&row%3===0)band=0;
+  // Quiet, connected clusters describe a mass of needles at game scale.
+  // Repeated diagonal stitches became visual noise on every tiny triangle.
+  const n=smoothNoise(x/7,y/6,347)*.72+smoothNoise(x/3,y/3,151)*.28;
+  const band=n<.25?0:n<.46?1:n>.72?3:2;
   const c=palette[band],i=(y*size+x)*4;pixels.set([c.r*255,c.g*255,c.b*255,255],i);
  }
  return dataTexture(pixels,size,true);
@@ -139,38 +138,31 @@ function markLocalSurvivor(actor){
   m.stencilFail=m.stencilZFail=THREE.KeepStencilOp;m.stencilZPass=THREE.ReplaceStencilOp;
  });
 }
-// Three overlapping, closed needle sprays per bough instead of one wide kite.
-// Each has its own ridge and narrow silhouette. The low tier retains all three
-// tips but uses a closed tetrahedron per spray, rather than deleting branches.
+// A short, full bough with a scalloped rim and a deep underside. The previous
+// three metre-long tetrahedral sprays read as knife blades from the game camera.
+// This solid has a broad shoulder and a cropped end; its facets form a volume,
+// rather than pretending a thin leaf is a branch full of pine needles. Both LODs
+// keep every bough and the same main extents; low only simplifies the perimeter.
 function needleFan(seed,lod=false){
  const r=random(seed),positions=[],uv=[],colors=[];
- const sprays=[
-  {x:0,z:0,tx:1.75,tz:0,w:.19,h:.16},
-  {x:.26,z:0,tx:1.12,tz:-.54,w:.15,h:.115},
-  {x:.54,z:0,tx:1.43,tz:.48,w:.14,h:.105}
- ];
- for(let i=0;i<sprays.length;i++){
-  const s=sprays[i],dx=s.tx-s.x,dz=s.tz-s.z,len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len;
-  const width=s.w*(.93+r()*.14),rise=(i===0?.10:.055),rootY=(i===0?0:-.035);
-  const point=(t,w=0,y=0)=>[s.x+dx*t+nx*w,rootY+rise*t+y,s.z+dz*t+nz*w];
-  const points=lod?[point(.18,-width),point(1),point(.18,width)]:
-   [point(0),point(.44,-width),point(1),point(.44,width)];
-  const top=point(.39,0,s.h),bottom=point(.43,0,-.09);
-  const topTint=[0xd4e4b9,0xc5d9ad,0xe0e7bc][i],shadeTint=[0x9dbba1,0x91b29d,0xa8c4a4][i];
-  const tri=(a,b,c,tint)=>{
-   const color=new THREE.Color(tint);
-   for(const p of[a,b,c]){
-    positions.push(...p);
-    const px=p[0]-s.x,pz=p[2]-s.z;
-    uv.push((px*dx+pz*dz)/(len*len),.5+(px*nx+pz*nz)/(2*width));
-    colors.push(color.r,color.g,color.b);
-   }
-  };
-  for(let j=0;j<points.length;j++){
-   const next=points[(j+1)%points.length];tri(top,next,points[j],topTint);
-   if(!lod)tri(bottom,points[j],next,shadeTint);
+ const shoulder=.96+r()*.08,skew=(r()-.5)*.05;
+ const contour=lod?
+  [[.04,-.12],[.70,-.50],[1.32,-.12],[1.32,.12],[.70,.50],[.04,.12]]:
+  [[.04,-.12],[.25,-.29],[.48,-.50],[.69,-.43],[.91,-.49],[1.15,-.30],
+   [1.32,-.12],[1.32,.12],[1.08,.36],[.78,.50],[.53,.43],[.20,.29]];
+ const points=contour.map(([x,z])=>[x,-.045-Math.max(0,x-.65)*.11,z*shoulder+skew]);
+ const top=[.59,.38,skew],bottom=[.62,-.26,skew];
+ const topTint=new THREE.Color(0xe8eedc),sideTint=new THREE.Color(0xd3e3d4),shadeTint=new THREE.Color(0xb2cac1);
+ const tri=(a,b,c,color)=>{
+  for(const p of[a,b,c]){
+   positions.push(...p);uv.push(p[0]/1.32,.5+(p[2]-skew)/(1.05*shoulder));
+   colors.push(color.r,color.g,color.b);
   }
-  if(lod)tri(points[0],points[1],points[2],shadeTint);
+ };
+ for(let j=0;j<points.length;j++){
+  const next=points[(j+1)%points.length];
+  tri(top,next,points[j],j<6?topTint:sideTint);
+  tri(bottom,points[j],next,shadeTint);
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
 }
@@ -186,18 +178,19 @@ export function buildTreePrototype(seed,variant,lod=false){
  const lean=(r()-.5)*.4;beam(wood,[0,0,0],[lean,H,0],rad,.035);
  for(let j=0;j<5;j++){const a=j/5*TAU+r()*.2;if(!lod||j%2===0)beam(root,[0,.27,0],[Math.cos(a)*.63,.015,Math.sin(a)*.63],.13,.02);}
  if(variant===0){
-  const fan=needleFan(seed,lod),layers=6;
+  const fan=needleFan(seed,lod),layers=5;
   for(let layer=0;layer<layers;layer++){
-   const t=layer/(layers-1),y=2.55+t*3.85+(r()-.5)*.18,reach=(1-t)*1.75+.40,offset=layer*2.399+r()*.35;
+   const t=layer/(layers-1),y=3.05+t*3.30+(r()-.5)*.14,reach=Math.pow(1-t,.78)*1.65+.38,offset=layer*2.399+r()*.35;
    for(let j=0;j<4;j++){
-    const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.86+r()*.25),pitch=(r()-.5)*.16,width=.84+r()*.22;
-    // Low tier preserves three spray tips per bough and every branch/leader anchor.
-    if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.92,y-.12,Math.sin(a)*L*.92],.045*(1-t)+.012,.008);
-    append(leaves,fan,matrix(lean*t+Math.cos(a)*.12,y,Math.sin(a)*.12,L/1.75,.78+L*.12,L*.57*width,0,-a,pitch));
+    const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.90+r()*.20),pitch=-.035+(r()-.5)*.10,width=.93+r()*.16;
+    // Raised live branches leave a readable trunk beneath five open whorls.
+    // A bough's length/width is about 2:1, rather than the old 9:1 sprays.
+    if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.82,y-.12,Math.sin(a)*L*.82],.045*(1-t)+.012,.008);
+    append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.50*width,0,-a,pitch));
    }
   }
-  // Same leader extent in both LODs. It is another closed spray, not a cone.
-  const leader=needleFan(seed+99,true);append(leaves,leader,matrix(lean,H-.72,0,.43,.74,.32,0,.2,PI/2));leader.dispose();fan.dispose();
+  // One compact vertical crown joins the final whorl to the living leader.
+  const leader=needleFan(seed+99,true);append(leaves,leader,matrix(lean,H-.96,0,.80,.70,.58,0,.2,PI/2));leader.dispose();fan.dispose();
  }else if(variant===1){
   const clump=broadleafCluster(seed,lod);
   for(let j=0;j<9;j++){
@@ -218,7 +211,7 @@ function chunkedInstances(parent,geo,mat,placements,shadows=false,range=36){
  const meshes=[];for(const [key,items]of cells){const [x,z]=key.split(',').map(Number),m=instance(parent,geo,mat,items,shadows);m.userData.forestCell={x:(x+.5)*size,z:(z+.5)*size,range,lowRange:range>=40?28:range>=35?26:range===22?17:range===25?19:18};m.userData.nativeGeometry=geo;m.userData.nativeMaterial=mat;m.userData.nativeCount=m.count;m.userData.role='vegetation';meshes.push(m);}return meshes;
 }
 function makeForest(group,world,mats,wind){
- const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73),tints=[0xffffff,0xf1ecc6,0xc5e4d1,0xdbe8b5];
+ const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73),tints=[0xffffff,0xf0eee0,0xd3e6df,0xe5e9d5];
  for(const t of world.trees||[]){const kind=t.variant===4?2:t.variant===3?1:0,scale=.78+r()*.43,p=position(world,t.x,t.y);types[kind].push({matrix:matrix(p.x,p.y,p.z,scale,scale*(.9+r()*.2),scale,0,r()*TAU,0),color:tints[Math.floor(r()*tints.length)]});}
  for(let variant=0;variant<3;variant++){
   const p=buildTreePrototype(world.seed+variant*109,variant),low=buildTreePrototype(world.seed+variant*109,variant,true),trunks=types[variant].map(t=>({matrix:t.matrix}));

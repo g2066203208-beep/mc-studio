@@ -93,3 +93,12 @@ kbd{display:inline-block;padding:1px 4px;color:#d8dbc4;background:#263b3e;border
 
 /* The large menu title is the compact-screen wordmark; avoid a duplicate fixed label over scrolled content. */
 .compact-ui[data-mode=menu] .wordmark{display:none}
+
+/* A field journal entry: local saves stay out of the action area. */
+.continue-card{margin:0 0 10px;border:1px solid #9ca78291;border-left:3px solid #d0b17a;background:#162b2be8;box-shadow:inset 0 1px #e2d7b22c,0 3px #081c22}
+.continue-button{display:flex;align-items:center;gap:13px;width:100%;min-height:66px;padding:12px 13px;border:0;background:transparent;text-align:left}
+.continue-button>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}.continue-button strong{color:#f1dfae;font-size:16px;font-weight:500;letter-spacing:1px}.continue-button small{color:#c3cdbe;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.save-mark{width:28px;flex:none;color:#d6b673;font:24px/1 Georgia,serif;text-align:center;border-top:2px solid #7e947d;border-bottom:2px solid #7e947d;padding:6px 0}.continue-arrow{color:#d6b673;font-size:23px}.save-date{border-top:1px solid #9ca78234;padding:6px 13px;color:#aab9aa;font-size:11px}
+.save-note-row{display:flex;align-items:flex-start;gap:8px;margin:0 0 13px}.save-note{flex:1;margin:0;color:#aebcaf;font-size:11px;line-height:1.65;overflow-wrap:anywhere}.save-export{flex:none;min-height:36px;padding:4px 7px;font-size:11px;background:transparent;color:#c9bd9c}.save-warning{color:#f2ba93!important}
+.dialog .pause-save-status{margin:12px 0 0;padding:9px 11px;background:#0e25283b;border-left:2px solid #77977e;font-size:12px;line-height:1.6;color:#bdd0bd}.dialog #save-now{font-size:14px;min-height:44px}#new-game-confirm{z-index:34}#new-game-confirm .dialog h2{font-size:29px}
+.compact-ui .continue-button{min-height:66px}.compact-ui .save-export{min-height:44px}.compact-ui .save-note{font-size:12px}.compact-ui .save-date{font-size:12px}.compact-ui #new-game-confirm .dialog h2{font-size:25px}

@@ -20,7 +20,7 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   const settle=()=>page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);});
   await settle();
   async function capture(file){
-   const frame=await page.evaluate(()=>{const g=window.__game;return{png:g.capture(),state:{time:g.state.time,seed:g.world.seed,player:g.state.players[g.playerId],cycle:g.state.cycle},renderer:{...g.renderer.stats},view:{...g.renderer.view},camera:g.renderer.camera3D.position.toArray(),pose:g.renderer.actors.get(g.playerId)?.group.userData.pose,kinematics:g.renderer.actors.get(g.playerId)?.group.userData.motion};});
+   const frame=await page.evaluate(()=>{const g=window.__game,c=g.renderer.camera3D;return{png:g.capture(),state:{time:g.state.time,seed:g.world.seed,player:g.state.players[g.playerId],cycle:g.state.cycle},renderer:{...g.renderer.stats},view:{...g.renderer.view},camera:c.position.toArray(),cameraProjection:{vertical:c.fov,horizontal:2*Math.atan(Math.tan(c.fov*Math.PI/360)*c.aspect)*180/Math.PI},pose:g.renderer.actors.get(g.playerId)?.group.userData.pose,kinematics:g.renderer.actors.get(g.playerId)?.group.userData.motion};});
    const bytes=Buffer.from(frame.png.split(',')[1],'base64');assert(bytes.length>10000,'Actual rendered image must be nonempty');
    fs.writeFileSync(path.join(OUT,file),bytes);delete frame.png;report.captures.push({file,...frame});return frame;
   }
@@ -249,11 +249,36 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
        await page.evaluate(()=>window.__game.pause());
       }
       const quality=await page.evaluate(()=>localStorage.getItem('hollow-pines-quality'));assert.equal(quality,'low','Explicit low setting persists');
-      report.phoneCanopy.push({orientation,quality,hud,scope:'Real coarse-pointer Chromium contexts; exact frozen canvas pairs and separately resumed HUD captures (simulation time recorded, not frozen)'});
+      const framing=await page.evaluate(()=>{const c=window.__game.renderer.camera3D;return{vertical:c.fov,horizontal:2*Math.atan(Math.tan(c.fov*Math.PI/360)*c.aspect)*180/Math.PI};});
+      assert(orientation==='portrait'?framing.horizontal>=27.99:framing.vertical===38,'Responsive field of view preserves readable portrait space and the landscape composition');
+      report.phoneCanopy.push({orientation,quality,hud,framing,scope:'Real coarse-pointer Chromium contexts; measured responsive camera, exact frozen canvas pairs and separately resumed HUD captures (simulation time recorded, not frozen)'});
      }finally{await mobile.close();page=desktop;}
     }
     report.explicitLowQuality={mode:'low',scope:'Actual settings handler and storage verified in both independent coarse-pointer contexts'};
    }else {report.canopyReview='INCONCLUSIVE: no candidate center ray hit a leaf; no outdoor before/after claim';assert.fail(report.canopyReview);}
+  // Reuse the exact prior 8842fad review placement and lens for a truthful
+  // cross-version art comparison, even if the newly shaped foliage changes
+  // which tree the automatic occlusion fixture finds first.
+  await page.bringToFront();
+  await page.evaluate(()=>{
+   const g=window.__game;g.pause();g.state.time=0;
+   if(!g.teleport(1174.2660103382802,133.91356152417626))throw Error('Fixed prior art-review point is no longer walkable');
+   Object.assign(g.state.players[g.playerId],{angle:.52,weapon:'axe',cooldown:0});
+   Object.assign(g.renderer.view,{targetYaw:-.52,targetPitch:.82,targetDistance:13});
+   g.renderer.environment.canopy.enabled=true;g.renderer.setQuality('balanced');
+  });
+  await page.waitForFunction(()=>{const r=window.__game.renderer,v=r.view;return r.stats.tier==='balanced'&&r.focus.distanceTo(r.desiredFocus)<.02&&Math.abs(v.distance-13)<.03&&Math.abs(v.pitch-.82)<.005;},null,{timeout:60000});
+  for(const hour of [15,23]){
+   await page.evaluate(h=>{window.__game.state.cycle.startHour=h;},hour);
+   await page.waitForFunction(h=>h===15?window.__game.renderer.stats.environment.daylight>.99:window.__game.renderer.stats.environment.daylight<.01,hour,{timeout:60000});
+   await settle();await capture(hour===15?'forest-review-day.png':'forest-review-night.png');
+   if(hour===15){
+    await page.evaluate(()=>{window.__game.renderer.pipeline.uniforms.shadowHuePreservation.value=0;});
+    await settle();await capture('forest-review-day-neutral-diagnostic.png');
+    await page.evaluate(()=>{window.__game.renderer.pipeline.uniforms.shadowHuePreservation.value=1;});
+   }
+  }
+  report.fixedForestReview={baseline:'8842fad851b9021e5d8d469b57f189dcb26fafd1',position:[1174.2660103382802,133.91356152417626],seed:73013,quality:'balanced',scope:'Actual game meshes; labelled paused day/night art fixture using the previous review placement/lens, not a completed campaign.'};
   assert.equal(report.errors.length,0,'No WebGL review page or shader errors');
   await context.close();
  }finally{fs.writeFileSync(path.join(OUT,'visual-review.json'),JSON.stringify(report,null,2));await browser.close();}

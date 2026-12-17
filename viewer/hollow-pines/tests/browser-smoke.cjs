@@ -193,6 +193,7 @@ async function realWebRTC(browser){
   check('reload starts and completes after real simulation time with ammo conservation',reloadEnd.reserve===reloadStart.reserve-1&&reloadEnd.time-reloadStart.time>=1.75,{simulationSeconds:reloadEnd.time-reloadStart.time,wallSeconds:(reloadEnd.wall-reloadStart.wall)/1000});
   await page.keyboard.press('Escape');await page.waitForTimeout(100);const paused=await page.evaluate(()=>window.__game.inspect());await page.waitForTimeout(180);const after=await page.evaluate(()=>window.__game.inspect());check('solo pause freezes simulation',paused.paused&&after.time-paused.time<.05);await page.keyboard.press('Escape');
   await page.screenshot({path:path.join(OUT,'desktop-survival.png')});
+  await require('./save-resume.cjs')(page,{check,OUT});
   await desktop.close();
   await require('./mobile-controls.cjs')(browser,{boot,check,OUT});
   await realWebRTC(browser);

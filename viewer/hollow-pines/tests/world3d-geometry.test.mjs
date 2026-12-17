@@ -143,23 +143,45 @@ test('canopy stencil isolates local opaque geometry, not shared material or othe
  local.dispose();remote.dispose();enemy.dispose();environment.dispose();
 });
 
-test('pine needle sprays stay closed, deterministic and within the previous triangle budget', () => {
+test('pine boughs have closed volume, open lower trunks and matching LOD extents within budget', () => {
  for(const seed of [73013,42,912345]){
   const high=assets.buildTreePrototype(seed,0),low=assets.buildTreePrototype(seed,0,true);
-  assert.equal(high.foliage.attributes.position.count/3,588);
-  assert.equal(low.foliage.attributes.position.count/3,300);
+  assert(high.foliage.attributes.position.count/3<=588,'do not exceed the previous high-detail leaf budget');
+  assert(low.foliage.attributes.position.count/3<=300,'do not exceed the previous mobile leaf budget');
+  high.foliage.computeBoundingBox();low.foliage.computeBoundingBox();
+  assert(high.foliage.boundingBox.min.y>2.5,'live crown leaves an open lower trunk');
+  assert(high.foliage.boundingBox.min.distanceTo(low.foliage.boundingBox.min)<1e-5);
+  assert(high.foliage.boundingBox.max.distanceTo(low.foliage.boundingBox.max)<1e-5);
   for(const p of [high,low]){
    const position=p.foliage.attributes.position;
-   const edges=new Map();
+   const edges=new Map(),vertices=new Map(),parents=[],triangles=[];
    const key=v=>v.toArray().map(x=>x.toFixed(6)).join(',');
+   const vertexId=v=>{const k=key(v);if(!vertices.has(k)){const id=vertices.size;vertices.set(k,id);parents.push(id);}return vertices.get(k);};
+   const root=id=>{while(parents[id]!==id){parents[id]=parents[parents[id]];id=parents[id];}return id;};
    for(let k=0;k<position.count;k+=3){
     const v=[0,1,2].map(i=>new THREE.Vector3().fromBufferAttribute(position,k+i));
     assert(v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).lengthSq()>1e-12,'nondegenerate triangle');
+    const ids=v.map(vertexId);for(let i=1;i<3;i++)parents[root(ids[i])]=root(ids[0]);triangles.push({v,ids});
     for(let i=0;i<3;i++){
      const e=[key(v[i]),key(v[(i+1)%3])].sort().join('|');edges.set(e,(edges.get(e)||0)+1);
     }
    }
    assert([...edges.values()].every(n=>n===2),'each geometric edge has two incident faces');
+   const solids=new Map();for(const t of triangles){const id=root(t.ids[0]);if(!solids.has(id))solids.set(id,[]);solids.get(id).push(t.v);}
+   // Evaluate actual connected solids instead of relying on a fixed triangle
+   // recipe. Volume/(surface area × diameter) rejects thin knife-like fans.
+   for(const faces of solids.values()){
+    const origin=faces[0][0],points=faces.flat(),box=new THREE.Box3().setFromPoints(points);
+    let signedVolume=0,surfaceArea=0,diameter=0;
+    for(const [a,b,c]of faces){
+     signedVolume+=a.clone().sub(origin).dot(b.clone().sub(origin).cross(c.clone().sub(origin)))/6;
+     surfaceArea+=b.clone().sub(a).cross(c.clone().sub(a)).length()/2;
+    }
+    for(const a of points)for(const b of points)diameter=Math.max(diameter,a.distanceTo(b));
+    assert(signedVolume>1e-6,'outward closed faces enclose positive volume');
+    assert(signedVolume/(surfaceArea*diameter)>.025,'each bough has mass rather than a thin leaf cross section');
+    assert(box.getSize(new THREE.Vector3()).toArray().every(n=>n>0),'real three-dimensional extent');
+   }
    p.bark.dispose();p.foliage.dispose();
   }
  }

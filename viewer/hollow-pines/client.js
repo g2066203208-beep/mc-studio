@@ -1,12 +1,18 @@
 import * as Sim from './shared.js';
 import { Renderer } from './render.js';
 import { ForestAudio } from './audio.js';
+import { SAVE_KEY, BACKUP_KEY, readSoloSave, writeSoloSave } from './persistence.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
 if (!canvas) throw new Error('Missing game canvas');
+// Browsers may deny localStorage (privacy settings, quota or embedded pages).
+// Preferences can fall back; failed game saves must remain visible to the player.
+const browserStorage = () => { try { return window.localStorage; } catch (_) { return null; } };
+const preference = (key, fallback = null) => { try { return browserStorage()?.getItem(key) ?? fallback; } catch (_) { return fallback; } };
+const savePreference = (key, value) => { try { browserStorage()?.setItem(key, String(value)); } catch (_) {} };
 const seedNumber = value => { const n=Number(value);if(Number.isFinite(n)&&n>0)return Math.floor(n)>>>0;let h=2166136261;for(const c of String(value||'forest'))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0; };
-const startSeed=seedNumber(new URLSearchParams(location.search).get('seed')||localStorage.getItem('hollow-pines-seed')||Sim.SEED||73013);
+const startSeed=seedNumber(new URLSearchParams(location.search).get('seed')||preference('hollow-pines-seed')||Sim.SEED||73013);
 let world=Sim.createWorld(startSeed);
 let renderer=new Renderer(canvas,world);
 const audio = new ForestAudio();
@@ -26,6 +32,8 @@ let toastTimer = 0, eventSeen = new Set(), fxSeen = new Set(), playerMemory = ne
 let endShown = false, endAt = 0, mapOpen = false, debugInput = null, debugUntil = 0, cameraOverride = null;
 let connectGeneration = 0, damageFlash = 0, peerListStamp = '', hintsMuted = false;
 let previewHour = 15;
+let activeRunId = null, expectedSaveRaw = null, nextSaveAt = 0, saveStatus = {ok: true, status: 'idle'};
+let pendingNewGame = null, confirmFocus = null, lastSaveNotice = '';
 const demoBrains = new Map();
 const diagnosticEnabled=new URLSearchParams(location.search).get('diagnostics')==='1';
 const diagnosticLog=[];let diagnosticPanel=null,diagnosticClock=0,diagnosticStats='',diagnosticStatsAt=0,diagnosticConnectionKey='';
@@ -43,15 +51,15 @@ function toast(message, duration = 3200) {
   if (e) { e.textContent = message; e.hidden = false; e.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.classList.remove('visible'); e.hidden = true; }, duration); }
 }
 function visibleError(message) { status(message, 'error'); toast(message, 6500); text('menu-message', message); show('menu-message', true); }
-function selectedSeed(){const value=$('world-seed')?.value||world.seed;const seed=seedNumber(value);localStorage.setItem('hollow-pines-seed',String(seed));return seed;}
+function selectedSeed(){const value=$('world-seed')?.value||world.seed;const seed=seedNumber(value);savePreference('hollow-pines-seed',seed);return seed;}
 function syncWorld(seed){if(world.seed===seed)return;world=Sim.createWorld(seed);navigationGrid=null;demoBrains.clear();if(renderer.setWorld)renderer.setWorld(world);else{renderer.dispose?.();renderer=new Renderer(canvas,world);}if($('world-seed'))$('world-seed').value=String(seed);}
 function inputName() {
-  const n = cleanName($('player-name')?.value || localStorage.getItem('hollow-pines-name') || '守夜人');
-  localStorage.setItem('hollow-pines-name', n); return n;
+  const n = cleanName($('player-name')?.value || preference('hollow-pines-name') || '守夜人');
+  savePreference('hollow-pines-name', n); return n;
 }
 function setBusy(busy) {
   connecting = busy;
-  ['play-solo', 'create-room', 'join-room', 'watch-demo'].forEach(id => { const e = $(id); if (e) { e.disabled = busy; e.setAttribute('aria-busy', String(busy)); } });
+  ['play-solo', 'continue-solo', 'create-room', 'join-room', 'watch-demo'].forEach(id => { const e = $(id); if (e) { e.disabled = busy; e.setAttribute('aria-busy', String(busy)); } });
 }
 function clearControls() {
   const facing=player()?.angle;
@@ -93,6 +101,69 @@ function syncInputLayout() {
   if(!compact){toggleKit(false);toggleSettings(false);toggleObjective(false);}
 }
 
+function saveFailureMessage(reason) {
+  if(reason==='conflict')return '另一标签页更新了记录，本页未覆盖它。请保留本页，或返回菜单读取最新记录。';
+  if(reason==='quota')return '浏览器存储空间不足，本次未保存。原有记录仍保留；可重试或继续留在本页。';
+  if(reason==='invalid-state'||reason==='too-large')return '本次记录未通过完整性检查，未覆盖已有存档。请保留本页并重试。';
+  return '浏览器不允许保存，本次进度仅留在页面中。离开或刷新可能丢失进度。';
+}
+function savedDate(value) {
+  try { return new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)); }
+  catch (_) { return '日期不可用'; }
+}
+function refreshSaveMenu() {
+  const saved=readSoloSave(browserStorage()),r=saved.record;
+  show('continue-card',Boolean(r));show('export-save',Boolean(saved.raw));
+  if(r){
+    const e=Sim.environmentAt(r.state),finished=['won','lost'].includes(r.state.phase);
+    text('continue-label',saved.source==='backup'?'恢复上次备份':finished?'查看上次旅程':'继续生存');
+    text('save-progress',`${Sim.getObjective(r.state).title} · 第 ${e.day} 天 ${String(Math.floor(e.hour)).padStart(2,'0')}:${String(Math.floor(e.hour%1*60)).padStart(2,'0')}`);
+    text('save-date',`${savedDate(r.savedAt)} 保存 · 林区 ${r.state.seed}`);
+  }
+  const note=saved.status==='unavailable'?'浏览器存储不可用。仍可游玩，但刷新后无法恢复。'
+    :saved.status==='recovered'?'主记录无法读取。可恢复下方标注时间的备份；恢复后会替换主记录。'
+    :saved.status==='unsupported'?'这份存档来自其他版本，暂时无法读取。可先导出保留，再开始新旅程。'
+    :saved.status==='invalid'?'这份记录已损坏，未找到可用备份。可导出保留，或确认后开始新旅程。'
+    :'记录保存在此浏览器；联机与 AI 演示不覆盖单人旅程。';
+  text('save-note',note);$('save-note')?.classList.toggle('save-warning',['unavailable','invalid','unsupported','recovered'].includes(saved.status));
+  const label=$('play-solo')?.querySelector('span'),detail=$('play-solo')?.querySelector('small');
+  if(label)label.textContent=saved.raw||r?'开始新的旅程':'进入森林';
+  if(detail)detail.textContent=saved.raw||r?'新的单人生存':'单人生存';
+  return saved;
+}
+function checkpointSolo(reason='auto') {
+  if(mode!=='solo'||!activeRunId)return {ok:true,status:'not-solo'};
+  const result=writeSoloSave(browserStorage(),{state,playerId:localId,mode,runId:activeRunId},expectedSaveRaw);
+  saveStatus=result;nextSaveAt=performance.now()+10000;
+  if(result.ok){
+    expectedSaveRaw=result.raw;lastSaveNotice='';
+    text('pause-save-status',`已保存 · ${savedDate(result.record.savedAt)} · 刷新后可从首页继续。`);
+    $('pause-save-status')?.classList.remove('save-warning');show('leave-unsaved',false);show('end-leave-unsaved',false);
+    if(reason==='manual')toast('当前旅程已保存。');
+  }else{
+    const message=saveFailureMessage(result.status);text('pause-save-status',message);$('pause-save-status')?.classList.add('save-warning');show('leave-unsaved',true);show('end-leave-unsaved',true);
+    if(lastSaveNotice!==result.status||reason==='manual'||reason==='exit'){toast(message,7000);lastSaveNotice=result.status;}
+  }
+  return result;
+}
+function requestNewGame() {
+  confirmFocus=document.activeElement;pendingNewGame={mode,paused};
+  if(mode==='solo'&&!endShown)setPaused(true);
+  stopActiveInput();show('new-game-confirm',true);
+  text('new-game-detail','新的单人旅程会替换本浏览器中的当前记录。想回到原来的林区，请取消后选择「继续生存」。');
+  $('new-game-cancel')?.focus();
+}
+function cancelNewGame() {
+  const previous=pendingNewGame;pendingNewGame=null;show('new-game-confirm',false);
+  if(previous&&previous.mode===mode&&!previous.paused&&!endShown)setPaused(false);
+  confirmFocus?.focus?.();confirmFocus=null;
+}
+function exportSavedGame() {
+  const saved=readSoloSave(browserStorage());if(!saved.raw)return;
+  const url=URL.createObjectURL(new Blob([saved.raw],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download='hollow-pines-solo-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function resetTracking() {
   eventSeen.clear(); fxSeen.clear(); playerMemory.clear(); smoothPlayers.clear(); demoBrains.clear();
   accumulator = 0; damageFlash = 0; hudClock = 1; endShown = false; endAt = 0; peerListStamp = ''; hintsMuted = false;
@@ -104,6 +175,7 @@ function makePreview() {
   Sim.addPlayer(state, 'preview', '守夜人');
   state.players.preview.angle = 1.2;
   localId = 'preview'; mode = 'menu'; paused = false;
+  activeRunId=null;pendingNewGame=null;show('new-game-confirm',false);
   state.events.forEach(e => eventSeen.add(e.id));
   show('menu', true); show('hud', false); show('touch-controls', false); show('pause-menu', false); show('end-screen', false);
   show('room-badge', false); show('map-panel', false); mapOpen = false;
@@ -118,6 +190,8 @@ async function stopSession() {
 }
 function beginGame(nextMode) {
   mode = nextMode; paused = false; document.body.dataset.mode = mode;
+  if(mode!=='solo')activeRunId=null;
+  pendingNewGame=null;show('new-game-confirm',false);
   document.body.classList.add('is-playing');
   resetTracking(); show('menu', false); show('hud', true); show('pause-menu', false);
   syncInputLayout(); show('touch-controls', narrowScreen()); show('room-badge', mode === 'online' || mode === 'demo');
@@ -127,13 +201,40 @@ function beginGame(nextMode) {
   renderer.resize?.();
   text('menu-message', '');
 }
-async function startSolo() {
+async function startSolo(options={}) {
+  const saved=readSoloSave(browserStorage());
+  if(options.replace!==true&&(saved.raw||saved.record)){requestNewGame();return false;}
   await stopSession();
   localId = 'local'; syncWorld(selectedSeed()); state = Sim.createState(world.seed); Sim.addPlayer(state, localId, inputName());
+  activeRunId=crypto.randomUUID?.()||`solo-${Date.now()}-${crypto.getRandomValues(new Uint32Array(1))[0]}`;
+  expectedSaveRaw=saved.raw;
   beginGame('solo'); status('独行模式 · 本地生存', 'solo');
-  toast('先检查小屋物资。燃油在西北营地，保险丝在东南货车。', 5200);
+  const savedStart=checkpointSolo('start');
+  if(savedStart.ok)toast('先检查小屋物资。旅程会自动保存，刷新后可继续。', 5200);
+  return true;
+}
+async function continueSolo() {
+  const saved=refreshSaveMenu();if(!saved.record){visibleError('没有可继续的单人记录。');return false;}
+  await stopSession();
+  const r=saved.record;localId=r.playerId;syncWorld(r.state.seed);state=r.state;
+  activeRunId=r.runId;expectedSaveRaw=saved.raw;
+  beginGame('solo');
+  renderer.restoreState(state,localId);
+  // Avoid replaying old pickups, enemy warnings or gunshots after a refresh.
+  state.events.forEach(e=>eventSeen.add(e.id));state.fx.forEach(f=>fxSeen.add(f.id));
+  const p=player();playerMemory.set(p.id,{hp:p.hp,reload:p.reload,light:p.light});
+  touch.aimAngle=p.angle;touch.aimLatched=true;
+  savePreference('hollow-pines-seed',state.seed);status('独行模式 · 旅程已恢复','solo');
+  if(['won','lost'].includes(state.phase))checkpointSolo('restore');
+  else {
+    setPaused(true);
+    text('pause-detail',saved.source==='backup'?'已恢复备份。时间与威胁停留在记录时刻，准备好后继续。':'已回到离开时的林区。时间没有流逝，准备好后继续。');
+  }
+  updateHUD();
+  return true;
 }
 async function startDemo() {
+  if(mode==='solo'&&!checkpointSolo('switch').ok){setPaused(true);return false;}
   await stopSession();
   localId = 'demo-guide'; syncWorld(selectedSeed()); state = Sim.createState(world.seed,{cycle:{startHour:17.2}});
   Sim.addPlayer(state, localId, '余烬 · 演示 AI'); Sim.addPlayer(state, 'demo-partner', '白桦 · 演示 AI');
@@ -141,9 +242,11 @@ async function startDemo() {
   text('room-code-display', '演示 AI'); text('demo-label', '自动演示 · AI 同伴');
   toast('AI 自动演示 · 从暮色走入深夜。真实联机请创建或加入房间。', 6200);
 }
-async function returnMenu() {
+async function returnMenu(options={}) {
+  if(mode==='solo'&&options.discard!==true&&!checkpointSolo('exit').ok){setPaused(true);return false;}
   await stopSession(); resetTracking(); makePreview(); audio.setPaused(true);
   status('可离线独行 · 在线联机需网络连接', 'offline');
+  refreshSaveMenu();return true;
 }
 function setPaused(value) {
   if (mode === 'menu' || endShown) return;
@@ -151,6 +254,10 @@ function setPaused(value) {
   show('pause-menu', paused); show('touch-controls', !paused && !mapOpen && !endShown && narrowScreen());
   text('pause-detail', mode === 'online' ? '联机房间仍在运行。你的角色会停在原地。' : '时间已暂停。稍作呼吸，再继续前行。');
   text('restart',mode==='online'?'退出房间并返回大厅':'重新开始本局');
+  text('back-menu',mode==='solo'?'保存并返回主菜单':'返回主菜单');
+  show('save-now',mode==='solo');show('pause-save-status',mode==='solo');show('leave-unsaved',mode==='solo'&&!saveStatus.ok);
+  if(paused&&mode==='solo')checkpointSolo('pause');
+  if(mode==='online')text('pause-detail','联机房间仍在运行，你的角色停在原地。本地单人存档不会改变。');
   if (paused && session) session.sendInput({...neutral(),angle:player()?.angle??1.55});
 }
 
@@ -180,6 +287,7 @@ function networkStatus(data) {
 }
 async function connectRoom(kind, code = '', name = inputName()) {
   if (connecting) return null;
+  if(mode==='solo'&&!checkpointSolo('switch').ok){setPaused(true);return null;}
   await stopSession();
   const generation = connectGeneration;
   localIsHost = kind === 'host';
@@ -263,6 +371,14 @@ function rawInput(consume = true) {
 function pulse(key) { if (mode !== 'menu' && !paused && !endShown && !mapOpen) pulses[key] = true; }
 const controlCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight','KeyE','KeyR','KeyF','KeyQ','Digit1','Digit2','Digit3','Escape','KeyM']);
 window.addEventListener('keydown', e => {
+  if(pendingNewGame){
+    if(e.code==='Escape'){e.preventDefault();cancelNewGame();return;}
+    if(e.code==='Tab'){
+      e.preventDefault();const first=$('new-game-cancel'),last=$('new-game-accept');
+      (document.activeElement===first?last:first)?.focus();return;
+    }
+    if(e.code!=='Enter'&&e.code!=='Space')e.preventDefault();return;
+  }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
     if (e.code === 'Enter' && e.target.id === 'room-code') { e.preventDefault(); connectRoom('join', e.target.value); }
     if (e.code === 'Escape') e.target.blur();
@@ -281,10 +397,12 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyM') toggleMap();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
-window.addEventListener('blur', stopActiveInput);
-window.addEventListener('pagehide', stopActiveInput);
-document.addEventListener('visibilitychange', () => { if(document.hidden)stopActiveInput(); });
-const canControl=()=>mode!=='menu'&&!paused&&!endShown&&!mapOpen&&!document.hidden;
+window.addEventListener('blur', () => { stopActiveInput();checkpointSolo('background'); });
+window.addEventListener('pagehide', () => { stopActiveInput();checkpointSolo('background'); });
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){stopActiveInput();if(mode==='solo'&&!endShown)setPaused(true);else checkpointSolo('background');}
+});
+const canControl=()=>mode!=='menu'&&!paused&&!endShown&&!mapOpen&&!pendingNewGame&&!document.hidden;
 const capture=(el,id)=>{try{el.setPointerCapture(id);}catch(_){}};
 const release=(el,id)=>{if(id!=null&&el.hasPointerCapture?.(id)){try{el.releasePointerCapture(id);}catch(_){}}};
 canvas.addEventListener('pointerdown',e=>{
@@ -376,7 +494,9 @@ function holdButton(id,field){
 }
 holdButton('touch-fire','firing');holdButton('touch-sprint','sprint');
 const bind=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn);};
-bind('play-solo',startSolo);bind('watch-demo',startDemo);bind('create-room',()=>connectRoom('host'));
+bind('play-solo',()=>startSolo());bind('continue-solo',continueSolo);bind('watch-demo',startDemo);bind('create-room',()=>connectRoom('host'));
+bind('new-game-cancel',cancelNewGame);bind('new-game-accept',()=>startSolo({replace:true}));bind('export-save',exportSavedGame);
+bind('save-now',()=>checkpointSolo('manual'));bind('leave-unsaved',()=>returnMenu({discard:true}));bind('end-leave-unsaved',()=>returnMenu({discard:true}));
 bind('join-room',()=>{const code=String($('room-code')?.value||'').trim();if(!code){visibleError('先输入同伴给你的房间码。');$('room-code')?.focus();return;}connectRoom('join',code);});
 bind('copy-room',copyRoom);bind('resume',()=>setPaused(false));bind('pause-toggle',()=>setPaused(!paused));
 bind('restart',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo());
@@ -384,11 +504,11 @@ bind('back-menu',returnMenu);bind('end-back-menu',returnMenu);bind('end-restart'
 bind('touch-interact',()=>pulse('interact'));bind('touch-reload',()=>pulse('reload'));bind('touch-med',()=>pulse('useMed'));bind('touch-light',()=>pulse('flashlight'));
 bind('touch-weapon',()=>{const w=player()?.weapon||'shotgun';selectedWeapon=w==='shotgun'?'axe':w==='axe'?'flare':'shotgun';});
 function updateSoundButton(){const e=$('sound-toggle');if(e){e.classList.toggle('is-muted',!audio.enabled);e.setAttribute('aria-pressed',String(audio.enabled));e.setAttribute('aria-label',audio.enabled?'关闭声音':'开启声音');e.title=audio.enabled?'关闭声音':'开启声音';}text('sound-label',audio.enabled?'声音开启':'声音关闭');}
-$('quality-select')?.addEventListener('change',e=>{renderer.setQuality?.(e.target.value);localStorage.setItem('hollow-pines-quality',e.target.value);});
-const savedQuality=localStorage.getItem('hollow-pines-quality')||'auto';if($('quality-select'))$('quality-select').value=savedQuality;renderer.setQuality?.(savedQuality);
-let pixelStyle=localStorage.getItem('hollow-pines-pixel')!=='false';
+$('quality-select')?.addEventListener('change',e=>{renderer.setQuality?.(e.target.value);savePreference('hollow-pines-quality',e.target.value);});
+const savedQuality=preference('hollow-pines-quality')||'auto';if($('quality-select'))$('quality-select').value=savedQuality;renderer.setQuality?.(savedQuality);
+let pixelStyle=preference('hollow-pines-pixel')!=='false';
 function updatePixelStyle(){renderer.setPixelStyle?.(pixelStyle);const b=$('pixel-toggle');if(b){b.textContent=pixelStyle?'像素':'清晰';b.setAttribute('aria-pressed',String(pixelStyle));b.title=pixelStyle?'真实 3D · 像素呈现，点击切换清晰':'真实 3D · 清晰呈现，点击切换像素';}}
-bind('pixel-toggle',()=>{pixelStyle=!pixelStyle;localStorage.setItem('hollow-pines-pixel',String(pixelStyle));updatePixelStyle();});updatePixelStyle();
+bind('pixel-toggle',()=>{pixelStyle=!pixelStyle;savePreference('hollow-pines-pixel',pixelStyle);updatePixelStyle();});updatePixelStyle();
 document.querySelectorAll('[data-preview-hour]').forEach(b=>b.addEventListener('click',()=>{if(mode!=='menu')return;previewHour=Number(b.dataset.previewHour);state.time=0;state.cycle={...state.cycle,startHour:previewHour};document.querySelectorAll('[data-preview-hour]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));text('chapter-time',previewHour===15?'午后 · 环境预览':'深夜 · 环境预览');}));
 bind('sound-toggle',()=>{audio.setEnabled(!audio.enabled);updateSoundButton();});
 bind('fullscreen-toggle',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){toast('当前浏览器不支持全屏，请横屏游玩。');}});
@@ -541,7 +661,7 @@ function updateHUD(){
   }
   updateRoster();
   if(state.phase==='won'||state.phase==='lost'){
-    if(!endShown){endShown=true;endAt=performance.now();clearControls();show('end-screen',true);show('touch-controls',false);text('end-title',state.phase==='won'?'黎明之前，你们活了下来。':'森林收走了最后一束光。');text('end-detail',state.phase==='won'?`生还用时 ${Math.floor(secs/60)} 分 ${secs%60} 秒 · 击退 ${state.stats?.kills||0} 个暗影`:`坚持了 ${Math.floor(secs/60)} 分 ${secs%60} 秒。把同伴留在光里，下一次会走得更远。`);text('end-restart',mode==='online'?'返回大厅':'再次进入森林');}
+    if(!endShown){endShown=true;endAt=performance.now();clearControls();show('pause-menu',false);show('end-screen',true);show('touch-controls',false);text('end-title',state.phase==='won'?'黎明之前，你们活了下来。':'森林收走了最后一束光。');text('end-detail',state.phase==='won'?`生还用时 ${Math.floor(secs/60)} 分 ${secs%60} 秒 · 击退 ${state.stats?.kills||0} 个暗影`:`坚持了 ${Math.floor(secs/60)} 分 ${secs%60} 秒。把同伴留在光里，下一次会走得更远。`);text('end-restart',mode==='online'?'返回大厅':'再次进入森林');checkpointSolo('ending');}
   }
   if(mapOpen)drawMap();
 }
@@ -622,7 +742,7 @@ function frame(now){
   if(state){
     sampleFrameAim();
     if(mode==='menu'){state.time+=dt;document.body.dataset.dayPhase=Sim.environmentAt(state).phase;}
-    else if((mode==='solo'||mode==='demo')&&!paused&&!endShown){
+    else if((mode==='solo'||mode==='demo')&&!paused&&!endShown&&!document.hidden){
       accumulator=Math.min(accumulator+dt,.25);
       while(accumulator>=1/60){
         const inputs={};
@@ -631,6 +751,7 @@ function frame(now){
         Sim.step(state,inputs,1/60);accumulator-=1/60;
       }
       processStateFeedback();
+      if(mode==='solo'&&now>=nextSaveAt)checkpointSolo('auto');
     }else if(mode==='online'&&session){session.sendInput(rawInput(true));session.update?.(dt);}
     const drawState=interpolateState(dt),p=drawState?.players?.[localId];
     let aim;
@@ -650,14 +771,16 @@ function frame(now){
 if($('world-seed'))$('world-seed').value=String(startSeed);
 bind('new-forest',()=>{if(mode!=='menu')return;const a=new Uint32Array(1);crypto.getRandomValues(a);$('world-seed').value=String(a[0]||1);resetTracking();makePreview();toast('已重新生成林区 · 地形、林道与植被使用新种子。');});
 $('world-seed')?.addEventListener('change',()=>{if(mode==='menu'){resetTracking();makePreview();}});
-const savedName=localStorage.getItem('hollow-pines-name');if(savedName&&$('player-name'))$('player-name').value=savedName;
+const savedName=preference('hollow-pines-name');if(savedName&&$('player-name'))$('player-name').value=savedName;
 const initialParams=new URLSearchParams(location.search);if(initialParams.get('room')&&$('room-code')){$('room-code').value=initialParams.get('room').toUpperCase();status('邀请已就绪 · 输入名字后加入房间','invite');}
 window.addEventListener('resize',()=>{stopActiveInput();syncInputLayout();renderer.resize?.();if(mode!=='menu')show('touch-controls',!paused&&!endShown&&!mapOpen&&narrowScreen());if(mapOpen)drawMap();});
-window.addEventListener('beforeunload',()=>{try{session?.close();}catch(_){}});
-syncInputLayout();makePreview();updateSoundButton();
+window.addEventListener('beforeunload',()=>{stopActiveInput();checkpointSolo('background');try{session?.close();}catch(_){}});
+window.addEventListener('storage',e=>{if(e.key===SAVE_KEY||e.key===BACKUP_KEY){if(mode==='menu')refreshSaveMenu();else if(mode==='solo')nextSaveAt=0;}});
+syncInputLayout();makePreview();refreshSaveMenu();updateSoundButton();
 window.__game={
   get state(){return state;},get world(){return world;},get mode(){return mode;},get playerId(){return localId;},get renderer(){return renderer;},get network(){return session;},
-  startSolo,startDemo,hostRoom:(name)=>connectRoom('host','',name||inputName()),joinRoom:(code,name)=>connectRoom('join',code,name||inputName()),stop:returnMenu,
+  startSolo,continueSolo,startDemo,hostRoom:(name)=>connectRoom('host','',name||inputName()),joinRoom:(code,name)=>connectRoom('join',code,name||inputName()),stop:returnMenu,
+  saveSolo:()=>checkpointSolo('manual'),saveInfo:()=>({status:saveStatus.status,ok:saveStatus.ok,savedAt:saveStatus.record?.savedAt||null,runId:activeRunId}),
   pause:()=>setPaused(true),resume:()=>setPaused(false),
   input:(value,seconds=1)=>{debugInput={...value};debugUntil=performance.now()+Math.max(0,seconds)*1000;},
   camera:(x,y)=>{cameraOverride=x==null?null:{x,y};},

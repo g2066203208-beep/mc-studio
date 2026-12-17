@@ -15,4 +15,4 @@ http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
   res.end(req.method==='HEAD'?undefined:data);
  }catch{res.writeHead(404);res.end('Not found');}
-}).listen(port,'0.0.0.0',()=>console.log('Hollow Pines 0.3: http://localhost:'+port+'/'));
+}).listen(port,'0.0.0.0',()=>console.log('Hollow Pines: http://localhost:'+port+'/'));
