@@ -43,8 +43,9 @@ public final class MarketShelfClient {
      quad(v,p,.098f,.098f,spr.getU1(),spr.getV0(),light,overlay);
      quad(v,p,-.098f,.098f,spr.getU0(),spr.getV0(),light,overlay);
     }
-    // The price is anchored to this item's pose, never to the shelf's trim.
-    pose.translate(0,.152,.096);
+    // Keep the price associated with this slot but ahead of the stocked mesh and under the shelf board.
+    // Thick 3D foods and the new deeper side profile would otherwise obscure it from a normal viewing height.
+    pose.translate(0,.103,.243);
     var coin=BuiltInRegistries.ITEM.getOptional(PRICE_COIN).orElse(null);
     final int labelLight=LightTexture.pack(14,10);
     if(coin!=null){
