@@ -85,6 +85,10 @@ public final class TownResidentDay {
      w.isOnFire()||w.getHealth()<w.getMaxHealth()*.45f)return "现在不方便，过会儿再聊。";
   return "";
  }
+ public static boolean arrivedForSquad(Walker w){
+  var r=LOADED.get(w.getUUID());
+  return r!=null&&r.npc==w&&!r.resting&&!w.isSleeping()&&r.arrived>=0&&r.meeting!=null&&r.meeting.closerToCenterThan(w.position(),1.25);
+ }
  public static boolean ownsMotion(Walker w){var r=LOADED.get(w.getUUID());return r!=null&&r.npc==w&&r.busy;}
  private static boolean safeStand(ServerLevel l,BlockPos p){
   if(!l.hasChunkAt(p)||!l.isEmptyBlock(p)||!l.isEmptyBlock(p.above()))return false;

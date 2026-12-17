@@ -164,7 +164,7 @@ public final class HouseInspection{
    say(p,"已接单。可以在该地块放置方块，并拆回自己刚放的方块。");return;
   }
   if(p.getUUID().equals(curr.worker)&&off.is(Items.PAPER)){
-   curr.placed.clear();record.jobs.put(chunk.toLong(),curr.drop());record.setDirty();
+   curr.placed.clear();record.jobs.put(chunk.toLong(),curr.drop());record.setDirty();LifeSquad.taskFinished(l,p.getUUID(),at);
    say(p,"已退出委托。已施工方块留在现场，托管款没有支付，其他人可以接单。");return;
   }
   if(!p.getUUID().equals(curr.worker)||!off.isEmpty()){say(p,"由接单人清空副手，在室内检查后提交验收。");return;}
@@ -174,7 +174,7 @@ public final class HouseInspection{
   if(!mistakes.isEmpty()){report(p,curr.use,result);return;}
   if(inspection.workCount()<12){say(p,"这间客房或住宅本身还没有足够的新施工，不能拿其他位置的工程结账。");return;}
   if(!reward(p,curr.pay)){say(p,"验收合格，但背包放不下工钱，未结账。");return;}
-  record.jobs.put(chunk.toLong(),curr.close());record.setDirty();
+  record.jobs.put(chunk.toLong(),curr.close());record.setDirty();LifeSquad.taskFinished(l,p.getUUID(),at);
   if(curr.municipal)PlayerLandRegistry.finishMunicipal(l,chunk,curr.town);
   say(p,"现场验收合格，收到 "+curr.pay+" 天使币。");
  }

@@ -24,6 +24,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import dev.realwalkers.territory.TownResidentDay;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** An invitation and a destination, not a leash. TownResidentDay still owns the resident. */
 @EventBusSubscriber(modid="realwalkers")
@@ -86,7 +87,9 @@ public final class LifeSquad {
    rows.add(Component.literal("先在阵营办事大厅的登记柜台注册。"));
    rows.add(Component.literal("当面右键居民谈合同；副手拿书再右键同一人签约。"));
    rows.add(Component.literal("右键空气看名单；在自己接单的工地蹲下右键叫队友。"));
-   rows.add(Component.literal("蹲下右键空气取消邀约；蹲下右键队友解约。"));
+   rows.add(Component.literal("任务验收或收工后各自恢复日程；次日不必重签。"));
+   rows.add(Component.literal("副手小队手册，主手拿建材，蹲下右键已签工匠托运。"));
+   rows.add(Component.literal("工匠到岗后手持手册右键取材；也可空主手持副手手册退回。"));
   }
   @Override public InteractionResultHolder<ItemStack> use(Level l,net.minecraft.world.entity.player.Player p,InteractionHand h){
    var item=p.getItemInHand(h);if(h!=InteractionHand.MAIN_HAND||p.isSpectator())return InteractionResultHolder.pass(item);
@@ -188,8 +191,36 @@ public final class LifeSquad {
   if(e.getFace()!=Direction.UP||p.distanceToSqr(Vec3.atCenterOf(q))>36||!safe(l,q)){say(p,"选脚下附近、有落脚空间的地面。");return;}
   if(!HouseInspection.squadTaskAt(l,q,p.getUUID())){say(p,"只有你已接单、尚未结算的建房工地才能叫队友帮忙。平时要玩，就亲自去找队友。");return;}
   if(g.appointment!=null&&g.appointment.closes>l.getGameTime()){say(p,"已有一个约定，手册蹲下右键空气可以先取消。");return;}
-  g.appointment=new Appointment(q.immutable(),l.getGameTime()+LifeSquadRules.MAX_WAIT,null,true);
+  long tidal=Math.floorMod(l.getDayTime(),24000);
+  if(tidal<650||tidal>=12300){say(p,"夜间不上工，工匠已收工。");return;}
+  g.appointment=new Appointment(q.immutable(),l.getGameTime()+Math.min(LifeSquadRules.MAX_WAIT,12300-tidal),null,true);
   d.setDirty();say(p,"已在委托工地 "+q.toShortString()+" 发出帮工邀请。附近工匠须在上班日且任务合适，忙或累会拒绝。");
+ }
+ static boolean signed(ServerLevel l,UUID host,UUID member){
+  if(!local(l))return false;
+  var g=data(l).groups.get(host);
+  return g!=null&&g.registration!=null&&g.people.get(member)!=null&&g.people.get(member).contract()!=null;
+ }
+ static boolean activeJob(ServerLevel l,UUID host,BlockPos near){
+  var g=data(l).groups.get(host);var a=g==null?null:g.appointment;
+  return a!=null&&a.task&&l.getGameTime()<a.closes&&a.at.closerThan(near,6)&&HouseInspection.squadTaskAt(l,a.at,host);
+ }
+ static void taskFinished(ServerLevel l,UUID host,BlockPos at){
+  var d=data(l);var g=d.groups.get(host);
+  if(g==null||g.appointment==null||!g.appointment.task||!new ChunkPos(g.appointment.at).equals(new ChunkPos(at)))return;
+  g.appointment=null;d.setDirty();
+  if(l.getPlayerByUUID(host) instanceof ServerPlayer p)say(p,"这次建房小队收工。队友恢复自己的日程，合同和队籍保留。");
+ }
+ @SubscribeEvent public static void clearAtNight(ServerTickEvent.Post e){
+  var s=e.getServer();if(s.getTickCount()%40!=0)return;var l=s.overworld();
+  long time=Math.floorMod(l.getDayTime(),24000);
+  var d=data(l);for(var entry:d.groups.entrySet()){
+   var g=entry.getValue();var a=g.appointment;if(a==null)continue;
+   if(l.getGameTime()>=a.closes||a.task&&(time>=12300||time<650)){
+    g.appointment=null;d.setDirty();var player=l.getPlayerByUUID(entry.getKey());
+    if(player instanceof ServerPlayer p)say(p,"今天的集合结束。队友按自己的作息回家，队籍保留。");
+   }
+  }
  }
  private static boolean safe(ServerLevel l,BlockPos p){
   if(!l.isInWorldBounds(p)||!l.hasChunkAt(p))return false;
