@@ -1,5 +1,11 @@
 # 枯松林 · 接续进度
 
+## 2026-12-17 21:34 · #215 双尺度林地像素图集
+
+- 原head 46b8494403c4a5479e0272020a04b490803c03fa 的真实预检 [50054679378](https://github.com/g2066203208-beep/mc-studio/actions/runs/50054679378) success；下载[65件原始产物17117456613](https://github.com/g2066203208-beep/mc-studio/actions/runs/50054679378/artifacts/17117456613)，ZIP SHA256 a5e8b019e560011f518aae710a24db8f16f3790f2c478be86ba388fdec094cd5。合并测试 SHA d747d15a4cc7e95d568922badc073e387879a4ad，81项Chromium、errors=[]、真实双context WebRTC PASS（远端124.88，物资一次领取）、22动作帧，步行123.07单位，斧击0.0033–0.5533秒。四敌人诊断直接新增像素均0；同fixture SwiftShader 12样本模板开关中位数133.35/133.40ms，非硬件或版本间性能对照。
+- 实际逐图审看固定森林昼夜和横竖手机：枝簇比上一稿分段更明显、无明显细高刀片，仍像大块多边形，人物被树干挡住；林地地表近处为大面积平色像素块，缺少可读针叶/碎石小尺度。未达最终美术要求，不直接合并。新图集沿用原512宏观颜色分类与树位置、道路优先，运行时在一张1024 nearest RGBA图集中生成成对短划、苔藓边缘、路面碎石，至少半数子像素保留原宏观颜色，不新增绘制通道或运行时采样，纹理显存预算由1MiB增至4MiB（无mip）。高低档共享，旧512测试哈希保留，新增1024确定性/有限色板/变化比例回归。新head真实WebGL和手机图尚未验收，不能声称美术或帧率改善。
+- main核实cbf3dbe07eeb2f237f2d6016f6a5d8b41e0feb5e，#215比main领先5提交且无冲突；生产49993204896 route/hollow-quick/deploy均success，Pages artifact17088257910仍可下载。本轮web与curl直连build-info失败（DNS6）；不能继承历史线上验收。未触发生产发布，未取消Actions；下轮取得新真实图及CI，再审查美术/性能并合并批次。实体手机、跨网络四人未测。
+
 ## 2026-12-17 20:35 · #215 上层针簇几何回归修复
 
 - 核对 main `cbf3dbe07eeb2f237f2d6016f6a5d8b41e0feb5e`、唯一开放 Hollow PR #215 原 head `07ed65294865637d68dacba08931c77fc659b074`。实际预检 [50043201789](https://github.com/g2066203208-beep/mc-studio/actions/runs/50043201789) **failure**：Node 24/25，world3d-geometry.test.mjs:241 原 compactness > .025 断言失败；未进入 Chromium/WebRTC，也未产出视觉 artifact。正式发布 49993204896 仍为 success，Pages artifact 17088257910 未过期；检查时 Actions queued/in_progress 均为0。web和curl均无法读取正式 build-info（curl DNS 6），不继承之前在线检查作为当次结果。

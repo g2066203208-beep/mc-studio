@@ -325,8 +325,8 @@ function makeForest(group,world,mats,wind){
  makeHorizonForest(group,world,mats,leaf.map);
  return leaf;
 }
-export function terrainPalette(world){
- const size=512,data=new Uint8Array(size*size*4),litter=new Float32Array(size*size);
+export function terrainPalette(world,{detail=false}={}){
+ const size=512,scale=detail?2:1,atlasSize=size*scale,data=new Uint8Array(atlasSize*atlasSize*4),litter=new Float32Array(size*size);
  // Original dry-needle aprons around actual trunks. Stamp bounded local areas once;
  // no new geometry, lights, per-frame CPU work, or tree-by-texel global search.
  const sx=size/world.width,sy=size/world.height;
@@ -353,13 +353,27 @@ export function terrainPalette(world){
   let band=cluster<.32?0:cluster<.50?1:cluster<.67?2:3;
   if(set===1&&border<-8&&band===0)band=1;
   if(set===3&&litter[i]>.75&&band>0)band--;
-  data.set(palettes[set][band],i*4);
+  if(!detail){data.set(palettes[set][band],i*4);continue;}
+  // Two authored scales in one nearest-filtered atlas. Keep the macro
+  // terrain classification, and break the large flat patches into small
+  // connected dry-needle strokes, moss edges and road gravel. The paired
+  // texels share a cell-level seed, not independent white noise.
+  const packet=hash(Math.floor(px/3),Math.floor(py/2),world.seed+317+set*19);
+  const phase=(px+py+Math.floor(packet*4))&1;
+  const active=packet<(set===3?.68:set===1?.42:.52);
+  const minBand=set===1&&border<-8?1:0;
+  const alternate=band===minBand?band+1:band===3?band-1:band+(packet<.24?1:-1);
+  for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){
+   const mark=set===3?dy===phase:set===1||set===4?(dx===phase&&dy===1-phase):dx===phase;
+   const shade=active&&mark?Math.max(minBand,alternate):band;
+   data.set(palettes[set][shade],((py*2+dy)*atlasSize+px*2+dx)*4);
+  }
  }
- const map=dataTexture(data,size,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;
+ const map=dataTexture(data,atlasSize,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;
 }
 function groundMesh(group,world,mats){
  const terrain=new THREE.Group();terrain.name='terrain-raycast-chunks';group.add(terrain);
- const width=world.width*SCALE,depth=world.height*SCALE,size=16,terrainMaterial=new THREE.MeshLambertMaterial({map:terrainPalette(world),color:0xffffff});
+ const width=world.width*SCALE,depth=world.height*SCALE,size=16,terrainMaterial=new THREE.MeshLambertMaterial({map:terrainPalette(world,{detail:true}),color:0xffffff});
  function chunk(cx,cz,w,d,segments){const geo=new THREE.PlaneGeometry(w,d,segments,segments);geo.rotateX(-PI/2);const p=geo.attributes.position,normals=new Float32Array(p.count*3),colors=new Float32Array(p.count*3),color=new THREE.Color(),normal=new THREE.Vector3();
   for(let i=0;i<p.count;i++){const wx=p.getX(i)+cx,wz=p.getZ(i)+cz,x=wx/SCALE+world.width/2,y=wz/SCALE+world.height/2,hit=pathDistance(world,x,y),n=noise(x/120,y/120,world.seed);p.setXYZ(i,wx,height(world,x,y),wz);color.setRGB(.29+n*.22,.40+n*.22,.27+n*.19);const path=clamp(1-hit/27,0,1);color.lerp(new THREE.Color(.48,.39,.28),path*.72);if(insideBuilding(world,x,y))color.setRGB(.29,.31,.25);colors.set([color.r,color.g,color.b],i*3);const e=5;normal.set((height(world,x-e,y)-height(world,x+e,y))/(2*e*SCALE),1,(height(world,x,y-e)-height(world,x,y+e))/(2*e*SCALE)).normalize();normals.set(normal.toArray(),i*3);geo.attributes.uv.setXY(i,(wx+width/2)/width,(depth/2-wz)/depth);}
   geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setAttribute('normal',new THREE.BufferAttribute(normals,3));geo.computeBoundingSphere();return geo;

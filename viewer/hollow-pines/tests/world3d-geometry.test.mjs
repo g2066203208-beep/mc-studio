@@ -282,3 +282,26 @@ test('directional needle atlas is deterministic, opaque and nearest-sampled', ()
  assert.equal(colors.size,5,'five discrete recess/body/tip colors');
  a.dispose();b.dispose();
 });
+
+
+test('two-scale ground atlas preserves macro classes and adds bounded connected pixel detail', () => {
+ const w=simulation.createWorld(73013),base=assets.terrainPalette(w),fine=assets.terrainPalette(w,{detail:true}),repeat=assets.terrainPalette(w,{detail:true});
+ assert.equal(fine.image.width,1024);assert.equal(fine.image.height,1024);
+ assert.equal(fine.minFilter,THREE.NearestFilter);assert.equal(fine.magFilter,THREE.NearestFilter);
+ assert.equal(fine.colorSpace,THREE.SRGBColorSpace);assert.deepEqual(fine.image.data,repeat.image.data);
+ const a=base.image.data,b=fine.image.data;
+ const colors=new Set(),key=(data,i)=>data.slice(i,i+4).join(',');
+ for(let i=0;i<a.length;i+=4)colors.add(key(a,i));
+ let changed=0;
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+  const k=key(a,(y*512+x)*4);let same=0;
+  for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){
+   const i=((y*2+dy)*1024+x*2+dx)*4,q=key(b,i);
+   assert.equal(b[i+3],255);assert(colors.has(q),'only the authored finite terrain palette');
+   if(q===k)same++;else changed++;
+  }
+  assert(same>=2,'each microtile retains at least half of its original macro color');
+ }
+ assert(changed>b.length/4*.05&&changed<b.length/4*.35,'visible detail without pervasive speckle');
+ base.dispose();fine.dispose();repeat.dispose();
+});
