@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 
 public final class GodoneOriginScreen extends Screen {
     private record Card(GodoneOrigin.Kind kind,String id,String name,String icon,int tone,String story){}
-    private static final int CREAM=0xffefdfb4,INK=0xffe9ece0,MUTED=0xffafbec2;
+    private static final int CREAM=0xfff2dcb0,INK=0xffefe0c3,MUTED=0xffbeaa98;
     private final Screen back;
     private final Consumer<GodoneOrigin.Choice> submit;
     private final List<Card> cards;
@@ -32,9 +32,9 @@ public final class GodoneOriginScreen extends Screen {
         cards=List.copyOf(list);
     }
     @Override protected void init(){
-        W=Math.min(610,width-20);left=(width-W)/2;
+        W=Math.min(550,width-20);left=(width-W)/2;
         cardW=Math.max(16,(W-7*4)/8);cardH=Math.max(45,Math.min(Math.round(cardW*1.85f),height-108));
-        rowY=Math.max(35,(height-cardH-88)/2);infoY=rowY+cardH+11;
+        rowY=Math.max(30,(height-cardH-73)/2);infoY=rowY+cardH+9;
         int rowX=(width-(8*cardW+28))/2;
         for(int i=0;i<cards.size();i++){
             var c=cards.get(i);
@@ -60,44 +60,55 @@ public final class GodoneOriginScreen extends Screen {
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt){
             int x=getX(),y=getY(),w=getWidth(),h=getHeight();
             boolean on=card!=null&&picked==card,hover=isHoveredOrFocused();
-            int tone=card==null?CREAM:card.tone,edge=on||hover?tone:0xff637771;
+            int tone=card==null?CREAM:card.tone,edge=on?0xfff1c878:hover?0xffcca573:0xff86644f;
             g.fill(x+1,y+3,x+w+1,y+h+4,0x8d02080d);
             if(card!=null){
-                float targetX=isHovered()?-16*net.minecraft.util.Mth.clamp((my-(y+h*.5f))/(h*.5f),-1,1):0;
-                float targetY=isHovered()?22*net.minecraft.util.Mth.clamp((mx-(x+w*.5f))/(w*.5f),-1,1):0;
+                float targetX=isHovered()?-11*net.minecraft.util.Mth.clamp((my-(y+h*.5f))/(h*.5f),-1,1):0;
+                float targetY=isHovered()?14*net.minecraft.util.Mth.clamp((mx-(x+w*.5f))/(w*.5f),-1,1):0;
                 tiltX+=(targetX-tiltX)*.22f;tiltY+=(targetY-tiltY)*.22f;
-                lift+=((hover?4:on?2:0)-lift)*.23f;
+                lift+=((hover?3:on?1:0)-lift)*.23f;
                 g.pose().pushPose();
                 g.pose().translate(x+w*.5,y+h*.5-lift,12);
                 g.pose().mulPose(Axis.XP.rotationDegrees(tiltX));
                 g.pose().mulPose(Axis.YP.rotationDegrees(tiltY));
                 g.pose().translate(-x-w*.5,-y-h*.5,0);
             }
-            g.fill(x,y,x+w,y+h,0xff101720);
+            g.fill(x,y,x+w,y+h,0xff130e14);
             if(card!=null)g.pose().translate(0,0,1.25);
-            g.fill(x+1,y+1,x+w-1,y+h-1,card==null?(hover?0xff425457:0xff29383e):on?0xff354949:0xff26383f);
+            if(card==null)g.fillGradient(x+1,y+1,x+w-1,y+h-1,hover?0xff704b31:0xff4b342b,0xff291e24);
+            else g.fillGradient(x+1,y+1,x+w-1,y+h-1,on?0xff5a3d31:0xff3b2b2d,0xff201820);
             if(card!=null)g.pose().translate(0,0,1.25);
-            g.fill(x+2,y+1,x+w-2,y+2,edge);g.fill(x+2,y+h-2,x+w-2,y+h-1,0xff7e7a63);
-            g.fill(x+1,y+2,x+2,y+h-2,0xff65736d);g.fill(x+w-2,y+2,x+w-1,y+h-2,0xff434e53);
+            frame(g,x+1,y+1,x+w-1,y+h-1,edge,0xff5d453b);
             if(card!=null){
-                int midX=x+w/2, midY=y+h/2-5;
-                int med=Math.min(15,(w-7)/2);
-                g.fill(midX-med,midY-16,midX+med,midY+16,0xff1c2a32);
+                int midX=x+w/2, midY=y+h/2-3;
+                int slot=Math.min(15,(w-7)/2);
+                for(int dy=-slot;dy<slot;dy++){
+                    int cut=Math.max(0,4-Math.min(dy+slot,slot-1-dy));
+                    g.fill(midX-slot+cut,midY+dy,midX+slot-cut,midY+dy+1,0xff19141c);
+                }
                 g.pose().translate(0,0,1.25);
-                g.fill(midX-med+2,midY-17,midX+med-2,midY-16,edge);
-                g.fill(midX-med+2,midY+16,midX+med-2,midY+17,0xff5b6966);
-                g.fill(midX-3,y+8,midX+3,y+9,tone);g.fill(midX-1,y+6,midX+1,y+11,tone);
+                g.fill(midX-slot+4,midY-slot,midX+slot-4,midY-slot+1,0xff9b7150);
+                g.fill(midX-slot+4,midY+slot-1,midX+slot-4,midY+slot,0xff524033);
+                diamond(g,midX,y+8,on?tone:0xff92705c);
+                int ny=y+h-15;
+                g.fill(x+5,ny-4,x+w-5,ny-3,0xff664c40);
                 g.pose().translate(0,0,1.25);
                 g.flush();
                 GodoneOriginArt.emblem(g,card.icon,midX,midY,tone);
-                int ny=y+h-15;
-                g.fill(x+6,ny-4,x+w-6,ny-3,0xff788071);
                 var title=font.plainSubstrByWidth(card.name,w-6);
-                g.drawCenteredString(font,title,midX,ny,on?0xffffeed3:tone);
-                if(on)g.fill(midX-2,y+h-5,midX+2,y+h-3,tone);
+                g.drawCenteredString(font,title,midX,ny,on?CREAM:0xffd7c4ad);
+                if(on)g.fill(midX-3,y+h-4,midX+3,y+h-3,edge);
                 g.pose().popPose();
             }else g.drawCenteredString(font,getMessage(),x+w/2,y+(h-8)/2,active?tone:0xff78838c);
         }
+    }
+    private static void diamond(GuiGraphics g,int x,int y,int color){
+        g.fill(x,y-2,x+1,y+3,color);g.fill(x-1,y-1,x+2,y+2,color);g.fill(x-2,y,x+3,y+1,color);
+    }
+    private static void frame(GuiGraphics g,int x,int y,int right,int bottom,int lit,int shade){
+        g.fill(x+3,y,right-3,y+1,lit);g.fill(x+3,bottom-1,right-3,bottom,shade);
+        g.fill(x,y+3,x+1,bottom-3,lit);g.fill(right-1,y+3,right,bottom-3,shade);
+        for(int dx:new int[]{x+1,right-3})for(int dy:new int[]{y+1,bottom-3})g.fill(dx,dy,dx+2,dy+2,lit);
     }
     private int block(GuiGraphics g,String message,int x,int y,int max,int color){
         for(var line:font.split(Component.literal(message),max)){
@@ -110,16 +121,22 @@ public final class GodoneOriginScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float dt){
         seconds=(System.nanoTime()-opened)/1_000_000_000.0;
         GodoneOriginArt.hall(g,width,height,seconds,mx,my);
-        g.fill(0,0,width,32,0xe9121e25);g.fill(left,28,left+W,29,0xffb69d71);
-        g.drawString(font,"GODONE / 出生誓约",left,7,CREAM,false);
-        g.drawString(font,"从左到右选一份契约，再创建世界",left,17,MUTED,false);
-        int panelEnd=height-28, titleX=left+10;
-        g.fill(left,infoY,left+W,panelEnd,0xf51b2b34);
-        g.fill(left,infoY,left+W,infoY+1,0xffa39676);
-        int py=infoY+6,usable=Math.max(35,W-22);
+        int center=width/2;
+        int headingY=Math.max(4,rowY-34);
+        g.pose().pushPose();g.pose().translate(center,headingY,0);g.pose().scale(1.5f,1.5f,1);
+        g.drawCenteredString(font,"选择神明",0,0,CREAM);g.pose().popPose();
+        g.drawCenteredString(font,"出 生 誓 约",center,headingY+16,MUTED);
+        g.fill(left,headingY+20,center-33,headingY+21,0xff8f6851);
+        g.fill(center+33,headingY+20,left+W,headingY+21,0xff8f6851);
+        diamond(g,left+4,headingY+20,0xffc29969);diamond(g,left+W-5,headingY+20,0xffc29969);
+        int panelEnd=height-28, titleX=left+18;
+        g.fill(left+2,infoY+2,left+W+2,panelEnd+2,0x900a070e);
+        g.fillGradient(left,infoY,left+W,panelEnd,0xff332224,0xff201920);
+        frame(g,left+1,infoY+1,left+W-1,panelEnd-1,0xffaa8059,0xff65483d);
+        int py=infoY+7,usable=Math.max(35,W-35);
         if(picked==null){
             g.drawString(font,"选择开局阵营",titleX,py,CREAM,false);
-            block(g,"选中一张卡，会显示阵营、出生位置和复活规则。",titleX,py+12,usable,INK);
+            block(g,"点击上方卡牌，查看阵营背景、出生地点和复活规则。",titleX,py+12,usable,INK);
         }else{
             g.drawString(font,picked.name,titleX,py,picked.tone,false);
             py=block(g,picked.story,titleX,py+12,usable,INK)+2;
