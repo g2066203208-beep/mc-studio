@@ -61,6 +61,10 @@ public final class AngelOriginTutorial {
  static void markNew(ServerPlayer p,BlockPos arrival){
   if(enrolled(p))return;var n=new CompoundTag();n.putInt("Step",WAIT);n.putLong("Birth",arrival.asLong());
   put(p,n);
+  var scoreboard=p.getScoreboard();
+  var angels=scoreboard.getPlayerTeam("angel");
+  if(angels==null)angels=scoreboard.addPlayerTeam("angel");
+  scoreboard.addPlayerToTeam(p.getScoreboardName(),angels);
  }
  static void arriveLate(ServerPlayer p,ServerLevel heaven,BlockPos at){
   markNew(p,at);
@@ -136,13 +140,13 @@ public final class AngelOriginTutorial {
    if(stage==WAIT){friend.getNavigation().stop();friend.getLookControl().setLookAt(p,40,25);continue;}
    if(stage==WALK){
     if(!Handholding.guided(friend,p)){friend.getNavigation().stop();n.putInt("Step",WAIT);put(p,n);message(p,"弥尔","手松开了。走近点，右键我再一起走。");continue;}
-    if(finish.closerToCenterThan(p.position(),4.2)&&finish.closerToCenterThan(friend.position(),3.0)){
+    if(finish.closerToCenterThan(p.position(),3.1)&&finish.closerToCenterThan(friend.position(),3.0)){
      Handholding.releaseGuided(friend,p);friend.getNavigation().stop();n.putInt("Step",LISTEN);n.putInt("Line",0);n.putLong("NextLine",clock+15);put(p,n);
     }else lead(p,friend,finish,clock);
     continue;
    }
    var arch=actor(l,n,"Speaker");
-   if(arch==null)arch=spawn(p,l,n,"Speaker",ARCHANGEL,nearest(l,h.offset(1,3,-6),4));
+   if(arch==null)arch=spawn(p,l,n,"Speaker",ARCHANGEL,nearest(l,h.offset(1,1,8),4));
    if(arch==null||stage!=LISTEN||!p.hasLineOfSight(arch)||!p.closerThan(arch,22)||clock<n.getLong("NextLine"))continue;
    int line=n.getInt("Line");if(line>=SPEECH.length){n.putInt("Step",ACK);put(p,n);continue;}
    arch.getLookControl().setLookAt(p,35,20);arch.swing(InteractionHand.MAIN_HAND,true);
