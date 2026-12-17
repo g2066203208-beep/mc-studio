@@ -2,7 +2,7 @@
  * not a physical Android/iOS performance or operating-system certification. */
 const fs=require('node:fs'),path=require('node:path');
 module.exports=async function mobileControls(browser,{boot,check,OUT}){
- const report={scope:'Chromium emulated touch in landscape and portrait. Native pointer dispatch, actual shipped input/simulation. No physical-device performance claim.',viewports:[]};
+ const report={scope:'Chromium emulated touch in landscape and portrait. Native pointer dispatch, actual shipped input/simulation. No physical-device performance claim.',browserVersion:browser.version(),viewports:[]};
  const primary=['move-pad','aim-pad','touch-weapon','touch-fire','touch-interact','touch-reload','touch-more'];
  async function layout(page,ids){return page.evaluate(ids=>{
   const rects=ids.map(id=>{const e=document.getElementById(id),r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return{id,x:r.x,y:r.y,w:r.width,h:r.height,hit:!!hit&&(e===hit||e.contains(hit))};});
@@ -19,6 +19,8 @@ module.exports=async function mobileControls(browser,{boot,check,OUT}){
    await boot(page);
    // Each actual menu action must scroll into view and receive input. Nothing is
    // hidden just to satisfy a touch-size test, and no real room is created here.
+   await page.evaluate(()=>{document.getElementById('menu').scrollTop=0;});
+   await page.screenshot({path:path.join(OUT,`mobile-${orientation}-menu-first.png`)});
    entry.menu=[];
    for(const id of ['play-solo','watch-demo','player-name','create-room','room-code','join-room']){
     const loc=page.locator('#'+id);await loc.scrollIntoViewIfNeeded();
@@ -66,8 +68,10 @@ module.exports=async function mobileControls(browser,{boot,check,OUT}){
    await page.waitForFunction(n=>{const g=window.__game;return g.state.players[g.playerId].ammo<n;},start.ammo,{timeout:15000});
    const three=await page.evaluate(()=>window.__game.controls());
    check(`mobile ${orientation} third finger attacks while move and aim stay active`,three.mx>.2&&three.aim&&three.firing,three);
-   await dispatch('touchEnd',[move,aim]);
-   const fireReleased=await page.evaluate(()=>window.__game.controls());
+   // Native Chromium's touchEnd list names the released pointers.
+   // Using [move,aim] here previously released the sticks rather than fire.
+   await dispatch('touchEnd',[fire]);
+   const fireReleased=await page.evaluate(()=>window.__game.controls());entry.fireReleased=fireReleased;
    check(`mobile ${orientation} releasing attack preserves other two pointers`,!fireReleased.firing&&fireReleased.mx>.2&&fireReleased.aim,fireReleased);
    await dispatch('touchCancel',[]);
    const cancelled=await page.evaluate(()=>window.__game.controls());
@@ -89,6 +93,11 @@ module.exports=async function mobileControls(browser,{boot,check,OUT}){
    await page.waitForFunction(t=>window.__game.state.time>t+1,tappedAt,{timeout:15000});
    const tapResult=await page.evaluate(()=>{const g=window.__game;return{ammo:g.state.players[g.playerId].ammo,controls:g.controls()};});
    check(`mobile ${orientation} short fire tap is latched once with no stuck firing`,tapResult.ammo===1&&neutral(tapResult.controls),tapResult);
+   await page.locator('#pause-toggle').click();await page.waitForFunction(()=>window.__game.inspect().paused);
+   await page.keyboard.press('KeyM');
+   check(`mobile ${orientation} map cannot open behind pause overlay`,!await page.evaluate(()=>window.__game.controls().mapOpen));
+   await page.locator('#resume').click();
+   check(`mobile ${orientation} resume restores only game controls`,await page.locator('#touch-controls').isVisible()&&!await page.evaluate(()=>window.__game.controls().mapOpen));
    await page.screenshot({path:path.join(OUT,`mobile-${orientation}.png`)});
    entry.final=await page.evaluate(()=>({inspection:window.__game.inspect(),renderer:window.__game.renderer.stats,controls:window.__game.controls()}));
    entry.passed=true;

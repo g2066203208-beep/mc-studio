@@ -63,6 +63,12 @@ function clearControls() {
   mousePointer = orbitPointer = orbitLast = null;
   ['move-stick','aim-stick'].forEach(id => { const e = $(id); if (e) e.style.transform = 'translate(0px, 0px)'; });
 }
+function stopActiveInput() {
+  clearControls();
+  // Network ticks may continue while rendering is suspended. Clear the transport's
+  // cached input at the event boundary, rather than waiting for the next frame.
+  if(session)session.sendInput(neutral());
+}
 function toggleKit(force) {
   const next = force == null ? !kitOpen : Boolean(force);
   kitOpen = next && mode !== 'menu' && !paused && !endShown && narrowScreen();
@@ -140,7 +146,7 @@ async function returnMenu() {
 function setPaused(value) {
   if (mode === 'menu' || endShown) return;
   paused = Boolean(value); clearControls(); toggleKit(false); toggleSettings(false); if(paused && mapOpen)toggleMap(false); audio.setPaused(paused);
-  show('pause-menu', paused); show('touch-controls', !paused && narrowScreen());
+  show('pause-menu', paused); show('touch-controls', !paused && !mapOpen && !endShown && narrowScreen());
   text('pause-detail', mode === 'online' ? '联机房间仍在运行。你的角色会停在原地。' : '时间已暂停。稍作呼吸，再继续前行。');
   text('restart',mode==='online'?'退出房间并返回大厅':'重新开始本局');
   if (paused && session) session.sendInput(neutral());
@@ -270,9 +276,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyM') toggleMap();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
-window.addEventListener('blur', clearControls);
-window.addEventListener('pagehide', clearControls);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearControls(); if(session)session.sendInput(neutral()); } });
+window.addEventListener('blur', stopActiveInput);
+window.addEventListener('pagehide', stopActiveInput);
+document.addEventListener('visibilitychange', () => { if(document.hidden)stopActiveInput(); });
 const canControl=()=>mode!=='menu'&&!paused&&!endShown&&!mapOpen&&!document.hidden;
 const capture=(el,id)=>{try{el.setPointerCapture(id);}catch(_){}};
 const release=(el,id)=>{if(id!=null&&el.hasPointerCapture?.(id)){try{el.releasePointerCapture(id);}catch(_){}}};
@@ -356,7 +362,14 @@ document.querySelectorAll('[data-weapon]').forEach(b=>b.addEventListener('click'
 document.querySelectorAll('[data-action="restart"]').forEach(b=>b.addEventListener('click',()=>mode==='demo'?startDemo():mode==='online'?returnMenu():startSolo()));
 document.querySelectorAll('[data-action="menu"]').forEach(b=>b.addEventListener('click',returnMenu));
 const aimCaption=$('aim-pad')?.querySelector('span');if(aimCaption)aimCaption.textContent='瞄准';
-function toggleMap(force){if(mode==='menu')return;mapOpen=force==null?!mapOpen:Boolean(force);clearControls();if(mapOpen)toggleKit(false);show('map-panel',mapOpen);show('touch-controls',!mapOpen&&!paused&&!endShown&&narrowScreen());document.body.classList.toggle('map-open',mapOpen);if(mapOpen)drawMap();}
+function toggleMap(force) {
+  const next=force==null?!mapOpen:Boolean(force);
+  // Paused/end overlays own input. Explicit closing remains available during cleanup.
+  if(mode==='menu'||(next&&(paused||endShown)))return;
+  mapOpen=next;clearControls();if(mapOpen)toggleKit(false);
+  show('map-panel',mapOpen);show('touch-controls',!mapOpen&&!paused&&!endShown&&narrowScreen());
+  document.body.classList.toggle('map-open',mapOpen);if(mapOpen)drawMap();
+}
 
 // Deterministic preview helpers. Every action below still goes through the shared simulation.
 // These are explicitly labelled AI actors, never substitutes for network peers.
@@ -587,7 +600,7 @@ function frame(now){
     let aim;
     if(frameAim)aim=frameAim;
     else if(p)aim={x:p.x+Math.cos(p.angle)*100,y:p.y+Math.sin(p.angle)*100};
-    renderer.render(drawState,localId,dt,{demo:mode==='demo',paused,aim,camera:cameraOverride||undefined});
+    renderer.render(drawState,localId,dt,{mode,demo:mode==='demo',paused,aim,camera:cameraOverride||undefined});
     if($('loading')&&!$('loading').hidden)show('loading',false);
     damageFlash=Math.max(0,damageFlash-dt*2.8);document.body.style.setProperty('--damage-flash',damageFlash.toFixed(3));
     if(mode!=='menu')audio.update(drawState,p,dt,world);
@@ -603,7 +616,7 @@ bind('new-forest',()=>{if(mode!=='menu')return;const a=new Uint32Array(1);crypto
 $('world-seed')?.addEventListener('change',()=>{if(mode==='menu'){resetTracking();makePreview();}});
 const savedName=localStorage.getItem('hollow-pines-name');if(savedName&&$('player-name'))$('player-name').value=savedName;
 const initialParams=new URLSearchParams(location.search);if(initialParams.get('room')&&$('room-code')){$('room-code').value=initialParams.get('room').toUpperCase();status('邀请已就绪 · 输入名字后加入房间','invite');}
-window.addEventListener('resize',()=>{clearControls();syncInputLayout();renderer.resize?.();if(mode!=='menu')show('touch-controls',!paused&&!endShown&&!mapOpen&&narrowScreen());if(mapOpen)drawMap();});
+window.addEventListener('resize',()=>{stopActiveInput();syncInputLayout();renderer.resize?.();if(mode!=='menu')show('touch-controls',!paused&&!endShown&&!mapOpen&&narrowScreen());if(mapOpen)drawMap();});
 window.addEventListener('beforeunload',()=>{try{session?.close();}catch(_){}});
 syncInputLayout();makePreview();updateSoundButton();
 window.__game={

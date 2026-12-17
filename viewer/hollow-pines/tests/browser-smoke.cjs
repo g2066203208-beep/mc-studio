@@ -92,6 +92,14 @@ async function realWebRTC(browser){
   assert(Math.hypot(first.player.x-initial.p.x,first.player.y-initial.p.y)>20,'The remote player must move, not receive a teleported test state');
   const authoritative=await host.evaluate(id=>window.__game.state.players[id],guestId);
   assert(Math.hypot(authoritative.x-first.player.x,authoritative.y-first.player.y)<8,'Host and guest snapshots must converge after remote movement');
+  // Exercise the real guest session cache after a native key press. A blur
+  // handler must neutralize the independent network timer even before next RAF.
+  await guest.keyboard.down('KeyD');
+  await guest.waitForFunction(()=>Math.abs(window.__game.network.localInput.mx)+Math.abs(window.__game.network.localInput.my)>.2,null,{timeout:15000});
+  const stoppedCache=await guest.evaluate(()=>{window.dispatchEvent(new Event('blur'));const g=window.__game;return{input:{...g.network.localInput},controls:g.controls()};});
+  await guest.keyboard.up('KeyD');
+  assert(stoppedCache.input.mx===0&&stoppedCache.input.my===0&&!stoppedCache.input.fire,'Guest blur must clear cached network movement/fire before a new render frame');
+  results.push({name:'real WebRTC guest blur neutralizes independent network input cache',passed:true,scope:'Application blur handler in real connected guest; not physical OS background testing',...stoppedCache});
   const hostBefore=await host.evaluate(()=>window.__game.state.players[window.__game.playerId].reserve);
   await moveTo(host,initial.loot);await host.keyboard.press('KeyE');await host.waitForTimeout(400);
   const hostAfter=await host.evaluate(()=>window.__game.state.players[window.__game.playerId].reserve);

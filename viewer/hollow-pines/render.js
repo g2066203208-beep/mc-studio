@@ -12,6 +12,29 @@ const pbr=(color,roughness=.65,metalness=0)=>new THREE.MeshStandardMaterial({col
 function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;if(parent)parent.add(m);return m;}
 function box(w,h,d,mat,parent,x=0,y=0,z=0){return mesh(new THREE.BoxGeometry(w,h,d),mat,parent,x,y,z);}
 
+// Displayed displacement and its matching clock, independent of the smaller
+// integration step used to keep the skeletal solver stable on slow frames.
+// The short distance/time window removes fixed-step jitter without prescribing
+// walking/running speeds or changing the authoritative player position.
+export function measureActorMotion(previous,x,y,seconds,reset=false){
+ const sample={x,y,speed:0,samples:[],discontinuous:false};
+ if(reset||!previous)return sample;
+ const distance=Math.hypot(x-previous.x,y-previous.y);
+ if(!Number.isFinite(distance)||distance>160||!Number.isFinite(seconds)||seconds<0){sample.discontinuous=true;return sample;}
+ // A render between two fixed simulation steps has no new motion sample.
+ if(seconds===0)return distance<1e-6?{...previous,x,y}:sample;
+ const history=(previous.samples||[]).map(s=>({...s}));history.push({distance,seconds});
+ let duration=history.reduce((sum,s)=>sum+s.seconds,0),travel=history.reduce((sum,s)=>sum+s.distance,0);
+ // Retain an exact 100 ms window, including only the needed fraction of the
+ // oldest interval. A 250 ms slow frame keeps its true distance/time ratio.
+ while(history.length&&duration>.1+1e-9){
+  const first=history[0],trim=Math.min(first.seconds,duration-.1),fraction=trim/first.seconds;
+  travel-=first.distance*fraction;duration-=trim;first.distance*=1-fraction;first.seconds-=trim;
+  if(first.seconds<1e-9)history.shift();
+ }
+ sample.speed=duration>0?Math.max(0,travel/duration):0;sample.samples=history;return sample;
+}
+
 export class Renderer{
  constructor(canvas,world){
   this.canvas=canvas;this.world=world;this.clock=0;this.windClock=0;this.pixelStyle=true;this.width=1;this.height=1;this.firstFrame=true;this.lastPositions=new Map();
@@ -157,7 +180,7 @@ export class Renderer{
   this._disposeScene();this.scene.clear();this.world=world;
   this.actors.clear();this.enemies.clear();this.lootMeshes.clear();this.flareMeshes.clear();this.torches.clear();this.lastPositions.clear();this.staticLights=[];this.fxPools=[];this.tracers=null;
   this.effectGroup=new THREE.Group();this.scene.add(this.effectGroup);this._environmentLighting();this.environment=buildWorld(THREE,world);this.scene.add(this.environment.group);this.terrain=this.environment.terrain;
-  this._lamps();this._weather();this._createLocalMarker();this._applyQuality();this.shadowStructure=null;this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
+  this._lamps();this._weather();this._createLocalMarker();this._applyQuality();this.shadowStructure=null;this.motionTime=null;this.motionMode=null;this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
  }
  _disposeScene(){
   this.environment?.dispose?.();for(const a of this.actors.values())a.dispose?.();for(const a of this.enemies.values())a.dispose?.();
@@ -227,12 +250,13 @@ export class Renderer{
   const spot=new THREE.SpotLight('#e5e1cf',150,25,.40,.55,2);spot.castShadow=isLocal&&this.atmosphere.night>.2;const size=this.qualityTier==='high'?1024:512;spot.shadow.mapSize.set(size,size);spot.shadow.bias=-.0003;spot.shadow.normalBias=.065;spot.shadow.camera.near=.15;spot.shadow.focus=1;
   this.scene.add(spot,spot.target);const halo=new THREE.PointLight('#afc4c8',1.4,3.8,2);halo.visible=this.qualityTier!=='low';this.scene.add(halo);const record={spot,halo,local:isLocal};this.torches.set(id,record);return record;
  }
- _updateActors(state,localId,dt){
+ _updateActors(state,localId,dt,motionDt,motionReset=false){
   const present=new Set();
   for(const p of values(state.players)){
    present.add(p.id);let actor=this.actors.get(p.id);if(!actor){actor=createSurvivor(THREE,p,p.id===localId);this.actors.set(p.id,actor);this.scene.add(actor.group);}
-   const last=this.lastPositions.get('p'+p.id),speed=last&&dt>0?Math.hypot(p.x-last.x,p.y-last.y)/dt:0;this.lastPositions.set('p'+p.id,{x:p.x,y:p.y});
+   const movement=measureActorMotion(this.lastPositions.get('p'+p.id),p.x,p.y,motionDt,motionReset),speed=movement.speed;this.lastPositions.set('p'+p.id,movement);
    this._point(p.x,p.y,0,actor.group.position);actor.group.rotation.y=Math.PI/2-(p.angle||0);actor.update?.({...p,_renderSpeed:speed,_renderMoving:speed>2},dt,this.clock);
+   actor.group.userData.motion={speed,seconds:motionDt,clock:this.motionClock,discontinuous:movement.discontinuous};
    actor.group.visible=!p.extracted;
    const t=this.torches.get(p.id)||this._torch(p.id,p.id===localId),live=p.alive!==false&&p.hp>0;
    const angle=p.angle||0,dx=Math.cos(angle),dz=Math.sin(angle),pos=actor.group.position;
@@ -241,13 +265,13 @@ export class Renderer{
    const shadow=t.local&&dark>.2;if(t.spot.castShadow!==shadow){t.spot.castShadow=shadow;this.gpu.shadowMap.needsUpdate=true;}
    t.halo.position.copy(pos).y+=1.3;t.halo.intensity=live?1.8*(.15+.85*dark):0;
   }
-  for(const[id,a]of this.actors)if(!present.has(id)){this.scene.remove(a.group);a.dispose?.();this.actors.delete(id);const t=this.torches.get(id);if(t){this.scene.remove(t.spot,t.spot.target,t.halo);t.spot.dispose?.();this.torches.delete(id);}}
+  for(const[id,a]of this.actors)if(!present.has(id)){this.scene.remove(a.group);a.dispose?.();this.actors.delete(id);this.lastPositions.delete('p'+id);const t=this.torches.get(id);if(t){this.scene.remove(t.spot,t.spot.target,t.halo);t.spot.dispose?.();this.torches.delete(id);}}
   const enemies=new Set();for(const e of values(state.enemies)){
    enemies.add(e.id);let a=this.enemies.get(e.id);if(!a){a=createEnemy(THREE,e);this.enemies.set(e.id,a);this.scene.add(a.group);}
-   const last=this.lastPositions.get('e'+e.id),speed=last&&dt>0?Math.hypot(e.x-last.x,e.y-last.y)/dt:0;this.lastPositions.set('e'+e.id,{x:e.x,y:e.y});
+   const movement=measureActorMotion(this.lastPositions.get('e'+e.id),e.x,e.y,motionDt,motionReset),speed=movement.speed;this.lastPositions.set('e'+e.id,movement);
    this._point(e.x,e.y,0,a.group.position);a.group.rotation.y=Math.PI/2-(e.angle||0);a.update?.({...e,_renderSpeed:speed,_renderMoving:speed>2},dt,this.clock);
   }
-  for(const[id,a]of this.enemies)if(!enemies.has(id)){this.scene.remove(a.group);a.dispose?.();this.enemies.delete(id);}
+  for(const[id,a]of this.enemies)if(!enemies.has(id)){this.scene.remove(a.group);a.dispose?.();this.enemies.delete(id);this.lastPositions.delete('e'+id);}
  }
  _loot(l){
   const group=new THREE.Group(),metal=pbr('#746749',.35,.6),rubber=pbr('#202d29',.8),ivory=pbr('#bfb7a0',.72),red=pbr('#853f2e',.66),type=l.type;
@@ -303,6 +327,14 @@ export class Renderer{
  }
  render(state={},localId,dt=1/60,options={}){
   if(this.contextLost)return;const now=performance.now(),realDt=this.lastRenderedAt?(now-this.lastRenderedAt)/1000:1/60;this.lastRenderedAt=now;this.realFrameCount++;
+  // client supplies an explicit mode: solo/demo positions advance in fixed
+  // simulation steps; online positions continue interpolating between snapshots.
+  // Snapshot state.time therefore cannot time online displayed displacement.
+  const mode=options.mode||'preview',simulationClock=mode==='solo'||mode==='demo',simulationTime=Number.isFinite(state.time)?state.time:null;
+  const motionReset=mode!==this.motionMode||(simulationTime!==null&&this.motionTime!==null&&this.motionTime!==undefined&&simulationTime<this.motionTime-1e-6)||(simulationClock&&!!options.paused);
+  const motionDt=simulationClock&&simulationTime!==null&&this.motionTime!==null&&this.motionTime!==undefined?Math.max(0,simulationTime-this.motionTime):Math.max(0,realDt);
+  this.motionClock=simulationClock?'simulation':'presentation';this.motionMode=mode;this.motionTime=simulationTime;
+  if(motionReset)this.lastPositions.clear();
   if(this.realFrameCount>2)this.meanFrameTime=this.meanFrameTime?this.meanFrameTime*.85+realDt*.15:realDt;
   if(this.quality==='auto'&&this.realFrameCount>3&&document.visibilityState==='visible'){
    const frame=this.meanFrameTime||realDt;this.fastFrameSeconds=frame<1/45?this.fastFrameSeconds+Math.min(realDt,.1):0;
@@ -343,7 +375,7 @@ export class Renderer{
   // on the floor until the performance-throttled shadow refresh is due.
   const shadowStructure=(this.environment.cabins||[]).map(c=>`${c.roof.visible?1:0}:${c.roofMeshes.some(m=>m.castShadow)?1:0}:${c.cutaway?1:0}:${c.door.visible?1:0}:${Math.round(c.door.rotation.y*12)}`).join('|');
   if(shadowStructure!==this.shadowStructure){this.shadowStructure=shadowStructure;this.gpu.shadowMap.needsUpdate=true;this.lastShadowAt=now;}
-  this._updateActors(state,localId,dt);this._updateLocalMarker(state,localId,options);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
+  this._updateActors(state,localId,dt,motionDt,motionReset);this._updateLocalMarker(state,localId,options);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
   this.muzzleLight.visible=this.muzzleLight.intensity>0;this.grade.uniforms.time.value=this.clock;this.grade.uniforms.hurt.value=this.hurt;
   const interval=Math.max(this.shadowInterval,(this.meanFrameTime||.016)*1000*2.4);if(now-this.lastShadowAt>interval){this.gpu.shadowMap.needsUpdate=true;this.lastShadowAt=now;}
   this.gpu.info.reset();this.pipeline.render();

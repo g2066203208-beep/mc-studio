@@ -90,3 +90,6 @@ kbd{display:inline-block;padding:1px 4px;color:#d8dbc4;background:#263b3e;border
 }
 @media(max-width:650px) and (max-height:550px) and (orientation:landscape){.compact-ui .menu-content{display:block;width:min(370px,100%)}.compact-ui .menu-content .coop{margin-top:18px}}
 @media(prefers-reduced-motion:reduce){button,.bar-fill{transition:none}.loading-mark{animation:none}}
+
+/* The large menu title is the compact-screen wordmark; avoid a duplicate fixed label over scrolled content. */
+.compact-ui[data-mode=menu] .wordmark{display:none}

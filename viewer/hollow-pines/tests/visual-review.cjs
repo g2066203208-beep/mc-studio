@@ -20,7 +20,7 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   const settle=()=>page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);});
   await settle();
   async function capture(file){
-   const frame=await page.evaluate(()=>{const g=window.__game;return{png:g.capture(),state:{time:g.state.time,seed:g.world.seed,player:g.state.players[g.playerId],cycle:g.state.cycle},renderer:{...g.renderer.stats},view:{...g.renderer.view},camera:g.renderer.camera3D.position.toArray(),pose:g.renderer.actors.get(g.playerId)?.group.userData.pose};});
+   const frame=await page.evaluate(()=>{const g=window.__game;return{png:g.capture(),state:{time:g.state.time,seed:g.world.seed,player:g.state.players[g.playerId],cycle:g.state.cycle},renderer:{...g.renderer.stats},view:{...g.renderer.view},camera:g.renderer.camera3D.position.toArray(),pose:g.renderer.actors.get(g.playerId)?.group.userData.pose,kinematics:g.renderer.actors.get(g.playerId)?.group.userData.motion};});
    const bytes=Buffer.from(frame.png.split(',')[1],'base64');assert(bytes.length>10000,'Actual rendered image must be nonempty');
    fs.writeFileSync(path.join(OUT,file),bytes);delete frame.png;report.captures.push({file,...frame});return frame;
   }
@@ -48,6 +48,7 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
    }throw new Error('No collision-free motion review corridor');
   });
   report.motionPlacement=placement;await settle();
+  await page.waitForFunction(()=>{const g=window.__game,p=g.state.players[g.playerId],r=g.renderer;return Math.hypot(r.camera.x-p.x-Math.cos(p.angle||0)*14,r.camera.y-p.y-Math.sin(p.angle||0)*14)<.3&&r.focus.distanceTo(r.desiredFocus)<.02;},null,{timeout:30000});
   await page.evaluate(()=>window.__game.resume());
   // Sample every actual rendered frame in-page. Repeated protocol round trips
   // skipped most axe phases in the first run and walking hit a wall; do not use
@@ -55,14 +56,15 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   async function motion(action,count){
    const frames=await page.evaluate(async({action,count})=>{
     const frames=[],g=window.__game;let previous=-1;
-    for(let attempts=0;frames.length<count&&attempts<count*20;attempts++){
+    const began=g.state.time;
+    for(let attempts=0;(frames.length<count||g.state.time-began<1.4)&&attempts<count*40;attempts++){
      await new Promise(requestAnimationFrame);
      if(g.state.time===previous)continue;previous=g.state.time;
      const p=g.state.players[g.playerId];
-     frames.push({png:g.capture(),time:g.state.time,action,player:{...p},pose:g.renderer.actors.get(g.playerId)?.group.userData.pose,renderer:{...g.renderer.stats},wallTime:performance.now()});
+     frames.push({png:g.capture(),time:g.state.time,action,player:{...p},pose:g.renderer.actors.get(g.playerId)?.group.userData.pose,kinematics:g.renderer.actors.get(g.playerId)?.group.userData.motion,renderer:{...g.renderer.stats},wallTime:performance.now()});
     }return frames;
    },{action,count});
-   assert.equal(frames.length,count,'Capture actual distinct rendered simulation states');
+   assert(frames.length>=count,'Capture actual distinct rendered simulation states');
    for(let i=0;i<frames.length;i++){
     const frame=frames[i],file='motion/'+action+'-'+String(i).padStart(2,'0')+'.png';
     fs.writeFileSync(path.join(OUT,file),Buffer.from(frame.png.split(',')[1],'base64'));delete frame.png;report.motion.push({file,...frame});
@@ -73,6 +75,8 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
   await page.keyboard.press('Digit2');
   await page.waitForFunction(()=>window.__game.state.players[window.__game.playerId].weapon==='axe',null,{timeout:15000});
   await page.keyboard.down('Space');const axe=await motion('axe',16);await page.keyboard.up('Space');
+  assert(walk.every(f=>f.pose?.solver==='analytic-two-bone-arms-and-legs'),'Actual rig pose must be recorded');
+  assert(axe.some(f=>f.pose?.action==='axe-strike'),'Actual axe animation must be observed');
   report.motionCoverage={walkDistance:Math.hypot(walk.at(-1).player.x-walk[0].player.x,walk.at(-1).player.y-walk[0].player.y),axeCooldownRange:[Math.min(...axe.map(f=>f.player.cooldown)),Math.max(...axe.map(f=>f.player.cooldown))],poses:[...new Set(axe.map(f=>f.pose?.action))],scope:'Actual render frames; timing retained per frame, no smooth-FPS claim.'};
   assert(axe.some(f=>f.player.cooldown>.35)&&axe.some(f=>f.player.cooldown<.25),'Capture early and late real axe phases');
   assert.equal(report.errors.length,0,'No WebGL review page errors');
