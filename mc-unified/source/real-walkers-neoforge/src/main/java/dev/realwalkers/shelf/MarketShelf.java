@@ -36,22 +36,26 @@ public final class MarketShelf extends BaseEntityBlock {
  public static BlockEntityType<Shelf> TYPE;
  public static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
  public static final BooleanProperty JOINED_ABOVE=BooleanProperty.create("joined_above");
+ public static final BooleanProperty JOINED_LEFT=BooleanProperty.create("joined_left"), JOINED_RIGHT=BooleanProperty.create("joined_right");
  public static final MapCodec<MarketShelf> CODEC=simpleCodec(MarketShelf::new);
  private static final VoxelShape OUTLINE=Shapes.block();
  private static final int[][] FRAME={
   {0,0,0,2,16,16},{14,0,0,16,16,16},{2,2,0,14,3,16},
   {2,9,0,14,10,16},{2,15,0,14,16,16},{2,3,7,14,15,9}};
- private static final VoxelShape NORTH_SOUTH=shape(false,false), EAST_WEST=shape(true,false), NORTH_SOUTH_JOIN=shape(false,true), EAST_WEST_JOIN=shape(true,true);
- private static VoxelShape shape(boolean turn,boolean joined){
-  VoxelShape all=Shapes.empty();
+ private static final VoxelShape[] SHAPES=new VoxelShape[16];
+ static{for(int mask=0;mask<16;mask++)SHAPES[mask]=shape(mask);}
+ private static VoxelShape shape(int mask){
+  VoxelShape all=Shapes.empty(); boolean turn=(mask&1)!=0, joined=(mask&2)!=0;
+  int left=(mask&4)!=0?1:2, right=(mask&8)!=0?15:14;
   for(int[] b:FRAME){
    if(joined&&b[1]==15)continue;
-   all=Shapes.or(all,turn?Block.box(b[2],b[1],b[0],b[5],b[4],b[3]):Block.box(b[0],b[1],b[2],b[3],b[4],b[5]));
+   int lo=b[0]==0?0:b[0]==14?right:left, hi=b[3]==16?16:b[3]==2?left:right;
+   all=Shapes.or(all,turn?Block.box(b[2],b[1],lo,b[5],b[4],hi):Block.box(lo,b[1],b[2],hi,b[4],b[5]));
   }
   return all;
  }
  static final int SLOTS=12;
- MarketShelf(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH).setValue(JOINED_ABOVE,false));}
+ MarketShelf(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH).setValue(JOINED_ABOVE,false).setValue(JOINED_LEFT,false).setValue(JOINED_RIGHT,false));}
  @SubscribeEvent public static void register(RegisterEvent e){
   e.register(Registries.BLOCK,ID,()->BLOCK=new MarketShelf(Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()));
   e.register(Registries.ITEM,ID,()->new BlockItem(BLOCK,new Item.Properties()));
@@ -59,18 +63,29 @@ public final class MarketShelf extends BaseEntityBlock {
  }
  @Override protected MapCodec<? extends BaseEntityBlock> codec(){return CODEC;}
  @Override protected RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,JOINED_ABOVE);}
- @Override public BlockState getStateForPlacement(BlockPlaceContext c){return withAbove(defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite()),c.getLevel().getBlockState(c.getClickedPos().above()));}
- static BlockState withAbove(BlockState s,BlockState above){
-  return s.setValue(JOINED_ABOVE,above.is(BLOCK)&&above.getValue(FACING).getAxis()==s.getValue(FACING).getAxis());
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,JOINED_ABOVE,JOINED_LEFT,JOINED_RIGHT);}
+ @Override public BlockState getStateForPlacement(BlockPlaceContext c){return layoutState(c.getLevel(),c.getClickedPos(),defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite()));}
+ static boolean aligns(BlockState s,BlockState other){
+  return other.is(BLOCK)&&other.getValue(FACING).getAxis()==s.getValue(FACING).getAxis();
+ }
+ static BlockState withAbove(BlockState s,BlockState above){return s.setValue(JOINED_ABOVE,aligns(s,above));}
+ static BlockState layoutState(BlockGetter l,BlockPos p,BlockState s){
+  var f=s.getValue(FACING);
+  return withAbove(s,l.getBlockState(p.above()))
+    .setValue(JOINED_LEFT,aligns(s,l.getBlockState(p.relative(f.getCounterClockWise()))))
+    .setValue(JOINED_RIGHT,aligns(s,l.getBlockState(p.relative(f.getClockWise()))));
  }
  @Override protected BlockState updateShape(BlockState s,Direction side,BlockState other,LevelAccessor l,BlockPos p,BlockPos neighbor){
-  return side==Direction.UP?withAbove(s,other):super.updateShape(s,side,other,l,p,neighbor);
+  var f=s.getValue(FACING);
+  if(side==Direction.UP)return withAbove(s,other);
+  if(side==f.getCounterClockWise())return s.setValue(JOINED_LEFT,aligns(s,other));
+  if(side==f.getClockWise())return s.setValue(JOINED_RIGHT,aligns(s,other));
+  return super.updateShape(s,side,other,l,p,neighbor);
  }
  @Override protected BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
- @Override protected BlockState mirror(BlockState s,Mirror m){return s.rotate(m.getRotation(s.getValue(FACING)));}
+ @Override protected BlockState mirror(BlockState s,Mirror m){return m==Mirror.NONE?s:s.rotate(m.getRotation(s.getValue(FACING))).setValue(JOINED_LEFT,s.getValue(JOINED_RIGHT)).setValue(JOINED_RIGHT,s.getValue(JOINED_LEFT));}
  @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return OUTLINE;}
- @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return s.getValue(FACING).getAxis()==Direction.Axis.X?(s.getValue(JOINED_ABOVE)?EAST_WEST_JOIN:EAST_WEST):(s.getValue(JOINED_ABOVE)?NORTH_SOUTH_JOIN:NORTH_SOUTH);}
+ @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return SHAPES[(s.getValue(FACING).getAxis()==Direction.Axis.X?1:0)|(s.getValue(JOINED_ABOVE)?2:0)|(s.getValue(JOINED_LEFT)?4:0)|(s.getValue(JOINED_RIGHT)?8:0)];}
  @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> t){
   return l.isClientSide?null:createTickerHelper(t,TYPE,NativeShelfRefill::tick);
  }

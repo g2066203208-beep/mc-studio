@@ -1,33 +1,123 @@
 {
   "variants": {
-    "facing=north,joined_above=false": {
+    "facing=north,joined_above=false,joined_left=false,joined_right=false": {
       "model": "realwalkers:block/market_shelf"
     },
-    "facing=north,joined_above=true": {
-      "model": "realwalkers:block/market_shelf_joined"
-    },
-    "facing=east,joined_above=false": {
+    "facing=east,joined_above=false,joined_left=false,joined_right=false": {
       "model": "realwalkers:block/market_shelf",
       "y": 90
     },
-    "facing=east,joined_above=true": {
-      "model": "realwalkers:block/market_shelf_joined",
-      "y": 90
-    },
-    "facing=south,joined_above=false": {
+    "facing=south,joined_above=false,joined_left=false,joined_right=false": {
       "model": "realwalkers:block/market_shelf",
       "y": 180
     },
-    "facing=south,joined_above=true": {
-      "model": "realwalkers:block/market_shelf_joined",
-      "y": 180
-    },
-    "facing=west,joined_above=false": {
+    "facing=west,joined_above=false,joined_left=false,joined_right=false": {
       "model": "realwalkers:block/market_shelf",
       "y": 270
     },
-    "facing=west,joined_above=true": {
+    "facing=north,joined_above=false,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_r"
+    },
+    "facing=east,joined_above=false,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_r",
+      "y": 90
+    },
+    "facing=south,joined_above=false,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_r",
+      "y": 180
+    },
+    "facing=west,joined_above=false,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_r",
+      "y": 270
+    },
+    "facing=north,joined_above=false,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_l"
+    },
+    "facing=east,joined_above=false,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_l",
+      "y": 90
+    },
+    "facing=south,joined_above=false,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_l",
+      "y": 180
+    },
+    "facing=west,joined_above=false,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_l",
+      "y": 270
+    },
+    "facing=north,joined_above=false,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_l_r"
+    },
+    "facing=east,joined_above=false,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_l_r",
+      "y": 90
+    },
+    "facing=south,joined_above=false,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_l_r",
+      "y": 180
+    },
+    "facing=west,joined_above=false,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_l_r",
+      "y": 270
+    },
+    "facing=north,joined_above=true,joined_left=false,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_joined"
+    },
+    "facing=east,joined_above=true,joined_left=false,joined_right=false": {
       "model": "realwalkers:block/market_shelf_joined",
+      "y": 90
+    },
+    "facing=south,joined_above=true,joined_left=false,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_joined",
+      "y": 180
+    },
+    "facing=west,joined_above=true,joined_left=false,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_joined",
+      "y": 270
+    },
+    "facing=north,joined_above=true,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_r"
+    },
+    "facing=east,joined_above=true,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_r",
+      "y": 90
+    },
+    "facing=south,joined_above=true,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_r",
+      "y": 180
+    },
+    "facing=west,joined_above=true,joined_left=false,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_r",
+      "y": 270
+    },
+    "facing=north,joined_above=true,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_joined_l"
+    },
+    "facing=east,joined_above=true,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_joined_l",
+      "y": 90
+    },
+    "facing=south,joined_above=true,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_joined_l",
+      "y": 180
+    },
+    "facing=west,joined_above=true,joined_left=true,joined_right=false": {
+      "model": "realwalkers:block/market_shelf_joined_l",
+      "y": 270
+    },
+    "facing=north,joined_above=true,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_l_r"
+    },
+    "facing=east,joined_above=true,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_l_r",
+      "y": 90
+    },
+    "facing=south,joined_above=true,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_l_r",
+      "y": 180
+    },
+    "facing=west,joined_above=true,joined_left=true,joined_right=true": {
+      "model": "realwalkers:block/market_shelf_joined_l_r",
       "y": 270
     }
   }
