@@ -21,6 +21,42 @@ export function cameraVerticalFov(width,height){
  return Math.max(38,Math.min(70,2*Math.atan(Math.tan(minHorizontal*.5)/aspect)*180/Math.PI));
 }
 
+// A local-only occlusion glyph has a readable CSS size rather than a fixed
+// world radius. Use camera-space depth (not Euclidean distance) and the
+// actual perspective projection, including zoom and the portrait FOV.
+export function localLocatorScale(camera,position,viewportHeight,pixelScale=1){
+ const m=camera.matrixWorldInverse.elements,p=camera.projectionMatrix.elements;
+ const depth=-(m[2]*position.x+m[6]*position.y+m[10]*position.z+m[14]);
+ const diameter=Math.max(18,Math.min(26,9*pixelScale));
+ if(!(depth>0&&viewportHeight>0&&p[5]>0))return 1;
+ return diameter*2*depth/(.58*p[5]*viewportHeight);
+}
+
+// One camera-facing mesh. Four open corners leave the centre unobscured;
+// a dark pixel-width rim and warm core read over both sunny soil and dark bark.
+export function localLocatorGeometry(){
+ const position=[],color=[];
+ const rim=new THREE.Color('#17272b'),ink=new THREE.Color('#ffe1a0');
+ const quad=(x0,y0,x1,y1,c,sx,sy)=>{
+  const left=Math.min(x0*sx,x1*sx),right=Math.max(x0*sx,x1*sx);
+  const bottom=Math.min(y0*sy,y1*sy),top=Math.max(y0*sy,y1*sy);
+  for(const [x,y] of [[left,bottom],[right,bottom],[right,top],[left,bottom],[right,top],[left,top]]){
+   position.push(x,y,0);color.push(c.r,c.g,c.b);
+  }
+ };
+ for(const sx of [-1,1])for(const sy of [-1,1]){
+  // Two disjoint strips form each L. The inner ink is surrounded by the rim.
+  quad(.10,.18,.29,.29,rim,sx,sy);
+  quad(.18,.10,.29,.18,rim,sx,sy);
+  quad(.125,.212,.26,.258,ink,sx,sy);
+  quad(.212,.125,.258,.212,ink,sx,sy);
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
+ g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
+ g.computeBoundingSphere();return g;
+}
+
 // Displayed displacement and its matching clock, independent of the smaller
 // integration step used to keep the skeletal solver stable on slow frames.
 // The short distance/time window removes fixed-step jitter without prescribing
@@ -104,8 +140,8 @@ export class Renderer{
  // A depth-buffer-tested HUD locator for the LOCAL survivor only. Never reveals threats.
  // Render only the part behind solid world geometry, without modifying the forest or its shadows.
  _createLocalMarker(){
-  const geometry=new THREE.RingGeometry(.21,.29,32);
-  const material=new THREE.MeshBasicMaterial({color:'#ffe1a0',transparent:true,opacity:.72,depthTest:true,depthFunc:THREE.GreaterDepth,depthWrite:false,fog:false,toneMapped:false});
+  const geometry=localLocatorGeometry();
+  const material=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:.86,depthTest:true,depthFunc:THREE.GreaterDepth,depthWrite:false,fog:false,toneMapped:false});
   const marker=new THREE.Mesh(geometry,material);marker.name='local-occlusion-locator';marker.renderOrder=1000;marker.visible=false;marker.castShadow=false;marker.receiveShadow=false;
   this.localMarker=marker;this.scene.add(marker);
  }
@@ -116,7 +152,7 @@ export class Renderer{
   if(!marker.visible)return;
   marker.position.copy(actor.group.position);marker.position.y+=1.87;
   marker.quaternion.copy(this.camera3D.quaternion);
-  marker.scale.setScalar(clamp(this.camera3D.position.distanceTo(marker.position)/25,.6,1.7));
+  marker.scale.setScalar(localLocatorScale(this.camera3D,marker.position,this.height,this.pixelScale));
  }
  _lamps(){
   const w=this.world,b=w.buildings[0],base=b.foundationHeight??this._height(b.x+b.w/2,b.y+b.h/2);

@@ -1,5 +1,11 @@
 # 枯松林 · 接续进度
 
+## 2026-12-17 23:28 · #215 实际林地图审与本地角色通视定位改进
+
+- 已核对 main cbf3dbe07eeb2f237f2d6016f6a5d8b41e0feb5e、唯一开放 Hollow PR #215 原 head a5f20cdd014b9fc2fc476cc1a204013c80569934；[50077650956](https://github.com/g2066203208-beep/mc-studio/actions/runs/50077650956) success。实际下载 [17128381814](https://github.com/g2066203208-beep/mc-studio/actions/runs/50077650956/artifacts/17128381814) 67 文件，ZIP SHA256 6c3bc414fa8e2413ab5a4a5fec3dc669a6bd2bc62fd25337a401082f962fc174，Chrome 158.0.8127.88 SwiftShader；合并测试 source 0b8e4e69e3a93ac4a0318cc5e568e50706bbaf72。81 浏览器检查、错误数组为空、真实双 context WebRTC PASS（远端移动123.90单位，拾取一次）、24实际动作图（8 walk/16 axe，119.6单位，cooldown .02–.5533），四处敌人新增直接ID像素均0。固定森林 seed73013 balanced 720×450 昼夜与横竖手机HUD审看：地面非周期短划改善棋盘格，但针叶仍显大多边形、角色被树干遮挡，现有定位圈极小，夜景和日景均未达最终美术。非真实设备性能；12 RAF样本不足以证明提速。
+- 本轮针对角色被挡时定位困难，改为一个真实深度测试的四角定位符：相机空间深度和投影矩阵计算 18–26 CSS px 的尺寸，适配缩放、横竖屏及像素网格；深色边缘与暖色内芯、中央不遮挡人物。只对本地活跃玩家，保留 GreaterDepth、无深度写入、无敌人或队友标记，不移除树干或墙、不增加渲染通道。原单网格仍为单网格，32三角。添加真实Three透视投影/缩放回归；现有真实WebGL遮挡/菜单负例不削弱。新头尚未完成CI或图审，不能声称实际可读性已通过。
+- 生产49993204896的Pages artifact17088257910仍未过期；查询运行/排队均0；本轮实际线上build-info网页与curl均不可访问（DNS6）。未合并、未重复发布或取消任何Action。下一步先执行新头完整预检并看新旧同条件横竖屏与遮挡定位，随后继续针叶美术、森林构图和真实设备验收。实体Android/iOS、跨网四人及商业美术仍未达门槛。
+
 ## 2026-12-17 22:34 · #215 林床非周期纹样与真实枯枝
 
 - 原 head `e9c18d6fe378e3ffce708464018d55422678f0f3` 隔离预检 [50065845295](https://github.com/g2066203208-beep/mc-studio/actions/runs/50065845295) success；已下载 [17122796708](https://github.com/g2066203208-beep/mc-studio/actions/runs/50065845295/artifacts/17122796708) 实际65件图与报告，合并测试 source 0bf70daddca2539f09cd4419aa69caa5f6c9fad7，Chromium81项、errors=[]、双context真实WebRTC PASS（远端126.27单位、共享物资一次），步行121.33单位、斧击0.12–0.6033秒、四敌人位置新增直接ID像素0。审看相同种子73013固定森林昼夜及横竖屏：细节更密，但原2x2奇偶规则产生明显人工棋盘格，前景针簇和树干仍影响人物；白天仍偏暗，未达美术门槛。SwiftShader中同镜头开关模板12样本非真实设备性能。当前main cbf3dbe07eeb2f237f2d6016f6a5d8b41e0feb5e，唯一Hollow开放PR215，生产49993204896 success，Pages artifact17088257910未过期，检查时无运行或排队Actions。实际站点web/curl读取build-info失败（DNS6）。

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { cameraVerticalFov } from '../render.js';
+import { cameraVerticalFov, localLocatorScale, localLocatorGeometry } from '../render.js';
 
 function camera(width,height){
  const c=new THREE.PerspectiveCamera(cameraVerticalFov(width,height),width/height,.15,140);
@@ -30,4 +30,26 @@ test('real perspective projection and ground aiming round-trip after both orient
    assert.ok(restored&&restored.distanceTo(point)<1e-8,'Aiming still hits the projected ground point');
   }
  }
+});
+
+test('local occlusion locator retains readable screen size across zoom and phone orientation',()=>{
+ const geometry=localLocatorGeometry(),p=geometry.attributes.position;
+ assert.equal(p.count,96,'one small mesh, 32 triangles');
+ assert.equal(geometry.attributes.color.count,p.count);
+ const bounds=new THREE.Box3().setFromBufferAttribute(p);
+ assert.ok(Math.abs(bounds.max.x-.29)<1e-6&&Math.abs(bounds.min.x+.29)<1e-6);
+ for(const [width,height,pixelScale] of [[390,844,1],[844,390,1],[1440,900,2],[2560,1440,3]]){
+  for(const distance of [12,18,34]){
+   const c=camera(width,height);c.position.setLength(distance);c.lookAt(0,0,0);c.updateMatrixWorld();
+   for(const zoom of [1,1.2]){
+    c.zoom=zoom;c.updateProjectionMatrix();
+    const anchor=new THREE.Vector3(.6,1.87,-.3),scale=localLocatorScale(c,anchor,height,pixelScale);
+    const left=anchor.clone().add(new THREE.Vector3(-.29*scale,0,0).applyQuaternion(c.quaternion)).project(c);
+    const right=anchor.clone().add(new THREE.Vector3(.29*scale,0,0).applyQuaternion(c.quaternion)).project(c);
+    const css=(right.x-left.x)*width/2;
+    assert.ok(Math.abs(css-Math.max(18,Math.min(26,9*pixelScale)))<1e-6,`locator width ${css} at ${width}x${height} zoom ${zoom}`);
+   }
+  }
+ }
+ geometry.dispose();
 });
