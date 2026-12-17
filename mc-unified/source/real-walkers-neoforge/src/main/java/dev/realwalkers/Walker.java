@@ -40,6 +40,7 @@ public final class Walker extends PathfinderMob {
    private final JourneyEncounter journeyEncounter = new JourneyEncounter();
    private static final EntityDataAccessor<Long> GREET_WAVE_AT = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.LONG);
    private static final EntityDataAccessor<Integer> GREET_GESTURE = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.INT);
+   private static final EntityDataAccessor<Long> NPC_PERFORMANCE = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.LONG);
    private Greeting greeting;
    final Social social = new Social();
    private static final EntityDataAccessor<Integer> ANGEL_WINGS = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.INT);
@@ -121,6 +122,7 @@ public final class Walker extends PathfinderMob {
       super.defineSynchedData(var1);
       var1.define(GREET_WAVE_AT, 0L);
       var1.define(GREET_GESTURE, 0);
+      var1.define(NPC_PERFORMANCE, 0L);
       var1.define(DUEL_VISUAL, false);
       var1.define(LAWFULLY_RESTRAINED, false);
       var1.define(NPC_SKIN_KEY, "");
@@ -139,6 +141,12 @@ public final class Walker extends PathfinderMob {
    @Override public void startUsingItem(net.minecraft.world.InteractionHand hand) {
       if (!this.isLawfullyRestrained()) super.startUsingItem(hand);
    }
+
+   public long npcPerformance() {return this.entityData.get(NPC_PERFORMANCE);}
+
+   public void setNpcPerformance(long packed) {this.entityData.set(NPC_PERFORMANCE, packed);}
+
+   public boolean nativePerformanceHandsBusy() {return this.greetingGesture()!=SocialGesture.NONE||this.duelOpponent!=null||this.entityData.get(DUEL_VISUAL);}
 
    long greetingWaveAt() {
       return (Long)this.entityData.get(GREET_WAVE_AT);

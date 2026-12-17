@@ -1,0 +1,41 @@
+package dev.realwalkers;
+
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import dev.realwalkers.territory.*;
+import static dev.realwalkers.NpcPerformance.Action.*;
+import static dev.realwalkers.NpcPerformance.Mood.*;
+
+@EventBusSubscriber(modid="realwalkers")
+public final class NpcPerformanceRuntime {
+ private static final NpcPerformance.Action[] IDLE={BREATHE,SHIFT_WEIGHT,LOOK_AROUND,STRETCH,COMPOSE};
+ private static final NpcPerformance.Action[] SHOP={OFFER,INSPECT,COUNT,THANK};
+ private static final NpcPerformance.Action[] WORK={COUNT,WRAP,WIPE,CHECK_EQUIPMENT,INSPECT};
+ private static final NpcPerformance.Action[] WATCH={SCAN,LISTEN_ALERT,CHECK_EQUIPMENT,LOOK_AROUND};
+ private static final NpcPerformance.Action[] SOCIAL={EXPLAIN,LISTEN,AGREE,DISAGREE,THANK,BECKON};
+ private static final NpcPerformance.Action[] SICK={RECOVER,COMPOSE,LISTEN_ALERT};
+ @SubscribeEvent public static void tick(EntityTickEvent.Post event){
+  if(!(event.getEntity() instanceof Walker w)||!(w.level() instanceof ServerLevel l)||!w.isAlive()||(w.tickCount+w.getId())%16!=0)return;
+  if(w.isSleeping()||w.isPassenger()||w.isLawfullyRestrained()||w.isInWater()||w.isInvisible())return;
+  long now=l.getGameTime(),current=w.npcPerformance();int code=NpcPerformance.unpack(current);
+  if(code!=0&&now-NpcPerformance.start(current)<NpcPerformance.duration(code)+13)return;
+  var audience=l.players().stream().filter(p->!p.isSpectator()&&p.distanceToSqr(w)<38*38).findFirst().orElse(null);
+  if(audience==null)return;
+  var rnd=w.getRandom();var mood=CALM;
+  NpcPerformance.Action[] pool=IDLE;
+  if(w.greetingActive()){pool=SOCIAL;mood=FRIENDLY;}
+  else if(CityPatrols.ownsMotion(w)||CityGateGuards.ownsMotion(w)){pool=WATCH;mood=STERN;}
+  else if(NpcPhysicalShopping.ownsMotion(w)){pool=SHOP;mood=CALM;}
+  else if(NpcShelfRestock.ownsMotion(w)||TownResidentDay.ownsMotion(w)){pool=WORK;mood=CALM;}
+  if(w.getHealth()<w.getMaxHealth()*.6f){pool=SICK;mood=TIRED;}
+  else if(NpcDisposition.value(w,audience)>=35)mood=CONCERNED;
+  if(pool==IDLE&&(w.getDeltaMovement().horizontalDistanceSqr()>.006||rnd.nextInt(4)!=0))return;
+  play(w,pool[rnd.nextInt(pool.length)],mood,rnd.nextInt(10));
+ }
+ public static void play(Walker walker,NpcPerformance.Action action,NpcPerformance.Mood mood,int rhythm){
+  if(!walker.level().isClientSide&&!walker.isSleeping()&&!walker.isPassenger()&&!walker.isLawfullyRestrained())
+   walker.setNpcPerformance(NpcPerformance.pack(NpcPerformance.code(action,mood,rhythm),walker.level().getGameTime()));
+ }
+}
