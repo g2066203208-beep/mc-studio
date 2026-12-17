@@ -37,36 +37,66 @@ public final class WantedNoticeClient {
  static void open(WantedNotice a){Minecraft.getInstance().setScreen(new Parchment(a));}
  static final class Parchment extends Screen {
   final WantedNotice poster;
+  static final int WIDTH=214,HEIGHT=229,INK_DARK=0xff322721,INK_SOFT=0xff574738,LINE=0xff8c7457;
   static final ResourceLocation BG=ResourceLocation.fromNamespaceAndPath("realwalkers","textures/gui/godone_notice_details.png");
+  static final ResourceLocation WAX=ResourceLocation.fromNamespaceAndPath("realwalkers","textures/gui/godone_contract_wax.png");
+  static final Map<Integer,ResourceLocation> EMBOSSED=new HashMap<>();
   Parchment(WantedNotice w){super(Component.literal("通缉单"));poster=w;}
   @Override public boolean isPauseScreen(){return false;}
   @Override public void render(GuiGraphics g,int mx,int my,float tick){
-   g.fill(0,0,width,height,0x8c17110b);float factor=Math.min(1f,Math.min((width-12)/224f,(height-12)/172f));
-   g.pose().pushPose();g.pose().translate((width-224*factor)*.5f,(height-172*factor)*.5f,0);g.pose().scale(factor,factor,1);
-   g.blit(BG,0,0,224,172,0f,0f,112,86,112,86);
-   g.drawCenteredString(font,Component.literal("通 缉 令"),112,17,0xff6d2c22);
+   g.fill(0,0,width,height,0x9a191612);
+   float factor=Math.min(1f,Math.min((width-6f)/WIDTH,(height-6f)/HEIGHT));
+   g.pose().pushPose();g.pose().translate((width-WIDTH*factor)*.5f,(height-HEIGHT*factor)*.5f,0);g.pose().scale(factor,factor,1);
+   g.blit(BG,0,0,0,0,WIDTH,HEIGHT,WIDTH,HEIGHT);
+   centered(g,"国境悬赏契约",WIDTH/2,27,INK_SOFT,.85f);
+   centered(g,"通 缉 令",WIDTH/2,40,INK_DARK,1.58f);
+   g.hLine(27,184,57,LINE);g.hLine(44,167,59,0x7f8c7457);
    var tex=portrait(poster);
+   g.fill(26,75,78,127,0xff9e8864);
+   g.fill(27,76,77,126,0xffc9b591);
    if(tex!=null){
-    g.blit(tex,25,49,42,42,8f,8f,8,8,64,64);
-    g.blit(tex,25,49,42,42,40f,8f,8,8,64,64);
-   }
-   String status=poster.demo()?"测试样张 · 不通缉":poster.active()?"已盖章 · 有效":poster.sealId()==null?"未盖章 · 无效":"已撤销 · 无效";
-   line(g,"对象："+(poster.suspect().isEmpty()?"未登记":poster.suspect()),85,48);
-   line(g,"签发："+(poster.city().isEmpty()?"未签发":poster.city()),85,66);
-   line(g,status,85,84);
-   line(g,poster.reward()>0?"赏金："+poster.reward()+" 天使币":"案由：未登记",85,102);
+    g.blit(tex,30,79,44,44,8f,8f,8,8,64,64);
+    g.blit(tex,30,79,44,44,40f,8f,8,8,64,64);
+   }else line(g,"无肖像",34,97,37,INK_SOFT);
+   centered(g,"目 击 肖 像",52,132,INK_SOFT,.76f);
+   line(g,"通缉对象",91,74,96,INK_SOFT);
+   line(g,poster.suspect().isEmpty()?"未登记":poster.suspect(),91,87,94,INK_DARK);
+   g.hLine(91,185,101,LINE);
+   line(g,"签发领地",91,107,96,INK_SOFT);
+   line(g,poster.city().isEmpty()?"未签发":poster.city(),91,120,95,INK_DARK);
+   g.hLine(27,185,147,LINE);
+   line(g,poster.reward()>0?"悬赏  "+poster.reward()+" 天使币":"悬赏  未登记",27,158,135,INK_DARK);
+   line(g,poster.demo()?"样张 · 不通缉":poster.active()?"已盖章 · 有效":poster.sealId()==null?"未盖章 · 无效":"已撤销 · 无效",27,173,130,INK_SOFT);
+   line(g,"交人领赏认签发领地",27,188,130,INK_SOFT);
    if(poster.active()&&poster.flag()>0){
-    g.pose().pushPose();g.pose().translate(36,122,0);g.pose().mulPose(Axis.ZP.rotationDegrees(-9));
-    for(int a=0;a<SEAL_SIZE;a++)for(int b=0;b<SEAL_SIZE;b++)
-     if(ring(a,b))g.fill(a-10,b-10,a-9,b-9,0xffa7261b);
-    g.setColor(1,.24f,.19f,1);
-    g.blit(dev.realwalkers.territory.TerritoryNativeItems.sprite(poster.flag()),-6,-6,12,12,0f,0f,16,16,16,16);
-    g.setColor(1,1,1,1);g.pose().popPose();
+    g.pose().pushPose();g.pose().translate(165,181,0);g.pose().mulPose(Axis.ZP.rotationDegrees(-11));
+    g.blit(WAX,-19,-19,0,0,37,37,37,37);
+    var crest=EMBOSSED.computeIfAbsent(poster.flag(),Parchment::castCrest);
+    if(crest!=null)g.blit(crest,-8,-8,0,0,16,16,16,16);
+    g.pose().popPose();
    }
-   g.drawCenteredString(font,Component.literal("交人领赏认签发国"),112,147,0xff795636);
    g.pose().popPose();
   }
-  private void line(GuiGraphics g,String s,int x,int y){g.drawString(font,font.plainSubstrByWidth(s,125),x,y,0xff59351f,false);}
+  private static ResourceLocation castCrest(int flag){
+   var m=Minecraft.getInstance();
+   var src=dev.realwalkers.territory.TerritoryNativeItems.sprite(flag);
+   try(var stream=m.getResourceManager().open(src);
+       var texture=com.mojang.blaze3d.platform.NativeImage.read(stream)){
+    var ink=new com.mojang.blaze3d.platform.NativeImage(16,16,false);
+    for(int y=0;y<16;y++)for(int x=0;x<16;x++){
+     int pixel=texture.getPixelRGBA(x*texture.getWidth()/16,y*texture.getHeight()/16);
+     int alpha=pixel>>>24,r=pixel&255,gg=(pixel>>>8)&255,b=(pixel>>>16)&255;
+     int relief=130+(r*3+gg*6+b)/27;
+     ink.setPixelRGBA(x,y,(alpha<<24)|((relief*37/100)<<16)|((relief*43/100)<<8)|relief);
+    }
+    return m.getTextureManager().register("godone_warrant_crest_"+flag,new net.minecraft.client.renderer.texture.DynamicTexture(ink));
+   } catch(java.io.IOException ex){return null;}
+  }
+  private void centered(GuiGraphics g,String s,int x,int y,int color,float scale){
+   g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(scale,scale,1);
+   g.drawString(font,s,-font.width(s)/2,0,color,false);g.pose().popPose();
+  }
+  private void line(GuiGraphics g,String s,int x,int y,int max,int color){g.drawString(font,font.plainSubstrByWidth(s,max),x,y,color,false);}
  }
  static ResourceLocation portrait(WantedNotice a){
   var m=Minecraft.getInstance();String s=a.skin();
