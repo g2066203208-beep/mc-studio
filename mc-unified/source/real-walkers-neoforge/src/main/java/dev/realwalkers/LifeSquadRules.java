@@ -21,6 +21,7 @@ public final class LifeSquadRules {
  static boolean mayVisit(boolean evening, boolean available,long now,long closes,long arrived){
   return evening&&available&&now<closes&&(arrived<0||now-arrived<VISIT_TIME);
  }
+ static boolean offerMatches(UUID offered,UUID actual,long until,long now){return offered!=null&&offered.equals(actual)&&now<until;}
  static int[] slot(int index){
   return switch(index){case 0->new int[]{-2,0};case 1->new int[]{2,0};case 2->new int[]{0,-2};case 3->new int[]{0,2};default->new int[]{2,2};};
  }

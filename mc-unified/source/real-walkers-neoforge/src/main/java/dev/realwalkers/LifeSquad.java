@@ -4,6 +4,12 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.*;
 import net.minecraft.nbt.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
@@ -25,10 +31,12 @@ public final class LifeSquad {
  static final ResourceLocation BOOK=ResourceLocation.fromNamespaceAndPath("realwalkers","life_squad_book");
  private static final int MAX_SQUADS=2048;
  private record Appointment(BlockPos at,long closes,UUID leisure,boolean task){}
- private record Member(UUID id,String name){}
+ private record Member(UUID id,String name,UUID contract,long signedAt){}
+ private record Offer(UUID member,long until){}
  private static final class Squad{
   final LinkedHashMap<UUID,Member> people=new LinkedHashMap<>();
   Appointment appointment;
+  UUID registration;String title="",town="";long issued;Offer offer;
  }
  private static final class Data extends SavedData {
   static final Factory<Data> FACTORY=new Factory<>(Data::new,Data::load,null);
@@ -40,20 +48,24 @@ public final class LifeSquad {
     if(d.groups.size()>=MAX_SQUADS)break;
     var t=(CompoundTag)row;if(!t.hasUUID("Host"))continue;
     UUID host=t.getUUID("Host");if(d.groups.containsKey(host))continue;var group=new Squad();
+    if(t.hasUUID("Registration")&&!t.getString("City").isBlank()){
+     group.registration=t.getUUID("Registration");group.title=clean(t.getString("Title"));group.town=clean(t.getString("City"));group.issued=t.getLong("Issued");
+    }
     for(var val:t.getList("People",Tag.TAG_COMPOUND)){
      var m=(CompoundTag)val;if(!m.hasUUID("Id"))continue;var id=m.getUUID("Id");
      if(!LifeSquadRules.canJoin(host,id,group.people.keySet(),d.owners.keySet()))continue;
-     group.people.put(id,new Member(id,clean(m.getString("Name"))));d.owners.put(id,host);
+     group.people.put(id,new Member(id,clean(m.getString("Name")),group.registration!=null&&m.hasUUID("Contract")?m.getUUID("Contract"):null,m.getLong("Signed")));d.owners.put(id,host);
     }
-    if(group.people.isEmpty())continue;
-    if(t.contains("At",Tag.TAG_LONG)&&t.getLong("Closes")>0&&(t.getBoolean("Task")||t.hasUUID("Leisure")))group.appointment=new Appointment(BlockPos.of(t.getLong("At")),t.getLong("Closes"),t.hasUUID("Leisure")?t.getUUID("Leisure"):null,t.getBoolean("Task"));
+    if(group.registration==null&&group.people.isEmpty())continue;
+    if(group.registration!=null&&t.contains("At",Tag.TAG_LONG)&&t.getLong("Closes")>0&&(t.getBoolean("Task")||t.hasUUID("Leisure")))group.appointment=new Appointment(BlockPos.of(t.getLong("At")),t.getLong("Closes"),t.hasUUID("Leisure")?t.getUUID("Leisure"):null,t.getBoolean("Task"));
     d.groups.put(host,group);
    }return d;
   }
   @Override public CompoundTag save(CompoundTag n,HolderLookup.Provider p){
    var out=new ListTag();
    groups.forEach((host,group)->{var t=new CompoundTag();t.putUUID("Host",host);
-    var people=new ListTag();for(var m:group.people.values()){var x=new CompoundTag();x.putUUID("Id",m.id);x.putString("Name",m.name);people.add(x);}
+    if(group.registration!=null){t.putUUID("Registration",group.registration);t.putString("Title",group.title);t.putString("City",group.town);t.putLong("Issued",group.issued);}
+    var people=new ListTag();for(var m:group.people.values()){var x=new CompoundTag();x.putUUID("Id",m.id);x.putString("Name",m.name);if(m.contract!=null){x.putUUID("Contract",m.contract);x.putLong("Signed",m.signedAt);}people.add(x);}
     t.put("People",people);if(group.appointment!=null){t.putLong("At",group.appointment.at.asLong());t.putLong("Closes",group.appointment.closes);t.putBoolean("Task",group.appointment.task);if(group.appointment.leisure!=null)t.putUUID("Leisure",group.appointment.leisure);}
     out.add(t);
    });n.put("Groups",out);return n;
@@ -71,7 +83,8 @@ public final class LifeSquad {
   SquadBook(){super(new Properties().stacksTo(1));}
   @Override public Component getName(ItemStack i){return Component.literal("小队手册");}
   @Override public void appendHoverText(ItemStack stack,TooltipContext c,List<Component> rows,TooltipFlag f){
-   rows.add(Component.literal("右键居民邀请；亲自右键已入队的居民约玩。"));
+   rows.add(Component.literal("先在城内持手册蹲下右键讲台登记。"));
+   rows.add(Component.literal("当面右键居民谈合同；副手拿书再右键同一人签约。"));
    rows.add(Component.literal("右键空气看名单；在自己接单的工地蹲下右键叫队友。"));
    rows.add(Component.literal("蹲下右键空气取消邀约；蹲下右键队友解约。"));
   }
@@ -86,20 +99,24 @@ public final class LifeSquad {
  }
  private static boolean book(ServerPlayer p){return BOOK.equals(BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()));}
  private static void roster(ServerPlayer p,Squad g){
-  say(p,"小队 "+(g==null?1:1+g.people.size())+"/6 · "+p.getName().getString());
-  if(g==null)return;var l=p.getServer().overworld();
+  if(g==null||g.registration==null){say(p,"你还没有注册小队。拿手册蹲下右键城内讲台。");return;}
+  int signed=(int)g.people.values().stream().filter(member->member.contract!=null).count();
+  say(p,g.title+" "+(1+signed)+"/6 · 登记城镇 "+g.town);
+  var l=p.getServer().overworld();
   for(var member:g.people.values()){
    String current=l.getEntity(member.id) instanceof Walker w?TownResidentDay.squadStatus(w):"暂不在附近，仍保留队籍";
-   say(p,member.name+" · "+current);
+   say(p,member.name+" · "+(member.contract==null?"旧队员，待补签":current));
   }
   if(g.appointment!=null&&g.appointment.closes>l.getGameTime())say(p,(g.appointment.task?"当前建房委托集合点：":"约玩地点：")+g.appointment.at.toShortString()+"。忙、累或没路的人不会硬赶。");
  }
  @SubscribeEvent(priority=EventPriority.HIGH) public static void invite(PlayerInteractEvent.EntityInteract e){
-  if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||p.isSpectator()||!book(p)||
+  if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||p.isSpectator()||p.isCreative()||!book(p)||
     !(e.getTarget() instanceof Walker w)||!local(p.serverLevel())||p.distanceToSqr(w)>16||!p.hasLineOfSight(w))return;
   e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
   var d=data(p.serverLevel());UUID host=p.getUUID(),id=w.getUUID();var g=d.groups.get(host);
-  if(g!=null&&g.people.containsKey(id)){
+  if(g==null||g.registration==null){say(p,"请先去城内讲台注册小队，不会在邀请时自动建队。");return;}
+  var existing=g.people.get(id);
+  if(existing!=null&&(existing.contract!=null||p.isShiftKeyDown())){
    if(p.isShiftKeyDown()){remove(d,host,id);say(p,w.getName().getString()+" 已离队，自己的住处和工作不变。");}
    else if(!TownResidentDay.canSocialize(w)){say(p,w.getName().getString()+"：“现在走不开，改天一起玩吧。” "+TownResidentDay.squadStatus(w));}
    else{
@@ -115,14 +132,47 @@ public final class LifeSquad {
   if(p.isShiftKeyDown()){say(p,"这位居民不在你的小队。");return;}
   String availability=TownResidentDay.squadInvite(w);
   if(!availability.isEmpty()){say(p,w.getName().getString()+"：“"+availability+"”");return;}
-  if(d.owners.containsKey(id)){say(p,w.getName().getString()+"：“我已经和别人组队了。”");return;}
-  if(g==null){if(d.groups.size()>=MAX_SQUADS){say(p,"小队登记已满。");return;}g=new Squad();}
-  if(!LifeSquadRules.canJoin(host,id,g.people.keySet(),d.owners.keySet())){say(p,"队伍最多六人，已经满员。");return;}
-  String name=clean(w.getName().getString());g.people.put(id,new Member(id,name));d.owners.put(id,host);d.groups.put(host,g);d.setDirty();
-  say(p,name+"：“可以。平时我还得过自己的日子，有事来找我。” "+(g.people.size()+1)+"/6");
+  if(d.owners.containsKey(id)&&!host.equals(d.owners.get(id))){say(p,w.getName().getString()+"：“我已经和别人组队了。”");return;}
+  if(existing==null&&!LifeSquadRules.canJoin(host,id,g.people.keySet(),d.owners.keySet())){say(p,"队伍最多六人，已经满员。");return;}
+  long now=p.serverLevel().getGameTime();String name=clean(w.getName().getString());
+  if(!LifeSquadRules.offerMatches(g.offer==null?null:g.offer.member,id,g.offer==null?0:g.offer.until,now)){
+   g.offer=new Offer(id,now+1200);
+   say(p,name+"：“条款可以谈：我保留住所、工作、财物和休息权，约定去不去由排班和身体决定。你同意就副手拿一本书，当面再右键签字。”");
+   return;
+  }
+  if(!p.getOffhandItem().is(Items.BOOK)){say(p,"副手拿空白书，再当面确认条款。");return;}
+  UUID contract=UUID.randomUUID();var signed=contract(p,g,name,contract);
+  var blank=p.getOffhandItem();
+  if(blank.getCount()==1)p.setItemInHand(InteractionHand.OFF_HAND,signed);
+  else if(p.getInventory().getFreeSlot()>=0&&p.getInventory().add(signed))blank.shrink(1);
+  else{say(p,"背包没空位，合同没有签成，也没有消耗书。");return;}
+  g.people.put(id,new Member(id,name,contract,now));d.owners.put(id,host);g.offer=null;d.setDirty();
+  p.getInventory().setChanged();p.containerMenu.broadcastChanges();
+  say(p,name+" 和你已签署合同，正式加入 "+g.title+"（含你最多六人）。");
+ }
+ private static ItemStack contract(ServerPlayer p,Squad g,String name,UUID no){
+  var item=new ItemStack(Items.WRITTEN_BOOK);
+  var text="队伍："+g.title+"\n登记："+g.town+"\n玩家签署："+p.getName().getString()+"\n队员签署："+name+"\n编号："+no.toString().substring(0,8);
+  var terms="保留自己的家、工作、物品和休息。只在合适时段自愿同行，忙或累可拒绝。任一方可解除，旧合同不能恢复队籍。";
+  item.set(DataComponents.WRITTEN_BOOK_CONTENT,new WrittenBookContent(Filterable.passThrough("小队成员合同"),name,0,
+    List.of(Filterable.<Component>passThrough(Component.literal(text)),Filterable.<Component>passThrough(Component.literal(terms))),true));
+  return item;
+ }
+ private static void register(ServerPlayer p,ServerLevel l,Data d,BlockPos at){
+  if(p.isCreative()){say(p,"小队登记要在生存模式完成。");return;}
+  var sight=p.pick(4.5,1,false);
+  if(!(sight instanceof BlockHitResult h)||h.getType()!=HitResult.Type.BLOCK||!at.equals(h.getBlockPos()))return;
+  String town=SettlementMap.get(l).settlementAt(new ChunkPos(at)).orElse("");
+  if(town.isBlank()){say(p,"这张讲台不在已登记的城镇里，不能注册。");return;}
+  var g=d.groups.get(p.getUUID());
+  if(g!=null&&g.registration!=null){say(p,"已经登记了 "+g.title+"，不用重复登记。");return;}
+  if(g==null){if(d.groups.size()>=MAX_SQUADS){say(p,"城镇的小队登记已满。");return;}g=new Squad();}
+  var title=p.getMainHandItem().get(DataComponents.CUSTOM_NAME);
+  g.registration=UUID.randomUUID();g.issued=l.getGameTime();g.town=town;g.title=clean(title==null?p.getName().getString()+"的小队":title.getString());g.appointment=null;d.groups.put(p.getUUID(),g);
+  d.setDirty();say(p,"已注册 "+g.title+"。下一步亲自找居民谈条款，副手带一本书当面签约。");
  }
  private static void remove(Data d,UUID host,UUID id){
-  var g=d.groups.get(host);if(g==null)return;g.people.remove(id);d.owners.remove(id);if(g.appointment!=null&&id.equals(g.appointment.leisure))g.appointment=null;if(g.people.isEmpty())d.groups.remove(host);d.setDirty();
+  var g=d.groups.get(host);if(g==null)return;g.people.remove(id);d.owners.remove(id);if(g.appointment!=null&&id.equals(g.appointment.leisure))g.appointment=null;if(g.people.isEmpty()&&g.registration==null)d.groups.remove(host);d.setDirty();
  }
  @SubscribeEvent(priority=EventPriority.LOWEST) public static void death(LivingDeathEvent e){
   if(!e.isCanceled()&&e.getEntity() instanceof Walker w&&w.level() instanceof ServerLevel l&&w.getPersistentData().contains("GodoneTownDay")){
@@ -133,7 +183,8 @@ public final class LifeSquad {
   if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||p.isSpectator()||!p.isShiftKeyDown()||!book(p)||!local(p.serverLevel()))return;
   e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
   var l=p.serverLevel();var d=data(l);var g=d.groups.get(p.getUUID());var q=e.getPos().above();
-  if(g==null||g.people.isEmpty()){say(p,"先找愿意入队的居民。");return;}
+  if(l.getBlockState(e.getPos()).is(Blocks.LECTERN)){register(p,l,d,e.getPos());return;}
+  if(g==null||g.registration==null||g.people.values().stream().noneMatch(m->m.contract!=null)){say(p,"先注册，并和至少一名居民签约。");return;}
   if(e.getFace()!=Direction.UP||p.distanceToSqr(Vec3.atCenterOf(q))>36||!safe(l,q)){say(p,"选脚下附近、有落脚空间的地面。");return;}
   if(!HouseInspection.squadTaskAt(l,q,p.getUUID())){say(p,"只有你已接单、尚未结算的建房工地才能叫队友帮忙。平时要玩，就亲自去找队友。");return;}
   if(g.appointment!=null&&g.appointment.closes>l.getGameTime()){say(p,"已有一个约定，手册蹲下右键空气可以先取消。");return;}
@@ -150,7 +201,7 @@ public final class LifeSquad {
  public static BlockPos rendezvous(ServerLevel l,Walker w,boolean leisure,boolean onShift,BlockPos ownWork){
   if((!leisure&&!onShift)||!local(l)||!w.isAlive()||w.isSleeping()||w.isUsingItem()||w.isPassenger()||w.isLawfullyRestrained()||w.isOnFire()||w.getHealth()<w.getMaxHealth()*.45f)return null;
   var d=data(l);UUID owner=d.owners.get(w.getUUID());if(owner==null)return null;
-  var g=d.groups.get(owner);if(g==null||g.appointment==null)return null;var a=g.appointment;
+  var g=d.groups.get(owner);if(g==null||g.registration==null||g.appointment==null||g.people.get(w.getUUID())==null||g.people.get(w.getUUID()).contract==null)return null;var a=g.appointment;
   if(a.task){if(!onShift||!a.at.closerThan(ownWork,18)||!HouseInspection.squadTaskAt(l,a.at,owner))return null;}
   else if(!leisure||!w.getUUID().equals(a.leisure))return null;
   if(!LifeSquadRules.mayVisit(true,true,l.getGameTime(),a.closes,-1)||!a.at.closerToCenterThan(w.position(),48))return null;

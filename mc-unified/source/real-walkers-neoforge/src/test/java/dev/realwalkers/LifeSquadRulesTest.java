@@ -30,6 +30,10 @@ public class LifeSquadRulesTest {
    int days=0;for(int j=0;j<7;j++)if(LifeSquadRules.workday(7*week+j,shifts,offset))days++;
    if(days!=5)throw new AssertionError("work/rest week");n++;
   }
+  for(long tick=1188;tick<=1212;tick++)for(int id=0;id<3;id++){
+   UUID npc=new UUID(3,2);UUID offer=id==0?null:id==1?new UUID(3,1):npc;
+   if(LifeSquadRules.offerMatches(offer,npc,1200,tick)!=(id==2&&tick<1200))throw new AssertionError("offer scope or expiry");n++;
+  }
   System.out.println("GODONE_LIFE_SQUAD "+n+" assertions passed");
  }
 }
