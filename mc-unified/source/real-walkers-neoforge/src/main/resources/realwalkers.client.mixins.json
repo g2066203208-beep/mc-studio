@@ -6,6 +6,7 @@
   "client": [
     "GodoneWorldOriginMixin",
     "NpcPerformanceViewAccess",
+    "NpcNativeBodyScaleMixin",
     "NpcPerformanceRenderMixin",
     "HandsHumanoidModelMixin",
     "TouchDrawnEntityMixin",

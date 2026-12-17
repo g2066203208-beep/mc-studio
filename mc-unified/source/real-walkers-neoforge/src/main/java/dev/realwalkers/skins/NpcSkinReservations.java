@@ -23,7 +23,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 @EventBusSubscriber(modid = "realwalkers")
 public final class NpcSkinReservations extends SavedData {
     private static final Factory<NpcSkinReservations> FACTORY =
-        new Factory<>(NpcSkinReservations::new, NpcSkinReservations::load);
+        new Factory<>(NpcSkinReservations::new, NpcSkinReservations::load,null);
     private static volatile List<NpcSkinCatalog.Skin> catalog = List.of();
     private static NpcSkinReservations stagedQa;
     private final Map<UUID, NpcSkinCatalog.Skin> assignments = new HashMap<>();
@@ -45,8 +45,11 @@ public final class NpcSkinReservations extends SavedData {
             return;
         }
         if (!Files.isRegularFile(path)) {
+            // Development previews opt in explicitly. Normal worlds use the user's bundled reviewed corpus.
+            if(!Boolean.getBoolean("godone.qa.stagedNpcSkins")){
+                loadBundled(event);return;
+            }
             // Staged previews never become qualified reservations or alter the save journal.
-            if (!Boolean.getBoolean("godone.qa.stagedNpcSkins")) return;
             var preview = path.resolveSibling("godone-qualified-npc-skins.staging.tsv");
             if (!Files.isRegularFile(preview)) return;
             try {
@@ -66,6 +69,21 @@ public final class NpcSkinReservations extends SavedData {
         } catch (Exception ex) {
             LogUtils.getLogger().warn("Godone left the optional NPC skin catalog inactive", ex);
         }
+    }
+
+    private static void loadBundled(ServerStartedEvent event) {
+        try{
+            var key=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("realwalkers","npc_skins/source_reviewed.tsv");
+            var packed=event.getServer().getResourceManager().getResource(key);
+            try(var in=packed.isPresent()?packed.get().open():
+                     NpcSkinReservations.class.getResourceAsStream("/data/godone-source-reviewed-npc-skins.tsv")){
+                if(in==null)return;
+                byte[] content=in.readNBytes(2_000_001);
+                if(content.length>2_000_000)throw new IllegalArgumentException("oversized bundled skin catalog");
+                catalog=NpcSkinCatalog.decodeSourceReviewed(new String(content,java.nio.charset.StandardCharsets.UTF_8).lines().toList());
+                LogUtils.getLogger().info("GODONE_NPC_SKIN_BUNDLED {} (persistent no-reuse pool)",catalog.size());
+            }
+        }catch(Exception ex){LogUtils.getLogger().warn("Godone could not load the bundled reviewed NPC skins",ex);}
     }
 
     @SubscribeEvent public static void stop(ServerStoppingEvent event) { catalog = List.of(); stagedQa = null; }

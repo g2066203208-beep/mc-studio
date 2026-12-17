@@ -115,8 +115,9 @@ public final class GodoneOriginScreen extends Screen {
         private final Card faith;
         private final List<OriginOption> options;
         private OriginOption selected;
-        private BackgroundButton accept;
-        private int detailY, panelX,panelW;
+        private BackgroundButton accept,sizeToggle;
+        private GodoneOrigin.BodySize bodySize=GodoneOrigin.BodySize.STANDARD;
+        private int detailY,panelX,panelW;
         private final long entered=System.nanoTime();
         BackgroundScreen(Card faith){
             super(Component.literal("Godone · 选择出身"));
@@ -139,8 +140,8 @@ public final class GodoneOriginScreen extends Screen {
             panelW=Math.min(width-18,550);panelX=(width-panelW)/2;
             int columns=6, rows=2, gap=width<300?3:5;
             int itemW=(panelW-(columns-1)*gap)/columns;
-            int top=height>=205?42:32, detail=height>=155?34:8;
-            int itemH=Math.clamp((height-top-28-detail-gap)/rows,24,65);
+            int top=height>=205?41:height>=130?30:27, detail=height>=165?28:0;
+            int itemH=Math.clamp((height-top-49-detail-gap)/rows,20,63);
             for(int i=0;i<options.size();i++){
                 var option=options.get(i);
                 int row=i/columns, rowSize=Math.min(columns,options.size()-row*columns);
@@ -148,16 +149,28 @@ public final class GodoneOriginScreen extends Screen {
                 addRenderableWidget(new BackgroundButton(rowX+i%columns*(itemW+gap),top+row*(itemH+gap),
                     itemW,itemH,option.label,option,()->{
                         selected=option;
-                        accept.active=true;
+                        refreshChoices();
                     }));
             }
-            detailY=top+rows*itemH+gap+6;
+            int sizeY=top+rows*itemH+gap+4;
+            int sizeW=Math.min(122,panelW);
+            sizeToggle=addRenderableWidget(new BackgroundButton((width-sizeW)/2,sizeY,sizeW,15,"体型：标准",null,()->{
+                bodySize=bodySize==GodoneOrigin.BodySize.STANDARD?GodoneOrigin.BodySize.CHILD:GodoneOrigin.BodySize.STANDARD;
+                refreshChoices();
+            }));
+            detailY=sizeY+19;
             int buttonW=Math.min(87,(panelW-6)/2);
             addRenderableWidget(new BackgroundButton(panelX,height-22,buttonW,17,"返回信仰",null,this::onClose));
             accept=addRenderableWidget(new BackgroundButton(panelX+panelW-buttonW,height-22,buttonW,17,"确认开局",null,()->{
-                if(selected!=null)submit.accept(GodoneOrigin.choose(faith.kind,faith.id,selected.key));
+                if(selected!=null)submit.accept(GodoneOrigin.choose(faith.kind,faith.id,selected.key,canSetSize()?bodySize:GodoneOrigin.BodySize.STANDARD));
             }));
+            refreshChoices();
+        }
+        private boolean canSetSize(){return selected!=null&&GodoneOrigin.supportsBodySize(faith.kind,faith.id,selected.key);}
+        private void refreshChoices(){
             accept.active=selected!=null;
+            sizeToggle.active=canSetSize();
+            sizeToggle.setMessage(Component.literal("体型："+(canSetSize()&&bodySize==GodoneOrigin.BodySize.CHILD?"儿童":"标准")));
         }
         @Override public void onClose(){if(minecraft!=null)minecraft.setScreen(GodoneOriginScreen.this);}
         @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt){}

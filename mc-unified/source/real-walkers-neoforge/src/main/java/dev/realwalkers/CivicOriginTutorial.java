@@ -63,6 +63,17 @@ public final class CivicOriginTutorial {
         a.getPersistentData().putUUID(OWNER,p.getUUID());if(!l.addFreshEntity(a))return null;
         n.putUUID(key,a.getUUID());save(p,n);return a;
     }
+    private static void roomMate(ServerPlayer p,Walker mentor,CompoundTag n){
+        if(!"ORPHANAGE".equals(n.getString("Role"))||n.hasUUID("Roommate"))return;
+        var l=p.serverLevel();var bed=BlockPos.of(n.getLong("Born"));var peer=mentor.blockPosition();
+        for(int z=-3;z<=3;z++)for(int x=-3;x<=3;x++){
+            var at=bed.offset(x,0,z);
+            if(at.distSqr(peer)<4||at.closerToCenterThan(p.position(),1.65)||
+                !GodoneOriginSpawn.safe(l,at)||!GodoneOriginSpawn.underRoof(l,at)||!at.closerThan(bed,4))continue;
+            var w=spawn(p,n,"Roommate","米拉 · 同寝伙伴",at);
+            if(w!=null){OriginBodySize.apply(w,true);w.getLookControl().setLookAt(p,40,25);return;}
+        }
+    }
     private static void offer(ServerPlayer p,Walker a,CompoundTag n,Story story){
         if(!OriginSpeech.pending(p,a))OriginSpeech.show(p,a,story.intro,story.go,1,v->{
             var live=read(v);if(live.getInt("Stage")!=HOME||!v.closerThan(a,4))return;
@@ -93,6 +104,7 @@ public final class CivicOriginTutorial {
                 if(a==null&&BlockPos.of(n.getLong("Born")).closerToCenterThan(p.position(),6))
                     a=spawn(p,n,"Mentor",story.mentor,BlockPos.of(n.getLong("MentorAt")));
                 if(a!=null&&p.closerThan(a,9)){
+                    roomMate(p,a,n);
                     a.getLookControl().setLookAt(p,50,35);
                     offer(p,a,n,story);
                 }
@@ -134,6 +146,7 @@ public final class CivicOriginTutorial {
                 n.putInt("Stage",DONE);save(v,n);
                 OriginSpeech.show(v,b,story.finish,"",1,null);
                 var a=actor(v.serverLevel(),n,"Mentor");if(a!=null)a.getPersistentData().remove(OWNER);
+                var friend=actor(v.serverLevel(),n,"Roommate");if(friend!=null)friend.getPersistentData().remove(OWNER);
                 b.getPersistentData().remove(OWNER);return;
             }
             if(Boolean.getBoolean("godone.qa.originBatch"))
