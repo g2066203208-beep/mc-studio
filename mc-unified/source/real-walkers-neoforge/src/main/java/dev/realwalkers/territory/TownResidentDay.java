@@ -1,0 +1,207 @@
+package dev.realwalkers.territory;
+
+import java.util.*;
+import dev.realwalkers.Walker;
+import dev.realwalkers.work.WorkerInventory;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** A persistent role and bed per actual resident; calendar changes drive native movement and real work. */
+@EventBusSubscriber(modid="realwalkers")
+public final class TownResidentDay {
+ private static final String KEY="GodoneTownDay";
+ private static final Map<UUID,Resident> LOADED=new HashMap<>();
+ private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+ private TownResidentDay(){}
+ public enum Role { FARMER, SHOPKEEPER, PORTER, TRADESPERSON }
+ public enum Period { SLEEP, PREPARE, WORK_AM, MIDDAY, WORK_PM, EVENING, RETURN }
+ public record Assignment(String city,Role role,BlockPos bed,BlockPos homeStand,BlockPos workStand,BlockPos mealStand,BlockPos eveningStand,
+     List<BlockPos> field,BlockPos supply,BlockPos delivery){public Assignment{field=List.copyOf(field);}}
+ public static Period period(long tick,int offset){
+  long t=Math.floorMod(tick-offset,24000L);
+  if(t<650||t>=13700)return Period.SLEEP;
+  if(t<1500)return Period.PREPARE;
+  if(t<5350)return Period.WORK_AM;
+  if(t<6800)return Period.MIDDAY;
+  if(t<10800)return Period.WORK_PM;
+  if(t<12300)return Period.EVENING;
+  return Period.RETURN;
+ }
+ public static boolean bind(ServerLevel l,Walker w,Assignment a){
+  if(!l.getServer().isSameThread()||w.level()!=l||!w.isAlive()||a.city().isBlank()||!( (Object)w instanceof WorkerInventory)||
+    !l.hasChunkAt(a.bed())||!(l.getBlockState(a.bed()).getBlock() instanceof BedBlock)||
+    l.getBlockState(a.bed()).getValue(BedBlock.PART)!=BedPart.HEAD||
+    !a.homeStand().closerThan(a.bed(),3)||!safeStand(l,a.homeStand())||!safeStand(l,a.workStand())||
+    !safeStand(l,a.mealStand())||!safeStand(l,a.eveningStand()))return false;
+  if(a.role()==Role.FARMER&&(a.field().isEmpty()||a.field().size()>24||a.field().stream().anyMatch(p->!p.closerThan(a.workStand(),6))))return false;
+  if(a.role()==Role.PORTER&&(a.supply().equals(a.delivery())||!hasBarrel(l,a.supply())||!hasBarrel(l,a.delivery())))return false;
+  for(var r:LOADED.values())if(r.npc!=w&&r.level==l&&r.plan.bed().equals(a.bed()))return false;
+  if(!TownChunkRoster.reserve(l,w,a))return false;
+  var n=new CompoundTag();n.putString("City",a.city());n.putString("Role",a.role().name());n.putLong("Bed",a.bed().asLong());
+  n.putLong("Home",a.homeStand().asLong());n.putLong("Work",a.workStand().asLong());n.putLong("Meal",a.mealStand().asLong());n.putLong("Evening",a.eveningStand().asLong());
+  n.putLongArray("Field",a.field().stream().mapToLong(BlockPos::asLong).toArray());n.putLong("Supply",a.supply().asLong());n.putLong("Delivery",a.delivery().asLong());
+  w.getPersistentData().put(KEY,n);register(w,l,n);return true;
+ }
+ public static boolean ownsMotion(Walker w){var r=LOADED.get(w.getUUID());return r!=null&&r.npc==w&&r.busy;}
+ private static boolean safeStand(ServerLevel l,BlockPos p){
+  if(!l.hasChunkAt(p)||!l.isEmptyBlock(p)||!l.isEmptyBlock(p.above()))return false;
+  var under=l.getBlockState(p.below());return under.isFaceSturdy(l,p.below(),Direction.UP);
+ }
+ private static boolean hasBarrel(ServerLevel l,BlockPos p){return l.hasChunkAt(p)&&l.getBlockEntity(p) instanceof BarrelBlockEntity;}
+ private static void register(Walker w,ServerLevel l,CompoundTag n){
+  try{
+   var role=Role.valueOf(n.getString("Role"));var f=Arrays.stream(n.getLongArray("Field")).limit(24).mapToObj(BlockPos::of).toList();
+   var a=new Assignment(n.getString("City"),role,BlockPos.of(n.getLong("Bed")),BlockPos.of(n.getLong("Home")),BlockPos.of(n.getLong("Work")),
+       BlockPos.of(n.getLong("Meal")),BlockPos.of(n.getLong("Evening")),f,BlockPos.of(n.getLong("Supply")),BlockPos.of(n.getLong("Delivery")));
+   LOADED.put(w.getUUID(),new Resident(l,w,a));
+  }catch(IllegalArgumentException bad){LOG.warn("Ignored invalid resident routine for {}",w.getUUID());}
+ }
+ @SubscribeEvent public static void join(EntityJoinLevelEvent e){
+  if(e.getLevel() instanceof ServerLevel l&&e.getEntity() instanceof Walker w&&w.getPersistentData().contains(KEY,Tag.TAG_COMPOUND))
+   register(w,l,w.getPersistentData().getCompound(KEY));
+ }
+ @SubscribeEvent public static void leave(EntityLeaveLevelEvent e){
+  if(e.getLevel() instanceof ServerLevel&&e.getEntity() instanceof Walker w){var r=LOADED.get(w.getUUID());if(r!=null&&r.npc==w)LOADED.remove(w.getUUID());}
+ }
+ @SubscribeEvent public static void tick(ServerTickEvent.Post e){
+  if(e.getServer().getTickCount()%10!=0)return;
+  for(var r:List.copyOf(LOADED.values()))if(r.level.getServer()==e.getServer())r.step();
+ }
+ private static final class Resident{
+  final ServerLevel level;final Walker npc;final Assignment plan;final int stagger;
+  Period last;long nextAction,nextPath;boolean busy;BlockPos previousGoal;
+  Resident(ServerLevel l,Walker w,Assignment a){level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);}
+  void step(){
+   if(npc.isRemoved()||!npc.isAlive()||npc.isPassenger()||npc.getTarget()!=null||NpcPhysicalShopping.ownsMotion(npc)||NpcShelfRestock.ownsMotion(npc)||
+     FactionRoadPedestrians.ownsMotion(npc)||FactionRoadHandcart.ownsMotion(npc)){busy=false;return;}
+   long now=level.getGameTime();var phase=period(level.getDayTime(),stagger);busy=true;
+   if(last!=phase){
+      last=phase;nextAction=now;nextPath=now;previousGoal=null;
+      LOG.info("GODONE_RESIDENT_PHASE city={} resident={} role={} phase={} tick={}",plan.city,npc.getUUID(),plan.role,phase,level.getDayTime());
+   }
+   if(phase!=Period.SLEEP&&npc.isSleeping())npc.stopSleeping();
+   var target=switch(phase){case SLEEP,PREPARE,RETURN->plan.homeStand;case WORK_AM,WORK_PM->plan.workStand;case MIDDAY->plan.mealStand;case EVENING->plan.eveningStand;};
+   if((phase==Period.WORK_AM||phase==Period.WORK_PM)&&plan.role==Role.PORTER){
+    var carry=npc.getMainHandItem();
+    target=!carry.isEmpty()?plan.workStand:plan.mealStand;
+   }
+   if(phase==Period.SLEEP&&npc.isSleeping())return;
+   if(!target.closerToCenterThan(npc.position(),1.4)){
+    if(now>=nextPath){
+      nextPath=now+40;
+      var nav=npc.getNavigation();if(nav instanceof GroundPathNavigation g){g.setCanOpenDoors(true);g.setCanPassDoors(true);}
+      if(!target.equals(previousGoal)||nav.isDone()){previousGoal=target;nav.moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.88);}
+    }
+    openDoorAhead();
+    return;
+   }
+   npc.getNavigation().stop();
+   if(now<nextAction)return;
+   nextAction=now+60;
+   switch(phase){
+    case SLEEP->{
+     if(level.hasChunkAt(plan.bed)&&plan.bed.closerToCenterThan(npc.position(),2.8)){
+      var b=level.getBlockState(plan.bed);if(b.getBlock() instanceof BedBlock&&!b.getValue(BedBlock.OCCUPIED)){
+        npc.startSleeping(plan.bed);
+        LOG.info("GODONE_RESIDENT_SLEPT city={} resident={} bed={}",plan.city,npc.getUUID(),plan.bed);
+      }
+     }
+    }
+    case WORK_AM,WORK_PM->{
+     if(plan.role==Role.FARMER)harvest();
+     if(plan.role==Role.PORTER)transfer();
+     // Store's registered clerk and shelf schedulers act independently on real stock.
+    }
+    case MIDDAY->takeMeal();
+    case EVENING->{
+     if(plan.role==Role.FARMER)depositCrop();
+     var people=level.getEntitiesOfClass(Walker.class,npc.getBoundingBox().inflate(2.2),w->w!=npc&&w.isAlive()&&!w.isSleeping());
+     if(!people.isEmpty())npc.getLookControl().setLookAt(people.getFirst(),30,20);
+    }
+    default->{}
+   }
+  }
+  void takeMeal(){
+   if(!npc.getMainHandItem().isEmpty()||npc.isUsingItem())return;
+   var bag=((WorkerInventory)(Object)npc).realwalkersWorkInventory();
+   for(int i=0;i<bag.getContainerSize();i++){
+    var item=bag.getItem(i);
+    if(!item.isEmpty()&&item.has(net.minecraft.core.component.DataComponents.FOOD)){
+      npc.setItemInHand(InteractionHand.MAIN_HAND,bag.removeItem(i,1));npc.startUsingItem(InteractionHand.MAIN_HAND);
+      LOG.info("GODONE_RESIDENT_MEAL resident={} item={}",npc.getUUID(),item.getItem());return;
+    }
+   }
+  }
+  void harvest(){
+   var bag=((WorkerInventory)(Object)npc).realwalkersWorkInventory();
+   for(var p:plan.field){
+    if(!level.hasChunkAt(p)||!p.closerToCenterThan(npc.getEyePosition(),4))continue;
+    var s=level.getBlockState(p);if(!(s.getBlock() instanceof CropBlock crop)||!crop.isMaxAge(s))continue;
+    // Only actual drops that fit are accepted; do not clear a field into a full backpack.
+    var drops=Block.getDrops(s,level,p,null,npc,ItemStack.EMPTY);
+    if(drops.isEmpty()||drops.stream().anyMatch(d->!bag.canAddItem(d)))continue;
+    int vacant=0;for(int i=0;i<bag.getContainerSize();i++)if(bag.getItem(i).isEmpty())vacant++;
+    if(vacant<drops.size())return;
+    Item seed=s.is(Blocks.WHEAT)?Items.WHEAT_SEEDS:s.is(Blocks.BEETROOTS)?Items.BEETROOT_SEEDS:s.is(Blocks.POTATOES)?Items.POTATO:s.is(Blocks.CARROTS)?Items.CARROT:null;
+    var seedDrop=seed==null?null:drops.stream().filter(d->d.is(seed)).findFirst().orElse(null);
+    if(seedDrop==null||!level.setBlock(p,crop.defaultBlockState(),Block.UPDATE_ALL))continue;
+    seedDrop.shrink(1);for(var d:drops)if(!d.isEmpty())bag.addItem(d);bag.setChanged();
+    npc.getLookControl().setLookAt(p.getX()+.5,p.getY()+.5,p.getZ()+.5);npc.swing(InteractionHand.MAIN_HAND);
+    LOG.info("GODONE_RESIDENT_HARVEST resident={} crop={}",npc.getUUID(),p);return;
+   }
+  }
+  void depositCrop(){
+   var pos=plan.delivery;
+   if(!pos.closerToCenterThan(npc.getEyePosition(),3)||!hasBarrel(level,pos))return;
+   var b=(BarrelBlockEntity)level.getBlockEntity(pos);var bag=((WorkerInventory)(Object)npc).realwalkersWorkInventory();
+   for(int i=0;i<bag.getContainerSize();i++){
+    var source=bag.getItem(i);if(!source.is(Items.WHEAT)&&!source.is(Items.CARROT)&&!source.is(Items.POTATO)&&!source.is(Items.BEETROOT))continue;
+    for(int j=0;j<b.getContainerSize();j++){
+     var slot=b.getItem(j);
+     if(!slot.isEmpty()&&(!ItemStack.isSameItemSameComponents(source,slot)||slot.getCount()>=slot.getMaxStackSize()))continue;
+     var part=bag.removeItem(i,1);b.setItem(j,part.copyWithCount(slot.getCount()+1));b.setChanged();
+     npc.swing(InteractionHand.MAIN_HAND);
+     LOG.info("GODONE_RESIDENT_FARM_DELIVERY resident={} crate={} item={}",npc.getUUID(),pos,part.getItem());return;
+    }
+   }
+  }
+  void transfer(){
+    var held=npc.getMainHandItem();
+    var pos=held.isEmpty()?plan.supply:plan.delivery;
+    if(!pos.closerToCenterThan(npc.getEyePosition(),3)||!hasBarrel(level,pos))return;
+    var b=(BarrelBlockEntity)level.getBlockEntity(pos);
+    for(int i=0;i<b.getContainerSize();i++){
+      var slot=b.getItem(i);
+      if(held.isEmpty()&&slot.is(Items.WHEAT)){
+       npc.setItemInHand(InteractionHand.MAIN_HAND,b.removeItem(i,1));b.setChanged();npc.swing(InteractionHand.MAIN_HAND);return;
+      }
+      if(!held.isEmpty()&&held.is(Items.WHEAT)&&(slot.isEmpty()||(ItemStack.isSameItemSameComponents(slot,held)&&slot.getCount()<slot.getMaxStackSize()))){
+       b.setItem(i,held.copyWithCount(slot.getCount()+1));b.setChanged();npc.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+       LOG.info("GODONE_RESIDENT_DELIVERY resident={} target={}",npc.getUUID(),pos);return;
+      }
+    }
+  }
+  void openDoorAhead(){
+   var next=npc.getNavigation().getPath();if(next==null||next.isDone())return;
+   var p=next.getNextNodePos();if(!level.hasChunkAt(p)||!p.closerToCenterThan(npc.position(),1.6))return;
+   var a=level.getBlockState(p);
+   if(a.is(BlockTags.WOODEN_DOORS)&&a.getBlock() instanceof DoorBlock door&&!a.getValue(DoorBlock.OPEN))
+       door.setOpen(npc,level,a,p,true);
+  }
+ }
+}

@@ -553,7 +553,8 @@ public final class Walker extends PathfinderMob {
           || dev.realwalkers.territory.FactionRoadHandcart.ownsMotion(this)
           || FactionNightCamp.ownsMotion(this)
           || dev.realwalkers.territory.NpcPhysicalShopping.ownsMotion(this)
-          || dev.realwalkers.territory.NpcShelfRestock.ownsMotion(this)) return;
+          || dev.realwalkers.territory.NpcShelfRestock.ownsMotion(this)
+          || dev.realwalkers.territory.TownResidentDay.ownsMotion(this)) return;
       if (this.level() instanceof ServerLevel var1 && Battle.step(this, var1)) {
          return;
       }
