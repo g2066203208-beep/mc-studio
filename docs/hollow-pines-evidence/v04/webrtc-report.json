@@ -1,0 +1,209 @@
+{
+  "status": "PASS",
+  "scope": "Two isolated Chromium contexts, public PeerJS signalling, real WebRTC data channel. Does not establish every cross-device/NAT combination.",
+  "startedAt": "2026-12-17T01:15:11.372Z",
+  "realDataChannel": true,
+  "distinctPlayerIds": [
+    "host",
+    "p-9fscmzxy"
+  ],
+  "remoteMovementDistance": 124.84875613440738,
+  "sharedPickupExactlyOnce": true,
+  "host": {
+    "mode": "online",
+    "inspect": {
+      "mode": "online",
+      "paused": false,
+      "roomCode": "8B3BGV",
+      "connectionStatus": "connected",
+      "playerId": "host",
+      "players": [
+        {
+          "id": "host",
+          "name": "CI 守夜人",
+          "x": 1065.3851562820466,
+          "y": 988.4027596953779,
+          "hp": 100,
+          "weapon": "shotgun",
+          "downed": false
+        },
+        {
+          "id": "p-9fscmzxy",
+          "name": "CI 真实队友",
+          "x": 1065.926729106554,
+          "y": 991.4493629185886,
+          "hp": 100,
+          "weapon": "shotgun",
+          "downed": false
+        }
+      ],
+      "progress": {
+        "fuel": 0,
+        "fuse": 0,
+        "generator": false,
+        "radio": false,
+        "signal": 0,
+        "extract": 0,
+        "extracted": []
+      },
+      "phase": "explore",
+      "time": 8.78929999999998,
+      "peers": [
+        {
+          "id": "host",
+          "name": "CI 守夜人",
+          "host": true,
+          "hp": 100,
+          "downed": false,
+          "extracted": false
+        },
+        {
+          "id": "p-9fscmzxy",
+          "name": "CI 真实队友",
+          "host": false,
+          "hp": 100,
+          "downed": false,
+          "extracted": false
+        }
+      ]
+    },
+    "role": "host",
+    "peerOpen": true,
+    "peerDisconnected": false,
+    "connections": [
+      {
+        "transport": "data",
+        "open": true,
+        "reliable": true,
+        "connectionState": "connected",
+        "iceConnectionState": "connected",
+        "signalingState": "stable",
+        "iceGatheringState": "complete",
+        "candidatePairs": [
+          {
+            "state": "succeeded",
+            "nominated": true,
+            "bytesSent": 777376,
+            "bytesReceived": 39432,
+            "currentRoundTripTime": 0,
+            "localType": "host",
+            "remoteType": "host",
+            "protocol": "udp"
+          }
+        ]
+      }
+    ],
+    "transportAudit": {
+      "opened": false,
+      "channels": [
+        {
+          "label": "_PEERJSTEST",
+          "state": "closed",
+          "opened": false
+        }
+      ]
+    },
+    "message": ""
+  },
+  "guest": {
+    "mode": "online",
+    "inspect": {
+      "mode": "online",
+      "paused": false,
+      "roomCode": "8B3BGV",
+      "connectionStatus": "connected",
+      "playerId": "p-9fscmzxy",
+      "players": [
+        {
+          "id": "host",
+          "name": "CI 守夜人",
+          "x": 1065.3851562820466,
+          "y": 988.4027596953779,
+          "hp": 100,
+          "weapon": "shotgun",
+          "downed": false
+        },
+        {
+          "id": "p-9fscmzxy",
+          "name": "CI 真实队友",
+          "x": 1065.926729106554,
+          "y": 991.4493629185886,
+          "hp": 100,
+          "weapon": "shotgun",
+          "downed": false
+        }
+      ],
+      "progress": {
+        "fuel": 0,
+        "fuse": 0,
+        "generator": false,
+        "radio": false,
+        "signal": 0,
+        "extract": 0,
+        "extracted": []
+      },
+      "phase": "explore",
+      "time": 8.756199999999973,
+      "peers": [
+        {
+          "id": "host",
+          "name": "CI 守夜人",
+          "host": true,
+          "hp": 100,
+          "downed": false,
+          "extracted": false
+        },
+        {
+          "id": "p-9fscmzxy",
+          "name": "CI 真实队友",
+          "host": false,
+          "hp": 100,
+          "downed": false,
+          "extracted": false
+        }
+      ]
+    },
+    "role": "guest",
+    "peerOpen": true,
+    "peerDisconnected": false,
+    "connections": [
+      {
+        "transport": "data",
+        "open": true,
+        "reliable": true,
+        "connectionState": "connected",
+        "iceConnectionState": "connected",
+        "signalingState": "stable",
+        "iceGatheringState": "complete",
+        "candidatePairs": [
+          {
+            "state": "succeeded",
+            "nominated": true,
+            "bytesSent": 39432,
+            "bytesReceived": 777376,
+            "currentRoundTripTime": 0,
+            "localType": "host",
+            "remoteType": "host",
+            "protocol": "udp"
+          }
+        ]
+      }
+    ],
+    "transportAudit": {
+      "opened": true,
+      "channels": [
+        {
+          "label": "_PEERJSTEST",
+          "state": "closed",
+          "opened": false
+        },
+        {
+          "label": "dc_xrkrswa51nl",
+          "state": "open",
+          "opened": true
+        }
+      ]
+    },
+    "message": ""
+  }
+}

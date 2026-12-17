@@ -1,0 +1,1666 @@
+{
+  "scope": "Read-only GitHub API baseline verification plus authorized download and archive metadata scan. No workflow dispatch, rerun, cancel, merge, or publication. TAR container copied from ZIP; site tree not extracted.",
+  "repository": "g2066203208-beep/mc-studio",
+  "observed_at_utc": "2026-12-17 02:06:46 UTC",
+  "workflow": {
+    "id": 390770353,
+    "path": ".github/workflows/deploy-viewer.yml",
+    "deploy_step": {
+      "name": "Deploy website",
+      "uses": "actions/deploy-pages@v4",
+      "source_ref": "a062477d5f08e2855cade4f855156baf0030e512"
+    }
+  },
+  "baseline_run": {
+    "id": 49932393722,
+    "workflow_id": 390770353,
+    "path": ".github/workflows/deploy-viewer.yml",
+    "name": "Deploy MC Studio 3D Model Viewer",
+    "head_sha": "a062477d5f08e2855cade4f855156baf0030e512",
+    "head_branch": "main",
+    "status": "completed",
+    "conclusion": "success",
+    "event": "push",
+    "run_attempt": 1,
+    "created_at": "2026-12-16T23:31:43Z",
+    "updated_at": "2026-12-16T23:48:26Z",
+    "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722"
+  },
+  "baseline_jobs": {
+    "total_count": 3,
+    "jobs": [
+      {
+        "id": 153899102147,
+        "run_id": 49932393722,
+        "workflow_name": "Deploy MC Studio 3D Model Viewer",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49932393722",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOVQtOEc8AAAAj1Rnvww",
+        "head_sha": "a062477d5f08e2855cade4f855156baf0030e512",
+        "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/jobs/153899102147",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722/job/153899102147",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-16T23:31:44Z",
+        "started_at": "2026-12-16T23:31:50Z",
+        "completed_at": "2026-12-16T23:47:57Z",
+        "name": "build",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-16T23:31:50Z",
+            "completed_at": "2026-12-16T23:31:53Z"
+          },
+          {
+            "name": "Checkout viewer",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-16T23:31:53Z",
+            "completed_at": "2026-12-16T23:41:28Z"
+          },
+          {
+            "name": "Restore last successful generated non-skin site when unchanged",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-16T23:41:28Z",
+            "completed_at": "2026-12-16T23:41:29Z"
+          },
+          {
+            "name": "Validate interactive 3D viewer JavaScript",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-16T23:41:29Z",
+            "completed_at": "2026-12-16T23:41:30Z"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-12-16T23:41:30Z",
+            "completed_at": "2026-12-16T23:41:32Z"
+          },
+          {
+            "name": "Install Chinese screenshot fonts",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-16T23:41:32Z",
+            "completed_at": "2026-12-16T23:41:42Z"
+          },
+          {
+            "name": "Prepare all original mod assets and test same-origin 3D",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-12-16T23:41:42Z",
+            "completed_at": "2026-12-16T23:43:31Z"
+          },
+          {
+            "name": "Publish clean Minecraft blueprints route",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-12-16T23:43:31Z",
+            "completed_at": "2026-12-16T23:43:31Z"
+          },
+          {
+            "name": "Run actions/setup-java@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-12-16T23:43:31Z",
+            "completed_at": "2026-12-16T23:43:31Z"
+          },
+          {
+            "name": "Install Pillow for Living Skin fixture import before first Python use",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10,
+            "started_at": "2026-12-16T23:43:31Z",
+            "completed_at": "2026-12-16T23:43:32Z"
+          },
+          {
+            "name": "Generate actual Java Living Skin animation frames",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11,
+            "started_at": "2026-12-16T23:43:32Z",
+            "completed_at": "2026-12-16T23:43:48Z"
+          },
+          {
+            "name": "Run actions/download-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12,
+            "started_at": "2026-12-16T23:43:48Z",
+            "completed_at": "2026-12-16T23:43:49Z"
+          },
+          {
+            "name": "Publish actual Minecraft screenshots",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13,
+            "started_at": "2026-12-16T23:43:49Z",
+            "completed_at": "2026-12-16T23:43:50Z"
+          },
+          {
+            "name": "Assemble and verify all 2985 authorized public skins",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 14,
+            "started_at": "2026-12-16T23:43:50Z",
+            "completed_at": "2026-12-16T23:43:50Z"
+          },
+          {
+            "name": "Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 15,
+            "started_at": "2026-12-16T23:43:50Z",
+            "completed_at": "2026-12-16T23:43:50Z"
+          },
+          {
+            "name": "Build audited full-corpus review from the known successful 213-skin snapshot",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 16,
+            "started_at": "2026-12-16T23:43:50Z",
+            "completed_at": "2026-12-16T23:45:12Z"
+          },
+          {
+            "name": "Expand verified production with current explicit annotations",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 17,
+            "started_at": "2026-12-16T23:45:12Z",
+            "completed_at": "2026-12-16T23:45:21Z"
+          },
+          {
+            "name": "Verify real motion of every eye patch and prepare internal review sheets",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 18,
+            "started_at": "2026-12-16T23:45:21Z",
+            "completed_at": "2026-12-16T23:45:25Z"
+          },
+          {
+            "name": "Install browser test dependency if site assets were reused",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 19,
+            "started_at": "2026-12-16T23:45:25Z",
+            "completed_at": "2026-12-16T23:45:25Z"
+          },
+          {
+            "name": "Verify Living Skin browser animation and all six 3D avatars",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 20,
+            "started_at": "2026-12-16T23:45:25Z",
+            "completed_at": "2026-12-16T23:45:48Z"
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 21,
+            "started_at": "2026-12-16T23:45:48Z",
+            "completed_at": "2026-12-16T23:45:54Z"
+          },
+          {
+            "name": "Verify Werewolf facial animation and desktop/mobile rendering",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 22,
+            "started_at": "2026-12-16T23:45:54Z",
+            "completed_at": "2026-12-16T23:46:29Z"
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 23,
+            "started_at": "2026-12-16T23:46:29Z",
+            "completed_at": "2026-12-16T23:46:31Z"
+          },
+          {
+            "name": "Prepare pinned Hollow Pines 3D runtime and licensed surface maps",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 24,
+            "started_at": "2026-12-16T23:46:31Z",
+            "completed_at": "2026-12-16T23:46:32Z"
+          },
+          {
+            "name": "Validate Hollow Pines survival simulation and room protocol",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 25,
+            "started_at": "2026-12-16T23:46:32Z",
+            "completed_at": "2026-12-16T23:46:42Z"
+          },
+          {
+            "name": "Verify Hollow Pines 3D, touch, procedural seed and real WebRTC gameplay",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 26,
+            "started_at": "2026-12-16T23:46:42Z",
+            "completed_at": "2026-12-16T23:47:45Z"
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 27,
+            "started_at": "2026-12-16T23:47:45Z",
+            "completed_at": "2026-12-16T23:47:47Z"
+          },
+          {
+            "name": "Configure GitHub Pages",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 28,
+            "started_at": "2026-12-16T23:47:47Z",
+            "completed_at": "2026-12-16T23:47:47Z"
+          },
+          {
+            "name": "Preserve downloadable complete blueprint library and QA screenshots",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 29,
+            "started_at": "2026-12-16T23:47:47Z",
+            "completed_at": "2026-12-16T23:47:50Z"
+          },
+          {
+            "name": "Upload static viewer website",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 30,
+            "started_at": "2026-12-16T23:47:50Z",
+            "completed_at": "2026-12-16T23:47:53Z"
+          },
+          {
+            "name": "Post Run actions/setup-python@v5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 57,
+            "started_at": "2026-12-16T23:47:53Z",
+            "completed_at": "2026-12-16T23:47:53Z"
+          },
+          {
+            "name": "Post Run actions/setup-java@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 58,
+            "started_at": "2026-12-16T23:47:53Z",
+            "completed_at": "2026-12-16T23:47:53Z"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 59,
+            "started_at": "2026-12-16T23:47:53Z",
+            "completed_at": "2026-12-16T23:47:53Z"
+          },
+          {
+            "name": "Post Checkout viewer",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 60,
+            "started_at": "2026-12-16T23:47:53Z",
+            "completed_at": "2026-12-16T23:47:54Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 61,
+            "started_at": "2026-12-16T23:47:54Z",
+            "completed_at": "2026-12-16T23:47:54Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/check-runs/153899102147",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000063327,
+        "runner_name": "GitHub Actions 1000063327",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 153899104408,
+        "run_id": 49932393722,
+        "workflow_name": "Deploy MC Studio 3D Model Viewer",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49932393722",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOVQtOEc8AAAAj1Rn4mA",
+        "head_sha": "a062477d5f08e2855cade4f855156baf0030e512",
+        "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/jobs/153899104408",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722/job/153899104408",
+        "status": "completed",
+        "conclusion": "skipped",
+        "created_at": "2026-12-16T23:31:44Z",
+        "started_at": "2026-12-16T23:31:44Z",
+        "completed_at": "2026-12-16T23:31:44Z",
+        "name": "werewolf-quick",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/check-runs/153899104408",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": null,
+        "runner_name": null,
+        "runner_group_id": null,
+        "runner_group_name": null
+      },
+      {
+        "id": 153908394563,
+        "run_id": 49932393722,
+        "workflow_name": "Deploy MC Studio 3D Model Viewer",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49932393722",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOVQtOEc8AAAAj1ae6Qw",
+        "head_sha": "a062477d5f08e2855cade4f855156baf0030e512",
+        "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/jobs/153908394563",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722/job/153908394563",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-16T23:47:58Z",
+        "started_at": "2026-12-16T23:48:01Z",
+        "completed_at": "2026-12-16T23:48:25Z",
+        "name": "deploy",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-16T23:48:02Z",
+            "completed_at": "2026-12-16T23:48:05Z"
+          },
+          {
+            "name": "Deploy website",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-16T23:48:05Z",
+            "completed_at": "2026-12-16T23:48:15Z"
+          },
+          {
+            "name": "Verify live armor assembly route",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-16T23:48:15Z",
+            "completed_at": "2026-12-16T23:48:16Z"
+          },
+          {
+            "name": "Check public site and real NBT response",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-16T23:48:16Z",
+            "completed_at": "2026-12-16T23:48:21Z"
+          },
+          {
+            "name": "Verify public Werewolf route after actual Pages deployment",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-12-16T23:48:21Z",
+            "completed_at": "2026-12-16T23:48:23Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-16T23:48:23Z",
+            "completed_at": "2026-12-16T23:48:23Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/check-runs/153908394563",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000063329,
+        "runner_name": "GitHub Actions 1000063329",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      }
+    ]
+  },
+  "baseline_artifact": {
+    "id": 17062861440,
+    "name": "github-pages",
+    "size_in_bytes": 51416448,
+    "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/artifacts/17062861440",
+    "archive_download_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/artifacts/17062861440/zip",
+    "expired": false,
+    "created_at": "2026-12-16T23:47:53Z",
+    "expires_at": "2026-12-17T23:47:50Z",
+    "updated_at": "2026-12-16T23:47:53Z",
+    "digest": "sha256:4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b",
+    "workflow_run": {
+      "id": 49932393722,
+      "repository_id": 1426804241,
+      "head_repository_id": 1426804241,
+      "head_branch": "main",
+      "head_sha": "a062477d5f08e2855cade4f855156baf0030e512"
+    }
+  },
+  "main_ref": {
+    "ref": "refs/heads/main",
+    "node_id": "REF_kwDOVQtOEa9yZWZzL2hlYWRzL21haW4",
+    "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/git/refs/heads/main",
+    "object": {
+      "sha": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+      "type": "commit",
+      "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/git/commits/95d5c2eb40a17af156567bf7059fcfaae48efa58"
+    }
+  },
+  "later_run_scan": {
+    "endpoint": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs?per_page=30&page=1",
+    "repository_run_count": 10938,
+    "returned": 30,
+    "first_created_at": "2026-12-17T01:33:06Z",
+    "last_created_at": "2026-12-16T17:45:00Z",
+    "complete_for_created_after_baseline": true,
+    "later_same_workflow_runs": [
+      {
+        "id": 49949672394,
+        "workflow_id": 390770353,
+        "path": ".github/workflows/deploy-viewer.yml",
+        "name": "Deploy MC Studio 3D Model Viewer",
+        "head_sha": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+        "head_branch": "main",
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "push",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:20:10Z",
+        "updated_at": "2026-12-17T01:59:46Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394"
+      }
+    ],
+    "recent_runs": [
+      {
+        "id": 49951574292,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "4110b6d99e1e350f9c23e969e3fb0b4ec55e2780",
+        "head_branch": "feat/hollow-pines-local-canopy-20261217",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:33:06Z",
+        "updated_at": "2026-12-17T01:36:31Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49951574292"
+      },
+      {
+        "id": 49951573784,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "4110b6d99e1e350f9c23e969e3fb0b4ec55e2780",
+        "head_branch": "feat/hollow-pines-local-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:33:06Z",
+        "updated_at": "2026-12-17T01:33:07Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49951573784"
+      },
+      {
+        "id": 49950358369,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "ee5d7717bab13ee0433883579e900ea5f28fa9fc",
+        "head_branch": "docs/hollow-pines-v04-mobile-evidence-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:24:45Z",
+        "updated_at": "2026-12-17T01:24:46Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49950358369"
+      },
+      {
+        "id": 49949672394,
+        "workflow_id": 390770353,
+        "path": ".github/workflows/deploy-viewer.yml",
+        "name": "Deploy MC Studio 3D Model Viewer",
+        "head_sha": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+        "head_branch": "main",
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "push",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:20:10Z",
+        "updated_at": "2026-12-17T01:59:46Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394"
+      },
+      {
+        "id": 49948652257,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "7bcf7926690bd02ac9228eafb9681e3471325fc3",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:13:30Z",
+        "updated_at": "2026-12-17T01:13:31Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49948652257"
+      },
+      {
+        "id": 49948652169,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "7bcf7926690bd02ac9228eafb9681e3471325fc3",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:13:30Z",
+        "updated_at": "2026-12-17T01:16:22Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49948652169"
+      },
+      {
+        "id": 49947734620,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "c121ba23d81efcbb98dc669c3c592b7b605132fe",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:07:26Z",
+        "updated_at": "2026-12-17T01:07:27Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49947734620"
+      },
+      {
+        "id": 49947734580,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "c121ba23d81efcbb98dc669c3c592b7b605132fe",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:07:26Z",
+        "updated_at": "2026-12-17T01:10:24Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49947734580"
+      },
+      {
+        "id": 49946725282,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "95f95f878fcf17f33615f6b02d48afe504fe0408",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:00:56Z",
+        "updated_at": "2026-12-17T01:02:15Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49946725282"
+      },
+      {
+        "id": 49946725232,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "95f95f878fcf17f33615f6b02d48afe504fe0408",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T01:00:56Z",
+        "updated_at": "2026-12-17T01:00:57Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49946725232"
+      },
+      {
+        "id": 49945322771,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "ed2e69ad3a1727fbb9ef79863aef29ed3ee1030a",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T00:51:49Z",
+        "updated_at": "2026-12-17T00:55:09Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49945322771"
+      },
+      {
+        "id": 49945322704,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "ed2e69ad3a1727fbb9ef79863aef29ed3ee1030a",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T00:51:49Z",
+        "updated_at": "2026-12-17T00:51:57Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49945322704"
+      },
+      {
+        "id": 49942198906,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "63a88c923325455d7a7c22acb0ca3c7d9f9e2b53",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T00:32:03Z",
+        "updated_at": "2026-12-17T00:32:04Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49942198906"
+      },
+      {
+        "id": 49942198765,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "63a88c923325455d7a7c22acb0ca3c7d9f9e2b53",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-17T00:32:03Z",
+        "updated_at": "2026-12-17T00:34:25Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49942198765"
+      },
+      {
+        "id": 49932704571,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "6c5c87efca75020d9db1a6a9b423395daf1aac55",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T23:33:31Z",
+        "updated_at": "2026-12-16T23:33:32Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932704571"
+      },
+      {
+        "id": 49932704567,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "6c5c87efca75020d9db1a6a9b423395daf1aac55",
+        "head_branch": "feat/hollow-pines-cabin-floor-20261217",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T23:33:31Z",
+        "updated_at": "2026-12-16T23:35:14Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932704567"
+      },
+      {
+        "id": 49932393722,
+        "workflow_id": 390770353,
+        "path": ".github/workflows/deploy-viewer.yml",
+        "name": "Deploy MC Studio 3D Model Viewer",
+        "head_sha": "a062477d5f08e2855cade4f855156baf0030e512",
+        "head_branch": "main",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "push",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T23:31:43Z",
+        "updated_at": "2026-12-16T23:48:26Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722"
+      },
+      {
+        "id": 49921302325,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "c3555345453b461b25f05b8253eecd64cd00f9a5",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T22:30:00Z",
+        "updated_at": "2026-12-16T22:30:02Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49921302325"
+      },
+      {
+        "id": 49921302254,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "c3555345453b461b25f05b8253eecd64cd00f9a5",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T22:30:00Z",
+        "updated_at": "2026-12-16T22:32:24Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49921302254"
+      },
+      {
+        "id": 49909881511,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "928a82aa8d8fad26cfd817e7955638db618a7379",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T21:31:28Z",
+        "updated_at": "2026-12-16T21:31:30Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49909881511"
+      },
+      {
+        "id": 49909881366,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "928a82aa8d8fad26cfd817e7955638db618a7379",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T21:31:28Z",
+        "updated_at": "2026-12-16T21:32:41Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49909881366"
+      },
+      {
+        "id": 49897889378,
+        "workflow_id": 457051638,
+        "path": ".github/workflows/hollow-pines-preflight.yml",
+        "name": "Hollow Pines isolated preflight",
+        "head_sha": "76219dea6fe064d1a852bf4149c6bc2e62802b95",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T20:31:28Z",
+        "updated_at": "2026-12-16T20:32:38Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49897889378"
+      },
+      {
+        "id": 49897889263,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "76219dea6fe064d1a852bf4149c6bc2e62802b95",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T20:31:28Z",
+        "updated_at": "2026-12-16T20:31:29Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49897889263"
+      },
+      {
+        "id": 49897834415,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "4e7288b0562cc435942c275e409484d70d3963c2",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T20:31:12Z",
+        "updated_at": "2026-12-16T20:31:13Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49897834415"
+      },
+      {
+        "id": 49897765789,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "f2f7ac49dce42ca63af2b449fab8a6d91f3d3622",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T20:30:52Z",
+        "updated_at": "2026-12-16T20:30:53Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49897765789"
+      },
+      {
+        "id": 49897705873,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "7cf35137a09db9832beb8013e1974bfef774b0fa",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T20:30:35Z",
+        "updated_at": "2026-12-16T20:30:38Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49897705873"
+      },
+      {
+        "id": 49885386858,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "6fad4ef88a475489ccb3fad541ad81b2d98205bf",
+        "head_branch": "feat/hollow-pines-canopy-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T19:31:21Z",
+        "updated_at": "2026-12-16T19:31:23Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49885386858"
+      },
+      {
+        "id": 49867373431,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "6c91331a22006792744c13304a85224a0b591251",
+        "head_branch": "docs/hollow-pines-v03-online-evidence",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T18:05:48Z",
+        "updated_at": "2026-12-16T18:05:50Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49867373431"
+      },
+      {
+        "id": 49863175632,
+        "workflow_id": 390770353,
+        "path": ".github/workflows/deploy-viewer.yml",
+        "name": "Deploy MC Studio 3D Model Viewer",
+        "head_sha": "07c9fa57b92aefc9002deed6d79081fa2b94c495",
+        "head_branch": "main",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "push",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T17:45:39Z",
+        "updated_at": "2026-12-16T17:56:36Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49863175632"
+      },
+      {
+        "id": 49863032044,
+        "workflow_id": 392665014,
+        "path": ".github/workflows/npc-standalone.yml",
+        "name": "NPC standalone 1.21.1 NeoForge build and real gameplay",
+        "head_sha": "1f4ec75eb05b4bb4eac2db4282aa0c7a8f175520",
+        "head_branch": "feat/hollow-pines-3d-20261217",
+        "status": "completed",
+        "conclusion": "skipped",
+        "event": "pull_request",
+        "run_attempt": 1,
+        "created_at": "2026-12-16T17:45:00Z",
+        "updated_at": "2026-12-16T17:45:01Z",
+        "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49863032044"
+      }
+    ],
+    "later_job_evidence": [
+      {
+        "total_count": 3,
+        "jobs": [
+          {
+            "id": 153958104428,
+            "run_id": 49949672394,
+            "workflow_name": "Deploy MC Studio 3D Model Viewer",
+            "head_branch": "main",
+            "run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49949672394",
+            "run_attempt": 1,
+            "node_id": "CR_kwDOVQtOEc8AAAAj2J49bA",
+            "head_sha": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+            "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/jobs/153958104428",
+            "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394/job/153958104428",
+            "status": "completed",
+            "conclusion": "failure",
+            "created_at": "2026-12-17T01:20:11Z",
+            "started_at": "2026-12-17T01:20:13Z",
+            "completed_at": "2026-12-17T01:59:45Z",
+            "name": "build",
+            "steps": [
+              {
+                "name": "Set up job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 1,
+                "started_at": "2026-12-17T01:20:14Z",
+                "completed_at": "2026-12-17T01:20:17Z"
+              },
+              {
+                "name": "Checkout viewer",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 2,
+                "started_at": "2026-12-17T01:20:17Z",
+                "completed_at": "2026-12-17T01:53:48Z"
+              },
+              {
+                "name": "Restore last successful generated non-skin site when unchanged",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 3,
+                "started_at": "2026-12-17T01:53:48Z",
+                "completed_at": "2026-12-17T01:53:49Z"
+              },
+              {
+                "name": "Validate interactive 3D viewer JavaScript",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 4,
+                "started_at": "2026-12-17T01:53:49Z",
+                "completed_at": "2026-12-17T01:53:49Z"
+              },
+              {
+                "name": "Run actions/setup-node@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 5,
+                "started_at": "2026-12-17T01:53:49Z",
+                "completed_at": "2026-12-17T01:53:50Z"
+              },
+              {
+                "name": "Install Chinese screenshot fonts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 6,
+                "started_at": "2026-12-17T01:53:50Z",
+                "completed_at": "2026-12-17T01:53:59Z"
+              },
+              {
+                "name": "Prepare all original mod assets and test same-origin 3D",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 7,
+                "started_at": "2026-12-17T01:53:59Z",
+                "completed_at": "2026-12-17T01:56:02Z"
+              },
+              {
+                "name": "Publish clean Minecraft blueprints route",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 8,
+                "started_at": "2026-12-17T01:56:02Z",
+                "completed_at": "2026-12-17T01:56:02Z"
+              },
+              {
+                "name": "Run actions/setup-java@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 9,
+                "started_at": "2026-12-17T01:56:02Z",
+                "completed_at": "2026-12-17T01:56:02Z"
+              },
+              {
+                "name": "Install Pillow for Living Skin fixture import before first Python use",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 10,
+                "started_at": "2026-12-17T01:56:02Z",
+                "completed_at": "2026-12-17T01:56:02Z"
+              },
+              {
+                "name": "Generate actual Java Living Skin animation frames",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 11,
+                "started_at": "2026-12-17T01:56:02Z",
+                "completed_at": "2026-12-17T01:56:14Z"
+              },
+              {
+                "name": "Run actions/download-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 12,
+                "started_at": "2026-12-17T01:56:14Z",
+                "completed_at": "2026-12-17T01:56:16Z"
+              },
+              {
+                "name": "Publish actual Minecraft screenshots",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 13,
+                "started_at": "2026-12-17T01:56:16Z",
+                "completed_at": "2026-12-17T01:56:17Z"
+              },
+              {
+                "name": "Assemble and verify all 2985 authorized public skins",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 14,
+                "started_at": "2026-12-17T01:56:17Z",
+                "completed_at": "2026-12-17T01:56:17Z"
+              },
+              {
+                "name": "Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 15,
+                "started_at": "2026-12-17T01:56:17Z",
+                "completed_at": "2026-12-17T01:56:17Z"
+              },
+              {
+                "name": "Build audited full-corpus review from the known successful 213-skin snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 16,
+                "started_at": "2026-12-17T01:56:17Z",
+                "completed_at": "2026-12-17T01:58:26Z"
+              },
+              {
+                "name": "Expand verified production with current explicit annotations",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 17,
+                "started_at": "2026-12-17T01:58:26Z",
+                "completed_at": "2026-12-17T01:58:35Z"
+              },
+              {
+                "name": "Verify real motion of every eye patch and prepare internal review sheets",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 18,
+                "started_at": "2026-12-17T01:58:35Z",
+                "completed_at": "2026-12-17T01:58:41Z"
+              },
+              {
+                "name": "Install browser test dependency if site assets were reused",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 19,
+                "started_at": "2026-12-17T01:58:41Z",
+                "completed_at": "2026-12-17T01:58:41Z"
+              },
+              {
+                "name": "Verify Living Skin browser animation and all six 3D avatars",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 20,
+                "started_at": "2026-12-17T01:58:41Z",
+                "completed_at": "2026-12-17T01:59:14Z"
+              },
+              {
+                "name": "Run actions/upload-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 21,
+                "started_at": "2026-12-17T01:59:14Z",
+                "completed_at": "2026-12-17T01:59:20Z"
+              },
+              {
+                "name": "Verify Werewolf facial animation and desktop/mobile rendering",
+                "status": "completed",
+                "conclusion": "failure",
+                "number": 22,
+                "started_at": "2026-12-17T01:59:20Z",
+                "completed_at": "2026-12-17T01:59:39Z"
+              },
+              {
+                "name": "Run actions/upload-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 23,
+                "started_at": "2026-12-17T01:59:39Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Prepare pinned Hollow Pines 3D runtime and licensed surface maps",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 24,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Validate Hollow Pines survival simulation and room protocol",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 25,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Verify Hollow Pines 3D, touch, procedural seed and real WebRTC gameplay",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 26,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Run actions/upload-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 27,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Configure GitHub Pages",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 28,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Preserve downloadable complete blueprint library and QA screenshots",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 29,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Upload static viewer website",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 30,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Post Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 57,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:41Z"
+              },
+              {
+                "name": "Post Run actions/setup-java@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 58,
+                "started_at": "2026-12-17T01:59:41Z",
+                "completed_at": "2026-12-17T01:59:42Z"
+              },
+              {
+                "name": "Post Run actions/setup-node@v4",
+                "status": "completed",
+                "conclusion": "skipped",
+                "number": 59,
+                "started_at": "2026-12-17T01:59:42Z",
+                "completed_at": "2026-12-17T01:59:42Z"
+              },
+              {
+                "name": "Post Checkout viewer",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 60,
+                "started_at": "2026-12-17T01:59:42Z",
+                "completed_at": "2026-12-17T01:59:42Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 61,
+                "started_at": "2026-12-17T01:59:42Z",
+                "completed_at": "2026-12-17T01:59:42Z"
+              }
+            ],
+            "check_run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/check-runs/153958104428",
+            "labels": [
+              "ubuntu-latest"
+            ],
+            "runner_id": 1000063342,
+            "runner_name": "GitHub Actions 1000063342",
+            "runner_group_id": 0,
+            "runner_group_name": "GitHub Actions"
+          },
+          {
+            "id": 153958107412,
+            "run_id": 49949672394,
+            "workflow_name": "Deploy MC Studio 3D Model Viewer",
+            "head_branch": "main",
+            "run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49949672394",
+            "run_attempt": 1,
+            "node_id": "CR_kwDOVQtOEc8AAAAj2J5JFA",
+            "head_sha": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+            "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/jobs/153958107412",
+            "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394/job/153958107412",
+            "status": "completed",
+            "conclusion": "skipped",
+            "created_at": "2026-12-17T01:20:11Z",
+            "started_at": "2026-12-17T01:20:11Z",
+            "completed_at": "2026-12-17T01:20:11Z",
+            "name": "werewolf-quick",
+            "steps": [],
+            "check_run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/check-runs/153958107412",
+            "labels": [
+              "ubuntu-latest"
+            ],
+            "runner_id": null,
+            "runner_name": null,
+            "runner_group_id": null,
+            "runner_group_name": null
+          },
+          {
+            "id": 153977298055,
+            "run_id": 49949672394,
+            "workflow_name": "Deploy MC Studio 3D Model Viewer",
+            "head_branch": "main",
+            "run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49949672394",
+            "run_attempt": 1,
+            "node_id": "CR_kwDOVQtOEc8AAAAj2cMchw",
+            "head_sha": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+            "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/jobs/153977298055",
+            "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394/job/153977298055",
+            "status": "completed",
+            "conclusion": "skipped",
+            "created_at": "2026-12-17T01:59:46Z",
+            "started_at": "2026-12-17T01:59:46Z",
+            "completed_at": "2026-12-17T01:59:45Z",
+            "name": "deploy",
+            "steps": [],
+            "check_run_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/check-runs/153977298055",
+            "labels": [
+              "ubuntu-latest"
+            ],
+            "runner_id": null,
+            "runner_name": null,
+            "runner_group_id": null,
+            "runner_group_name": null
+          }
+        ]
+      }
+    ]
+  },
+  "active_queues": {
+    "queued": {
+      "total_count": 0,
+      "workflow_runs": [],
+      "endpoint": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs?status=queued&per_page=100&page=1",
+      "checked_at_utc": "2026-12-17 02:10:00 UTC"
+    },
+    "in_progress": {
+      "total_count": 0,
+      "workflow_runs": [],
+      "endpoint": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs?status=in_progress&per_page=100&page=1",
+      "checked_at_utc": "2026-12-17 02:10:00 UTC"
+    },
+    "waiting": {
+      "total_count": 0,
+      "workflow_runs": [],
+      "endpoint": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs?status=waiting&per_page=100&page=1"
+    },
+    "pending": {
+      "total_count": 0,
+      "workflow_runs": [],
+      "endpoint": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs?status=pending&per_page=100&page=1"
+    },
+    "requested": {
+      "total_count": 0,
+      "workflow_runs": [],
+      "endpoint": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs?status=requested&per_page=100&page=1"
+    }
+  },
+  "deployments_crosscheck": {
+    "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments?environment=github-pages&per_page=20&page=1",
+    "deployments": [
+      {
+        "id": 8617066007,
+        "sha": "a062477d5f08e2855cade4f855156baf0030e512",
+        "environment": "github-pages",
+        "created_at": "2026-12-16T23:47:58Z",
+        "updated_at": "2026-12-16T23:48:25Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8617066007/statuses"
+      },
+      {
+        "id": 8608541675,
+        "sha": "07c9fa57b92aefc9002deed6d79081fa2b94c495",
+        "environment": "github-pages",
+        "created_at": "2026-12-16T17:56:07Z",
+        "updated_at": "2026-12-16T23:48:30Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8608541675/statuses"
+      },
+      {
+        "id": 8564993113,
+        "sha": "484684ff5bfe16c766676141d947f54ee07e3a8f",
+        "environment": "github-pages",
+        "created_at": "2026-12-15T10:59:05Z",
+        "updated_at": "2026-12-16T17:56:40Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8564993113/statuses"
+      },
+      {
+        "id": 8563643634,
+        "sha": "f3e8f7751e4a55f902aa0c259503f82a309b0e44",
+        "environment": "github-pages",
+        "created_at": "2026-12-15T10:04:15Z",
+        "updated_at": "2026-12-15T10:59:26Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8563643634/statuses"
+      },
+      {
+        "id": 8509858942,
+        "sha": "ccf38da16c94586fce2a9772baa065a079388c08",
+        "environment": "github-pages",
+        "created_at": "2026-12-13T08:48:11Z",
+        "updated_at": "2026-12-15T10:04:37Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8509858942/statuses"
+      },
+      {
+        "id": 8494811731,
+        "sha": "2be8d00fc9eada4af4af55512ff14e0c1552dcce",
+        "environment": "github-pages",
+        "created_at": "2026-12-12T11:52:00Z",
+        "updated_at": "2026-12-13T08:48:38Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8494811731/statuses"
+      },
+      {
+        "id": 8494331429,
+        "sha": "dec9e4ac78ce4bc36ecfb5cfd140281f79e502e6",
+        "environment": "github-pages",
+        "created_at": "2026-12-12T11:10:00Z",
+        "updated_at": "2026-12-12T11:52:17Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8494331429/statuses"
+      },
+      {
+        "id": 8478349361,
+        "sha": "79bcdbf08f4c5df4fe0cde01d5157cb73a63536d",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T17:31:32Z",
+        "updated_at": "2026-12-12T11:10:19Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8478349361/statuses"
+      },
+      {
+        "id": 8476079010,
+        "sha": "6449cd79052ecffea774da6a5735e4e811fb2e10",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T15:58:04Z",
+        "updated_at": "2026-12-11T17:32:12Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8476079010/statuses"
+      },
+      {
+        "id": 8475722946,
+        "sha": "5187c6d7bddd518f0d31ea27bbfcd71a62cf99e5",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T15:43:52Z",
+        "updated_at": "2026-12-11T15:59:01Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8475722946/statuses"
+      },
+      {
+        "id": 8472934929,
+        "sha": "8e7f14cb6eca7ebd88c343d70f4b044d2067b404",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T13:51:32Z",
+        "updated_at": "2026-12-11T15:44:10Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8472934929/statuses"
+      },
+      {
+        "id": 8472730608,
+        "sha": "72a9354974334550e957eb5d796a94b66c365b2e",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T13:42:33Z",
+        "updated_at": "2026-12-11T13:52:11Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8472730608/statuses"
+      },
+      {
+        "id": 8472066204,
+        "sha": "e73a396668fcec2b589375ce40d356c2873989a9",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T13:12:42Z",
+        "updated_at": "2026-12-11T13:43:55Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8472066204/statuses"
+      },
+      {
+        "id": 8470371664,
+        "sha": "9bbf0dc90ac6628c0f30f8838ea2c9d1cd97298b",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T11:52:43Z",
+        "updated_at": "2026-12-11T13:12:56Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8470371664/statuses"
+      },
+      {
+        "id": 8466714924,
+        "sha": "a015ea24c8b34d4bfcd550984a6f6b81a0a9ef97",
+        "environment": "github-pages",
+        "created_at": "2026-12-11T08:56:43Z",
+        "updated_at": "2026-12-11T11:53:11Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8466714924/statuses"
+      },
+      {
+        "id": 8427997000,
+        "sha": "c2e9b74c4fea31837e79b1a6110c26fc36b7af08",
+        "environment": "github-pages",
+        "created_at": "2026-12-10T01:16:58Z",
+        "updated_at": "2026-12-10T01:24:29Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8427997000/statuses"
+      },
+      {
+        "id": 8427443689,
+        "sha": "80bd0f84791af11da082732f9a929190ff481cda",
+        "environment": "github-pages",
+        "created_at": "2026-12-10T00:44:43Z",
+        "updated_at": "2026-12-11T08:57:00Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8427443689/statuses"
+      },
+      {
+        "id": 8427194081,
+        "sha": "055facb20ff242576136e7309c5342cbd18268e4",
+        "environment": "github-pages",
+        "created_at": "2026-12-10T00:30:54Z",
+        "updated_at": "2026-12-10T00:45:05Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8427194081/statuses"
+      },
+      {
+        "id": 8427119481,
+        "sha": "0df93430fce08dcd51899ba0d8bb104792fcaf8d",
+        "environment": "github-pages",
+        "created_at": "2026-12-10T00:26:29Z",
+        "updated_at": "2026-12-10T00:27:01Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8427119481/statuses"
+      },
+      {
+        "id": 8426971541,
+        "sha": "4e7d6925034a27d72a9f982af1aae965001ffb90",
+        "environment": "github-pages",
+        "created_at": "2026-12-10T00:17:55Z",
+        "updated_at": "2026-12-10T00:31:44Z",
+        "statuses_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8426971541/statuses"
+      }
+    ],
+    "latest_deployment_statuses": {
+      "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8617066007/statuses?per_page=100",
+      "statuses": [
+        {
+          "id": 25041492604,
+          "state": "success",
+          "created_at": "2026-12-16T23:48:25Z",
+          "updated_at": "2026-12-16T23:48:25Z",
+          "environment": "github-pages",
+          "environment_url": "https://g2066203208-beep.github.io/mc-studio/",
+          "log_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722/job/153908394563",
+          "description": ""
+        },
+        {
+          "id": 25041467889,
+          "state": "in_progress",
+          "created_at": "2026-12-16T23:48:02Z",
+          "updated_at": "2026-12-16T23:48:02Z",
+          "environment": "github-pages",
+          "environment_url": "",
+          "log_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722/job/153908394563",
+          "description": ""
+        },
+        {
+          "id": 25041465302,
+          "state": "queued",
+          "created_at": "2026-12-16T23:48:00Z",
+          "updated_at": "2026-12-16T23:48:00Z",
+          "environment": "github-pages",
+          "environment_url": "",
+          "log_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722/job/153908394563",
+          "description": ""
+        },
+        {
+          "id": 25041464512,
+          "state": "waiting",
+          "created_at": "2026-12-16T23:47:59Z",
+          "updated_at": "2026-12-16T23:47:59Z",
+          "environment": "github-pages",
+          "environment_url": "",
+          "log_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49932393722/job/153908394563",
+          "description": ""
+        }
+      ]
+    }
+  },
+  "decision": {
+    "usable_baseline": true,
+    "latest_newer_run_deployed": false,
+    "main_matches_expected": true,
+    "active_workflow_run_count": 0,
+    "reason": "Baseline deploy-pages step and latest github-pages deployment both succeeded at the same commit. All newer runs of deploy-viewer were inspected; its sole newer run failed in build, deploy skipped. Current main remains expected commit and active/pending queue queries are empty. Artifact bytes match published SHA256 and TAR metadata scan passed; site contents were not extracted.",
+    "latest_pages_deployment_id": 8617066007,
+    "latest_pages_deployment_state": "success"
+  },
+  "source_urls": [
+    "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49932393722",
+    "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49932393722/jobs?filter=all&per_page=100&page=1",
+    "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49932393722/artifacts",
+    "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/runs/49949672394/jobs?filter=all&per_page=100&page=1",
+    "https://api.github.com/repos/g2066203208-beep/mc-studio/git/ref/heads/main",
+    "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments?environment=github-pages&per_page=20&page=1",
+    "https://api.github.com/repos/g2066203208-beep/mc-studio/deployments/8617066007/statuses?per_page=100"
+  ],
+  "local_artifact_inspection": {
+    "zip_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/qa/release-baseline/github-pages-run-49932393722.zip",
+    "zip_bytes": 51416448,
+    "zip_sha256": "4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b",
+    "zip_sha256_matches_api": true,
+    "zip_members": [
+      {
+        "name": "artifact.tar",
+        "bytes": 84111360,
+        "compressed_bytes": 51416310,
+        "crc32": "8b3e7098"
+      }
+    ],
+    "tar_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/qa/release-baseline/artifact.tar",
+    "tar_container_bytes": 84111360,
+    "tar_sha256": "74a9833c2bc7d928e7586d115e3c1b5df5e4a066d2e1e520adc0fe4702151bff",
+    "tar_expanded_to_site": false,
+    "member_count": 19562,
+    "type_counts": {
+      "directory": 3293,
+      "file": 16269
+    },
+    "total_regular_file_bytes": 70903293,
+    "largest_regular_file_bytes": 6659582,
+    "unsafe_paths": [],
+    "links": [],
+    "normalized_duplicate_entries": [],
+    "special_entries": [],
+    "ancestor_file_collisions": [],
+    "top_level_content": {
+      "README.md": {
+        "regular_files": 1,
+        "bytes": 2801
+      },
+      "aero-world": {
+        "regular_files": 90,
+        "bytes": 5367906
+      },
+      "armor-assembly": {
+        "regular_files": 4,
+        "bytes": 20698
+      },
+      "assets": {
+        "regular_files": 1,
+        "bytes": 20974
+      },
+      "construction-preview": {
+        "regular_files": 54,
+        "bytes": 566324
+      },
+      "construction-store": {
+        "regular_files": 1,
+        "bytes": 186
+      },
+      "hollow-pines": {
+        "regular_files": 54,
+        "bytes": 6336709
+      },
+      "index.html": {
+        "regular_files": 1,
+        "bytes": 23171
+      },
+      "living-skin": {
+        "regular_files": 15960,
+        "bytes": 50364127
+      },
+      "minecraft-buildings": {
+        "regular_files": 49,
+        "bytes": 5201026
+      },
+      "rpms": {
+        "regular_files": 46,
+        "bytes": 399812
+      },
+      "weapon-workbench": {
+        "regular_files": 1,
+        "bytes": 34272
+      },
+      "werewolf": {
+        "regular_files": 7,
+        "bytes": 2565287
+      }
+    },
+    "member_index_path": "/workspace/scratch/221a0af566c2/hollow-pines-pixel-v04/qa/release-baseline/tar-members.json",
+    "member_index_sha256": "bfe515978a561545e66ec2c47863f0321a3f9d13c3e743fa5ed697836e636fe3",
+    "metadata_safety_pass": true,
+    "scope": "ZIP digest matched published artifact; root artifact.tar copied from ZIP, member metadata scanned without extracting site entries. File content semantics not evaluated."
+  },
+  "final_checked_at_utc": "2026-12-17 02:10:00 UTC"
+}

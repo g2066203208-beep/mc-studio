@@ -1,0 +1,21 @@
+{
+  "scope": "Independent read-only integration review, not a deployment result",
+  "reviewedSource": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "workflowPinsMatch": true,
+  "unchangedGameRuntimeFiles": 8,
+  "oldWerewolfJobUnchanged": true,
+  "oldFullBuildStepsUnchanged": 29,
+  "oldDeployStepsPreserved": 4,
+  "exclusiveProducerGate": true,
+  "failedRouteCannotFallBackToFull": true,
+  "savedQaGateActuallyExecutedAgainst": "7bcf792 / run49948652169",
+  "savedQaGateResult": {
+    "passed": true,
+    "browserChecks": 72,
+    "webRTC": "PASS",
+    "mobileViewports": 2,
+    "motionFrames": 23
+  },
+  "requiredMergeTitlePrefix": "hollow-pines:",
+  "publicationStatus": "not-yet-released"
+}

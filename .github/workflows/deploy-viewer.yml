@@ -19,6 +19,148 @@ concurrency:
   group: "pages-model-viewer"
   cancel-in-progress: ${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')) }}
 jobs:
+  route:
+    # No checkout: classify the fixed push against the last actually deployed site.
+    # Failure/skip has no full-build fallback. Only an explicit safe full decision can use build.
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mode: ${{ steps.route.outputs.mode }}
+      target: ${{ steps.route.outputs.target }}
+      baseline_run: ${{ steps.route.outputs.baseline_run }}
+      artifact_id: ${{ steps.route.outputs.artifact_id }}
+    steps:
+      - name: Bootstrap fixed helper and classify release
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p viewer/hollow-pines/scripts "$RUNNER_TEMP/hollow-release-route"
+          gh api --hostname github.com --method GET -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/viewer/hollow-pines/scripts/isolated-pages.py?ref=$GITHUB_SHA" > viewer/hollow-pines/scripts/isolated-pages.py
+          test -s viewer/hollow-pines/scripts/isolated-pages.py
+          python3 -B viewer/hollow-pines/scripts/isolated-pages.py route --repository "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --output "$RUNNER_TEMP/hollow-release-route/route.json" --github-output "$GITHUB_OUTPUT"
+      - name: Preserve fixed release decision for the isolated job
+        if: steps.route.outputs.mode == 'quick'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollow-release-route-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hollow-release-route/route.json
+          if-no-files-found: error
+          retention-days: 30
+  hollow-quick:
+    needs: route
+    if: needs.route.result == 'success' && needs.route.outputs.mode == 'quick'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Set isolated release paths from the runner environment
+        run: |
+          set -euo pipefail
+          printf 'HOLLOW_STAGE=%s\nHOLLOW_PINES_QA=%s\n' "$RUNNER_TEMP/hollow-pages" "$RUNNER_TEMP/hollow-pines-qa" >> "$GITHUB_ENV"
+      - name: Read this run's fixed release decision
+        uses: actions/download-artifact@v4
+        with:
+          name: hollow-release-route-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hollow-release-route
+      - name: Restore verified Pages bytes and overlay only fixed Hollow Pines sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p viewer/hollow-pines/scripts
+          gh api --hostname github.com --method GET -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/viewer/hollow-pines/scripts/isolated-pages.py?ref=$GITHUB_SHA" > viewer/hollow-pines/scripts/isolated-pages.py
+          test -s viewer/hollow-pines/scripts/isolated-pages.py
+          python3 -B viewer/hollow-pines/scripts/isolated-pages.py prepare --route "$RUNNER_TEMP/hollow-release-route/route.json" --staging "$HOLLOW_STAGE"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and test the complete fixed game
+        run: |
+          set -euo pipefail
+          game="$HOLLOW_STAGE/site/hollow-pines"
+          python3 -B "$game/tests/isolated-pages.test.py"
+          npm ci --prefix "$game" --ignore-scripts --no-audit --no-fund
+          npm run build --prefix "$game"
+          for module in shared.js network.js client.js render.js world3d.js audio.js pixel-pipeline.js; do node --check "$game/$module"; done
+          npm test --prefix "$game"
+      - name: Run actual desktop, two-thumb, multiplayer and rendered-motion checks
+        run: |
+          set -euo pipefail
+          game="$HOLLOW_STAGE/site/hollow-pines"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          npm install --prefix "$game" --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          mkdir -p "$HOLLOW_PINES_QA"
+          "$CHROME_BIN" --version > "$HOLLOW_PINES_QA/chromium-version.txt"
+          python3 -m http.server 8772 --directory "$HOLLOW_STAGE/site" >"$RUNNER_TEMP/hollow-pines-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8772/hollow-pines/ >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node "$game/tests/browser-smoke.cjs"
+          node "$game/tests/visual-review.cjs"
+      - name: Require complete Hollow Pines evidence before publication
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          qa=Path(os.environ['HOLLOW_PINES_QA'])
+          browser=json.loads((qa/'browser-report.json').read_text())
+          checks=browser.get('checks',[])
+          assert len(checks)>=72 and all(row.get('passed') is True for row in checks), 'Every required browser check must pass'
+          assert not browser.get('errors'), 'Browser errors prevent release'
+          rtc=browser.get('externalWebRTC',{})
+          assert rtc.get('status')=='PASS' and rtc.get('realDataChannel') is True, 'Real WebRTC must pass; INCONCLUSIVE cannot publish'
+          mobile=json.loads((qa/'mobile-controls-report.json').read_text())
+          views=mobile.get('viewports',[])
+          assert len(views)==2 and {v.get('orientation') for v in views}=={'portrait','landscape'}
+          assert all(v.get('passed') is True and not v.get('failure') for v in views), 'Both real touch viewports must pass'
+          visual=json.loads((qa/'visual-review.json').read_text())
+          assert not visual.get('failure') and not visual.get('errors'), 'Visual-review runtime failed'
+          required={'pixel-day.png','pixel-night.png','pixel-day-shadow-diagnostic.png','survivor-closeup.png'}
+          assert required<={item['file'] for item in visual.get('captures',[])}, 'Actual visual captures missing'
+          assert all((qa/name).is_file() and (qa/name).stat().st_size>10000 for name in required)
+          assert {'walk','axe'}<={frame.get('action') for frame in visual.get('motion',[])}, 'Real action captures missing'
+          assert visual.get('motionCoverage',{}).get('walkDistance',0)>25
+          print('HOLLOW_REQUIRED_EVIDENCE_PASS',len(checks),rtc['status'],len(visual['motion']))
+          PY
+      - name: Remove build dependencies and prove every unrelated site byte unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -d "$HOLLOW_STAGE/site/hollow-pines"
+          rm -rf "$HOLLOW_STAGE/site/hollow-pines/node_modules"
+          python3 -B viewer/hollow-pines/scripts/isolated-pages.py verify-manifest --route "$RUNNER_TEMP/hollow-release-route/route.json" --staging "$HOLLOW_STAGE"
+      - name: Preserve browser evidence and immutable-site proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollow-pines-isolated-release-evidence
+          path: |
+            ${{ runner.temp }}/hollow-pines-qa/
+            ${{ runner.temp }}/hollow-pines-http.log
+            ${{ runner.temp }}/hollow-pages/*.json
+            ${{ runner.temp }}/hollow-release-route/route.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Configure verified isolated Pages release
+        uses: actions/configure-pages@v5
+      - name: Upload the single verified complete website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/hollow-pages/site
   werewolf-quick:
     # Explicit character-only release, preserving the last verified deployed site byte-for-byte
     # outside werewolf/. The full build remains the default for all other pushes.
@@ -76,7 +218,16 @@ jobs:
         with:
           path: ./viewer
   build:
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'werewolf:')
+    needs: route
+    if: >-
+      always() && !cancelled() &&
+      (
+        (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:') &&
+         needs.route.result == 'success' && needs.route.outputs.mode == 'full')
+        ||
+        (!(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')) &&
+         (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'werewolf:')))
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -263,8 +414,17 @@ jobs:
         with:
           path: ./viewer
   deploy:
-    needs: [build, werewolf-quick]
-    if: always() && (needs.build.result == 'success' || needs.werewolf-quick.result == 'success')
+    needs: [build, werewolf-quick, hollow-quick]
+    # Exactly one mutually exclusive producer may supply the github-pages artifact.
+    if: >-
+      always() && !cancelled() &&
+      (
+        (needs.build.result == 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success')
+        ||
+        (needs.werewolf-quick.result == 'success' && needs.build.result != 'success' && needs.hollow-quick.result != 'success')
+        ||
+        (needs.hollow-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success')
+      )
     timeout-minutes: 15
     environment:
       name: github-pages
@@ -396,4 +556,19 @@ jobs:
           grep -Fq "window.modelTriangles" /tmp/warden-v4-public.html
           echo "WARDEN_V4_PUBLIC_HTTP_VERIFIED $url"
           echo "WEREWOLF_PUBLIC_HTTP_VERIFIED $url"
-
+      - name: Verify the isolated Hollow Pines revision actually reached Pages
+        if: needs.hollow-quick.result == 'success'
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/hollow-pines/"
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "$url?rev=$GITHUB_SHA" -o /tmp/hollow-public.html
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "$url""build-info.json?rev=$GITHUB_SHA" -o /tmp/hollow-build-info.json
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          sha=os.environ['GITHUB_SHA'];info=json.loads(Path('/tmp/hollow-build-info.json').read_text())
+          assert info.get('commit')==sha and info.get('releaseId')==sha[:12], 'Pages serves a different game revision'
+          html=Path('/tmp/hollow-public.html').read_text()
+          assert 'client.js?v='+sha[:12] in html and 'style.css?v='+sha[:12] in html
+          print('HOLLOW_ISOLATED_PUBLIC_REVISION_VERIFIED',sha)
+          PY

@@ -1,0 +1,238 @@
+{
+  "version": "0.4.0",
+  "sourceHead": "7bcf7926690bd02ac9228eafb9681e3471325fc3",
+  "ciCheckoutCommit": "cf16cb52a13db0bd99834bca53a5b72ba189f9e3",
+  "productionMerge": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "pullRequest": 211,
+  "runId": 49948652169,
+  "artifactId": 17069560195,
+  "artifactBytes": 10712144,
+  "artifactSha256": "f6934318851fabfbc2678f0b45e9119db28f144fb6a832666261e67e815b7719",
+  "browserChecks": {
+    "total": 72,
+    "passed": 72,
+    "errors": 0
+  },
+  "motionFrames": 23,
+  "visualScope": "Actual WebGL rendered development-demo review. Controlled indoor motion fixture with actual inputs; not a normal campaign capture, physical phone benchmark or commercial art approval. Tree canopy occlusion remains.",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 6768,
+      "sha256": "68af68a847057fc6481812bf3504e5da9b3c758aaf66f9038d4d9559fae11d4b"
+    },
+    {
+      "path": "browser-report.json",
+      "bytes": 37626,
+      "sha256": "de94523c1d41a0a4c319307b13f67bbb7f4f9ff14fe559178126e58432014c36"
+    },
+    {
+      "path": "mobile-controls-report.json",
+      "bytes": 14661,
+      "sha256": "ceb93f5a624172f9cb1b7318d46ab91d3bb50766ed76ca2f9af2676948905910"
+    },
+    {
+      "path": "mobile-landscape-equipment.png",
+      "bytes": 194721,
+      "sha256": "f00c30dac93726c707d2d06b2d008c75eceb9f3e7cee719bfa81ed408ee1de87"
+    },
+    {
+      "path": "mobile-landscape-menu-first.png",
+      "bytes": 241293,
+      "sha256": "e6e967c39c3d64b541f05c71a17b481e6b0be130a1212e4d44554710c3466ec4"
+    },
+    {
+      "path": "mobile-landscape.png",
+      "bytes": 217760,
+      "sha256": "fa649d7c0ade2b9999ceefaf9bab7d1ae4974c0ebbf332be181a2fadcad399bb"
+    },
+    {
+      "path": "mobile-portrait-equipment.png",
+      "bytes": 81322,
+      "sha256": "22de3e808ffc9c57f524f5dc55f8f2b75d4e1cb8213c000c5a855fcc9909a81d"
+    },
+    {
+      "path": "mobile-portrait-menu-first.png",
+      "bytes": 198618,
+      "sha256": "26a4f724121a1d98c45437e28decbffdd54894c1646bd99b9456f9f2e83265e8"
+    },
+    {
+      "path": "mobile-portrait.png",
+      "bytes": 77349,
+      "sha256": "71269939ef6ca5912f544e452a06931cbbdf37742dbd290d5ef5c446b117a6d3"
+    },
+    {
+      "path": "motion/axe-00.png",
+      "bytes": 230100,
+      "sha256": "3f4c27aeaa5f9cf84cd684b1ec56e937f7f9f8fd56dfa37f8c8906fea77f29c2"
+    },
+    {
+      "path": "motion/axe-05.png",
+      "bytes": 230501,
+      "sha256": "45406fc610ca4dd9b8b69adde3a2a4517851233be8580a380ef83afb39e25947"
+    },
+    {
+      "path": "motion/axe-10.png",
+      "bytes": 231300,
+      "sha256": "dc6ffc839db52fdffeec368a4d40903376ac33cf73bacb59dc2ab716ba49a482"
+    },
+    {
+      "path": "motion/axe-15.png",
+      "bytes": 231626,
+      "sha256": "776b301b8ea4b29b7f4f1ccf1e8e84aa8c73d82cfe7f683e1efdb19957acb070"
+    },
+    {
+      "path": "motion/walk-03.png",
+      "bytes": 229909,
+      "sha256": "74057f08321d505baef27764ec8f14b6e3c35cb58345c2fb8746c906080d5e37"
+    },
+    {
+      "path": "performance-next.md",
+      "bytes": 2314,
+      "sha256": "3c426630199bf4da495b41671f8dd83d1e6a418755332e6e9f6c0213118fb440"
+    },
+    {
+      "path": "pixel-day.png",
+      "bytes": 268447,
+      "sha256": "cfe3f74a91dae66cc0c811457b7c0d6673214e808452768e9eb5e4730cf34260"
+    },
+    {
+      "path": "pixel-night.png",
+      "bytes": 323272,
+      "sha256": "b9f0451aaa7bb6b8f050bee652bca041ec43d30e55c9c9e1c78360ab3b18ee69"
+    },
+    {
+      "path": "pr213-read-only-review.json",
+      "bytes": 2742,
+      "sha256": "7aa6b406bc91cb883772a5e74e876d59644af453af58c0677594e33d579029d0"
+    },
+    {
+      "path": "pr213-readonly-review.md",
+      "bytes": 3865,
+      "sha256": "b708c08a1675534bf8050c553bf28829fa6c746addd4f6f53eec753f43207f02"
+    },
+    {
+      "path": "pr213-source-provenance.json",
+      "bytes": 1422,
+      "sha256": "a68bb85ad8a3c4d2735424e72c66946df5abc3e9a93f250fec3dea731fc135f0"
+    },
+    {
+      "path": "release-attempt-49949672394.json",
+      "bytes": 1605,
+      "sha256": "f91b46f359c96312657c7c880b681070dba6f26d5ed31ef51645d4c1438ca48f"
+    },
+    {
+      "path": "release-baseline-evidence.json",
+      "bytes": 67113,
+      "sha256": "97c370f773028b500084a70d82b27bc20966228a1f7c044dfe9a75d2e4a2905d"
+    },
+    {
+      "path": "release-candidate/README.md",
+      "bytes": 4286,
+      "sha256": "7319271d81d4918de1eba7314dc92afd6acd1f042e06f7787d74d6dfcecadbc8"
+    },
+    {
+      "path": "release-candidate/baseline-deploy-viewer.yml",
+      "bytes": 25821,
+      "sha256": "45f4258f0223549cbf699998283e52426169f0dda40e1ec11e092401af828e03"
+    },
+    {
+      "path": "release-candidate/baseline-reuse-pages-site.sh",
+      "bytes": 2879,
+      "sha256": "6b8f100686760a20cf2a34862c7609e4fd8f136aca7226e659603024c9f82dd3"
+    },
+    {
+      "path": "release-candidate/candidate.patch",
+      "bytes": 2777,
+      "sha256": "183a9728f8903e132f9a87cff7f097d3b663979a3e777456ab016e16a351a0c4"
+    },
+    {
+      "path": "release-candidate/deploy-viewer.yml",
+      "bytes": 25933,
+      "sha256": "49d0fe28152f8adfc99b077e9b1040654f62a10cf24841690954660e54b9c6d7"
+    },
+    {
+      "path": "release-candidate/history-audit.md",
+      "bytes": 11188,
+      "sha256": "a0fb853a5a9a624dbed23da2346878a07041954481c027c6274764503ac9b90e"
+    },
+    {
+      "path": "release-candidate/reuse-pages-site.sh",
+      "bytes": 3695,
+      "sha256": "3f17e3a126e375c3cec70b3ce4b477b82a1c04ceaf587b9791d40bcafbc69e10"
+    },
+    {
+      "path": "release-candidate/test-results.json",
+      "bytes": 1517,
+      "sha256": "a0bf1e3bad0638967e391ae3573befd892059fabdce52f76c1796c93db097975"
+    },
+    {
+      "path": "release-candidate/test_release_fix.py",
+      "bytes": 14834,
+      "sha256": "ad493b29f4317b2be2beb8d1d72c5bc2a03a4283a132931848e2b5c844955178"
+    },
+    {
+      "path": "release-helper-final-context-test.json",
+      "bytes": 1542,
+      "sha256": "7f428eaf73c262ec11fe77f25f2959b77a8727a23478c08f80ba966946c528ae"
+    },
+    {
+      "path": "release-helper-test-results.json",
+      "bytes": 4355,
+      "sha256": "973d970c7f739991adb7b91d7264c02c52e100825058b1cdb5470132c71d5eec"
+    },
+    {
+      "path": "release-independent-review.json",
+      "bytes": 693,
+      "sha256": "e1dae32f286e9dd7b7d17c8cdb294ba266875c5c42047bfb4f7c4bad1737d9c6"
+    },
+    {
+      "path": "release-preflight-49958502912.json",
+      "bytes": 1317,
+      "sha256": "72f6ada4c153992b83c2362e47df4be22dd1a6ab56fc7e3ec07f486edc55f283"
+    },
+    {
+      "path": "release-rescue.md",
+      "bytes": 3556,
+      "sha256": "c594b717377e39b160297efe0f7e84e9fc548a39b2bf5952962702664a07b145"
+    },
+    {
+      "path": "release-workflow-review.json",
+      "bytes": 21484,
+      "sha256": "7923149c7dd816f1ce6a3ee74420b6c51bfc7f47ba4f23593f25b1a621671858"
+    },
+    {
+      "path": "release-workflow-validation-49958496216.json",
+      "bytes": 1932,
+      "sha256": "92ce3db0716166cad6da7ba6c056d6d3cee44b03c80eb22e25bb42ce23f770af"
+    },
+    {
+      "path": "survivor-closeup.png",
+      "bytes": 231864,
+      "sha256": "c741a52726edca7ca321f21a332abee554fc3ade96a78651b4995bb9abe7b9c3"
+    },
+    {
+      "path": "verify-online-v04.py",
+      "bytes": 14408,
+      "sha256": "18514bbcbfd6ccc46cc097620c0b7f0de0b7b071df9876cca95d8cbb84676bf0"
+    },
+    {
+      "path": "visual-review.json",
+      "bytes": 65875,
+      "sha256": "f41bc1d7a2532d7a91968f82d724149326003f51d1e59b8e8efb48e5a9c29c8c"
+    },
+    {
+      "path": "webrtc-report.json",
+      "bytes": 4951,
+      "sha256": "b841d04eba22236d5d597d1b6aeaf0c453abc32bfe39840e81aac3eee3cb0938"
+    }
+  ],
+  "publication": {
+    "status": "original-deployment-failed-rescue-under-review",
+    "failedRunId": 49949672394,
+    "failedStage": "Werewolf/Warden browser assertion, before Hollow production checks",
+    "actualOnlineVersionAtCheck": "0.3.0",
+    "actualOnlineCommitAtCheck": "a062477d5f08e2855cade4f855156baf0030e512",
+    "rescuePullRequest": 212
+  }
+}

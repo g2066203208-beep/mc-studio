@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "source": {
+    "run_id": 49958496216,
+    "run_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49958496216",
+    "head_sha": "85600dabc98e514e702e888a5ccfbd8db68eba5d",
+    "workflow_path": ".github/workflows/deploy-viewer.yml",
+    "method": "Direct HTTPS GET of public Actions run page; extracted visible Annotations error",
+    "html_sha256": "50c4cd92f65b39df8a3cdc8624528bbc9fbeacb9e07286c5126e1eba188a27e5"
+  },
+  "actual_github_validation_error": "(Line: 58, Col: 21): Unrecognized named-value: 'runner'. Located at position 1 within expression: runner.temp, (Line: 59, Col: 24): Unrecognized named-value: 'runner'. Located at position 1 within expression: runner.temp",
+  "locations": [
+    {
+      "line": 58,
+      "column": 21,
+      "expression": "runner.temp"
+    },
+    {
+      "line": 59,
+      "column": 24,
+      "expression": "runner.temp"
+    }
+  ],
+  "fix": "Remove runner context from hollow-quick job.env; first shell step writes HOLLOW_STAGE and HOLLOW_PINES_QA using RUNNER_TEMP into GITHUB_ENV. All resulting paths unchanged.",
+  "previous_deploy_workflow_blob_sha1": "438bb7a27250bf9c7abc1dcbc08bbdd702711920",
+  "current_deploy_workflow_blob_sha1": "8a43840d2b59dd878ba3e359183b5b46d327beed",
+  "current_deploy_workflow_sha256": "1ce351cdc254c42231e14d15e80c4c4a94470c389939d20cf7d983b575007159",
+  "local_checks": {
+    "yaml_files_parsed": 2,
+    "bash_blocks_syntax_pass": 35,
+    "python_heredoc_compilation_pass": 6,
+    "job_env_runner_context_absent": true,
+    "real_bash_initialization_roundtrip": true,
+    "roundtrip_includes_path_with_spaces": true,
+    "all_other_parsed_workflow_content_unchanged": true,
+    "reverse_patch_reproduces_previous_git_blob": true,
+    "both_helper_pins_match": true
+  },
+  "github_validation_after_fix": "PENDING new push/run. Local checks do not claim GitHub Actions acceptance.",
+  "raw_html_archived_to_github": false
+}

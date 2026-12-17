@@ -107,3 +107,10 @@ PR #208 已合并，游戏部署源码 `07c9fa57b92aefc9002deed6d79081fa2b94c495
 
 ### 枯松林接续（2026-12-17 09:05）
 - 用户最新优先级：UI、操作、手机适配，且保留真三维像素美术重做。集中 PR #211；首版 ed2e69a 实际预检49945322771成功，图仍未达审美通过。第二版已重写手机 CSS/指针输入、精简真实地表/木纹、近镜头/阴影更新，新增横竖屏多指浏览器与正确动作采样。以最新head的CI与线上字节为准，不复用旧通过结论。生产a062477尚未替换；当前交互任务在做最终复测，请先读最新进度和PR再继续。详见 HOLLOW_PINES_PROGRESS.md、viewer/hollow-pines/QA.md。
+
+
+<!-- HOLLOW_PINES_V04_HANDOFF -->
+### 枯松林 v0.4 手机/像素重做已合并，正在修复发布（2026-12-17）
+
+PR #211已合并为95d5c2e。最终预发布49948652169成功：72/72浏览器检查、同机真实双端WebRTC、异常0，横竖屏与双拇指操作已实际测过，23张室内动作帧已审看。原Pages49949672394在未修改的Werewolf/Warden眼睑断言失败，deploy跳过，线上仍0.3.0/a062477。PR #212 / docs/hollow-pines-v04-mobile-evidence-20261217现包含证据与独立Hollow发布修复，不再是单纯docs：从最新实际成功的Pages包恢复、只覆盖Hollow、完整验证与非Hollow逐字节核对后由原workflow单次发布，实际结果未确认前不得报成功。勿重复发布或取消其他Actions。看最新[进度](HOLLOW_PINES_PROGRESS.md)与[证据](hollow-pines-evidence/v04/README.md)。每小时任务仍启用；PR #213树冠透显需补敌人遮挡负例、户外夜间/手机对照，暂不合并。保留双拇指修复，优先性能及实体手机，零jumpscare，不恢复其他项目，不能称商业完成。
+<!-- /HOLLOW_PINES_V04_HANDOFF -->

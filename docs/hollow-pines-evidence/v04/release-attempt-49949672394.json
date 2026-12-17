@@ -1,0 +1,36 @@
+{
+  "runId": 49949672394,
+  "sourceCommit": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "runUrl": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394",
+  "build": "failure",
+  "deployment": "skipped",
+  "checkout": {
+    "started": "2026-12-17T01:20:17Z",
+    "completed": "2026-12-17T01:53:48Z",
+    "seconds": 2011
+  },
+  "failedStep": "Verify Werewolf facial animation and desktop/mobile rendering",
+  "failure": {
+    "testFile": "viewer/werewolf/browser-test.cjs",
+    "line": 59,
+    "assertion": "wardenQA.lids.every(l=>l.visible)",
+    "actual": false,
+    "expected": true
+  },
+  "hollowProductionChecks": "Not reached because an earlier shared-site check failed. Separate v0.4 preflight 49948652169 remains 72/72, real WebRTC PASS, zero page errors.",
+  "otherProjectSource": "Unchanged by the Hollow Pines source PR; no diagnosis or repair to the character model is claimed.",
+  "replacement": "Prepare a scoped release using the last actually successful deployed Pages artifact, preserve every non-Hollow file byte-for-byte, rerun all Hollow checks. Do not use newly generated files from this failed run.",
+  "artifacts": [
+    {
+      "id": 17071936396,
+      "name": "living-skin-browser-qa",
+      "sha256": "b5efa1bca41a79b144b59ad60b39ea714040fa70ef05db550ef78e31a0c0a3a4"
+    },
+    {
+      "id": 17070819862,
+      "name": "werewolf-browser-qa",
+      "sha256": "945b8b1a299cc4b879359d421d643d28ad2ba759ab803aa1eed6c7833982b163"
+    }
+  ],
+  "sourceRuntimeFiles": "client.js/render.js/pixel-pipeline.js/world3d.js/shared.js/network.js/audio.js/style.css frozen"
+}

@@ -4,6 +4,7 @@ on:
     paths:
       - 'viewer/hollow-pines/**'
       - '.github/workflows/hollow-pines-preflight.yml'
+      - '.github/workflows/deploy-viewer.yml'
 permissions:
   contents: read
 concurrency:
@@ -13,6 +14,9 @@ jobs:
   game-preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      HOLLOW_PINES_QA: ${{ github.workspace }}/hollow-pines-qa
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test isolated release decisions and manifest protections offline
+        run: python3 -B viewer/hollow-pines/tests/isolated-pages.test.py
       - name: Build game only
         run: |
           npm ci --prefix viewer/hollow-pines --ignore-scripts --no-audit --no-fund
@@ -34,12 +40,40 @@ jobs:
           npm install --prefix viewer/hollow-pines --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$CHROME_BIN"
+          mkdir -p "$HOLLOW_PINES_QA"
+          "$CHROME_BIN" --version > "$HOLLOW_PINES_QA/chromium-version.txt"
           python3 -m http.server 8772 --directory viewer >/tmp/hollow-pines-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:8772/hollow-pines/ >/dev/null; then break; fi; sleep 1; done
           node viewer/hollow-pines/tests/browser-smoke.cjs
           node viewer/hollow-pines/tests/visual-review.cjs
+      - name: Require complete game browser and visual evidence
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          qa=Path(os.environ['HOLLOW_PINES_QA'])
+          browser=json.loads((qa/'browser-report.json').read_text())
+          checks=browser.get('checks',[])
+          assert len(checks)>=72 and all(row.get('passed') is True for row in checks), 'Every required browser check must pass'
+          assert not browser.get('errors'), 'Browser errors prevent release'
+          rtc=browser.get('externalWebRTC',{})
+          assert rtc.get('status')=='PASS' and rtc.get('realDataChannel') is True, 'Real WebRTC must pass; INCONCLUSIVE cannot publish'
+          mobile=json.loads((qa/'mobile-controls-report.json').read_text())
+          views=mobile.get('viewports',[])
+          assert len(views)==2 and {v.get('orientation') for v in views}=={'portrait','landscape'}
+          assert all(v.get('passed') is True and not v.get('failure') for v in views), 'Both real touch viewports must pass'
+          visual=json.loads((qa/'visual-review.json').read_text())
+          assert not visual.get('failure') and not visual.get('errors'), 'Visual-review runtime failed'
+          required={'pixel-day.png','pixel-night.png','pixel-day-shadow-diagnostic.png','survivor-closeup.png'}
+          assert required<={item['file'] for item in visual.get('captures',[])}, 'Actual visual captures missing'
+          assert all((qa/name).is_file() and (qa/name).stat().st_size>10000 for name in required)
+          assert {'walk','axe'}<={frame.get('action') for frame in visual.get('motion',[])}, 'Real action captures missing'
+          assert visual.get('motionCoverage',{}).get('walkDistance',0)>25
+          print('HOLLOW_REQUIRED_EVIDENCE_PASS',len(checks),rtc['status'],len(visual['motion']))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
