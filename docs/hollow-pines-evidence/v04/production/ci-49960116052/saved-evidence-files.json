@@ -1,0 +1,82 @@
+{
+  "mobile-controls-report.json": {
+    "bytes": 14662,
+    "sha256": "d56388cee12e8daf28a25c6e54f067ae153605834e694c3639737efa8441d80f"
+  },
+  "key-file-hashes.json": {
+    "bytes": 13645,
+    "sha256": "f6b726db31d2a149356cbd2e550082648bff14bffbec810b5fe75bc138e62e99"
+  },
+  "webrtc-report.json": {
+    "bytes": 4962,
+    "sha256": "bbf8b5b12680e109d1d710fa95846001e94787b8fddec422f23f9a8ebebc419d"
+  },
+  "chromium-version.txt": {
+    "bytes": 29,
+    "sha256": "ec201b0e6b5713f7b2b43222257726ba39a03b338dbfb39c986520cef09d6dd8"
+  },
+  "visual-review.json": {
+    "bytes": 70619,
+    "sha256": "34df99b8e250d835399256131f75efa08bbcbcd4eee2785e1af1984e8df6c7d4"
+  },
+  "production-evidence-review.json": {
+    "bytes": 6938,
+    "sha256": "c43a54169da913966145f2a11cd4205f6e4c82d63931b1a5ff32ce7664ae3e65"
+  },
+  "workflow-completion.json": {
+    "bytes": 5365,
+    "sha256": "9899f95fe62df065bc55477c1a49ffc81643fa41fc6b5126bfd3939ecdbe5788"
+  },
+  "motion-evidence-index.json": {
+    "bytes": 20296,
+    "sha256": "b17dcf0aa9dde59bfa93a4b79aecbd0ae29a956c6525a3e3e915c1830fcb27c7"
+  },
+  "route.json": {
+    "bytes": 952,
+    "sha256": "6289c20ac069fb65a571c8c38fee5250bc2699d4ef1646e25b445905898a6af1"
+  },
+  "manifest-verification.json": {
+    "bytes": 6740,
+    "sha256": "4adefb52829b654b1a575ffe06bd6269ce29833f3a63b70b50af0f225f7b69f6"
+  },
+  "browser-report.json": {
+    "bytes": 37604,
+    "sha256": "2226f5562a2df3230915a60042f8dbd308acdc5ec65dc57225f5bc0630474d74"
+  },
+  "artifact-download-verification.json": {
+    "bytes": 10228,
+    "sha256": "32f43aecb3c7142d7a01344a2a77482092394fd4de2d8d07c874a26f31672dc2"
+  },
+  "provenance.json": {
+    "bytes": 516,
+    "sha256": "558f119a18e740e6e328e97912b82fa07cc943e1cfe03b8c667a5f4043791e99"
+  },
+  "source-manifest.json": {
+    "bytes": 6422,
+    "sha256": "198a1be32cdf85830bfc6a54e72c4e5490bb3fb2fffce5eb1532a3578b53d5f2"
+  },
+  "screenshots/pixel-day.png": {
+    "bytes": 267654,
+    "sha256": "fc6609b4099085ceb49198973b30861f16a8c43058830ed227964c7eea2c16df"
+  },
+  "screenshots/pixel-night.png": {
+    "bytes": 323426,
+    "sha256": "ee1fd6a4bf6c9e444e5354c5b36286bedd423fa98b71c315e03f059a8bd20746"
+  },
+  "screenshots/mobile-portrait.png": {
+    "bytes": 74767,
+    "sha256": "110c5608d04cb8bacd4c77e2aedf0c46a8756b90be69d94b7e7f46509d63d856"
+  },
+  "screenshots/mobile-landscape.png": {
+    "bytes": 217225,
+    "sha256": "ba31010e28ca3f1d42baf06fdffad140662b979a5dec137b967c60270cdcb314"
+  },
+  "screenshots/motion/walk-04.png": {
+    "bytes": 229734,
+    "sha256": "bf12d657d458f3c267b6e0ee2401c05ab7ee8629b3a40417399898c6dc37be61"
+  },
+  "screenshots/motion/axe-06.png": {
+    "bytes": 230448,
+    "sha256": "d41657b4043f4422509e15710a38ac8ed80a7b28d09c0ea7a5e8e6e99828508f"
+  }
+}

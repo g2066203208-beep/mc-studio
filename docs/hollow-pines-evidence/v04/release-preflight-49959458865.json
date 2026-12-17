@@ -1,0 +1,26 @@
+{
+  "head": "5484d790ac24467bf93716a3a51df6f57a7fc00f",
+  "runId": 49959458865,
+  "jobId": 153990832769,
+  "conclusion": "success",
+  "node": {
+    "passed": 9,
+    "failed": 0
+  },
+  "browser": {
+    "checks": 72,
+    "errors": 0,
+    "realWebRTC": "PASS",
+    "mobileViewports": 2
+  },
+  "motionFrames": 22,
+  "helper": {
+    "tests": 37,
+    "passed": 36,
+    "skipped": 1,
+    "skipReason": "Real archive optional offline case already separately passed locally"
+  },
+  "mergedPullRequest": 212,
+  "mergeCommit": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+  "productionStatus": "pending actual deployment; not inferred from preflight"
+}

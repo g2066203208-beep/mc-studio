@@ -1,0 +1,42 @@
+{
+  "head": "30619cc41edd3a9a62ef0b3ebece746de4e314ac",
+  "pullRequest": 213,
+  "merged": false,
+  "runId": 49960009962,
+  "conclusion": "failure",
+  "testedMerge": "565f4e1efbc77049824d3e05472afebad556cec6",
+  "artifactId": 17073947766,
+  "artifactBytes": 11730499,
+  "artifactSha256": "8285cd285f3eb6c7aa0844b0765e1913ee490c03be072358cbfbe1927e37cec8",
+  "sourceChange": "Replace ellipse discard with local character depth-tested stencil exclusion for foliage",
+  "evidence": {
+    "stencilDiagnosticPass": true,
+    "actualEnemyPositions": 4,
+    "newEnemyPixels": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "actuallyOccludedEnemyPixels": [
+      1054,
+      395,
+      553,
+      593
+    ],
+    "dayAndNightPairsVisuallyInspected": true,
+    "mobileSpecializedComparison": "NOT EXECUTED"
+  },
+  "blocker": {
+    "path": "viewer/hollow-pines/tests/visual-review.cjs",
+    "line": 210,
+    "cause": "setQuality('low') ignored because supported values are auto/high/balanced; wait for tier === low at line 211 times out after 60s",
+    "fixNext": "Use a supported quality setting or explicitly implement and test the intended tier, then finish portrait/landscape comparison; do not weaken assertions."
+  },
+  "limitations": [
+    "No direct new enemy pixels in recorded four positions is not proof against all information leakage",
+    "Character silhouette gaps from nearer enemies may provide indirect hints; not fully tested",
+    "Night pair atmosphere interpolation slightly varied; not identical lighting pixels",
+    "Not merged or part of production49af52c"
+  ]
+}

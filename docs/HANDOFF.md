@@ -110,7 +110,9 @@ PR #208 已合并，游戏部署源码 `07c9fa57b92aefc9002deed6d79081fa2b94c495
 
 
 <!-- HOLLOW_PINES_V04_HANDOFF -->
-### 枯松林 v0.4 手机/像素重做已合并，正在修复发布（2026-12-17）
+### 枯松林 v0.4 已实际上线（2026-12-17）
 
-PR #211已合并为95d5c2e。最终预发布49948652169成功：72/72浏览器检查、同机真实双端WebRTC、异常0，横竖屏与双拇指操作已实际测过，23张室内动作帧已审看。原Pages49949672394在未修改的Werewolf/Warden眼睑断言失败，deploy跳过，线上仍0.3.0/a062477。PR #212 / docs/hollow-pines-v04-mobile-evidence-20261217现包含证据与独立Hollow发布修复，不再是单纯docs：从最新实际成功的Pages包恢复、只覆盖Hollow、完整验证与非Hollow逐字节核对后由原workflow单次发布，实际结果未确认前不得报成功。勿重复发布或取消其他Actions。看最新[进度](HOLLOW_PINES_PROGRESS.md)与[证据](hollow-pines-evidence/v04/README.md)。每小时任务仍启用；PR #213树冠透显需补敌人遮挡负例、户外夜间/手机对照，暂不合并。保留双拇指修复，优先性能及实体手机，零jumpscare，不恢复其他项目，不能称商业完成。
+游戏源PR211/95d5c2e、发布修复PR212/49af52c8764b585e5c383225a6a505ad8697d2dc均已合并；Pages49960116052完整success。线上build-info已是0.4.0/49af52c；24HTTPS请求/80断言、6项正式页面实际交互均通过。生产Node9/9、Chromium72/72、横竖屏触控、真实双端WebRTC、4静态图+25动作帧齐全，非Hollow16,215文件/64,566,584字节保持一致。看[进度](HOLLOW_PINES_PROGRESS.md)与[证据](hollow-pines-evidence/v04/README.md)。本次后置证据只改docs，不再次发布。
+
+每小时任务继续。PR213的30619cc用角色深度/stencil解决直接敌人透显，户外昼夜与4敌人位置负例已有；CI49960009962仍失败，原因是visual-review调用不支持的low档而等候超时，手机专项未完成。先核对新HEAD并修正确质量接口、完成缺项后再考虑合并；该候选不在已发布49af里。保留双拇指修复，继续树冠/像素美术、性能、实体手机和跨网络四人，零jumpscare，不恢复其他项目，不能称商业完成。
 <!-- /HOLLOW_PINES_V04_HANDOFF -->
