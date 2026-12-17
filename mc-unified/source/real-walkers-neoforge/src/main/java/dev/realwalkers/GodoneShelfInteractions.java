@@ -92,8 +92,12 @@ public final class GodoneShelfInteractions {
     }
   }
  }
+ public static boolean conflicts(ServerLevel l,AABB area){
+   return index(l).counters.values().stream().anyMatch(s->s.inside().intersects(area));
+ }
  public static PhysicalShelfSale.Stall stallAt(ServerLevel l,BlockPos p){
    if(l!=l.getServer().overworld()) return null;
+   var owned=PlayerStorefront.at(l,p);if(owned!=null)return owned.stall();
    var all=index(l).counters.values().stream().filter(s->s.inside().contains(p.getCenter())).distinct().toList();
    return all.size()==1?all.getFirst():null;
  }

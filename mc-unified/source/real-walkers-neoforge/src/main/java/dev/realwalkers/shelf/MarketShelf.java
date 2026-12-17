@@ -116,11 +116,39 @@ public final class MarketShelf extends BaseEntityBlock {
   if(!(player instanceof ServerPlayer who)||who.isSpectator()||!(l.getBlockEntity(p) instanceof Shelf shelf))return InteractionResult.PASS;
   if(who.isShiftKeyDown()){say(who,shelf.label(i));return InteractionResult.CONSUME;}
   if(shelf.stock[i].isEmpty()){say(who,shelf.label(i));return InteractionResult.CONSUME;}
-  var stall=GodoneShelfInteractions.stallAt(who.serverLevel(),p);
+  var shop=dev.realwalkers.PlayerStorefront.at(who.serverLevel(),p);
+  if(shop!=null&&(!shop.open()||!shop.owner().equals(shelf.owner))){say(who,shop.open()?"这不是店主的货架。":"店铺已打烊。");return InteractionResult.CONSUME;}
+  var stall=shop!=null?shop.stall():GodoneShelfInteractions.stallAt(who.serverLevel(),p);
   if(stall==null){say(who,"这座货架尚未关联已登记的前台。");return InteractionResult.CONSUME;}
   var res=PhysicalShelfSale.takeFromShelf(who,p.getCenter(),stall,shelf.price[i],shelf.stock[i],()->shelf.removeOne(i));
   say(who,switch(res){case TAKEN->"已拿取一件，请到前台支付 "+shelf.price[i]+" 天使币。";case PAY_FIRST->"请先结清上一件。"; default->"现在不能取货。";});
   return InteractionResult.CONSUME;
+ }
+ @Override protected ItemInteractionResult useItemOn(ItemStack held,BlockState state,Level level,BlockPos pos,net.minecraft.world.entity.player.Player player,InteractionHand hand,BlockHitResult hit){
+  int i=select(state,hit);
+  if(i<0||hand!=InteractionHand.MAIN_HAND||!player.isShiftKeyDown())return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+  if(level.isClientSide)return ItemInteractionResult.SUCCESS;
+  if(!(player instanceof ServerPlayer who)||who.isSpectator()||!who.isAlive()||!(level.getBlockEntity(pos) instanceof Shelf shelf))
+   return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+  var shop=dev.realwalkers.PlayerStorefront.at(who.serverLevel(),pos);
+  if(shop==null||!shop.owner().equals(shelf.owner))return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+  var due=PhysicalShelfSale.due(who).orElse(null);
+  if(due!=null){
+   var result=PhysicalShelfSale.returnFromShelf(who,pos.getCenter(),shop.stall(),item->shelf.insertFrom(i,item));
+   say(who,result==PhysicalShelfSale.Result.RETURNED?"商品已放回，没有扣钱。":"请对准同商品的空位退货，或到前台结账。");
+   return ItemInteractionResult.CONSUME;
+  }
+  if(!shop.owner().equals(who.getUUID()))return ItemInteractionResult.CONSUME;
+  if(dev.realwalkers.PlayerStorefront.isCoin(held)){
+   if(shelf.offer[i].isEmpty()){say(who,"先上货，再拿一级天使币设价。");return ItemInteractionResult.CONSUME;}
+   shelf.configure(who.getUUID(),i,shelf.offer[i],held.getCount());say(who,shelf.label(i));return ItemInteractionResult.CONSUME;
+  }
+  if(!shelf.stock[i].isEmpty()){say(who,"这个位置已有实物。");return ItemInteractionResult.CONSUME;}
+  int price=shelf.offer[i].isEmpty()?1:shelf.price[i];
+  if(!shelf.configure(who.getUUID(),i,held,price)||!shelf.insertFrom(i,held)){
+   say(who,"无法上架。");return ItemInteractionResult.CONSUME;
+  }
+  who.getInventory().setChanged();say(who,shelf.label(i));return ItemInteractionResult.CONSUME;
  }
  public static final class Shelf extends BlockEntity{
   final ItemStack[] offer=new ItemStack[SLOTS], stock=new ItemStack[SLOTS];

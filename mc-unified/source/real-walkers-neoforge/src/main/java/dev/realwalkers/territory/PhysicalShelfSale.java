@@ -64,6 +64,21 @@ public final class PhysicalShelfSale {
   p.getInventory().setChanged();ledger.pending.remove(p.getUUID());ledger.reported.remove(due.token());ledger.setDirty();
   dev.realwalkers.TownReputation.trade(l,due.city(),p,due.cashier());return Result.PAID;
  }
+ public static boolean hasDueAt(ServerLevel l,BlockPos pos){
+  return l.getServer().isSameThread()&&data(l).pending.values().stream().anyMatch(d->d.cashier().equals(pos));
+ }
+ public static Result returnFromShelf(ServerPlayer p,net.minecraft.world.phys.Vec3 source,Stall stall,java.util.function.Predicate<ItemStack> store){
+  var l=p.serverLevel();
+  if(!l.getServer().isSameThread()||l!=p.server.overworld()||p.isSpectator()||!p.isAlive()||
+    !stall.inside().contains(p.position())||!stall.inside().contains(source)||p.distanceToSqr(source)>25)return Result.OUTSIDE;
+  var ledger=data(l);var due=ledger.pending.get(p.getUUID());var in=p.getMainHandItem();
+  if(due==null||!due.shop().equals(stall.shop())||!due.cashier().equals(stall.cashier())||!tagged(in,due.token()))return Result.NO_UNPAID_ITEM;
+  var clean=in.copyWithCount(1);CustomData.update(DataComponents.CUSTOM_DATA,clean,t->t.remove(LABEL));
+  if(!store.test(clean))return Result.EMPTY_SHELF;
+  p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+  ledger.pending.remove(p.getUUID());ledger.reported.remove(due.token());ledger.setDirty();
+  return Result.RETURNED;
+ }
  public static boolean checkExit(ServerPlayer p,Wanted wanted){
   var l=p.server.overworld();
   if(!l.getServer().isSameThread())return false;
