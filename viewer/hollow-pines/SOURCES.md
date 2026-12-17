@@ -38,3 +38,6 @@
 依赖版本以 `package-lock.json` 为准。发布包应保留 `vendor/three/LICENSE` 和 `vendor/peerjs-LICENSE`，以及其他实际分发依赖自带的版权与许可文件。原项目实现的许可按仓库声明处理；外部素材的 CC0 和依赖的 MIT 不自动变更整个项目的许可。
 
 核对日期：2026-12-17（Asia/Shanghai）。材质作者与许可已对照 Poly Haven 官方页面；下载文件校验以随包的 `assets/pbr/sources.json` 为准。
+
+
+2026-12-17 12:29：三闭合针簇与低档四面体网格由 `world3d.js` 中原创参数化几何生成，源文件与提交Git哈希为版本追踪依据。无新增外部素材或依赖。

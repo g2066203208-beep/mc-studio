@@ -139,15 +139,39 @@ function markLocalSurvivor(actor){
   m.stencilFail=m.stencilZFail=THREE.KeepStencilOp;m.stencilZPass=THREE.ReplaceStencilOp;
  });
 }
-// A closed, shallow fan of needle sprays. Serrated silhouettes are modelled geometry;
-// this is neither a billboard nor a smooth cone or ellipsoid covered in noise.
+// Three overlapping, closed needle sprays per bough instead of one wide kite.
+// Each has its own ridge and narrow silhouette. The low tier retains all three
+// tips but uses a closed tetrahedron per spray, rather than deleting branches.
 function needleFan(seed,lod=false){
- const r=random(seed),outline=lod?[[0,0],[.32,-.38],[.64,-.13],[.91,-.35],[1.7,0],[.98,.28],[.67,.12],[.33,.39]]:
- [[0,0],[.37,-.10],[.25,-.46],[.72,-.15],[.66,-.50],[1.13,-.13],[1.1,-.34],[1.75,0],[1.08,.14],[.83,.44],[.69,.12],[.29,.43],[.36,.10]];
- const points=outline.map(([x,z])=>[x,-.04+(x>1.2?.12:0),z*(.94+r()*.1)]),positions=[],uv=[],colors=[];
- const top=[.68,.33,0],bottom=[.64,-.22,0],topTints=[0xe8f2c8,0xc8dfac,0xd8e6b9,0xf5efca],lowTints=[0x83ad9d,0x6b9990];
- const tri=(a,b,c,tint)=>{const color=new THREE.Color(tint);for(const p of[a,b,c]){positions.push(...p);uv.push(p[0]*.57,p[2]+.5);colors.push(color.r,color.g,color.b);}};
- for(let i=0;i<points.length;i++){const next=points[(i+1)%points.length];tri(top,next,points[i],topTints[i%topTints.length]);tri(bottom,points[i],next,lowTints[i%2]);}
+ const r=random(seed),positions=[],uv=[],colors=[];
+ const sprays=[
+  {x:0,z:0,tx:1.75,tz:0,w:.19,h:.16},
+  {x:.26,z:0,tx:1.12,tz:-.54,w:.15,h:.115},
+  {x:.54,z:0,tx:1.43,tz:.48,w:.14,h:.105}
+ ];
+ for(let i=0;i<sprays.length;i++){
+  const s=sprays[i],dx=s.tx-s.x,dz=s.tz-s.z,len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len;
+  const width=s.w*(.93+r()*.14),rise=(i===0?.10:.055),rootY=(i===0?0:-.035);
+  const point=(t,w=0,y=0)=>[s.x+dx*t+nx*w,rootY+rise*t+y,s.z+dz*t+nz*w];
+  const points=lod?[point(.18,-width),point(1),point(.18,width)]:
+   [point(0),point(.44,-width),point(1),point(.44,width)];
+  const top=point(.39,0,s.h),bottom=point(.43,0,-.09);
+  const topTint=[0xd4e4b9,0xc5d9ad,0xe0e7bc][i],shadeTint=[0x9dbba1,0x91b29d,0xa8c4a4][i];
+  const tri=(a,b,c,tint)=>{
+   const color=new THREE.Color(tint);
+   for(const p of[a,b,c]){
+    positions.push(...p);
+    const px=p[0]-s.x,pz=p[2]-s.z;
+    uv.push((px*dx+pz*dz)/(len*len),.5+(px*nx+pz*nz)/(2*width));
+    colors.push(color.r,color.g,color.b);
+   }
+  };
+  for(let j=0;j<points.length;j++){
+   const next=points[(j+1)%points.length];tri(top,next,points[j],topTint);
+   if(!lod)tri(bottom,points[j],next,shadeTint);
+  }
+  if(lod)tri(points[0],points[1],points[2],shadeTint);
+ }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
 }
 function broadleafCluster(seed,lod=false){
@@ -167,7 +191,7 @@ export function buildTreePrototype(seed,variant,lod=false){
    const t=layer/(layers-1),y=2.55+t*3.85+(r()-.5)*.18,reach=(1-t)*1.75+.40,offset=layer*2.399+r()*.35;
    for(let j=0;j<4;j++){
     const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.86+r()*.25),pitch=(r()-.5)*.16,width=.84+r()*.22;
-    // Low tier reduces fan contour triangles, preserving every branch/leader anchor.
+    // Low tier preserves three spray tips per bough and every branch/leader anchor.
     if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.92,y-.12,Math.sin(a)*L*.92],.045*(1-t)+.012,.008);
     append(leaves,fan,matrix(lean*t+Math.cos(a)*.12,y,Math.sin(a)*.12,L/1.75,.78+L*.12,L*.57*width,0,-a,pitch));
    }

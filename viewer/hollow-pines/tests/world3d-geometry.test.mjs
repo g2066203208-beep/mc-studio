@@ -142,3 +142,25 @@ test('canopy stencil isolates local opaque geometry, not shared material or othe
  environment.update(0,1/60,state,{...player,extracted:true},camera);assert.equal(leaf.stencilWrite,false);
  local.dispose();remote.dispose();enemy.dispose();environment.dispose();
 });
+
+test('pine needle sprays stay closed, deterministic and within the previous triangle budget', () => {
+ for(const seed of [73013,42,912345]){
+  const high=assets.buildTreePrototype(seed,0),low=assets.buildTreePrototype(seed,0,true);
+  assert.equal(high.foliage.attributes.position.count/3,588);
+  assert.equal(low.foliage.attributes.position.count/3,300);
+  for(const p of [high,low]){
+   const position=p.foliage.attributes.position;
+   const edges=new Map();
+   const key=v=>v.toArray().map(x=>x.toFixed(6)).join(',');
+   for(let k=0;k<position.count;k+=3){
+    const v=[0,1,2].map(i=>new THREE.Vector3().fromBufferAttribute(position,k+i));
+    assert(v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).lengthSq()>1e-12,'nondegenerate triangle');
+    for(let i=0;i<3;i++){
+     const e=[key(v[i]),key(v[(i+1)%3])].sort().join('|');edges.set(e,(edges.get(e)||0)+1);
+    }
+   }
+   assert([...edges.values()].every(n=>n===2),'each geometric edge has two incident faces');
+   p.bark.dispose();p.foliage.dispose();
+  }
+ }
+});

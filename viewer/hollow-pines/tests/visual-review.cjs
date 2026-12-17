@@ -12,7 +12,7 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
  const browser=await chromium.launch(launch);
  try{
   const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});
-  const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|gl_invalid/i.test(m.text()))report.errors.push(m.text());});
+  let page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|gl_invalid/i.test(m.text()))report.errors.push(m.text());});
   await page.goto(URL+'?solo=1&seed=73013',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.__game?.renderer?.stats?.pipeline==='pixel-lightness-depth-v1',null,{timeout:60000});
   await page.evaluate(()=>{const g=window.__game;g.pause();g.state.time=0;g.renderer.setQuality('balanced');});
@@ -200,13 +200,13 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
    assert.equal(negative.status,'PASS','Player cutaway needs a genuinely occluded hostile negative case with no new hostile ID pixels');
    // Real night and phone-sized viewport comparisons at the same world point.
    // This is viewport emulation; dedicated native touch tests remain separate.
-   async function pair(prefix,phone=false){
+   async function pair(prefix){
     await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=false);await settle();
     const off=await capture(prefix+'-off.png');
-    if(phone)await page.screenshot({path:path.join(OUT,prefix+'-off-ui.png')});
+    
     await page.evaluate(()=>window.__game.renderer.environment.canopy.enabled=true);await settle();
     const on=await capture(prefix+'-on.png');
-    if(phone)await page.screenshot({path:path.join(OUT,prefix+'-on-ui.png')});
+    
     assert.equal(on.state.seed,off.state.seed);assert.equal(on.state.time,off.state.time);
     assert.equal(on.renderer.tier,off.renderer.tier);assert.deepEqual(on.renderer.resolution,off.renderer.resolution);
     assert(Math.hypot(...on.camera.map((n,i)=>n-off.camera[i]))<.05,'Camera must settle for the before/after pair');
@@ -215,16 +215,45 @@ if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;
    await page.evaluate(()=>{window.__game.state.cycle.startHour=23;});
    await page.waitForFunction(()=>window.__game.renderer.stats.environment.daylight<.04,null,{timeout:60000});
    await pair('outdoor-night');
-   await page.evaluate(()=>{const g=window.__game;g.state.cycle.startHour=15;const select=document.getElementById('quality-select');select.value='low';if(select.value!=='low')throw Error('Missing explicit low quality menu option');select.dispatchEvent(new Event('change',{bubbles:true}));});
-   await page.waitForFunction(()=>window.__game.renderer.stats.environment.daylight>.99&&window.__game.renderer.stats.tier==='low',null,{timeout:60000});
-   for(const [width,height,orientation] of [[844,390,'landscape'],[390,844,'portrait']]){
-    await page.setViewportSize({width,height});
-    await page.waitForFunction(()=>{const r=window.__game.renderer;return r.stats.quality==='low'&&r.stats.tier==='low'&&r.stats.pixel===true&&r.focus.distanceTo(r.desiredFocus)<.02;},null,{timeout:30000});
-    await settle();await pair('outdoor-'+orientation+'-low',true);
-   }
-   report.explicitLowQuality={mode:await page.evaluate(()=>localStorage.getItem('hollow-pines-quality')),scope:'Actual settings change handler, frozen outdoor viewport pairs; touch input tested separately'};
-   assert.equal(report.explicitLowQuality.mode,'low','Explicit low setting persists');
-  }else {report.canopyReview='INCONCLUSIVE: no candidate center ray hit a leaf; no outdoor before/after claim';assert.fail(report.canopyReview);}
+   // Dedicated coarse-pointer contexts: resizing a desktop context is NOT a phone.
+    // Freeze only the canvas pairs via the real pause API; take HUD screenshots
+    // during actual resumed play, with the pause overlay absent.
+    const desktop=page,fixture=await desktop.evaluate(()=>{const g=window.__game;return{angle:g.state.players[g.playerId].angle,view:{...g.renderer.view}};});
+    report.phoneCanopy=[];
+    for(const [width,height,orientation] of [[844,390,'landscape'],[390,844,'portrait']]){
+     const mobile=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+     try{
+      page=await mobile.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|gl_invalid/i.test(m.text()))report.errors.push(m.text());});
+      await page.goto(URL+'?solo=1&seed=73013',{waitUntil:'networkidle'});
+      await page.waitForFunction(()=>window.__game?.mode==='solo'&&window.__game.renderer.stats?.pipeline==='pixel-lightness-depth-v1',null,{timeout:60000});
+      await page.evaluate(({outdoor,fixture})=>{
+       const g=window.__game;g.pause();g.state.cycle.startHour=15;g.state.time=0;
+       if(!g.teleport(outdoor.x,outdoor.y))throw Error('Phone outdoor fixture not walkable');
+       g.state.players[g.playerId].angle=fixture.angle;
+       Object.assign(g.renderer.view,{targetDistance:fixture.view.targetDistance,targetPitch:fixture.view.targetPitch,targetYaw:fixture.view.targetYaw});
+       const select=document.getElementById('quality-select');select.value='low';if(select.value!=='low')throw Error('Missing explicit low quality menu option');select.dispatchEvent(new Event('change',{bubbles:true}));
+      },{outdoor,fixture});
+      await page.waitForFunction(()=>{const g=window.__game,r=g.renderer,p=g.state.players[g.playerId],v=r.view;return matchMedia('(pointer: coarse)').matches&&r.stats.environment.daylight>.99&&r.stats.quality==='low'&&r.stats.tier==='low'&&r.stats.pixel===true&&r.focus.distanceTo(r.desiredFocus)<.02&&Math.hypot(r.camera.x-p.x-Math.cos(p.angle||0)*14,r.camera.y-p.y-Math.sin(p.angle||0)*14)<.3&&Math.abs(v.distance-v.targetDistance)<.03&&Math.abs(v.pitch-v.targetPitch)<.005&&Math.abs(v.yaw-v.targetYaw)<.005;},null,{timeout:60000});
+      const prefix='outdoor-'+orientation+'-low';await settle();await pair(prefix);
+      const hud=[];
+      for(const enabled of [false,true]){
+       await page.evaluate(({enabled,outdoor})=>{const g=window.__game;g.pause();g.state.time=0;g.teleport(outdoor.x,outdoor.y);g.renderer.environment.canopy.enabled=enabled;},{enabled,outdoor});
+       await settle();await page.evaluate(()=>window.__game.resume());
+       await page.waitForFunction(enabled=>{const g=window.__game;return !g.inspect().paused&&g.renderer.environment.canopy.active===enabled&&matchMedia('(pointer: coarse)').matches;},enabled,{timeout:30000});
+       assert(await page.locator('#touch-controls').isVisible(),'Actual touch controls must be visible in outdoor HUD capture');
+       assert(!await page.locator('#pause-menu').isVisible(),'Pause overlay must not cover the outdoor HUD capture');
+       const file=prefix+(enabled?'-on-ui.png':'-off-ui.png');
+       await page.screenshot({path:path.join(OUT,file)});
+       const status=await page.evaluate(()=>{const g=window.__game;return{paused:g.inspect().paused,time:g.state.time,coarse:matchMedia('(pointer: coarse)').matches,viewport:[innerWidth,innerHeight],tier:g.renderer.stats.tier};});
+       assert(!status.paused&&status.coarse);hud.push({file,...status});
+       await page.evaluate(()=>window.__game.pause());
+      }
+      const quality=await page.evaluate(()=>localStorage.getItem('hollow-pines-quality'));assert.equal(quality,'low','Explicit low setting persists');
+      report.phoneCanopy.push({orientation,quality,hud,scope:'Real coarse-pointer Chromium contexts; exact frozen canvas pairs and separately resumed HUD captures (simulation time recorded, not frozen)'});
+     }finally{await mobile.close();page=desktop;}
+    }
+    report.explicitLowQuality={mode:'low',scope:'Actual settings handler and storage verified in both independent coarse-pointer contexts'};
+   }else {report.canopyReview='INCONCLUSIVE: no candidate center ray hit a leaf; no outdoor before/after claim';assert.fail(report.canopyReview);}
   assert.equal(report.errors.length,0,'No WebGL review page or shader errors');
   await context.close();
  }finally{fs.writeFileSync(path.join(OUT,'visual-review.json'),JSON.stringify(report,null,2));await browser.close();}
