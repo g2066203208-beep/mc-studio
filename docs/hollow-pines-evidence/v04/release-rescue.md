@@ -1,5 +1,7 @@
 # v0.4 独立发布修复
 
+**最终结果：本路径已在生产run49960116052成功运行，正式提交49af52c8764b585e5c383225a6a505ad8697d2dc；HTTP与现场浏览器验收均已通过，见目录README、online-resources.json和online-browser.json。下文保留实现与校验过程。**
+
 第一次完整发布49949672394在未改动的Werewolf/Warden检查失败，未部署。此修复仅处理枯松林的发布路径，不修其他项目，也不接受失败构建包。
 
 ## 保留线上其他页面
@@ -16,7 +18,7 @@
 - 独立审查将两个QA gate实际执行于最终7bcf792真实报告，72checks、WebRTC PASS、两种手机方向、23帧记录通过；这证明gate与既有报告格式兼容，不代替新的CI。
 - helper的离线语义测试含真实51,416,448字节Pages ZIP恢复，37项通过，非Hollow16,215文件/64,566,584字节一致；修改站点根入口或目标render.js会失败。Git API与vendor构建输出在此为离线夹具，不冒充真实发布或游戏实测。
 - 新预发布与生产quick均必须重新运行本游戏Node、真实Chromium/原生多触点/真实WebRTC/截图动作验收。INCONCLUSIVE联机不允许发布。
-- 最终必须记录实际Pages commit、HTTP资源和现场浏览器结果；当前文档没有宣称上线成功。
+- 最终必须记录实际Pages commit、HTTP资源和现场浏览器结果；当时尚未取得线上结果；最终结果见本页开头。
 
 ## 下一次
 
@@ -28,4 +30,4 @@
 
 第一版head85600d的游戏预检49958502912通过（72/72、真实WebRTC PASS、26动作帧），但GitHub独立的workflow校验49958496216在job级env第58/59行拒绝runner.temp表达式。仅YAML解析不等于GitHub上下文语义验证。发现后未合并或发布；已将两个路径的设置移到首个执行步骤，通过真实RUNNER_TEMP写GITHUB_ENV，目录和产物保持原方案。新deploy workflow blob为8a43840d2b59dd878ba3e359183b5b46d327beed，helper相应更新唯一bootstrap pin。
 
-修正后本地37/37（无skip）重跑通过，包含真实ZIP恢复与篡改拒绝，19.323秒；详见release-helper-final-context-test.json。后续还须新head的GitHub校验与真实游戏预检通过，不能拿先前head的成功代替。
+修正后本地37/37（无skip）重跑通过，包含真实ZIP恢复与篡改拒绝，19.323秒；详见release-helper-final-context-test.json。后续新head5484d79的真实游戏预检49959458865通过，随后合并并以完整生产run49960116052成功部署，未拿先前head成功代替。

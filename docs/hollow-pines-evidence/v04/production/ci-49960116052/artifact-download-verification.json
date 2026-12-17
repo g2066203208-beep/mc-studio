@@ -1,0 +1,261 @@
+{
+  "artifact": {
+    "id": 17072354256,
+    "name": "hollow-pines-isolated-release-evidence",
+    "size_in_bytes": 11753099,
+    "url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/artifacts/17072354256",
+    "archive_download_url": "https://api.github.com/repos/g2066203208-beep/mc-studio/actions/artifacts/17072354256/zip",
+    "expired": false,
+    "created_at": "2026-12-17T02:35:55Z",
+    "expires_at": "2027-01-16T02:35:53Z",
+    "updated_at": "2026-12-17T02:35:55Z",
+    "digest": "sha256:3dc0976d9eb11d286589b95ea690a5bf72de4c21d8b719ba4cad736943796e88",
+    "workflow_run": {
+      "id": 49960116052,
+      "repository_id": 1426804241,
+      "head_repository_id": 1426804241,
+      "head_branch": "main",
+      "head_sha": "49af52c8764b585e5c383225a6a505ad8697d2dc"
+    }
+  },
+  "run_snapshot": {
+    "id": 49960116052,
+    "head_sha": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+    "head_branch": "main",
+    "path": ".github/workflows/deploy-viewer.yml",
+    "status": "in_progress",
+    "conclusion": null,
+    "run_attempt": 1,
+    "created_at": "2026-12-17T02:32:18Z",
+    "updated_at": "2026-12-17T02:36:10Z",
+    "html_url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49960116052"
+  },
+  "downloaded_zip_sha256": "3dc0976d9eb11d286589b95ea690a5bf72de4c21d8b719ba4cad736943796e88",
+  "downloaded_zip_bytes": 11753099,
+  "safe_extract_pass": true,
+  "file_count": 55,
+  "expanded_bytes": 13806654,
+  "files": {
+    "hollow-pines-qa/browser-report.json": {
+      "bytes": 37604,
+      "sha256": "2226f5562a2df3230915a60042f8dbd308acdc5ec65dc57225f5bc0630474d74"
+    },
+    "hollow-pines-qa/coop-guest.png": {
+      "bytes": 274121,
+      "sha256": "f11d9d847968a252f007b62f365f628de5c3320dadb623f55617262a3841912c"
+    },
+    "hollow-pines-qa/chromium-version.txt": {
+      "bytes": 29,
+      "sha256": "ec201b0e6b5713f7b2b43222257726ba39a03b338dbfb39c986520cef09d6dd8"
+    },
+    "hollow-pines-qa/coop-host.png": {
+      "bytes": 272715,
+      "sha256": "9a42b18f52d3330b4730cbe6cecde2847fdd7bad237660b2cffa2142b8f1f932"
+    },
+    "hollow-pines-qa/desktop-menu.png": {
+      "bytes": 691709,
+      "sha256": "ccc1875a266cfcf630ec9b19cb37c56796f4a9992dcc73b7fc41be3949d7ef6f"
+    },
+    "hollow-pines-qa/desktop-night-preview.png": {
+      "bytes": 649468,
+      "sha256": "14f0b085f5dd306a7c351d8247654a757f2c474c203cb802a6f4e0fc2ebcd173"
+    },
+    "hollow-pines-qa/desktop-survival.png": {
+      "bytes": 273935,
+      "sha256": "7ff1ec2ccab4c5402b0a9224259d90ec037104dead88432f3f1ae6a6fce5e4f7"
+    },
+    "hollow-pines-qa/mobile-controls-report.json": {
+      "bytes": 14662,
+      "sha256": "d56388cee12e8daf28a25c6e54f067ae153605834e694c3639737efa8441d80f"
+    },
+    "hollow-pines-qa/mobile-landscape-equipment.png": {
+      "bytes": 194983,
+      "sha256": "20dfd2addd0a31068acf4f4e1e413543276930c20afd4a6a4a88c80c62df5bc9"
+    },
+    "hollow-pines-qa/mobile-landscape-menu-first.png": {
+      "bytes": 242287,
+      "sha256": "874ad547e1ed7a03e1d7475e572303dcd9d59df5cfabc9dff932dad6d62f8025"
+    },
+    "hollow-pines-qa/mobile-landscape-menu.png": {
+      "bytes": 231627,
+      "sha256": "292296d54a6c8652465505f4597657dc306fe228ca909c522320935b2ce6807c"
+    },
+    "hollow-pines-qa/mobile-landscape.png": {
+      "bytes": 217225,
+      "sha256": "ba31010e28ca3f1d42baf06fdffad140662b979a5dec137b967c60270cdcb314"
+    },
+    "hollow-pines-qa/mobile-portrait-equipment.png": {
+      "bytes": 80841,
+      "sha256": "d82894bb9f1e72c974bd27ac7d18f0efd99c6374a19168ab590e03055c87e5f0"
+    },
+    "hollow-pines-qa/mobile-portrait-menu-first.png": {
+      "bytes": 191828,
+      "sha256": "b0991ef3b9417364b482590b072be9227fdb6de819a8ad9ac406574a61db0b2a"
+    },
+    "hollow-pines-qa/mobile-portrait-menu.png": {
+      "bytes": 191465,
+      "sha256": "768d8e6b0fb842ccda57692025084e935f5a00355a79873e49dadf4aa0e6d796"
+    },
+    "hollow-pines-qa/mobile-portrait.png": {
+      "bytes": 74767,
+      "sha256": "110c5608d04cb8bacd4c77e2aedf0c46a8756b90be69d94b7e7f46509d63d856"
+    },
+    "hollow-pines-qa/motion/axe-00.png": {
+      "bytes": 229754,
+      "sha256": "cea949114267545b3b0dee0943c2e0a55f532c9f23b1362d52809a4d50a88703"
+    },
+    "hollow-pines-qa/motion/axe-01.png": {
+      "bytes": 230164,
+      "sha256": "751e078abfc90b4b1e78dd5ffe604f44be2b6133c3ac204b33c1e6dbde98e5c0"
+    },
+    "hollow-pines-qa/motion/axe-02.png": {
+      "bytes": 230058,
+      "sha256": "1f5bd83788c7fa9a1f67081191a30bdb2bc4ec8694f331f32653401f691f8e98"
+    },
+    "hollow-pines-qa/motion/axe-03.png": {
+      "bytes": 230237,
+      "sha256": "af5a005ba98bfb3d2baeb32b47a6fa43e71d9f06a689b372532d2648af00272b"
+    },
+    "hollow-pines-qa/motion/axe-04.png": {
+      "bytes": 229638,
+      "sha256": "2c5398dcf5ba45733f6bb5c70db0a699442c3cca047731dc910285a31f46cff0"
+    },
+    "hollow-pines-qa/motion/axe-05.png": {
+      "bytes": 230261,
+      "sha256": "341f23f15c8ad99f3b2406f9a97ab51d15c4223b8e7ea62f54a6cd38287c5f1e"
+    },
+    "hollow-pines-qa/motion/axe-06.png": {
+      "bytes": 230448,
+      "sha256": "d41657b4043f4422509e15710a38ac8ed80a7b28d09c0ea7a5e8e6e99828508f"
+    },
+    "hollow-pines-qa/motion/axe-07.png": {
+      "bytes": 232458,
+      "sha256": "11930b079ce5d2f434ed9b45f627d14abb5d54da53c373d1cd5fce0d7d44a56c"
+    },
+    "hollow-pines-qa/motion/axe-09.png": {
+      "bytes": 231065,
+      "sha256": "0186ce6c8b60998dc6d32612dbfddd263722f378f853a4d0c605ff30aecea8c1"
+    },
+    "hollow-pines-qa/motion/axe-10.png": {
+      "bytes": 231465,
+      "sha256": "bcee2634d235c016df592e9eb55eefeb329935c19e9e5056ee0ed368f3142516"
+    },
+    "hollow-pines-qa/motion/axe-08.png": {
+      "bytes": 231694,
+      "sha256": "5cd802fc057fd1c9d46c640b2cfb99a2b50ea1547f375a5ed7e1a1e3a9c0b79e"
+    },
+    "hollow-pines-qa/motion/axe-11.png": {
+      "bytes": 231685,
+      "sha256": "0a630678a277d51f7dd0bd04734d1138c362d622b4c09d374a422befea5dfdb9"
+    },
+    "hollow-pines-qa/motion/axe-12.png": {
+      "bytes": 231217,
+      "sha256": "30a06542185f6b28fc26b00e1f3e5005313f637c74fd542c600ba850f3cbf41f"
+    },
+    "hollow-pines-qa/motion/axe-13.png": {
+      "bytes": 231503,
+      "sha256": "6fd66fa7ee3ea9c4458378091b79866f55afd61995bbc5aa204b06ee3193cf55"
+    },
+    "hollow-pines-qa/motion/axe-14.png": {
+      "bytes": 231406,
+      "sha256": "aacae4eacf25f3e2e87dd06cfa534c9094b4745e18ccc119caa3718019f24c56"
+    },
+    "hollow-pines-qa/motion/axe-15.png": {
+      "bytes": 231076,
+      "sha256": "bd4491e6be0a6c1073ff16431fa9a4a4ef4ab1ec0947eef0495b0fa49fb800ea"
+    },
+    "hollow-pines-qa/motion/walk-00.png": {
+      "bytes": 231031,
+      "sha256": "86d745e6e73520979879e5ef63132b3b4d2860ad2f44909453e4ad5c14b95ebb"
+    },
+    "hollow-pines-qa/motion/walk-01.png": {
+      "bytes": 231439,
+      "sha256": "87f21045cd7a823bccb8d571f2fa797c346a689bb0a51007e469634a6f80228d"
+    },
+    "hollow-pines-qa/motion/walk-02.png": {
+      "bytes": 234507,
+      "sha256": "78e60185f60e3af50353abad048e7d58803cd06190d0758968a17ca62eedd734"
+    },
+    "hollow-pines-qa/motion/walk-03.png": {
+      "bytes": 230571,
+      "sha256": "66c1b371bbb931330347dc07e39996ce1191aedab54de49275ac792455d7d257"
+    },
+    "hollow-pines-qa/motion/walk-04.png": {
+      "bytes": 229734,
+      "sha256": "bf12d657d458f3c267b6e0ee2401c05ab7ee8629b3a40417399898c6dc37be61"
+    },
+    "hollow-pines-qa/motion/walk-05.png": {
+      "bytes": 230945,
+      "sha256": "597f96c01e659a17d33930351533a296cc7ca5c56644585d014716f598eb2175"
+    },
+    "hollow-pines-qa/motion/walk-06.png": {
+      "bytes": 230516,
+      "sha256": "4f8cd3d7981c85be9702918dccfc14f1de5ed1b4d828622fbb1edaebbf7c90ba"
+    },
+    "hollow-pines-qa/motion/walk-07.png": {
+      "bytes": 238632,
+      "sha256": "91a04d357eaaab2a993bc8974f62b649d04e9310dd1267d493860876266f15c6"
+    },
+    "hollow-pines-qa/motion/walk-08.png": {
+      "bytes": 235804,
+      "sha256": "3bf9eaa2fdd520657d07f8fb5bcd453515b9c1b2be1e83e151d02116e96227b7"
+    },
+    "hollow-pines-qa/pixel-day-shadow-diagnostic.png": {
+      "bytes": 254583,
+      "sha256": "2e1ae61af795d582291ebd5198c6528b74954ec2e1aec13904c0f6da93ddaa45"
+    },
+    "hollow-pines-qa/pixel-day.png": {
+      "bytes": 267654,
+      "sha256": "fc6609b4099085ceb49198973b30861f16a8c43058830ed227964c7eea2c16df"
+    },
+    "hollow-pines-qa/pixel-night.png": {
+      "bytes": 323426,
+      "sha256": "ee1fd6a4bf6c9e444e5354c5b36286bedd423fa98b71c315e03f059a8bd20746"
+    },
+    "hollow-pines-qa/procedural-seed-42.png": {
+      "bytes": 722783,
+      "sha256": "37b3267e8faadf346518057e2c5c11a14eef082d776b35cb3551560e3c21a73e"
+    },
+    "hollow-pines-qa/survivor-closeup.png": {
+      "bytes": 232716,
+      "sha256": "f2ed8de4b2616ce05e9ea7ec7985d881188eac37235c752ea10f75619d9dd7b2"
+    },
+    "hollow-pines-qa/webrtc-report.json": {
+      "bytes": 4962,
+      "sha256": "bbf8b5b12680e109d1d710fa95846001e94787b8fddec422f23f9a8ebebc419d"
+    },
+    "hollow-pines-qa/visual-review.json": {
+      "bytes": 70619,
+      "sha256": "34df99b8e250d835399256131f75efa08bbcbcd4eee2785e1af1984e8df6c7d4"
+    },
+    "hollow-pines-http.log": {
+      "bytes": 8099,
+      "sha256": "71cef0fc46519163f6605acfbe9d04eff089cdfc6c9be67e1f1deb760cfd90fe"
+    },
+    "hollow-pages/baseline-manifest.json": {
+      "bytes": 2479656,
+      "sha256": "707ec40311ab9cb288ccb6206cd3ae4d0cf4faf5dee56c3bb9fd522bb15a0a37"
+    },
+    "hollow-pages/manifest-verification.json": {
+      "bytes": 6740,
+      "sha256": "4adefb52829b654b1a575ffe06bd6269ce29833f3a63b70b50af0f225f7b69f6"
+    },
+    "hollow-pages/provenance.json": {
+      "bytes": 516,
+      "sha256": "558f119a18e740e6e328e97912b82fa07cc943e1cfe03b8c667a5f4043791e99"
+    },
+    "hollow-pages/route.json": {
+      "bytes": 952,
+      "sha256": "6289c20ac069fb65a571c8c38fee5250bc2699d4ef1646e25b445905898a6af1"
+    },
+    "hollow-pages/source-manifest.json": {
+      "bytes": 6422,
+      "sha256": "198a1be32cdf85830bfc6a54e72c4e5490bb3fb2fffce5eb1532a3578b53d5f2"
+    },
+    "hollow-release-route/route.json": {
+      "bytes": 952,
+      "sha256": "6289c20ac069fb65a571c8c38fee5250bc2699d4ef1646e25b445905898a6af1"
+    }
+  },
+  "scope": "Official evidence ZIP identity and safe extraction; no workflow mutation or browser execution"
+}

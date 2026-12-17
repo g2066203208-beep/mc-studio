@@ -1,0 +1,802 @@
+[
+  {
+    "file": "motion/walk-00.png",
+    "sha256": "86d745e6e73520979879e5ef63132b3b4d2860ad2f44909453e4ad5c14b95ebb",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.6321205588285329,
+      "phase": 0.6553355502536018,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.00018172558132405203,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.05930638388605107,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.99999999999594,
+      "seconds": 0.13333333333333333,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 0.13333333333333333,
+    "wallTime": 23315.20000000001
+  },
+  {
+    "file": "motion/walk-01.png",
+    "sha256": "87f21045cd7a823bccb8d571f2fa797c346a689bb0a51007e469634a6f80228d",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.8646647167633532,
+      "phase": 1.551755576514278,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.0006817548163625259,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.059806413121089544,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.9999999999959,
+      "seconds": 0.24999999999999997,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 0.3833333333333333,
+    "wallTime": 23431.20000000001
+  },
+  {
+    "file": "motion/walk-02.png",
+    "sha256": "78e60185f60e3af50353abad048e7d58803cd06190d0758968a17ca62eedd734",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.9502129316320987,
+      "phase": 2.5368656250835473,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.0010822401586932373,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.060206898463420255,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.99999999999594,
+      "seconds": 0.11666666666666664,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 0.49999999999999994,
+    "wallTime": 23569.70000000001
+  },
+  {
+    "file": "motion/walk-03.png",
+    "sha256": "66c1b371bbb931330347dc07e39996ce1191aedab54de49275ac792455d7d257",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.9816843611112258,
+      "phase": 3.5546029094971825,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.001370257367086597,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.060494915671813615,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.99999999999568,
+      "seconds": 0.11666666666666697,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 0.6166666666666669,
+    "wallTime": 23680.29999999999
+  },
+  {
+    "file": "motion/walk-04.png",
+    "sha256": "bf12d657d458f3c267b6e0ee2401c05ab7ee8629b3a40417399898c6dc37be61",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.9932620530008731,
+      "phase": 4.584343083200212,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.0015365035313363307,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.06066116183606335,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.99999999999561,
+      "seconds": 0.11666666666666703,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 0.733333333333334,
+    "wallTime": 23792.5
+  },
+  {
+    "file": "motion/walk-05.png",
+    "sha256": "597f96c01e659a17d33930351533a296cc7ca5c56644585d014716f598eb2175",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.9975212478232918,
+      "phase": 5.618498873107466,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.0015756076240879546,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.06070026592881497,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.99999999999562,
+      "seconds": 0.11666666666666703,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 0.850000000000001,
+    "wallTime": 23932
+  },
+  {
+    "file": "motion/walk-06.png",
+    "sha256": "4f8cd3d7981c85be9702918dccfc14f1de5ed1b4d828622fbb1edaebbf7c90ba",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.9990881180344034,
+      "phase": 6.6542790774363585,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.0014863062730264276,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.060610964577753446,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.99999999999561,
+      "seconds": 0.13333333333333375,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 0.9833333333333347,
+    "wallTime": 24039.399999999994
+  },
+  {
+    "file": "motion/walk-07.png",
+    "sha256": "91a04d357eaaab2a993bc8974f62b649d04e9310dd1267d493860876266f15c6",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.9996645373720593,
+      "phase": 7.690656870434918,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.0012714850791438748,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.06039614338387089,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.99999999999626,
+      "seconds": 0.09999999999999964,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 1.0833333333333344,
+    "wallTime": 24152.29999999999
+  },
+  {
+    "file": "motion/walk-08.png",
+    "sha256": "3bf9eaa2fdd520657d07f8fb5bcd453515b9c1b2be1e83e151d02116e96227b7",
+    "action": "walk",
+    "pose": {
+      "action": "carry",
+      "locomotion": 0.9998765901958768,
+      "phase": 8.727254504019324,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.135,
+          0.0009380854859670912,
+          0.1484295383379684
+        ],
+        "left": [
+          0.07500000000000001,
+          0.06006274379069411,
+          0.4610863386483875
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 103.9999999999963,
+      "seconds": 0.11666666666666625,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 1.2000000000000006,
+    "wallTime": 24291.70000000001
+  },
+  {
+    "file": "motion/axe-00.png",
+    "sha256": "cea949114267545b3b0dee0943c2e0a55f532c9f23b1362d52809a4d50a88703",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 5.2282380416297684e-05,
+      "phase": 10.906487332005822,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.11247322345436743,
+          0.050572440763240495,
+          0.3431440045576116
+        ],
+        "left": [
+          0.04518915477675174,
+          0.25219714544834115,
+          0.2888730863524455
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.08333333333333304,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 1.6333333333333324,
+    "wallTime": 25893.899999999994
+  },
+  {
+    "file": "motion/axe-01.png",
+    "sha256": "751e078abfc90b4b1e78dd5ffe604f44be2b6133c3ac204b33c1e6dbde98e5c0",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 1.9233612890660353e-05,
+      "phase": 10.90650727198422,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.059454205406871206,
+          -0.004775148708794752,
+          0.23896021948645546
+        ],
+        "left": [
+          0.09955484107004757,
+          0.16067036465802778,
+          0.37732466985647545
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.2499999999999991,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 1.8833333333333315,
+    "wallTime": 26067.399999999994
+  },
+  {
+    "file": "motion/axe-02.png",
+    "sha256": "1f5bd83788c7fa9a1f67081191a30bdb2bc4ec8694f331f32653401f691f8e98",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 7.07565076192398e-06,
+      "phase": 10.90651460749233,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.06756622059948691,
+          -0.005247535550518129,
+          0.24643339693549235
+        ],
+        "left": [
+          0.08077684183880726,
+          0.17115932632433956,
+          0.3761681207758586
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.14999999999999947,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.033333333333331,
+    "wallTime": 26175.899999999994
+  },
+  {
+    "file": "motion/axe-03.png",
+    "sha256": "af5a005ba98bfb3d2baeb32b47a6fa43e71d9f06a689b372532d2648af00272b",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 2.602986448220884e-06,
+      "phase": 10.906517306074955,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.11143860574887114,
+          0.0053029700898832716,
+          0.2829638179336162
+        ],
+        "left": [
+          0.03927483679499892,
+          0.19885220401230908,
+          0.3568291311625889
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.11666666666666625,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.1499999999999972,
+    "wallTime": 26287.29999999999
+  },
+  {
+    "file": "motion/axe-04.png",
+    "sha256": "2c5398dcf5ba45733f6bb5c70db0a699442c3cca047731dc910285a31f46cff0",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 9.58543264100508e-07,
+      "phase": 10.906518298827526,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.11516002659755781,
+          0.057594120385181774,
+          0.3471031805539604
+        ],
+        "left": [
+          0.03407752502667844,
+          0.25300061793245854,
+          0.28907793901793155
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.09999999999999964,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.249999999999997,
+    "wallTime": 26466
+  },
+  {
+    "file": "motion/axe-05.png",
+    "sha256": "341f23f15c8ad99f3b2406f9a97ab51d15c4223b8e7ea62f54a6cd38287c5f1e",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 3.526283603359451e-07,
+      "phase": 10.906518664406367,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.06673416686834771,
+          -0.0025418664386751277,
+          0.21500002391621015
+        ],
+        "left": [
+          0.0925907606613267,
+          0.13650819866401667,
+          0.3826947344838427
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.18333333333333268,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.4333333333333296,
+    "wallTime": 26566.899999999994
+  },
+  {
+    "file": "motion/axe-06.png",
+    "sha256": "d41657b4043f4422509e15710a38ac8ed80a7b28d09c0ea7a5e8e6e99828508f",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 1.2985451374971744e-07,
+      "phase": 10.906518798895238,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.046543765977475046,
+          0.0021602606370036276,
+          0.21186705318464324
+        ],
+        "left": [
+          0.10184448238218197,
+          0.12924035767338377,
+          0.38191845630249577
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.09999999999999964,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.533333333333329,
+    "wallTime": 26670.100000000006
+  },
+  {
+    "file": "motion/axe-07.png",
+    "sha256": "11930b079ce5d2f434ed9b45f627d14abb5d54da53c373d1cd5fce0d7d44a56c",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 4.7770805951835426e-08,
+      "phase": 10.906518848420454,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.0560476883542115,
+          -0.002464196705037197,
+          0.23267497535126574
+        ],
+        "left": [
+          0.08991115702766721,
+          0.15627238712818198,
+          0.38025872256741844
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.09999999999999964,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.633333333333329,
+    "wallTime": 26809.899999999994
+  },
+  {
+    "file": "motion/axe-08.png",
+    "sha256": "5cd802fc057fd1c9d46c640b2cfb99a2b50ea1547f375a5ed7e1a1e3a9c0b79e",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 1.7573897397870628e-08,
+      "phase": 10.906518866639763,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.10287319906414796,
+          0.0021716376494346212,
+          0.2739451403141938
+        ],
+        "left": [
+          0.04751098984909604,
+          0.19508156497573226,
+          0.3625215803521147
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.13333333333333286,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.7666666666666617,
+    "wallTime": 26911.899999999994
+  },
+  {
+    "file": "motion/axe-09.png",
+    "sha256": "0186ce6c8b60998dc6d32612dbfddd263722f378f853a4d0c605ff30aecea8c1",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 6.465075553932911e-09,
+      "phase": 10.906518873342272,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.11385562275972075,
+          0.05745890344725141,
+          0.3460824040356025
+        ],
+        "left": [
+          0.036415106144358333,
+          0.25516955862568125,
+          0.29096014704931983
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.11666666666666625,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.883333333333328,
+    "wallTime": 27017.5
+  },
+  {
+    "file": "motion/axe-10.png",
+    "sha256": "bcee2634d235c016df592e9eb55eefeb329935c19e9e5056ee0ed368f3142516",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 2.380747939874554e-09,
+      "phase": 10.906518875807986,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.08216843114894574,
+          0.0055471477589954105,
+          0.2868610914052465
+        ],
+        "left": [
+          0.0681810372192899,
+          0.21346072440174257,
+          0.3554270994462367
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.09999999999999964,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 2.9833333333333276,
+    "wallTime": 27155.600000000006
+  },
+  {
+    "file": "motion/axe-11.png",
+    "sha256": "0a630678a277d51f7dd0bd04734d1138c362d622b4c09d374a422befea5dfdb9",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 8.758282216911135e-10,
+      "phase": 10.90651887671598,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.05128691992136002,
+          0.003457189076741668,
+          0.21391084508845337
+        ],
+        "left": [
+          0.0987920249766735,
+          0.13587412154665787,
+          0.38223797002362625
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.13333333333333286,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 3.1166666666666605,
+    "wallTime": 27259.899999999994
+  },
+  {
+    "file": "motion/axe-12.png",
+    "sha256": "30a06542185f6b28fc26b00e1f3e5005313f637c74fd542c600ba850f3cbf41f",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 3.221991967579049e-10,
+      "phase": 10.906518877050011,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.04767610639333684,
+          0.0035222612328821845,
+          0.22279328131745563
+        ],
+        "left": [
+          0.09830433811267872,
+          0.14620890877192583,
+          0.3815456128500708
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.09999999999999964,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 3.21666666666666,
+    "wallTime": 27436.399999999994
+  },
+  {
+    "file": "motion/axe-13.png",
+    "sha256": "6fd66fa7ee3ea9c4458378091b79866f55afd61995bbc5aa204b06ee3193cf55",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 1.1853046044918566e-10,
+      "phase": 10.906518877172894,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.10157828887075465,
+          0.004645109234321432,
+          0.2713149458913685
+        ],
+        "left": [
+          0.04997667290364454,
+          0.19658804690611317,
+          0.36415988063476507
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.18333333333333268,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 3.399999999999993,
+    "wallTime": 27572.5
+  },
+  {
+    "file": "motion/axe-14.png",
+    "sha256": "aacae4eacf25f3e2e87dd06cfa534c9094b4745e18ccc119caa3718019f24c56",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 4.360491955184017e-11,
+      "phase": 10.906518877218101,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.1071553947268972,
+          0.06139418714457569,
+          0.34830354155315624
+        ],
+        "left": [
+          0.042285323182890584,
+          0.26188117271947897,
+          0.28729663675571554
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.13333333333333286,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 3.5333333333333257,
+    "wallTime": 27679.5
+  },
+  {
+    "file": "motion/axe-15.png",
+    "sha256": "bd4491e6be0a6c1073ff16431fa9a4a4ef4ab1ec0947eef0495b0fa49fb800ea",
+    "action": "axe",
+    "pose": {
+      "action": "axe-strike",
+      "locomotion": 1.604135343705666e-11,
+      "phase": 10.906518877234731,
+      "run": 0,
+      "grips": {
+        "right": [
+          0.07262542050643023,
+          0.0006079629105854023,
+          0.24392996647869195
+        ],
+        "left": [
+          0.0805904204178191,
+          0.17467593638762038,
+          0.37720374254138866
+        ]
+      },
+      "solver": "analytic-two-bone-arms-and-legs"
+    },
+    "kinematics": {
+      "speed": 0,
+      "seconds": 0.11666666666666625,
+      "clock": "simulation",
+      "discontinuous": false
+    },
+    "time": 3.649999999999992,
+    "wallTime": 27784.600000000006
+  }
+]

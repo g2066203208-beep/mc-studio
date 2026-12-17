@@ -2,7 +2,7 @@
   "version": "0.4.0",
   "sourceHead": "7bcf7926690bd02ac9228eafb9681e3471325fc3",
   "ciCheckoutCommit": "cf16cb52a13db0bd99834bca53a5b72ba189f9e3",
-  "productionMerge": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "productionMerge": "49af52c8764b585e5c383225a6a505ad8697d2dc",
   "pullRequest": 211,
   "runId": 49948652169,
   "artifactId": 17069560195,
@@ -18,8 +18,8 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 6768,
-      "sha256": "68af68a847057fc6481812bf3504e5da9b3c758aaf66f9038d4d9559fae11d4b"
+      "bytes": 7724,
+      "sha256": "a6b5008d320a88e50c8db16ad619786e10abf5c684170648fb2f1531ce1c5900"
     },
     {
       "path": "browser-report.json",
@@ -87,6 +87,21 @@
       "sha256": "74057f08321d505baef27764ec8f14b6e3c35cb58345c2fb8746c906080d5e37"
     },
     {
+      "path": "online-browser.json",
+      "bytes": 2473,
+      "sha256": "537477a91880e58f0498bd620daf9c6de7fd4ce7cb82091dc4359457c49864b8"
+    },
+    {
+      "path": "online-gameplay.jpg",
+      "bytes": 198346,
+      "sha256": "ab91f8901a22a73dd368fdc7cf85c54add5845969ef08e4485b9e262fedf3ce7"
+    },
+    {
+      "path": "online-resources.json",
+      "bytes": 31082,
+      "sha256": "aa28f9f820326e28594eca3ae7eb82785fc7d7afffb043bf75e0833c3f931de7"
+    },
+    {
       "path": "performance-next.md",
       "bytes": 2314,
       "sha256": "3c426630199bf4da495b41671f8dd83d1e6a418755332e6e9f6c0213118fb440"
@@ -102,6 +117,11 @@
       "sha256": "b9f0451aaa7bb6b8f050bee652bca041ec43d30e55c9c9e1c78360ab3b18ee69"
     },
     {
+      "path": "pr213-30619cc-review.json",
+      "bytes": 1578,
+      "sha256": "7de162186fb27c0d1398afad8ae99cf5031f137f9020115f2484c2a54574b0ee"
+    },
+    {
       "path": "pr213-read-only-review.json",
       "bytes": 2742,
       "sha256": "7aa6b406bc91cb883772a5e74e876d59644af453af58c0677594e33d579029d0"
@@ -115,6 +135,111 @@
       "path": "pr213-source-provenance.json",
       "bytes": 1422,
       "sha256": "a68bb85ad8a3c4d2735424e72c66946df5abc3e9a93f250fec3dea731fc135f0"
+    },
+    {
+      "path": "production/ci-49960116052/artifact-download-verification.json",
+      "bytes": 10228,
+      "sha256": "32f43aecb3c7142d7a01344a2a77482092394fd4de2d8d07c874a26f31672dc2"
+    },
+    {
+      "path": "production/ci-49960116052/browser-report.json",
+      "bytes": 37604,
+      "sha256": "2226f5562a2df3230915a60042f8dbd308acdc5ec65dc57225f5bc0630474d74"
+    },
+    {
+      "path": "production/ci-49960116052/chromium-version.txt",
+      "bytes": 29,
+      "sha256": "ec201b0e6b5713f7b2b43222257726ba39a03b338dbfb39c986520cef09d6dd8"
+    },
+    {
+      "path": "production/ci-49960116052/key-file-hashes.json",
+      "bytes": 13645,
+      "sha256": "f6b726db31d2a149356cbd2e550082648bff14bffbec810b5fe75bc138e62e99"
+    },
+    {
+      "path": "production/ci-49960116052/manifest-verification.json",
+      "bytes": 6740,
+      "sha256": "4adefb52829b654b1a575ffe06bd6269ce29833f3a63b70b50af0f225f7b69f6"
+    },
+    {
+      "path": "production/ci-49960116052/mobile-controls-report.json",
+      "bytes": 14662,
+      "sha256": "d56388cee12e8daf28a25c6e54f067ae153605834e694c3639737efa8441d80f"
+    },
+    {
+      "path": "production/ci-49960116052/motion-evidence-index.json",
+      "bytes": 20296,
+      "sha256": "b17dcf0aa9dde59bfa93a4b79aecbd0ae29a956c6525a3e3e915c1830fcb27c7"
+    },
+    {
+      "path": "production/ci-49960116052/production-evidence-review.json",
+      "bytes": 6938,
+      "sha256": "c43a54169da913966145f2a11cd4205f6e4c82d63931b1a5ff32ce7664ae3e65"
+    },
+    {
+      "path": "production/ci-49960116052/provenance.json",
+      "bytes": 516,
+      "sha256": "558f119a18e740e6e328e97912b82fa07cc943e1cfe03b8c667a5f4043791e99"
+    },
+    {
+      "path": "production/ci-49960116052/route.json",
+      "bytes": 952,
+      "sha256": "6289c20ac069fb65a571c8c38fee5250bc2699d4ef1646e25b445905898a6af1"
+    },
+    {
+      "path": "production/ci-49960116052/saved-evidence-files.json",
+      "bytes": 2759,
+      "sha256": "59cc71c8d88aa8badfa166ebe965f60fde9ba72c7fb63204c95aeab74c9f42af"
+    },
+    {
+      "path": "production/ci-49960116052/screenshots/mobile-landscape.png",
+      "bytes": 217225,
+      "sha256": "ba31010e28ca3f1d42baf06fdffad140662b979a5dec137b967c60270cdcb314"
+    },
+    {
+      "path": "production/ci-49960116052/screenshots/mobile-portrait.png",
+      "bytes": 74767,
+      "sha256": "110c5608d04cb8bacd4c77e2aedf0c46a8756b90be69d94b7e7f46509d63d856"
+    },
+    {
+      "path": "production/ci-49960116052/screenshots/motion/axe-06.png",
+      "bytes": 230448,
+      "sha256": "d41657b4043f4422509e15710a38ac8ed80a7b28d09c0ea7a5e8e6e99828508f"
+    },
+    {
+      "path": "production/ci-49960116052/screenshots/motion/walk-04.png",
+      "bytes": 229734,
+      "sha256": "bf12d657d458f3c267b6e0ee2401c05ab7ee8629b3a40417399898c6dc37be61"
+    },
+    {
+      "path": "production/ci-49960116052/screenshots/pixel-day.png",
+      "bytes": 267654,
+      "sha256": "fc6609b4099085ceb49198973b30861f16a8c43058830ed227964c7eea2c16df"
+    },
+    {
+      "path": "production/ci-49960116052/screenshots/pixel-night.png",
+      "bytes": 323426,
+      "sha256": "ee1fd6a4bf6c9e444e5354c5b36286bedd423fa98b71c315e03f059a8bd20746"
+    },
+    {
+      "path": "production/ci-49960116052/source-manifest.json",
+      "bytes": 6422,
+      "sha256": "198a1be32cdf85830bfc6a54e72c4e5490bb3fb2fffce5eb1532a3578b53d5f2"
+    },
+    {
+      "path": "production/ci-49960116052/visual-review.json",
+      "bytes": 70619,
+      "sha256": "34df99b8e250d835399256131f75efa08bbcbcd4eee2785e1af1984e8df6c7d4"
+    },
+    {
+      "path": "production/ci-49960116052/webrtc-report.json",
+      "bytes": 4962,
+      "sha256": "bbf8b5b12680e109d1d710fa95846001e94787b8fddec422f23f9a8ebebc419d"
+    },
+    {
+      "path": "production/ci-49960116052/workflow-completion.json",
+      "bytes": 5365,
+      "sha256": "9899f95fe62df065bc55477c1a49ffc81643fa41fc6b5126bfd3939ecdbe5788"
     },
     {
       "path": "release-attempt-49949672394.json",
@@ -192,9 +317,19 @@
       "sha256": "72f6ada4c153992b83c2362e47df4be22dd1a6ab56fc7e3ec07f486edc55f283"
     },
     {
+      "path": "release-preflight-49959458865.json",
+      "bytes": 641,
+      "sha256": "927384bc7f11f7041b6ebf293e5ebdec1e5262eea3fb2b4526ca1f5a1f9ecec2"
+    },
+    {
       "path": "release-rescue.md",
-      "bytes": 3556,
-      "sha256": "c594b717377e39b160297efe0f7e84e9fc548a39b2bf5952962702664a07b145"
+      "bytes": 3899,
+      "sha256": "4ab8b16d9455d12f7f6dc9225c4099d7a0267a2619b943617d4a7c64b7b3f78f"
+    },
+    {
+      "path": "release-route-49960116052.json",
+      "bytes": 952,
+      "sha256": "6289c20ac069fb65a571c8c38fee5250bc2699d4ef1646e25b445905898a6af1"
     },
     {
       "path": "release-workflow-review.json",
@@ -228,11 +363,23 @@
     }
   ],
   "publication": {
-    "status": "original-deployment-failed-rescue-under-review",
-    "failedRunId": 49949672394,
-    "failedStage": "Werewolf/Warden browser assertion, before Hollow production checks",
-    "actualOnlineVersionAtCheck": "0.3.0",
-    "actualOnlineCommitAtCheck": "a062477d5f08e2855cade4f855156baf0030e512",
-    "rescuePullRequest": 212
-  }
+    "status": "deployed-and-verified",
+    "commit": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+    "version": "0.4.0",
+    "runId": 49960116052,
+    "runConclusion": "success",
+    "artifactId": 17072354256,
+    "artifactSha256": "3dc0976d9eb11d286589b95ea690a5bf72de4c21d8b719ba4cad736943796e88",
+    "browserChecks": 72,
+    "browserErrors": 0,
+    "motionFrames": 25,
+    "httpRequests": 24,
+    "httpAssertions": 80,
+    "liveUiChecks": 6,
+    "nonHollowPreservedFiles": 16215,
+    "nonHollowPreservedBytes": 64566584,
+    "physicalPhoneValidation": false
+  },
+  "sourceIntegrationMerge": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "releasePullRequest": 212
 }

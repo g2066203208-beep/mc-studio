@@ -1,0 +1,15 @@
+{
+  "stage": "prepared-needs-build-and-runtime-tests",
+  "target_sha": "49af52c8764b585e5c383225a6a505ad8697d2dc",
+  "baseline_sha": "a062477d5f08e2855cade4f855156baf0030e512",
+  "baseline_run_id": 49932393722,
+  "artifact": {
+    "id": 17062861440,
+    "name": "github-pages",
+    "size_in_bytes": 51416448,
+    "digest": "sha256:4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b",
+    "expired": false
+  },
+  "game_tree_sha": "97c662249029839c68bd507d602b5d958bcd9772",
+  "preserved_files": 16215
+}

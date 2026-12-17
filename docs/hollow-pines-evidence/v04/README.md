@@ -2,11 +2,26 @@
 
 本目录是开发版真实验证记录。当前仍未达到完整商业发行门槛；截图不是概念图，检查通过也不表示用户已经认可美术。
 
-## 当前发布状态（2026-12-17 10:18 Asia/Shanghai）
+## 当前发布状态（2026-12-17，已完成线上验收）
 
-源码已合并，但第一次完整 Pages [49949672394](https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394) 失败，线上仍为 `0.3.0/a062477`。失败发生在未修改的 Werewolf/Warden 浏览器检查：`viewer/werewolf/browser-test.cjs:59` 的 `wardenQA.lids.every(l=>l.visible)` 断言为 false。Hollow 生产检查尚未执行，deploy 被跳过；不能将原先 72 项预发布通过写成已经上线。详见 `release-attempt-49949672394.json`。
+**v0.4.0 已实际发布并验证。** 正式部署提交为 `49af52c8764b585e5c383225a6a505ad8697d2dc`，[Pages 49960116052](https://github.com/g2066203208-beep/mc-studio/actions/runs/49960116052) 完整成功；[进入实际游戏](https://g2066203208-beep.github.io/mc-studio/hollow-pines/?v=49af52c8764b)。
 
-PR #212 已从最初的证据归档扩为证据与发布修复。新增的 Hollow 专属路径仍在既有 `deploy-viewer.yml` 内：恢复最近一次实际部署成功的完整站点，只替换固定提交的 `hollow-pines/`，重新完成本游戏全部测试并逐文件验证其他目录不变，再上传一次。未修改 Werewolf 模型或失败断言，未取消任何工作流。实际恢复基线见 `release-baseline-evidence.json`；本段不构成新版已上线的证明。
+| 生产验证 | 结果 |
+|---|---|
+| 游戏 Node 测试 | 9/9 通过 |
+| 实际 Chromium / WebGL | 72/72 检查通过，游戏错误0 |
+| 手机模拟触控 | 844×390 横屏、390×844 竖屏均通过，含双拇指操作 |
+| 真实 WebRTC | 两隔离浏览器context建立真实通道；远端移动120.890754单位，共享拾取一次 |
+| 生产视觉记录 | 4张静态图、25张动作帧（9行走/16挥斧） |
+| 原站其他目录 | 16,215文件、64,566,584字节保持一致 |
+| 真实线上HTTP | 24请求、80断言通过，8个运行JS/CSS与验收源码字节一致 |
+| 正式页面实际交互 | 进入单人、移动、射击、装填、地图开关、暂停恢复共6项通过 |
+
+生产结构化报告、独立哈希复核及代表图在 `production/ci-49960116052/`；正式HTTPS结果见 `online-resources.json`，现场浏览器证据见 `online-browser.json` 与 `online-gameplay.jpg`。Cloud Chrome现场捕获的9条浏览器扩展通信错误单独记录，游戏源控制台未观察到警告/错误；不能把它写成整个浏览器没有任何错误。
+
+首次全量发布49949672394曾在未修改的Werewolf/Warden眼睑断言失败。PR #212修复为同一workflow中的Hollow独立路径：恢复最新实际成功站点、只替换Hollow、完整游戏验收及非Hollow逐文件一致性检查后单次发布。首版新workflow的job.env上下文错误也在合并前修正，历史失败与恢复证据完整保留。没有取消其他工作流；本次线上结果归档仅修改docs，不触发再次发布。
+
+实体手机性能与手感、跨网络四人长时合作、最终美术和商业发行门槛仍未验收。线上仍有树冠遮挡问题；PR #213的后续修复保持独立，尚未发布。
 
 ## 对应版本与证据来源
 
@@ -49,12 +64,12 @@ CI 浏览器版本 `158.0.8127.88`，SwiftShader 软件渲染。最终截图和�
 
 在仓库根目录按 `viewer/hollow-pines/README.md` 使用锁文件恢复依赖、构建，并运行现有独立预发布工作流。不得因恢复本证据重新部署线上；源码变更再沿现有 Pages 工作流单次发布。
 
-部署成功后，从实际新运行取得完整提交 SHA，再执行字节验证；不能继续把第一次失败的源码 SHA 当作上线 SHA：
+复现本次已成功的线上字节验证：
 
 ```bash
-python docs/hollow-pines-evidence/v04/verify-online-v04.py --commit "$DEPLOYED_COMMIT" --source-root viewer/hollow-pines --output docs/hollow-pines-evidence/v04/online-resources.json
+python docs/hollow-pines-evidence/v04/verify-online-v04.py --commit 49af52c8764b585e5c383225a6a505ad8697d2dc --source-root viewer/hollow-pines --output docs/hollow-pines-evidence/v04/online-resources.json
 ```
 
 脚本使用标准 TLS，只读 24 个实际 URL，核对 build-info、版本、入口、importmap、7 个 JS 和 CSS 的裸/版本 URL，以及依赖和许可。它不能代替实际浏览器操作。
 
-线上部署与现场浏览器的最终结果应分别保存为 `online-resources.json` 和 `online-browser.json`；当前尚未产生这两项。只存在其中一项时，不能补写另一项为已通过。
+本次 `online-resources.json` 和 `online-browser.json` 均已实际产生并通过。两类证据分别记录HTTP字节和真实交互，不互相冒充。
