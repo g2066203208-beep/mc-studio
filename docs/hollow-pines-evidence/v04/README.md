@@ -2,6 +2,12 @@
 
 本目录是开发版真实验证记录。当前仍未达到完整商业发行门槛；截图不是概念图，检查通过也不表示用户已经认可美术。
 
+## 当前发布状态（2026-12-17 10:18 Asia/Shanghai）
+
+源码已合并，但第一次完整 Pages [49949672394](https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394) 失败，线上仍为 `0.3.0/a062477`。失败发生在未修改的 Werewolf/Warden 浏览器检查：`viewer/werewolf/browser-test.cjs:59` 的 `wardenQA.lids.every(l=>l.visible)` 断言为 false。Hollow 生产检查尚未执行，deploy 被跳过；不能将原先 72 项预发布通过写成已经上线。详见 `release-attempt-49949672394.json`。
+
+PR #212 已从最初的证据归档扩为证据与发布修复。新增的 Hollow 专属路径仍在既有 `deploy-viewer.yml` 内：恢复最近一次实际部署成功的完整站点，只替换固定提交的 `hollow-pines/`，重新完成本游戏全部测试并逐文件验证其他目录不变，再上传一次。未修改 Werewolf 模型或失败断言，未取消任何工作流。实际恢复基线见 `release-baseline-evidence.json`；本段不构成新版已上线的证明。
+
 ## 对应版本与证据来源
 
 - 源码 PR [#211](https://github.com/g2066203208-beep/mc-studio/pull/211)，最终分支提交 `7bcf7926690bd02ac9228eafb9681e3471325fc3`。
@@ -43,12 +49,12 @@ CI 浏览器版本 `158.0.8127.88`，SwiftShader 软件渲染。最终截图和�
 
 在仓库根目录按 `viewer/hollow-pines/README.md` 使用锁文件恢复依赖、构建，并运行现有独立预发布工作流。不得因恢复本证据重新部署线上；源码变更再沿现有 Pages 工作流单次发布。
 
-部署字节验证：
+部署成功后，从实际新运行取得完整提交 SHA，再执行字节验证；不能继续把第一次失败的源码 SHA 当作上线 SHA：
 
 ```bash
-python docs/hollow-pines-evidence/v04/verify-online-v04.py --commit 95d5c2eb40a17af156567bf7059fcfaae48efa58 --source-root viewer/hollow-pines --output docs/hollow-pines-evidence/v04/online-resources.json
+python docs/hollow-pines-evidence/v04/verify-online-v04.py --commit "$DEPLOYED_COMMIT" --source-root viewer/hollow-pines --output docs/hollow-pines-evidence/v04/online-resources.json
 ```
 
 脚本使用标准 TLS，只读 24 个实际 URL，核对 build-info、版本、入口、importmap、7 个 JS 和 CSS 的裸/版本 URL，以及依赖和许可。它不能代替实际浏览器操作。
 
-线上部署与现场浏览器的最终结果另见 `online-resources.json` 和 `online-browser.json`；只存在其中一项时，不能补写另一项为已通过。
+线上部署与现场浏览器的最终结果应分别保存为 `online-resources.json` 和 `online-browser.json`；当前尚未产生这两项。只存在其中一项时，不能补写另一项为已通过。

@@ -1,0 +1,707 @@
+{
+  "schema": 1,
+  "scope": "Static workflow review only. YAML parsing, bash syntax, Python heredoc compilation, original-step preservation, and a Python truth-table model of routing. Not GitHub Actions runner execution or actionlint.",
+  "baseline_commit": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "baseline_workflow_sha256": "45f4258f0223549cbf699998283e52426169f0dda40e1ec11e092401af828e03",
+  "yaml": {
+    "parsed_files": 2,
+    "passed": true
+  },
+  "legacy_preservation": {
+    "deployment_permissions_unchanged": true,
+    "deployment_concurrency_unchanged": true,
+    "deployment_trigger_unchanged": true,
+    "werewolf_quick_job_unchanged": true,
+    "full_build_steps_unchanged": true,
+    "existing_deploy_steps_unchanged": true,
+    "full_checkout_stays_depth_zero": true,
+    "preflight_permissions_contents_read_only": true,
+    "deploy_needs_all_three_producers": true
+  },
+  "bash_syntax": {
+    "command": "bash -n",
+    "blocks": 34,
+    "passed": true,
+    "results": [
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "route",
+        "step_index": 0,
+        "step_name": "Bootstrap fixed helper and classify release",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "hollow-quick",
+        "step_index": 1,
+        "step_name": "Restore verified Pages bytes and overlay only fixed Hollow Pines sources",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "hollow-quick",
+        "step_index": 3,
+        "step_name": "Build and test the complete fixed game",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "hollow-quick",
+        "step_index": 4,
+        "step_name": "Run actual desktop, two-thumb, multiplayer and rendered-motion checks",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "hollow-quick",
+        "step_index": 5,
+        "step_name": "Require complete Hollow Pines evidence before publication",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "hollow-quick",
+        "step_index": 6,
+        "step_name": "Remove build dependencies and prove every unrelated site byte unchanged",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "werewolf-quick",
+        "step_index": 0,
+        "step_name": "Recover the last verified Pages artifact without cloning the large repository",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "werewolf-quick",
+        "step_index": 2,
+        "step_name": "Check source geometry and real desktop/mobile facial animations",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 1,
+        "step_name": "Restore last successful generated non-skin site when unchanged",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 2,
+        "step_name": "Validate interactive 3D viewer JavaScript",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 4,
+        "step_name": "Install Chinese screenshot fonts",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 5,
+        "step_name": "Prepare all original mod assets and test same-origin 3D",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 6,
+        "step_name": "Publish clean Minecraft blueprints route",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 8,
+        "step_name": "Install Pillow for Living Skin fixture import before first Python use",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 9,
+        "step_name": "Generate actual Java Living Skin animation frames",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 11,
+        "step_name": "Publish actual Minecraft screenshots",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 12,
+        "step_name": "Assemble and verify all 2985 authorized public skins",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 14,
+        "step_name": "Build audited full-corpus review from the known successful 213-skin snapshot",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 15,
+        "step_name": "Expand verified production with current explicit annotations",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 16,
+        "step_name": "Verify real motion of every eye patch and prepare internal review sheets",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 17,
+        "step_name": "Install browser test dependency if site assets were reused",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 18,
+        "step_name": "Verify Living Skin browser animation and all six 3D avatars",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 20,
+        "step_name": "Verify Werewolf facial animation and desktop/mobile rendering",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 22,
+        "step_name": "Prepare pinned Hollow Pines 3D runtime and licensed surface maps",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 23,
+        "step_name": "Validate Hollow Pines survival simulation and room protocol",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 24,
+        "step_name": "Verify Hollow Pines 3D, touch, procedural seed and real WebRTC gameplay",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "deploy",
+        "step_index": 1,
+        "step_name": "Verify live armor assembly route",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "deploy",
+        "step_index": 2,
+        "step_name": "Check public site and real NBT response",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "deploy",
+        "step_index": 3,
+        "step_name": "Verify public Werewolf route after actual Pages deployment",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "deploy",
+        "step_index": 4,
+        "step_name": "Verify the isolated Hollow Pines revision actually reached Pages",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/hollow-pines-preflight.yml",
+        "job": "game-preflight",
+        "step_index": 2,
+        "step_name": "Test isolated release decisions and manifest protections offline",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/hollow-pines-preflight.yml",
+        "job": "game-preflight",
+        "step_index": 3,
+        "step_name": "Build game only",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/hollow-pines-preflight.yml",
+        "job": "game-preflight",
+        "step_index": 4,
+        "step_name": "Real Chromium desktop, touch and WebRTC preflight",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/hollow-pines-preflight.yml",
+        "job": "game-preflight",
+        "step_index": 5,
+        "step_name": "Require complete game browser and visual evidence",
+        "passed": true
+      }
+    ]
+  },
+  "python_syntax": {
+    "method": "Python compile(..., mode=exec), no heredoc execution",
+    "blocks": 6,
+    "passed": true,
+    "results": [
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "hollow-quick",
+        "step_index": 5,
+        "step_name": "Require complete Hollow Pines evidence before publication",
+        "passed": true,
+        "heredoc_index": 0
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 2,
+        "step_name": "Validate interactive 3D viewer JavaScript",
+        "passed": true,
+        "heredoc_index": 0
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "build",
+        "step_index": 6,
+        "step_name": "Publish clean Minecraft blueprints route",
+        "passed": true,
+        "heredoc_index": 0
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "deploy",
+        "step_index": 2,
+        "step_name": "Check public site and real NBT response",
+        "passed": true,
+        "heredoc_index": 0
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "deploy",
+        "step_index": 4,
+        "step_name": "Verify the isolated Hollow Pines revision actually reached Pages",
+        "passed": true,
+        "heredoc_index": 0
+      },
+      {
+        "file": ".github/workflows/hollow-pines-preflight.yml",
+        "job": "game-preflight",
+        "step_index": 5,
+        "step_name": "Require complete game browser and visual evidence",
+        "passed": true,
+        "heredoc_index": 0
+      }
+    ]
+  },
+  "routing_truth_table": {
+    "cases": 36,
+    "passed": true,
+    "invariants": [
+      "At most one Pages artifact producer",
+      "Failed/cancelled/skipped/duplicate Hollow routes never fall through to full build"
+    ],
+    "results": [
+      {
+        "event": "push",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "success",
+        "route_mode": "quick",
+        "active_producers": [
+          "hollow-quick"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "success",
+        "route_mode": "full",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "success",
+        "route_mode": "skip",
+        "active_producers": [],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "failure",
+        "route_mode": "",
+        "active_producers": [],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "cancelled",
+        "route_mode": "",
+        "active_producers": [],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "skipped",
+        "route_mode": "",
+        "active_producers": [],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "success",
+        "route_mode": "quick",
+        "active_producers": [
+          "werewolf-quick"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "success",
+        "route_mode": "full",
+        "active_producers": [
+          "werewolf-quick"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "success",
+        "route_mode": "skip",
+        "active_producers": [
+          "werewolf-quick"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "failure",
+        "route_mode": "",
+        "active_producers": [
+          "werewolf-quick"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "cancelled",
+        "route_mode": "",
+        "active_producers": [
+          "werewolf-quick"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "skipped",
+        "route_mode": "",
+        "active_producers": [
+          "werewolf-quick"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "other",
+        "route_result": "success",
+        "route_mode": "quick",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "other",
+        "route_result": "success",
+        "route_mode": "full",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "other",
+        "route_result": "success",
+        "route_mode": "skip",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "other",
+        "route_result": "failure",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "other",
+        "route_result": "cancelled",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "push",
+        "head_commit_prefix": "other",
+        "route_result": "skipped",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "success",
+        "route_mode": "quick",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "success",
+        "route_mode": "full",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "success",
+        "route_mode": "skip",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "failure",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "cancelled",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "hollow-pines:",
+        "route_result": "skipped",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "success",
+        "route_mode": "quick",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "success",
+        "route_mode": "full",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "success",
+        "route_mode": "skip",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "failure",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "cancelled",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "werewolf:",
+        "route_result": "skipped",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "other",
+        "route_result": "success",
+        "route_mode": "quick",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "other",
+        "route_result": "success",
+        "route_mode": "full",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "other",
+        "route_result": "success",
+        "route_mode": "skip",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "other",
+        "route_result": "failure",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "other",
+        "route_result": "cancelled",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      },
+      {
+        "event": "workflow_dispatch",
+        "head_commit_prefix": "other",
+        "route_result": "skipped",
+        "route_mode": "",
+        "active_producers": [
+          "build"
+        ],
+        "passed": true
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": ".github/workflows/deploy-viewer.yml",
+      "bytes": 35606,
+      "git_blob_sha1": "438bb7a27250bf9c7abc1dcbc08bbdd702711920",
+      "sha256": "a51e1d01e45567dc1b32fa97e8ffae5cbdeada59a39519407504209721630ce9",
+      "matches_frozen_pin": true
+    },
+    {
+      "path": ".github/workflows/hollow-pines-preflight.yml",
+      "bytes": 4230,
+      "git_blob_sha1": "847624401bebf5a7c97e7d9e80b5de5c912cf63a",
+      "sha256": "deb4b2e6e656f9c722de5a3b5cd3c99740366ddb9eada76059b7490095f42019",
+      "matches_frozen_pin": true
+    }
+  ],
+  "not_run_by_this_review": [
+    "isolated-pages helper tests",
+    "real artifact recovery",
+    "real browser tests",
+    "GitHub Actions workflow run",
+    "production deployment"
+  ],
+  "mutations": "Only qa/workflow-review.json written by this recording step; workflows were not changed."
+}

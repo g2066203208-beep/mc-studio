@@ -122,7 +122,7 @@ PR #210 的 928a82a 预发布 [49909881366](https://github.com/g2066203208-beep/
 
 
 <!-- HOLLOW_PINES_V04_FINAL -->
-## 2026-12-17 · v0.4 手机 UI / 双拇指操作已合并，线上验收进行中
+## 2026-12-17 · v0.4 手机 UI / 双拇指操作已合并，首次发布失败后独立修复
 
 源码 PR [#211](https://github.com/g2066203208-beep/mc-studio/pull/211) 已 squash 合并为 `95d5c2eb40a17af156567bf7059fcfaae48efa58`。最终分支 head `7bcf792` 的 [预发布49948652169](https://github.com/g2066203208-beep/mc-studio/actions/runs/49948652169) success：72/72 Chromium 检查、真实双 context WebRTC PASS、页面异常0。实际 artifact17069560195 的 SHA256为 `f6934318851fabfbc2678f0b45e9119db28f144fb6a832666261e67e815b7719`。完整原始报告、14张选定实际截图和恢复说明见 [v0.4证据](hollow-pines-evidence/v04/README.md)。
 
@@ -130,7 +130,7 @@ PR #210 的 928a82a 预发布 [49909881366](https://github.com/g2066203208-beep/
 
 最终室内清晰审查fixture取得23张真实动作帧，行走116.13模拟单位，斧击cooldown覆盖0.0367–0.6033秒。实际审看没有明显脱手、关节反折、斧头穿胸、身体拉伸；不是全动画节奏/帧率合格证明。树林仍遮挡角色。Chromium 158.0.8127.88 触摸仿真并非实体手机；最终横屏软件渲染单点9.6FPS/104ms、竖屏22.3FPS/45ms，仅为原始记录，不作硬件性能或改进百分比结论。
 
-**部署状态：** 既有 [Pages49949672394](https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394) 正在执行，尚未核实新版线上资源。未取消任何其他Actions、未手动重复发布。本次证据PR只改docs，不再次触发Pages。请以后续线上JSON和本节更新为准。
+**部署状态（10:18 Asia/Shanghai）：** 既有 [Pages49949672394](https://github.com/g2066203208-beep/mc-studio/actions/runs/49949672394) 已失败，deploy跳过。错误是未修改的 `viewer/werewolf/browser-test.cjs:59` Warden眼睑可见性断言，Hollow的生产检查未执行。正式站点真实HTTP仍为0.3.0/a062477。PR #212由证据归档扩展为独立Hollow发布修复：复用原workflow/并发组/单一deploy，从最近实际成功的Pages artifact恢复，只替换Hollow并执行完整测试及非Hollow文件哈希一致性验证。未取消其他Actions、未手动重跑失败工作流；尚未宣称修复已上线。可信实际基线run49932393722，artifact17062861440，ZIP SHA256 `4ed0760a61d134a06c7aa0521bc1dae4876977501749aa8e95512a862387311b`，来源记录已入本目录。
 
-**下一轮：** 从最新main建立新分支，不再向已合并PR211提交。先核对上面的Pages运行与实际build-info；每小时续作仍启用。优先解决真实树冠遮挡角色（不能用定位环声称身体可见）、同条件帧时间预算和实体手机触控/性能；保留已验证双拇指输入，勿重复整套重写UI。再补跨网络四人长时合作、存档/长期生存、音频听感及发行门槛；不能宣称商业完成。
+**下一轮：** 先核对PR #212与实际build-info，禁止与尚在运行的发布竞争。每小时续作仍启用。PR #213树冠透显候选CI通过但暂不合并：局部discard仍可能暴露树后敌人，需敌人遮挡负例、户外夜间及手机同镜头对照，见 `pr213-readonly-review.md`。保留已验证双拇指输入，勿重复整套重写UI；继续同条件帧时间预算、实体手机触控/性能、跨网络四人长时合作、存档/长期生存、音频听感及发行门槛。室内审查和SwiftShader截图不证明高帧率，不能宣称商业完成。
 <!-- /HOLLOW_PINES_V04_FINAL -->
