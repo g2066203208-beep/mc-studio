@@ -28,5 +28,13 @@
   "item.realwalkers.arcane_rune_effect": "效应符文",
   "item.realwalkers.arcane_rune_tempo": "节奏符文",
   "item.realwalkers.arcane_rune_plane": "平面符文",
-  "item.realwalkers.arcane_rune_scale": "尺度符文"
+  "item.realwalkers.arcane_rune_scale": "尺度符文",
+  "item.realwalkers.element_siphon": "元素收集器",
+  "item.realwalkers.arcane_element_fire": "焰火精粹",
+  "item.realwalkers.arcane_element_water": "潮汐精粹",
+  "item.realwalkers.arcane_element_earth": "岩脉精粹",
+  "item.realwalkers.arcane_element_wind": "风息精粹",
+  "item.realwalkers.arcane_element_storm": "雷鸣精粹",
+  "item.realwalkers.arcane_element_growth": "生息精粹",
+  "item.realwalkers.arcane_element_shadow": "幽影精粹"
 }

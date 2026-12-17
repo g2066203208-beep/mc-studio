@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.joml.Vector3f;
 import static dev.realwalkers.ArcaneCurves.*;
+import dev.realwalkers.ArcaneElements.Type;
 
 @EventBusSubscriber(modid="realwalkers")
 public final class GodoneArcana {
@@ -35,12 +36,15 @@ public final class GodoneArcana {
  private static final Map<ServerLevel,Map<UUID,Cast>> LIVE=new WeakHashMap<>();
  private static final DustParticleOptions[] PARTICLES={
   hue(.65f,.34f,1), hue(1,.66f,.23f),hue(.25f,.8f,1),hue(.94f,.92f,.46f),hue(.46f,.98f,.56f),hue(.56f,.66f,1)};
+ private static final DustParticleOptions[] ELEMENT_COLOR={
+  hue(.65f,.34f,1),hue(1,.42f,.19f),hue(.22f,.7f,.98f),hue(.82f,.61f,.34f),hue(.75f,.94f,.92f),
+  hue(.98f,.88f,.28f),hue(.36f,.98f,.42f),hue(.54f,.22f,.68f)};
  private static final class Cast{
-  final Spell spell;final Vec3 core,u,v,w;final Set<UUID> hit=new HashSet<>();final long at;
+  final Spell spell;final Type element;final Vec3 core,u,v,w;final Set<UUID> hit=new HashSet<>();final long at;
   int frame;Vec3 prev;
-  Cast(Spell spell,Vec3 core,Vec3 u,Vec3 v,Vec3 w,long at){this.spell=spell;this.core=core;this.u=u;this.v=v;this.w=w;this.at=at;}
+  Cast(Spell spell,Type element,Vec3 core,Vec3 u,Vec3 v,Vec3 w,long at){this.spell=spell;this.element=element;this.core=core;this.u=u;this.v=v;this.w=w;this.at=at;}
   Vec3 point(int i){
-   var q=path(spell.shape()).get(i);double scale=spell.scale().radius;
+   var q=path(spell.shape()).get(i);double scale=spell.scale().radius*(element==Type.WIND?1.18:1);
    return core.add(u.scale(q.x()*scale)).add(v.scale(q.y()*scale)).add(w.scale(q.z()*scale));
   }
  }
@@ -50,6 +54,7 @@ public final class GodoneArcana {
  private static <T extends Enum<T>> T value(T[] choices,int index){return choices[Math.floorMod(index,choices.length)];}
  private static Spell spell(CompoundTag n){return new Spell(value(Shape.values(),n.getInt("CURVE")),value(Effect.values(),n.getInt("EFFECT")),
    value(Tempo.values(),n.getInt("TEMPO")),value(Plane.values(),n.getInt("PLANE")),value(Scale.values(),n.getInt("SCALE")));}
+ private static Type element(CompoundTag n){return value(Type.values(),n.getInt("Element"));}
  private static String name(Spell s){return s.shape().display+" · "+s.effect().display+" · "+s.tempo().display+" · "+s.plane().display+" · "+s.scale().display;}
  @EventBusSubscriber(modid="realwalkers",bus=EventBusSubscriber.Bus.MOD)
  public static final class Register{
@@ -64,8 +69,8 @@ public final class GodoneArcana {
  private static final class Codex extends Item{
   Codex(){super(new Properties().stacksTo(1));}
   @Override public void appendHoverText(ItemStack i,TooltipContext ctx,List<Component> lines,TooltipFlag flag){
-   lines.add(Component.literal(name(spell(tag(i)))));
-   lines.add(Component.literal("副手拿符文，蹲下右键切换对应项；站立右键施法。"));
+   lines.add(Component.literal(element(tag(i)).label+" · "+name(spell(tag(i)))));
+   lines.add(Component.literal("副手拿符文或元素瓶，蹲下右键编排；站立右键施法。"));
   }
   @Override public InteractionResultHolder<ItemStack> use(Level l,Player who,InteractionHand hand){
    var item=who.getItemInHand(hand);if(hand!=InteractionHand.MAIN_HAND||who.isSpectator())return InteractionResultHolder.pass(item);
@@ -76,21 +81,26 @@ public final class GodoneArcana {
     if(p.getOffhandItem().getItem() instanceof Rune rune){
      String key=rune.slot.name();n.putInt(key,n.getInt(key)+1);CustomData.update(DataComponents.CUSTOM_DATA,item,t->t.put(SHEET,n));
      p.getInventory().setChanged();l.playSound(null,p.blockPosition(),SoundEvents.BOOK_PAGE_TURN,SoundSource.PLAYERS,.65f,1.06f);
+    }else if(p.getOffhandItem().getItem() instanceof ArcaneHarvest.Essence a){
+     n.putInt("Element",a.type.ordinal());CustomData.update(DataComponents.CUSTOM_DATA,item,t->t.put(SHEET,n));p.getInventory().setChanged();
+    }else if(DUST.equals(BuiltInRegistries.ITEM.getKey(p.getOffhandItem().getItem()))){
+     n.putInt("Element",0);CustomData.update(DataComponents.CUSTOM_DATA,item,t->t.put(SHEET,n));p.getInventory().setChanged();
     }
-    msg(p,name(spell(n)));return InteractionResultHolder.consume(item);
+    msg(p,element(n).label+" · "+name(spell(n)));return InteractionResultHolder.consume(item);
    }
-   return invoke(p,spell(n))?InteractionResultHolder.consume(item):InteractionResultHolder.fail(item);
+   return invoke(p,spell(n),element(n))?InteractionResultHolder.consume(item):InteractionResultHolder.fail(item);
   }
  }
  private static void msg(ServerPlayer p,String s){p.displayClientMessage(Component.literal(s),true);}
- private static boolean pay(ServerPlayer p,int cost){
-  if(p.getAbilities().instabuild)return true;var dust=BuiltInRegistries.ITEM.getOptional(DUST).orElse(null);
+ private static boolean pay(ServerPlayer p,int cost,Type type){
+  if(p.getAbilities().instabuild)return true;var dust=BuiltInRegistries.ITEM.getOptional(type==Type.NEUTRAL?DUST:ArcaneHarvest.reagent(type)).orElse(null);
   if(dust==null)return false;
-  var bag=p.getInventory().items;if(bag.stream().filter(i->i.is(dust)).mapToInt(ItemStack::getCount).sum()<cost)return false;
+  var bag=p.getInventory().items;var off=p.getOffhandItem();
+  if(bag.stream().filter(i->i.is(dust)).mapToInt(ItemStack::getCount).sum()+(off.is(dust)?off.getCount():0)<cost)return false;
   for(var i:bag)if(i.is(dust)&&cost>0){int take=Math.min(i.getCount(),cost);i.shrink(take);cost-=take;}
-  p.getInventory().setChanged();return true;
+  if(cost>0&&off.is(dust))off.shrink(cost);p.getInventory().setChanged();return true;
  }
- private static boolean invoke(ServerPlayer p,Spell spell){
+ private static boolean invoke(ServerPlayer p,Spell spell,Type type){
   var level=p.serverLevel();var casts=LIVE.computeIfAbsent(level,k->new LinkedHashMap<>());
   if(casts.containsKey(p.getUUID())||casts.size()>=12){msg(p,"上一道法阵还未消散。");return false;}
   var f=p.getLookAngle().normalize();var eye=p.getEyePosition();
@@ -112,10 +122,10 @@ public final class GodoneArcana {
   }
   var at=BlockPos.containing(center);
   if(!level.hasChunkAt(at)||!level.isInWorldBounds(at)){msg(p,"法阵中心尚不可达。");return false;}
-  if(!pay(p,spell.scale().cost)){msg(p,"缺少星尘 ×"+spell.scale().cost+"。");return false;}
-  casts.put(p.getUUID(),new Cast(spell,center,u,v,w,level.getGameTime()));
+  if(!pay(p,spell.scale().cost,type)){msg(p,"缺少 "+(type==Type.NEUTRAL?"星尘":type.label+"元素")+" ×"+spell.scale().cost+"。");return false;}
+  casts.put(p.getUUID(),new Cast(spell,type,center,u,v,w,level.getGameTime()));
   p.swing(InteractionHand.MAIN_HAND,true);p.getCooldowns().addCooldown(BuiltInRegistries.ITEM.get(CODEX),12);
-  level.playSound(null,at,SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.72f,.76f);msg(p,name(spell));return true;
+  level.playSound(null,at,SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.72f,.76f);msg(p,type.label+" · "+name(spell));return true;
  }
  @SubscribeEvent public static void tick(ServerTickEvent.Post e){
   if(e.getServer().getTickCount()%2!=0)return;
@@ -135,10 +145,11 @@ public final class GodoneArcana {
      var loc=BlockPos.containing(at);var block=level.getBlockState(loc);
      if(!block.getCollisionShape(level,loc).isEmpty()||
       level.clip(new ClipContext(c.core,at,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()!=HitResult.Type.MISS)continue;
-     var dust=PARTICLES[c.spell.effect().ordinal()];
+     var dust=c.element==Type.NEUTRAL?PARTICLES[c.spell.effect().ordinal()]:ELEMENT_COLOR[c.element.ordinal()];
      level.sendParticles(dust,at.x,at.y,at.z,1,0,0,0,0);
      if(c.frame%6==0)level.sendParticles(ParticleTypes.ENCHANT,at.x,at.y,at.z,2,.04,.05,.04,.05);
-     if(last!=null&&c.frame%2==0&&last.distanceToSqr(at)<4&&c.hit.size()<18)impact(level,p,c,last,at);
+     if(last!=null&&c.frame%2==0&&last.distanceToSqr(at)<4&&c.hit.size()<18&&
+      level.clip(new ClipContext(last,at,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS)impact(level,p,c,last,at);
     }
     if(c.frame>=stop)it.remove();
    }
@@ -157,12 +168,12 @@ public final class GodoneArcana {
    if(level.clip(new ClipContext(projection,middle,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()!=HitResult.Type.MISS)continue;
    c.hit.add(candidate.getUUID());
    switch(c.spell.effect()){
-    case IMPULSE->candidate.hurt(level.damageSources().indirectMagic(p,p),5);
-    case PUSH->{var away=middle.subtract(c.core).normalize();candidate.push(away.x*.56,.17,away.z*.56);}
-    case SNARE->candidate.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,85,1));
-    case REVEAL->candidate.addEffect(new MobEffectInstance(MobEffects.GLOWING,135,0));
-    case MEND->candidate.heal(3);
-    case WARD->candidate.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,80,0));
+    case IMPULSE->candidate.hurt(level.damageSources().indirectMagic(p,p),c.element==Type.FIRE?7:5);
+    case PUSH->{var away=middle.subtract(c.core).normalize();candidate.push(away.x*(c.element==Type.WIND?.74:.56),.17,away.z*(c.element==Type.WIND?.74:.56));}
+    case SNARE->candidate.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,c.element==Type.SHADOW?135:c.element==Type.WATER?112:85,1));
+    case REVEAL->candidate.addEffect(new MobEffectInstance(MobEffects.GLOWING,c.element==Type.STORM?215:135,0));
+    case MEND->{candidate.heal(c.element==Type.GROWTH?5:3);if(c.element==Type.WATER)candidate.clearFire();}
+    case WARD->candidate.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,c.element==Type.EARTH?140:80,0));
    }
   }
  }

@@ -28,5 +28,13 @@
   "item.realwalkers.arcane_rune_effect": "Effect Rune",
   "item.realwalkers.arcane_rune_tempo": "Rhythm Rune",
   "item.realwalkers.arcane_rune_plane": "Plane Rune",
-  "item.realwalkers.arcane_rune_scale": "Scale Rune"
+  "item.realwalkers.arcane_rune_scale": "Scale Rune",
+  "item.realwalkers.element_siphon": "Element Siphon",
+  "item.realwalkers.arcane_element_fire": "Fire Essence",
+  "item.realwalkers.arcane_element_water": "Tide Essence",
+  "item.realwalkers.arcane_element_earth": "Stone Essence",
+  "item.realwalkers.arcane_element_wind": "Wind Essence",
+  "item.realwalkers.arcane_element_storm": "Storm Essence",
+  "item.realwalkers.arcane_element_growth": "Growth Essence",
+  "item.realwalkers.arcane_element_shadow": "Shadow Essence"
 }
