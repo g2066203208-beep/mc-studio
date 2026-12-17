@@ -101,7 +101,7 @@ public final class AngelOriginTutorial {
   if(!(type.create(heaven) instanceof Walker a))return null;w=a;
   w.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,180,0);
   w.setCustomName(Component.literal(role==FRIEND?"弥尔 · 你的天使朋友":"大天使 · 司会"));
-  w.setCustomNameVisible(true);w.setPersistenceRequired();w.setInvulnerable(true);w.ensureCatalogSkin();
+  w.setCustomNameVisible(false);w.setPersistenceRequired();w.setInvulnerable(true);w.ensureCatalogSkin();
   w.assignSocial("angel",role==FRIEND?"heaven_initiate":"archangel");
   w.setAngelRank(role==FRIEND?2:6);
   w.social.temperament=Social.Temperament.FRIENDLY;

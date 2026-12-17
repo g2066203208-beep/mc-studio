@@ -61,8 +61,15 @@ public final class GodoneOriginSpawn extends SavedData {
         var a=data(server.overworld()).arrivals.get(player);
         return a!=null&&(a.house()||a.town().equals("angel"))?a.town():"";
     }
+    private static boolean ownVenue(GodoneOrigin.Choice c){
+        return CivicOriginTutorial.custom(c)||c.background()==GodoneOrigin.Background.FARM;
+    }
+    private static Arrival districtAnchor(ServerLevel level,ChunkPos c){
+        return SettlementMap.get(level).settlementAt(c)
+            .map(t->new Arrival(c.getMiddleBlockPosition(level.getSeaLevel()),null,t)).orElse(null);
+    }
     private static Optional<OriginDistricts.Site> backgroundSite(ServerLevel level,GodoneOrigin.Choice c,Arrival a){
-        if(CivicOriginTutorial.custom(c)||c.background()==GodoneOrigin.Background.FARM){
+        if(ownVenue(c)){
             var around=new ChunkPos(a.spawn);
             level.getChunkSource().addRegionTicket(DISTRICT,around,2,around);
         }
@@ -255,9 +262,14 @@ public final class GodoneOriginSpawn extends SavedData {
                 if(at!=null){arrival=new Arrival(at,null,"");break;}
             }
         }
+        if(arrival==null&&ownVenue(choice)){
+            var candidates=candidateTowns(level,choice.faction());var ref=new ChunkPos(level.getSharedSpawnPos());
+            candidates.sort(Comparator.comparingInt(c->Math.abs(c.x-ref.x)+Math.abs(c.z-ref.z)));
+            if(!candidates.isEmpty())arrival=districtAnchor(level,candidates.getFirst());
+        }
         if(arrival==null)return original;
         var site=backgroundSite(level,choice,arrival);
-        if((CivicOriginTutorial.custom(choice)||choice.background()==GodoneOrigin.Background.FARM)&&site.isEmpty())return original;
+        if(ownVenue(choice)&&site.isEmpty())return original;
         if(site.isPresent()){var q=site.get();arrival=new Arrival(q.born(),q.bed(),arrival.town());}
         var at=arrival.spawn;
         p.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,p.getYRot(),0);
@@ -288,7 +300,7 @@ public final class GodoneOriginSpawn extends SavedData {
     }
     private static boolean place(ServerLevel l,ServerPlayer p,GodoneOriginSpawn db,Probe probe,Arrival arrival,GodoneOrigin.Choice choice){
         var site=backgroundSite(l,choice,arrival);
-        if((CivicOriginTutorial.custom(choice)||choice.background()==GodoneOrigin.Background.FARM)&&site.isEmpty())return false;
+        if(ownVenue(choice)&&site.isEmpty())return false;
         if(site.isPresent()){var q=site.get();arrival=new Arrival(q.born(),q.bed(),arrival.town());}
         var at=arrival.spawn;
         if(!p.teleportTo(l,at.getX()+.5,at.getY(),at.getZ()+.5,Set.of(),p.getYRot(),0))return false;
@@ -324,6 +336,17 @@ public final class GodoneOriginSpawn extends SavedData {
             ?candidateTowns(l,choice.faction()):new ArrayList<ChunkPos>();
         if(choice.kind()==GodoneOrigin.Kind.EXISTING){
             if(parcels.isEmpty()){probe.release(l);probe.nextSearch=now+100;hint(player,probe,now,"该神明尚无已登记的城镇，不会改用其他阵营的房屋。");return;}
+            if(ownVenue(choice)){
+                var focus=new ChunkPos(player.blockPosition());
+                parcels.sort(Comparator.comparingInt(c->Math.abs(c.x-focus.x)+Math.abs(c.z-focus.z)));
+                // A workshop, estate or shelter is its own birthplace; never depend on another empty house.
+                var target=parcels.get(Math.floorMod(probe.scan++,parcels.size()));
+                if(l.getChunkSource().getChunkNow(target.x,target.z)==null){probe.load(l,target,now);return;}
+                var anchor=districtAnchor(l,target);
+                if(anchor!=null&&place(l,player,db,probe,anchor,choice))return;
+                hint(player,probe,now,"正在检查这段出身的真实住处；不会把你安置进错误的建筑。");
+                probe.nextSearch=now+30;return;
+            }
             Collections.shuffle(parcels,rnd);
             // Prefer already inhabited/built sectors before surveying distant territory.
             parcels.sort(Comparator.comparingInt(c->l.getChunkSource().getChunkNow(c.x,c.z)==null?1:0));

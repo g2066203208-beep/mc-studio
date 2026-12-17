@@ -61,7 +61,7 @@ public final class FarmOriginTutorial {
         if(!(type.create(l) instanceof Walker w))return null;
         w.moveTo(near.getX()+.5,near.getY(),near.getZ()+.5,0,0);w.setCustomName(Component.literal("老爸 · 农夫"));
         w.setPersistenceRequired();w.assignSocial(n.getString("Town"),"farmer");w.ensureCatalogSkin();
-        w.getPersistentData().putUUID(FATHER,p.getUUID());w.setCustomNameVisible(true);
+        w.getPersistentData().putUUID(FATHER,p.getUUID());w.setCustomNameVisible(false);
         if(!l.addFreshEntity(w))return null;
         n.putUUID("Father",w.getUUID());
         // Start from the actual bed once. Vanilla keeps its own sleep restrictions and wake behavior.

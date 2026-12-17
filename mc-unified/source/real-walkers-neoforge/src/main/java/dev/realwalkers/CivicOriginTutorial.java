@@ -59,7 +59,7 @@ public final class CivicOriginTutorial {
         var t=BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.fromNamespaceAndPath("realwalkers","walker"));
         if(!(t.create(l) instanceof Walker a))return null;
         a.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);a.assignSocial(n.getString("Town"),key.equals("Mentor")?"guide":"civic");
-        a.setCustomName(Component.literal(name));a.setCustomNameVisible(true);a.setPersistenceRequired();a.ensureCatalogSkin();
+        a.setCustomName(Component.literal(name));a.setCustomNameVisible(false);a.setPersistenceRequired();a.ensureCatalogSkin();
         a.getPersistentData().putUUID(OWNER,p.getUUID());if(!l.addFreshEntity(a))return null;
         n.putUUID(key,a.getUUID());save(p,n);return a;
     }

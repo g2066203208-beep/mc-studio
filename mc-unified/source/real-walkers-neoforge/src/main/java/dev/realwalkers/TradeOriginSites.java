@@ -56,14 +56,18 @@ final class TradeOriginSites extends SavedData {
             .sorted(Comparator.<ChunkPos>comparingInt(c->Math.abs(c.x-center.x)+Math.abs(c.z-center.z)).thenComparingLong(ChunkPos::toLong))
             .limit(22).toList();
         var materials=palette(choice.god());
-        for(var c:options)for(var shift:new int[][]{{0,0},{0,3},{0,-3},{3,0},{-3,0},{3,3},{-3,-3}}){
+        for(var c:options)for(var shift:LOT_OFFSETS){
             int x=c.getMiddleBlockX()+shift[0],z=c.getMiddleBlockZ()+shift[1];
             var p=new BlockPos(x,0,z);if(!level.getWorldBorder().isWithinBounds(p))continue;
-            int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
-            if(type==GodoneOrigin.Background.FARM&&NATURAL_GROWTH.contains(level.getBlockState(p.atY(y-1)).getBlock()))y--;
+            var seed=layout(p,form,materials,type);
+            var ground=grade(level,map,town,seed);
+            if(ground.isEmpty())continue;
+            int y=ground.values().stream().mapToInt(Integer::intValue).max().orElseThrow()+1;
             if(y>level.getMaxBuildHeight()-form.stories()-6||y<=level.getMinBuildHeight()+2)continue;
             var plan=layout(p.atY(y),form,materials,type);
-            if(!fits(level,map,town,plan))continue;
+            // Bound foundations to three air blocks per low column; high native terrain is never cut.
+            support(plan,ground,materials.masonry);
+            if(!entrance(level,map,town,plan,form,materials,type)||!fits(level,map,town,plan))continue;
             var prior=new LinkedHashMap<BlockPos,BlockState>();
             for(var row:plan.blocks.entrySet()){
                 var old=level.getBlockState(row.getKey());
@@ -79,6 +83,74 @@ final class TradeOriginSites extends SavedData {
             return Optional.of(plan.site);
         }
         return Optional.empty();
+    }
+
+    private static final List<int[]> LOT_OFFSETS=lotOffsets();
+    private static List<int[]> lotOffsets(){
+        var out=new ArrayList<int[]>();
+        for(int x=-9;x<=9;x+=3)for(int z=-9;z<=9;z+=3)out.add(new int[]{x,z});
+        out.sort(Comparator.comparingInt(a->a[0]*a[0]+a[1]*a[1]));
+        return List.copyOf(out);
+    }
+    private static Integer naturalSurface(ServerLevel l,int x,int z){
+        int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
+        var g=new BlockPos(x,y,z);
+        for(int n=0;n<2&&NATURAL_GROWTH.contains(l.getBlockState(g).getBlock());n++)g=g.below();
+        var nativeState=l.getBlockState(g);
+        if(!NATURAL_GRADE.contains(nativeState.getBlock())||!l.getFluidState(g).isEmpty()||!nativeState.isFaceSturdy(l,g,Direction.UP))return null;
+        if(!l.canSeeSky(g.above())&&!l.canSeeSky(g.above(2)))return null;
+        return g.getY();
+    }
+    private static long column(int x,int z){return ((long)x<<32)|(z&0xffffffffL);}
+    private static Map<Long,Integer> grade(ServerLevel l,SettlementMap map,String town,Plan seed){
+        var pitch=new HashMap<Long,Integer>();int min=Integer.MAX_VALUE,max=Integer.MIN_VALUE;
+        for(var p:seed.footprint){
+            if(!GodoneOriginSpawn.loaded(l,p)||!l.getWorldBorder().isWithinBounds(p)||map.settlementAt(new ChunkPos(p)).filter(town::equals).isEmpty())return Map.of();
+            Integer y=naturalSurface(l,p.getX(),p.getZ());if(y==null)return Map.of();
+            pitch.put(column(p.getX(),p.getZ()),y);min=Math.min(min,y);max=Math.max(max,y);
+            if(max-min>3)return Map.of();
+        }
+        return pitch;
+    }
+    private static void support(Plan p,Map<Long,Integer> grade,Block material){
+        for(var top:p.footprint){
+            int bottom=grade.get(column(top.getX(),top.getZ()));
+            for(int y=bottom+1;y<top.getY();y++)p.blocks.put(top.atY(y),material.defaultBlockState());
+            p.nativeGrade.put(column(top.getX(),top.getZ()),bottom);
+        }
+    }
+    private static boolean entrance(ServerLevel l,SettlementMap map,String town,Plan p,Venue form,Palette material,GodoneOrigin.Background type){
+        // Ramp to existing grade beside the farm garden (other roles may use any front lane).
+        for(int lane:type==GodoneOrigin.Background.FARM?new int[]{-1}:new int[]{0,-1,1}){
+            var ramp=new LinkedHashMap<BlockPos,BlockState>();var grades=new HashMap<Long,Integer>();
+            int deck=p.b.getY(),run=form.depth()+2;
+            for(int step=0;step<5;step++){
+                var at=p.b.offset(lane,0,run+step);
+                if(!GodoneOriginSpawn.loaded(l,at)||!l.getWorldBorder().isWithinBounds(at)||
+                   map.settlementAt(new ChunkPos(at)).filter(town::equals).isEmpty())break;
+                var ground=naturalSurface(l,at.getX(),at.getZ());if(ground==null||ground>deck)break;
+                var landing=at.atY(ground+1);
+                if(ground>=deck-1){
+                    if(!GodoneOriginSpawn.safe(l,landing)&&!naturalCover(l,landing,ground))break;
+                    if(l.getBlockState(landing).is(Blocks.SNOW)||NATURAL_GROWTH.contains(l.getBlockState(landing).getBlock()))
+                        ramp.put(landing,Blocks.AIR.defaultBlockState());
+                    grades.put(column(at.getX(),at.getZ()),ground);
+                    p.blocks.putAll(ramp);p.nativeGrade.putAll(grades);return true;
+                }
+                // One block of rise per horizontal stair. Fill only air or natural cover.
+                if(deck-ground>4)break;
+                int stair=deck-1;grades.put(column(at.getX(),at.getZ()),ground);
+                for(int yy=ground+1;yy<stair;yy++)ramp.put(at.atY(yy),material.masonry.defaultBlockState());
+                ramp.put(at.atY(stair),Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,Direction.NORTH));
+                ramp.put(at.atY(stair+1),Blocks.AIR.defaultBlockState());
+                ramp.put(at.atY(stair+2),Blocks.AIR.defaultBlockState());
+                deck--;
+            }
+        }
+        return false;
+    }
+    private static boolean naturalCover(ServerLevel l,BlockPos p,int ground){
+        return p.getY()==ground+1&&NATURAL_GROWTH.contains(l.getBlockState(p).getBlock())&&l.isEmptyBlock(p.above());
     }
 
     private static boolean valid(ServerLevel level,OriginDistricts.Site site){
@@ -99,6 +171,7 @@ final class TradeOriginSites extends SavedData {
     private static final class Plan {
         final Map<BlockPos,BlockState> blocks=new LinkedHashMap<>();
         final Set<BlockPos> footprint=new LinkedHashSet<>();
+        final Map<Long,Integer> nativeGrade=new HashMap<>();
         final BlockPos b;
         OriginDistricts.Site site;
         Plan(BlockPos p){b=p;}
@@ -184,18 +257,20 @@ final class TradeOriginSites extends SavedData {
     private static boolean fits(ServerLevel level,SettlementMap map,String town,Plan p){
         var chunks=new HashSet<ChunkPos>();for(var at:p.blocks.keySet())chunks.add(new ChunkPos(at));
         for(var c:chunks)if(level.getChunkSource().getChunkNow(c.x,c.z)==null||map.settlementAt(c).filter(town::equals).isEmpty())return false;
-        for(var a:p.footprint){
-            var below=a.below();var surface=level.getBlockState(below);
-            if(!level.canSeeSky(a)||!NATURAL_GRADE.contains(surface.getBlock())||!surface.isFaceSturdy(level,below,Direction.UP)||!level.getFluidState(below).isEmpty())return false;
-        }
         for(var a:p.blocks.keySet()){
             if(level.isOutsideBuildHeight(a)||!level.getWorldBorder().isWithinBounds(a)||!level.getFluidState(a).isEmpty()||level.getBlockEntity(a)!=null)return false;
             var old=level.getBlockState(a);
             // Only one-layer harmless natural ground cover is replaceable; never excavate player work.
-            if(!old.isAir()&&!(a.getY()==p.b.getY()&&NATURAL_GROWTH.contains(old.getBlock())))return false;
+            var ground=p.nativeGrade.get(column(a.getX(),a.getZ()));
+            if(!old.isAir()&&!(ground!=null&&a.getY()==ground+1&&NATURAL_GROWTH.contains(old.getBlock())))return false;
         }
-        var a=p.b;
-        return level.getEntities((Entity)null,new AABB(a.getX()-6,a.getY(),a.getZ()-7,a.getX()+7,a.getY()+9,a.getZ()+8),e->!e.isSpectator()).isEmpty();
+        int lx=Integer.MAX_VALUE,ly=Integer.MAX_VALUE,lz=Integer.MAX_VALUE,hx=Integer.MIN_VALUE,hy=Integer.MIN_VALUE,hz=Integer.MIN_VALUE;
+        for(var q:p.blocks.keySet()){
+            var state=p.blocks.get(q);if(state.isAir())continue;
+            lx=Math.min(lx,q.getX());ly=Math.min(ly,q.getY());lz=Math.min(lz,q.getZ());
+            hx=Math.max(hx,q.getX());hy=Math.max(hy,q.getY());hz=Math.max(hz,q.getZ());
+        }
+        return level.getEntities((Entity)null,new AABB(lx,ly,lz,hx+1,hy+1,hz+1),e->!e.isSpectator()).isEmpty();
     }
     private static TradeOriginSites load(CompoundTag root,HolderLookup.Provider registry){
         var data=new TradeOriginSites();

@@ -19,6 +19,7 @@ final class OriginDistricts extends SavedData {
     private record Palette(Block base,Block pillar,Block floor,Block glass,Block bed,Block roof){}
     private static final Factory<OriginDistricts> FACTORY=new Factory<>(OriginDistricts::new,OriginDistricts::load,null);
     private final Map<String,List<Site>> records=new LinkedHashMap<>();
+    private static final int[][] SAMPLES={{0,0},{-3,0},{3,0},{0,-3},{0,3},{-3,-3},{3,3},{-3,3},{3,-3},{-5,0},{5,0},{0,-5},{0,5}};
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final Set<Block> SURFACE=Set.of(Blocks.GRASS_BLOCK,Blocks.DIRT,Blocks.COARSE_DIRT,Blocks.ROOTED_DIRT,
@@ -47,13 +48,22 @@ final class OriginDistricts extends SavedData {
             .filter(c->level.getChunkSource().getChunkNow(c.x,c.z)!=null)
             .sorted(Comparator.<ChunkPos>comparingInt(c->Math.abs(c.x-center.x)+Math.abs(c.z-center.z)).thenComparingLong(ChunkPos::toLong))
             .limit(20).toList();
-        for(var c:options)for(int[] shift:new int[][]{{0,0},{-3,0},{3,0},{0,-3},{0,3}}) {
+        for(var c:options)for(int[] shift:SAMPLES) {
             int x=c.getMiddleBlockX()+shift[0],z=c.getMiddleBlockZ()+shift[1];var p=new BlockPos(x,0,z);
             if(!level.getWorldBorder().isWithinBounds(p))continue;
-            int y=height(level,x,z);
+            int y;
+            if(type.equals("SEWER")) {
+                int surface=nativeTop(level,p,SURFACE);
+                if(surface==Integer.MIN_VALUE)continue;
+                y=surface+1;
+            } else {
+                y=platformY(level,map,town,p,type.equals("NOBLE"));
+                if(y==Integer.MIN_VALUE)continue;
+            }
             if(y<level.getMinBuildHeight()+12||y>level.getMaxBuildHeight()-10)continue;
             var b=new BlockPos(x,y,z);
             var plan=type.equals("SEWER")?drain(b,palette):building(b,palette,type.equals("NOBLE"),choice.god());
+            if(!type.equals("SEWER")&&!addFootings(level,plan,palette.base()))continue;
             if(!check(level,map,town,plan,type.equals("SEWER")))continue;
             for(var row:plan.blocks.entrySet())level.setBlock(row.getKey(),row.getValue(),FLAGS);
             if(plan.water!=null)level.scheduleTick(plan.water,net.minecraft.world.level.material.Fluids.WATER,1);
@@ -73,8 +83,49 @@ final class OriginDistricts extends SavedData {
         var bed=l.getBlockState(s.bed());
         return bed.getBlock() instanceof BedBlock&&bed.getValue(BedBlock.PART)==BedPart.HEAD&&!bed.getValue(BedBlock.OCCUPIED);
     }
-    private static int height(ServerLevel l,int x,int z){
-        return l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+    private static boolean soft(BlockState state) {
+        return state.is(Blocks.SHORT_GRASS)||state.is(Blocks.FERN)||state.is(Blocks.DEAD_BUSH)||
+            state.is(Blocks.SNOW)&&state.getValue(SnowLayerBlock.LAYERS)<=2;
+    }
+    /** First opaque/existing surface, skipping only thin native cover, never logs, roofs or powder snow. */
+    private static int nativeTop(ServerLevel l,BlockPos column,Set<Block> soils){
+        if(!GodoneOriginSpawn.loaded(l,column))return Integer.MIN_VALUE;
+        int surface=l.getHeight(Heightmap.Types.WORLD_SURFACE,column.getX(),column.getZ())-1;
+        for(int y=surface;y>=surface-3;y--){
+            var q=column.atY(y);var b=l.getBlockState(q);
+            if(b.isAir()||soft(b))continue;
+            return soils.contains(b.getBlock())&&l.getFluidState(q).isEmpty()&&b.isFaceSturdy(l,q,Direction.UP)&&l.getBlockEntity(q)==null?y:Integer.MIN_VALUE;
+        }
+        return Integer.MIN_VALUE;
+    }
+    private static List<BlockPos> footprint(BlockPos p,boolean noble) {
+        int w=noble?5:4,front=noble?6:5,back=-front;
+        var out=new ArrayList<BlockPos>();
+        for(int z=back;z<=front;z++)for(int x=-w;x<=w;x++)
+            if(noble||z!=back||Math.abs(x)!=w)out.add(p.offset(x,0,z));
+        out.add(p.offset(0,0,front+1));return out;
+    }
+    private static int platformY(ServerLevel l,SettlementMap map,String town,BlockPos p,boolean noble) {
+        int min=Integer.MAX_VALUE,max=Integer.MIN_VALUE;
+        var footprint=footprint(p,noble);var chunks=new HashSet<ChunkPos>();
+        for(var site:footprint)chunks.add(new ChunkPos(site));
+        for(var c:chunks)if(l.getChunkSource().getChunkNow(c.x,c.z)==null||map.settlementAt(c).filter(town::equals).isEmpty())return Integer.MIN_VALUE;
+        for(var q:footprint){
+            int ground=nativeTop(l,q,SURFACE);
+            if(ground==Integer.MIN_VALUE)return Integer.MIN_VALUE;
+            min=Math.min(ground,min);max=Math.max(ground,max);
+            if(max-min>3)return Integer.MIN_VALUE;
+        }
+        return max+1;
+    }
+    private static boolean addFootings(ServerLevel l,Plan p,Block masonry) {
+        var footings=new LinkedHashMap<BlockPos,BlockState>();
+        for(var q:p.surfaceFootprint){
+            int top=nativeTop(l,q,SURFACE);
+            if(top==Integer.MIN_VALUE||top>=q.getY()||q.getY()-top>4)return false;
+            for(int y=top+1;y<q.getY();y++)footings.put(q.atY(y),masonry.defaultBlockState());
+        }
+        footings.putAll(p.blocks);p.blocks.clear();p.blocks.putAll(footings);return true;
     }
     private static Palette palette(String faith) {
         return switch(faith){
@@ -137,6 +188,7 @@ final class OriginDistricts extends SavedData {
         }else{
             plan.block(0,1,front-1,m.pillar());plan.block(0,2,front-1,Blocks.FLOWER_POT);
         }
+        plan.street=b.offset(0,0,front+2);
         plan.site=new Site(b.offset(-w+1,1,back+1),b.offset(-w+2,1,back+1),b.offset(0,1,back+1),b.offset(0,1,2));
         return plan;
     }
@@ -176,13 +228,12 @@ final class OriginDistricts extends SavedData {
         if(p.street!=null)chunks.add(new ChunkPos(p.street));
         for(var c:chunks)if(l.getChunkSource().getChunkNow(c.x,c.z)==null||map.settlementAt(c).filter(town::equals).isEmpty())return false;
         if(p.street!=null){
-            int walkY=height(l,p.street.getX(),p.street.getZ());
-            var landing=p.street.atY(walkY);
-            if(Math.abs(walkY-(p.street.getY()+1))>1||!GodoneOriginSpawn.safe(l,landing)||!l.canSeeSky(landing))return false;
-        }
-        for(var site:p.surfaceFootprint){
-            var ground=site.below();if(!l.canSeeSky(site)||!l.getFluidState(ground).isEmpty()||
-                !SURFACE.contains(l.getBlockState(ground).getBlock())||!l.getBlockState(ground).isFaceSturdy(l,ground,Direction.UP))return false;
+            int ground=nativeTop(l,p.street,SURFACE);
+            if(ground==Integer.MIN_VALUE||Math.abs(ground-p.street.getY())>1)return false;
+            for(int dy=1;dy<=2;dy++){
+                var pos=p.street.atY(ground+dy);var state=l.getBlockState(pos);
+                if(!state.isAir()&&!soft(state)||!l.getFluidState(pos).isEmpty())return false;
+            }
         }
         long ratio=0;
         for(var row:p.blocks.entrySet()){
@@ -193,6 +244,7 @@ final class OriginDistricts extends SavedData {
                 if(sewer&&at.getY()<=p.root.getY()+3)ratio++;
                 continue;
             }
+            if(soft(old))continue;
             if(!sewer||!UNDER.contains(old.getBlock()))return false;
             // Only construction slices beneath native surface may be carved, not exposed roads or terrain works.
             if(at.getY()>p.root.getY()+7)return false;
