@@ -91,6 +91,35 @@ public final class FarmOriginTutorial {
         }
         return null;
     }
+    private static Field familyPlot(ServerLevel l,Walker w,String town){
+        var map=SettlementMap.get(l);var base=w.blockPosition();
+        for(int r=5;r<=19;r+=2)for(int dx=-r;dx<=r;dx+=2)for(int dz=-r;dz<=r;dz+=2){
+            if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;
+            if(!GodoneOriginSpawn.loaded(l,base.offset(dx,0,dz)))continue;
+            var center=l.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,base.offset(dx,0,dz));
+            if(Math.abs(center.getY()-base.getY())>4||!l.canSeeSky(center))continue;
+            var walk=stand(l,center.north(3),1,Vec3.atBottomCenterOf(center));
+            if(walk==null)continue;
+            boolean clean=true;
+            for(int x=-1;x<=1&&clean;x++)for(int z=-1;z<=1;z++){
+                var a=center.offset(x,0,z);if(!GodoneOriginSpawn.loaded(l,a)){clean=false;break;}
+                var ground=l.getBlockState(a.below());
+                if(!l.isEmptyBlock(a)||!l.isEmptyBlock(a.above())||!l.canSeeSky(a)||
+                    !(ground.is(Blocks.GRASS_BLOCK)||ground.is(Blocks.DIRT))||
+                    !map.settlementAt(new net.minecraft.world.level.ChunkPos(a)).filter(town::equals).isPresent()){clean=false;break;}
+            }
+            if(!clean)continue;
+            var path=w.getNavigation().createPath(walk,0);if(path==null||!path.canReach())continue;
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+                var a=center.offset(x,0,z);
+                if(x==0&&z==0){l.setBlockAndUpdate(a.below(),Blocks.WATER.defaultBlockState());continue;}
+                l.setBlockAndUpdate(a.below(),Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));
+                var crop=(CropBlock)Blocks.WHEAT;
+                l.setBlockAndUpdate(a,crop.getStateForAge(x==0&&z==-1?crop.getMaxAge():0));
+            }
+            return new Field(center.north(),walk);
+        }return null;
+    }
     @SubscribeEvent static void tick(ServerTickEvent.Post e){
         var server=e.getServer();if(server.getTickCount()%10!=0)return;
         for(var p:server.overworld().players()){
@@ -134,6 +163,7 @@ public final class FarmOriginTutorial {
         var l=p.serverLevel();long now=l.getGameTime();if(now<RETRY.getOrDefault(p.getUUID(),0L))return;RETRY.put(p.getUUID(),now+100);
         if(w.getNavigation() instanceof GroundPathNavigation g){g.setCanOpenDoors(true);g.setCanPassDoors(true);}
         var field=field(l,w,n.getString("Town"));
+        if(field==null)field=familyPlot(l,w,n.getString("Town"));
         if(field==null){say(p,"这会儿还没找到一块能走过去的熟田。等田熟了，或路通了，再来叫我。");return;}
         n.putLong("Crop",field.crop().asLong());n.putLong("FieldStand",field.stand().asLong());
         n.putInt("Stage",ROUTE);save(p,n);say(p,"来，沿着田埂走。");
