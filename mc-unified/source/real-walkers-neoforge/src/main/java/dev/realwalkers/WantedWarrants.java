@@ -62,6 +62,7 @@ final class WantedWarrants extends SavedData {
  }
  static void publish(ServerLevel l,WantedNotice n){
   var db=get(l);var v=verify(l,n.sealId(),n.target(),n.city());var area=location(l,n.blockPosition());
+  if(v!=null)RoadsideWantedBoard.observe(l,n);
   if(v==null||area.isEmpty()){erase(l,n.getUUID());return;}
   var p=new Post(n.sealId(),area,n.blockPosition().immutable());
   if((db.posted.containsKey(n.getUUID())||db.posted.size()<4096)&&!p.equals(db.posted.put(n.getUUID(),p)))db.setDirty();

@@ -73,7 +73,7 @@ public final class WantedNotice extends ItemFrame {
  @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.put("WantedNotice",noticeData());}
  @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);readNotice(n.getCompound("WantedNotice"));}
  @Override protected ItemStack getFrameItemStack(){
-  if(demo())return ItemStack.EMPTY;
+  if(demo()||getPersistentData().contains(RoadsideWantedBoard.REPLICA))return ItemStack.EMPTY;
   var i=new ItemStack(NOTICE);i.set(DataComponents.CUSTOM_DATA,CustomData.of(noticeData()));return i;
  }
  @Override public void tick(){
