@@ -59,22 +59,23 @@ public final class GodoneAbyss {
  }
  private static final class State extends SavedData{
   static final Factory<State> FACTORY=new Factory<>(State::new,State::load,null);
-  int built;boolean citizens;
+  int built,citadel;boolean citizens;
   final Map<UUID,Progress> people=new HashMap<>();
   static State load(CompoundTag n,HolderLookup.Provider provider){
-   var s=new State();s.built=Math.clamp(n.getInt("Built"),0,GRID*GRID);s.citizens=n.getBoolean("Citizens");
+   var s=new State();s.built=Math.clamp(n.getInt("Built"),0,GRID*GRID);s.citizens=n.getBoolean("Citizens");s.citadel=Math.clamp(n.getInt("Citadel"),0,AbyssCitadelPlan.cells().size());
    for(var value:n.getList("People",Tag.TAG_COMPOUND)){
     var t=(CompoundTag)value;if(!t.hasUUID("Id")||s.people.size()>=8192)continue;
     s.people.put(t.getUUID("Id"),new Progress(Math.clamp(t.getInt("Points"),0,1000000),Math.clamp(t.getInt("Floor"),0,FLOORS),Math.clamp(t.getInt("Kills"),0,3),t.getBoolean("Joined")));
    }return s;
   }
   @Override public CompoundTag save(CompoundTag n,HolderLookup.Provider provider){
-   n.putInt("Built",built);n.putBoolean("Citizens",citizens);var byPlayer=new ListTag();
+   n.putInt("Built",built);n.putInt("Citadel",citadel);n.putBoolean("Citizens",citizens);var byPlayer=new ListTag();
    people.forEach((u,p)->{var t=new CompoundTag();t.putUUID("Id",u);t.putInt("Points",p.points);t.putInt("Floor",p.floor);t.putInt("Kills",p.kills);t.putBoolean("Joined",p.joined);byPlayer.add(t);});
    n.put("People",byPlayer);return n;
   }
  }
  private static State state(ServerLevel l){return l.getServer().overworld().getDataStorage().computeIfAbsent(State.FACTORY,"godone_abyss");}
+ public static boolean citadelReady(ServerLevel l){return l.dimension()==REALM&&state(l).citadel==AbyssCitadelPlan.cells().size();}
  private static Progress progress(State s,UUID u){return s.people.getOrDefault(u,new Progress(0,0,0,false));}
  private static void save(State s,UUID u,Progress p){if(s.people.containsKey(u)||s.people.size()<8192){s.people.put(u,p);s.setDirty();}}
  private static boolean inside(ServerLevel l,BlockPos p){
@@ -100,7 +101,9 @@ public final class GodoneAbyss {
    return; // Don't abduct people into an incomplete landing pad or tower.
   }
   if(state.built<GRID*GRID)return;
+  if(tick%2==0&&!dark.players().isEmpty()&&state.citadel<AbyssCitadelPlan.cells().size())buildCitadel(dark,state);
   if(tick%25==0&&!dark.players().isEmpty()){
+   if(citadelReady(dark)&&tick%100==0)CitadelBreaker.furnish(dark);
    if(!state.citizens)citizens(dark,state);
    for(var p:dark.players())if(p.getPersistentData().getLong(FALL)<dark.getGameTime()&&!p.isSpectator()&&!p.isCreative())belowTower(dark,state,p);
   }
@@ -308,6 +311,29 @@ public final class GodoneAbyss {
    if((az==5&&x%11==0)||(ax==5&&z%11==0))set(l,x,FLOOR+1,z,Blocks.SOUL_LANTERN);
   }
   s.built++;s.setDirty();
+ }
+ private static void buildCitadel(ServerLevel dark,State s){
+  if(dark.dimension()!=REALM)return;
+  var plan=AbyssCitadelPlan.cells();int end=Math.min(s.citadel+384,plan.size());int ox=Integer.MIN_VALUE,oz=Integer.MIN_VALUE;
+  for(;s.citadel<end;s.citadel++){
+   var c=plan.get(s.citadel);int cx=c.x()>>4,cz=c.z()>>4;
+   if(cx!=ox||cz!=oz){dark.getChunk(cx,cz);ox=cx;oz=cz;}
+   var at=new BlockPos(c.x(),c.y(),c.z());
+   // The upgrade never replaces an existing building, door, market, or a player's block.
+   var before=dark.getBlockState(at);if(!before.isAir())continue;
+   var b=switch(c.material()){
+    case FOOTING->Blocks.BLACKSTONE;
+    case WALL->Blocks.POLISHED_BLACKSTONE_BRICKS;
+    case RIB->Blocks.POLISHED_BASALT;
+    case TILE->Blocks.DEEPSLATE_TILES;
+    case TINT->Blocks.TINTED_GLASS;
+    case RUNE->Blocks.CRYING_OBSIDIAN;
+    case LAMP->Blocks.SOUL_LANTERN;
+   };
+   dark.setBlock(at,b.defaultBlockState(),2);
+  }
+  s.setDirty();
+  if(s.citadel==plan.size())com.mojang.logging.LogUtils.getLogger().info("GODONE_ABYSS_CITADEL_READY voxels={} span=107 height=124 preserved_original_blocks=true",plan.size());
  }
  private static void tower(ServerLevel l,int x,int z,int ax,int az){
   for(int f=0;f<=FLOORS;f++){

@@ -239,7 +239,25 @@ public final class LifeSquad {
   var host=l.getPlayerByUUID(owner);if(host==null||!a.at.closerToCenterThan(host.position(),40)||!l.hasChunkAt(a.at))return null;
   int i=0;for(var id:g.people.keySet()){if(id.equals(w.getUUID()))break;i++;}
   int[] offset=LifeSquadRules.slot(a.task?i:0);
-  for(int dy:new int[]{0,1,-1}){var q=a.at.offset(offset[0],dy,offset[1]);if(safe(l,q))return q;}
+  if(!a.task){
+   for(int dy:new int[]{0,1,-1}){var q=a.at.offset(offset[0],dy,offset[1]);if(safe(l,q))return q;}
+   return null;
+  }
+  // Resolve every signed slot in the same order, so a snowy/blocked square doesn't
+  // strand the whole crew or make two helpers target the same alternate square.
+  var claimed=new HashSet<BlockPos>();
+  for(int ordinal=0;ordinal<=i;ordinal++){
+   var first=LifeSquadRules.slot(ordinal);
+   BlockPos selected=null;
+   outer:for(int[] delta:new int[][]{first,{0,0},{0,2},{0,-2},{2,0},{-2,0},{1,1},{-1,1},{1,-1},{-1,-1},{3,0},{-3,0},{0,3},{0,-3}}){
+    for(int dy:new int[]{0,1,-1}){
+     var q=a.at.offset(delta[0],dy,delta[1]);
+     if(!claimed.contains(q)&&safe(l,q)){selected=q;break outer;}
+    }
+   }
+   if(selected!=null)claimed.add(selected);
+   if(ordinal==i)return selected;
+  }
   return null;
  }
 }
