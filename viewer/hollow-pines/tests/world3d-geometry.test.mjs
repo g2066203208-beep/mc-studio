@@ -238,7 +238,8 @@ test('pine boughs have closed volume, open lower trunks and matching LOD extents
     }
     for(const a of points)for(const b of points)diameter=Math.max(diameter,a.distanceTo(b));
     assert(signedVolume>1e-6,'outward closed faces enclose positive volume');
-    assert(signedVolume/(surfaceArea*diameter)>.025,'each bough has mass rather than a thin leaf cross section');
+    const compactness=signedVolume/(surfaceArea*diameter);
+    assert(compactness>.025,`each bough has mass rather than a thin leaf cross section: seed=${seed}, tier=${p===high?'high':'low'}, compactness=${compactness}, center=${box.getCenter(new THREE.Vector3()).toArray()}`);
     assert(box.getSize(new THREE.Vector3()).toArray().every(n=>n>0),'real three-dimensional extent');
    }
    p.bark.dispose();p.foliage.dispose();

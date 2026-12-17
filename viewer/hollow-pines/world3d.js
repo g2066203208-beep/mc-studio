@@ -209,7 +209,11 @@ export function buildTreePrototype(seed,variant,lod=false){
     // Raised live branches leave a readable trunk beneath five open whorls.
     // A bough's length/width is about 2:1, rather than the old 9:1 sprays.
     if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.82,y-.12,Math.sin(a)*L*.82],.045*(1-t)+.012,.008);
-    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.47*width,0,-a,pitch));
+    // Keep the shorter upper whorls compact in every dimension. A fixed
+    // vertical floor made the two short packets tall, knife-like solids.
+    // The same length-dependent cap in both LODs preserves their outline.
+    const packetHeight=Math.min(.72+L*.14,.95*L);
+    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,packetHeight,L*.47*width,0,-a,pitch));
    }
   }
   // One compact vertical crown joins the final whorl to the living leader.
