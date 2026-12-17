@@ -56,6 +56,9 @@ public final class GodoneOriginSpawn extends SavedData {
         return true;
     }
     static boolean loaded(ServerLevel l,BlockPos p){return l.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)!=null;}
+    static boolean underRoof(ServerLevel level,BlockPos p){
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING,p.getX(),p.getZ())>p.getY()+1;
+    }
     static boolean safe(ServerLevel l,BlockPos p){
         if(!loaded(l,p)||l.isOutsideBuildHeight(p.above(2))||!l.getWorldBorder().isWithinBounds(p))return false;
         var ground=p.below();var s=l.getBlockState(ground);
@@ -105,7 +108,7 @@ public final class GodoneOriginSpawn extends SavedData {
         if(!(s.getBlock() instanceof BedBlock)||s.getValue(BedBlock.PART)!=BedPart.HEAD||s.getValue(BedBlock.OCCUPIED))return null;
         var poi=l.getPoiManager();
         if(poi.getType(bed).isPresent()&&poi.getFreeTickets(bed)<1)return null;
-        var stand=neighbors(bed,s.getValue(BedBlock.FACING)).stream().filter(p->safe(l,p)&&!l.canSeeSky(p)).findFirst().orElse(null);
+        var stand=neighbors(bed,s.getValue(BedBlock.FACING)).stream().filter(p->safe(l,p)&&underRoof(l,p)).findFirst().orElse(null);
         if(stand==null)return null;
         var claim=SettlementMap.get(l);
         var seen=new HashSet<BlockPos>();var open=new ArrayDeque<BlockPos>();open.add(stand);seen.add(stand);
@@ -130,11 +133,11 @@ public final class GodoneOriginSpawn extends SavedData {
                 if(b.getBlock() instanceof DoorBlock){
                     door=true;var other=q.relative(d);
                     if(!loaded(l,other))return null;
-                    if(safe(l,other)&&!l.canSeeSky(other)&&seen.add(other))open.add(other);
+                    if(safe(l,other)&&underRoof(l,other)&&seen.add(other))open.add(other);
                     continue;
                 }
                 if(safe(l,q)){
-                    if(l.canSeeSky(q))return null;
+                    if(!underRoof(l,q))return null;
                     if(seen.add(q))open.add(q);
                 }
             }

@@ -62,14 +62,14 @@ public final class GodoneOriginFounding {
         if(hi-lo>1||l.isOutsideBuildHeight(new BlockPos(x,hi+4,z)))return null;
         var entry=new BlockPos(x+2,hi+1,z+6);
         if(!l.getWorldBorder().isWithinBounds(entry)||!l.getBlockState(entry).isAir()
-            ||!l.getBlockState(entry.above()).isAir()||!l.canSeeSky(entry)||Math.abs(height(l,entry.getX(),entry.getZ())-entry.getY())>1)return null;
+            ||!l.getBlockState(entry.above()).isAir()||Math.abs(height(l,entry.getX(),entry.getZ())-entry.getY())>1)return null;
         var bounds=new AABB(x,lo,z,x+6,hi+5,z+6);
         if(!l.getEntitiesOfClass(LivingEntity.class,bounds,w->w.isAlive()&&!w.isSpectator()).isEmpty())return null;
         var result=new LinkedHashMap<BlockPos,BlockState>();
         for(int i=0;i<6;i++)for(int j=0;j<6;j++){
             var cell=new BlockPos(x+i,hi,z+j);
             if(!l.getWorldBorder().isWithinBounds(cell))return null;
-            if(!l.canSeeSky(cell.above(4)))return null;
+            if(GodoneOriginSpawn.underRoof(l,cell.above(4)))return null;
             for(int y=0;y<=4;y++)if(!l.getBlockState(cell.above(y)).isAir())return null;
             if(!foundation(l,cell.below())){
                 if(!l.getBlockState(cell.below()).isAir()||!foundation(l,cell.below(2)))return null;
@@ -103,7 +103,7 @@ public final class GodoneOriginFounding {
         var bed=l.getBlockState(h.bed);
         if(!(bed.getBlock() instanceof BedBlock)||bed.getValue(BedBlock.PART)!=BedPart.HEAD||bed.getValue(BedBlock.OCCUPIED))return false;
         var stand=GodoneOriginSpawn.neighbors(h.bed,bed.getValue(BedBlock.FACING)).stream()
-            .anyMatch(q->GodoneOriginSpawn.safe(l,q)&&!l.canSeeSky(q));
+            .anyMatch(q->GodoneOriginSpawn.safe(l,q)&&GodoneOriginSpawn.underRoof(l,q));
         return stand&&h.blocks.values().stream().anyMatch(b->b.getBlock() instanceof DoorBlock&&!b.getValue(DoorBlock.OPEN));
     }
     private static boolean tryFound(ServerLevel l,ChunkPos chunk,String faction,Palette palette){
@@ -111,7 +111,15 @@ public final class GodoneOriginFounding {
         var map=SettlementMap.get(l);
         if(map.settlementAt(chunk).isPresent()||!GodoneOriginSpawn.candidateTowns(l,faction).isEmpty())return false;
         for(int z:new int[]{2,5,8}){
-            var a=plan(l,chunk,1,z,palette);if(a==null)continue;
+            var a=plan(l,chunk,1,z,palette);
+            if(a==null){
+                if(Boolean.getBoolean("godone.qa.birth")&&z==2){
+                    int px=chunk.getMinBlockX()+1,pz=chunk.getMinBlockZ()+z;
+                    int y=height(l,px,pz);var top=new BlockPos(px,y,pz);
+                    LOG.info("GODONE_BIRTH_ROOM_PLAN_FAILED {} {} y={} block={} support={} sky={} floor={}",faction,chunk,y,l.getBlockState(top),foundation(l,top.below()),l.canSeeSky(top),l.getBlockState(top.below()));
+                }
+                continue;
+            }
             
             var touched=new ArrayList<BlockPos>();
             boolean claim=false;
@@ -120,7 +128,10 @@ public final class GodoneOriginFounding {
                     if(!l.getBlockState(edit.getKey()).isAir()||!l.setBlock(edit.getKey(),edit.getValue(),FLAGS))return false;
                     touched.add(edit.getKey());
                 }
-                if(!validateBuilt(l,a)||!map.addTownChunk(faction,chunk))return false;
+                if(!validateBuilt(l,a)||!map.addTownChunk(faction,chunk)){
+                    if(Boolean.getBoolean("godone.qa.birth"))LOG.info("GODONE_BIRTH_ROOM_VERIFY_FAILED {} {} {}",faction,chunk,a.bed);
+                    return false;
+                }
                 claim=true;
                 var first=GodoneOriginSpawn.verifiedHome(l,a.bed,faction,Set.of());
                 if(first==null)LOG.warn("GODONE_ORIGIN_FOUNDED faction={} chunk={} entrance not yet verified",faction,chunk);
