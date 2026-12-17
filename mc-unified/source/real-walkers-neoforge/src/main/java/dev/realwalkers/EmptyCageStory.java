@@ -1,0 +1,176 @@
+package dev.realwalkers;
+
+import java.util.*;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.*;
+import net.minecraft.sounds.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.particles.ParticleTypes;
+import net.neoforged.bus.api.*;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import static net.minecraft.commands.Commands.*;
+import static dev.realwalkers.EmptyCagePlot.*;
+
+@EventBusSubscriber(modid="realwalkers")
+public final class EmptyCageStory extends SavedData {
+ private enum Site{
+  STATION("create:track_station"), CAGE("minecraft:barrel"), MANIFEST("minecraft:lectern"),
+  BANK("minecraft:lectern"), ECHO("minecraft:amethyst_block"), BOARD("minecraft:lectern");
+  final String block;Site(String id){block=id;}
+  boolean matches(BlockState s){return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(block);}
+ }
+ private enum Actor{
+  WITNESS("温棠","机械城检票员","断角会那三个人我只见过一次。列车到站前，银角鹿的影子已经从空笼里走了出来。"),
+  GAO("岑砺","断角会领头人","他见过银角鹿栖息地被拍卖，后来却把自己变成了另一位卖家。"),
+  HE("荷锈","断角会驯养人","她要带走的是活物，不是钱。鹿的脚环上还有她刻下的放生地名字。"),
+  HU("乌汀","断角会契约师","空笼里的回声和银行账页上的回声，是同一道契约。");
+  final String name,role,line;Actor(String n,String r,String l){name=n;role=r;line=l;}
+ }
+ private final EnumMap<Site,BlockPos> sites=new EnumMap<>(Site.class);
+ private final EnumMap<Actor,UUID> actors=new EnumMap<>(Actor.class);
+ private final Map<UUID,Integer> files=new HashMap<>();
+ private int stage;private long since;private UUID train;
+ private static final Factory<EmptyCageStory> FACTORY=new Factory<>(EmptyCageStory::new,EmptyCageStory::load,null);
+ private static EmptyCageStory at(ServerLevel l){return l.getDataStorage().computeIfAbsent(FACTORY,"godone_empty_cage");}
+ private static EmptyCageStory load(CompoundTag t,HolderLookup.Provider regs){
+  var s=new EmptyCageStory();var po=t.getCompound("Sites");var ap=t.getCompound("Cast");
+  for(Site q:Site.values())if(po.contains(q.name()))s.sites.put(q,BlockPos.of(po.getLong(q.name())));
+  for(Actor q:Actor.values())if(ap.hasUUID(q.name()))s.actors.put(q,ap.getUUID(q.name()));
+  var proof=t.getCompound("Evidence");
+  for(String k:proof.getAllKeys())try{s.files.put(UUID.fromString(k),proof.getInt(k)&63);}catch(IllegalArgumentException ignored){}
+  s.stage=Math.clamp(t.getInt("Stage"),0,2);s.since=t.getLong("Since");if(t.hasUUID("Train"))s.train=t.getUUID("Train");return s;
+ }
+ @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider regs){
+  var po=new CompoundTag();sites.forEach((k,v)->po.putLong(k.name(),v.asLong()));t.put("Sites",po);
+  var ap=new CompoundTag();actors.forEach((k,v)->ap.putUUID(k.name(),v));t.put("Cast",ap);
+  var ev=new CompoundTag();files.forEach((k,v)->ev.putInt(k.toString(),v));t.put("Evidence",ev);
+  t.putInt("Stage",stage);t.putLong("Since",since);if(train!=null)t.putUUID("Train",train);return t;
+ }
+ private static void msg(ServerPlayer p,String s){p.sendSystemMessage(Component.literal(s));}
+ private static boolean primary(ServerLevel l){return l.dimension()==net.minecraft.world.level.Level.OVERWORLD;}
+ private static boolean play(ServerPlayer p){return p.gameMode.getGameModeForPlayer()==GameType.SURVIVAL;}
+ private static void used(PlayerInteractEvent.RightClickBlock e){e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);e.getEntity().swing(e.getHand(),true);}
+ private static void used(PlayerInteractEvent.EntityInteract e){e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);e.getEntity().swing(e.getHand(),true);}
+ private static void points(ServerLevel l,BlockPos p,int tone){
+  l.sendParticles(tone==0?ParticleTypes.SOUL:ParticleTypes.ENCHANT,p.getX()+.5,p.getY()+1.1,p.getZ()+.5,15,.28,.36,.28,.03);
+  l.playSound(null,p,SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.BLOCKS,.7f,tone==0?.72f:1.15f);
+ }
+ private static UUID presentTrain(ServerLevel l,BlockPos pos){
+  if(!l.hasChunkAt(pos))return null;var be=l.getBlockEntity(pos);
+  if(be==null||!be.getClass().getName().equals("com.simibubi.create.content.trains.station.StationBlockEntity"))return null;
+  try{
+   var st=be.getClass().getMethod("getStation").invoke(be);if(st==null)return null;
+   var tr=st.getClass().getMethod("getPresentTrain").invoke(st);if(tr==null)return null;
+   Object value=tr.getClass().getField("id").get(tr);return value instanceof UUID id?id:null;
+  }catch(ReflectiveOperationException|LinkageError ignored){return null;}
+ }
+ private boolean ready(ServerLevel l){
+  for(Site site:Site.values()){
+   var pos=sites.get(site);if(pos==null)return false;
+   if(l.hasChunkAt(pos)&&!site.matches(l.getBlockState(pos)))return false;
+  }
+  if(!actors.containsKey(Actor.WITNESS))return false;
+  var station=sites.get(Site.STATION);
+  return station.distSqr(sites.get(Site.CAGE))<=400&&station.distSqr(sites.get(Site.MANIFEST))<=576;
+ }
+ private void begin(ServerLevel l,ServerPlayer p,BlockPos at){
+  if(stage!=0){msg(p,stage==1?"列车上的银角鹿印正发光。":"列车事件已发生。到站台检查空笼和货运簿。");return;}
+  if(!ready(l)){msg(p,"主线未部署：车站、空笼、货运簿、银行账簿、回声石、结案台和检票员必须就位。");return;}
+  var id=presentTrain(l,at);
+  if(id==null){msg(p,"等机械动力的实际列车停靠本站。矿车不会启动这一章。");return;}
+  train=id;since=l.getGameTime();stage=1;setDirty();points(l,at,0);
+  msg(p,"《空笼列车》：车站钟停了一拍。三道人影从刻着银角的封印里闪过。");
+ }
+ @SubscribeEvent public static void tick(ServerTickEvent.Post e){
+  if(e.getServer().getTickCount()%10!=0)return;
+  var l=e.getServer().overworld();var d=at(l);if(d.stage!=1||l.getGameTime()-d.since<75)return;
+  var station=d.sites.get(Site.STATION);if(station==null||!l.hasChunkAt(station))return;
+  var cage=d.sites.get(Site.CAGE);if(cage==null||!Site.CAGE.matches(l.getBlockState(cage)))return;
+  d.stage=2;d.setDirty();points(l,cage,0);
+  for(var entry:d.actors.entrySet())if(entry.getKey()!=Actor.WITNESS&&l.getEntity(entry.getValue()) instanceof Walker npc&&npc.distanceToSqr(Vec3.atCenterOf(cage))<20*20)
+   NpcPerformanceRuntime.play(npc,NpcPerformance.Action.SCAN,NpcPerformance.Mood.STERN,5);
+  for(var p:l.players())if(p.distanceToSqr(Vec3.atCenterOf(station))<28*28)msg(p,"钟声恢复。银角鹿不见了，空笼里只剩三道符印。");
+ }
+ private void add(ServerPlayer p,int bit,String line){
+  int was=files.getOrDefault(p.getUUID(),0), now=record(was,bit);
+  if(now!=was){files.put(p.getUUID(),now);setDirty();}
+  msg(p,line);
+  if(!readyForBank(was)&&readyForBank(now))msg(p,"三份线索互证：断角会不是图箱里的钱。去机械城银行，查银角鹿被写进了哪张契约。");
+ }
+ @SubscribeEvent(priority=EventPriority.HIGH) public static void click(PlayerInteractEvent.RightClickBlock e){
+  if(!(e.getEntity() instanceof ServerPlayer p)||!(e.getLevel() instanceof ServerLevel l)||!primary(l)||!play(p)||
+   e.getHand()!=InteractionHand.MAIN_HAND||!p.isShiftKeyDown()||!p.getMainHandItem().isEmpty())return;
+  var d=at(l);var q=e.getPos();
+  var site=d.sites.entrySet().stream().filter(v->v.getValue().equals(q)&&v.getKey().matches(l.getBlockState(q))).map(Map.Entry::getKey).findFirst().orElse(null);
+  if(site==null)return;used(e);
+  if(site==Site.STATION){d.begin(l,p,q);return;}
+  if(d.stage!=2){msg(p,"这一处还没有案情。");return;}
+  int proof=d.files.getOrDefault(p.getUUID(),0);
+  if((site==Site.BANK||site==Site.ECHO||site==Site.BOARD)&&!readyForBank(proof)){msg(p,"先核对列车上的符印、货运簿和检票员证词。");return;}
+  switch(site){
+   case CAGE->{points(l,q,0);d.add(p,SEAL,"空笼的银角封印：三枚印记分别署名岑砺、荷锈、乌汀。被带走的不是现款。");}
+   case MANIFEST->d.add(p,EmptyCagePlot.MANIFEST,"货运簿：车上交接的是活着的银角鹿。付款栏盖的是银行的兽契印。");
+   case BANK->d.add(p,BANK_LEDGER,"《空白金库》：账簿显示银角鹿的契约被转卖。银行所谓失窃的，是一页会记得签名的魔法账纸。");
+   case ECHO->{points(l,q,1);d.add(p,BANK_ECHO,"回声石重现了两个签名：兽契转卖不是检票员做的；银行出具的收据和乌汀的副本对不上。");}
+   case BOARD->{if(record(proof,CLOSED)==proof&&(proof&CLOSED)==0){msg(p,"结案前还要亲自对照银行账簿和回声石。");return;}
+    d.add(p,CLOSED,"结案：确认断角会带走银角鹿；另立案调查银行转卖兽契。温棠不因这一案被列为嫌疑人。");}
+   default->{}
+  }
+ }
+ @SubscribeEvent(priority=EventPriority.HIGH) public static void witness(PlayerInteractEvent.EntityInteract e){
+  if(!(e.getEntity() instanceof ServerPlayer p)||!(e.getLevel() instanceof ServerLevel l)||!primary(l)||!play(p)||
+    e.getHand()!=InteractionHand.MAIN_HAND||!p.isShiftKeyDown()||!p.getMainHandItem().isEmpty())return;
+  var d=at(l);if(d.stage!=2||d.actors.isEmpty()||!p.hasLineOfSight(e.getTarget())||p.distanceToSqr(e.getTarget())>16)return;
+  for(var pair:d.actors.entrySet())if(pair.getValue().equals(e.getTarget().getUUID())){
+   var a=pair.getKey();used(e);
+   if(e.getTarget() instanceof Walker npc)NpcPerformanceRuntime.play(npc,NpcPerformance.Action.EXPLAIN,NpcPerformance.Mood.CONCERNED,3);
+   if(a==Actor.WITNESS)d.add(p,TESTIMONY,a.name+"（"+a.role+"）："+a.line);else if(readyForBank(d.files.getOrDefault(p.getUUID(),0)))msg(p,a.name+"（"+a.role+"）："+a.line);
+   else msg(p,"对方不愿开口。先核对车站证据。");
+   return;
+  }
+ }
+ private static int bindSite(ServerPlayer p,String name){
+  if(!primary(p.serverLevel()))return 0;var l=p.serverLevel();var d=at(l);
+  if(d.stage!=0){msg(p,"已经开案，不能移动证据场所。");return 0;}
+  final Site kind;try{kind=Site.valueOf(name.toUpperCase(Locale.ROOT));}catch(IllegalArgumentException x){msg(p,"未知场所。");return 0;}
+  var eyes=p.getEyePosition();var hit=l.clip(new ClipContext(eyes,eyes.add(p.getViewVector(1).scale(5)),ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
+  if(hit.getType()!=HitResult.Type.BLOCK||!kind.matches(l.getBlockState(hit.getBlockPos()))){msg(p,"请看向五格内的 "+kind.block);return 0;}
+  var q=hit.getBlockPos();if(d.sites.entrySet().stream().anyMatch(v->v.getKey()!=kind&&q.equals(v.getValue()))){msg(p,"不同证据不能复用同一个方块。");return 0;}
+  d.sites.put(kind,q.immutable());d.setDirty();msg(p,"主线场所已登记 "+kind+" "+q.toShortString());return 1;
+ }
+ private static int bindActor(ServerPlayer p,String name,Entity entity){
+  if(!primary(p.serverLevel())||!(entity instanceof Walker)||p.distanceToSqr(entity)>64)return 0;
+  final Actor a;try{a=Actor.valueOf(name.toUpperCase(Locale.ROOT));}catch(IllegalArgumentException x){return 0;}
+  var d=at(p.serverLevel());
+  if(d.stage!=0||d.actors.entrySet().stream().anyMatch(v->v.getKey()!=a&&v.getValue().equals(entity.getUUID())))return 0;
+  d.actors.put(a,entity.getUUID());d.setDirty();msg(p,a.name+"（"+a.role+"）已选角。");return 1;
+ }
+ @SubscribeEvent public static void command(RegisterCommandsEvent e){
+  e.getDispatcher().register(literal("godonestory")
+   .then(literal("status").requires(s->s.getEntity() instanceof ServerPlayer).executes(c->{
+    var p=c.getSource().getPlayerOrException();var d=at(p.server.overworld());
+    int proof=d.files.getOrDefault(p.getUUID(),0);msg(p,"《空笼列车》已核实 "+Integer.bitCount(proof&TRAIN)+"/3；《空白金库》 "+Integer.bitCount(proof&(BANK_LEDGER|BANK_ECHO))+"/2。"+
+     ((proof&CLOSED)!=0?" 已结案。":""));return 1;
+   }))
+   .then(literal("site").requires(s->s.hasPermission(2)).then(argument("site",StringArgumentType.word())
+    .suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(Arrays.stream(Site.values()).map(v->v.name().toLowerCase(Locale.ROOT)),b))
+    .executes(c->bindSite(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"site")))))
+   .then(literal("cast").requires(s->s.hasPermission(2)).then(argument("role",StringArgumentType.word())
+    .suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(Arrays.stream(Actor.values()).map(v->v.name().toLowerCase(Locale.ROOT)),b))
+    .then(argument("npc",EntityArgument.entity()).executes(c->bindActor(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"role"),EntityArgument.getEntity(c,"npc")))))));
+ }
+}
