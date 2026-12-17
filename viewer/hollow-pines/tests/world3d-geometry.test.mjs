@@ -27,6 +27,33 @@ test('the procedural environment uses finite real geometry, dynamic world anchor
     for (const value of object.geometry.attributes.position.array) assert(Number.isFinite(value));
   });
   assert(meshes > 30 && instances > world.trees.length, 'world has batched 3D vegetation');
+  // The view-only horizon continues the real heightfield in both quality tiers.
+  // It must not silently become walkable or part of mouse terrain picking.
+  const apron=environment.group.getObjectByName('forest-horizon-apron');
+  assert(apron && apron.parent===environment.terrain.parent);
+  assert(!environment.terrain.getObjectByName('forest-horizon-apron'));
+  const horizon=apron.getObjectByName('horizon-heightfield');
+  assert.equal(horizon.castShadow,false);
+  assert.equal(horizon.material.map.wrapS,THREE.MirroredRepeatWrapping);
+  const halfW=world.width*assets.SCALE/2,halfD=world.height*assets.SCALE/2;
+  const down=new THREE.Vector3(0,-1,0);
+  for(const software of [false,true]){
+    environment.setQuality({software});
+    environment.group.updateMatrixWorld(true);
+    for(const [x,z] of [[-halfW,-halfD],[-halfW+16,-halfD],[halfW,halfD],[halfW,halfD-8]]){
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,30,z),down,0,60);
+      const inside=ray.intersectObjects(environment.terrain.children,false);
+      const outside=ray.intersectObject(horizon,false);
+      assert(inside.length&&outside.length,'seam covered by both actual meshes');
+      assert(Math.abs(inside[0].point.y-outside[0].point.y)<1e-4,'no height discontinuity at seam vertex');
+    }
+    for(const [x,z] of [[-halfW-10,0],[halfW+10,0],[0,-halfD-10],[0,halfD+10],[-halfW-10,-halfD-10]]){
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,30,z),down,0,60);
+      assert.equal(ray.intersectObjects(environment.terrain.children,false).length,0,'outside remains excluded from terrain aiming');
+      assert(ray.intersectObject(horizon,false).length,'view-only ground covers side and corner');
+    }
+  }
+  environment.setQuality({software:false});
   const cabin = environment.cabins[0];
   assert(Math.abs(cabin.deckHeight - world.buildings[0].foundationHeight - .12) < 1e-9);
   // Probe the actual rendered cabin geometry, not just the dimensions of its recipe.

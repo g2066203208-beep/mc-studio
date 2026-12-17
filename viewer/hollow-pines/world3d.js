@@ -282,7 +282,30 @@ function groundMesh(group,world,mats){
   for(let i=0;i<p.count;i++){const wx=p.getX(i)+cx,wz=p.getZ(i)+cz,x=wx/SCALE+world.width/2,y=wz/SCALE+world.height/2,hit=pathDistance(world,x,y),n=noise(x/120,y/120,world.seed);p.setXYZ(i,wx,height(world,x,y),wz);color.setRGB(.29+n*.22,.40+n*.22,.27+n*.19);const path=clamp(1-hit/27,0,1);color.lerp(new THREE.Color(.48,.39,.28),path*.72);if(insideBuilding(world,x,y))color.setRGB(.29,.31,.25);colors.set([color.r,color.g,color.b],i*3);const e=5;normal.set((height(world,x-e,y)-height(world,x+e,y))/(2*e*SCALE),1,(height(world,x,y-e)-height(world,x,y+e))/(2*e*SCALE)).normalize();normals.set(normal.toArray(),i*3);geo.attributes.uv.setXY(i,(wx+width/2)/width,(depth/2-wz)/depth);}
   geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setAttribute('normal',new THREE.BufferAttribute(normals,3));geo.computeBoundingSphere();return geo;
  }
- for(let x=-width/2;x<width/2-.01;x+=size)for(let z=-depth/2;z<depth/2-.01;z+=size){const w=Math.min(size,width/2-x),d=Math.min(size,depth/2-z),cx=x+w/2,cz=z+d/2,geo=chunk(cx,cz,w,d,12),low=chunk(cx,cz,w,d,6),mesh=new THREE.Mesh(geo,terrainMaterial);mesh.receiveShadow=true;mesh.userData.role='terrain';mesh.userData.nativeGeometry=geo;mesh.userData.lowGeometry=low;mesh.userData.nativeMaterial=terrainMaterial;terrain.add(mesh);}return terrain;
+ for(let x=-width/2;x<width/2-.01;x+=size)for(let z=-depth/2;z<depth/2-.01;z+=size){const w=Math.min(size,width/2-x),d=Math.min(size,depth/2-z),cx=x+w/2,cz=z+d/2,geo=chunk(cx,cz,w,d,12),low=chunk(cx,cz,w,d,6),mesh=new THREE.Mesh(geo,terrainMaterial);mesh.receiveShadow=true;mesh.userData.role='terrain';mesh.userData.nativeGeometry=geo;mesh.userData.lowGeometry=low;mesh.userData.nativeMaterial=terrainMaterial;terrain.add(mesh);}
+ // The playable heightfield used to end abruptly within the camera frustum,
+ // exposing bright sky below the forest. Continue the same seeded elevation
+ // outside the simulation rectangle; this decorative terrain is deliberately
+ // a sibling of the raycast group, so it cannot extend movement or aiming.
+ const apron=new THREE.Group();apron.name='forest-horizon-apron';group.add(apron);
+ const pad=48;
+ // Reflect edge texels beyond the map instead of smearing one border pixel.
+ // Interior UVs remain unchanged; the same material and elevation meet at the seam.
+ terrainMaterial.map.wrapS=terrainMaterial.map.wrapT=THREE.MirroredRepeatWrapping;
+ terrainMaterial.map.needsUpdate=true;
+ const edges=extent=>{const a=[-extent/2];for(let v=-extent/2+size;v<extent/2-.01;v+=size)a.push(v);a.push(extent/2);return [a[0]-pad,...a,a[a.length-1]+pad];};
+ const xs=edges(width),zs=edges(depth),highParts=[],lowParts=[];
+ for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
+  if(i>0&&i<xs.length-2&&j>0&&j<zs.length-2)continue;
+  const w=xs[i+1]-xs[i],d=zs[j+1]-zs[j],cx=xs[i]+w/2,cz=zs[j]+d/2;
+  for(const [parts,segments] of [[highParts,12],[lowParts,6]]){
+   const geo=chunk(cx,cz,w,d,segments),unindexed=geo.toNonIndexed();geo.dispose();parts.push(unindexed);
+  }
+ }
+ const high=merge(highParts),low=merge(lowParts),backdrop=new THREE.Mesh(high,terrainMaterial);
+ backdrop.name='horizon-heightfield';backdrop.receiveShadow=true;backdrop.castShadow=false;
+ backdrop.userData.nativeGeometry=high;backdrop.userData.lowGeometry=low;apron.add(backdrop);
+ return terrain;
 }
 function vegetation(group,world,mats,wind){const r=random(world.seed+441),grass=[],ferns=[],pebbles=[],twigs=[],puddles=[];const blades=[];for(let j=0;j<7;j++){const a=j*2.4,x=Math.cos(a)*.1,z=Math.sin(a)*.1,h=.17+r()*.24,w=.025+r()*.022;const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.Float32BufferAttribute([x-w,0,z,x+w,0,z,x+Math.sin(a)*.15,h,z+Math.cos(a)*.12],3));geom.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,.5,1],2));geom.computeVertexNormals();blades.push(geom);}const grassGeo=merge(blades),grassMat=windMaterial(new THREE.MeshLambertMaterial({color:0x87aa60,side:THREE.DoubleSide}),.07);wind.push(grassMat.userData.windUniform);const fernParts=[];for(let stem=0;stem<6;stem++){const a=stem*TAU/6,len=.36+r()*.24;for(let i=1;i<12;i++){const t=i/12,xx=Math.sin(a)*len*t,zz=Math.cos(a)*len*t,yy=Math.sin(t*PI*.78)*.3,w=(1-t)*.15;for(const side of[-1,1]){const geo=new THREE.BufferGeometry(),dx=Math.cos(a)*w*side,dz=-Math.sin(a)*w*side;geo.setAttribute('position',new THREE.Float32BufferAttribute([xx,yy,zz,xx+dx+Math.sin(a)*.035,yy-.015,zz+dz+Math.cos(a)*.035,xx+Math.sin(a)*.035,yy+.012,zz+Math.cos(a)*.035],3));geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,.5,1],2));geo.computeVertexNormals();fernParts.push(geo);}}}const fernGeo=merge(fernParts),fernMat=windMaterial(new THREE.MeshLambertMaterial({color:0x75a573,side:THREE.DoubleSide}),.035);wind.push(fernMat.userData.windUniform);
  for(let i=0;i<7200;i++){const x=20+r()*(world.width-40),y=20+r()*(world.height-40),path=pathDistance(world,x,y),b=insideBuilding(world,x,y,15);if(b||path<-7||r()>.64||noise(x/95,y/95,world.seed)<.38)continue;const p=position(world,x,y),s=.45+r()*.8;grass.push({matrix:matrix(p.x,p.y,p.z,s,s,s,0,r()*TAU,0),color:new THREE.Color([0xf3e5a7,0xc1dea0,0xa0cba2,0xe0dda0][Math.floor(r()*4)])});if(i%8===0&&path>12)ferns.push({matrix:matrix(p.x,p.y+.015,p.z,.65+r()*.6,.8+r()*.4,.65+r()*.6,0,r()*TAU,0)});if(i%15===0)pebbles.push({matrix:matrix(p.x,p.y-.015,p.z,.1+r()*.14,.07+r()*.1,.1+r()*.2,0,r()*TAU,0)});}

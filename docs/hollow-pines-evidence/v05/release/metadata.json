@@ -1,0 +1,37 @@
+{
+  "runId": 49993204896,
+  "runUrl": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49993204896",
+  "artifactId": 17088566084,
+  "artifactUrl": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49993204896/artifacts/17088566084",
+  "artifactSha256": "8998d117456b8a283ca9081147bbc571c0f644aea994cd7719d86f0e54d9c9cf",
+  "sourceSha": "2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+  "sourceTreeSha": "07208a7fec3993d370e5bcc5ba74ac45f7cb380e",
+  "publicUrl": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/",
+  "liveBuildInfo": {
+    "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/build-info.json?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+    "method": "Direct live cloud-browser accessibility observation; observed fields transcribed, not a byte-for-byte HTTP archive",
+    "observationRecordedAt": "2026-12-17 06:44:47 UTC",
+    "observed": {
+      "version": "0.5.0",
+      "releaseId": "2c677fa9c9da",
+      "commit": "2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "three": "0.180.0",
+      "peerjs": "1.5.5",
+      "addons": [
+        "postprocessing/Pass.js"
+      ]
+    }
+  },
+  "jobs": {
+    "route": "success",
+    "hollowQuick": "success",
+    "deploy": "success",
+    "fullBuild": "skipped",
+    "werewolfQuick": "skipped"
+  },
+  "preservedFiles": 16215,
+  "preservedBytes": 64566584,
+  "nodeTests": 24,
+  "browserChecks": 81,
+  "motionFrames": 22
+}

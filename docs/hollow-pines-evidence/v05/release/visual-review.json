@@ -1,0 +1,4120 @@
+{
+  "scope": "Actual WebGL captures, controlled art-review state. Not a campaign or subjective art pass.",
+  "source": "2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+  "environment": "GitHub Actions Chromium SwiftShader",
+  "captures": [
+    {
+      "file": "pixel-day.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1129,
+          "y": 921,
+          "elevation": 1.9650802193586392,
+          "angle": 1.55,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.5166666666666666,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 3.4,
+        "frameMs": 298,
+        "drawCalls": 172,
+        "triangles": 163801,
+        "geometries": 125,
+        "textures": 21,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.028
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8599999999999999,
+        "distance": 18,
+        "targetYaw": -0.52,
+        "targetPitch": 0.86,
+        "targetDistance": 18
+      },
+      "camera": [
+        -8.667257970232066,
+        16.136057704668147,
+        11.589626719088763
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            -0.0002160254308017362,
+            0.14842953701540446
+          ],
+          "left": [
+            0.07500000000000001,
+            0.05890862720348769,
+            0.46108633839812607
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "pixel-night.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1129,
+          "y": 921,
+          "elevation": 1.9650802193586392,
+          "angle": 1.55,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.5166666666666666,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 23,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 4,
+        "frameMs": 253,
+        "drawCalls": 357,
+        "triangles": 439103,
+        "geometries": 133,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 23,
+          "phase": "night",
+          "daylight": 0.029,
+          "rain": 0,
+          "threat": 0.826
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8599999999999999,
+        "distance": 18,
+        "targetYaw": -0.52,
+        "targetPitch": 0.86,
+        "targetDistance": 18
+      },
+      "camera": [
+        -8.667257970232066,
+        16.136057704668147,
+        11.589626719088763
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            -0.005668560440079434,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.05345609219420999,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "pixel-day-shadow-diagnostic.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1129,
+          "y": 921,
+          "elevation": 1.9650802193586392,
+          "angle": 1.55,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.5166666666666666,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 3.9,
+        "frameMs": 254,
+        "drawCalls": 172,
+        "triangles": 163801,
+        "geometries": 133,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 0.992,
+          "rain": 0,
+          "threat": 0.046
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8599999999999999,
+        "distance": 18,
+        "targetYaw": -0.52,
+        "targetPitch": 0.86,
+        "targetDistance": 18
+      },
+      "camera": [
+        -8.667257970232066,
+        16.136057704668147,
+        11.589626719088763
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            0.000997455708435263,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.06012210834272469,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "survivor-closeup.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1129,
+          "y": 921,
+          "elevation": 1.9650802193586392,
+          "angle": 1.55,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.5166666666666666,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 4.3,
+        "frameMs": 234,
+        "drawCalls": 313,
+        "triangles": 383137,
+        "geometries": 133,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 0.997,
+          "rain": 0,
+          "threat": 0.042
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200027083368366,
+        "distance": 13.002858489079678,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -7.2312212669052345,
+        11.998454076888478,
+        9.105401059795106
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            -0.005923185989713545,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.05320146664457588,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-canopy-before.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "axe",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 14.250000000000023,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 5.833333333333318,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 5.8,
+        "frameMs": 173,
+        "drawCalls": 69,
+        "triangles": 72628,
+        "geometries": 195,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200000000000001,
+        "distance": 13,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.9522344795743365,
+        12.063865973580437,
+        -22.661084273017522
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "axe-ready",
+        "locomotion": 3.747984475753222e-22,
+        "phase": 7.602218385134864,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.11794492471049206,
+            0.013612740460913417,
+            0.29730052957149655
+          ],
+          "left": [
+            0.05670710173543262,
+            0.21810569740084174,
+            0.34787285005652013
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-canopy-after.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "axe",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 14.250000000000023,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 5.833333333333318,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 6.4,
+        "frameMs": 155,
+        "drawCalls": 69,
+        "triangles": 72628,
+        "geometries": 195,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.82,
+        "distance": 13,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.951117959498081,
+        12.061457767262267,
+        -22.663034315820347
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "axe-ready",
+        "locomotion": 8.217893190168495e-29,
+        "phase": 7.602218385134864,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.11794492471049206,
+            0.02050276621667095,
+            0.29730052957149655
+          ],
+          "left": [
+            0.05670710173543262,
+            0.22499572315659927,
+            0.34787285005652013
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-night-off.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "axe",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 14.250000000000023,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 5.833333333333318,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 23,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 6.1,
+        "frameMs": 164,
+        "drawCalls": 70,
+        "triangles": 72628,
+        "geometries": 203,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 23,
+          "phase": "night",
+          "daylight": 0.029,
+          "rain": 0,
+          "threat": 0.827
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.82,
+        "distance": 13,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.95111738322565,
+        12.06145652430844,
+        -22.663035322301045
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "axe-ready",
+        "locomotion": 2.813294186733913e-53,
+        "phase": 7.602218385134864,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.11794492471049206,
+            0.013434866909603202,
+            0.29730052957149655
+          ],
+          "left": [
+            0.05670710173543262,
+            0.21792782384953152,
+            0.34787285005652013
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-night-on.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "axe",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 14.250000000000023,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 5.833333333333318,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 23,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 6.1,
+        "frameMs": 164,
+        "drawCalls": 70,
+        "triangles": 72628,
+        "geometries": 203,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 23,
+          "phase": "night",
+          "daylight": 0.02,
+          "rain": 0,
+          "threat": 0.834
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.82,
+        "distance": 13,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.95111738322565,
+        12.06145652430844,
+        -22.663035322301045
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "axe-ready",
+        "locomotion": 4.364598883100409e-55,
+        "phase": 7.602218385134864,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.11794492471049206,
+            0.014598078545974988,
+            0.29730052957149655
+          ],
+          "left": [
+            0.05670710173543262,
+            0.2190910354859033,
+            0.34787285005652013
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-landscape-low-off.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.08333333333333333,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 2.5,
+        "frameMs": 393,
+        "drawCalls": 74,
+        "triangles": 37676,
+        "geometries": 137,
+        "textures": 22,
+        "resolution": [
+          844,
+          390
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 1,
+        "quality": "low",
+        "tier": "low",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.035
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200000000303667,
+        "distance": 13.000000403551354,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.952744121580273,
+        12.069209597518615,
+        -22.67251476778609
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 73.38403101444618
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            -0.006048600982172525,
+            0.14842953836559722
+          ],
+          "left": [
+            0.07500000000000001,
+            0.05307605743416331,
+            0.46108633865491067
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-landscape-low-on.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.08333333333333333,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 3,
+        "frameMs": 332,
+        "drawCalls": 74,
+        "triangles": 37676,
+        "geometries": 137,
+        "textures": 22,
+        "resolution": [
+          844,
+          390
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 1,
+        "quality": "low",
+        "tier": "low",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.037
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200000000003373,
+        "distance": 13.000000012186195,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.952555365883158,
+        12.068802431414142,
+        -22.672843493487065
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 73.38403101444618
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            -0.005902410672947098,
+            0.1484295383655972
+          ],
+          "left": [
+            0.07500000000000001,
+            0.05322224774338874,
+            0.4610863386549106
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-portrait-low-off.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.49999999999999994,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 3.2,
+        "frameMs": 314,
+        "drawCalls": 64,
+        "triangles": 29098,
+        "geometries": 130,
+        "textures": 20,
+        "resolution": [
+          195,
+          422
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "low",
+        "tier": "low",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.035
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200000000303393,
+        "distance": 13.000000403268967,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.951483461214278,
+        12.062547003249403,
+        -22.66356548967049
+      ],
+      "cameraProjection": {
+        "vertical": 56.7000574731526,
+        "horizontal": 28.00000000000001
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            -0.00629387783070709,
+            0.14842953630173572
+          ],
+          "left": [
+            0.07500000000000001,
+            0.0528307722484839,
+            0.4610863381676366
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "outdoor-portrait-low-on.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "shotgun",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 0,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 0.49999999999999994,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 3.8,
+        "frameMs": 266,
+        "drawCalls": 64,
+        "triangles": 29098,
+        "geometries": 130,
+        "textures": 20,
+        "resolution": [
+          195,
+          422
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "low",
+        "tier": "low",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.037
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.820000000000337,
+        "distance": 13.000000012177669,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.951294797805174,
+        12.062140036347351,
+        -22.66389405518244
+      ],
+      "cameraProjection": {
+        "vertical": 56.7000574731526,
+        "horizontal": 28.00000000000001
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0,
+        "phase": 0,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            -0.005444068150267364,
+            0.14842953630173572
+          ],
+          "left": [
+            0.07500000000000001,
+            0.053680581928923624,
+            0.4610863381676366
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "forest-review-day.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "axe",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 14.250000000000023,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 5.833333333333318,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 5,
+        "frameMs": 201,
+        "drawCalls": 69,
+        "triangles": 72628,
+        "geometries": 203,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200000000000001,
+        "distance": 13,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.95111738322565,
+        12.061456524308436,
+        -22.66303532230104
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "axe-ready",
+        "locomotion": 1.4078086295812634e-249,
+        "phase": 7.602218385134864,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.11794492471049206,
+            0.013592923740063725,
+            0.29730052957149655
+          ],
+          "left": [
+            0.05670710173543262,
+            0.21808588067999202,
+            0.34787285005652013
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "forest-review-day-neutral-diagnostic.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "axe",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 14.250000000000023,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 5.833333333333318,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 15,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 6.1,
+        "frameMs": 165,
+        "drawCalls": 69,
+        "triangles": 72628,
+        "geometries": 203,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200000000000001,
+        "distance": 13,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.95111738322565,
+        12.061456524308436,
+        -22.66303532230104
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "axe-ready",
+        "locomotion": 2.184101471244311e-251,
+        "phase": 7.602218385134864,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.11794492471049206,
+            0.013853396163858125,
+            0.29730052957149655
+          ],
+          "left": [
+            0.05670710173543262,
+            0.21834635310378642,
+            0.34787285005652013
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    },
+    {
+      "file": "forest-review-night.png",
+      "state": {
+        "time": 0,
+        "seed": 73013,
+        "player": {
+          "id": "local",
+          "name": "幸存者",
+          "x": 1174.2660103382802,
+          "y": 133.91356152417626,
+          "elevation": 1.9650802193586392,
+          "angle": 0.52,
+          "hp": 100,
+          "maxHp": 100,
+          "stamina": 100,
+          "maxStamina": 100,
+          "ammo": 2,
+          "maxAmmo": 2,
+          "reserve": 18,
+          "medkits": 2,
+          "flares": 2,
+          "light": true,
+          "weapon": "axe",
+          "alive": true,
+          "downed": false,
+          "reviveProgress": 0,
+          "reload": 0,
+          "cooldown": 0,
+          "hurt": 0,
+          "step": 14.250000000000023,
+          "score": 0,
+          "_buttons": {
+            "interact": false,
+            "reload": false,
+            "useMed": false,
+            "flashlight": false
+          },
+          "lastSeen": 5.833333333333318,
+          "safeUntil": 12,
+          "extracted": false
+        },
+        "cycle": {
+          "secondsPerDay": 720,
+          "startHour": 23,
+          "weatherPeriod": 240
+        }
+      },
+      "renderer": {
+        "fps": 6.4,
+        "frameMs": 157,
+        "drawCalls": 188,
+        "triangles": 294960,
+        "geometries": 203,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 23,
+          "phase": "night",
+          "daylight": 0,
+          "rain": 0,
+          "threat": 0.85
+        }
+      },
+      "view": {
+        "yaw": -0.52,
+        "pitch": 0.8200000000000001,
+        "distance": 13,
+        "targetYaw": -0.52,
+        "targetPitch": 0.82,
+        "targetDistance": 13
+      },
+      "camera": [
+        -4.95111738322565,
+        12.061456524308436,
+        -22.66303532230104
+      ],
+      "cameraProjection": {
+        "vertical": 38,
+        "horizontal": 57.7028635254536
+      },
+      "pose": {
+        "action": "axe-ready",
+        "locomotion": 1.244053131960053e-253,
+        "phase": 7.602218385134864,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.11794492471049206,
+            0.01671219095821007,
+            0.29730052957149655
+          ],
+          "left": [
+            0.05670710173543262,
+            0.2212051478981384,
+            0.34787285005652013
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0,
+        "clock": "simulation",
+        "discontinuous": false
+      }
+    }
+  ],
+  "motion": [
+    {
+      "file": "motion/walk-00.png",
+      "time": 0.16666666666666666,
+      "action": "walk",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1061.599377045035,
+        "y": 882.4089759608033,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0,
+        "hurt": 0,
+        "step": 1.4999999999999998,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 0.16666666666666666,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0.6321205588285329,
+        "phase": 0.6553355502536018,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            0.00009579436372958439,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.05922044699801901,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 103.99999999999594,
+        "seconds": 0.16666666666666666,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.8,
+        "frameMs": 206,
+        "drawCalls": 152,
+        "triangles": 151531,
+        "geometries": 140,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.01,
+          "phase": "day",
+          "daylight": 0.999,
+          "rain": 0,
+          "threat": 0.041
+        }
+      },
+      "wallTime": 43322.399999999965
+    },
+    {
+      "file": "motion/walk-01.png",
+      "time": 0.41666666666666663,
+      "action": "walk",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1084.1626757166525,
+        "y": 895.3278595447408,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0,
+        "hurt": 0,
+        "step": 3.7499999999999987,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 0.41666666666666663,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0.8646647167633532,
+        "phase": 1.551755576514278,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            0.0006099403120760488,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.059734592946365475,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 103.9999999999959,
+        "seconds": 0.24999999999999997,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.8,
+        "frameMs": 265,
+        "drawCalls": 324,
+        "triangles": 388089,
+        "geometries": 140,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.01,
+          "phase": "day",
+          "daylight": 0.999,
+          "rain": 0,
+          "threat": 0.041
+        }
+      },
+      "wallTime": 43604.29999999999
+    },
+    {
+      "file": "motion/walk-02.png",
+      "time": 0.6666666666666671,
+      "action": "walk",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1106.72597438827,
+        "y": 908.2467431286783,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0,
+        "hurt": 0,
+        "step": 6.0000000000000036,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 0.6666666666666671,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0.9502129316320975,
+        "phase": 2.536865625083546,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            0.001026884134955039,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.060151536769244465,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 103.99999999999572,
+        "seconds": 0.25000000000000044,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.8,
+        "frameMs": 267,
+        "drawCalls": 157,
+        "triangles": 154458,
+        "geometries": 140,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.02,
+          "phase": "day",
+          "daylight": 0.999,
+          "rain": 0,
+          "threat": 0.041
+        }
+      },
+      "wallTime": 43828.79999999999
+    },
+    {
+      "file": "motion/walk-03.png",
+      "time": 0.8833333333333344,
+      "action": "walk",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1126.2808332370053,
+        "y": 919.4431089014241,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0,
+        "hurt": 0,
+        "step": 7.950000000000008,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 0.8833333333333344,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0.9816843611112254,
+        "phase": 3.5546029094971807,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            0.001333153287378805,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.06045780592166823,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 103.99999999999567,
+        "seconds": 0.21666666666666734,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.8,
+        "frameMs": 260,
+        "drawCalls": 158,
+        "triangles": 154575,
+        "geometries": 140,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.03,
+          "phase": "day",
+          "daylight": 0.999,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 44032.79999999999
+    },
+    {
+      "file": "motion/walk-04.png",
+      "time": 1.0666666666666678,
+      "action": "walk",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1142.827252262858,
+        "y": 928.9169568629783,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0,
+        "hurt": 0,
+        "step": 9.600000000000012,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 1.0666666666666678,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0.9932620530008746,
+        "phase": 4.584343083200212,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            0.0015188514123146007,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.06064350404660403,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 103.99999999999588,
+        "seconds": 0.18333333333333335,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.9,
+        "frameMs": 253,
+        "drawCalls": 319,
+        "triangles": 386013,
+        "geometries": 140,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.04,
+          "phase": "day",
+          "daylight": 0.999,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 44299.29999999999
+    },
+    {
+      "file": "motion/walk-05.png",
+      "time": 1.3166666666666669,
+      "action": "walk",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1165.3905509344756,
+        "y": 941.8358404469158,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "shotgun",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0,
+        "hurt": 0,
+        "step": 11.850000000000017,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 1.3166666666666669,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "carry",
+        "locomotion": 0.9975212478232964,
+        "phase": 5.6184988731074705,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.135,
+            0.0015779781178520136,
+            0.1484295369342507
+          ],
+          "left": [
+            0.07500000000000001,
+            0.06070263075214144,
+            0.4610863383169723
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 103.99999999999629,
+        "seconds": 0.2499999999999991,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.9,
+        "frameMs": 253,
+        "drawCalls": 156,
+        "triangles": 157071,
+        "geometries": 140,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.04,
+          "phase": "day",
+          "daylight": 0.999,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 44507.899999999965
+    },
+    {
+      "file": "motion/axe-00.png",
+      "time": 1.9833333333333312,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.4366666666666663,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 1.9833333333333312,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 0.000016690784394706466,
+        "phase": 7.602208314747627,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.07310613612020854,
+            -0.006053984636568865,
+            0.22366468307490112
+          ],
+          "left": [
+            0.08300806078581852,
+            0.14776132465576125,
+            0.37976658093402843
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.1999999999999993,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.8,
+        "frameMs": 207,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.07,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 47499.29999999999
+    },
+    {
+      "file": "motion/axe-01.png",
+      "time": 2.2333333333333303,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.18666666666666637,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 2.2333333333333303,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 0.000006140196435837645,
+        "phase": 7.602214680446312,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.0617573979470284,
+            -0.004109778592396918,
+            0.23550926427334654
+          ],
+          "left": [
+            0.08538221043573252,
+            0.1600665350477495,
+            0.37908156757173983
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2499999999999991,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.7,
+        "frameMs": 274,
+        "drawCalls": 313,
+        "triangles": 398629,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.07,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 47798.79999999999
+    },
+    {
+      "file": "motion/axe-02.png",
+      "time": 2.4833333333333294,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.5699999999999998,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 2.4833333333333294,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 0.000002258852033498835,
+        "phase": 7.602217022255987,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.10845179701605134,
+            0.04676477090023268,
+            0.34108535974630494
+          ],
+          "left": [
+            0.048014453651984264,
+            0.25340286932894207,
+            0.2989780705333803
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2499999999999991,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.7,
+        "frameMs": 272,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.08,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 48020.69999999995
+    },
+    {
+      "file": "motion/axe-03.png",
+      "time": 2.6999999999999953,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.353333333333333,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 2.6999999999999953,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 8.309852237725277e-7,
+        "phase": 7.6022178837596215,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.05996313591438548,
+            -0.0030708800317148233,
+            0.22356675404778828
+          ],
+          "left": [
+            0.09837107725818678,
+            0.14454403188939668,
+            0.3812362432340402
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2166666666666659,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.8,
+        "frameMs": 265,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.09,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 48228.59999999998
+    },
+    {
+      "file": "motion/axe-04.png",
+      "time": 2.8999999999999946,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.15333333333333304,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 2.8999999999999946,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 3.057023797431634e-7,
+        "phase": 7.602218200689097,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.06788376686821393,
+            -0.005225124165995437,
+            0.2429935283316712
+          ],
+          "left": [
+            0.08055011581869413,
+            0.16763689351272534,
+            0.3774676390307433
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.1999999999999993,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.9,
+        "frameMs": 257,
+        "drawCalls": 314,
+        "triangles": 398753,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.1,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 48496
+    },
+    {
+      "file": "motion/axe-05.png",
+      "time": 3.1499999999999937,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.5366666666666664,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 3.1499999999999937,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 1.1246162062469501e-7,
+        "phase": 7.6022183172809354,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.09531660052636788,
+            0.039800185576648384,
+            0.33864532227323013
+          ],
+          "left": [
+            0.05659820707834087,
+            0.25281133768227054,
+            0.3032598014004313
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2499999999999991,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 3.9,
+        "frameMs": 259,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.11,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 48699.79999999999
+    },
+    {
+      "file": "motion/axe-06.png",
+      "time": 3.349999999999993,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.33666666666666634,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 3.349999999999993,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 4.1372318148647556e-8,
+        "phase": 7.602218360172675,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.055489904548255295,
+            -0.00294489876320686,
+            0.2276539297333691
+          ],
+          "left": [
+            0.09955774514092558,
+            0.14805213420921115,
+            0.38056868199431193
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.1999999999999993,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4,
+        "frameMs": 249,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.11,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 48899.09999999998
+    },
+    {
+      "file": "motion/axe-07.png",
+      "time": 3.5499999999999923,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.13666666666666638,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 3.5499999999999923,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 1.5220025280491584e-8,
+        "phase": 7.602218375951665,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.07200895608329194,
+            -0.005170595835213121,
+            0.24790583453924028
+          ],
+          "left": [
+            0.07621257886172794,
+            0.17307636466577372,
+            0.3757156566488742
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.1999999999999993,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.1,
+        "frameMs": 242,
+        "drawCalls": 314,
+        "triangles": 398753,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.12,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 49156.399999999965
+    },
+    {
+      "file": "motion/axe-08.png",
+      "time": 3.7999999999999914,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.5199999999999997,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 3.7999999999999914,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 5.5991343948024686e-9,
+        "phase": 7.602218381756431,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.08887340704533311,
+            0.024519357448791315,
+            0.32311990888672215
+          ],
+          "left": [
+            0.060139755951210225,
+            0.2420035550258713,
+            0.32308675689041794
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2499999999999991,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.1,
+        "frameMs": 244,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.13,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 49362.899999999965
+    },
+    {
+      "file": "motion/axe-09.png",
+      "time": 3.9999999999999907,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.3199999999999997,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 3.9999999999999907,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 2.0598064322037342e-9,
+        "phase": 7.602218383891884,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.05306296926685192,
+            -0.001558539844820822,
+            0.22758827131619686
+          ],
+          "left": [
+            0.09928542125183855,
+            0.14863880503991428,
+            0.38065440905433784
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.1999999999999993,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.2,
+        "frameMs": 238,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.13,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 49563.09999999998
+    },
+    {
+      "file": "motion/axe-10.png",
+      "time": 4.183333333333324,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.13666666666666638,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 4.183333333333324,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 7.577604392004522e-10,
+        "phase": 7.602218384677474,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.07144419659611846,
+            -0.0039129827739090295,
+            0.24785934633349194
+          ],
+          "left": [
+            0.07620970695344635,
+            0.1742816781810519,
+            0.3757223695973766
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.18333333333333313,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.3,
+        "frameMs": 233,
+        "drawCalls": 314,
+        "triangles": 398753,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.14,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 49819.29999999999
+    },
+    {
+      "file": "motion/axe-11.png",
+      "time": 4.433333333333323,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.5199999999999997,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 4.433333333333323,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 2.7876448691488905e-10,
+        "phase": 7.602218384966476,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.08873964196052095,
+            0.02601877187145618,
+            0.3231148754936439
+          ],
+          "left": [
+            0.06018289953075418,
+            0.2435262697963062,
+            0.32308644538091613
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2499999999999991,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.2,
+        "frameMs": 237,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 50023.79999999999
+    },
+    {
+      "file": "motion/axe-12.png",
+      "time": 4.633333333333322,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.3199999999999997,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 4.633333333333322,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 1.0255172366469324e-10,
+        "phase": 7.602218385072794,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.0530341007399002,
+            0.00020392266596355735,
+            0.2275878985183453
+          ],
+          "left": [
+            0.09928186882300888,
+            0.15039211454865764,
+            0.38065537045911413
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.1999999999999993,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.3,
+        "frameMs": 232,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.15,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 50224.79999999999
+    },
+    {
+      "file": "motion/axe-13.png",
+      "time": 4.8333333333333215,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.11999999999999972,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 4.8333333333333215,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 3.772667079293553e-11,
+        "phase": 7.602218385111906,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.0770590582360952,
+            -0.0018873873099305993,
+            0.25218862789195007
+          ],
+          "left": [
+            0.07126905268828965,
+            0.1805103008226529,
+            0.3739365609324957
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.1999999999999993,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.4,
+        "frameMs": 227,
+        "drawCalls": 314,
+        "triangles": 398753,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.16,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 50484.09999999998
+    },
+    {
+      "file": "motion/axe-14.png",
+      "time": 5.083333333333321,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.503333333333333,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 5.083333333333321,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 1.3878866568564098e-11,
+        "phase": 7.602218385126294,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.08336467024456169,
+            0.015412845013909063,
+            0.30501382146675793
+          ],
+          "left": [
+            0.06368715785168343,
+            0.23091759641211285,
+            0.34100684344083665
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2499999999999991,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.3,
+        "frameMs": 233,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.17,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 50687.09999999998
+    },
+    {
+      "file": "motion/axe-15.png",
+      "time": 5.2999999999999865,
+      "action": "axe",
+      "player": {
+        "id": "local",
+        "name": "幸存者",
+        "x": 1149,
+        "y": 921,
+        "elevation": 1.9650802193586392,
+        "angle": 0.52,
+        "hp": 100,
+        "maxHp": 100,
+        "stamina": 100,
+        "maxStamina": 100,
+        "ammo": 2,
+        "maxAmmo": 2,
+        "reserve": 18,
+        "medkits": 2,
+        "flares": 2,
+        "light": true,
+        "weapon": "axe",
+        "alive": true,
+        "downed": false,
+        "reviveProgress": 0,
+        "reload": 0,
+        "cooldown": 0.28666666666666635,
+        "hurt": 0,
+        "step": 14.250000000000023,
+        "score": 0,
+        "_buttons": {
+          "interact": false,
+          "reload": false,
+          "useMed": false,
+          "flashlight": false
+        },
+        "lastSeen": 5.2999999999999865,
+        "safeUntil": 12,
+        "extracted": false
+      },
+      "pose": {
+        "action": "axe-strike",
+        "locomotion": 5.105749677336374e-12,
+        "phase": 7.602218385131588,
+        "run": 0,
+        "grips": {
+          "right": [
+            0.05166847556777508,
+            0.0022975442409655933,
+            0.23149807754718912
+          ],
+          "left": [
+            0.09806750796422428,
+            0.15688567983240398,
+            0.38007343932375126
+          ]
+        },
+        "solver": "analytic-two-bone-arms-and-legs"
+      },
+      "kinematics": {
+        "speed": 0,
+        "seconds": 0.2166666666666659,
+        "clock": "simulation",
+        "discontinuous": false
+      },
+      "renderer": {
+        "fps": 4.4,
+        "frameMs": 227,
+        "drawCalls": 154,
+        "triangles": 155297,
+        "geometries": 142,
+        "textures": 22,
+        "resolution": [
+          720,
+          450
+        ],
+        "renderer": "Three.js / WebGL2",
+        "pipeline": "pixel-lightness-depth-v1",
+        "scenePasses": 1,
+        "compositePasses": 1,
+        "pixelScale": 2,
+        "quality": "balanced",
+        "tier": "balanced",
+        "pixel": true,
+        "software": true,
+        "environment": {
+          "hour": 15.18,
+          "phase": "day",
+          "daylight": 1,
+          "rain": 0,
+          "threat": 0.04
+        }
+      },
+      "wallTime": 50888.09999999998
+    }
+  ],
+  "errors": [],
+  "motionPlacement": {
+    "x": 1046.5571779306233,
+    "y": 873.796386904845,
+    "walkDirection": {
+      "x": 0.8678191796776499,
+      "y": 0.49688013784373675
+    },
+    "length": 210,
+    "scope": "Unoccluded indoor animation review fixture"
+  },
+  "axePlacement": {
+    "x": 1149,
+    "y": 921,
+    "scope": "Same real renderer, separate clear-view axe fixture"
+  },
+  "motionCoverage": {
+    "walkDistance": 119.59999999999532,
+    "axeCooldownRange": [
+      0.11999999999999972,
+      0.5699999999999998
+    ],
+    "poses": [
+      "axe-strike"
+    ],
+    "scope": "Actual render frames; timing retained per frame, no smooth-FPS claim."
+  },
+  "stencilDiagnostic": {
+    "actorOnly": [
+      188,
+      142,
+      31
+    ],
+    "leafOnly": [
+      0,
+      0,
+      0
+    ],
+    "enemyOnly": [
+      240,
+      31,
+      240
+    ],
+    "trunkOnly": [
+      56,
+      29,
+      15
+    ],
+    "masked": [
+      188,
+      142,
+      31
+    ],
+    "unmasked": [
+      0,
+      0,
+      0
+    ],
+    "nearerEnemy": [
+      0,
+      0,
+      0
+    ],
+    "nearerTrunk": [
+      0,
+      0,
+      0
+    ],
+    "farEnemy": [
+      188,
+      142,
+      31
+    ],
+    "afterActorLeaves": [
+      0,
+      0,
+      0
+    ],
+    "visibleEnemy": [
+      240,
+      31,
+      240
+    ],
+    "pass": true,
+    "scope": "Actual WebGL production materials/order and packed depth-stencil target; flat blocker geometry, center pixel, not game art or performance"
+  },
+  "outdoorPlacement": {
+    "x": 1174.2660103382802,
+    "y": 133.91356152417626,
+    "tree": {
+      "x": 1137,
+      "y": 199
+    },
+    "hitDistance": 7.4733115395414345,
+    "scope": "Outdoor ray-intersecting real foliage fixture; no collision or model override"
+  },
+  "canopyFrameTimes": {
+    "before": [
+      166.59999999999854,
+      216.70000000000437,
+      366.6999999999971,
+      33.30000000000291,
+      333.29999999999563,
+      33.400000000001455,
+      166.59999999999854,
+      216.70000000000437,
+      300,
+      150,
+      33.299999999995634,
+      166.59999999999854
+    ],
+    "after": [
+      66.69999999999709,
+      133.3000000000029,
+      133.29999999999563,
+      133.40000000000146,
+      133.3000000000029,
+      133.29999999999563,
+      183.3000000000029,
+      133.3000000000029,
+      133.39999999999418,
+      183.3000000000029,
+      133.3000000000029,
+      133.29999999999563
+    ],
+    "scope": "Same fixture/quality/resolution, 12 actual RAF intervals each; SwiftShader only; not a hardware performance gate"
+  },
+  "outdoorEnemyOcclusion": {
+    "status": "PASS",
+    "results": [
+      {
+        "forward": 0.6,
+        "side": 0,
+        "uncovered": 1254,
+        "off": 267,
+        "on": 267,
+        "newEnemyPixels": 0,
+        "occludedByLeaves": 987
+      },
+      {
+        "forward": 0.8,
+        "side": 0.5,
+        "uncovered": 1643,
+        "off": 192,
+        "on": 192,
+        "newEnemyPixels": 0,
+        "occludedByLeaves": 1451
+      },
+      {
+        "forward": 1.4,
+        "side": -0.4,
+        "uncovered": 951,
+        "off": 304,
+        "on": 304,
+        "newEnemyPixels": 0,
+        "occludedByLeaves": 647
+      },
+      {
+        "forward": -0.7,
+        "side": 0.55,
+        "uncovered": 1310,
+        "off": 466,
+        "on": 466,
+        "newEnemyPixels": 0,
+        "occludedByLeaves": 844
+      }
+    ],
+    "scope": "Actual resident enemy geometry in frozen outdoor world, diagnostic ID pixels; no gameplay teleport or visual acceptance claim"
+  },
+  "phoneCanopy": [
+    {
+      "orientation": "landscape",
+      "quality": "low",
+      "hud": [
+        {
+          "file": "outdoor-landscape-low-off-ui.png",
+          "paused": false,
+          "time": 0.7666666666666674,
+          "coarse": true,
+          "viewport": [
+            844,
+            390
+          ],
+          "tier": "low"
+        },
+        {
+          "file": "outdoor-landscape-low-on-ui.png",
+          "paused": false,
+          "time": 0.7666666666666674,
+          "coarse": true,
+          "viewport": [
+            844,
+            390
+          ],
+          "tier": "low"
+        }
+      ],
+      "framing": {
+        "vertical": 38,
+        "horizontal": 73.38403101444618
+      },
+      "scope": "Real coarse-pointer Chromium contexts; measured responsive camera, exact frozen canvas pairs and separately resumed HUD captures (simulation time recorded, not frozen)"
+    },
+    {
+      "orientation": "portrait",
+      "quality": "low",
+      "hud": [
+        {
+          "file": "outdoor-portrait-low-off-ui.png",
+          "paused": false,
+          "time": 0.8166666666666675,
+          "coarse": true,
+          "viewport": [
+            390,
+            844
+          ],
+          "tier": "low"
+        },
+        {
+          "file": "outdoor-portrait-low-on-ui.png",
+          "paused": false,
+          "time": 0.6500000000000004,
+          "coarse": true,
+          "viewport": [
+            390,
+            844
+          ],
+          "tier": "low"
+        }
+      ],
+      "framing": {
+        "vertical": 56.7000574731526,
+        "horizontal": 28.00000000000001
+      },
+      "scope": "Real coarse-pointer Chromium contexts; measured responsive camera, exact frozen canvas pairs and separately resumed HUD captures (simulation time recorded, not frozen)"
+    }
+  ],
+  "explicitLowQuality": {
+    "mode": "low",
+    "scope": "Actual settings handler and storage verified in both independent coarse-pointer contexts"
+  },
+  "fixedForestReview": {
+    "baseline": "8842fad851b9021e5d8d469b57f189dcb26fafd1",
+    "position": [
+      1174.2660103382802,
+      133.91356152417626
+    ],
+    "seed": 73013,
+    "quality": "balanced",
+    "scope": "Actual game meshes; labelled paused day/night art fixture using the previous review placement/lens with fully settled daylight 1/0. Prior baseline night capture retained a 0.02 daylight transition. Not a completed campaign."
+  }
+}

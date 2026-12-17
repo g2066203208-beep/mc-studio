@@ -1,0 +1,120 @@
+{
+  "checkedAt": "2026-12-17T14:43:34.575875+08:00",
+  "commit": "2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+  "scope": "Public HTTPS resources, exact commit bytes and cache-busted module links. Browser interaction recorded separately.",
+  "buildInfo": {
+    "version": "0.5.0",
+    "releaseId": "2c677fa9c9da",
+    "commit": "2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+    "three": "0.180.0",
+    "peerjs": "1.5.5",
+    "addons": [
+      "postprocessing/Pass.js"
+    ]
+  },
+  "checks": {
+    "allHttp200": true,
+    "publicVersionExact": true,
+    "htmlVersionExact": true,
+    "persistenceImportVersioned": true,
+    "allSourceBytesExact": true
+  },
+  "resources": [
+    {
+      "file": "index.html",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 12587,
+      "sha256": "e59f3d30155b5955aa90bb65abb5e84e7ef5b101b307a372a31feec6ba5b6943"
+    },
+    {
+      "file": "build-info.json",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/build-info.json?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 203,
+      "sha256": "cfc7b3d66c59e9d89d484292f04439bb13595654d85d1fabf3b03131348cd401"
+    },
+    {
+      "file": "client.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/client.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 58515,
+      "sha256": "1c51d80bd221189d892f8fdb61acfc7b72359fef5816f480543e3eb9e3ad1e0f",
+      "sourceSha256": "1c51d80bd221189d892f8fdb61acfc7b72359fef5816f480543e3eb9e3ad1e0f",
+      "matchesSource": true
+    },
+    {
+      "file": "persistence.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/persistence.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 9509,
+      "sha256": "12d057f3579805e996dfb64e70727444746e63fcc6c27f17a510477f3ad6a023",
+      "sourceSha256": "12d057f3579805e996dfb64e70727444746e63fcc6c27f17a510477f3ad6a023",
+      "matchesSource": true
+    },
+    {
+      "file": "render.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/render.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 39269,
+      "sha256": "46816c7177aeab2401a89fbb2dd20d86ee1d30761136f18075bc55ec368353a8",
+      "sourceSha256": "46816c7177aeab2401a89fbb2dd20d86ee1d30761136f18075bc55ec368353a8",
+      "matchesSource": true
+    },
+    {
+      "file": "pixel-pipeline.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/pixel-pipeline.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 6730,
+      "sha256": "3ac3026fbfa37521cd13fbb70a25181f1b1009501d084b6833f669a717374d37",
+      "sourceSha256": "3ac3026fbfa37521cd13fbb70a25181f1b1009501d084b6833f669a717374d37",
+      "matchesSource": true
+    },
+    {
+      "file": "world3d.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/world3d.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 55731,
+      "sha256": "fe812ca2c4b040bb9716a507003928e067f4782f51a94285cd1625cd1507086d",
+      "sourceSha256": "fe812ca2c4b040bb9716a507003928e067f4782f51a94285cd1625cd1507086d",
+      "matchesSource": true
+    },
+    {
+      "file": "shared.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/shared.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 30891,
+      "sha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+      "sourceSha256": "8dc900156c4045f170cdb6f0ce73a4dd99344471407235db234e833088bde5c7",
+      "matchesSource": true
+    },
+    {
+      "file": "network.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/network.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 15402,
+      "sha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca",
+      "sourceSha256": "0e6a6e9b149a7956b187ebc8bd0e885651ba7cd722df97b70cfa9117b966beca",
+      "matchesSource": true
+    },
+    {
+      "file": "audio.js",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/audio.js?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 21429,
+      "sha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+      "sourceSha256": "bbf7763bf5b3f02e7808e4cdacee334b3e8af6d10452c8a36afde67a46fc3c3f",
+      "matchesSource": true
+    },
+    {
+      "file": "style.css",
+      "url": "https://g2066203208-beep.github.io/mc-studio/hollow-pines/style.css?rev=2c677fa9c9dab7e0c0cea6da59ff6ca814b6faf9",
+      "status": 200,
+      "bytes": 23558,
+      "sha256": "7be759776ec24543ccbc91a9117cd4ebd04f11347dac131d35684af6b9cc062b",
+      "sourceSha256": "7be759776ec24543ccbc91a9117cd4ebd04f11347dac131d35684af6b9cc062b",
+      "matchesSource": true
+    }
+  ],
+  "passed": true
+}

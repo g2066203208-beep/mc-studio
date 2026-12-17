@@ -1,0 +1,660 @@
+{
+  "scope": "Chromium emulated touch in landscape and portrait. Native pointer dispatch, actual shipped input/simulation. No physical-device performance claim.",
+  "browserVersion": "158.0.8127.88",
+  "viewports": [
+    {
+      "orientation": "landscape",
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "menu": [
+        {
+          "id": "play-solo",
+          "x": 22,
+          "y": 210.359375,
+          "w": 340,
+          "h": 50,
+          "hit": true
+        },
+        {
+          "id": "watch-demo",
+          "x": 22,
+          "y": 268.359375,
+          "w": 340,
+          "h": 50,
+          "hit": true
+        },
+        {
+          "id": "player-name",
+          "x": 417,
+          "y": 122,
+          "w": 286,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "create-room",
+          "x": 417,
+          "y": 178,
+          "w": 112.53125,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "room-code",
+          "x": 535.53125,
+          "y": 178,
+          "w": 97.859375,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "join-room",
+          "x": 639.390625,
+          "y": 178,
+          "w": 63.59375,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "primary": {
+        "rects": [
+          {
+            "id": "move-pad",
+            "x": 12,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "aim-pad",
+            "x": 728,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "touch-weapon",
+            "x": 600,
+            "y": 206,
+            "w": 116,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-fire",
+            "x": 652,
+            "y": 310,
+            "w": 64,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-interact",
+            "x": 652,
+            "y": 258,
+            "w": 64,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-reload",
+            "x": 600,
+            "y": 310,
+            "w": 44,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-more",
+            "x": 600,
+            "y": 258,
+            "w": 44,
+            "h": 44,
+            "hit": true
+          }
+        ],
+        "overlaps": [],
+        "viewport": [
+          844,
+          390
+        ],
+        "overflow": false
+      },
+      "equipment": {
+        "rects": [
+          {
+            "id": "move-pad",
+            "x": 12,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "aim-pad",
+            "x": 728,
+            "y": 270,
+            "w": 104,
+            "h": 104,
+            "hit": true
+          },
+          {
+            "id": "touch-weapon",
+            "x": 600,
+            "y": 206,
+            "w": 116,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-fire",
+            "x": 652,
+            "y": 310,
+            "w": 64,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-interact",
+            "x": 652,
+            "y": 258,
+            "w": 64,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-reload",
+            "x": 600,
+            "y": 310,
+            "w": 44,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-more",
+            "x": 600,
+            "y": 258,
+            "w": 44,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-med",
+            "x": 613,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-light",
+            "x": 667,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-sprint",
+            "x": 721,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-map",
+            "x": 775,
+            "y": 147,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          }
+        ],
+        "overlaps": [],
+        "viewport": [
+          844,
+          390
+        ],
+        "overflow": false
+      },
+      "fireReleased": {
+        "pointers": {
+          "move-pad": 2,
+          "aim-pad": 3
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941176988420443,
+        "my": 0,
+        "aim": true,
+        "aimLatched": true,
+        "latchedAngle": -1.0507963267948965,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      },
+      "final": {
+        "inspection": {
+          "mode": "solo",
+          "paused": false,
+          "roomCode": "",
+          "connectionStatus": "offline",
+          "playerId": "local",
+          "players": [
+            {
+              "id": "local",
+              "name": "幸存者",
+              "x": 1274.7323738643963,
+              "y": 1003.756853766489,
+              "hp": 100,
+              "weapon": "shotgun",
+              "downed": false
+            }
+          ],
+          "progress": {
+            "fuel": 0,
+            "fuse": 0,
+            "generator": false,
+            "radio": false,
+            "signal": 0,
+            "extract": 0,
+            "extracted": []
+          },
+          "phase": "explore",
+          "time": 15.000000000000325,
+          "peers": []
+        },
+        "renderer": {
+          "fps": 7.2,
+          "frameMs": 138,
+          "drawCalls": 170,
+          "triangles": 89399,
+          "geometries": 117,
+          "textures": 21,
+          "resolution": [
+            844,
+            390
+          ],
+          "renderer": "Three.js / WebGL2",
+          "pipeline": "pixel-lightness-depth-v1",
+          "scenePasses": 1,
+          "compositePasses": 1,
+          "pixelScale": 1,
+          "quality": "auto",
+          "tier": "low",
+          "pixel": true,
+          "software": true,
+          "environment": {
+            "hour": 15.5,
+            "phase": "day",
+            "daylight": 1,
+            "rain": 0,
+            "threat": 0.04
+          }
+        },
+        "controls": {
+          "pointers": {},
+          "mousePointer": null,
+          "orbitPointer": null,
+          "mx": 0,
+          "my": 0,
+          "aim": false,
+          "aimLatched": true,
+          "latchedAngle": 1.1947409422235526,
+          "fireAiming": false,
+          "firing": false,
+          "sprint": false,
+          "stickFire": false,
+          "mouseDown": false,
+          "keys": [],
+          "kitOpen": false,
+          "settingsOpen": false,
+          "objectiveOpen": false,
+          "mapOpen": false,
+          "pendingFire": false
+        }
+      },
+      "passed": true
+    },
+    {
+      "orientation": "portrait",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "menu": [
+        {
+          "id": "play-solo",
+          "x": 22,
+          "y": 500.359375,
+          "w": 346,
+          "h": 50,
+          "hit": true
+        },
+        {
+          "id": "watch-demo",
+          "x": 22,
+          "y": 558.359375,
+          "w": 346,
+          "h": 50,
+          "hit": true
+        },
+        {
+          "id": "player-name",
+          "x": 22,
+          "y": 672.359375,
+          "w": 346,
+          "h": 48,
+          "hit": true
+        },
+        {
+          "id": "create-room",
+          "x": 22,
+          "y": 728.359375,
+          "w": 137.171875,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "room-code",
+          "x": 165.171875,
+          "y": 728.359375,
+          "w": 119.28125,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "join-room",
+          "x": 290.453125,
+          "y": 728.359375,
+          "w": 77.53125,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "primary": {
+        "rects": [
+          {
+            "id": "move-pad",
+            "x": 12,
+            "y": 732,
+            "w": 96,
+            "h": 96,
+            "hit": true
+          },
+          {
+            "id": "aim-pad",
+            "x": 282,
+            "y": 732,
+            "w": 96,
+            "h": 96,
+            "hit": true
+          },
+          {
+            "id": "touch-weapon",
+            "x": 158,
+            "y": 660,
+            "w": 116,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-fire",
+            "x": 210,
+            "y": 764,
+            "w": 64,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-interact",
+            "x": 210,
+            "y": 712,
+            "w": 64,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-reload",
+            "x": 158,
+            "y": 764,
+            "w": 44,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-more",
+            "x": 158,
+            "y": 712,
+            "w": 44,
+            "h": 44,
+            "hit": true
+          }
+        ],
+        "overlaps": [],
+        "viewport": [
+          390,
+          844
+        ],
+        "overflow": false
+      },
+      "equipment": {
+        "rects": [
+          {
+            "id": "move-pad",
+            "x": 12,
+            "y": 732,
+            "w": 96,
+            "h": 96,
+            "hit": true
+          },
+          {
+            "id": "aim-pad",
+            "x": 282,
+            "y": 732,
+            "w": 96,
+            "h": 96,
+            "hit": true
+          },
+          {
+            "id": "touch-weapon",
+            "x": 158,
+            "y": 660,
+            "w": 116,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-fire",
+            "x": 210,
+            "y": 764,
+            "w": 64,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-interact",
+            "x": 210,
+            "y": 712,
+            "w": 64,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-reload",
+            "x": 158,
+            "y": 764,
+            "w": 44,
+            "h": 64,
+            "hit": true
+          },
+          {
+            "id": "touch-more",
+            "x": 158,
+            "y": 712,
+            "w": 44,
+            "h": 44,
+            "hit": true
+          },
+          {
+            "id": "touch-med",
+            "x": 159,
+            "y": 591,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-light",
+            "x": 213,
+            "y": 591,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-sprint",
+            "x": 267,
+            "y": 591,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          },
+          {
+            "id": "touch-map",
+            "x": 321,
+            "y": 591,
+            "w": 48,
+            "h": 48,
+            "hit": true
+          }
+        ],
+        "overlaps": [],
+        "viewport": [
+          390,
+          844
+        ],
+        "overflow": false
+      },
+      "fireReleased": {
+        "pointers": {
+          "move-pad": 2,
+          "aim-pad": 3
+        },
+        "mousePointer": null,
+        "orbitPointer": null,
+        "mx": 0.7941175909603343,
+        "my": 0,
+        "aim": true,
+        "aimLatched": true,
+        "latchedAngle": -1.0507963267948965,
+        "fireAiming": false,
+        "firing": false,
+        "sprint": false,
+        "stickFire": false,
+        "mouseDown": false,
+        "keys": [],
+        "kitOpen": false,
+        "settingsOpen": false,
+        "objectiveOpen": false,
+        "mapOpen": false,
+        "pendingFire": false
+      },
+      "final": {
+        "inspection": {
+          "mode": "solo",
+          "paused": false,
+          "roomCode": "",
+          "connectionStatus": "offline",
+          "playerId": "local",
+          "players": [
+            {
+              "id": "local",
+              "name": "幸存者",
+              "x": 1274.7323540664856,
+              "y": 1003.7568425238838,
+              "hp": 100,
+              "weapon": "shotgun",
+              "downed": false
+            }
+          ],
+          "progress": {
+            "fuel": 0,
+            "fuse": 0,
+            "generator": false,
+            "radio": false,
+            "signal": 0,
+            "extract": 0,
+            "extracted": []
+          },
+          "phase": "explore",
+          "time": 11.533333333333486,
+          "peers": []
+        },
+        "renderer": {
+          "fps": 15.2,
+          "frameMs": 66,
+          "drawCalls": 182,
+          "triangles": 69531,
+          "geometries": 131,
+          "textures": 21,
+          "resolution": [
+            195,
+            422
+          ],
+          "renderer": "Three.js / WebGL2",
+          "pipeline": "pixel-lightness-depth-v1",
+          "scenePasses": 1,
+          "compositePasses": 1,
+          "pixelScale": 2,
+          "quality": "auto",
+          "tier": "low",
+          "pixel": true,
+          "software": true,
+          "environment": {
+            "hour": 15.38,
+            "phase": "day",
+            "daylight": 1,
+            "rain": 0,
+            "threat": 0.04
+          }
+        },
+        "controls": {
+          "pointers": {},
+          "mousePointer": null,
+          "orbitPointer": null,
+          "mx": 0,
+          "my": 0,
+          "aim": false,
+          "aimLatched": true,
+          "latchedAngle": 1.1947409422235526,
+          "fireAiming": false,
+          "firing": false,
+          "sprint": false,
+          "stickFire": false,
+          "mouseDown": false,
+          "keys": [],
+          "kitOpen": false,
+          "settingsOpen": false,
+          "objectiveOpen": false,
+          "mapOpen": false,
+          "pendingFire": false
+        }
+      },
+      "passed": true
+    }
+  ]
+}
