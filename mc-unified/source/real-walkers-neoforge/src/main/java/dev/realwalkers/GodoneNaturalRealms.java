@@ -36,7 +36,7 @@ public final class GodoneNaturalRealms extends SavedData {
         if(!realm.matches("realm_[0-9]{3}"))return "";
         int pos=Integer.parseInt(realm.substring(6))-1;
         var gods=GodoneOrigin.catalogue();
-        return pos>=0&&pos<gods.size()?gods.get(pos).id():"";
+        return pos>=0&&pos<gods.size()&&!"angel".equals(gods.get(pos).id())?gods.get(pos).id():"";
     }
     static Set<ChunkPos> homes(ServerLevel l,String patron){
         if(!enabled(l))return Set.of();
@@ -61,7 +61,14 @@ public final class GodoneNaturalRealms extends SavedData {
             LOG.info("GODONE_NATURAL_REALMS_REINDEX repaired={} complete={}",repaired.size(),map.atlasClaims().size());
             return;
         }
-        if(map.installTerritoryHundred(claims))LOG.info("GODONE_NATURAL_REALMS_REGISTERED count={} terrain={}",claims.size(),l.getChunkSource().getGenerator().getClass().getSimpleName());
+        if(map.installTerritoryHundred(claims)){
+            // Only new claims: settle the five playable surface nations before first login.
+            // Existing maps keep their saved buildings and exact claim masks.
+            var d=data(l);
+            for(var site:claims)if(!patron(site.id()).isBlank())d.shape(l,site);
+            l.getDataStorage().save();
+            LOG.info("GODONE_NATURAL_REALMS_REGISTERED count={} fixed_surface_factions={} terrain={}",claims.size(),FactionTerritoryLocator.OVERWORLD.size(),l.getChunkSource().getGenerator().getClass().getSimpleName());
+        }
         else LOG.warn("GODONE_NATURAL_REALMS_REGISTRATION_FAILED count={}",claims.size());
     }
     private static List<ChunkPos> lots(ServerLevel l,String realm){

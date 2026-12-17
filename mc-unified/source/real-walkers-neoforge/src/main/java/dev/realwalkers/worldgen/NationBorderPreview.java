@@ -55,6 +55,9 @@ public final class NationBorderPreview {
     private static List<Edge> edges = List.of();
     private static boolean firstDraw;
     private static ClientLevel reportedRealmWorld;
+    private static final java.util.Set<String> tourRendered= new java.util.HashSet<>();
+    private static boolean tour(){return Boolean.getBoolean("godone.qa.factionTour");}
+    public static boolean tourDrew(String realm){return tourRendered.contains(realm);}
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -85,19 +88,21 @@ public final class NationBorderPreview {
              ? TerritoryHundredRuntime.claims(mc.getSingleplayerServer()) : java.util.List.<dev.realwalkers.territory.TerritoryHundredPlan.Claim>of();
         if (!drawCities&&prayerWalls.isEmpty()&&realms.isEmpty())return;
         var visible=new ArrayList<Edge>();
+        var audit=tour()?new java.util.IdentityHashMap<Edge,String>():null;
         if(drawCities)visible.addAll(edges);
         var eyePos=event.getCamera().getPosition();
         for(var c:realms){
             var sprite=TerritoryNativeItems.sprite(c.banner());
             boolean capped=dev.realwalkers.territory.CapitalWard.villageCapital(mc.getSingleplayerServer(),c);
             var volume=capped?dev.realwalkers.territory.CapitalWard.visible(mc.getSingleplayerServer()):null;
-            if(capped&&volume==null)continue;
+            // A missing protection volume does not erase independently recorded territorial ownership.
             double lower=volume!=null?volume.bottom():Double.NaN;
             double upper=volume!=null?volume.top():Double.NaN;
             int ax=c.minX()*16,az=c.minZ()*16,bx=(c.maxX()+1)*16,bz=(c.maxZ()+1)*16;
             if(eyePos.x<ax-64||eyePos.x>bx+64||eyePos.z<az-64||eyePos.z>bz+64)continue;
             // Use the same claimed chunk mask as membership and the atlas.
             // Do not draw a bounding rectangle over water, recesses or unclaimed land.
+            int first=visible.size();
             int lowX=Math.max(c.minX(),Mth.floor((eyePos.x-PREVIEW_RANGE)/16)-1);
             int highX=Math.min(c.maxX(),Mth.floor((eyePos.x+PREVIEW_RANGE)/16)+1);
             int lowZ=Math.max(c.minZ(),Mth.floor((eyePos.z-PREVIEW_RANGE)/16)-1);
@@ -110,6 +115,7 @@ public final class NationBorderPreview {
                 if(!c.owns(cx-1,cz))visible.add(new Edge(x,z,x,z+16,color,color,lower,upper,sprite));
                 if(!c.owns(cx+1,cz))visible.add(new Edge(x+16,z,x+16,z+16,color,color,lower,upper,sprite));
             }
+            if(audit!=null)for(int i=first;i<visible.size();i++)audit.put(visible.get(i),c.id());
         }
         for(var wall:prayerWalls) {
             var e=wall.edge();
@@ -160,6 +166,11 @@ public final class NationBorderPreview {
                     if (pale && !nativeItem) drawBatch(batch,eye,(float)far,scroll+1f/16f,vTop,0x3C4A5E,alpha*.72f);
                     drawBatch(batch,eye,(float)far,scroll,vTop,rgb,nativeItem?Math.min(.98f,alpha):alpha);
                     drawn += batch.size();
+                    if(audit!=null)for(var face:batch){
+                        var owner=audit.get(face);
+                        if(owner!=null&&tourRendered.add(owner))
+                            LogUtils.getLogger().info("GODONE_FACTION_TOUR_DRAW realm={} material={}",owner,color.getKey().texture());
+                    }
                 }
             } finally {
                 RenderSystem.enableCull();
