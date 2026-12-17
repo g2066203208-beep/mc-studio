@@ -97,6 +97,10 @@ public final class WantedPhotoEvidence extends SavedData {
   n.putString("Type",net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
   n.putBoolean("Person",entity instanceof Walker||entity instanceof ServerPlayer);
   n.putBoolean("ClearFace",clear);
+  if(!clear&&n.getBoolean("Person")){
+   n.putUUID("Target",id);
+   n.remove("Player");n.remove("Skin");n.putString("Name","未辨明人物");
+  }
   db.entries.put(id,n);db.setDirty();return n;
  }
  static boolean validPortrait(CompoundTag record){
@@ -201,9 +205,7 @@ public final class WantedPhotoEvidence extends SavedData {
    if(e.getHand()!=InteractionHand.MAIN_HAND||!e.getEntity().isShiftKeyDown()
        ||!WantedExposureCompat.exposurePrint(e.getItemStack()))return;
    e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
-   if(e.getEntity() instanceof ServerPlayer p){
-    var photo=heldPhoto(p);display(p,photo,candidates(p,photo));
-   }
+   if(e.getEntity() instanceof ServerPlayer p)WantedPhotoMenu.open(p);
   }
  }
  static WantedPhotoEvidence db(ServerLevel l){return l.getServer().overworld().getDataStorage().computeIfAbsent(FACTORY,"godone_photo_subjects");}
