@@ -39,5 +39,6 @@
   "item.realwalkers.lawful_restraint": "Lawful Restraint",
   "message.realwalkers.restraint.applied": "Restrained.",
   "message.realwalkers.restraint.released": "Restraint removed.",
-  "message.realwalkers.restraint.not_authorized": "No valid authority for this NPC."
+  "message.realwalkers.restraint.not_authorized": "No valid authority for this NPC.",
+  "block.realwalkers.market_shelf": "Double-sided Market Shelf"
 }

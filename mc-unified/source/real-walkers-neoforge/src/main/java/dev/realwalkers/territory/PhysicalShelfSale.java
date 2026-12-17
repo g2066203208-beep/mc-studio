@@ -33,15 +33,20 @@ public final class PhysicalShelfSale {
   var l=p.serverLevel();
   if(!l.getServer().isSameThread()||l!=p.server.overworld()||frame.level()!=l||p.isSpectator()||!p.isAlive()||
     price<1||!stall.inside().contains(p.position())||!stall.inside().contains(frame.position())||p.distanceToSqr(frame)>25)return Result.OUTSIDE;
+  return takeFromShelf(p,frame.position(),stall,price,frame.getItem(),()->frame.setItem(ItemStack.EMPTY));
+ }
+ public static Result takeFromShelf(ServerPlayer p,net.minecraft.world.phys.Vec3 source,Stall stall,int price,ItemStack supply,Runnable removeOne){
+  var l=p.serverLevel();
+  if(!l.getServer().isSameThread()||l!=p.server.overworld()||p.isSpectator()||!p.isAlive()||price<1||
+    !stall.inside().contains(p.position())||!stall.inside().contains(source)||p.distanceToSqr(source)>25)return Result.OUTSIDE;
   var ledger=data(l);var old=ledger.pending.get(p.getUUID());
   if(old!=null)return Result.PAY_FIRST;
   if(!p.getMainHandItem().isEmpty())return Result.HAND_NOT_EMPTY;
-  var supply=frame.getItem();
   if(supply.isEmpty())return Result.EMPTY_SHELF;
   var token=UUID.randomUUID();
   var out=supply.copyWithCount(1);
   CustomData.update(DataComponents.CUSTOM_DATA,out,t->t.putUUID(LABEL,token));
-  frame.setItem(ItemStack.EMPTY);
+  removeOne.run();
   p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,out);
   ledger.pending.put(p.getUUID(),new Due(token,stall.city(),stall.shop(),stall.inside(),stall.cashier(),price));
   ledger.setDirty();

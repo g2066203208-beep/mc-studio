@@ -92,6 +92,11 @@ public final class GodoneShelfInteractions {
     }
   }
  }
+ public static PhysicalShelfSale.Stall stallAt(ServerLevel l,BlockPos p){
+   if(l!=l.getServer().overworld()) return null;
+   var all=index(l).counters.values().stream().filter(s->s.inside().contains(p.getCenter())).distinct().toList();
+   return all.size()==1?all.getFirst():null;
+ }
  private static boolean shopsOpen(ServerLevel l){long tick=Math.floorMod(l.getDayTime(),24000L);return tick>=1000&&tick<=11000;}
  private static BlockPos walkable(ServerLevel l,BlockPos p,PhysicalShelfSale.Stall s){
    return l.hasChunkAt(p)&&s.inside().contains(p.getCenter())&&l.isEmptyBlock(p)&&l.isEmptyBlock(p.above())&&

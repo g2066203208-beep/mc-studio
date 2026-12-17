@@ -87,7 +87,7 @@ public final class TownResidentDay {
   Period last;long nextAction,nextPath;boolean busy;BlockPos previousGoal;
   Resident(ServerLevel l,Walker w,Assignment a){level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);}
   void step(){
-   if(npc.isRemoved()||!npc.isAlive()||npc.isPassenger()||npc.getTarget()!=null||NpcPhysicalShopping.ownsMotion(npc)||NpcShelfRestock.ownsMotion(npc)||
+   if(npc.isRemoved()||!npc.isAlive()||npc.isPassenger()||npc.getTarget()!=null||NpcPhysicalShopping.ownsMotion(npc)||NpcShelfRestock.ownsMotion(npc)||dev.realwalkers.shelf.NativeShelfRefill.ownsMotion(npc)||
      FactionRoadPedestrians.ownsMotion(npc)||FactionRoadHandcart.ownsMotion(npc)){busy=false;return;}
    long now=level.getGameTime();var phase=period(level.getDayTime(),stagger);busy=true;
    if(last!=phase){

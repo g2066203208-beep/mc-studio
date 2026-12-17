@@ -1,0 +1,158 @@
+package dev.realwalkers.shelf;
+
+import com.mojang.serialization.MapCodec;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.*;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.shapes.*;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import dev.realwalkers.GodoneShelfInteractions;
+import dev.realwalkers.territory.PhysicalShelfSale;
+import java.util.UUID;
+
+@EventBusSubscriber(modid="realwalkers",bus=EventBusSubscriber.Bus.MOD)
+public final class MarketShelf extends BaseEntityBlock {
+ public static final ResourceLocation ID=ResourceLocation.fromNamespaceAndPath("realwalkers","market_shelf");
+ public static MarketShelf BLOCK;
+ public static BlockEntityType<Shelf> TYPE;
+ public static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
+ public static final MapCodec<MarketShelf> CODEC=simpleCodec(MarketShelf::new);
+ private static final VoxelShape OUTLINE=Shapes.block();
+ private static final VoxelShape STRUCTURE=Shapes.or(Block.box(0,1.9,0,16,3,16),Block.box(0,8.85,0,16,10,16),
+     Block.box(0,14.9,0,16,16,16),Block.box(0,0,1,2,16,3),Block.box(14,0,1,16,16,3),
+     Block.box(0,0,13,2,16,15),Block.box(14,0,13,16,16,15));
+ static final int SLOTS=12;
+ MarketShelf(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH));}
+ @SubscribeEvent public static void register(RegisterEvent e){
+  e.register(Registries.BLOCK,ID,()->BLOCK=new MarketShelf(Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()));
+  e.register(Registries.ITEM,ID,()->new BlockItem(BLOCK,new Item.Properties()));
+  e.register(Registries.BLOCK_ENTITY_TYPE,ID,()->TYPE=BlockEntityType.Builder.of(Shelf::new,BLOCK).build(null));
+ }
+ @Override protected MapCodec<? extends BaseEntityBlock> codec(){return CODEC;}
+ @Override protected RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING);}
+ @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}
+ @Override protected BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
+ @Override protected BlockState mirror(BlockState s,Mirror m){return s.rotate(m.getRotation(s.getValue(FACING)));}
+ @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return OUTLINE;}
+ @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return STRUCTURE;}
+ @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> t){
+  return l.isClientSide?null:createTickerHelper(t,TYPE,NativeShelfRefill::tick);
+ }
+ @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new Shelf(p,s);}
+ @Override public void setPlacedBy(Level level,BlockPos p,BlockState s,LivingEntity placer,ItemStack item){
+  if(!level.isClientSide&&placer instanceof ServerPlayer player&&level.getBlockEntity(p) instanceof Shelf shelf){shelf.owner=player.getUUID();shelf.changed();}
+ }
+ @Override protected void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+  if(!s.is(next.getBlock())&&!l.isClientSide&&l.getBlockEntity(p) instanceof Shelf shelf)
+   for(ItemStack item:shelf.stock)if(!item.isEmpty())Containers.dropItemStack(l,p.getX()+.5,p.getY()+.5,p.getZ()+.5,item.copy());
+  super.onRemove(s,l,p,next,moving);
+ }
+ static int select(BlockState state,BlockHitResult hit){
+  var f=state.getValue(FACING);var d=hit.getDirection();
+  if(d!=f&&d!=f.getOpposite())return -1;
+  var vec=hit.getLocation().subtract(hit.getBlockPos().getCenter());
+  var east=f.getClockWise();
+  var x=vec.x*east.getStepX()+vec.z*east.getStepZ();
+  if(Math.abs(x)>.415)return -1;
+  int col=x<-.125?0:x>.125?2:1; if(d!=f)col=2-col;
+  return (d==f?0:6)+(vec.y<.055?0:3)+col;
+ }
+ private static void say(ServerPlayer p,String s){p.displayClientMessage(Component.literal(s),true);}
+ @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,net.minecraft.world.entity.player.Player player,BlockHitResult hit){
+  int i=select(s,hit);
+  if(i<0)return InteractionResult.PASS;
+  if(l.isClientSide)return InteractionResult.SUCCESS;
+  if(!(player instanceof ServerPlayer who)||who.isSpectator()||!(l.getBlockEntity(p) instanceof Shelf shelf))return InteractionResult.PASS;
+  if(who.isShiftKeyDown()){say(who,shelf.label(i));return InteractionResult.CONSUME;}
+  if(shelf.stock[i].isEmpty()){say(who,shelf.label(i));return InteractionResult.CONSUME;}
+  var stall=GodoneShelfInteractions.stallAt(who.serverLevel(),p);
+  if(stall==null){say(who,"这座货架尚未关联已登记的前台。");return InteractionResult.CONSUME;}
+  var res=PhysicalShelfSale.takeFromShelf(who,p.getCenter(),stall,shelf.price[i],shelf.stock[i],()->shelf.removeOne(i));
+  say(who,switch(res){case TAKEN->"已拿取一件，请到前台支付 "+shelf.price[i]+" 天使币。";case PAY_FIRST->"请先结清上一件。"; default->"现在不能取货。";});
+  return InteractionResult.CONSUME;
+ }
+ public static final class Shelf extends BlockEntity{
+  final ItemStack[] offer=new ItemStack[SLOTS], stock=new ItemStack[SLOTS];
+  final int[] price=new int[SLOTS]; UUID owner, clerk; BlockPos supply;
+  Shelf(BlockPos p,BlockState state){super(TYPE,p,state);java.util.Arrays.fill(offer,ItemStack.EMPTY);java.util.Arrays.fill(stock,ItemStack.EMPTY);}
+  public boolean configure(UUID editedBy,int i,ItemStack sample,int cost){
+   if(i<0||i>=SLOTS||owner==null||!owner.equals(editedBy)||sample.isEmpty()||cost<=0||
+       (!stock[i].isEmpty()&&!ItemStack.isSameItemSameComponents(sample,stock[i])))return false;
+   offer[i]=sample.copyWithCount(1);price[i]=cost;changed();return true;
+  }
+  public boolean insertFrom(int i,ItemStack supplied){
+   if(i<0||i>=SLOTS||offer[i].isEmpty()||!stock[i].isEmpty()||supplied.isEmpty()||
+       !ItemStack.isSameItemSameComponents(offer[i],supplied))return false;
+   stock[i]=supplied.split(1);changed();return true;
+  }
+  void removeOne(int i){stock[i].shrink(1);if(stock[i].isEmpty())stock[i]=ItemStack.EMPTY;changed();}
+  public String label(int i){return offer[i].isEmpty()?"未设商品":offer[i].getHoverName().getString()+" · "+price[i]+" 天使币"+(stock[i].isEmpty()?" · 售罄":"");}
+  void changed(){setChanged();if(level!=null&&!level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);}
+  @Override protected void saveAdditional(CompoundTag n,HolderLookup.Provider regs){
+   super.saveAdditional(n,regs); if(owner!=null)n.putUUID("Owner",owner);var list=new ListTag();
+   for(int i=0;i<SLOTS;i++){if(offer[i].isEmpty())continue;var row=new CompoundTag();row.putInt("Slot",i);row.putInt("Price",price[i]);
+    row.put("Offer",offer[i].save(regs));if(!stock[i].isEmpty())row.put("Stock",stock[i].save(regs));list.add(row);}
+   n.put("Offers",list); if(clerk!=null&&supply!=null){n.putUUID("Clerk",clerk);n.putLong("Supply",supply.asLong());}
+  }
+  @Override protected void loadAdditional(CompoundTag n,HolderLookup.Provider regs){
+   super.loadAdditional(n,regs);owner=n.hasUUID("Owner")?n.getUUID("Owner"):null;clerk=n.hasUUID("Clerk")?n.getUUID("Clerk"):null;supply=n.contains("Supply")?BlockPos.of(n.getLong("Supply")):null;
+   java.util.Arrays.fill(offer,ItemStack.EMPTY);java.util.Arrays.fill(stock,ItemStack.EMPTY);java.util.Arrays.fill(price,0);
+   for(Tag t:n.getList("Offers",Tag.TAG_COMPOUND)){var row=(CompoundTag)t;int i=row.getInt("Slot");if(i<0||i>=SLOTS||row.getInt("Price")<=0)continue;
+    var o=ItemStack.parseOptional(regs,row.getCompound("Offer"));if(o.isEmpty())continue;
+    offer[i]=o.copyWithCount(1);price[i]=row.getInt("Price");
+    var v=ItemStack.parseOptional(regs,row.getCompound("Stock"));
+    if(!v.isEmpty()&&ItemStack.isSameItemSameComponents(o,v))stock[i]=v.copyWithCount(1);}
+  }
+  @Override public CompoundTag getUpdateTag(HolderLookup.Provider r){return saveWithoutMetadata(r);}
+  @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
+ }
+ @EventBusSubscriber(modid="realwalkers")
+ public static class ServerEvents{
+  @SubscribeEvent public static void protect(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
+   if(e.getLevel().getBlockEntity(e.getPos()) instanceof Shelf h && h.owner!=null && !h.owner.equals(e.getPlayer().getUUID()))e.setCanceled(true);
+  }
+  @SubscribeEvent public static void commands(RegisterCommandsEvent e){
+   e.getDispatcher().register(Commands.literal("godone_shelf_supply")
+    .then(Commands.argument("stock",net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+     .then(Commands.argument("clerk",net.minecraft.commands.arguments.EntityArgument.entity()).executes(ctx->{
+      var p=ctx.getSource().getPlayerOrException();
+      if(!(p.pick(4.5,1,false) instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK||
+         !(p.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Shelf h)||!p.getUUID().equals(h.owner))return 0;
+      var stock=net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx,"stock");
+      var clerk=net.minecraft.commands.arguments.EntityArgument.getEntity(ctx,"clerk");
+      var stall=GodoneShelfInteractions.stallAt(p.serverLevel(),hit.getBlockPos());
+      if(!(clerk instanceof dev.realwalkers.Walker)||stall==null||stock.equals(stall.cashier())||!stall.inside().contains(stock.getCenter())||
+         !stall.inside().contains(clerk.position())||!(p.serverLevel().getBlockEntity(stock) instanceof BarrelBlockEntity))return 0;
+      h.clerk=clerk.getUUID();h.supply=stock;h.changed();say(p,"已指定仓桶和店员。");return 1;
+     }))));
+
+   e.getDispatcher().register(Commands.literal("godone_shelf").then(Commands.argument("price",IntegerArgumentType.integer(1,10000)).executes(ctx->{
+    var p=ctx.getSource().getPlayerOrException(); var target=p.pick(4.5,1,false);
+    if(!(target instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK||!(p.serverLevel().getBlockEntity(hit.getBlockPos()) instanceof Shelf shelf))return 0;
+    int i=select(shelf.getBlockState(),hit);var held=p.getMainHandItem();
+    if(!shelf.configure(p.getUUID(),i,held,IntegerArgumentType.getInteger(ctx,"price"))){say(p,"只允许店主设价；换货前须先清掉旧货。");return 0;}
+    shelf.insertFrom(i,held);say(p,shelf.label(i));return 1;
+   })));
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "realwalkers:block/market_shelf"
+    },
+    "facing=east": {
+      "model": "realwalkers:block/market_shelf",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "realwalkers:block/market_shelf",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "realwalkers:block/market_shelf",
+      "y": 270
+    }
+  }
+}
