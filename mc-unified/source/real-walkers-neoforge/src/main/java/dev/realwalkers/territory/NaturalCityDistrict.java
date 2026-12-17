@@ -54,7 +54,7 @@ public final class NaturalCityDistrict {
             }else{
                 d.tried.clear();d.resurvey.addAll(d.hubs.keySet());d.setDirty();
             }
-            readSectors(t,"SurveyedSectors",d.surveyedSectors);
+            if(t.getInt("SurveyRevision")==SURVEY_REVISION)readSectors(t,"SurveyedSectors",d.surveyedSectors);
             readSectors(t,"BuiltSectors",d.builtSectors);
             d.hubs.forEach((town,pos)->d.zones.computeIfAbsent(town,k->new LinkedHashSet<>()).add(new ChunkPos(pos).toLong()));
             var pset=t.getCompound("Roles");for(var key:pset.getAllKeys()){
@@ -206,9 +206,9 @@ public final class NaturalCityDistrict {
                 var field=form(lot);var usedParcels=footprint(lot.cell(),field);
                 if(field==null||usedParcels.isEmpty()||!onRoad.contains(lot.cell().move(lot.facing()))){k++;return false;}
                 var access=new LinkedHashSet<>(usedParcels);
-                if(regional)access.add(lot.cell().move(lot.facing()));
+                if(regional||lot.place()==Place.HOUSING)access.add(lot.cell().move(lot.facing()));
                 if(!acquire(access)){if(wait>160){k++;clear();}return false;}
-                if(lot.place()==Place.HOUSING&&frontage(lot.cell(),lot.facing())&&
+                if(lot.place()==Place.HOUSING&&
                     Math.floorMod(seed^lot.cell().hashCode(),4L)==0&&
                     dev.realwalkers.PlayerLandRegistry.offer(l,town,new ChunkPos(lot.cell().x(),lot.cell().z()),
                         Direction.valueOf(lot.facing().name()))){

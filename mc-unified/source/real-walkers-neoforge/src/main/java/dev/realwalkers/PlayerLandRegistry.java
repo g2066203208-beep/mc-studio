@@ -37,6 +37,7 @@ public final class PlayerLandRegistry {
  }
  private record Edit(BlockPos p,BlockState before,BlockState after){}
  private record Plan(List<Edit> edits,Map<Item,Integer> bill,int floor){}
+ private record Frontage(List<Edit> paving,int floor){}
  @EventBusSubscriber(modid="realwalkers",bus=EventBusSubscriber.Bus.MOD)
  public static final class ItemsRegistration{
   @SubscribeEvent public static void register(RegisterEvent e){e.register(Registries.ITEM,DEED,()->new Item(new Item.Properties().stacksTo(1)));}
@@ -62,7 +63,8 @@ public final class PlayerLandRegistry {
   var d=data(l);if(d.parcels.containsKey(cell.toLong())||d.parcels.size()>=20_000)return false;
   if(town.equals("realm_001"))for(int a=-2;a<=2;a++)for(int b=-2;b<=2;b++)
    if(!inTown(l,new ChunkPos(cell.x+a,cell.z+b),town))return false; // leave the actual inset wall corridor and gate shoulders public
-  if(roadY(l,cell,street)==Integer.MIN_VALUE||prepare(l,cell,street)==null)return false;
+  var access=frontage(l,cell,street);
+  if(access==null||prepare(l,cell,street,access.floor)==null||!apply(l,access.paving))return false;
   d.parcels.put(cell.toLong(),new Plot(town,street,Stage.OFFERED,null,0));d.setDirty();return true;
  }
  private static int roadY(ServerLevel l,ChunkPos c,Direction street){
@@ -73,7 +75,42 @@ public final class PlayerLandRegistry {
   x+=street==Direction.EAST?8:street==Direction.WEST?-9:0;z+=street==Direction.SOUTH?8:street==Direction.NORTH?-9:0;
   int h=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
   int floor=h-1;var b=l.getBlockState(new BlockPos(x,floor,z));if(b.is(Blocks.SNOW))b=l.getBlockState(new BlockPos(x,--floor,z));
-  return b.is(Blocks.STONE_BRICKS)||b.is(Blocks.COBBLESTONE)||b.is(Blocks.POLISHED_ANDESITE)?floor:Integer.MIN_VALUE;
+  return paved(b)?floor:Integer.MIN_VALUE;
+ }
+ private static boolean paved(BlockState b){return b.is(Blocks.STONE_BRICKS)||b.is(Blocks.COBBLESTONE)||b.is(Blocks.POLISHED_ANDESITE);}
+ private static BlockPos ground(ServerLevel l,int x,int z){
+  int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
+  var p=new BlockPos(x,y,z);return l.getBlockState(p).is(Blocks.SNOW)?p.below():p;
+ }
+ private static Frontage frontage(ServerLevel l,ChunkPos c,Direction street){
+  int present=roadY(l,c,street);if(present!=Integer.MIN_VALUE)return new Frontage(List.of(),present);
+  var neighboring=new ChunkPos(c.x+street.getStepX(),c.z+street.getStepZ());
+  if(l.getChunkSource().getChunkNow(neighboring.x,neighboring.z)==null||reservedForPlayers(l,neighboring))return null;
+  var same=SettlementMap.get(l).settlementAt(c);
+  if(same.isEmpty()||!same.equals(SettlementMap.get(l).settlementAt(neighboring)))return null;
+  var center=new BlockPos(c.getMiddleBlockX(),0,c.getMiddleBlockZ());
+  var outside=center.relative(street,street==Direction.NORTH||street==Direction.WEST?9:8);
+  int length=-1,streetHeight=0;
+  for(int i=1;i<=8;i++){
+   var q=outside.relative(street,i);var floor=ground(l,q.getX(),q.getZ());
+   if(paved(l.getBlockState(floor))){length=i;streetHeight=floor.getY();break;}
+  }
+  if(length<0)return null;
+  var right=street.getClockWise();var edits=new ArrayList<Edit>();
+  for(int i=length-1;i>=0;i--){
+   var q=outside.relative(street,i);var mid=ground(l,q.getX(),q.getZ());
+   if(Math.abs(mid.getY()-streetHeight)>1)return null;
+   streetHeight=mid.getY();
+   for(int w=-1;w<=1;w++){
+    var v=q.relative(right,w);var base=ground(l,v.getX(),v.getZ());
+    var b=l.getBlockState(base);
+    if((!paved(b)&&!safeNatural(b))||Math.abs(base.getY()-streetHeight)>1||
+       !clear(l.getBlockState(base.above()))||!clear(l.getBlockState(base.above(2)))||
+       l.getBlockEntity(base)!=null||!b.isFaceSturdy(l,base,Direction.UP))return null;
+    if(!paved(b))edits.add(new Edit(base,b,Blocks.COBBLESTONE.defaultBlockState()));
+   }
+  }
+  return new Frontage(List.copyOf(edits),streetHeight);
  }
  private static boolean safeNatural(BlockState s){
   return s.getFluidState().isEmpty()&&!s.is(BlockTags.ICE)&&(s.is(BlockTags.DIRT)||s.is(Blocks.STONE)||s.is(Blocks.ANDESITE)||
@@ -84,6 +121,10 @@ public final class PlayerLandRegistry {
     b.is(Blocks.FERN)||b.is(Blocks.LARGE_FERN)||b.is(BlockTags.FLOWERS));
  }
  private static Plan prepare(ServerLevel l,ChunkPos c,Direction street){
+  return prepare(l,c,street,roadY(l,c,street));
+ }
+ private static Plan prepare(ServerLevel l,ChunkPos c,Direction street,int streetFloor){
+  if(streetFloor==Integer.MIN_VALUE)return null;
   var n=l.getChunkSource().getChunkNow(c.x,c.z);
   if(n==null||!n.getBlockEntities().isEmpty())return null;
   // No sale over existing roads, roofs, water or a neighbor's construction anywhere in the claimed chunk.
@@ -93,11 +134,13 @@ public final class PlayerLandRegistry {
    int x=c.getMinBlockX()+u,z=c.getMinBlockZ()+v;
    int h=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;var p=new BlockPos(x,h,z);
    if(l.getBlockState(p).is(Blocks.SNOW))p=p.below();
-   if(!safeNatural(l.getBlockState(p))||!l.getBlockState(p).isFaceSturdy(l,p,Direction.UP)||
-      !clear(l.getBlockState(p.above()))||!clear(l.getBlockState(p.above(2))))return null;
+   var top=l.getBlockState(p);
    if(Math.abs(x-c.getMiddleBlockX())<=HALF&&Math.abs(z-c.getMiddleBlockZ())<=HALF){
+    if(!safeNatural(top)||!top.isFaceSturdy(l,p,Direction.UP)||
+       !clear(l.getBlockState(p.above()))||!clear(l.getBlockState(p.above(2))))return null;
     soil.add(p);hi=Math.max(hi,p.getY());lo=Math.min(lo,p.getY());
-   }
+   }else if(!safeNatural(top)&&!top.is(BlockTags.ICE)&&!top.is(Blocks.WATER)&&!top.is(Blocks.PACKED_ICE)&&
+      !top.is(Blocks.SPRUCE_LOG)&&!top.is(BlockTags.LEAVES)&&!top.is(Blocks.AIR))return null;
   }
   if(hi-lo>2)return null;
   int floor=hi+1;
@@ -107,13 +150,13 @@ public final class PlayerLandRegistry {
    if(!clear(old)||l.getBlockEntity(at)!=null)return null;
    lay.add(new Edit(at,old,Blocks.COBBLESTONE.defaultBlockState()));
   }
-  int streetFloor=roadY(l,c,street);if(streetFloor==Integer.MIN_VALUE)return null;
   var center=new BlockPos(c.getMiddleBlockX(),0,c.getMiddleBlockZ());
   int last=street==Direction.NORTH||street==Direction.WEST?8:7, prev=floor;
   for(int distance=HALF+1;distance<=last;distance++){
    var pos=center.relative(street,distance);
    int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos.getX(),pos.getZ())-1;
    if(l.getBlockState(pos.atY(y)).is(Blocks.SNOW))y--;
+   if(!safeNatural(l.getBlockState(pos.atY(y)))||!clear(l.getBlockState(pos.atY(y+2))))return null;
    int remaining=last-distance+1;
    int low=Math.max(y,Math.max(prev-1,streetFloor-remaining)),high=Math.min(y+2,Math.min(prev+1,streetFloor+remaining));
    if(low>high)return null;int next=Math.clamp(streetFloor,low,high);
@@ -201,17 +244,21 @@ public final class PlayerLandRegistry {
   var plan=row.stage==Stage.OWNED?prepare(l,c,row.street):house(l,c,row);
   if(plan==null)return Result.UNSAFE;
   var funds=debitPlan(p,plan.bill);if(funds==null)return Result.NO_MATERIALS;
-  var done=new ArrayList<Edit>();
-  for(var e:plan.edits){
-   if(!l.getBlockState(e.p).equals(e.before)||!l.setBlock(e.p,e.after,FLAGS)){
-    for(var old:done.reversed())l.setBlock(old.p,old.before,FLAGS);return Result.UNSAFE;
-   }
-   done.add(e);
-  }
+  if(!apply(l,plan.edits))return Result.UNSAFE;
   debit(p,funds);
   boolean base=row.stage==Stage.OWNED;
   d.parcels.put(c.toLong(),row.after(base?Stage.DEVELOPED:Stage.BUILT,p.getUUID(),plan.floor));d.setDirty();
   return base?Result.DEVELOP_OK:Result.BUILD_OK;
+ }
+ private static boolean apply(ServerLevel l,List<Edit> edits){
+  var done=new ArrayList<Edit>();
+  for(var e:edits){
+   if(!l.getBlockState(e.p).equals(e.before)||!l.setBlock(e.p,e.after,FLAGS)){
+    for(var old:done.reversed())l.setBlock(old.p,old.before,FLAGS);return false;
+   }
+   done.add(e);
+  }
+  return true;
  }
  private static String price(Plan p){
   if(p==null)return "地面不满足施工要求。";

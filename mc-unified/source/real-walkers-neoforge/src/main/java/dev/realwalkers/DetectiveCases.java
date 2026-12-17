@@ -69,9 +69,9 @@ public final class DetectiveCases {
   if(!(e.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity culprit)||culprit==victim||
       (!(culprit instanceof Walker)&&!(culprit instanceof ServerPlayer))||culprit.isSpectator())return;
   if(culprit instanceof ServerPlayer p&&p.isCreative())return;
-  record(l,victim,culprit);
+  record(l,victim,culprit,e.getSource());
  }
- static boolean record(ServerLevel l,Walker victim,net.minecraft.world.entity.LivingEntity culprit){
+ static boolean record(ServerLevel l,Walker victim,net.minecraft.world.entity.LivingEntity culprit,net.minecraft.world.damagesource.DamageSource damage){
   if(!works(l)||victim.level()!=l||culprit.level()!=l||victim.isAlive()||victim==culprit)return false;
   String town=district(l,victim.blockPosition());
   if(town.isBlank()||!town.equals(district(l,culprit.blockPosition())))return false;
@@ -98,7 +98,7 @@ public final class DetectiveCases {
   var drop=new ItemEntity(l,victim.getX(),victim.getY()+.2,victim.getZ(),item);
   drop.setPickUpDelay(18);drop.setUnlimitedLifetime();
   if(!l.addFreshEntity(drop))return false;
-  d.files.put(id,file);d.setDirty();
+  d.files.put(id,file);d.setDirty();ForensicTrail.capture(l,id,victim,culprit,damage);
   // Refer to the native Sable body if one already exists; otherwise bind the
   // Sable-created physics corpse to this recorded real death, not to a fake player.
   try{
@@ -138,7 +138,17 @@ public final class DetectiveCases {
   if(!pos.closerToCenterThan(p.position(),4.5))return;
   var f=current(p,book);
   if(f!=null&&l.getBlockEntity(pos) instanceof BarrelBlockEntity b&&atOffice(l,f.town,pos)){
-   accept(e);if(p.isShiftKeyDown())fileReport(p,f,b);else report(p,f);return;
+   accept(e);
+   if(!p.isShiftKeyDown()){report(p,f);return;}
+   if(latest(l,f)&&note(data(l),p,f).body&&ForensicTrail.matchingWeapon(l,f.id,p.getOffhandItem())){
+    for(int i=0;i<b.getContainerSize();i++)if(b.getItem(i).isEmpty()){
+     var weapon=p.getOffhandItem().copy();p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+     b.setItem(i,weapon);b.setChanged();p.getInventory().setChanged();p.swing(InteractionHand.OFF_HAND,true);
+     ForensicTrail.seal(l,f.id);say(p,"已把与案号匹配的实物凶器交进证物桶。");return;
+    }
+    say(p,"证物桶已满，凶器仍在你手里。");return;
+   }
+   fileReport(p,f,b);return;
   }
   if(f!=null){accept(e);report(p,f);return;}
   if(l.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.LECTERN)||
@@ -160,7 +170,7 @@ public final class DetectiveCases {
   if(file==null){say(p,"没有与这具 Sable 身体匹配的死亡案。倒地不等于死亡。");return;}
   CustomData.update(DataComponents.CUSTOM_DATA,book,t->t.putUUID(ACTIVE,file.id));
   save(d,note(d,p,file).examined());p.getInventory().setChanged();
-  say(p,"已验尸 · "+file.victim+" · 案号 "+shortId(file.id)+"。拾取现场线索，再询问当时在场的人。");
+  say(p,"案号 "+shortId(file.id)+" · "+file.victim+" · "+ForensicTrail.description(l,file.id));
  }
  @SubscribeEvent(priority=EventPriority.HIGH) public static void person(PlayerInteractEvent.EntityInteract e){
   if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||!eligible(p)||
@@ -184,6 +194,14 @@ public final class DetectiveCases {
  @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
   var server=e.getServer();if(server.getTickCount()%4!=0)return;var l=server.overworld();long now=l.getGameTime();
   var exam=EXAMS.get(server);
+  if(server.getTickCount()%40==0&&sable()&&!l.players().isEmpty()){
+   var active=data(l).files.values().stream().filter(f->latest(l,f)&&f.assembly!=null)
+      .filter(f->l.players().stream().anyMatch(p->f.scene.closerToCenterThan(p.position(),96))).limit(12).toList();
+   if(!active.isEmpty())try{
+    var positions=DetectiveSableBridge.torsos(l,active.stream().map(File::assembly).collect(java.util.stream.Collectors.toSet()));
+    for(var f:active)if(positions.containsKey(f.assembly))ForensicTrail.observe(l,f.id,positions.get(f.assembly));
+   }catch(LinkageError ignored){}
+  }
   if(exam!=null)for(var it=exam.values().iterator();it.hasNext();){
    var q=it.next();var p=server.getPlayerList().getPlayer(q.player);
    if(p==null||p.level()!=l||!eligible(p)||!notebook(p.getMainHandItem())){it.remove();continue;}
@@ -194,7 +212,14 @@ public final class DetectiveCases {
    if(!q.identity.equals(current)||!p.isUsingItem()){
     p.stopUsingItem();say(p,"勘验中断。靠近并重新对准尸体。");it.remove();continue;
    }
-   if(now>=q.end){inspect(p,p.getMainHandItem(),q.identity);p.stopUsingItem();p.swing(InteractionHand.MAIN_HAND,true);it.remove();}
+   if(now>=q.end){
+    var record=find(l,q.identity);
+    if(record!=null)try{
+     var view=DetectiveSableBridge.bodyAt(p,q.part);
+     if(view!=null)ForensicTrail.observe(l,record.id,view.world());
+    }catch(LinkageError ignored){}
+    inspect(p,p.getMainHandItem(),q.identity);p.stopUsingItem();p.swing(InteractionHand.MAIN_HAND,true);it.remove();
+   }
   }
   var talk=TALKS.get(server);
   if(talk!=null)for(var it=talk.values().iterator();it.hasNext();){
