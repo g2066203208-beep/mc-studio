@@ -227,20 +227,35 @@ function makeForest(group,world,mats,wind){
  }
  return leaf;
 }
-function terrainPalette(world){
- const size=512,data=new Uint8Array(size*size*4),grass=[0x5c7b56,0x66855d,0x718d62,0x7e986c],earth=[0xad8d62,0xb59768,0xbfa371,0xc9af7d],moss=[0x53705b,0x5e7b63,0x6c896c,0x789573];
- const rgb=c=>{const k=new THREE.Color(c).convertLinearToSRGB();return[k.r*255,k.g*255,k.b*255,255];},palettes=[grass,earth,moss].map(p=>p.map(rgb));
+export function terrainPalette(world){
+ const size=512,data=new Uint8Array(size*size*4),litter=new Float32Array(size*size);
+ // Original dry-needle aprons around actual trunks. Stamp bounded local areas once;
+ // no new geometry, lights, per-frame CPU work, or tree-by-texel global search.
+ const sx=size/world.width,sy=size/world.height;
+ for(const t of world.trees||[]){
+  const radius=(t.variant===3?29:43)+hash(Math.floor(t.x),Math.floor(t.y),world.seed)*18;
+  const cx=t.x*sx,cy=(world.height-t.y)*sy,rx=radius*sx,ry=radius*sy;
+  for(let py=Math.max(0,Math.floor(cy-ry));py<Math.min(size,Math.ceil(cy+ry));py++)for(let px=Math.max(0,Math.floor(cx-rx));px<Math.min(size,Math.ceil(cx+rx));px++){
+   const d=Math.hypot((px+.5-cx)/rx,(py+.5-cy)/ry);if(d>=1)continue;
+   const ragged=.82+.24*smoothNoise(px/3,py/3,world.seed+163);
+   litter[py*size+px]=Math.max(litter[py*size+px],clamp((1-d)*ragged*2.2,0,1));
+  }
+ }
+ const grass=[0x75815a,0x859365,0x99a36f,0xb1b580],road=[0xa68a69,0xb79b77,0xc6aa82,0xd4b78c],moss=[0x536b59,0x637b62,0x758b6d,0x8b9d79],needles=[0x7d624d,0x927252,0xa68860,0xbba072],shoulder=[0x81735a,0x978361,0xaa956b,0xc3ac7c];
+ const rgb=c=>{const k=new THREE.Color(c).convertLinearToSRGB();return[k.r*255,k.g*255,k.b*255,255];},palettes=[grass,road,moss,needles,shoulder].map(p=>p.map(rgb));
  for(let py=0;py<size;py++)for(let px=0;px<size;px++){
-  const x=(px+.5)/size*world.width,y=(1-(py+.5)/size)*world.height,n=smoothNoise(x/135,y/135,world.seed+9),hit=pathDistance(world,x,y);
-  // Continuous, domain-warped regions are quantized into a fixed color ramp.
-  // The old independent three-texel cells read as a checkerboard at game scale.
+  const x=(px+.5)/size*world.width,y=(1-(py+.5)/size)*world.height,hit=pathDistance(world,x,y),n=smoothNoise(x/135,y/135,world.seed+9),i=py*size+px;
   const wx=px+(smoothNoise(px/29,py/29,world.seed+137)-.5)*9,wy=py+(smoothNoise(px/31,py/31,world.seed+211)-.5)*9;
-  const broad=smoothNoise(wx/23,wy/23,world.seed+71),cluster=smoothNoise(wx/7,wy/7,world.seed+29)*.65+broad*.35;
-  const border=hit+(smoothNoise(px/8,py/8,world.seed)*2-1)*5;
-  let set=border<0?1:n<.34?2:0,band=cluster<.30?0:cluster<.52?1:cluster<.74?2:3;
-  // Leaf litter forms sparse joined islands rather than individual brown tiles.
-  if(set===0&&n>.69&&broad>.65)set=1;
-  const i=(py*size+px)*4;data.set(palettes[set][band],i);
+  const broad=smoothNoise(wx/23,wy/23,world.seed+71),patch=smoothNoise(wx/5,wy/5,world.seed+29),grain=smoothNoise(wx/1.6,wy/1.6,world.seed+97),cluster=patch*.52+broad*.32+grain*.16;
+  const border=hit+(smoothNoise(px/4,py/4,world.seed)*2-1)*4;
+  // Road always wins over litter. Edge blends are discrete joined color clusters,
+  // not random isolated speckles. Damp hollows stay cooler than dry needle beds.
+  const dry=litter[i]>.36||(n>.60&&broad>.58&&patch>.47);
+  const set=border<0?1:border<11?4:dry?3:n<.42?2:0;
+  let band=cluster<.32?0:cluster<.50?1:cluster<.67?2:3;
+  if(set===1&&border<-8&&band===0)band=1;
+  if(set===3&&litter[i]>.75&&band>0)band--;
+  data.set(palettes[set][band],i*4);
  }
  const map=dataTexture(data,size,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;
 }

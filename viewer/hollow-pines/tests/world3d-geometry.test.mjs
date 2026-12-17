@@ -164,3 +164,24 @@ test('pine needle sprays stay closed, deterministic and within the previous tria
   }
  }
 });
+
+test('seeded forest floor has bounded discrete ramps and local tree litter without erasing roads', async () => {
+ const {createHash}=await import('node:crypto');
+ const digest=d=>createHash('sha256').update(d).digest('hex');
+ const expected={73013:'64df89a568fec3805f47a6381e1e553cbf69ff53968d3723a8b4ac442763ed84',42:'5c2b8eb3a1865c420b588ac912be9c0839a6d05c3fb69f7227433ddd9f55bb96',912345:'ac710f4c46ca53b38658cb1b4a945c29e3c8acf47923092306292d176f0c6a9b'};
+ for(const seed of [73013,42,912345]){
+  const w=simulation.createWorld(seed),a=assets.terrainPalette(w),b=assets.terrainPalette(w);
+  assert.equal(a.image.data.length,512*512*4);assert.equal(a.colorSpace,THREE.SRGBColorSpace);
+  assert.equal(a.magFilter,THREE.NearestFilter);assert.equal(a.minFilter,THREE.NearestFilter);
+  assert.equal(digest(a.image.data),expected[seed]);assert.equal(digest(b.image.data),expected[seed]);
+  const colors=new Set();for(let i=0;i<a.image.data.length;i+=4){assert.equal(a.image.data[i+3],255);colors.add(a.image.data.slice(i,i+3).join(','));}
+  assert.equal(colors.size,20);a.dispose();b.dispose();
+ }
+ const w={seed:42,width:512,height:512,trees:[],paths:[{width:30,points:[[0,256],[512,256]]}]};
+ const a=assets.terrainPalette(w),b=assets.terrainPalette({...w,trees:[{x:100,y:100,variant:0},{x:256,y:256,variant:0}]});
+ const pixel=(t,x,y)=>Array.from(t.image.data.slice(((511-y)*512+x)*4,((511-y)*512+x)*4+4));
+ assert.deepEqual(pixel(a,256,256),pixel(b,256,256),'road wins over tree apron');
+ assert.notDeepEqual(pixel(a,100,100),pixel(b,100,100),'actual tree changes local floor');
+ assert.deepEqual(pixel(a,480,480),pixel(b,480,480),'distant texel unchanged');
+ const c=pixel(b,100,100);assert(c[0]>c[1]&&c[1]>c[2],'warm dry needles');a.dispose();b.dispose();
+});
