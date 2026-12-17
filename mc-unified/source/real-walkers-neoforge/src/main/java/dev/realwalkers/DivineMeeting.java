@@ -1,0 +1,425 @@
+package dev.realwalkers;
+
+import java.util.*;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import angelgate.Gate;
+import dev.realwalkers.territory.TerritoryHundredRuntime;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.*;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.*;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** World-owned Heaven council. Administrative enrollment is explicit; attendance and notice are automatic. */
+@EventBusSubscriber(modid="realwalkers")
+public final class DivineMeeting extends SavedData {
+    static final long TICKS_PER_MINUTE=1200, NOTICE=TICKS_PER_MINUTE, PREWARM=800, GRACE=1800, SESSION=10*TICKS_PER_MINUTE;
+    static final int LIMIT=DivineCloudHall.SEATS,RADIUS=DivineCloudHall.RADIUS, BUILD_BUDGET=1600;
+    static final String CHAIR="godone_council_chair";
+    static final Factory<DivineMeeting> FACTORY=new Factory<>(DivineMeeting::new,DivineMeeting::read,null);
+    static final TicketType<ChunkPos> WARM=TicketType.create("godone_divine_council",Comparator.comparingLong(ChunkPos::toLong),100);
+    record Proxy(UUID id,boolean player){}
+    record Seat(int office,String deity,Proxy proxy) {}
+    final DivineOffices offices=new DivineOffices();
+    record ReturnSlot(Proxy proxy,ResourceKey<Level> dimension,Vec3 from,float yaw,float pitch,long after) {}
+    final Map<UUID,ReturnSlot> returns=new HashMap<>();
+    final TreeMap<String,Proxy> roster=new TreeMap<>();
+    final TreeMap<String,UUID> candidates=new TreeMap<>();
+    final Set<UUID> notified=new HashSet<>(), arrived=new HashSet<>();
+    final List<Seat> agenda=new ArrayList<>();
+    long due, retryHall;
+    BlockPos hall, planned;
+    boolean failedRoom;
+    final Map<String,ItemStack> icons=new HashMap<>();
+    final Map<UUID,Integer> pendingSeats=new HashMap<>();
+    long iconRevision=1, placedIconRevision;
+    transient Construction building;
+    record Construction(BlockPos at,List<BlockPos> blocks) {}
+    transient int checked,placed;
+    static BlockState cloud(){return Gate.CLOUD_BLOCK.get().defaultBlockState();}
+    static DivineMeeting get(MinecraftServer s){return s.overworld().getDataStorage().computeIfAbsent(FACTORY,"godone_divine_meeting");}
+    static boolean label(String s){return s!=null&&s.matches("[a-z][a-z0-9_-]{0,40}");}
+    static long clock(MinecraftServer s){return s.overworld().getGameTime();}
+    static boolean noticeBand(long due,long now){return due>now&&due-now<=NOTICE;}
+    static boolean entryBand(long due,long now){return due>0&&now>=due&&now-due<=GRACE;}
+    static BlockPos seat(BlockPos h,int i){return DivineCloudHall.seat(h,i);}
+    static boolean loaded(ServerLevel l,BlockPos p){return l.hasChunkAt(p);}
+    static boolean standing(ServerLevel l,BlockPos p){
+        return loaded(l,p)&&l.getWorldBorder().isWithinBounds(p)
+          &&l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP)
+          &&l.getBlockState(p).getCollisionShape(l,p).isEmpty()
+          &&l.getBlockState(p.above()).getCollisionShape(l,p.above()).isEmpty()
+          &&l.getFluidState(p).isEmpty()&&l.getFluidState(p.above()).isEmpty();
+    }
+    static boolean validate(ServerLevel l,BlockPos p){
+        if(p==null||!loaded(l,p)||!l.getBlockState(p).is(Gate.CLOUD_BLOCK.get()))return false;
+        return standing(l,p.offset(6,1,30))&&standing(l,seat(p,0))&&standing(l,seat(p,LIMIT-1));
+    }
+    static BlockPos anchor(ServerLevel l,int attempt){
+        var base=l.getSharedSpawnPos();
+        int[] xs={1,0,-1,0,1,-1,-1,1};int[] zs={0,1,0,-1,1,1,-1,-1};
+        int k=Math.floorMod(attempt,xs.length);
+        int ring=1+Math.min(attempt/xs.length,3);
+        // Relative to generated Heaven spawn and the actual downlink floor, not a save's exact coordinates.
+        int y=Math.clamp(Gate.HEAVEN_FLOOR+48,l.getMinBuildHeight()+8,l.getMaxBuildHeight()-DivineCloudHall.HEIGHT-5);
+        return new BlockPos((base.getX()>>4)*16+8+96*ring*xs[k],y,(base.getZ()>>4)*16+8+96*ring*zs[k]);
+    }
+    void prepare(ServerLevel l,long now){
+        if(failedRoom)return;
+        var h=hall!=null?hall:planned;
+        if(h==null){h=anchor(l,0);planned=h;setDirty();}
+        var cp=new ChunkPos(h);l.getChunkSource().addRegionTicket(WARM,cp,2,cp);
+        if(hall!=null||now<retryHall)return;
+        retryHall=now+20;
+        for(int x:new int[]{-RADIUS,RADIUS})for(int z:new int[]{-RADIUS,RADIUS})if(!loaded(l,h.offset(x,0,z)))return;
+        if(building==null||!building.at.equals(h)){
+            var p=h;
+            var bounds=new AABB(p.getX()-RADIUS,p.getY()-2,p.getZ()-RADIUS,p.getX()+RADIUS+1,
+                p.getY()+DivineCloudHall.HEIGHT,p.getZ()+RADIUS+1);
+            if(!l.getEntities((Entity)null,bounds,e->!e.isSpectator()).isEmpty())return;
+            building=new Construction(h,List.copyOf(DivineCloudHall.build(h)));checked=placed=0;
+        }
+        var cloud=cloud();
+        if(checked<building.blocks.size()){
+            for(int n=0;n<BUILD_BUDGET&&checked<building.blocks.size();n++,checked++){
+                var p=building.blocks.get(checked);
+                if(!l.getWorldBorder().isWithinBounds(p)||(!l.isEmptyBlock(p)&&!l.getBlockState(p).equals(cloud))){
+                    int step=0;while(step<24&&!anchor(l,step).equals(h))step++;
+                    if(step>=23){failedRoom=true;building=null;return;}
+                    planned=anchor(l,step+1);building=null;setDirty();return;
+                }
+            }
+            for(int j=0;j<LIMIT;j++){
+                var p=seat(h,j);
+                if(!l.isEmptyBlock(p)||!l.isEmptyBlock(p.above())){failedRoom=true;building=null;return;}
+            }
+            return;
+        }
+        for(int n=0;n<BUILD_BUDGET&&placed<building.blocks.size();n++,placed++){
+            var p=building.blocks.get(placed);
+            if(l.isEmptyBlock(p))l.setBlock(p,cloud,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
+            else if(!l.getBlockState(p).equals(cloud)){failedRoom=true;building=null;return;}
+        }
+        if(placed==building.blocks.size()&&validate(l,h)){
+            hall=h;planned=null;building=null;setDirty();System.out.println("GODONE_DIVINE_HALL_BUILT "+h+" blocks="+placed);
+        }
+    }
+    void ensureIcons(ServerLevel l){
+        if(placedIconRevision==iconRevision||hall==null||!validate(l,hall))return;
+        if(BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("realwalkers","seat_icon_plinth")).isEmpty())return;
+        boolean complete=true;
+        for(int i=0;i<LIMIT;i++){
+            var p=DivineCloudHall.iconAnchor(hall,i);
+            if(p==null)continue;
+            if(!loaded(l,p)||!l.getBlockState(p.below()).is(Gate.CLOUD_BLOCK.get())){complete=false;continue;}
+            var delta=seat(hall,i).subtract(p);
+            var facing=Math.abs(delta.getX())>Math.abs(delta.getZ())?(delta.getX()>0?Direction.EAST:Direction.WEST):
+                (delta.getZ()>0?Direction.SOUTH:Direction.NORTH);
+            var id=offices.ids.get(i);var graphic=id==null?ItemStack.EMPTY:icons.getOrDefault(id,ItemStack.EMPTY);
+            if(!SeatIconPlinth.placeHall(l,p,facing,graphic)){complete=false;continue;}
+        }
+        if(complete){placedIconRevision=iconRevision;setDirty();System.out.println("GODONE_DIVINE_PLINTHS_LOCKED count="+(LIMIT-1)+" revision="+iconRevision);}
+    }
+    static Entity resolve(MinecraftServer s,Proxy p){
+        if(p.player)return s.getPlayerList().getPlayer(p.id);
+        for(var l:s.getAllLevels())if(l.getEntity(p.id) instanceof Walker w)return w;
+        return null;
+    }
+    void notify(MinecraftServer s,long now){
+        long ticks=due-now;
+        for(var u:candidates.values())if(!notified.contains(u)&&s.getPlayerList().getPlayer(u) instanceof ServerPlayer p
+                &&DivineNoticePacket.send(p,ticks)){notified.add(u);setDirty();}
+        for(var item:agenda){
+            var q=item.proxy;
+            if(notified.contains(q.id))continue;
+            var e=resolve(s,q);
+            if(e instanceof ServerPlayer p&&DivineNoticePacket.send(p,ticks)){notified.add(q.id);setDirty();}
+            else if(e instanceof Walker w&&w.isAlive()){
+                w.getPersistentData().putLong("GodoneDivineCouncilNotice",due);
+                notified.add(q.id);setDirty();
+            }
+        }
+    }
+    @SubscribeEvent public static void reconnect(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e){
+        if(!(e.getEntity() instanceof ServerPlayer p))return;
+        var s=p.getServer();var d=get(s);long now=clock(s);
+        if(!noticeBand(d.due,now))return;
+        var id=p.getUUID();
+        if((d.candidates.containsValue(id)||d.agenda.stream().anyMatch(a->a.proxy.player&&a.proxy.id.equals(id)))
+            &&DivineNoticePacket.send(p,d.due-now)){d.notified.add(id);d.setDirty();}
+    }
+    static boolean transferable(Entity e){
+        return e!=null&&e.isAlive()&&!e.isSpectator()&&!e.isPassenger()&&!e.isVehicle()
+            &&(!(e instanceof Walker w)||!w.isSleeping()&&!w.isLawfullyRestrained());
+    }
+    static boolean move(Entity e,ServerLevel to,Vec3 at,float yaw,float pitch){
+        if(!(e.level() instanceof ServerLevel from)||!transferable(e))return false;
+        if(from!=to&&!e.canChangeDimensions(from,to))return false;
+        if(e instanceof ServerPlayer p){
+            p.teleportTo(to,at.x,at.y,at.z,yaw,pitch);
+            if(p.serverLevel()!=to||p.position().distanceToSqr(at)>1)return false;
+            p.fallDistance=0;p.setDeltaMovement(Vec3.ZERO);
+            return true;
+        }
+        if(e instanceof Walker w){
+            w.getNavigation().stop();
+            if(from==to){w.moveTo(at.x,at.y,at.z,yaw,pitch);w.setDeltaMovement(Vec3.ZERO);w.fallDistance=0;return true;}
+            return w.changeDimension(new DimensionTransition(to,at,Vec3.ZERO,yaw,pitch,
+                DimensionTransition.PLACE_PORTAL_TICKET.then(a->a.fallDistance=0)))!=null;
+        }
+        return false;
+    }
+    static boolean councilPassenger(Entity e){
+        return e!=null&&e.getVehicle() instanceof ArmorStand a&&a.getTags().contains(CHAIR);
+    }
+    static void rise(Entity e){
+        if(councilPassenger(e)){
+            var seat=e.getVehicle();e.stopRiding();seat.discard();
+        }
+    }
+    static boolean sit(ServerLevel l,BlockPos h,Entity e,Vec3 at){
+        var a=new ArmorStand(l,at.x,at.y+.13,at.z);
+        var marker=new CompoundTag();marker.putBoolean("Marker",true);marker.putBoolean("Invisible",true);
+        marker.putBoolean("NoGravity",true);marker.putBoolean("Invulnerable",true);a.load(marker);
+        a.setPos(at.x,at.y+.16,at.z);a.addTag(CHAIR);
+        var d=Vec3.atCenterOf(h).subtract(at);
+        float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));a.setYRot(yaw);e.setYRot(yaw);
+        if(l.addFreshEntity(a)&&e.startRiding(a,true))return true;
+        a.discard();return false;
+    }
+    static boolean unobstructed(ServerLevel l,Entity e,Vec3 at){
+        var bounds=e.getBoundingBox().move(at.subtract(e.position()));
+        return l.noCollision(e,bounds)&&l.getEntities(e,bounds,a->!a.isSpectator()).isEmpty();
+    }
+    void call(MinecraftServer s,ServerLevel heaven){
+        if(!validate(heaven,hall))return;
+        int moves=0;
+        for(int i=0;i<agenda.size()&&moves<8;i++){
+            var booked=agenda.get(i);
+            int slot=booked.office;
+            if(slot==DivineOffices.DEMON||offices.usable(booked.deity)!=slot)continue;
+            var q=booked.proxy;
+            if(arrived.contains(q.id)){
+                var tries=pendingSeats.get(q.id);
+                if(tries==null)continue;
+                var actor=heaven.getEntity(q.id);var pos=Vec3.atBottomCenterOf(seat(hall,slot));
+                if(actor!=null&&actor.distanceToSqr(pos)<2&&transferable(actor)
+                        &&sit(heaven,DivineCloudHall.focus(hall,slot),actor,pos)){
+                    pendingSeats.remove(q.id);System.out.println("GODONE_DIVINE_SEATED deity="+booked.deity+" entity="+q.id+" after_retry");
+                }else if(tries>=3)pendingSeats.remove(q.id);
+                else pendingSeats.put(q.id,tries+1);
+                continue;
+            }
+            if(returns.containsKey(q.id)||returns.size()>=LIMIT)continue;
+            var e=resolve(s,q);
+            if(!transferable(e)||!(e.level() instanceof ServerLevel from))continue;
+            var dest=seat(hall,slot);var target=Vec3.atBottomCenterOf(dest);
+            if(!standing(heaven,dest)||!unobstructed(heaven,e,target))continue;
+            var origin=new ReturnSlot(q,from.dimension(),e.position(),e.getYRot(),e.getXRot(),due+SESSION);
+            var look=DivineCloudHall.focus(hall,slot);
+            var toward=Vec3.atCenterOf(look).subtract(target);
+            float face=(float)Math.toDegrees(Math.atan2(-toward.x,toward.z));
+            if(!move(e,heaven,target,face,0))continue;
+            var inHeaven=heaven.getEntity(q.id);
+            boolean seated=inHeaven!=null&&sit(heaven,look,inHeaven,target);
+            if(!seated)pendingSeats.put(q.id,0);
+            if(inHeaven instanceof ServerPlayer p)DivineNoticePacket.send(p,0);
+            moves++;returns.put(q.id,origin);arrived.add(q.id);setDirty();
+            System.out.println("GODONE_DIVINE_"+(seated?"SEATED":"ARRIVED_UNSEATED")+" deity="+booked.deity+" entity="+q.id+" destination="+dest);
+        }
+    }
+    void sendBack(MinecraftServer s,long now){
+        int active=0;
+        for(var i=returns.entrySet().iterator();i.hasNext();){
+            var row=i.next();var slot=row.getValue();
+            if(now<slot.after)continue;
+            var e=resolve(s,slot.proxy);
+            rise(e);
+            if(!transferable(e))continue;
+            if(!e.level().dimension().equals(Gate.HEAVEN)){
+                // A delegate who already left Heaven is never yanked out of later play.
+                i.remove();setDirty();continue;
+            }
+            if(active++>=4)break;
+            var l=s.getLevel(slot.dimension);if(l==null)continue;
+            var from=BlockPos.containing(slot.from);
+            if(!loaded(l,from)){
+                var cp=new ChunkPos(from);l.getChunkSource().addRegionTicket(WARM,cp,1,cp);continue;
+            }
+            Vec3 target=standing(l,from)&&unobstructed(l,e,slot.from)?slot.from:null;
+            if(target==null){
+                outer:for(int r=0;r<=4;r++)for(int y:new int[]{0,1,-1,2,-2})for(var dir:Direction.Plane.HORIZONTAL){
+                    var q=from.relative(dir,r).above(y);var at=Vec3.atBottomCenterOf(q);
+                    if(standing(l,q)&&unobstructed(l,e,at)){target=at;break outer;}
+                }
+            }
+            if(target==null||!move(e,l,target,slot.yaw,slot.pitch))continue;
+            if(e instanceof ServerPlayer p)p.sendSystemMessage(Component.literal("【神明代理人会议】会议结束，已返回。"));
+            i.remove();setDirty();System.out.println("GODONE_DIVINE_RETURN entity="+slot.proxy.id+" destination="+target);
+        }
+    }
+    static boolean bind(MinecraftServer s,String id,Entity e){
+        var d=get(s);
+        if(d.offices.usable(id)<0||!(e instanceof Walker||e instanceof ServerPlayer)||!e.isAlive()||e.isSpectator()
+            ||(!d.roster.containsKey(id)&&d.roster.size()>=LIMIT)
+            ||d.roster.entrySet().stream().anyMatch(a->!id.equals(a.getKey())&&a.getValue().id.equals(e.getUUID())))return false;
+        d.roster.put(id,new Proxy(e.getUUID(),e instanceof ServerPlayer));d.setDirty();return true;
+    }
+    boolean schedule(long now,int minutes){
+        if(due!=0||roster.isEmpty()||minutes<1||minutes>1440)return false;
+        due=now+minutes*TICKS_PER_MINUTE;agenda.clear();
+        offices.ids.forEach((i,id)->{var p=roster.get(id);if(i!=DivineOffices.DEMON&&p!=null)agenda.add(new Seat(i,id,p));});
+        notified.clear();arrived.clear();failedRoom=false;setDirty();return true;
+    }
+    void clear(){
+        due=0;agenda.clear();notified.clear();arrived.clear();pendingSeats.clear();failedRoom=false;setDirty();
+    }
+    @SubscribeEvent public static void tick(ServerTickEvent.Post e){
+        var s=e.getServer();if(s.getTickCount()%20!=0)return;
+        var d=get(s);long now=clock(s);
+        if(!d.returns.isEmpty())d.sendBack(s,now);
+        if(d.due==0)return;
+        if(now>=d.due+SESSION){d.clear();return;}
+        var heaven=s.getLevel(Gate.HEAVEN);
+        if(heaven==null)return;
+        if(d.due-now<=PREWARM&&now<=d.due+GRACE)d.prepare(heaven,now);
+        if(noticeBand(d.due,now))d.notify(s,now);
+        if(d.hall!=null&&s.getTickCount()%100==0)d.ensureIcons(heaven);
+        if(entryBand(d.due,now))d.call(s,heaven);
+        if(d.hall!=null&&s.getTickCount()%200==0&&loaded(heaven,d.hall)){
+            var h=d.hall;
+            var bounds=new AABB(h.getX()-RADIUS,h.getY(),h.getZ()-RADIUS,h.getX()+RADIUS+1,h.getY()+4,h.getZ()+RADIUS+1);
+            for(var chair:heaven.getEntitiesOfClass(ArmorStand.class,bounds,a->a.getTags().contains(CHAIR)&&!a.isVehicle()))chair.discard();
+        }
+    }
+    @SubscribeEvent public static void commands(RegisterCommandsEvent e){
+        var root=Commands.literal("godone_meeting").requires(c->c.hasPermission(2));
+        root.then(Commands.literal("office").then(Commands.argument("number",IntegerArgumentType.integer(4,36))
+          .then(Commands.argument("deity",StringArgumentType.word()).executes(c->{
+            var d=get(c.getSource().getServer());
+            if(!d.offices.assign(IntegerArgumentType.getInteger(c,"number")-1,StringArgumentType.getString(c,"deity"))){
+                c.getSource().sendFailure(Component.literal("神位编号和神明身份不得重复，也不能改动前三个固定神位。"));return 0;
+            }
+            d.setDirty();c.getSource().sendSuccess(()->Component.literal("已绑定真实神明 ID 与保留神位。"),true);return 1;
+        }))));
+        root.then(Commands.literal("proxy").then(Commands.argument("deity",StringArgumentType.word())
+           .then(Commands.argument("person",EntityArgument.entity()).executes(c->{
+            if(!bind(c.getSource().getServer(),StringArgumentType.getString(c,"deity"),EntityArgument.getEntity(c,"person"))){
+                c.getSource().sendFailure(Component.literal("须选择已登记且未封存的神位和真实玩家／居民；一个代理不能占多个神位。"));return 0;
+            }
+            c.getSource().sendSuccess(()->Component.literal("代理已登记；不改动已排定会议的名单。"),true);return 1;
+        }))));
+        root.then(Commands.literal("candidate").then(Commands.argument("deity",StringArgumentType.word())
+           .then(Commands.argument("player",EntityArgument.player()).executes(c->{
+            var s=c.getSource().getServer();var d=get(s);String id=StringArgumentType.getString(c,"deity");
+            if(d.offices.usable(id)<0||d.candidates.size()>=LIMIT&&!d.candidates.containsKey(id))return 0;
+            d.candidates.put(id,EntityArgument.getPlayer(c,"player").getUUID());d.setDirty();
+            c.getSource().sendSuccess(()->Component.literal("神明候选人将收到会前提醒；只有正式代理占用席位。"),true);return 1;
+        }))));
+        root.then(Commands.literal("icon").then(Commands.argument("deity",StringArgumentType.word()).executes(c->{
+            var p=c.getSource().getPlayerOrException();var d=get(p.getServer());var id=StringArgumentType.getString(c,"deity");
+            if(d.offices.usable(id)<0)return 0;
+            var held=p.getMainHandItem();
+            if(held.isEmpty())d.icons.remove(id);else d.icons.put(id,held.copyWithCount(1));
+            d.iconRevision++;d.setDirty();
+            var heaven=p.getServer().getLevel(Gate.HEAVEN);if(heaven!=null)d.ensureIcons(heaven);
+            c.getSource().sendSuccess(()->Component.literal(held.isEmpty()?"该神位不再显示图标。":"已用主手真实物品登记该神位图标。"),true);return 1;
+        })));
+        root.then(Commands.literal("schedule").then(Commands.argument("minutes",IntegerArgumentType.integer(1,1440)).executes(c->{
+            var s=c.getSource().getServer();var d=get(s);int wait=IntegerArgumentType.getInteger(c,"minutes");
+            if(s.getLevel(Gate.HEAVEN)==null||!d.schedule(clock(s),wait)){
+                c.getSource().sendFailure(Component.literal("需有天界、真实代理名单，且当前没有已排会议。"));return 0;
+            }
+            if(wait==1)d.notify(s,clock(s));
+            c.getSource().sendSuccess(()->Component.literal("已排定 "+wait+" 分钟后开会；最后一分钟显示顶部挂牌。"),false);return 1;
+        })));
+        root.then(Commands.literal("status").executes(c->{
+            var d=get(c.getSource().getServer());
+            c.getSource().sendSuccess(()->Component.literal("代理 "+d.roster.size()+"｜议厅 "+(d.hall==null?"未启用":"已登记")
+                +"｜会议 "+(d.due==0?"未排定":d.due<=clock(c.getSource().getServer())?"进行中":(Math.max(0,d.due-clock(c.getSource().getServer()))+19)/20+" 秒后")+"｜已入席 "+d.arrived.size()),false);return 1;
+        }));
+        root.then(Commands.literal("cancel").executes(c->{
+            var s=c.getSource().getServer();var d=get(s);long now=clock(s);
+            d.returns.replaceAll((id,r)->new ReturnSlot(r.proxy,r.dimension,r.from,r.yaw,r.pitch,now));
+            for(var id:d.notified){var p=s.getPlayerList().getPlayer(id);if(p!=null)DivineNoticePacket.send(p,0);}
+            d.clear();c.getSource().sendSuccess(()->Component.literal("会议已取消。"),false);return 1;
+        }));
+        e.getDispatcher().register(root);
+    }
+    static DivineMeeting read(CompoundTag n,HolderLookup.Provider ignored){
+        var d=new DivineMeeting();d.offices.load(n);d.due=n.getLong("Due");
+        d.iconRevision=Math.max(1,n.getLong("IconRevision"));d.placedIconRevision=n.getLong("PlacedIconRevision");
+        for(var raw:n.getList("Icons",Tag.TAG_COMPOUND)){
+            var row=(CompoundTag)raw;var id=row.getString("Deity");
+            if(d.offices.usable(id)<0||ignored==null)continue;
+            var item=ItemStack.parseOptional(ignored,row.getCompound("Graphic"));
+            if(!item.isEmpty())d.icons.put(id,item.copyWithCount(1));
+        }
+        if(n.contains("Hall")&&n.getInt("LayoutVersion")==2)d.hall=BlockPos.of(n.getLong("Hall"));
+        if(n.contains("Planned")&&n.getInt("LayoutVersion")==2)d.planned=BlockPos.of(n.getLong("Planned"));
+        for(var raw:n.getList("Proxies",Tag.TAG_COMPOUND)){
+            var x=(CompoundTag)raw;var id=x.getString("Deity");
+            if(d.roster.size()<LIMIT&&d.offices.usable(id)>=0&&x.hasUUID("Person"))d.roster.put(id,new Proxy(x.getUUID("Person"),x.getBoolean("Player")));
+        }
+        for(var raw:n.getList("Candidates",Tag.TAG_COMPOUND)){
+            var x=(CompoundTag)raw;var id=x.getString("Deity");
+            if(d.candidates.size()<LIMIT&&d.offices.usable(id)>=0&&x.hasUUID("Person"))d.candidates.put(id,x.getUUID("Person"));
+        }
+        for(var raw:n.getList("Agenda",Tag.TAG_COMPOUND)){
+            var x=(CompoundTag)raw;var id=x.getString("Deity");
+            if(d.agenda.size()<LIMIT&&d.offices.usable(id)>=0&&x.hasUUID("Person"))d.agenda.add(new Seat(d.offices.usable(id),id,new Proxy(x.getUUID("Person"),x.getBoolean("Player"))));
+        }
+        for(var raw:n.getList("Notified",Tag.TAG_INT_ARRAY))if(d.notified.size()<2*LIMIT)try{d.notified.add(NbtUtils.loadUUID(raw));}catch(IllegalArgumentException ignored2){}
+        for(var raw:n.getList("Arrived",Tag.TAG_INT_ARRAY))if(d.arrived.size()<LIMIT)try{d.arrived.add(NbtUtils.loadUUID(raw));}catch(IllegalArgumentException ignored2){}
+        for(var raw:n.getList("Returns",Tag.TAG_COMPOUND)){
+            var x=(CompoundTag)raw;
+            var key=ResourceLocation.tryParse(x.getString("Dim"));
+            var from=new Vec3(x.getDouble("X"),x.getDouble("Y"),x.getDouble("Z"));
+            if(d.returns.size()>=LIMIT||key==null||!x.hasUUID("Person")||
+                !Double.isFinite(from.x)||!Double.isFinite(from.y)||!Double.isFinite(from.z))continue;
+            var proxy=new Proxy(x.getUUID("Person"),x.getBoolean("Player"));
+            d.returns.put(proxy.id,new ReturnSlot(proxy,ResourceKey.create(Registries.DIMENSION,key),from,x.getFloat("Yaw"),x.getFloat("Pitch"),x.getLong("After")));
+        }
+        return d;
+    }
+    static CompoundTag entry(String id,Proxy q){
+        var n=new CompoundTag();n.putString("Deity",id);n.putUUID("Person",q.id);n.putBoolean("Player",q.player);return n;
+    }
+    @Override public CompoundTag save(CompoundTag n,HolderLookup.Provider ignored){
+        n.putInt("LayoutVersion",2);n.putLong("IconRevision",iconRevision);n.putLong("PlacedIconRevision",placedIconRevision);
+        var symbols=new ListTag();if(ignored!=null)icons.forEach((id,graphic)->{
+            var row=new CompoundTag();row.putString("Deity",id);row.put("Graphic",graphic.saveOptional(ignored));symbols.add(row);
+        });n.put("Icons",symbols);offices.save(n);n.putLong("Due",due);if(hall!=null)n.putLong("Hall",hall.asLong());if(planned!=null)n.putLong("Planned",planned.asLong());
+        var a=new ListTag();roster.forEach((id,p)->a.add(entry(id,p)));n.put("Proxies",a);
+        var b=new ListTag();candidates.forEach((id,u)->b.add(entry(id,new Proxy(u,true))));n.put("Candidates",b);
+        var c=new ListTag();agenda.forEach(s->c.add(entry(s.deity,s.proxy)));n.put("Agenda",c);
+        var q=new ListTag();notified.forEach(u->q.add(NbtUtils.createUUID(u)));n.put("Notified",q);
+        var r=new ListTag();arrived.forEach(u->r.add(NbtUtils.createUUID(u)));n.put("Arrived",r);
+        var pending=new ListTag();returns.forEach((id,v)->{
+            var t=new CompoundTag();t.putUUID("Person",id);t.putBoolean("Player",v.proxy.player);t.putString("Dim",v.dimension.location().toString());
+            t.putDouble("X",v.from.x);t.putDouble("Y",v.from.y);t.putDouble("Z",v.from.z);t.putFloat("Yaw",v.yaw);t.putFloat("Pitch",v.pitch);
+            t.putLong("After",v.after);pending.add(t);
+        });n.put("Returns",pending);
+        return n;
+    }
+}
