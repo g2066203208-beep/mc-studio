@@ -25,6 +25,7 @@ import org.joml.Quaternionf;
 final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> extends RenderLayer<E, M> {
    private static final RenderType MATERIAL = RenderType.entitySolid(ProceduralVertexColor.WHITE);
    private final Map<E, AngelWingsLayer.Motion> motion = new WeakHashMap<>();
+   private final java.util.Set<Integer> witnessed = new java.util.HashSet<>();
    private final Quaternionf q = new Quaternionf();
    private final Quaternionf scratch = new Quaternionf();
 
@@ -37,7 +38,11 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
          ? var14.angelWings()
          : (var4 instanceof Walker var13 ? var13.angelWings() : (var4 instanceof AbstractClientPlayer var12 ? AngelPlayerRanks.wings(var12) : 0));
       if (var11 != 0 && !var4.isInvisible() && !var4.isSpectator()) {
-         if (var4 instanceof AbstractClientPlayer var24 && !AngelPlayerRanks.angelForm(var24)) {
+         // WalkerPlayerView wraps an actual ranked NPC, not a player scoreboard entry.
+         // Fresh Angel origins have an actual faction team before any explicit rank is awarded.
+         if (var4 instanceof AbstractClientPlayer var24 && !(var4 instanceof WalkerPlayerView)
+             && !AngelPlayerRanks.angelForm(var24)
+             && !(angelgate.Gate.angel(var24) && !RobotBody.active(var24) && PlayerNightmareState.rank(var24)==0)) {
             return;
          }
 
@@ -51,6 +56,8 @@ final class AngelWingsLayer<E extends LivingEntity, M extends HumanoidModel<E>> 
          var1.popPose();
          AngelWingsLayer.Bone[] var26 = AngelWingsLayer.Geometry.BONES;
          if (var26.length != 0) {
+            if(Boolean.getBoolean("godone.qa.angelLesson")&&this.witnessed.add(var4.getId()))
+               System.out.println("ANGEL_WINGS_RENDER native actor="+var4.getName().getString()+" wings="+var11+" bones="+var26.length);
             boolean var27 = var4.isFallFlying()
                || var4 instanceof AbstractClientPlayer var28 && var28.getAbilities().flying
                || (var4 instanceof Walker || var4 instanceof WalkerPlayerView) && !var4.onGround() && !var4.isInWater();
