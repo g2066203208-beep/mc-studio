@@ -58,6 +58,7 @@ public final class WantedSightWatch{
      case CIVILIAN->{
       if(!already){
        com.mojang.logging.LogUtils.getLogger().info("GODONE_WARRANT_REPORT area={} witness={} target={}",area,observer.getUUID(),target.getUUID());
+       CityPatrols.request(l,area,target,target.blockPosition());
        for(var guard:l.getEntitiesOfClass(Walker.class,observer.getBoundingBox().inflate(18,4,18),g->role(g)==Role.POLICE&&g.isAlive()&&area.equals(WantedWarrants.location(l,g.blockPosition()))))
         guard.getLookControl().setLookAt(target,45,35);
        for(var p:l.players())if(p.distanceToSqr(observer)<14*14)p.displayClientMessage(Component.literal("附近居民向卫兵报告了可疑人员。"),true);
