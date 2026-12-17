@@ -54,6 +54,7 @@ public final class NationBorderPreview {
     private static ClientLevel world;
     private static List<Edge> edges = List.of();
     private static boolean firstDraw;
+    private static ClientLevel reportedRealmWorld;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -95,14 +96,19 @@ public final class NationBorderPreview {
             double upper=volume!=null?volume.top():Double.NaN;
             int ax=c.minX()*16,az=c.minZ()*16,bx=(c.maxX()+1)*16,bz=(c.maxZ()+1)*16;
             if(eyePos.x<ax-64||eyePos.x>bx+64||eyePos.z<az-64||eyePos.z>bz+64)continue;
-            // Split at normal native 16-block texture joins, so the city grid repeats at the proper scale.
-            for(int x=ax;x<bx;x+=16){
-                visible.add(new Edge(x,az,x+16,az,0xffffff,0xffffff,lower,upper,sprite));
-                visible.add(new Edge(x,bz,x+16,bz,0xffffff,0xffffff,lower,upper,sprite));
-            }
-            for(int z=az;z<bz;z+=16){
-                visible.add(new Edge(ax,z,ax,z+16,0xffffff,0xffffff,lower,upper,sprite));
-                visible.add(new Edge(bx,z,bx,z+16,0xffffff,0xffffff,lower,upper,sprite));
+            // Use the same claimed chunk mask as membership and the atlas.
+            // Do not draw a bounding rectangle over water, recesses or unclaimed land.
+            int lowX=Math.max(c.minX(),Mth.floor((eyePos.x-PREVIEW_RANGE)/16)-1);
+            int highX=Math.min(c.maxX(),Mth.floor((eyePos.x+PREVIEW_RANGE)/16)+1);
+            int lowZ=Math.max(c.minZ(),Mth.floor((eyePos.z-PREVIEW_RANGE)/16)-1);
+            int highZ=Math.min(c.maxZ(),Mth.floor((eyePos.z+PREVIEW_RANGE)/16)+1);
+            for(int cx=lowX;cx<=highX;cx++)for(int cz=lowZ;cz<=highZ;cz++){
+                if(!c.owns(cx,cz))continue;
+                int x=cx*16,z=cz*16,color=sprite==null?c.rgb():0xffffff;
+                if(!c.owns(cx,cz-1))visible.add(new Edge(x,z,x+16,z,color,color,lower,upper,sprite));
+                if(!c.owns(cx,cz+1))visible.add(new Edge(x,z+16,x+16,z+16,color,color,lower,upper,sprite));
+                if(!c.owns(cx-1,cz))visible.add(new Edge(x,z,x,z+16,color,color,lower,upper,sprite));
+                if(!c.owns(cx+1,cz))visible.add(new Edge(x+16,z,x+16,z+16,color,color,lower,upper,sprite));
             }
         }
         for(var wall:prayerWalls) {
@@ -164,6 +170,10 @@ public final class NationBorderPreview {
                 RenderSystem.setShaderColor(1f,1f,1f,1f);
                 RenderSystem.depthMask(Minecraft.useShaderTransparency());
             }
+        }
+        if(drawn>0&&!realms.isEmpty()&&reportedRealmWorld!=mc.level){
+            reportedRealmWorld=mc.level;
+            LogUtils.getLogger().info("GODONE_LIVE_FACTION_BORDER rendered {} nearby edges from territory ownership",drawn);
         }
         if (drawn > 0 && firstDraw && drawCities) {
             firstDraw = false;
