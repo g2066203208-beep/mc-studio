@@ -87,6 +87,7 @@ public final class NpcPhysicalShopping{
     if(GodoneMarketCheckout.settleCarriedGood(till,bag,held,price)==GodoneMarketCheckout.Result.PAID){
       npc.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
       com.mojang.logging.LogUtils.getLogger().info("GODONE_NPC_SHOP_PAID shopper={} city={} item={} price={}",role,shop.city(),held.getItem(),price);
+      dev.realwalkers.TownReputation.trade(level,shop.city(),npc,shop.cashier());
       npc.getPersistentData().putLong("GodoneLastShoppingDay",Math.floorDiv(level.getDayTime(),24000L)+1);
       held=ItemStack.EMPTY;return finish();
     }

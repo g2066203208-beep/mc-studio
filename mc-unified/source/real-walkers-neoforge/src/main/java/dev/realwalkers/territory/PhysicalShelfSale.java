@@ -61,7 +61,8 @@ public final class PhysicalShelfSale {
   if(!tagged(onHand,due.token()))return Result.NO_UNPAID_ITEM;
   if(!till.debit(p,due.cost()))return Result.NO_PAYMENT;
   CustomData.update(DataComponents.CUSTOM_DATA,onHand,t->t.remove(LABEL));
-  p.getInventory().setChanged();ledger.pending.remove(p.getUUID());ledger.reported.remove(due.token());ledger.setDirty();return Result.PAID;
+  p.getInventory().setChanged();ledger.pending.remove(p.getUUID());ledger.reported.remove(due.token());ledger.setDirty();
+  dev.realwalkers.TownReputation.trade(l,due.city(),p,due.cashier());return Result.PAID;
  }
  public static boolean checkExit(ServerPlayer p,Wanted wanted){
   var l=p.server.overworld();
@@ -70,6 +71,7 @@ public final class PhysicalShelfSale {
   if(due==null||(p.serverLevel()==l&&due.inside().contains(p.position()))||ledger.reported.contains(due.token()))return false;
   wanted.report(l,due.city(),p.getUUID());
   ledger.reported.add(due.token());
+  dev.realwalkers.TownReputation.theft(l,due.city(),p,due.cashier());
   ledger.setDirty();return true;
  }
  private static boolean tagged(ItemStack i,UUID token){

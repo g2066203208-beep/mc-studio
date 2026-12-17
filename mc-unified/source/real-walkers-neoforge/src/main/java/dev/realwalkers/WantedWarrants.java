@@ -58,7 +58,8 @@ final class WantedWarrants extends SavedData {
   var coin=coin();int free=holder.getInventory().getFreeSlot();
   if(coin==null||free<0||!dev.realwalkers.encounter.GodoneRestraints.handOverWanted(holder,accused,receiving))return false;
   db.claimed.add(caseId);db.posted.values().removeIf(p->p.caseId.equals(caseId));db.setDirty();
-  holder.getInventory().setItem(free,new net.minecraft.world.item.ItemStack(coin,seal.reward));holder.getInventory().setChanged();return true;
+  holder.getInventory().setItem(free,new net.minecraft.world.item.ItemStack(coin,seal.reward));holder.getInventory().setChanged();
+  TownReputation.bounty(l,seal.issuer,holder,receiving);return true;
  }
  static void publish(ServerLevel l,WantedNotice n){
   var db=get(l);var v=verify(l,n.sealId(),n.target(),n.city());var area=location(l,n.blockPosition());
