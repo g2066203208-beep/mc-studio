@@ -80,9 +80,10 @@ public final class AngelOriginTutorial {
   w.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,180,0);
   w.setCustomName(Component.literal(role==FRIEND?"弥尔 · 你的天使朋友":"大天使 · 司会"));
   w.setCustomNameVisible(true);w.setPersistenceRequired();w.setInvulnerable(true);w.ensureCatalogSkin();
+  w.assignSocial("angel",role==FRIEND?"heaven_initiate":"archangel");
+  w.setAngelRank(role==FRIEND?2:6);
   w.social.temperament=Social.Temperament.FRIENDLY;
   w.getPersistentData().putInt(ROLE,role);w.getPersistentData().putUUID("GodoneAngelPupil",p.getUUID());
-  w.setItemSlot(EquipmentSlot.CHEST,new ItemStack(Items.ELYTRA));
   if(role==ARCHANGEL)w.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.GOLDEN_HELMET));
   if(!heaven.addFreshEntity(w))return null;n.putUUID(key,w.getUUID());put(p,n);return w;
  }
