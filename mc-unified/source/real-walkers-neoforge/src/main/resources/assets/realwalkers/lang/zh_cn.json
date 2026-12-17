@@ -40,5 +40,8 @@
   "message.realwalkers.restraint.applied": "已约束。",
   "message.realwalkers.restraint.released": "已解除约束。",
   "message.realwalkers.restraint.not_authorized": "没有对该 NPC 的有效执法授权。",
-  "block.realwalkers.market_shelf": "双面市集货架"
+  "block.realwalkers.market_shelf": "双面市集货架",
+  "item.realwalkers.wanted_notice": "通缉贴纸",
+  "item.realwalkers.field_camera": "取证相机",
+  "item.realwalkers.subject_photo": "拍摄照片"
 }

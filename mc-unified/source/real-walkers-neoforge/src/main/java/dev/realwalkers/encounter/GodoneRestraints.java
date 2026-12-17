@@ -76,6 +76,29 @@ public final class GodoneRestraints {
         return true;
     }
 
+    /** Called by the server's verified bounty desk, not a client interaction. */
+    public static boolean handOverWanted(LivingEntity handler, Walker accused, Walker receiving){
+        if(!touch(handler,accused)||!touch(receiving,accused)||!dev.realwalkers.WantedSightWatch.isPolice(receiving)
+                ||!handler.getUUID().equals(BOUND.get(accused))||!accused.isLawfullyRestrained())return false;
+        BOUND.put(accused,receiving.getUUID());return enforce(accused);
+    }
+
+    /** Restore only from the server's exact saved active custody record. */
+    static boolean resumeCustody(Walker officer, Walker target) {
+        var existing = BOUND.get(target);
+        if (existing != null && !existing.equals(officer.getUUID())) return false;
+        BOUND.put(target, officer.getUUID());
+        target.setLawfullyRestrained(true);
+        return enforce(target);
+    }
+
+    static void endCustody(UUID officer, Walker target) {
+        if (officer.equals(BOUND.get(target))) {
+            BOUND.remove(target);
+            target.setLawfullyRestrained(false);
+        }
+    }
+
     private static boolean touch(LivingEntity officer, Walker target) {
         if (officer == null || target == null || officer == target || !(target.level() instanceof ServerLevel world)
                 || !world.getServer().isSameThread()) return false;
@@ -87,7 +110,7 @@ public final class GodoneRestraints {
     }
 
     public static boolean blocksManualActions(LivingEntity actor) {
-        return actor instanceof Walker walker && walker.isLawfullyRestrained();
+        return actor instanceof Walker walker && (walker.isLawfullyRestrained() || CityCustody.blocksPrisonerActions(walker));
     }
 
     /** No no-AI/no-gravity flag; ordinary movement and path navigation remain functional. */

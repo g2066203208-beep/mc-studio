@@ -40,5 +40,8 @@
   "message.realwalkers.restraint.applied": "Restrained.",
   "message.realwalkers.restraint.released": "Restraint removed.",
   "message.realwalkers.restraint.not_authorized": "No valid authority for this NPC.",
-  "block.realwalkers.market_shelf": "Double-sided Market Shelf"
+  "block.realwalkers.market_shelf": "Double-sided Market Shelf",
+  "item.realwalkers.wanted_notice": "Wanted Notice",
+  "item.realwalkers.field_camera": "Field Camera",
+  "item.realwalkers.subject_photo": "Subject Photo"
 }
