@@ -40,14 +40,16 @@ class Batch{
 // Each texture uses stable clusters, and nearest sampling preserves their authored pixel edges.
 function dataTexture(data,size,srgb=false){const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.magFilter=texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;texture.anisotropy=1;if(srgb)texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;return texture;}
 function generatedSurface(kind,base,size=32){
- const diff=new Uint8Array(size*size*4),baseColor=new THREE.Color(base),ramp=[.72,.89,1,1.12].map((v,i)=>baseColor.clone().multiplyScalar(v).lerp(new THREE.Color(i===0?0x334956:0xf8d99a),i===0?.1:i===3?.06:0).convertLinearToSRGB());
+ const values=kind==='wood'?[.90,.955,1,1.035]:[.72,.89,1,1.12];
+ const diff=new Uint8Array(size*size*4),baseColor=new THREE.Color(base),ramp=values.map((v,i)=>baseColor.clone().multiplyScalar(v).lerp(new THREE.Color(i===0?0x334956:0xf8d99a),kind==='wood'?0:i===0?.1:i===3?.06:0).convertLinearToSRGB());
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const cx=Math.floor(x/4),cy=Math.floor(y/3),cluster=hash(cx,cy,31);let band=2;
   if(kind==='wood'){
-   // Long, interrupted wood-grain strokes; broad quiet areas between them.
-   const line=(y+Math.floor(smoothNoise(x/10,0,91)*3))%9;
-   band=line===0&&Math.floor(x/5)%5!==1?1:line===1&&cx%4===0?3:2;
-   if(Math.abs(x-23)+Math.abs(y-17)*2<6)band=Math.abs(x-23)+Math.abs(y-17)*2<3?1:3;
+   // The plank geometry supplies the seams. Two quiet, long grain strokes avoid
+   // the repeated horizontal dashes that aliased across every plank in CI.
+   const line=9+Math.floor(smoothNoise(0,y/12,91)*3);
+   band=x===line&&y>3&&y<24?1:x===23&&y>17&&y<29?1:2;
+   if(x===line+1&&y>8&&y<17)band=3;
   }else if(kind==='bark'){
    const ridge=(x+Math.floor(y/11)%2)%8;band=ridge<2?0:ridge<4?1:ridge===7?3:2;
    if(cy%7===3&&cx%3===1)band=1;
@@ -98,13 +100,13 @@ function windMaterial(mat,strength=.08){const m=mat.clone(),uniform={value:0};m.
  transformed.x+=sway*${strength.toFixed(4)}*min(1.5,windH*.19+.15);
  transformed.z+=cos(uForestTime*.91+wp.x*.32)*${(strength*.55).toFixed(4)}*min(1.5,windH*.19+.15);`);};m.customProgramCacheKey=()=>`forestwind-${strength}`;m.userData.windUniform=uniform;return m;}
 function needleTexture(){
- const size=32,pixels=new Uint8Array(size*size*4),palette=[0x2f6249,0x487951,0x649355,0x8fa85f].map(c=>new THREE.Color(c).convertLinearToSRGB());
+ const size=32,pixels=new Uint8Array(size*size*4),palette=[0x365c4e,0x4d7256,0x67875f,0x7f986a].map(c=>new THREE.Color(c).convertLinearToSRGB());
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   // Overlapping five-pixel needle sprays, not random light/dark speckles.
   const row=Math.floor(y/6),xx=(x+row*3)%8,yy=y%6;
-  let band=2;if((yy===2&&xx<5)||(yy===3&&xx<2))band=3;
-  if((yy===5&&xx>1)||(yy===4&&xx>5))band=1;
-  if(xx===7&&yy>3)band=0;
+  let band=2;if((yy===2&&xx<3)||(yy===3&&xx<2))band=3;
+  if((yy===5&&xx>2&&xx<6)||(yy===4&&xx>4&&xx<7))band=1;
+  if(xx>5&&yy>3&&row%3===0)band=0;
   const c=palette[band],i=(y*size+x)*4;pixels.set([c.r*255,c.g*255,c.b*255,255],i);
  }
  return dataTexture(pixels,size,true);
@@ -113,10 +115,10 @@ function leafMaterial(){return windMaterial(new THREE.MeshLambertMaterial({map:n
 // A closed, shallow fan of needle sprays. Serrated silhouettes are modelled geometry;
 // this is neither a billboard nor a smooth cone or ellipsoid covered in noise.
 function needleFan(seed,lod=false){
- const r=random(seed),outline=lod?[[0,0],[.34,-.42],[.94,-.32],[1.7,0],[.94,.34],[.34,.43]]:
- [[0,0],[.34,-.25],[.25,-.46],[.72,-.33],[.66,-.55],[1.13,-.30],[1.1,-.42],[1.75,0],[1.08,.32],[.71,.46],[.64,.30],[.29,.43],[.36,.18]];
- const points=outline.map(([x,z])=>[x,-.03+(x>1.2?.06:0),z*(.94+r()*.1)]),positions=[],uv=[],colors=[];
- const top=[.62,.22,0],bottom=[.56,-.14,0],topTints=[0xe8f2c8,0xc8dfac,0xd8e6b9,0xf5efca],lowTints=[0x83ad9d,0x6b9990];
+ const r=random(seed),outline=lod?[[0,0],[.32,-.38],[.64,-.13],[.91,-.35],[1.7,0],[.98,.28],[.67,.12],[.33,.39]]:
+ [[0,0],[.37,-.10],[.25,-.46],[.72,-.15],[.66,-.50],[1.13,-.13],[1.1,-.34],[1.75,0],[1.08,.14],[.83,.44],[.69,.12],[.29,.43],[.36,.10]];
+ const points=outline.map(([x,z])=>[x,-.04+(x>1.2?.12:0),z*(.94+r()*.1)]),positions=[],uv=[],colors=[];
+ const top=[.68,.33,0],bottom=[.64,-.22,0],topTints=[0xe8f2c8,0xc8dfac,0xd8e6b9,0xf5efca],lowTints=[0x83ad9d,0x6b9990];
  const tri=(a,b,c,tint)=>{const color=new THREE.Color(tint);for(const p of[a,b,c]){positions.push(...p);uv.push(p[0]*.57,p[2]+.5);colors.push(color.r,color.g,color.b);}};
  for(let i=0;i<points.length;i++){const next=points[(i+1)%points.length];tri(top,next,points[i],topTints[i%topTints.length]);tri(bottom,points[i],next,lowTints[i%2]);}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
@@ -140,7 +142,7 @@ export function buildTreePrototype(seed,variant,lod=false){
     const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.86+r()*.25),pitch=(r()-.5)*.16,width=.84+r()*.22;
     // Low tier reduces fan contour triangles, preserving every branch/leader anchor.
     if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.92,y-.12,Math.sin(a)*L*.92],.045*(1-t)+.012,.008);
-    append(leaves,fan,matrix(lean*t+Math.cos(a)*.12,y,Math.sin(a)*.12,L/1.75,.68+L*.12,L*.69*width,0,-a,pitch));
+    append(leaves,fan,matrix(lean*t+Math.cos(a)*.12,y,Math.sin(a)*.12,L/1.75,.78+L*.12,L*.57*width,0,-a,pitch));
    }
   }
   // Same leader extent in both LODs. It is another closed spray, not a cone.
@@ -175,15 +177,18 @@ function makeForest(group,world,mats,wind){
  return leaf;
 }
 function terrainPalette(world){
- const size=512,data=new Uint8Array(size*size*4),grass=[0x49764e,0x5f8754,0x75985f,0x8ca66c],earth=[0xa48158,0xb99662,0xcdb079,0xddc38d],moss=[0x4d7858,0x63896b,0x779772,0x9aac77];
+ const size=512,data=new Uint8Array(size*size*4),grass=[0x5c7b56,0x66855d,0x718d62,0x7e986c],earth=[0xad8d62,0xb59768,0xbfa371,0xc9af7d],moss=[0x53705b,0x5e7b63,0x6c896c,0x789573];
  const rgb=c=>{const k=new THREE.Color(c).convertLinearToSRGB();return[k.r*255,k.g*255,k.b*255,255];},palettes=[grass,earth,moss].map(p=>p.map(rgb));
  for(let py=0;py<size;py++)for(let px=0;px<size;px++){
-  const x=(px+.5)/size*world.width,y=(1-(py+.5)/size)*world.height,cluster=hash(Math.floor(px/3),Math.floor(py/3),world.seed),n=smoothNoise(x/135,y/135,world.seed+9),hit=pathDistance(world,x,y);
-  const border=hit+(smoothNoise(px/4,py/4,world.seed)*2-1)*9;
-  let set=border<0?1:n<.34?2:0,band=cluster<.17?0:cluster<.58?1:cluster<.94?2:3;
-  if(set!==1){band=n>.64?Math.max(2,band):n<.34?Math.min(1,band):band;}
-  // Small coherent leaf-litter patches, with generous quiet moss between them.
-  if(set===0&&n>.66&&cluster>.65)set=1;
+  const x=(px+.5)/size*world.width,y=(1-(py+.5)/size)*world.height,n=smoothNoise(x/135,y/135,world.seed+9),hit=pathDistance(world,x,y);
+  // Continuous, domain-warped regions are quantized into a fixed color ramp.
+  // The old independent three-texel cells read as a checkerboard at game scale.
+  const wx=px+(smoothNoise(px/29,py/29,world.seed+137)-.5)*9,wy=py+(smoothNoise(px/31,py/31,world.seed+211)-.5)*9;
+  const broad=smoothNoise(wx/23,wy/23,world.seed+71),cluster=smoothNoise(wx/7,wy/7,world.seed+29)*.65+broad*.35;
+  const border=hit+(smoothNoise(px/8,py/8,world.seed)*2-1)*5;
+  let set=border<0?1:n<.34?2:0,band=cluster<.30?0:cluster<.52?1:cluster<.74?2:3;
+  // Leaf litter forms sparse joined islands rather than individual brown tiles.
+  if(set===0&&n>.69&&broad>.65)set=1;
   const i=(py*size+px)*4;data.set(palettes[set][band],i);
  }
  const map=dataTexture(data,size,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;

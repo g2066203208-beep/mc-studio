@@ -186,22 +186,7 @@ async function realWebRTC(browser){
   await page.keyboard.press('Escape');await page.waitForTimeout(100);const paused=await page.evaluate(()=>window.__game.inspect());await page.waitForTimeout(180);const after=await page.evaluate(()=>window.__game.inspect());check('solo pause freezes simulation',paused.paused&&after.time-paused.time<.05);await page.keyboard.press('Escape');
   await page.screenshot({path:path.join(OUT,'desktop-survival.png')});
   await desktop.close();
-  const mobile=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:1,isMobile:true,hasTouch:true});const m=await mobile.newPage();await boot(m);await m.locator('#play-solo').click();await m.waitForFunction(()=>window.__game.mode==='solo');
-  check('mobile controls visible',await m.locator('#move-pad').isVisible()&&await m.locator('#touch-fire').isVisible());
-  const touchLayout=await m.evaluate(()=>{
-   const ids=['touch-fire','touch-interact','touch-reload','touch-med','touch-light','touch-sprint','move-pad','aim-pad'];
-   const rects=ids.map(id=>{const e=document.getElementById(id),r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return{id,x:r.left,y:r.top,w:r.width,h:r.height,hit:e.contains(hit)};});
-   const overlaps=[];for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];if(Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1)overlaps.push([a.id,b.id]);}
-   return{rects,overlaps,viewport:[innerWidth,innerHeight]};
-  });
-  check('mobile touch targets at least 44 CSS px, inside viewport, no overlaps and hit-testable',touchLayout.overlaps.length===0&&touchLayout.rects.every(r=>r.w>=44&&r.h>=44&&r.x>=0&&r.y>=0&&r.x+r.w<=touchLayout.viewport[0]+1&&r.y+r.h<=touchLayout.viewport[1]+1&&r.hit),touchLayout);
-  const box=await m.locator('#move-pad').boundingBox();const cx=box.x+box.width/2,cy=box.y+box.height/2;
-  const mobileStart=await m.evaluate(()=>window.__game.inspect().players[0]);const cdp=await mobile.newCDPSession(m);
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy,id:1,radiusX:4,radiusY:4}]});
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cx+box.width*.32,y:cy,id:1,radiusX:4,radiusY:4}]});
-  try{await m.waitForFunction(x=>window.__game.inspect().players[0].x>x+15,mobileStart.x,{timeout:15000});}finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-  const mobileAfter=await m.evaluate(()=>window.__game.inspect().players[0]);check('actual touch joystick moves player',mobileAfter.x>mobileStart.x+15,{distance:mobileAfter.x-mobileStart.x});
-  await m.screenshot({path:path.join(OUT,'mobile-landscape.png')});await mobile.close();
+  await require('./mobile-controls.cjs')(browser,{boot,check,OUT});
   await realWebRTC(browser);
   check('no uncaught browser errors',errors.length===0,{errors});
   fs.writeFileSync(path.join(OUT,'browser-report.json'),JSON.stringify({url:URL,externalWebRTC:webRTC,checks:results,errors},null,2));console.log(JSON.stringify({browserChecks:results.length,webRTC:webRTC.status,errors}));

@@ -1,3 +1,37 @@
+# Hollow Pines 0.4 · 当前审查状态
+
+日期：2026-12-17（Asia/Shanghai）。最新开发在 PR #211，生产尚为 a062477。以下当前记录优先于后面的 0.3 历史文字。
+
+## 像素渲染首版 ed2e69a
+
+[隔离预检 49945322771](https://github.com/g2066203208-beep/mc-studio/actions/runs/49945322771) success；Node 8 个测试入口、真实 Chromium 26 项检查通过、页面异常 0。同一 CI 主机的两个独立 Chromium context 建立实际 WebRTC 通道并验证移动和共享物资一次领取；不是跨设备/跨网络测试。
+
+[完整原始产物 17067266740](https://github.com/g2066203208-beep/mc-studio/actions/runs/49945322771/artifacts/17067266740) 共 31 件文件，ZIP 11,118,991 bytes，SHA-256 `6f9fbbfe1591f5deecdc2a550086a254097232e3dd317582d3d73b0238d226ee`。已实际下载并查看昼夜、近景、阴影诊断和动作帧。结论：不是美术通过。仍有过密地面格块、重复木纹、偏远镜头和手机中心 HUD 遮挡。
+
+首版动作证据不合格：行走后半段撞墙位置不变；斧击采样漏掉主要动作，仅取得少数收势帧。新版 `visual-review.cjs` 改为先寻找无碰撞走廊，再对正常游戏输入产生的每个真实渲染帧取样，记录时间、人物位置、冷却和 `actor.userData.pose`。不直接写动作或胜利状态。
+
+首版日景在画质改变后未等待新统计与屋顶稳定，导致首图仍标 auto-low，其余为 balanced；不能当作严格同档阴影对照。新版明确等待 balanced、屋顶淡出和连续真实帧后再记录。
+
+性能未通过：首版软件渲染的 day 样本 0.7 FPS / 1414 ms（含切档/初次渲染影响），后续 balanced 夜景约 2.3 FPS / 439 ms。没有据此声称在真实手机或硬件 GPU 上流畅。
+
+## 本轮第二版待验收内容
+
+- 手机界面整份 CSS 重写，折叠任务/设置/装备，中央留空；横竖屏、滚动菜单和安全区域独立布局。
+- 两个摇杆各自持有真实 pointerId；右摇杆只瞄准；攻击按键支持短按锁存和持续按住。pointercancel、lostcapture、blur、pagehide、地图、尺寸变化清理输入。
+- 浏览器手机测试新增横屏 844×390 与竖屏 390×844：菜单可达、44px 触点和命中、布局不重叠、双摇杆、第三指攻击、松手保留另外两指、原生触摸取消、blur 处理、短按一发、装备与地图。
+- 第二版木纹稀疏化、地面连续色块、窄枝簇、较近镜头、遮挡变化即时刷新阴影及奶金灯色。必须依据新 Actions 截图判定，不能继承首版的通过。
+- 当前原始材质已停用照片 PBR，构建不再下载它们，保留历史来源清单。版本改为 0.4.0。
+
+## 复现
+
+`npm ci --ignore-scripts && npm run build && npm test`。实际浏览器脚本 `tests/browser-smoke.cjs` 调用 `tests/mobile-controls.cjs`，随后执行 `tests/visual-review.cjs`。既有 `.github/workflows/hollow-pines-preflight.yml` 负责真实 Chromium/SwiftShader 与原始产物留存。
+
+不将触摸仿真当作实体 Android/iOS 验收；不将模拟音频图当作听感；不将一两个 FPS 采样当作性能基准；不将功能 CI 当作审美认可。
+
+---
+
+# 以下是保留的 0.3 历史记录
+
 # Hollow Pines 0.3 · 验证记录
 
 记录日期：2026-12-17（Asia/Shanghai）。本记录区分当前版本逻辑测试、真实浏览器观察与旧版本构建结果；未执行或未成功的项目不会计入通过。

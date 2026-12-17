@@ -17,7 +17,9 @@ export class Renderer{
   this.canvas=canvas;this.world=world;this.clock=0;this.windClock=0;this.pixelStyle=true;this.width=1;this.height=1;this.firstFrame=true;this.lastPositions=new Map();
   this.atmosphere={hour:15,day:1,phase:'day',daylight:1,twilight:0,night:0,rain:0,wind:.3,threat:0};
   this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};
-  this.view={yaw:-.52,pitch:.94,distance:24.0,targetYaw:-.52,targetPitch:.94,targetDistance:24.0};
+  // The default is a playable view, not a whole-cabin architectural overview.
+  // At the desktop pixel grid a standing survivor now occupies about 40 pixels.
+  this.view={yaw:-.52,pitch:.86,distance:18,targetYaw:-.52,targetPitch:.86,targetDistance:18};
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#172328');this.scene.fog=new THREE.FogExp2('#283539',.022);
   this.gpu=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:true});
   this.gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.5));this.gpu.outputColorSpace=THREE.SRGBColorSpace;
@@ -51,7 +53,7 @@ export class Renderer{
   // Generated pixel albedo colours remain the source of the material palette.
   this.hemi=new THREE.HemisphereLight('#c7e4ed','#998267',1.1);this.scene.add(this.hemi);
   this.ambient=new THREE.AmbientLight('#aac7d7',.10);this.scene.add(this.ambient);
-  this.moon=new THREE.DirectionalLight('#ffe2ad',2.25);this.moon.position.set(-18,35,-13);this.moon.castShadow=true;
+  this.moon=new THREE.DirectionalLight('#ffe7bd',2.25);this.moon.position.set(-18,35,-13);this.moon.castShadow=true;
   Object.assign(this.moon.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:.5,far:95});
   this.moon.shadow.mapSize.set(1024,1024);this.moon.shadow.bias=-.00032;this.moon.shadow.normalBias=.085;this.moon.shadow.radius=1;
   this.scene.add(this.moon,this.moon.target);
@@ -59,7 +61,7 @@ export class Renderer{
   this.atmosphereColors={
    daySky:new THREE.Color('#c4e4ed'),nightSky:new THREE.Color('#101b2b'),duskSky:new THREE.Color('#8f7289'),
    dayFog:new THREE.Color('#ccdfdc'),nightFog:new THREE.Color('#1b3046'),duskFog:new THREE.Color('#827789'),
-   daySun:new THREE.Color('#ffe1a8'),nightSun:new THREE.Color('#8faed4'),duskSun:new THREE.Color('#ffc28d'),
+   daySun:new THREE.Color('#ffe7bd'),nightSun:new THREE.Color('#8faed4'),duskSun:new THREE.Color('#ffc28d'),
    dayFill:new THREE.Color('#c5e3f1'),nightFill:new THREE.Color('#799ac5'),
    dayGround:new THREE.Color('#a18d70'),nightGround:new THREE.Color('#22394b')
   };
@@ -86,7 +88,7 @@ export class Renderer{
  }
  _lamps(){
   const w=this.world,b=w.buildings[0],base=b.foundationHeight??this._height(b.x+b.w/2,b.y+b.h/2);
-  const positions=[{x:b.x+23,y:b.y+90,height:2.05,intensity:54,color:'#ffd19a'}, {x:b.x+b.w-30,y:b.y+50,height:2.05,intensity:36,color:'#ffbd73'}, {x:b.x+b.w-36,y:b.y+b.h-45,height:.6,intensity:9,color:'#f68b42'}];
+  const positions=[{x:b.x+23,y:b.y+90,height:2.05,intensity:46,color:'#ffdfb5'}, {x:b.x+b.w-30,y:b.y+50,height:2.05,intensity:32,color:'#ffd5a6'}, {x:b.x+b.w-36,y:b.y+b.h-45,height:.6,intensity:9,color:'#f68b42'}];
   for(let i=0;i<positions.length;i++){
    const p=positions[i],l=new THREE.PointLight(p.color,p.intensity,i===2?5:12,2);this._point(p.x,p.y,p.height,l.position);l.position.y=base+p.height;
    // Interior lamps deliberately avoid six cube-shadow renders per frame.
@@ -110,7 +112,10 @@ export class Renderer{
   this.width=w;this.height=h;
   // An integer CSS scale is shared by every quality tier. Automatic performance
   // changes never silently remove the pixel style or change its visual density.
-  this.pixelScale=this.pixelStyle?Math.max(2,Math.round(w/640)):1;
+  // A short landscape phone must not collapse the survivor into < 20 pixels.
+  // Keep at least 320 internal rows where the physical viewport permits it;
+  // a one-CSS-pixel grid on a short screen still uses the same pixel pipeline.
+  this.pixelScale=this.pixelStyle?Math.max(1,Math.min(Math.max(2,Math.round(w/640)),Math.floor(h/320))):1;
   let renderW,renderH;
   if(this.pixelStyle){renderW=Math.max(160,Math.floor(w/this.pixelScale));renderH=Math.max(120,Math.floor(h/this.pixelScale));}
   else{const ratio=this.qualityTier==='low'?Math.min(1,960/w):Math.min(devicePixelRatio||1,1.25);renderW=Math.round(w*ratio);renderH=Math.round(h*ratio);}
@@ -133,8 +138,8 @@ export class Renderer{
   this.mist.visible=!low;this.rain.geometry.setDrawRange(0,low?400:high?1600:1000);
   this.scene.environment=null;this.moon.castShadow=!low||this.atmosphere.daylight>.1;
   this.environment?.setQuality?.({software:low,tier:this.qualityTier});
-  // Hard-edged real shadows fit the pixel grid. Normal bias prevents coplanar
-  // wood from producing the stippled shadow acne seen in the previous build.
+  // Hard-edged real shadows fit the pixel grid. A conservative normal offset
+  // reduces self-shadowing without detaching the cabin and survivor shadows.
   this.gpu.shadowMap.type=THREE.BasicShadowMap;
   this.grade.uniforms.pixelStyle.value=this.pixelStyle?1:0;
   this.gpu.shadowMap.autoUpdate=false;this.gpu.shadowMap.needsUpdate=true;
@@ -152,7 +157,7 @@ export class Renderer{
   this._disposeScene();this.scene.clear();this.world=world;
   this.actors.clear();this.enemies.clear();this.lootMeshes.clear();this.flareMeshes.clear();this.torches.clear();this.lastPositions.clear();this.staticLights=[];this.fxPools=[];this.tracers=null;
   this.effectGroup=new THREE.Group();this.scene.add(this.effectGroup);this._environmentLighting();this.environment=buildWorld(THREE,world);this.scene.add(this.environment.group);this.terrain=this.environment.terrain;
-  this._lamps();this._weather();this._createLocalMarker();this._applyQuality();this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
+  this._lamps();this._weather();this._createLocalMarker();this._applyQuality();this.shadowStructure=null;this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
  }
  _disposeScene(){
   this.environment?.dispose?.();for(const a of this.actors.values())a.dispose?.();for(const a of this.enemies.values())a.dispose?.();
@@ -161,7 +166,7 @@ export class Renderer{
   for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();
  }
  orbit(dx,dy){this.view.targetYaw-=dx*.006;this.view.targetPitch=clamp(this.view.targetPitch+dy*.004,.55,1.25);}
- zoomBy(delta){this.view.targetDistance=clamp(this.view.targetDistance*Math.exp(delta*.001),15,38);}
+ zoomBy(delta){this.view.targetDistance=clamp(this.view.targetDistance*Math.exp(delta*.001),12,34);}
  getCameraBasis(){const a=this.view.yaw;return{right:{x:Math.cos(a),y:-Math.sin(a)},forward:{x:-Math.sin(a),y:-Math.cos(a)},down:{x:Math.sin(a),y:Math.cos(a)},yaw:a};}
  get cameraBasis(){return this.getCameraBasis();}
  screenDeltaToWorld(x,y){const a=this.view.yaw;return{x:x*Math.cos(a)+y*Math.sin(a),y:-x*Math.sin(a)+y*Math.cos(a)};}
@@ -193,7 +198,8 @@ export class Renderer{
   this.lightTarget.set(THREE.MathUtils.lerp(moonX,sunX,d),THREE.MathUtils.lerp(moonY,sunY,d),THREE.MathUtils.lerp(18,-17,d));this.lightOffset.lerp(this.lightTarget,1-Math.exp(-dt*.6));
   const low=this.qualityTier==='low',cast=!low||d>.12;
   if(this.moon.castShadow!==cast){this.moon.castShadow=cast;this.gpu.shadowMap.needsUpdate=true;}
-  const span=low?12:15;Object.assign(this.moon.shadow.camera,{left:-span,right:span,top:span,bottom:-span});this.moon.shadow.camera.updateProjectionMatrix();
+  const span=low?12:15,lightDistance=this.lightOffset.length();
+  Object.assign(this.moon.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:Math.max(.5,lightDistance-31),far:lightDistance+31});this.moon.shadow.camera.updateProjectionMatrix();
   this.rain.visible=e.rain>.035;this.splashes.visible=e.rain>.06;this.mist.visible=!low&&(n>.05||e.rain>.12);
   this.rainMaterial.uniforms.rain.value=e.rain;this.rainMaterial.uniforms.wind.value=e.wind;
   this.splashes.material.opacity=.13*e.rain;this.mistMaterial.uniforms.density.value=.009+.025*n+.014*e.rain;this.mistMaterial.uniforms.color.value.copy(c.nightFill).lerp(c.dayFog,d);
@@ -331,7 +337,13 @@ export class Renderer{
   const nearest=[...this.staticLights].sort((a,b)=>a.light.position.distanceToSquared(this.focus)-b.light.position.distanceToSquared(this.focus));
   const activeLights=new Set(nearest.slice(0,lightBudget));
   for(const l of this.staticLights){l.light.visible=activeLights.has(l)&&l.light.position.distanceToSquared(this.focus)<(this.qualityTier==='low'?144:400);let k=l.type==='generator'?(state.progress?.generator?1:.12):1;const daylightScale=.32+.68*this.atmosphere.night;l.light.intensity=l.base*k*daylightScale*(1+.008*Math.sin(this.clock*.8+l.phase)+.006*Math.sin(this.clock*1.7+l.phase));}
-  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);this._updateActors(state,localId,dt);this._updateLocalMarker(state,localId,options);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
+  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);
+  // Roof cutaways and doors change the occluders immediately. Refresh their
+  // shadow map in this frame instead of leaving a hidden roof's tile lattice
+  // on the floor until the performance-throttled shadow refresh is due.
+  const shadowStructure=(this.environment.cabins||[]).map(c=>`${c.roof.visible?1:0}:${c.roofMeshes.some(m=>m.castShadow)?1:0}:${c.cutaway?1:0}:${c.door.visible?1:0}:${Math.round(c.door.rotation.y*12)}`).join('|');
+  if(shadowStructure!==this.shadowStructure){this.shadowStructure=shadowStructure;this.gpu.shadowMap.needsUpdate=true;this.lastShadowAt=now;}
+  this._updateActors(state,localId,dt);this._updateLocalMarker(state,localId,options);this._updateLoot(state);this._effects(state,dt);this._updateWeather(dt);
   this.muzzleLight.visible=this.muzzleLight.intensity>0;this.grade.uniforms.time.value=this.clock;this.grade.uniforms.hurt.value=this.hurt;
   const interval=Math.max(this.shadowInterval,(this.meanFrameTime||.016)*1000*2.4);if(now-this.lastShadowAt>interval){this.gpu.shadowMap.needsUpdate=true;this.lastShadowAt=now;}
   this.gpu.info.reset();this.pipeline.render();
