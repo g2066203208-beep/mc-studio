@@ -119,8 +119,10 @@ public final class HouseInspection{
   var off=p.getOffhandItem();Use use=off.is(Items.BOOK)||l.getBlockState(at).getBlock() instanceof BedBlock?Use.INN:Use.HOME;
   if(!p.isShiftKeyDown()){
    if(l.getBlockState(at).is(Blocks.LECTERN)){
+    var hall=CivicHallRegistry.townAt(l,at,CivicHallRegistry.Desk.PROPERTY);
+    if(hall.isEmpty()){say(p,"请到办事大厅的土地与委托柜台。");return;}
     int count=0;for(var x:record.jobs.entrySet())if(!x.getValue().complete&&x.getValue().worker==null&&
-       PlayerLandRegistry.member(p,x.getValue().town)){
+       hall.get().equals(x.getValue().town)&&PlayerLandRegistry.member(p,x.getValue().town)){
      var c=new ChunkPos(x.getKey());explain(p,"建房委托 "+c.x+","+c.z+" · "+x.getValue().pay+" 天使币");if(++count>=6)break;
     }if(count==0)say(p,"本阵营暂无公开建房委托。");return;
    }

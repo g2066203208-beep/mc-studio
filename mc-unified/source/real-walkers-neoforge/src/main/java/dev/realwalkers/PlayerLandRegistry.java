@@ -272,6 +272,17 @@ public final class PlayerLandRegistry {
   var l=p.serverLevel();if(!active(l))return;
   e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);
   var c=new ChunkPos(e.getPos());var row=at(l,c);String detail;
+  if(l.getBlockState(e.getPos()).is(Blocks.LECTERN)){
+   var hall=CivicHallRegistry.townAt(l,e.getPos(),CivicHallRegistry.Desk.PROPERTY);
+   if(hall.isEmpty()){say(p,"请到办事大厅的土地与委托柜台。");return;}
+   var town=hall.get();
+   if(!member(p,town)){say(p,"仅本阵营居民可购买这座城的土地。");return;}
+   var offered=data(l).parcels.entrySet().stream().filter(q->q.getValue().stage==Stage.OFFERED&&town.equals(q.getValue().town))
+    .sorted(Comparator.comparingInt(q->{var at=new ChunkPos(q.getKey());return Math.abs(at.x-c.x)+Math.abs(at.z-c.z);})).limit(6).toList();
+   if(offered.isEmpty()){say(p,"本城暂无已挂牌土地，不把未测地块当成可购买。");return;}
+   for(var q:offered){var pos=new ChunkPos(q.getKey());p.sendSystemMessage(Component.literal("住宅用地 X "+pos.getMiddleBlockX()+" / Z "+pos.getMiddleBlockZ()+" · "+COST+" 天使币"));}
+   return;
+  }
   if(!e.getPos().closerToCenterThan(p.position(),4.5)||!p.chunkPosition().equals(c)){say(p,"站在目标区块内再查看或施工。");return;}
   if(row==null){
    var closest=data(l).parcels.entrySet().stream().filter(q->q.getValue().stage==Stage.OFFERED&&member(p,q.getValue().town))

@@ -1,6 +1,7 @@
 package dev.realwalkers.territory;
 
 import dev.realwalkers.GodoneNaturalRealms;
+import dev.realwalkers.CivicHallRegistry;
 import dev.realwalkers.SettlementMap;
 import java.util.*;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -99,6 +100,7 @@ public final class NaturalCityDistrict {
     }
     private static Index data(ServerLevel l){return l.getDataStorage().computeIfAbsent(Index.FACTORY,"godone_natural_city_districts");}
     public static String result(ServerLevel l,String realm){return data(l).stats.getOrDefault(realm,"");}
+    public static boolean hasBuiltTownHall(ServerLevel l,String town){var roles=data(l).progress.get(town);return roles!=null&&roles.getOrDefault(Place.TOWN_HALL,0)>0;}
     public static BlockPos builtHub(ServerLevel l,String realm){return data(l).hubs.get(realm);}
     private static boolean dry(BlockState s){
         return s.getFluidState().isEmpty()&&DRY.contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath())
@@ -419,6 +421,7 @@ public final class NaturalCityDistrict {
         }
         private VillageCapitalBlueprints.Blueprint form(Lot lot){
             final var f=VillageCapitalBlueprints.Facing.valueOf(lot.facing().name());
+            if(lot.place()==Place.TOWN_HALL)return CivicHallDesign.plan(GodoneNaturalRealms.patron(town),f);
             if(GodoneNaturalRealms.patron(town).equals("mechanical")){
                 if(lot.place()==Place.WORKSHOP)return CapitalMechanicalKit.largeFactory(f,seed^lot.cell().hashCode());
                 if(lot.place()==Place.WAREHOUSE||lot.place()==Place.HOUSING)return CapitalMechanicalKit.build(
@@ -486,6 +489,8 @@ public final class NaturalCityDistrict {
             if(benches.isEmpty())return rejected(lot,"foundation-grade");
             for(var bench:benches){
                 if(erectAt(form,dx,dz,bench.gradeY(),house?lot.cell():null,trunks)){
+                    if(lot.place()==Place.TOWN_HALL&&CivicHallRegistry.bindBuilt(l,town,form,dx,bench.gradeY(),dz))
+                        LOG.info("GODONE_CIVIC_HALL_READY town={} origin={},{},{}",town,dx,bench.gradeY(),dz);
                     LOG.info("GODONE_NATURAL_CITY_BENCH town={} grade={} cut={} fill={} doorStep={}",town,bench.gradeY(),bench.cut(),bench.fill(),Math.abs(base-bench.gradeY()));
                     return true;
                 }
@@ -561,7 +566,7 @@ public final class NaturalCityDistrict {
         String describe(){return "status="+status+" buildings="+placed.values().stream().mapToInt(Integer::intValue).sum()+" roles="+placed+" roadBlocks="+roadBlocks+" road11="+wideRoadBlocks+" connectedRoadParcels="+onRoad.size();}
     }
     private static int dist(Cell a,Cell b){return Math.abs(a.x()-b.x())+Math.abs(a.z()-b.z());}
-    private static int priority(Place p){return switch(p){case MARKET,TOWN_HALL,SHOPHOUSE,WORKSHOP,INN->0;case SCHOOL,BATH,SHRINE,GUARDHOUSE,PRISON->1;case HOUSING->3;default->2;};}
+    private static int priority(Place p){return switch(p){case TOWN_HALL->-1;case MARKET,SHOPHOUSE,WORKSHOP,INN->0;case SCHOOL,BATH,SHRINE,GUARDHOUSE,PRISON->1;case HOUSING->3;default->2;};}
     /** Find room for the next large district, away from finished cores but near land and the city already built. */
     private static BlockPos nextDistrict(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos player,BlockPos existing,Set<Long> zones,Set<Long> tried){
         if(zones.isEmpty()&&tried.isEmpty())return existing==null?player:existing;

@@ -83,7 +83,7 @@ public final class LifeSquad {
   SquadBook(){super(new Properties().stacksTo(1));}
   @Override public Component getName(ItemStack i){return Component.literal("小队手册");}
   @Override public void appendHoverText(ItemStack stack,TooltipContext c,List<Component> rows,TooltipFlag f){
-   rows.add(Component.literal("先在城内持手册蹲下右键讲台登记。"));
+   rows.add(Component.literal("先在阵营办事大厅的登记柜台注册。"));
    rows.add(Component.literal("当面右键居民谈合同；副手拿书再右键同一人签约。"));
    rows.add(Component.literal("右键空气看名单；在自己接单的工地蹲下右键叫队友。"));
    rows.add(Component.literal("蹲下右键空气取消邀约；蹲下右键队友解约。"));
@@ -99,7 +99,7 @@ public final class LifeSquad {
  }
  private static boolean book(ServerPlayer p){return BOOK.equals(BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()));}
  private static void roster(ServerPlayer p,Squad g){
-  if(g==null||g.registration==null){say(p,"你还没有注册小队。拿手册蹲下右键城内讲台。");return;}
+  if(g==null||g.registration==null){say(p,"你还没有注册小队。拿手册蹲下右键办事大厅的登记柜台。");return;}
   int signed=(int)g.people.values().stream().filter(member->member.contract!=null).count();
   say(p,g.title+" "+(1+signed)+"/6 · 登记城镇 "+g.town);
   var l=p.getServer().overworld();
@@ -114,7 +114,7 @@ public final class LifeSquad {
     !(e.getTarget() instanceof Walker w)||!local(p.serverLevel())||p.distanceToSqr(w)>16||!p.hasLineOfSight(w))return;
   e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
   var d=data(p.serverLevel());UUID host=p.getUUID(),id=w.getUUID();var g=d.groups.get(host);
-  if(g==null||g.registration==null){say(p,"请先去城内讲台注册小队，不会在邀请时自动建队。");return;}
+  if(g==null||g.registration==null){say(p,"请先去办事大厅注册小队，不会在邀请时自动建队。");return;}
   var existing=g.people.get(id);
   if(existing!=null&&(existing.contract!=null||p.isShiftKeyDown())){
    if(p.isShiftKeyDown()){remove(d,host,id);say(p,w.getName().getString()+" 已离队，自己的住处和工作不变。");}
@@ -162,8 +162,8 @@ public final class LifeSquad {
   if(p.isCreative()){say(p,"小队登记要在生存模式完成。");return;}
   var sight=p.pick(4.5,1,false);
   if(!(sight instanceof BlockHitResult h)||h.getType()!=HitResult.Type.BLOCK||!at.equals(h.getBlockPos()))return;
-  String town=SettlementMap.get(l).settlementAt(new ChunkPos(at)).orElse("");
-  if(town.isBlank()){say(p,"这张讲台不在已登记的城镇里，不能注册。");return;}
+  String town=CivicHallRegistry.townAt(l,at,CivicHallRegistry.Desk.SQUAD).orElse("");
+  if(town.isBlank()){say(p,"普通讲台不能注册，请去本城办事大厅的小队登记柜台。");return;}
   var g=d.groups.get(p.getUUID());
   if(g!=null&&g.registration!=null){say(p,"已经登记了 "+g.title+"，不用重复登记。");return;}
   if(g==null){if(d.groups.size()>=MAX_SQUADS){say(p,"城镇的小队登记已满。");return;}g=new Squad();}
