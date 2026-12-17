@@ -26,7 +26,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 public final class NaturalCityDistrict {
     private static final TicketType<Long> TICKET=TicketType.create("godone_natural_city",Long::compare);
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
-    private static final int SURVEY_REVISION=2;
+    private static final int SURVEY_REVISION=3;
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final Map<MinecraftServer,Job> RUNS=new IdentityHashMap<>();
     private static final Set<String> DRY=Set.of("grass_block","dirt","coarse_dirt","rooted_dirt","podzol","mycelium",
@@ -127,6 +127,7 @@ public final class NaturalCityDistrict {
         final Map<String,BlockState> states=new HashMap<>();final EnumMap<Place,Integer> placed=new EnumMap<>(Place.class);
         final Set<ChunkPos> held=new HashSet<>();
         final EnumMap<Place,Integer> previous;
+        final Map<String,Integer> housingRejections=new TreeMap<>();
         boolean supplemented;
         List<Road> roads;List<Lot> lots;Cell hub;int i,j,k,wait,roadBlocks,wideRoadBlocks;String status="SURVEY";
         Job(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos anchor,Map<Place,Integer> previous){
@@ -195,13 +196,14 @@ public final class NaturalCityDistrict {
                 var extra=new ArrayList<Lot>();
                 var need=List.of(Place.HOUSING,Place.TOWN_HALL,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE);
                 var ordered=tested.keySet().stream().filter(c->!onRoad.contains(c)&&!used.contains(c)&&!protectedLots.contains(c))
-                    .sorted(Comparator.<Cell>comparingInt(c->dist(c,hub)).thenComparing(Comparator.naturalOrder())).limit(42).toList();
-                for(var role:need)for(var c:ordered){
-                    var facing=Arrays.stream(Side.values()).filter(x->onRoad.contains(c.move(x))).findFirst().orElse(null);
-                    if(facing!=null)extra.add(new Lot(c,role,0,0,15,15,facing,8,8,3,2));
-                }
+                    .filter(c->Arrays.stream(Side.values()).anyMatch(x->frontage(c,x)))
+                    .sorted(Comparator.<Cell>comparingInt(c->tested.get(c).range)
+                        .thenComparingInt(c->dist(c,hub)).thenComparing(Comparator.naturalOrder())).limit(64).toList();
+                for(var role:need)for(var c:ordered)for(var facing:Side.values())
+                    if(frontage(c,facing))extra.add(new Lot(c,role,0,0,15,15,facing,8,8,3,2));
                 if(!extra.isEmpty()){var more=new ArrayList<>(lots);more.addAll(extra);lots=List.copyOf(more);return false;}
             }
+            if(!housingRejections.isEmpty())LOG.info("GODONE_NATURAL_CITY_HOUSING_REJECTIONS town={} reasons={}",town,housingRejections);
             status="CHECKED";return true;
         }
         boolean plan(){
@@ -241,6 +243,23 @@ public final class NaturalCityDistrict {
                 .sorted(Comparator.<Lot>comparingInt(x->priority(x.place())).thenComparingInt(x->dist(x.cell(),hub))).toList();
             LOG.info("GODONE_NATURAL_CITY_PLAN town={} survey={} roadCells={} originalPlannerLots={} status={}",town,tested.size(),roads.size(),lots.size(),best.status());
             return true;
+        }
+        boolean frontage(Cell c,Side side){
+            var neighbor=c.move(side);
+            if(!onRoad.contains(neighbor))return false;
+            int dx=neighbor.x()-c.x(),dz=neighbor.z()-c.z();
+            int x=c.x()*16+(dx<0?0:dx>0?15:8),z=c.z()*16+(dz<0?0:dz>0?15:8);
+            for(int offset=-1;offset<=1;offset++){
+                int px=x+offset*Math.abs(dz),pz=z+offset*Math.abs(dx);
+                var approach=ground(l,px,pz);var street=ground(l,px+dx,pz+dz);
+                if(approach!=null&&street!=null&&Math.abs(approach.getY()-street.getY())<=1
+                    &&alreadyPaved(l.getBlockState(street)))return true;
+            }
+            return false;
+        }
+        boolean rejected(Lot lot,String reason){
+            if(lot.place()==Place.HOUSING)housingRejections.merge(reason,1,Integer::sum);
+            return false;
         }
         boolean extendExisting(String reason){
             var nearest=onRoad.stream().filter(c->tested.containsKey(c)).min(
@@ -393,24 +412,26 @@ public final class NaturalCityDistrict {
             if(entrance==null)return false;
             int dx=c.x()*16,dz=c.z()*16;
             var front=entrance.approach();var near=ground(l,dx+front.x(),dz+front.z());
-            if(near==null)return false;
+            if(near==null)return rejected(lot,"blocked-entrance");
             int base=near.getY();
-            if(Math.abs(base-tile.floor)>4)return false;
+            if(Math.abs(base-tile.floor)>4)return rejected(lot,"entrance-grade");
             var sample=new ArrayList<NaturalPlotEarthworks.Column>();
             for(var entry:form.cells()){
                 if(entry.pos().y()!=0)continue;
                 int x=dx+entry.pos().x(),z=dz+entry.pos().z();var soil=ground(l,x,z);
-                if(soil==null)return false;
+                if(soil==null)return rejected(lot,"obstructed-footprint");
                 var layer=l.getBlockState(soil);
                 sample.add(new NaturalPlotEarthworks.Column(x,z,soil.getY(),softEnoughToCut(layer),dry(layer),alreadyPaved(layer)));
             }
-            for(var bench:NaturalPlotEarthworks.rank(sample,base,1,3,3)){
+            var benches=NaturalPlotEarthworks.rank(sample,base,1,3,3);
+            if(benches.isEmpty())return rejected(lot,"foundation-grade");
+            for(var bench:benches){
                 if(erectAt(form,dx,dz,bench.gradeY())){
                     LOG.info("GODONE_NATURAL_CITY_BENCH town={} grade={} cut={} fill={} doorStep={}",town,bench.gradeY(),bench.cut(),bench.fill(),Math.abs(base-bench.gradeY()));
                     return true;
                 }
             }
-            return false;
+            return rejected(lot,"building-envelope");
         }
         private boolean erectAt(VillageCapitalBlueprints.Blueprint form,int dx,int dz,int base)throws Exception{
             var plan=new LinkedHashMap<BlockPos,Edit>();
