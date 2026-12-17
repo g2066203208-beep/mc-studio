@@ -4,6 +4,7 @@
   "package": "dev.realwalkers.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbyssSoundMix",
     "GodoneWorldOriginMixin",
     "NpcPerformanceViewAccess",
     "NpcNativeBodyScaleMixin",

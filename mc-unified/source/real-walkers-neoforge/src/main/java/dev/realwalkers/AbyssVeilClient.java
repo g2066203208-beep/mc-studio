@@ -1,0 +1,121 @@
+package dev.realwalkers;
+
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.client.resources.sounds.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.*;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.*;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.*;
+
+@EventBusSubscriber(modid="realwalkers",value=Dist.CLIENT)
+public final class AbyssVeilClient {
+ private static int stage=0;
+ private static long start;
+ private static Hum hum;
+ private static final String[] CREDITS={"GODONE","黑暗世界","原世界的声息已熄灭","穿过黑泥，往下坠落"};
+ private static final String[] LETTERS={
+  "01110 10001 10000 10111 10001 10001 01110",
+  "01110 10001 10001 10001 10001 10001 01110",
+  "11110 10001 10001 10001 10001 10001 11110",
+  "10001 11001 11001 10101 10011 10011 10001",
+  "11111 10000 10000 11110 10000 10000 11111"
+ };
+ static void receive(int next){
+  if(next<1||next>5)return;
+  if(hum!=null){Minecraft.getInstance().getSoundManager().stop(hum);hum=null;}
+  stage=next==AbyssVeilPacket.CANCEL?0:next;start=Util.getMillis();
+  if(stage==AbyssVeilPacket.OPEN){
+   hum=new Hum();Minecraft.getInstance().getSoundManager().play(hum);
+  }
+ }
+ public static boolean mixActive(){return stage>=AbyssVeilPacket.OPEN&&stage<=AbyssVeilPacket.RETURN;}
+ private static float clamp(double v){return (float)Math.clamp(v,0,1);}
+ private static float ease(float v){return v*v*(3-2*v);}
+ public static float gain(SoundInstance sound){
+  if(!mixActive()||sound==hum)return 1;
+  if(stage!=AbyssVeilPacket.OPEN)return 0;
+  return 1-ease(clamp((Util.getMillis()-start)/2800.0));
+ }
+ private static final class Hum extends AbstractTickableSoundInstance{
+  Hum(){
+   super(SoundEvents.BEACON_AMBIENT,SoundSource.AMBIENT,SoundInstance.createUnseededRandom());
+   relative=true;looping=true;attenuation=Attenuation.NONE;volume=.08f;pitch=.62f;
+  }
+  @Override public void tick(){
+   if(stage!=AbyssVeilPacket.OPEN){stop();return;}
+   float p=clamp((Util.getMillis()-start)/3050d);
+   volume=.30f*(float)Math.sin(p*Math.PI)*(1-.30f*p);
+   pitch=.68f-.26f*p;
+  }
+ }
+ @SubscribeEvent static void tick(ClientTickEvent.Post e){
+  var mc=Minecraft.getInstance();if(stage==0)return;
+  long ms=Util.getMillis()-start;
+  if(mc.getConnection()==null||ms>18000||stage==AbyssVeilPacket.REVEAL&&ms>7800)receive(AbyssVeilPacket.CANCEL);
+ }
+ @SubscribeEvent(priority=EventPriority.LOWEST) static void hud(RenderGuiEvent.Post e){paint(e.getGuiGraphics());}
+ // Preserve the native screen's tick and readiness logic; never render its vanilla text or texture on this entry.
+ @SubscribeEvent(priority=EventPriority.HIGHEST) static void screen(ScreenEvent.Render.Pre e){
+  if(!mixActive()||!(e.getScreen() instanceof ReceivingLevelScreen))return;
+  e.setCanceled(true);paint(e.getGuiGraphics());
+ }
+ private static void paint(GuiGraphics g){
+  if(stage==0)return;
+  long ms=Util.getMillis()-start;
+  int w=g.guiWidth(),h=g.guiHeight();
+  if(mixActive()){
+   int opacity=stage==AbyssVeilPacket.OPEN?(int)(255*ease(clamp(ms/640.0))):255;
+   if(opacity>0)g.fill(0,0,w,h,opacity<<24);
+   if(stage==AbyssVeilPacket.FIRST){
+    int y=h-(int)((h+92)*clamp(ms/5540d));
+    int alpha=(int)(255*ease(clamp(ms/550d))*(1-ease(clamp((ms-4860)/680d))));
+    if(alpha>=8){
+     var f=Minecraft.getInstance().font;
+     for(int i=0;i<CREDITS.length;i++)
+      g.drawCenteredString(f,Component.literal(CREDITS[i]),w/2,y+i*18,(alpha<<24)|(i==0?0xe8c171:0xadabbb));
+    }
+   }
+   return;
+  }
+  if(stage==AbyssVeilPacket.REVEAL)logo(g,ms);
+ }
+ private static void logo(GuiGraphics g,long ms){
+  int y=g.guiHeight()/3, scale=g.guiWidth()<350?2:3;
+  int x=g.guiWidth()-28-17*scale;
+  int alpha=(int)(255*ease(clamp((ms-120)/550d))*(1-ease(clamp((ms-6600)/1050d))));
+  if(alpha<8)return;
+  float in=ease(clamp((ms-120)/600d)), out=ease(clamp((ms-6500)/1150d));
+  int ox=x+6*scale;
+  glyph(g,0,x,y,scale,0xf0e9db,alpha,in,out,ms);
+  glyph(g,1,ox,y,scale,0xe4aa38,alpha,in,out,ms);
+  glyph(g,2,x+12*scale,y,scale,0xf0e9db,alpha,in,out,ms);
+  float down=ease(clamp((ms-1500)/650d));
+  if(down>0){
+   glyph(g,3,ox,y+8*scale,scale,0xf0e9db,alpha,down,out,ms);
+   glyph(g,4,ox,y+16*scale,scale,0xf0e9db,alpha,down,out,ms);
+  }
+ }
+ private static void glyph(GuiGraphics g,int which,int x,int y,int s,int rgb,int alpha,float in,float out,long ms){
+  var key=LETTERS[which];
+  for(int row=0;row<7;row++)for(int col=0;col<5;col++){
+   if(key.charAt(row*6+col)!='1')continue;
+   int hash=Math.floorMod(19*row+51*col+73*which,101);
+   if(in<hash*.009f||out>1-hash*.009f)continue;
+   int px=x+col*s,py=y+row*s;
+   // Fixed pixel lettering. Only a soft light texture travels through the gold, never a dial or pointer.
+   float angle=(float)(ms*.0015);
+   boolean gold=which==1,lit=(col-2)*Math.cos(angle)+(row-3)*Math.sin(angle)>.5;
+   int c=alpha<<24|(gold?(lit?0xffd676:(row>4?0xb87b28:rgb)):rgb);
+   g.fill(px,py,px+s,py+s,c);
+   if(out>0&&hash%6==0){
+    int drift=1+(int)(out*6),spark=(int)(alpha*(1-out)*.68);
+    if(spark>0)g.fill(px+drift,py-drift,px+drift+1,py-drift+1,spark<<24|(gold?0xffce65:0xafa4a0));
+   }
+  }
+ }
+}
