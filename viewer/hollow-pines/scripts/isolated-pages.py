@@ -23,7 +23,7 @@ REPOSITORY = "g2066203208-beep/mc-studio"
 WORKFLOW = ".github/workflows/deploy-viewer.yml"
 # Filled by the integrating reviewer AFTER finalizing the workflow bytes.
 # Only this exact Git blob may bootstrap the existing deployment workflow.
-BOOTSTRAP_WORKFLOW_BLOB_SHA = "438bb7a27250bf9c7abc1dcbc08bbdd702711920"
+BOOTSTRAP_WORKFLOW_BLOB_SHA = "8a43840d2b59dd878ba3e359183b5b46d327beed"
 PREFLIGHT = ".github/workflows/hollow-pines-preflight.yml"
 BOOTSTRAP_PREFLIGHT_BLOB_SHA = "847624401bebf5a7c97e7d9e80b5de5c912cf63a"
 GAME = "viewer/hollow-pines"

@@ -172,6 +172,11 @@
       "sha256": "ad493b29f4317b2be2beb8d1d72c5bc2a03a4283a132931848e2b5c844955178"
     },
     {
+      "path": "release-helper-final-context-test.json",
+      "bytes": 1542,
+      "sha256": "7f428eaf73c262ec11fe77f25f2959b77a8727a23478c08f80ba966946c528ae"
+    },
+    {
       "path": "release-helper-test-results.json",
       "bytes": 4355,
       "sha256": "973d970c7f739991adb7b91d7264c02c52e100825058b1cdb5470132c71d5eec"
@@ -182,14 +187,24 @@
       "sha256": "e1dae32f286e9dd7b7d17c8cdb294ba266875c5c42047bfb4f7c4bad1737d9c6"
     },
     {
+      "path": "release-preflight-49958502912.json",
+      "bytes": 1317,
+      "sha256": "72f6ada4c153992b83c2362e47df4be22dd1a6ab56fc7e3ec07f486edc55f283"
+    },
+    {
       "path": "release-rescue.md",
-      "bytes": 2759,
-      "sha256": "b6a0a5ac0e8f60d0d2ce6bc119db281a8bbf16d2a51810e8560b14b97c3f3502"
+      "bytes": 3556,
+      "sha256": "c594b717377e39b160297efe0f7e84e9fc548a39b2bf5952962702664a07b145"
     },
     {
       "path": "release-workflow-review.json",
-      "bytes": 20025,
-      "sha256": "e1f3226e1ae61856c978199db80f2028737d928841504bed764cf0c483bb5aa4"
+      "bytes": 21484,
+      "sha256": "7923149c7dd816f1ce6a3ee74420b6c51bfc7f47ba4f23593f25b1a621671858"
+    },
+    {
+      "path": "release-workflow-validation-49958496216.json",
+      "bytes": 1932,
+      "sha256": "92ce3db0716166cad6da7ba6c056d6d3cee44b03c80eb22e25bb42ce23f770af"
     },
     {
       "path": "survivor-closeup.png",

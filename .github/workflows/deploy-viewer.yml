@@ -55,10 +55,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      HOLLOW_STAGE: ${{ runner.temp }}/hollow-pages
-      HOLLOW_PINES_QA: ${{ runner.temp }}/hollow-pines-qa
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
+      - name: Set isolated release paths from the runner environment
+        run: |
+          set -euo pipefail
+          printf 'HOLLOW_STAGE=%s\nHOLLOW_PINES_QA=%s\n' "$RUNNER_TEMP/hollow-pages" "$RUNNER_TEMP/hollow-pines-qa" >> "$GITHUB_ENV"
       - name: Read this run's fixed release decision
         uses: actions/download-artifact@v4
         with:

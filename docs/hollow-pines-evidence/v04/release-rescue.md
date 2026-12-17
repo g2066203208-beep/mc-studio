@@ -12,7 +12,7 @@
 
 ## 验证范围
 
-- 冻结YAML的2份解析、34段bash语法、6段Python语法及36种路由组合检查通过；旧项目steps/权限/并发设置保留，见release-workflow-review.json。
+- 冻结YAML的2份解析、首版34段bash语法、6段Python语法及36种路由组合检查通过；旧项目steps/权限/并发设置保留，见release-workflow-review.json。
 - 独立审查将两个QA gate实际执行于最终7bcf792真实报告，72checks、WebRTC PASS、两种手机方向、23帧记录通过；这证明gate与既有报告格式兼容，不代替新的CI。
 - helper的离线语义测试含真实51,416,448字节Pages ZIP恢复，37项通过，非Hollow16,215文件/64,566,584字节一致；修改站点根入口或目标render.js会失败。Git API与vendor构建输出在此为离线夹具，不冒充真实发布或游戏实测。
 - 新预发布与生产quick均必须重新运行本游戏Node、真实Chromium/原生多触点/真实WebRTC/截图动作验收。INCONCLUSIVE联机不允许发布。
@@ -23,3 +23,9 @@
 发布提交标题须以hollow-pines:开头。不要手动重复dispatch，不取消其他工作流。此变更不减少正式游戏测试；正常混合项目构建仍执行原全量检查。源码无变化的纯docs归档不会触发Pages。
 
 不活跃的release-candidate/保留早先浅克隆候选及其11项临时仓库测试，仅作过程证据，没有应用到正式workflow，也不声称它已修复Werewolf断言。
+
+## 发布配置校验修正
+
+第一版head85600d的游戏预检49958502912通过（72/72、真实WebRTC PASS、26动作帧），但GitHub独立的workflow校验49958496216在job级env第58/59行拒绝runner.temp表达式。仅YAML解析不等于GitHub上下文语义验证。发现后未合并或发布；已将两个路径的设置移到首个执行步骤，通过真实RUNNER_TEMP写GITHUB_ENV，目录和产物保持原方案。新deploy workflow blob为8a43840d2b59dd878ba3e359183b5b46d327beed，helper相应更新唯一bootstrap pin。
+
+修正后本地37/37（无skip）重跑通过，包含真实ZIP恢复与篡改拒绝，19.323秒；详见release-helper-final-context-test.json。后续还须新head的GitHub校验与真实游戏预检通过，不能拿先前head的成功代替。

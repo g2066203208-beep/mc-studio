@@ -1,0 +1,42 @@
+{
+  "sourceHead": "85600dabc98e514e702e888a5ccfbd8db68eba5d",
+  "runId": 49958502912,
+  "jobId": 153987604090,
+  "conclusion": "success",
+  "gameTests": {
+    "nodeEntries": 9,
+    "passed": 9,
+    "failed": 0,
+    "browserChecks": 72,
+    "browserErrors": 0,
+    "realWebRTC": "PASS",
+    "motionFrames": 26,
+    "requiredEvidenceGate": "PASS"
+  },
+  "releaseHelperTests": {
+    "total": 37,
+    "passed": 36,
+    "skipped": 1,
+    "skipReason": "Optional real baseline ZIP not supplied in read-only preflight; actual ZIP exercised locally"
+  },
+  "scope": "Real game preflight for immutable v0.4 runtime. Does not authorize publication while separate deployment-workflow validation fails.",
+  "separateWorkflowValidation": {
+    "runId": 49958496216,
+    "result": "failure",
+    "jobs": 0,
+    "status": "Corrected before merge: initialize paths through GITHUB_ENV inside a step, pending new GitHub validation",
+    "errors": [
+      {
+        "line": 58,
+        "column": 21,
+        "message": "Unrecognized named-value: 'runner' within expression runner.temp"
+      },
+      {
+        "line": 59,
+        "column": 24,
+        "message": "Unrecognized named-value: 'runner' within expression runner.temp"
+      }
+    ],
+    "url": "https://github.com/g2066203208-beep/mc-studio/actions/runs/49958496216"
+  }
+}

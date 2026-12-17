@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "Static workflow review only. YAML parsing, bash syntax, Python heredoc compilation, original-step preservation, and a Python truth-table model of routing. Not GitHub Actions runner execution or actionlint.",
+  "scope": "Static workflow review plus actual Bash environment initialization. YAML parsing, bash syntax, Python heredoc compilation, original-step preservation, and Python truth-table routing model. Includes observed GitHub validation failure and targeted fix; not a successful GitHub Actions rerun or actionlint.",
   "baseline_commit": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
   "baseline_workflow_sha256": "45f4258f0223549cbf699998283e52426169f0dda40e1ec11e092401af828e03",
   "yaml": {
@@ -20,7 +20,7 @@
   },
   "bash_syntax": {
     "command": "bash -n",
-    "blocks": 34,
+    "blocks": 35,
     "passed": true,
     "results": [
       {
@@ -33,35 +33,42 @@
       {
         "file": ".github/workflows/deploy-viewer.yml",
         "job": "hollow-quick",
-        "step_index": 1,
+        "step_index": 0,
+        "step_name": "Set isolated release paths from the runner environment",
+        "passed": true
+      },
+      {
+        "file": ".github/workflows/deploy-viewer.yml",
+        "job": "hollow-quick",
+        "step_index": 2,
         "step_name": "Restore verified Pages bytes and overlay only fixed Hollow Pines sources",
         "passed": true
       },
       {
         "file": ".github/workflows/deploy-viewer.yml",
         "job": "hollow-quick",
-        "step_index": 3,
+        "step_index": 4,
         "step_name": "Build and test the complete fixed game",
         "passed": true
       },
       {
         "file": ".github/workflows/deploy-viewer.yml",
         "job": "hollow-quick",
-        "step_index": 4,
+        "step_index": 5,
         "step_name": "Run actual desktop, two-thumb, multiplayer and rendered-motion checks",
         "passed": true
       },
       {
         "file": ".github/workflows/deploy-viewer.yml",
         "job": "hollow-quick",
-        "step_index": 5,
+        "step_index": 6,
         "step_name": "Require complete Hollow Pines evidence before publication",
         "passed": true
       },
       {
         "file": ".github/workflows/deploy-viewer.yml",
         "job": "hollow-quick",
-        "step_index": 6,
+        "step_index": 7,
         "step_name": "Remove build dependencies and prove every unrelated site byte unchanged",
         "passed": true
       },
@@ -271,7 +278,7 @@
       {
         "file": ".github/workflows/deploy-viewer.yml",
         "job": "hollow-quick",
-        "step_index": 5,
+        "step_index": 6,
         "step_name": "Require complete Hollow Pines evidence before publication",
         "passed": true,
         "heredoc_index": 0
@@ -678,14 +685,15 @@
         ],
         "passed": true
       }
-    ]
+    ],
+    "preservation_after_validation_fix": "All route job, producer conditions, deploy condition and existing steps byte-equivalent after reverse-patch proof to reviewed workflow blob 438bb7a27250bf9c7abc1dcbc08bbdd702711920. No routing semantics changed."
   },
   "files": [
     {
       "path": ".github/workflows/deploy-viewer.yml",
-      "bytes": 35606,
-      "git_blob_sha1": "438bb7a27250bf9c7abc1dcbc08bbdd702711920",
-      "sha256": "a51e1d01e45567dc1b32fa97e8ffae5cbdeada59a39519407504209721630ce9",
+      "bytes": 35741,
+      "git_blob_sha1": "8a43840d2b59dd878ba3e359183b5b46d327beed",
+      "sha256": "1ce351cdc254c42231e14d15e80c4c4a94470c389939d20cf7d983b575007159",
       "matches_frozen_pin": true
     },
     {
@@ -703,5 +711,16 @@
     "GitHub Actions workflow run",
     "production deployment"
   ],
-  "mutations": "Only qa/workflow-review.json written by this recording step; workflows were not changed."
+  "mutations": "Targeted deploy workflow fix removes two unsupported job.env expressions and adds one Bash initializer. This recording step updates qa/workflow-review.json and creates qa/workflow-validation-49958496216.json. No route, permissions, artifact path, preflight or gate changes.",
+  "validation_fix": {
+    "evidence": "qa/workflow-validation-49958496216.json",
+    "original_github_run": 49958496216,
+    "actual_error": "(Line: 58, Col: 21): Unrecognized named-value: 'runner'. Located at position 1 within expression: runner.temp, (Line: 59, Col: 24): Unrecognized named-value: 'runner'. Located at position 1 within expression: runner.temp",
+    "job_env_runner_context_absent": true,
+    "first_step_real_bash_GITHUB_ENV_roundtrip": "PASS",
+    "paths_with_spaces_checked": true,
+    "only_job_env_and_added_initializer_changed": true,
+    "reverse_patch_prior_blob_sha1": "438bb7a27250bf9c7abc1dcbc08bbdd702711920",
+    "post_fix_github_validation": "PENDING"
+  }
 }
