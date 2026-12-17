@@ -201,7 +201,9 @@ public final class CitySafety extends SavedData {
         var roster=CityPatrols.get(l).towns.get(town);long now=l.getGameTime();
         if(town.isEmpty()||roster==null||roster.roster.isEmpty()||d.errands.size()>=MAX_MOTIONS
            ||now<d.lastAmbient.getOrDefault(town,0L))return;
-        var nearby=l.getEntitiesOfClass(Walker.class,p.getBoundingBox().inflate(30,3,30),
+        // The observer is not a participant: spectator height must not suppress ground-level city events.
+        var lens=p.getBoundingBox().inflate(30,p.isSpectator()?24:3,30);
+        var nearby=l.getEntitiesOfClass(Walker.class,lens,
                 w->available(w)&&same(l,district,w)&&!RoadTravelers.ownsMotion(w)&&!FactionNightCamp.ownsMotion(w)
                    &&!dev.realwalkers.territory.NpcPhysicalShopping.ownsMotion(w));
         if(nearby.size()<4)return; // Small towns must not turn every resident into an offender.
