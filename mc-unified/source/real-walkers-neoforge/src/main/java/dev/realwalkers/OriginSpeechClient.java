@@ -30,7 +30,7 @@ final class OriginSpeechClient {
         projected=0;var m=Minecraft.getInstance();var b=bubble;
         if(b==null||m.level!=b.level||m.level.getGameTime()>b.end||m.player==null||m.options.hideGui)return;
         var actor=m.level.getEntity(b.say.entity());
-        if(actor==null||m.player.distanceToSqr(actor)>102)return;
+        if(actor==null||m.player.distanceToSqr(actor)>146)return;
         var anchor=actor.getPosition(e.getPartialTick().getGameTimeDeltaPartialTick(true)).add(0,actor.getBbHeight()+.28,0);
         var eye=e.getCamera().getPosition();
         if(m.level.clip(new ClipContext(eye,anchor,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,m.player)).getType()!=HitResult.Type.MISS)return;

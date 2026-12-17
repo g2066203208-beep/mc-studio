@@ -32,7 +32,7 @@ final class OriginSpeech {
     static void click(ServerPlayer p,int token){
         var c=CHOICES.get(p.getUUID());
         if(c==null||c.token!=token||c.end<p.serverLevel().getGameTime()||!p.isAlive()||p.isSpectator()
-           ||!(p.serverLevel().getEntity(c.actor) instanceof Walker w)||!w.isAlive()||!p.closerThan(w,10)||!p.hasLineOfSight(w))return;
+           ||!(p.serverLevel().getEntity(c.actor) instanceof Walker w)||!w.isAlive()||!p.closerThan(w,12)||!p.hasLineOfSight(w))return;
         CHOICES.remove(p.getUUID());c.action.accept(p);
     }
     @SubscribeEvent static void leave(PlayerEvent.PlayerLoggedOutEvent e){CHOICES.remove(e.getEntity().getUUID());}

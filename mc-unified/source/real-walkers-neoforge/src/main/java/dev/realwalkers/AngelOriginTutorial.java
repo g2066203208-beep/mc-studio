@@ -165,7 +165,7 @@ public final class AngelOriginTutorial {
    }
    var arch=actor(l,n,"Speaker");
    if(arch==null)arch=spawn(p,l,n,"Speaker",ARCHANGEL,nearest(l,h.offset(1,1,8),4));
-   if(arch==null||stage!=LISTEN||!p.hasLineOfSight(arch)||!p.closerThan(arch,10)||clock<n.getLong("NextLine"))continue;
+   if(arch==null||stage!=LISTEN||!p.hasLineOfSight(arch)||!p.closerThan(arch,12)||clock<n.getLong("NextLine"))continue;
    arch.getLookControl().setLookAt(p,35,20);
    speechPage(p,arch,n);
   }
