@@ -92,6 +92,37 @@ public final class NaturalCapitalCurtain {
                     results.add(new TownWallFootprint.Gate(x,z,11));
             }
         }
+        // Natural land can have no registered trade alignment yet. Leave entrances
+        // on all four approaches before placing a single solid curtain column.
+        var edges=g.borders();
+        int minX=edges.stream().mapToInt(TerritoryMapGeometry.Border::x1).min().orElseThrow();
+        int maxX=edges.stream().mapToInt(TerritoryMapGeometry.Border::x2).max().orElseThrow();
+        int minZ=edges.stream().mapToInt(TerritoryMapGeometry.Border::z1).min().orElseThrow();
+        int maxZ=edges.stream().mapToInt(TerritoryMapGeometry.Border::z2).max().orElseThrow();
+        int midX=(minX+maxX)/2,midZ=(minZ+maxZ)/2;
+        var generator=l.getChunkSource().getGenerator();var random=l.getChunkSource().randomState();
+        for(int k=0;k<4;k++){
+            final int side=k;
+            int best=Integer.MAX_VALUE;TownWallFootprint.Gate candidate=null;
+            for(var b:edges){
+                boolean vertical=b.x1()==b.x2();
+                if(side<2?!vertical:vertical)continue;
+                int x=(b.x1()+b.x2())/2,z=(b.z1()+b.z2())/2;
+                int depth=switch(side){case 0->x-minX;case 1->maxX-x;case 2->z-minZ;default->maxZ-z;};
+                if(depth>48||results.stream().anyMatch(q->Math.abs(q.x()-x)+Math.abs(q.z()-z)<32))continue;
+                boolean water=false;int low=999,high=-999;
+                for(int d=-5;d<=5;d+=5)for(int along=-8;along<=8;along+=8){
+                    int bx=x+(vertical?d:along),bz=z+(vertical?along:d);
+                    int floor=generator.getBaseHeight(bx,bz,Heightmap.Types.OCEAN_FLOOR_WG,l,random);
+                    int surface=generator.getBaseHeight(bx,bz,Heightmap.Types.WORLD_SURFACE_WG,l,random);
+                    water|=surface-floor>1||floor<l.getSeaLevel()-1;
+                    low=Math.min(low,floor);high=Math.max(high,floor);
+                }
+                int cost=(water?10000:0)+(high-low)*25+depth*3+(vertical?Math.abs(z-midZ):Math.abs(x-midX));
+                if(cost<best){best=cost;candidate=new TownWallFootprint.Gate(x,z,11);}
+            }
+            if(candidate!=null)results.add(candidate);
+        }
         return List.copyOf(results);
     }
     private static final class Job{
@@ -101,6 +132,7 @@ public final class NaturalCapitalCurtain {
             p=l.getDataStorage().computeIfAbsent(Progress.FACTORY,"godone_natural_capital_curtain");
             var mask=core(claim);if(mask.size()<16){parcels=List.of();return;}
             var shape=geometry(mask);var portals=gates(l,shape,claims);
+            if(portals.isEmpty()){LOG.warn("GODONE_CURTAIN deferred: no reserved access");parcels=List.of();return;}
             int signature=Objects.hash(mask,portals);
             // Never lay a second perimeter over a pre-existing one as geometry changes.
             if(p.signature!=0&&p.signature!=signature){LOG.warn("GODONE_CURTAIN outline changed; retained existing masonry");parcels=List.of();return;}
