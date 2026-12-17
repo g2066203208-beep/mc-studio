@@ -56,11 +56,20 @@ final class WantedExposureCompat {
    Object data=extra.invoke(f);
    if(((java.util.Optional<?>)extraGet.invoke(data,selfie)).filter(Boolean.TRUE::equals).isPresent()
       ||((java.util.Optional<?>)extraGet.invoke(data,onStand)).filter(Boolean.TRUE::equals).isPresent())return;
-   // Select the centered target, and require Exposure itself to have recorded that same live entity.
-   LivingEntity target=WantedPhotoEvidence.subject(p,12).orElse(null);
-   if(target==null||!((List<?>)entities.invoke(event)).contains(target)||!WantedPhotoEvidence.clearFace(p,target))return;
-   WantedPhotoEvidence.recordSubject(p,target,key,true);
+   // Use Exposure's original full list, not a center ray. Record every distinct subject at shutter time.
+   var seen=new java.util.HashSet<UUID>();
+   for(Object obj:((List<?>)entities.invoke(event)).stream().limit(10).toList()){
+    if(!(obj instanceof LivingEntity target)||!seen.add(target.getUUID()))continue;
+    var verdict=WantedPhotoEvidence.faceView(p,target);
+    UUID keyForSubject=UUID.nameUUIDFromBytes((key+":"+target.getUUID()).getBytes(StandardCharsets.UTF_8));
+    var row=WantedPhotoEvidence.recordSubject(p,target,keyForSubject,verdict==WantedPhotoEvidence.View.CLEAR);
+    if(row!=null){row.putUUID("ExposureFrame",key);row.putString("FaceView",verdict.name());}
+   }
   }catch(ReflectiveOperationException e){LOG.warn("Could not authenticate Exposure frame",e);}
+ }
+ static boolean exposurePrint(ItemStack item){
+  var id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item.getItem());
+  return id.getNamespace().equals("exposure")&&(id.getPath().equals("photograph")||id.getPath().equals("aged_photograph"));
  }
  static UUID photoId(ItemStack print){
   var f=printFrame;

@@ -8,6 +8,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.commands.arguments.UuidArgument;
+import net.minecraft.ChatFormatting;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
@@ -57,23 +61,34 @@ public final class WantedPhotoEvidence extends SavedData {
   CustomData.update(DataComponents.CUSTOM_DATA,print,t->t.putUUID("GodonePhoto",id));
   print.set(DataComponents.CUSTOM_NAME,Component.literal("照片 · "+record.getString("Name")));return true;
  }
- static boolean clearFace(ServerPlayer photographer,LivingEntity entity){
-  if(!(entity instanceof Walker||entity instanceof ServerPlayer)||!entity.isAlive()
-    ||entity.isInvisible()||!entity.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
-    ||entity.level()!=photographer.level()||entity==photographer)return false;
-  Vec3 eye=photographer.getEyePosition(),face=entity.getEyePosition();
-  Vec3 toward=eye.subtract(face);
+ enum View {
+  CLEAR("正脸 · 可打印"), HELMET("戴头盔 · 不可打印"), BACK("背脸 · 不可打印"),
+  SIDE("侧脸 · 不可打印"), OBSCURED("脸部受遮挡 · 不可打印"),
+  DISTANCE("不在有效距离 · 不可打印"), OTHER("非人物 · 不可打印");
+  final String label;
+  View(String label){this.label=label;}
+ }
+ static boolean clearFace(ServerPlayer photographer,LivingEntity entity){return faceView(photographer,entity)==View.CLEAR;}
+ static View faceView(ServerPlayer photographer,LivingEntity entity){
+  if(!(entity instanceof Walker||entity instanceof ServerPlayer))return View.OTHER;
+  if(!entity.isAlive()||entity.isInvisible()||entity.level()!=photographer.level()||entity==photographer)return View.OBSCURED;
+  if(!entity.getItemBySlot(EquipmentSlot.HEAD).isEmpty())return View.HELMET;
+  Vec3 eye=photographer.getEyePosition(),face=entity.getEyePosition(),toward=eye.subtract(face);
   double distance=toward.length();
-  if(distance<.65||distance>12)return false;
+  if(distance<.65||distance>12)return View.DISTANCE;
   Vec3 forward=Vec3.directionFromRotation(entity.getXRot(),entity.getYHeadRot());
-  if(forward.dot(toward.scale(1/distance))<.88)return false;
-  // Check center and both sides of the face, not just a ray against the body.
+  double profile=forward.dot(toward.scale(1/distance));
+  if(profile<.88)return profile<-.5?View.BACK:View.SIDE;
   Vec3 across=new Vec3(forward.z,0,-forward.x).normalize().scale(entity.getBbWidth()*.18);
   for(Vec3 sample:List.of(face,face.add(across),face.subtract(across))){
    var hit=photographer.serverLevel().clip(new ClipContext(eye,sample,ClipContext.Block.VISUAL,ClipContext.Fluid.NONE,photographer));
-   if(hit.getType()!=HitResult.Type.MISS)return false;
+   if(hit.getType()!=HitResult.Type.MISS)return View.OBSCURED;
+   for(var front:photographer.serverLevel().getEntitiesOfClass(LivingEntity.class,new AABB(eye,sample).inflate(.1),
+       e->e!=entity&&e!=photographer&&e.isAlive()&&!e.isInvisible()&&!e.isSpectator())){
+    if(front.getBoundingBox().contains(eye)||front.getBoundingBox().clip(eye,sample).isPresent())return View.OBSCURED;
+   }
   }
-  return true;
+  return View.CLEAR;
  }
  static CompoundTag recordSubject(ServerPlayer photographer,LivingEntity entity,UUID id,boolean clear){
   var db=db(photographer.serverLevel());if(db.entries.size()>=4096||db.entries.containsKey(id))return null;
@@ -104,14 +119,21 @@ public final class WantedPhotoEvidence extends SavedData {
   @SubscribeEvent public static void register(RegisterCommandsEvent e){
    WantedExposureCompat.register();
    e.getDispatcher().register(Commands.literal("godone_wanted_draft").executes(ctx->{
-    var p=ctx.getSource().getPlayerOrException();var print=p.getMainHandItem();var n=print.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
-    UUID photo=print.is(PHOTO)&&n.hasUUID("GodonePhoto")?n.getUUID("GodonePhoto"):WantedExposureCompat.photoId(print);
-    var record=photo==null?null:db(p.serverLevel()).entries.get(photo);
-    if(!validPortrait(record)){ctx.getSource().sendFailure(Component.literal("请重拍一张近距离、无遮挡、未戴头盔的正脸。普通照片仍可保留。"));return 0;}
-    var data=record.copy();data.putUUID("SourcePhoto",photo);
-    var draft=new ItemStack(WantedNotice.NOTICE);draft.set(DataComponents.CUSTOM_DATA,CustomData.of(data));
-    if(!p.getInventory().add(draft)){ctx.getSource().sendFailure(Component.literal("背包没有空位。"));return 0;}return 1;
-   }));
+    var p=ctx.getSource().getPlayerOrException();var photo=heldPhoto(p);var rows=candidates(p,photo);
+    if(rows.size()==1&&validPortrait(rows.getFirst().getValue()))return print(p,rows);
+    return display(p,photo,rows);
+   }).then(Commands.literal("list").executes(ctx->{
+    var p=ctx.getSource().getPlayerOrException();var photo=heldPhoto(p);return display(p,photo,candidates(p,photo));
+   })).then(Commands.literal("select").then(Commands.argument("photo",UuidArgument.uuid()).then(Commands.argument("target",UuidArgument.uuid()).executes(ctx->{
+    var p=ctx.getSource().getPlayerOrException();var photo=heldPhoto(p);
+    if(!Objects.equals(photo,UuidArgument.getUuid(ctx,"photo")))return holdOriginal(p);
+    var target=UuidArgument.getUuid(ctx,"target");
+    return print(p,candidates(p,photo).stream().filter(e1->e1.getValue().getUUID("Target").equals(target)).toList());
+   })))).then(Commands.literal("all").then(Commands.argument("photo",UuidArgument.uuid()).executes(ctx->{
+    var p=ctx.getSource().getPlayerOrException();var photo=heldPhoto(p);
+    if(!Objects.equals(photo,UuidArgument.getUuid(ctx,"photo")))return holdOriginal(p);
+    return print(p,candidates(p,photo));
+   }))));
    e.getDispatcher().register(Commands.literal("godone_stamp_wanted_draft").requires(c->c.hasPermission(2)).then(Commands.argument("issuer",StringArgumentType.word()).executes(ctx->{
     var p=ctx.getSource().getPlayerOrException();var draft=p.getMainHandItem();if(!draft.is(WantedNotice.NOTICE))return 0;
     var n=draft.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
@@ -122,6 +144,66 @@ public final class WantedPhotoEvidence extends SavedData {
     var data=record.copy();data.putUUID("SourcePhoto",n.getUUID("SourcePhoto"));data.putString("City",city);data.putUUID("Seal",id);data.putInt("Flag",WantedWarrants.banner(p.serverLevel(),city));data.putBoolean("Active",true);
     draft.set(DataComponents.CUSTOM_DATA,CustomData.of(data));return 1;
    })));
+  }
+ }
+ static UUID heldPhoto(ServerPlayer p){
+  var print=p.getMainHandItem();
+  var tag=print.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+  return print.is(PHOTO)&&tag.hasUUID("GodonePhoto")?tag.getUUID("GodonePhoto"):WantedExposureCompat.photoId(print);
+ }
+ static List<Map.Entry<UUID,CompoundTag>> candidates(ServerPlayer p,UUID photo){
+  if(photo==null)return List.of();
+  return db(p.serverLevel()).entries.entrySet().stream().filter(e->e.getKey().equals(photo)
+      ||e.getValue().hasUUID("ExposureFrame")&&e.getValue().getUUID("ExposureFrame").equals(photo)).limit(10).toList();
+ }
+ static int holdOriginal(ServerPlayer p){
+  p.sendSystemMessage(Component.literal("请手持原来那张照片。"));return 0;
+ }
+ static int display(ServerPlayer p,UUID photo,List<Map.Entry<UUID,CompoundTag>> rows){
+  if(rows.isEmpty()){p.sendSystemMessage(Component.literal("这张照片没有可读取的入镜记录。"));return 0;}
+  p.sendSystemMessage(Component.literal("照片里的人物与生物（按拍摄当时判定）").withStyle(ChatFormatting.GOLD));
+  int pos=0,eligible=0;
+  for(var candidate:rows){
+   var n=candidate.getValue();boolean can=validPortrait(n);
+   String status;
+   try{status=View.valueOf(n.getString("FaceView")).label;}
+   catch(IllegalArgumentException ex){status=can?View.CLEAR.label:View.OBSCURED.label;}
+   // Do not disclose hidden identities even when the camera can name the underlying entity.
+   var label=Component.literal((++pos)+"  "+(can?n.getString("Name"):(n.getBoolean("Person")?"未辨明人物":n.getString("Name")))+"  ·  "+status);
+   if(can){eligible++;label.append(button("  [打印此人]","/godone_wanted_draft select "+photo+" "+n.getUUID("Target")));}
+   p.sendSystemMessage(label);
+  }
+  if(eligible>0)p.sendSystemMessage(button("[打印全部合格者 · "+eligible+" 人]","/godone_wanted_draft all "+photo));
+  return 0;
+ }
+ private static Component button(String title,String command){
+  return Component.literal(title).withStyle(style->style.withColor(ChatFormatting.GREEN).withUnderlined(true)
+      .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,command)));
+ }
+ static int print(ServerPlayer p,List<Map.Entry<UUID,CompoundTag>> rows){
+  var eligible=rows.stream().filter(e->validPortrait(e.getValue())).toList();
+  if(eligible.isEmpty()){p.sendSystemMessage(Component.literal("没有能制令的正脸照片。"));return 0;}
+  var bag=p.getInventory();int free=0;
+  for(int i=0;i<36;i++)if(bag.getItem(i).isEmpty())free++;
+  if(free<eligible.size()){p.sendSystemMessage(Component.literal("背包空间不足，未打印任何一张。"));return 0;}
+  for(var e:eligible){
+   var data=e.getValue().copy();data.putUUID("SourcePhoto",e.getKey());
+   var draft=new ItemStack(WantedNotice.NOTICE);draft.set(DataComponents.CUSTOM_DATA,CustomData.of(data));
+   draft.set(DataComponents.CUSTOM_NAME,Component.literal("通缉令草稿 · "+data.getString("Name")));
+   if(!bag.add(draft))throw new IllegalStateException("Draft slots changed during server print");
+  }
+  p.sendSystemMessage(Component.literal("已打印 "+eligible.size()+" 张未盖章草稿。"));
+  return eligible.size();
+ }
+ @EventBusSubscriber(modid="realwalkers")
+ public static final class PhotoSelection {
+  @SubscribeEvent public static void open(PlayerInteractEvent.RightClickItem e){
+   if(e.getHand()!=InteractionHand.MAIN_HAND||!e.getEntity().isShiftKeyDown()
+       ||!WantedExposureCompat.exposurePrint(e.getItemStack()))return;
+   e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+   if(e.getEntity() instanceof ServerPlayer p){
+    var photo=heldPhoto(p);display(p,photo,candidates(p,photo));
+   }
   }
  }
  static WantedPhotoEvidence db(ServerLevel l){return l.getServer().overworld().getDataStorage().computeIfAbsent(FACTORY,"godone_photo_subjects");}
