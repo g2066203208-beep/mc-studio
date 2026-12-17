@@ -26,6 +26,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 public final class NaturalCityDistrict {
     private static final TicketType<Long> TICKET=TicketType.create("godone_natural_city",Long::compare);
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+    private static final int SURVEY_REVISION=2;
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final Map<MinecraftServer,Job> RUNS=new IdentityHashMap<>();
     private static final Set<String> DRY=Set.of("grass_block","dirt","coarse_dirt","rooted_dirt","podzol","mycelium",
@@ -39,12 +40,18 @@ public final class NaturalCityDistrict {
         final Map<String,EnumMap<Place,Integer>> progress=new LinkedHashMap<>();
         final Map<String,Set<Long>> zones=new LinkedHashMap<>();
         final Map<String,Set<Long>> tried=new LinkedHashMap<>();
+        final Set<String> resurvey=new LinkedHashSet<>();
         static Index load(CompoundTag t,HolderLookup.Provider p){
             var d=new Index();for(var n:t.getList("Finished",Tag.TAG_STRING))d.completed.add(n.getAsString());
             var hubs=t.getCompound("Hubs");for(var key:hubs.getAllKeys())d.hubs.put(key,BlockPos.of(hubs.getLong(key)));
             var s=t.getCompound("Stats");for(var key:s.getAllKeys())d.stats.put(key,s.getString(key));
             var zones=t.getCompound("Zones");for(var key:zones.getAllKeys()){var set=new LinkedHashSet<Long>();for(long x:zones.getLongArray(key))set.add(x);d.zones.put(key,set);}
             var attempts=t.getCompound("Attempted");for(var key:attempts.getAllKeys()){var set=new LinkedHashSet<Long>();for(long x:attempts.getLongArray(key))set.add(x);d.tried.put(key,set);}
+            if(t.getInt("SurveyRevision")==SURVEY_REVISION){
+                for(var n:t.getList("Resurvey",Tag.TAG_STRING))d.resurvey.add(n.getAsString());
+            }else{
+                d.tried.clear();d.resurvey.addAll(d.hubs.keySet());d.setDirty();
+            }
             d.hubs.forEach((town,pos)->d.zones.computeIfAbsent(town,k->new LinkedHashSet<>()).add(new ChunkPos(pos).toLong()));
             var pset=t.getCompound("Roles");for(var key:pset.getAllKeys()){
                 var bucket=new EnumMap<Place,Integer>(Place.class);var row=pset.getCompound(key);
@@ -65,6 +72,8 @@ public final class NaturalCityDistrict {
             return d;
         }
         @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider p){
+            t.putInt("SurveyRevision",SURVEY_REVISION);
+            var pending=new ListTag();resurvey.forEach(q->pending.add(StringTag.valueOf(q)));t.put("Resurvey",pending);
             var a=new ListTag();completed.stream().sorted().forEach(s->a.add(StringTag.valueOf(s)));t.put("Finished",a);
             var b=new CompoundTag();stats.forEach(b::putString);t.put("Stats",b);var h=new CompoundTag();hubs.forEach((key,pos)->h.putLong(key,pos.asLong()));t.put("Hubs",h);
             var roles=new CompoundTag();progress.forEach((town,items)->{
@@ -490,6 +499,10 @@ public final class NaturalCityDistrict {
             if(claim==null)return;
             var oldHub=index.hubs.get(town);
             var anchor=nextDistrict(l,claim,where,oldHub,index.zones.getOrDefault(town,Set.of()),index.tried.getOrDefault(town,Set.of()));
+            if(oldHub!=null&&index.resurvey.contains(town)&&
+                l.getChunkSource().getChunkNow(oldHub.getX()>>4,oldHub.getZ()>>4)!=null){
+                anchor=oldHub;index.resurvey.remove(town);index.setDirty();
+            }
             if(anchor==null){index.retry.put(town,l.getGameTime()+360);return;}
             job=new Job(l,claim,anchor,index.progress.getOrDefault(town,new EnumMap<>(Place.class)));RUNS.put(s,job);LOG.info("GODONE_NATURAL_CITY_ENTER town={} anchor={}",town,where.toShortString());
         }
