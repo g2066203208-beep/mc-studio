@@ -108,7 +108,7 @@ public final class DivineLawCouncil extends SavedData {
     static void announce(MinecraftServer s,DivineMeeting m,String what,int ink,String hint){
         var heaven=s.getLevel(angelgate.Gate.HEAVEN);
         if(heaven==null||m.hall==null||!heaven.hasChunkAt(m.hall))return;
-        var pos=net.minecraft.world.phys.Vec3.atCenterOf(m.hall.offset(0,5,-12));
+        var pos=net.minecraft.world.phys.Vec3.atCenterOf(DivineGallery.tableCenter(m.hall).above(3));
         var first=PixelDialogue.make(heaven,what,ink,pos);
         var second=PixelDialogue.make(heaven,hint,0xe5effa,pos.subtract(0,.46,0));
         if(first!=null)LawBubbles.ttl(heaven,first,m.due,what.startsWith("提案")?600:100);

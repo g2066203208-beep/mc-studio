@@ -192,6 +192,20 @@ public final class DivineMeeting extends SavedData {
     void call(MinecraftServer s,ServerLevel heaven){
         if(layoutVersion<4||!validate(heaven,hall))return;
         int moves=0;
+        // Before transferring the first player, retain the already-loaded origins of delegates
+        // waiting for this bounded batch. Otherwise the last NPC unloads with the only player.
+        var protectedOrigins=new HashSet<net.minecraft.core.GlobalPos>();
+        for(var booked:agenda){
+            var q=booked.proxy;
+            if(arrived.contains(q.id)||returns.containsKey(q.id))continue;
+            var actor=resolve(s,q);
+            if(!(actor instanceof Walker)||!transferable(actor)||!(actor.level() instanceof ServerLevel origin)
+                ||origin==heaven||!origin.hasChunkAt(actor.blockPosition()))continue;
+            var cp=new ChunkPos(actor.blockPosition());
+            if(protectedOrigins.size()>=32)break;
+            if(protectedOrigins.add(net.minecraft.core.GlobalPos.of(origin.dimension(),cp.getMiddleBlockPosition(0))))
+                origin.getChunkSource().addRegionTicket(WARM,cp,2,cp);
+        }
         for(int i=0;i<agenda.size()&&moves<8;i++){
             var booked=agenda.get(i);
             int slot=booked.office;
