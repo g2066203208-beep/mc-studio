@@ -71,7 +71,25 @@ public final class AngelOriginTutorial {
   p.setRespawnPosition(heaven.dimension(),at,180,true,false);
   p.changeDimension(new DimensionTransition(heaven,Vec3.atBottomCenterOf(at),Vec3.ZERO,180,0,DimensionTransition.PLAY_PORTAL_SOUND));
  }
- private static void message(ServerPlayer p,String voice,String text){p.sendSystemMessage(Component.literal("【"+voice+"】"+text));}
+ private static void message(ServerPlayer p,String voice,String text){
+  var w=actor(p.serverLevel(),get(p),voice.equals("弥尔")?"Friend":"Speaker");
+  OriginSpeech.show(p,w,text,"",0,null);
+ }
+ private static void handOffer(ServerPlayer p,Walker w){
+  if(!OriginSpeech.pending(p,w))OriginSpeech.show(p,w,"大天使马上开会。走近些，把手给我。","牵手",0,v->interactWith(v,w,FRIEND));
+ }
+ private static void speechPage(ServerPlayer p,Walker w,CompoundTag n){
+  if(OriginSpeech.pending(p,w))return;
+  int line=n.getInt("Line");if(line>=SPEECH.length){n.putInt("Step",ACK);put(p,n);return;}
+  var l=p.serverLevel();w.swing(InteractionHand.MAIN_HAND,true);
+  l.playSound(null,w.blockPosition(),SoundEvents.NOTE_BLOCK_CHIME.value(),SoundSource.NEUTRAL,.60f,.86f);
+  OriginSpeech.show(p,w,SPEECH[line],line+1==SPEECH.length?"听完了":"继续",0,v->{
+   var live=get(v);if(!locked(v)||live.getInt("Step")!=LISTEN||live.getInt("Line")!=line)return;
+   live.putInt("Line",line+1);
+   if(line+1==SPEECH.length){live.putInt("Step",ACK);put(v,live);interactWith(v,w,ARCHANGEL);}
+   else{live.putLong("NextLine",v.getServer().overworld().getGameTime()+7);put(v,live);}
+  });
+ }
  private static Walker spawn(ServerPlayer p,ServerLevel heaven,CompoundTag n,String key,int role,BlockPos pos){
   if(pos==null)return null;
   Walker w=null;
@@ -134,12 +152,12 @@ public final class AngelOriginTutorial {
    if(friend==null){
     var pos=nearest(l,stage>=LISTEN?finish.west(2):birth.east(1),4);
     friend=spawn(p,l,n,"Friend",FRIEND,pos);
-    if(friend!=null&&stage==WAIT)message(p,"弥尔","大天使马上开会。右键握住我的手，我们走过去。");
+
    }
    if(friend==null)continue;
-   if(stage==WAIT){friend.getNavigation().stop();friend.getLookControl().setLookAt(p,40,25);continue;}
+   if(stage==WAIT){friend.getNavigation().stop();friend.getLookControl().setLookAt(p,40,25);handOffer(p,friend);continue;}
    if(stage==WALK){
-    if(!Handholding.guided(friend,p)){friend.getNavigation().stop();n.putInt("Step",WAIT);put(p,n);message(p,"弥尔","手松开了。走近点，右键我再一起走。");continue;}
+    if(!Handholding.guided(friend,p)){friend.getNavigation().stop();n.putInt("Step",WAIT);put(p,n);handOffer(p,friend);continue;}
     if(finish.closerToCenterThan(p.position(),3.1)&&finish.closerToCenterThan(friend.position(),3.0)){
      Handholding.releaseGuided(friend,p);friend.getNavigation().stop();n.putInt("Step",LISTEN);n.putInt("Line",0);n.putLong("NextLine",clock+15);put(p,n);
     }else lead(p,friend,finish,clock);
@@ -147,11 +165,9 @@ public final class AngelOriginTutorial {
    }
    var arch=actor(l,n,"Speaker");
    if(arch==null)arch=spawn(p,l,n,"Speaker",ARCHANGEL,nearest(l,h.offset(1,1,8),4));
-   if(arch==null||stage!=LISTEN||!p.hasLineOfSight(arch)||!p.closerThan(arch,22)||clock<n.getLong("NextLine"))continue;
-   int line=n.getInt("Line");if(line>=SPEECH.length){n.putInt("Step",ACK);put(p,n);continue;}
-   arch.getLookControl().setLookAt(p,35,20);arch.swing(InteractionHand.MAIN_HAND,true);
-   l.playSound(null,arch.blockPosition(),SoundEvents.NOTE_BLOCK_CHIME.value(),SoundSource.NEUTRAL,.60f,.86f);
-   message(p,"大天使",SPEECH[line]);n.putInt("Line",line+1);n.putLong("NextLine",clock+100);if(line+1==SPEECH.length)n.putInt("Step",ACK);put(p,n);
+   if(arch==null||stage!=LISTEN||!p.hasLineOfSight(arch)||!p.closerThan(arch,10)||clock<n.getLong("NextLine"))continue;
+   arch.getLookControl().setLookAt(p,35,20);
+   speechPage(p,arch,n);
   }
  }
  @SubscribeEvent(priority=EventPriority.HIGHEST)
@@ -159,11 +175,15 @@ public final class AngelOriginTutorial {
   if(event.getHand()!=InteractionHand.MAIN_HAND||!(event.getEntity() instanceof ServerPlayer p)||!(event.getTarget() instanceof Walker w)||
     p.serverLevel().dimension()!=Gate.HEAVEN||!locked(p)||!p.hasLineOfSight(w)||!p.closerThan(w,4))return;
   var tags=w.getPersistentData();if(!tags.hasUUID("GodoneAngelPupil")||!tags.getUUID("GodoneAngelPupil").equals(p.getUUID()))return;
-  var n=get(p);int type=tags.getInt(ROLE);
+  if(!OriginSpeech.pending(p,w)&&tags.getInt(ROLE)==FRIEND)handOffer(p,w);
   event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
+ }
+ private static void interactWith(ServerPlayer p,Walker w,int type){
+  if(!locked(p)||p.serverLevel()!=w.level()||!w.isAlive()||!p.hasLineOfSight(w))return;
+  var n=get(p);
   if(type==FRIEND&&n.getInt("Step")==WAIT){
    w.getLookControl().setLookAt(p,45,35);
-   if(!Handholding.startGuided(w,p)){message(p,"弥尔","再走近一点，站到我身旁。");return;}
+   if(!Handholding.startGuided(w,p)){handOffer(p,w);return;}
    w.swing(InteractionHand.MAIN_HAND,true);n.putInt("Step",WALK);put(p,n);
    message(p,"弥尔","手给我。朝议事厅走，你随时可以停下。");return;
   }

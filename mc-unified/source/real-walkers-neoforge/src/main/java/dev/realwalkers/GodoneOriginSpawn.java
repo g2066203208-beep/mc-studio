@@ -248,6 +248,7 @@ public final class GodoneOriginSpawn extends SavedData {
         p.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,p.getYRot(),0);
         if(!choice.hardcore())p.setRespawnPosition(level.dimension(),arrival.house()?arrival.bed:at,0,!arrival.house(),false);
         civilianMembership(p,arrival);
+        FarmOriginTutorial.enroll(p,choice,arrival);
         db.arrivals.put(p.getUUID(),arrival);db.setDirty();
         var seed=new CompoundTag();seed.putString("Dimension",level.dimension().location().toString());
         LOG.info("GODONE_ORIGIN_FIRST_LOGIN dimension={} faction={} housing={}",level.dimension().location(),choice.faction(),arrival.house());
@@ -274,6 +275,7 @@ public final class GodoneOriginSpawn extends SavedData {
         if(!p.teleportTo(l,at.getX()+.5,at.getY(),at.getZ()+.5,Set.of(),p.getYRot(),0))return;
         if(choice.kind()!=GodoneOrigin.Kind.GODLESS)p.setRespawnPosition(l.dimension(),arrival.house()?arrival.bed:at,0,!arrival.house(),false);
         civilianMembership(p,arrival);
+        FarmOriginTutorial.enroll(p,choice,arrival);
         db.arrivals.put(p.getUUID(),arrival);db.setDirty();probe.release(l);probe.nextSearch=0;
         LOG.info("GODONE_ORIGIN_ARRIVAL dimension={} faction={} town={} player={} housing={}",l.dimension().location(),choice.faction(),arrival.town,p.getUUID(),arrival.house());
     }
