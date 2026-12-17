@@ -24,7 +24,9 @@ public final class GodoneNaturalRealms extends SavedData {
     private final Map<String,ArrayList<BlockPos>> bedrooms=new LinkedHashMap<>();
     private final Map<String,Integer> cursors=new HashMap<>();
     private int round;
+    private static final int EDGE_REVISION=1;
     private final Set<String> shaped=new HashSet<>();
+    private final Set<String> polished=new HashSet<>();
     private static final int STARTER_ROOMS=4;
     public static boolean enabled(ServerLevel l){
         return l.dimension()==Level.OVERWORLD
@@ -57,7 +59,7 @@ public final class GodoneNaturalRealms extends SavedData {
         var claims=TerritoryHundredPlan.make(l.getSeed(),c.x-15,c.z-15,nonRealm::contains);
         if(known.getAllKeys().stream().anyMatch(key->key.matches("realm_[0-9]{3}"))){
             var repaired=map.repairIncompleteNaturalRealms(claims);
-            var d=data(l);d.shaped.removeAll(repaired);d.setDirty();
+            var d=data(l);d.polished.removeAll(repaired);d.setDirty();
             LOG.info("GODONE_NATURAL_REALMS_REINDEX repaired={} complete={}",repaired.size(),map.atlasClaims().size());
             return;
         }
@@ -65,7 +67,7 @@ public final class GodoneNaturalRealms extends SavedData {
             // Only new claims: settle the five playable surface nations before first login.
             // Existing maps keep their saved buildings and exact claim masks.
             var d=data(l);
-            for(var site:claims)if(!patron(site.id()).isBlank())d.shape(l,site);
+            for(var site:claims)if(!patron(site.id()).isBlank())d.shape(l,site,true);
             l.getDataStorage().save();
             LOG.info("GODONE_NATURAL_REALMS_REGISTERED count={} fixed_surface_factions={} terrain={}",claims.size(),FactionTerritoryLocator.OVERWORLD.size(),l.getChunkSource().getGenerator().getClass().getSimpleName());
         }
@@ -122,9 +124,9 @@ public final class GodoneNaturalRealms extends SavedData {
         if(claims.isEmpty())return;
         var player=s.getPlayerList().getPlayers().getFirst();var p=player.blockPosition();
         if(s.getTickCount()%140==0){
-            var toShape=claims.stream().filter(c->!d.shaped.contains(c.id()))
+            var toShape=claims.stream().filter(c->!d.polished.contains(c.id()))
                 .min(Comparator.comparingLong(c->Math.abs((long)c.centerX()-p.getX())+Math.abs((long)c.centerZ()-p.getZ()))).orElse(null);
-            if(toShape!=null)d.shape(l,toShape);
+            if(toShape!=null)d.shape(l,toShape,false);
         }
         // First finish the player's district; never keep distant borders loaded just to build.
         var own=SettlementMap.get(l).settlementAt(new ChunkPos(p)).orElse("");
@@ -137,7 +139,7 @@ public final class GodoneNaturalRealms extends SavedData {
         if(Math.abs((p.getX()>>4)-(next.centerX()>>4))<=21&&Math.abs((p.getZ()>>4)-(next.centerZ()>>4))<=21)
             d.build(l,next.id(),3,false);
     }
-    private void shape(ServerLevel l,TerritoryHundredPlan.Claim claim){
+    private void shape(ServerLevel l,TerritoryHundredPlan.Claim claim,boolean fresh){
         var map=SettlementMap.get(l);
         var guard=new HashSet<Long>();
         for(var p:bedrooms.getOrDefault(claim.id(),new ArrayList<>())){
@@ -146,12 +148,14 @@ public final class GodoneNaturalRealms extends SavedData {
         }
         var g=l.getChunkSource().getGenerator();var rng=l.getChunkSource().randomState();
         var score=new HashMap<Long,Integer>();
-        var fit=dev.realwalkers.territory.TerrainClaimShape.fit(claim,l.getSeed(),guard,key->{
+        var occupied=map.occupiedChunksForPlanning();
+        java.util.function.LongPredicate available=key->{
             var c=new ChunkPos(key);
             for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++)
-                if(map.settlementAt(new ChunkPos(c.x+x,c.z+z)).filter(n->!n.equals(claim.id())).isPresent())return false;
+                if(!claim.owns(c.x+x,c.z+z)&&occupied.contains(ChunkPos.asLong(c.x+x,c.z+z)))return false;
             return l.getWorldBorder().isWithinBounds(c);
-        },c->{
+        };
+        var fit=fresh?dev.realwalkers.territory.TerrainClaimShape.fit(claim,l.getSeed(),guard,available,c->{
             // One survey sample per 3x3 chunk tile, plus an uphill difference.
             int x=Math.floorDiv(c.x,3)*48+24,z=Math.floorDiv(c.z,3)*48+24;
             return score.computeIfAbsent(ChunkPos.asLong(x,z),ignored->{
@@ -160,17 +164,23 @@ public final class GodoneNaturalRealms extends SavedData {
                 int neighbor=g.getBaseHeight(x+19,z+19,Heightmap.Types.OCEAN_FLOOR_WG,l,rng);
                 return high-floor>=2?18+Math.min(20,high-floor):Math.min(16,Math.abs(floor-neighbor)/2);
             });
-        });
-        if(!fit.isEmpty()&&map.reshapeNaturalRealm(claim.id(),fit)){
+        }):dev.realwalkers.territory.TerrainClaimShape.polishExisting(claim,available);
+        int added=0;
+        for(long k:fit)if(!claim.owns(ChunkPos.getX(k),ChunkPos.getZ(k)))added++;
+        int removed=fit.isEmpty()?0:map.town(claim.id()).size()-fit.size()+added;
+        if((added!=0||removed!=0)&&map.reshapeNaturalRealm(claim.id(),fit,fresh)){
             cursors.put(claim.id(),0);
             dev.realwalkers.territory.TerritoryHundredRuntime.refreshTerrain(l.getServer(),map.atlasClaims());
-            LOG.info("GODONE_NATURAL_EDGE realm={} chunks={} samples={}",claim.id(),fit.size(),score.size());
+            LOG.info("GODONE_NATURAL_EDGE realm={} chunks={} added={} retained={} removed={} samples={}",
+                claim.id(),fit.size(),added,fit.size()-added,removed,score.size());
         }
-        shaped.add(claim.id());setDirty();
+        shaped.add(claim.id());polished.add(claim.id());setDirty();
     }
     private static GodoneNaturalRealms load(CompoundTag t,HolderLookup.Provider p){
         var d=new GodoneNaturalRealms();
         for(var name:t.getList("Shaped",Tag.TAG_STRING))d.shaped.add(name.getAsString());
+        if(t.getInt("EdgeRevision")==EDGE_REVISION)
+            for(var name:t.getList("Polished",Tag.TAG_STRING))d.polished.add(name.getAsString());
         for(var item:t.getList("Plans",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)item;var name=row.getString("Town");var beds=new ArrayList<BlockPos>();
             for(long pos:row.getLongArray("Beds"))beds.add(BlockPos.of(pos));
@@ -180,6 +190,8 @@ public final class GodoneNaturalRealms extends SavedData {
     @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider p){
         var out=new ListTag();
         bedrooms.forEach((name,beds)->{var row=new CompoundTag();row.putString("Town",name);row.putInt("Cursor",cursors.getOrDefault(name,0));row.putLongArray("Beds",beds.stream().mapToLong(BlockPos::asLong).toArray());out.add(row);});
+        t.putInt("EdgeRevision",EDGE_REVISION);var polishedNames=new ListTag();
+        polished.stream().sorted().forEach(name->polishedNames.add(StringTag.valueOf(name)));t.put("Polished",polishedNames);
         t.put("Plans",out);var done=new ListTag();shaped.stream().sorted().forEach(name->done.add(StringTag.valueOf(name)));t.put("Shaped",done);return t;
     }
 }

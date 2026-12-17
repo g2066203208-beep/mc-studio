@@ -99,6 +99,13 @@ public final class TerritoryHundredClient {
                     g.fill(cx-2+col,cz-3+k,cx-1+col,cz-2+k,0xff000000|c.rgb());
                 }
                 for(int k=0;k<4;k++)if((stripe&(1<<k))!=0)g.fill(cx-3+k*2,cz+2,cx-2+k*2,cz+3,0xffe3d4a7);
+                if(c.banner()==2){
+                    var gear=dev.realwalkers.GodoneOriginArt.gearSprite();
+                    if(gear!=null){
+                        g.fill(cx-5,cz-6,cx+6,cz+5,0xff121920);
+                        g.blit(gear,cx-5,cz-6,11,11,0,0,36,36,36,36);
+                    }
+                }
                 if(mx>=x1&&mx<x2&&my>=z1&&my<z2&&c.owns(lx+(int)((mx-px)/scale),lz+(int)((my-pz)/scale)))hovered=c;
             }
             var line=hovered==null?"Exact borders  ·  Gold = planned roads  ·  Esc to return":"Realm "+hovered.banner()+"  |  "+hovered.size()+" chunks  |  X "+hovered.centerX()+" / Z "+hovered.centerZ();

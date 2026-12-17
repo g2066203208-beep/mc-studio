@@ -480,11 +480,22 @@ public final class NaturalCityDistrict {
             var front=entrance.approach();var near=ground(l,dx+front.x(),dz+front.z());
             if(near==null)return rejected(lot,"blocked-entrance");
             int base=near.getY();
-            if(house){
+            boolean civic=lot.place()==Place.TOWN_HALL;
+            BlockPos entranceStreet=null;
+            if(house||civic){
+                // Test the actual blueprint entrance, not just any walkable point on the parcel border.
                 var c=lot.cell();var to=c.move(lot.facing());
-                var edge=ground(l,near.getX()+to.x()-c.x(),near.getZ()+to.z()-c.z());
-                if(edge==null||!alreadyPaved(l.getBlockState(edge))||Math.abs(edge.getY()-base)>1)
-                    return rejected(lot,"door-does-not-meet-street");
+                int stepX=to.x()-c.x(),stepZ=to.z()-c.z();
+                for(var entry:form.entrances()){
+                    var q=entry.approach();var walk=ground(l,dx+q.x(),dz+q.z());
+                    if(walk==null)continue;
+                    var edge=ground(l,walk.getX()+stepX,walk.getZ()+stepZ);
+                    if(edge==null||!onRoad.contains(new Cell(edge.getX()>>4,edge.getZ()>>4))
+                       ||!alreadyPaved(l.getBlockState(edge))||Math.abs(walk.getY()-edge.getY())>1
+                       ||Math.abs(base-walk.getY())>1)continue;
+                    entranceStreet=edge;break;
+                }
+                if(entranceStreet==null)return rejected(lot,"door-does-not-meet-street");
             }
             if(Math.abs(base-tile.floor)>4)return rejected(lot,"entrance-grade");
             var sample=new ArrayList<NaturalPlotEarthworks.Column>();
@@ -504,6 +515,7 @@ public final class NaturalCityDistrict {
             var benches=NaturalPlotEarthworks.rank(sample,base,1,3,3);
             if(benches.isEmpty())return rejected(lot,"foundation-grade");
             for(var bench:benches){
+                if(entranceStreet!=null&&Math.abs(entranceStreet.getY()-bench.gradeY())>1)continue;
                 if(erectAt(form,dx,dz,bench.gradeY(),house?lot.cell():null,trunks)){
                     if(lot.place()==Place.TOWN_HALL&&CivicHallRegistry.bindBuilt(l,town,form,dx,bench.gradeY(),dz))
                         LOG.info("GODONE_CIVIC_HALL_READY town={} origin={},{},{}",town,dx,bench.gradeY(),dz);

@@ -222,22 +222,31 @@ public final class SettlementMap extends SavedData {
       for(var plan:plans){
          var current=towns.get(plan.id());
          if(current!=null&&current.size()>=500)continue;
-         var replacement=new java.util.LinkedHashSet<ChunkPos>();boolean valid=true;
+         var replacement=new java.util.LinkedHashSet<ChunkPos>();
+         if(current!=null)replacement.addAll(current);
+         boolean valid=true;
          for(int z=plan.minZ();z<=plan.maxZ()&&valid;z++)for(int x=plan.minX();x<=plan.maxX();x++){
             var c=new ChunkPos(x,z);
             if(!validChunk(c)||settlementAt(c).filter(owner->!owner.equals(plan.id())).isPresent()){valid=false;break;}
             replacement.add(c);
          }
-         if(valid){towns.put(plan.id(),replacement);repaired.add(plan.id());}
+         if(valid&&replacement.size()>=500&&replacement.size()<=600){
+            var mask=replacement.stream().map(ChunkPos::toLong).collect(java.util.stream.Collectors.toSet());
+            if(dev.realwalkers.territory.TerrainClaimShape.connected(mask)&&dev.realwalkers.territory.TerrainClaimShape.holeFree(mask)){
+               towns.put(plan.id(),replacement);repaired.add(plan.id());
+            }
+         }
       }
       if(!repaired.isEmpty())setDirty();
       return repaired;
    }
 
-   public boolean reshapeNaturalRealm(String realm,java.util.Set<Long> exact){
+   public boolean reshapeNaturalRealm(String realm,java.util.Set<Long> exact,boolean allowRemoval){
       var existing=towns.get(realm);
       if(existing==null||!realm.matches("realm_[0-9]{3}")||exact.size()<500||exact.size()>600
-          ||!dev.realwalkers.territory.TerrainClaimShape.connected(exact))return false;
+          ||!dev.realwalkers.territory.TerrainClaimShape.connected(exact)
+          ||!dev.realwalkers.territory.TerrainClaimShape.holeFree(exact)
+          ||(!allowRemoval&&existing.stream().anyMatch(c->!exact.contains(c.toLong()))))return false;
       var replacement=new java.util.LinkedHashSet<ChunkPos>();
       for(long key:exact){
          var c=new ChunkPos(key);if(!validChunk(c)||settlementAt(c).filter(owner->!owner.equals(realm)).isPresent())return false;

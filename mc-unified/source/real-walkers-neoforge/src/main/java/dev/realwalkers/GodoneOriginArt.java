@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 /** Two-dimensional mark layer. Never draws an inventory entity or an isometric block. */
-final class GodoneOriginArt {
+public final class GodoneOriginArt {
     static final int EMBLEM_SIZE=18;
     private record Sprite(ResourceLocation id,int x,int y,int w,int h){}
     private static Sprite art(String file,int x,int y,int w,int h){
@@ -83,6 +83,8 @@ final class GodoneOriginArt {
         }finally{textures.values().forEach(com.mojang.blaze3d.platform.NativeImage::close);}
         return gearReady;
     }
+    /** The same flat Create gear is used by origin cards, boundary panels and the atlas. */
+    public static ResourceLocation gearSprite(){return gear()?GEAR_ICON:null;}
     private static final String[] UNKNOWN={
         "..######..",".########.","###....###","##......##","........##",
         ".......###","......###.",".....###..","....###...","....##....",

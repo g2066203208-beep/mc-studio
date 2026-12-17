@@ -50,6 +50,7 @@ public final class TerritoryHundredRuntime {
             }
         }
         latest=new Snapshot(server,claims,roads,surface);
+        TerritoryNaturalSpawns.refreshAtlas(server,claims);
         LogUtils.getLogger().info("GODONE_TERRITORY_ATLAS_LOADED count={}",claims.size());
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent event){
@@ -63,6 +64,7 @@ public final class TerritoryHundredRuntime {
         var old=latest;
         if(old!=null&&old.world()==server&&old.surface()==null){
             latest=new Snapshot(server,List.copyOf(exact),null,null);
+            TerritoryNaturalSpawns.refreshAtlas(server,exact);
         }
     }
     public static java.util.Optional<FactionRoadGraph> roadNetwork(MinecraftServer server){

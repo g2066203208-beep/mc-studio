@@ -6,7 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class TerritoryNativeItems {
     private static final String[] PATHS = {
         "textures/item/emerald.png",
-        "textures/item/diamond.png",
+        "textures/item/iron_ingot.png",
         "textures/item/amethyst_shard.png",
         "textures/item/echo_shard.png",
         "textures/item/prismarine_shard.png",
@@ -109,6 +109,11 @@ public final class TerritoryNativeItems {
     private TerritoryNativeItems() {}
     public static ResourceLocation sprite(int banner) {
         if (banner < 1 || banner > PATHS.length) throw new IllegalArgumentException("invalid banner " + banner);
+        if(banner==2){
+            var cog=dev.realwalkers.GodoneOriginArt.gearSprite();
+            if(cog!=null)return cog;
+            return ResourceLocation.withDefaultNamespace("textures/item/iron_ingot.png");
+        }
         return ResourceLocation.withDefaultNamespace(PATHS[banner - 1]);
     }
 }
