@@ -28,6 +28,7 @@ final class AbyssMudTransit {
  private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
  private static final TicketType<ChunkPos> RESTORE=TicketType.create("godone_abyss_mud_restore",Comparator.comparingLong(ChunkPos::toLong));
  private static final Map<MinecraftServer,Map<UUID,Run>> RUNS=new WeakHashMap<>();
+ private static final Map<MinecraftServer,Map<BlockPos,Long>> TRAIL=new WeakHashMap<>();
  private record Run(long start,Vec3 safe){}
  private static final class Journal extends SavedData{
   static final Factory<Journal> F=new Factory<>(Journal::new,Journal::load,null);
@@ -56,7 +57,7 @@ final class AbyssMudTransit {
  }
  private static boolean terrain(BlockState st){
   return st.getFluidState().isEmpty()&&!st.hasBlockEntity()&&
-      (st.is(BlockTags.BASE_STONE_OVERWORLD)||st.is(BlockTags.DIRT)||st.is(Blocks.SAND)||st.is(Blocks.RED_SAND)||st.is(Blocks.GRAVEL)||st.is(Blocks.CLAY)||st.is(Blocks.SNOW_BLOCK));
+      (st.is(BlockTags.BASE_STONE_OVERWORLD)||st.is(BlockTags.DIRT)||st.is(Blocks.SAND)||st.is(Blocks.RED_SAND)||st.is(Blocks.GRAVEL)||st.is(Blocks.CLAY)||st.is(Blocks.SNOW_BLOCK)||st.is(BlockTags.PLANKS)||st.is(Blocks.COBBLESTONE)||st.is(Blocks.STONE_BRICKS)||st.is(Blocks.BRICKS)||st.is(Blocks.DEEPSLATE_BRICKS));
  }
  private static Set<BlockPos> contact(ServerLevel l,LivingEntity p,Journal j){
   var box=p.getBoundingBox().inflate(.07,0,.07).expandTowards(0,-.6,0);
@@ -66,6 +67,23 @@ final class AbyssMudTransit {
    var st=l.getBlockState(pos);if(st.is(GodoneAbyss.mudBlock())||terrain(st))cells.add(pos.immutable());
   }
   return cells;
+ }
+ static void traceShade(ServerLevel l,net.minecraft.world.entity.Entity shade,Vec3 next){
+  if(l!=l.getServer().overworld()||GodoneAbyss.mudBlock()==null)return;
+  var box=shade.getBoundingBox().move(next.subtract(shade.position())).inflate(.095);
+  var j=journal(l);var trail=TRAIL.computeIfAbsent(l.getServer(),k->new HashMap<>());
+  int cap=36;
+  for(var cell:BlockPos.betweenClosed(BlockPos.containing(box.minX,box.minY,box.minZ),BlockPos.containing(box.maxX,box.maxY,box.maxZ))){
+   if(cap--<=0||j.original.size()>=128)break;
+   if(!l.hasChunkAt(cell)||l.isOutsideBuildHeight(cell)||GodoneAbyss.protectedGround(l,cell))continue;
+   var old=l.getBlockState(cell);
+   if(old.is(GodoneAbyss.mudBlock())&&j.original.containsKey(cell)){trail.put(cell.immutable(),l.getGameTime()+3);continue;}
+   if(terrain(old)&&l.getBlockEntity(cell)==null){
+    var pos=cell.immutable();hold(l,j,pos);j.original.put(pos,old);j.setDirty();
+    if(l.setBlock(pos,GodoneAbyss.mudBlock().defaultBlockState(),FLAGS))trail.put(pos,l.getGameTime()+3);
+    else {j.original.remove(pos);j.setDirty();}
+   }
+  }
  }
  private static void hold(ServerLevel l,Journal j,BlockPos pos){
   var c=new ChunkPos(pos);if(j.held.add(c))l.getChunkSource().addRegionTicket(RESTORE,c,1,c);
@@ -99,8 +117,10 @@ final class AbyssMudTransit {
  @SubscribeEvent public static void advance(ServerTickEvent.Post e){
   var s=e.getServer();var l=s.overworld();if(GodoneAbyss.mudBlock()==null)return;
   var runs=RUNS.get(s);
-  if((runs==null||runs.isEmpty())&&l.getGameTime()%20!=0)return;
+  var trail=TRAIL.get(s);
+  if((runs==null||runs.isEmpty())&&(trail==null||trail.isEmpty())&&l.getGameTime()%20!=0)return;
   var j=journal(l);var occupied=new HashSet<BlockPos>();
+  if(trail!=null){trail.entrySet().removeIf(a->a.getValue()<l.getGameTime());occupied.addAll(trail.keySet());}
   if(runs!=null)for(var it=runs.entrySet().iterator();it.hasNext();){
    var entry=it.next();var run=entry.getValue();
    var entity=l.getEntity(entry.getKey());
@@ -131,7 +151,7 @@ final class AbyssMudTransit {
   if(old!=null)reset(p,old);
  }
  @SubscribeEvent public static void stopping(ServerStoppingEvent event){
-  var s=event.getServer();var l=s.overworld();var runs=RUNS.remove(s);
+  var s=event.getServer();var l=s.overworld();var runs=RUNS.remove(s);TRAIL.remove(s);
   if(runs!=null)runs.forEach((id,run)->{if(l.getEntity(id) instanceof LivingEntity p)reset(p,run);});
   if(GodoneAbyss.mudBlock()!=null){
    var j=journal(l);for(var pos:j.original.keySet())l.getChunkAt(pos);

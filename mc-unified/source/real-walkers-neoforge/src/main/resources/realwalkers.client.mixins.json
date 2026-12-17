@@ -6,6 +6,8 @@
   "client": [
     "AbyssSoundMix",
     "AbyssLastFrame",
+    "AbyssFallRenderer",
+    "AbyssFallLimbs",
     "GodoneWorldOriginMixin",
     "NpcPerformanceViewAccess",
     "NpcNativeBodyScaleMixin",

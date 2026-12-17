@@ -2,6 +2,8 @@ package dev.realwalkers;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.CameraType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.resources.sounds.*;
@@ -17,6 +19,10 @@ public final class AbyssVeilClient {
  private static int stage=0;
  private static long start;
  private static Hum hum;
+ private static CameraType viewBeforeFall;
+ private static long airStart;
+ private static final int LEFT=15;
+ private static final long CREDIT_DURATION=5450;
  private static final String[] CREDITS={"GODONE","黑暗世界","原世界的声息已熄灭","穿过黑泥，往下坠落"};
  private static final String[] LETTERS={
   "01110 10001 10000 10111 10001 10001 01110",
@@ -26,12 +32,30 @@ public final class AbyssVeilClient {
   "11111 10000 10000 11110 10000 10000 11111"
  };
  static void receive(int next){
-  if(next<1||next>6||next==AbyssVeilPacket.TITLE&&mixActive())return;
+  if(next==AbyssVeilPacket.LAND){finishCamera();return;}
+  if(next<1||next>8||next==AbyssVeilPacket.TITLE&&mixActive())return;
+  if(next==AbyssVeilPacket.REVEAL||next==AbyssVeilPacket.FALL_AGAIN)startCamera();
+  if(next==AbyssVeilPacket.FALL_AGAIN)next=AbyssVeilPacket.CANCEL;
   if(hum!=null){Minecraft.getInstance().getSoundManager().stop(hum);hum=null;}
   stage=next==AbyssVeilPacket.CANCEL?0:next;start=Util.getMillis();
   if(stage==AbyssVeilPacket.OPEN){
    hum=new Hum();Minecraft.getInstance().getSoundManager().play(hum);
   }
+ }
+ private static void startCamera(){
+  var mc=Minecraft.getInstance();
+  if(viewBeforeFall==null)viewBeforeFall=mc.options.getCameraType();
+  airStart=Util.getMillis();mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+  if(mc.player!=null&&mc.player.getXRot()<27)mc.player.setXRot(27);
+ }
+ private static void finishCamera(){
+  var options=Minecraft.getInstance().options;
+  if(viewBeforeFall!=null&&options.getCameraType()==CameraType.THIRD_PERSON_BACK)options.setCameraType(viewBeforeFall);
+  viewBeforeFall=null;airStart=0;
+ }
+ public static float fallPose(LivingEntity actor){
+  return viewBeforeFall!=null&&actor==Minecraft.getInstance().player&&!actor.onGround()
+      ?ease(clamp((Util.getMillis()-airStart)/460d)):0;
  }
  public static boolean mixActive(){return stage>=AbyssVeilPacket.OPEN&&stage<=AbyssVeilPacket.RETURN;}
  private static float clamp(double v){return (float)Math.clamp(v,0,1);}
@@ -54,7 +78,9 @@ public final class AbyssVeilClient {
   }
  }
  @SubscribeEvent static void tick(ClientTickEvent.Post e){
-  var mc=Minecraft.getInstance();if(stage==0)return;
+  var mc=Minecraft.getInstance();
+  if(viewBeforeFall!=null&&(mc.getConnection()==null||mc.level==null||mc.level.dimension()!=GodoneAbyss.REALM||mc.player!=null&&mc.player.onGround()&&Util.getMillis()-airStart>1100))finishCamera();
+  if(stage==0)return;
   long ms=Util.getMillis()-start;
   if(mc.getConnection()==null||ms>18000||stage>=AbyssVeilPacket.REVEAL&&ms>7800)receive(AbyssVeilPacket.CANCEL);
  }
@@ -92,12 +118,12 @@ public final class AbyssVeilClient {
   int w=g.guiWidth(),h=g.guiHeight();
   if(mixActive()){
    if(stage==AbyssVeilPacket.FIRST){
-    int y=h-(int)((h+92)*clamp(ms/5540d));
+    int y=h*5/6-(int)((h*3/4+72)*clamp(ms/(double)CREDIT_DURATION));
     int alpha=(int)(255*ease(clamp(ms/550d))*(1-ease(clamp((ms-4860)/680d))));
     if(alpha>=8){
      var f=Minecraft.getInstance().font;
      for(int i=0;i<CREDITS.length;i++)
-      g.drawCenteredString(f,Component.literal(CREDITS[i]),w/2,y+i*18,(alpha<<24)|(i==0?0xe8c171:0xadabbb));
+      g.drawString(f,Component.literal(CREDITS[i]),LEFT,y+i*18,(alpha<<24)|(i==0?0xe8c171:0xd5cfdf),true);
     }
    }
    return;
@@ -105,8 +131,8 @@ public final class AbyssVeilClient {
   if(stage==AbyssVeilPacket.REVEAL||stage==AbyssVeilPacket.TITLE)logo(g,ms);
  }
  private static void logo(GuiGraphics g,long ms){
-  int y=g.guiHeight()*63/100+(int)(12*(1-ease(clamp(ms/460d)))), scale=g.guiWidth()<350?2:3;
-  int x=g.guiWidth()-28-17*scale;
+  int y=g.guiHeight()*42/100+(int)(12*(1-ease(clamp(ms/460d)))), scale=g.guiWidth()<350?2:3;
+  int x=LEFT;
   int alpha=(int)(255*ease(clamp((ms-120)/550d))*(1-ease(clamp((ms-6600)/1050d))));
   if(alpha<8)return;
   float in=ease(clamp((ms-120)/600d)), out=ease(clamp((ms-6500)/1150d));

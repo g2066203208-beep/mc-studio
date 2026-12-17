@@ -45,6 +45,7 @@ public final class GodoneAbyss {
  static final int FLOOR=64, STEP=10, FLOORS=9, DROP_Y=249, DROP_X=44, RADIUS=55;
  private static final String GUIDE="godone_abyss_citizen",HOSTILE="godone_abyss_echo",WILD="godone_abyss_wild",SHADE="godone_abyss_shade";
  private static final String FALL="GodoneAbyssArrival", GRACE="GodoneAbyssGrace";
+ private static final String FIRST_TRACK="GodoneFirstNightExitTracked",FIRST_PENDING="GodoneFirstNightExitPending";
  private static final DustParticleOptions SLUDGE=new DustParticleOptions(new Vector3f(.095f,.047f,.135f),1.38f);
  private static final Map<MinecraftServer,Runtime> LIVE=new WeakHashMap<>();
  private static final ResourceLocation TETHER=id("abyss_tether");
@@ -106,9 +107,22 @@ public final class GodoneAbyss {
  }
  private static boolean protectedByWard(ServerLevel l,LivingEntity p){return inside(l,p.blockPosition())||RoadPrayerWard.protects(p);}
  private static boolean prey(ServerLevel l,LivingEntity e){
-  return e.isAlive()&&!AbyssMudTransit.active(e)&&!e.isSpectator()&&!e.isPassenger()&&!e.isVehicle()&&!e.isSleeping()&&
+  return e.isAlive()&&!AbyssMudTransit.active(e)&&!e.isSpectator()&&!coveredVehicle(e)&&!e.isVehicle()&&!e.isSleeping()&&
     (!(e instanceof Walker w)||!w.isLawfullyRestrained())&&(!(e instanceof ServerPlayer p)||!p.isCreative())&&
     e.getPersistentData().getLong(GRACE)<l.getGameTime()&&!protectedByWard(l,e);
+ }
+ private static boolean coveredVehicle(LivingEntity e){
+  var cart=e.getVehicle();
+  if(cart==null)return false;
+  var key=net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(cart.getType());
+  return "trotting_wagons:conestoga_wagon".equals(key.toString())&&cart.getControllingPassenger()!=e
+       ||cart.getTags().contains("godone_covered_wagon")&&cart.getControllingPassenger()!=e;
+ }
+ static void firstNightExit(ServerPlayer player){
+  var l=player.serverLevel();var data=player.getPersistentData();
+  if(!night(l)||data.getBoolean(FIRST_TRACK))return;
+  if(coveredVehicle(player)){data.putBoolean(FIRST_TRACK,true);return;}
+  data.putLong(FIRST_PENDING,l.getGameTime()+200);
  }
  private static boolean night(ServerLevel l){long phase=Math.floorMod(l.getDayTime(),24000L);return phase>=13200&&phase<=22600;}
  private static void announce(ServerPlayer p,String s){p.displayClientMessage(Component.literal(s),true);}
@@ -136,19 +150,23 @@ public final class GodoneAbyss {
   for(var player:over.players()){
    if(rt.hunts.size()>=4)break;
    var nearby=over.getEntitiesOfClass(Walker.class,player.getBoundingBox().inflate(24,6,24),w->prey(over,w));
-   var target=(LivingEntity)(prey(over,player)&&over.random.nextBoolean()?player:nearby.stream().filter(w->!rt.hunts.containsKey(w.getUUID())).findFirst().orElse(null));
+   boolean first=player.getPersistentData().getLong(FIRST_PENDING)>=tick;
+   var target=(LivingEntity)(prey(over,player)&&(first||over.random.nextBoolean())?player:nearby.stream().filter(w->!rt.hunts.containsKey(w.getUUID())).findFirst().orElse(null));
    if(target==null&&prey(over,player))target=player;
    if(target==null||rt.hunts.containsKey(target.getUUID())||rt.huntNext.getOrDefault(target.getUUID(),0L)>tick)continue;
    Vec3 point=spawnNear(over,target);
    if(point==null)continue;
-   var phantom=EntityType.VEX.create(over);if(phantom==null)continue;
-   phantom.addTag(SHADE);phantom.setNoAi(true);phantom.setInvisible(true);phantom.setSilent(true);phantom.setLimitedLife(20*24);
+   var phantom=AbyssMudShade.create(over);if(phantom==null)continue;
+   phantom.addTag(SHADE);
    phantom.moveTo(point.x,point.y,point.z,0,0);
    if(over.addFreshEntity(phantom)){
     rt.huntNext.put(target.getUUID(),tick+20*48);
     var hunt=new Hunt(target.getUUID(),phantom.getUUID(),tick);
     rt.hunts.put(target.getUUID(),hunt);dust(over,point,20);contestLog(hunt,"pursuit",tick);
-    if(target instanceof ServerPlayer p)announce(p,"黑雾逼近！往守护边界跑。");
+    if(target instanceof ServerPlayer p){
+     if(first){p.getPersistentData().remove(FIRST_PENDING);p.getPersistentData().putBoolean(FIRST_TRACK,true);}
+     announce(p,"黑雾逼近！往守护边界跑。");
+    }
     over.playSound(null,target.blockPosition(),SoundEvents.SCULK_CLICKING,SoundSource.HOSTILE,.60f,.63f);
    }
   }
@@ -157,7 +175,8 @@ public final class GodoneAbyss {
   for(int n=0;n<12;n++){
    double angle=l.random.nextDouble()*Math.PI*2,dist=9+l.random.nextInt(8);
    var v=target.position().add(Math.cos(angle)*dist,.2,Math.sin(angle)*dist);var pos=BlockPos.containing(v);
-   if(l.isPositionEntityTicking(pos)&&!inside(l,pos)&&!RoadPrayerWard.protectsGround(l,pos))return v;
+   if(l.isPositionEntityTicking(pos)&&!inside(l,pos)&&!RoadPrayerWard.protectsGround(l,pos)&&
+      l.noCollision(new AABB(v.x-.57,v.y,v.z-.57,v.x+.57,v.y+1.06,v.z+.57)))return v;
   }return null;
  }
  private static void contestLog(Hunt h,String event,long tick){
@@ -184,10 +203,11 @@ public final class GodoneAbyss {
   h.stage=HuntStage.GRAPPLE;h.stageAt=now;h.crouched=target.isShiftKeyDown();
   var off=shade.position().subtract(target.position()).multiply(1,0,1);
   h.side=off.lengthSqr()>.025?off.normalize():new Vec3(1,0,0);
-  shade.setInvisible(false);shade.setGlowingTag(true);
+  if(shade instanceof AbyssMudShade mudShade){
+   mudShade.phase(AbyssMudShade.Phase.GRAPPLE);mudShade.signal(true);
+  }
   shade.setCustomName(Component.literal("黑泥之影"));shade.setCustomNameVisible(false);
   tether(target,-.27);
-  target.addEffect(new MobEffectInstance(MobEffects.DARKNESS,66,0,false,false,false));
   if(target instanceof ServerPlayer p)announce(p,"黑泥缠上了！亮起时按下蹲键，或打黑影。");
   l.playSound(null,target.blockPosition(),SoundEvents.SCULK_BLOCK_SPREAD,SoundSource.HOSTILE,.95f,.63f);
   contestLog(h,"grapple",now);
@@ -228,6 +248,7 @@ public final class GodoneAbyss {
    var h=it.next().getValue();var e=over.getEntity(h.person);var shade=over.getEntity(h.mob);
    if(!(e instanceof LivingEntity target)){endHunt(over,h,shade,null,"target_absent",now);it.remove();continue;}
    if(protectedByWard(over,target)){endHunt(over,h,shade,target,"escaped_ward",now);it.remove();continue;}
+   if(coveredVehicle(target)){endHunt(over,h,shade,target,"escaped_cover",now);it.remove();continue;}
    if(shade==null||!shade.isAlive()){if(h.stage==HuntStage.PURSUIT)rt.huntNext.put(h.person,now+80);endHunt(over,h,shade,target,h.stage==HuntStage.PURSUIT?"shade_absent":"escaped_shade",now);it.remove();continue;}
    if(now%10==0)AbyssFear.nearby(over,shade);
    if(!night(over)||!prey(over,target)||(h.stage==HuntStage.PURSUIT&&now-h.start>HUNT_TICKS)){
@@ -240,8 +261,10 @@ public final class GodoneAbyss {
      endHunt(over,h,shade,target,"hunt_blocked",now);it.remove();continue;
     }
     // The creature phases by its own movement; walls alone are not a ward.
-    shade.setPos(pos);if(now%4==0)dust(over,pos,6);
-    if(pos.distanceToSqr(to)<=1.40)grapple(over,h,shade,target,now);
+    AbyssMudTransit.traceShade(over,shade,pos);
+    if(shade instanceof AbyssMudShade mudShade)mudShade.advanceTo(pos);
+    if(now%4==0)dust(over,shade.position(),6);
+    if(shade.position().distanceToSqr(to)<=1.40)grapple(over,h,shade,target,now);
     continue;
    }
    long elapsed=now-h.stageAt;
@@ -253,9 +276,9 @@ public final class GodoneAbyss {
     var reach=anchor.subtract(shade.position());
     if(reach.lengthSqr()>9){endHunt(over,h,shade,target,"escaped_distance",now);it.remove();continue;}
     var pos=reach.lengthSqr()<.28?anchor:shade.position().add(reach.normalize().scale(.53));
-    if(!inside(over,BlockPos.containing(pos))&&!RoadPrayerWard.protectsGround(over,BlockPos.containing(pos)))shade.setPos(pos);
+    if(!inside(over,BlockPos.containing(pos))&&!RoadPrayerWard.protectsGround(over,BlockPos.containing(pos))){AbyssMudTransit.traceShade(over,shade,pos);if(shade instanceof AbyssMudShade mudShade)mudShade.advanceTo(pos);}
     int beat=contestBeat(elapsed);boolean ready=beat>=0&&h.beat!=beat;
-    shade.setGlowingTag(ready);
+    if(shade instanceof AbyssMudShade mudShade)mudShade.signal(ready);
     if(now%4==0){
      dust(over,v.add(0,.13,0),ready?19:9);
      if(ready&&target instanceof ServerPlayer p)over.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,shade.getX(),shade.getY()+.21,shade.getZ(),4,.16,.15,.16,.006);
@@ -263,7 +286,7 @@ public final class GodoneAbyss {
       announce(p,(ready?"§e◆ 现在按下蹲！":"§7◇ 松开，等下一次亮光")+" §f"+h.score+"/"+ESCAPE_SCORE+"　"+Math.max(1,(CONTEST_TICKS-elapsed+19)/20)+"秒");
     }
     if(elapsed>=CONTEST_TICKS){
-     h.stage=HuntStage.SINK;h.stageAt=now;tether(target,-.48);shade.setGlowingTag(false);
+     h.stage=HuntStage.SINK;h.stageAt=now;tether(target,-.48);if(shade instanceof AbyssMudShade mudShade){mudShade.phase(AbyssMudShade.Phase.SINK);mudShade.signal(false);}
      if(!AbyssHighFall.prepare(dark,mud)){endHunt(over,h,shade,target,"escaped_bad_entry",now);it.remove();continue;}
      if(target instanceof ServerPlayer p)announce(p,"黑泥正在吞没你……");
      over.playSound(null,target.blockPosition(),SoundEvents.SCULK_BLOCK_SPREAD,SoundSource.HOSTILE,1f,.44f);
@@ -272,7 +295,8 @@ public final class GodoneAbyss {
     continue;
    }
    // Only after losing the input contest does the existing native transfer take control.
-   shade.setPos(v.add(h.side.x*.35,-Math.min(.72,elapsed*.028),h.side.z*.35));
+   var sink=v.add(h.side.x*.35,-Math.min(.72,elapsed*.028),h.side.z*.35);
+   AbyssMudTransit.traceShade(over,shade,sink);if(shade instanceof AbyssMudShade mudShade)mudShade.advanceTo(sink);
    if(now%4==0)dust(over,v.add(0,.09,0),24);
    if(elapsed<SINK_TICKS)continue;
    tether(target,0);contestLog(h,"transfer",now);
@@ -307,7 +331,10 @@ public final class GodoneAbyss {
   if(p.onGround()&&p.getY()<=AbyssHighFall.FLOOR+3&&AbyssHighFall.basin(p.getX(),p.getZ())){
    if(tag.contains("GodoneAbyssRoofStart"))endRoof(p);
    tag.remove(FALL);p.removeEffect(MobEffects.DARKNESS);
-   if(p instanceof ServerPlayer player)announce(player,"你落在了深渊底层。沿魂灯走到石门，可以进黑塔城。这里不用天使币。");
+   if(p instanceof ServerPlayer player){
+    AbyssVeilPacket.send(player,AbyssVeilPacket.LAND);
+    announce(player,"你落在了深渊底层。沿魂灯走到石门，可以进黑塔城。这里不用天使币。");
+   }
    return;
   }
   if(l.getGameTime()>tag.getLong(FALL)){tag.remove(FALL);if(tag.contains("GodoneAbyssRoofStart"))endRoof(p);return;}
@@ -318,7 +345,7 @@ public final class GodoneAbyss {
     if(p instanceof ServerPlayer player){
      boolean first=!tag.getBoolean("GodoneAbyssSeenEntry");
      tag.putBoolean("GodoneAbyssSeenEntry",true);
-     AbyssVeilPacket.send(player,first?AbyssVeilPacket.REVEAL:AbyssVeilPacket.CANCEL);
+     AbyssVeilPacket.send(player,first?AbyssVeilPacket.REVEAL:AbyssVeilPacket.FALL_AGAIN);
     }
    }else{
     boolean first=p instanceof ServerPlayer&&!tag.getBoolean("GodoneAbyssSeenEntry");

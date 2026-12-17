@@ -33,6 +33,7 @@ final class FactionThresholdTitle {
   }
   if(prev==null)return;
   if(prev.outsideTicks<2){VISITS.put(p,new Visit(prev.inside,pos,prev.outsideTicks+1));return;}
+  GodoneAbyss.firstNightExit(p);
   var key="GodoneFirstExit_"+prev.inside;
   if(!p.getPersistentData().getBoolean(key)){
    p.getPersistentData().putBoolean(key,true);
