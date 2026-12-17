@@ -26,7 +26,7 @@ import static dev.realwalkers.territory.VillageCapitalInteriorPlan.*;
 public final class NaturalCityDistrict {
     private static final TicketType<Long> TICKET=TicketType.create("godone_natural_city",Long::compare);
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
-    private static final int SURVEY_REVISION=5;
+    private static final int SURVEY_REVISION=6;
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final Map<MinecraftServer,Job> RUNS=new IdentityHashMap<>();
     private static final Set<String> DRY=Set.of("grass_block","dirt","coarse_dirt","rooted_dirt","podzol","mycelium",
@@ -208,7 +208,13 @@ public final class NaturalCityDistrict {
                 var access=new LinkedHashSet<>(usedParcels);
                 if(regional)access.add(lot.cell().move(lot.facing()));
                 if(!acquire(access)){if(wait>160){k++;clear();}return false;}
-                if((!regional||frontage(lot.cell(),lot.facing()))&&erect(lot,field,usedParcels)){
+                if(lot.place()==Place.HOUSING&&frontage(lot.cell(),lot.facing())&&
+                    Math.floorMod(seed^lot.cell().hashCode(),4L)==0&&
+                    dev.realwalkers.PlayerLandRegistry.offer(l,town,new ChunkPos(lot.cell().x(),lot.cell().z()),
+                        Direction.valueOf(lot.facing().name()))){
+                    used.addAll(usedParcels);
+                    LOG.info("GODONE_NATURAL_CITY_LAND_OFFER town={} cell={}",town,lot.cell());
+                }else if((!regional||frontage(lot.cell(),lot.facing()))&&erect(lot,field,usedParcels)){
                     used.addAll(usedParcels);placed.merge(lot.place(),1,Integer::sum);
                     LOG.info("GODONE_NATURAL_CITY_LANDMARK town={} role={} at={} {}",town,lot.place(),lot.cell().x(),lot.cell().z());
                 }
@@ -324,6 +330,7 @@ public final class NaturalCityDistrict {
         }
         private int pave(Road road){
             var c=road.cell();
+            if(dev.realwalkers.PlayerLandRegistry.reservedForPlayers(l,new ChunkPos(c.x(),c.z())))return 0;
             if(road.clearWidth()>=NaturalRoadGrade.WIDTH&&!c.equals(hub)&&road.joins().size()==2&&
                 ((road.joins().contains(Side.NORTH)&&road.joins().contains(Side.SOUTH))||
                  (road.joins().contains(Side.WEST)&&road.joins().contains(Side.EAST)))){
@@ -428,7 +435,8 @@ public final class NaturalCityDistrict {
             if(shape==null)return Set.of();
             var cells=new LinkedHashSet<Cell>();
             for(int x=0;x<(shape.width()+15)/16;x++)for(int z=0;z<(shape.depth()+15)/16;z++){
-                var p=new Cell(c.x()+x,c.z()+z);if(!tested.containsKey(p)||used.contains(p)||onRoad.contains(p)||protectedLots.contains(p))return Set.of();
+                var p=new Cell(c.x()+x,c.z()+z);if(!tested.containsKey(p)||used.contains(p)||onRoad.contains(p)||protectedLots.contains(p)||
+                    dev.realwalkers.PlayerLandRegistry.reservedForPlayers(l,new ChunkPos(p.x(),p.z())))return Set.of();
                 cells.add(p);
             }return cells;
         }
