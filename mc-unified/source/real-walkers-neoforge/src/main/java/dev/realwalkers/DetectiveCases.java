@@ -38,6 +38,8 @@ public final class DetectiveCases {
   File withAssembly(UUID part){return new File(id,body,victim,town,scene,at,suspect,suspectName,witness,witnessName,sample,part,solvedBy,custody);}
   File close(UUID who,BlockPos location){return new File(id,body,victim,town,scene,at,suspect,suspectName,witness,witnessName,sample,assembly,who,location.immutable());}
  }
+ private static final String FALSE_CASE="GodoneAccusationCase",FALSE_TARGET="GodoneAccusationTarget";
+ private record Allegation(UUID accused,String name){}
  private record Exam(UUID player,BlockPos part,UUID identity,long end){}
  private record Interview(UUID player,UUID incident,UUID witness,long end){}
  private static final Map<net.minecraft.server.MinecraftServer,Map<UUID,Exam>> EXAMS=new WeakHashMap<>();
@@ -82,7 +84,7 @@ public final class DetectiveCases {
   if(d.files.size()>=CASES_LIMIT){
    var old=d.files.values().stream().filter(q->!q.closed()&&!latest(l,q)).findFirst().orElse(null);
    if(old==null)return false;
-   d.files.remove(old.id);d.work.values().removeIf(q->q.incident.equals(old.id));
+   d.files.remove(old.id);d.allegations.remove(old.id);d.work.values().removeIf(q->q.incident.equals(old.id));
   }
   long now=l.getGameTime();var id=UUID.randomUUID();var sample=UUID.randomUUID();
   // A statement is recorded only for actual, independent witnesses with line of sight to both actors.
@@ -140,7 +142,10 @@ public final class DetectiveCases {
   var f=current(p,book);
   if(f!=null&&l.getBlockEntity(pos) instanceof BarrelBlockEntity b&&atOffice(l,f.town,pos)){
    accept(e);
-   if(!p.isShiftKeyDown()){report(p,f);return;}
+   if(!p.isShiftKeyDown()){report(p,f);reviewAllegation(p,f);return;}
+   if(p.getOffhandItem().is(Items.PAPER)&&tag(p.getOffhandItem()).hasUUID(FALSE_CASE)){
+    submitAllegation(p,f,b);return;
+   }
    if(latest(l,f)&&note(data(l),p,f).body&&ForensicTrail.matchingWeapon(l,f.id,p.getOffhandItem())){
     for(int i=0;i<b.getContainerSize();i++)if(b.getItem(i).isEmpty()){
      var weapon=p.getOffhandItem().copy();p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
@@ -172,6 +177,49 @@ public final class DetectiveCases {
   CustomData.update(DataComponents.CUSTOM_DATA,book,t->t.putUUID(ACTIVE,file.id));
   save(d,note(d,p,file).examined());p.getInventory().setChanged();
   say(p,"案号 "+shortId(file.id)+" · "+file.victim+" · "+ForensicTrail.description(l,file.id));
+ }
+ @SubscribeEvent(priority=EventPriority.HIGHEST) public static void draftAllegation(PlayerInteractEvent.EntityInteract e){
+  if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||!eligible(p)||
+    p.isCreative()||!p.isShiftKeyDown()||!p.getMainHandItem().is(Items.PAPER)||!notebook(p.getOffhandItem())||
+    !(e.getTarget() instanceof Walker target)||!target.isAlive()||p.distanceToSqr(target)>20.25||!p.hasLineOfSight(target))return;
+  var l=p.serverLevel();var f=current(p,p.getOffhandItem());
+  if(f==null||!latest(l,f)||!f.town.equals(district(l,target.blockPosition())))return;
+  e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);
+  if(!f.suspect.equals(p.getUUID())){say(p,"只有这起案件的凶手能使用栽赃玩法。");return;}
+  if(data(l).allegations.containsKey(f.id)){say(p,"这个案件已经收到一份指认书。");return;}
+  if(p.getMainHandItem().getCount()!=1||tag(p.getMainHandItem()).hasUUID(FALSE_CASE)){
+   say(p,"主手拿一张新的纸，用副手案卷绑定案号。");return;
+  }
+  var paper=p.getMainHandItem();UUID accused=target.getUUID();String name=target.getDisplayName().getString();
+  CustomData.update(DataComponents.CUSTOM_DATA,paper,n->{n.putUUID(FALSE_CASE,f.id);n.putUUID(FALSE_TARGET,accused);n.putString("GodoneAccusedName",name);});
+  paper.set(DataComponents.CUSTOM_NAME,Component.literal("指认书 · "+name));
+  p.getInventory().setChanged();p.swing(e.getHand(),true);
+  l.playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN,net.minecraft.sounds.SoundSource.PLAYERS,.75f,1f);
+  say(p,"已写指认书。把它换到副手，主手拿案卷，蹲下交到警局证物桶。");
+ }
+ private static void submitAllegation(ServerPlayer p,File f,BarrelBlockEntity locker){
+  var l=p.serverLevel();var d=data(l);var paper=p.getOffhandItem();var n=tag(paper);
+  if(!latest(l,f)||!f.suspect.equals(p.getUUID())||p.isCreative()||paper.getCount()!=1||
+    !n.hasUUID(FALSE_CASE)||!f.id.equals(n.getUUID(FALSE_CASE))||!n.hasUUID(FALSE_TARGET)||
+    f.suspect.equals(n.getUUID(FALSE_TARGET))||d.allegations.containsKey(f.id)){
+   say(p,"指认书未被受理，仍在你手中。");return;
+  }
+  for(int i=0;i<locker.getContainerSize();i++)if(locker.getItem(i).isEmpty()){
+   locker.setItem(i,paper.copy());p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);locker.setChanged();p.getInventory().setChanged();
+   d.allegations.put(f.id,new Allegation(n.getUUID(FALSE_TARGET),n.getString("GodoneAccusedName")));d.setDirty();
+   p.swing(InteractionHand.OFF_HAND,true);
+   l.playSound(null,locker.getBlockPos(),net.minecraft.sounds.SoundEvents.BARREL_OPEN,
+     net.minecraft.sounds.SoundSource.BLOCKS,.65f,1f);
+   say(p,"指认书已入柜，记录为待核线索。");return;
+  }
+  say(p,"证物桶已满，指认书仍在你手中。");
+ }
+ private static void reviewAllegation(ServerPlayer p,File f){
+  var d=data(p.serverLevel());var claim=d.allegations.get(f.id);if(claim==null)return;
+  var work=note(d,p,f);
+  String detail=work.testimony&&!claim.accused.equals(f.suspect)
+    ?"与独立目击证词矛盾，不作结案依据。":"仍待核对，不能据此抓捕。";
+  p.sendSystemMessage(Component.literal("案号 "+shortId(f.id)+" · 指认书指向 "+claim.name+"。"+detail));
  }
  @SubscribeEvent(priority=EventPriority.HIGH) public static void person(PlayerInteractEvent.EntityInteract e){
   if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||!eligible(p)||
@@ -292,7 +340,7 @@ public final class DetectiveCases {
  private static void accept(PlayerInteractEvent.RightClickBlock e){e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);}
  private static final class Data extends SavedData {
   static final Factory<Data> FACTORY=new Factory<>(Data::new,Data::load,null);
-  final LinkedHashMap<UUID,File> files=new LinkedHashMap<>();final Map<UUID,Work> work=new HashMap<>();
+  final LinkedHashMap<UUID,File> files=new LinkedHashMap<>();final Map<UUID,Work> work=new HashMap<>();final Map<UUID,Allegation> allegations=new HashMap<>();
   static UUID id(CompoundTag t,String k){return t.hasUUID(k)?t.getUUID(k):null;}
   static Data load(CompoundTag n,HolderLookup.Provider provider){
    var d=new Data();
@@ -305,6 +353,10 @@ public final class DetectiveCases {
    for(var q:n.getList("Work",Tag.TAG_COMPOUND)){
     var t=(CompoundTag)q;var owner=id(t,"Player");var f=id(t,"Id");if(owner==null||!d.files.containsKey(f))continue;
     d.work.put(owner,new Work(owner,f,t.getBoolean("Body"),t.getBoolean("Statement"),id(t,"Selected")));
+   }
+   for(var q:n.getList("Allegations",Tag.TAG_COMPOUND)){
+    var t=(CompoundTag)q;var f=id(t,"Case");var person=id(t,"Accused");
+    if(f!=null&&person!=null&&d.files.containsKey(f))d.allegations.put(f,new Allegation(person,t.getString("Name")));
    }
    return d;
   }
@@ -319,7 +371,9 @@ public final class DetectiveCases {
     var t=new CompoundTag();t.putUUID("Player",w.handler);t.putUUID("Id",w.incident);t.putBoolean("Body",w.body);
     t.putBoolean("Statement",w.testimony);if(w.selected!=null)t.putUUID("Selected",w.selected);notes.add(t);
    }
-   n.put("Files",list);n.put("Work",notes);return n;
+   var allegationsTag=new ListTag();
+   allegations.forEach((key,a)->{var t=new CompoundTag();t.putUUID("Case",key);t.putUUID("Accused",a.accused);t.putString("Name",a.name);allegationsTag.add(t);});
+   n.put("Files",list);n.put("Work",notes);n.put("Allegations",allegationsTag);return n;
   }
  }
 }
