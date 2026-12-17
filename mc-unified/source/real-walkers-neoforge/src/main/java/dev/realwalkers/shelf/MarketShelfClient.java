@@ -34,7 +34,7 @@ public final class MarketShelfClient {
     boolean back=index>=6;int s=index%6; double x=(s%3-1)*.253*(back?-1:1), y=s>=3?.717:.282; double z=back?.245:-.245;
     boolean sold=shelf.stock[index].isEmpty();
     pose.pushPose();pose.translate(x,y,z); if(!back)pose.mulPose(Axis.YP.rotationDegrees(180));
-    if(!sold){pose.scale(.32f,.32f,.32f);renderer.renderStatic(shelf.stock[index],ItemDisplayContext.FIXED,light,overlay,pose,buffers,shelf.getLevel(),index);}
+    if(!sold){pose.pushPose();pose.scale(.32f,.32f,.32f);renderer.renderStatic(shelf.stock[index],ItemDisplayContext.FIXED,light,overlay,pose,buffers,shelf.getLevel(),index);pose.popPose();}
     else{
      var spr=renderer.getModel(offer,shelf.getLevel(),null,index).getParticleIcon();
      var v=buffers.getBuffer(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS));var p=pose.last();
@@ -43,9 +43,8 @@ public final class MarketShelfClient {
      quad(v,p,.098f,.098f,spr.getU1(),spr.getV0(),light,overlay);
      quad(v,p,-.098f,.098f,spr.getU0(),spr.getV0(),light,overlay);
     }
-    pose.popPose();
-    pose.pushPose();pose.translate(x,s>=3?.553:.118,back?.515:-.515);
-    if(!back)pose.mulPose(Axis.YP.rotationDegrees(180));
+    // The price is anchored to this item's pose, never to the shelf's trim.
+    pose.translate(0,.152,.096);
     var coin=BuiltInRegistries.ITEM.getOptional(PRICE_COIN).orElse(null);
     final int labelLight=LightTexture.pack(14,10);
     if(coin!=null){
