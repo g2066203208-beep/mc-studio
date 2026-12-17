@@ -44,7 +44,12 @@ public final class GodoneOriginRuntime {
         var data=p.getPersistentData();var persisted=data.getCompound("PlayerPersisted");
         choice(p.getServer()).ifPresent(c->{
             if(!persisted.contains(ORIGIN)){
-                persisted.put(ORIGIN,c.tag());persisted.putString("RealWalkersStartFaction",c.faction());
+                persisted.put(ORIGIN,c.tag());
+                String settlement=GodoneOriginSpawn.settledFaction(p.getServer(),p.getUUID());
+                if(c.kind()==GodoneOrigin.Kind.EXISTING){
+                    persisted.putString("RealWalkersStartFaction",settlement.isEmpty()?"wanderer":settlement);
+                    if(!settlement.isEmpty())persisted.putString("GodoneOriginRole","civilian");
+                }else persisted.putString("RealWalkersStartFaction",c.faction());
                 if(c.faithId().isEmpty()){persisted.remove("GodoneDeity");data.remove("GodoneDeity");}
                 else{persisted.putString("GodoneDeity",c.faithId());data.putString("GodoneDeity",c.faithId());}
                 data.put("PlayerPersisted",persisted);

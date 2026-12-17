@@ -124,7 +124,7 @@ public final class GodoneOriginScreen extends Screen {
         int center=width/2;
         int headingY=Math.max(4,rowY-34);
         g.pose().pushPose();g.pose().translate(center,headingY,0);g.pose().scale(1.5f,1.5f,1);
-        g.drawCenteredString(font,"选择神明",0,0,CREAM);g.pose().popPose();
+        g.drawCenteredString(font,"选择信仰",0,0,CREAM);g.pose().popPose();
         g.drawCenteredString(font,"出 生 誓 约",center,headingY+16,MUTED);
         g.fill(left,headingY+20,center-33,headingY+21,0xff8f6851);
         g.fill(center+33,headingY+20,left+W,headingY+21,0xff8f6851);
@@ -141,7 +141,7 @@ public final class GodoneOriginScreen extends Screen {
             g.drawString(font,picked.name,titleX,py,picked.tone,false);
             py=block(g,picked.story,titleX,py+12,usable,INK)+2;
             var lines=switch(picked.kind){
-                case EXISTING->"出生：天界所属神明的空房    复活：同一间房";
+                case EXISTING->"身份：普通平民    出生：主世界所属阵营    复活：同一间房";
                 case RISING,WILD->"出生：领地外野地    复活：野外起点";
                 case GODLESS->"出生：领地外野地    极限模式：死亡后无法复活";
             };

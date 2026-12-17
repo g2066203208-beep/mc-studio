@@ -42,13 +42,32 @@ public final class GodoneOriginSpawn extends SavedData {
         }
     }
     static ServerLevel arrivalLevel(MinecraftServer server,GodoneOrigin.Choice choice){
-        return choice.kind()==GodoneOrigin.Kind.EXISTING?server.getLevel(angelgate.Gate.HEAVEN):server.overworld();
+        return server.overworld();
     }
     static GodoneOriginSpawn data(ServerLevel l){return l.getDataStorage().computeIfAbsent(FACTORY,STORAGE);}
     static boolean acceptsTown(String town,String country,String faction){
         return !faction.isBlank()&&(faction.equals(town)||faction.equals(country));
     }
-    private static String country(SettlementMap map,String town){return map.nationSite(town).map(SettlementMap.NationSite::country).orElse("");}
+    static String canonicalPatron(String town){
+        // These two shipped capital identities have verified city profiles; do not infer the others by index.
+        return switch(town){case "realm_001"->"villager";case "realm_002"->"mechanical";default->"";};
+    }
+    private static String country(SettlementMap map,String town){
+        var explicit=map.nationSite(town).map(SettlementMap.NationSite::country).orElse("");
+        return explicit.isBlank()?canonicalPatron(town):explicit;
+    }
+    static String settledFaction(MinecraftServer server,UUID player){
+        var a=data(server.overworld()).arrivals.get(player);
+        return a!=null&&a.house()?a.town():"";
+    }
+    private static void civilianMembership(ServerPlayer p,Arrival a){
+        if(!a.house())return;
+        var data=p.getPersistentData();var saved=data.getCompound("PlayerPersisted");
+        saved.putString("RealWalkersStartFaction",a.town());
+        saved.putString("GodoneOriginRole","civilian");
+        data.put("PlayerPersisted",saved);
+    }
+
     private static boolean claimsAny(SettlementMap map,ChunkPos p){return map.settlementAt(p).isPresent();}
     static boolean wilderness(ServerLevel l,BlockPos at){
         var map=SettlementMap.get(l);var c=new ChunkPos(at);
@@ -201,10 +220,9 @@ public final class GodoneOriginSpawn extends SavedData {
         var random=new Random(level.getSeed()^p.getUUID().getLeastSignificantBits());
         Arrival arrival=null;
         if(choice.kind()==GodoneOrigin.Kind.EXISTING){
-            GodoneOriginFounding.prepareInitial(level,choice.faction());
             var candidates=candidateTowns(level,choice.faction());
             Collections.shuffle(candidates,random);
-            var reserved=new HashSet<BlockPos>();
+            var reserved=nativeAssignedBeds(level);if(reserved==null)return original;
             for(var a:db.arrivals.values())if(a.house())reserved.add(a.bed);
             for(int i=0;i<Math.min(4,candidates.size());i++){
                 var c=candidates.get(i);level.getChunk(c.x,c.z);
@@ -225,6 +243,7 @@ public final class GodoneOriginSpawn extends SavedData {
         var at=arrival.spawn;
         p.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,p.getYRot(),0);
         if(!choice.hardcore())p.setRespawnPosition(level.dimension(),arrival.house()?arrival.bed:at,0,!arrival.house(),false);
+        civilianMembership(p,arrival);
         db.arrivals.put(p.getUUID(),arrival);db.setDirty();
         var seed=new CompoundTag();seed.putString("Dimension",level.dimension().location().toString());
         LOG.info("GODONE_ORIGIN_FIRST_LOGIN dimension={} faction={} housing={}",level.dimension().location(),choice.faction(),arrival.house());
@@ -239,6 +258,7 @@ public final class GodoneOriginSpawn extends SavedData {
         var at=arrival.spawn;
         if(!p.teleportTo(l,at.getX()+.5,at.getY(),at.getZ()+.5,Set.of(),p.getYRot(),0))return;
         if(choice.kind()!=GodoneOrigin.Kind.GODLESS)p.setRespawnPosition(l.dimension(),arrival.house()?arrival.bed:at,0,!arrival.house(),false);
+        civilianMembership(p,arrival);
         db.arrivals.put(p.getUUID(),arrival);db.setDirty();probe.release(l);probe.nextSearch=0;
         LOG.info("GODONE_ORIGIN_ARRIVAL dimension={} faction={} town={} player={} housing={}",l.dimension().location(),choice.faction(),arrival.town,p.getUUID(),arrival.house());
     }
@@ -263,13 +283,15 @@ public final class GodoneOriginSpawn extends SavedData {
         if(choice.kind()==GodoneOrigin.Kind.EXISTING){
             if(parcels.isEmpty()){probe.release(l);probe.nextSearch=now+100;hint(player,probe,now,"该神明尚无已登记的城镇，不会改用其他阵营的房屋。");return;}
             Collections.shuffle(parcels,rnd);
+            // Prefer already inhabited/built sectors before surveying distant territory.
+            parcels.sort(Comparator.comparingInt(c->l.getChunkSource().getChunkNow(c.x,c.z)==null?1:0));
             Set<BlockPos> reserved=nativeAssignedBeds(l);if(reserved==null){probe.release(l);probe.nextSearch=now+100;return;}
             for(var a:db.arrivals.values())if(a.house())reserved.add(a.bed);
             var home=findHouse(l,parcels,reserved,probe.scan);
             if(home!=null){place(l,player,db,probe,home,choice);return;}
             var target=parcels.get(Math.floorMod(probe.scan++,parcels.size()));
             if(l.getChunkSource().getChunkNow(target.x,target.z)==null)probe.load(l,target,now);else probe.release(l);
-            hint(player,probe,now,"正在核验所属城镇的空住宅，不会占用村民已有床位。");
+            hint(player,probe,now,"正在核验主世界阵营的空住宅，不会占用居民已有床位。");
         }else{
             var base=new ChunkPos(l.getSharedSpawnPos());
             var sampled=probe.ticket==null?null:findWild(l,probe.ticket,rnd);

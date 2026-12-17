@@ -16,8 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/** One starter residence per fixed deity, in the divine dimension of marker-selected new saves. */
-@EventBusSubscriber(modid="realwalkers")
+/** Dormant prototype. Faith selection uses existing Overworld settlements instead. */
 public final class GodoneOriginFounding {
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
     private static final TicketType<Long> SEARCH=TicketType.create("godone_founding_probe",Long::compare);
