@@ -1,0 +1,115 @@
+{
+  "version": "0.4.0",
+  "sourceHead": "7bcf7926690bd02ac9228eafb9681e3471325fc3",
+  "ciCheckoutCommit": "cf16cb52a13db0bd99834bca53a5b72ba189f9e3",
+  "productionMerge": "95d5c2eb40a17af156567bf7059fcfaae48efa58",
+  "pullRequest": 211,
+  "runId": 49948652169,
+  "artifactId": 17069560195,
+  "artifactBytes": 10712144,
+  "artifactSha256": "f6934318851fabfbc2678f0b45e9119db28f144fb6a832666261e67e815b7719",
+  "browserChecks": {
+    "total": 72,
+    "passed": 72,
+    "errors": 0
+  },
+  "motionFrames": 23,
+  "visualScope": "Actual WebGL rendered development-demo review. Controlled indoor motion fixture with actual inputs; not a normal campaign capture, physical phone benchmark or commercial art approval. Tree canopy occlusion remains.",
+  "files": [
+    {
+      "path": "browser-report.json",
+      "bytes": 37626,
+      "sha256": "de94523c1d41a0a4c319307b13f67bbb7f4f9ff14fe559178126e58432014c36"
+    },
+    {
+      "path": "mobile-controls-report.json",
+      "bytes": 14661,
+      "sha256": "ceb93f5a624172f9cb1b7318d46ab91d3bb50766ed76ca2f9af2676948905910"
+    },
+    {
+      "path": "mobile-landscape-equipment.png",
+      "bytes": 194721,
+      "sha256": "f00c30dac93726c707d2d06b2d008c75eceb9f3e7cee719bfa81ed408ee1de87"
+    },
+    {
+      "path": "mobile-landscape-menu-first.png",
+      "bytes": 241293,
+      "sha256": "e6e967c39c3d64b541f05c71a17b481e6b0be130a1212e4d44554710c3466ec4"
+    },
+    {
+      "path": "mobile-landscape.png",
+      "bytes": 217760,
+      "sha256": "fa649d7c0ade2b9999ceefaf9bab7d1ae4974c0ebbf332be181a2fadcad399bb"
+    },
+    {
+      "path": "mobile-portrait-equipment.png",
+      "bytes": 81322,
+      "sha256": "22de3e808ffc9c57f524f5dc55f8f2b75d4e1cb8213c000c5a855fcc9909a81d"
+    },
+    {
+      "path": "mobile-portrait-menu-first.png",
+      "bytes": 198618,
+      "sha256": "26a4f724121a1d98c45437e28decbffdd54894c1646bd99b9456f9f2e83265e8"
+    },
+    {
+      "path": "mobile-portrait.png",
+      "bytes": 77349,
+      "sha256": "71269939ef6ca5912f544e452a06931cbbdf37742dbd290d5ef5c446b117a6d3"
+    },
+    {
+      "path": "motion/axe-00.png",
+      "bytes": 230100,
+      "sha256": "3f4c27aeaa5f9cf84cd684b1ec56e937f7f9f8fd56dfa37f8c8906fea77f29c2"
+    },
+    {
+      "path": "motion/axe-05.png",
+      "bytes": 230501,
+      "sha256": "45406fc610ca4dd9b8b69adde3a2a4517851233be8580a380ef83afb39e25947"
+    },
+    {
+      "path": "motion/axe-10.png",
+      "bytes": 231300,
+      "sha256": "dc6ffc839db52fdffeec368a4d40903376ac33cf73bacb59dc2ab716ba49a482"
+    },
+    {
+      "path": "motion/axe-15.png",
+      "bytes": 231626,
+      "sha256": "776b301b8ea4b29b7f4f1ccf1e8e84aa8c73d82cfe7f683e1efdb19957acb070"
+    },
+    {
+      "path": "motion/walk-03.png",
+      "bytes": 229909,
+      "sha256": "74057f08321d505baef27764ec8f14b6e3c35cb58345c2fb8746c906080d5e37"
+    },
+    {
+      "path": "pixel-day.png",
+      "bytes": 268447,
+      "sha256": "cfe3f74a91dae66cc0c811457b7c0d6673214e808452768e9eb5e4730cf34260"
+    },
+    {
+      "path": "pixel-night.png",
+      "bytes": 323272,
+      "sha256": "b9f0451aaa7bb6b8f050bee652bca041ec43d30e55c9c9e1c78360ab3b18ee69"
+    },
+    {
+      "path": "survivor-closeup.png",
+      "bytes": 231864,
+      "sha256": "c741a52726edca7ca321f21a332abee554fc3ade96a78651b4995bb9abe7b9c3"
+    },
+    {
+      "path": "verify-online-v04.py",
+      "bytes": 14408,
+      "sha256": "18514bbcbfd6ccc46cc097620c0b7f0de0b7b071df9876cca95d8cbb84676bf0"
+    },
+    {
+      "path": "visual-review.json",
+      "bytes": 65875,
+      "sha256": "f41bc1d7a2532d7a91968f82d724149326003f51d1e59b8e8efb48e5a9c29c8c"
+    },
+    {
+      "path": "webrtc-report.json",
+      "bytes": 4951,
+      "sha256": "b841d04eba22236d5d597d1b6aeaf0c453abc32bfe39840e81aac3eee3cb0938"
+    }
+  ]
+}
