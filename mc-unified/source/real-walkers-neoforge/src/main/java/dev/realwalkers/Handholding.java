@@ -147,6 +147,17 @@ public final class Handholding {
         if(p.companion() instanceof Walker w&&!RoadTravelers.ownsMotion(w)&&!w.isRemoved())w.getNavigation().stop();
     }
 
+    static boolean startGuided(Walker guide,ServerPlayer visitor) {
+        return human(visitor)&&willing(guide)&&canStart(guide,visitor)&&pair(guide,visitor);
+    }
+    static boolean guided(Walker guide,ServerPlayer visitor) {
+        var s=STATES.get(visitor.getServer());var p=s==null?null:s.pairs.get(visitor.getUUID());
+        return p!=null&&p.lead()==guide&&p.companion()==visitor;
+    }
+    static void releaseGuided(Walker guide,ServerPlayer visitor) {
+        var s=STATES.get(visitor.getServer());var p=s==null?null:s.pairs.get(visitor.getUUID());
+        if(p!=null&&p.lead()==guide&&p.companion()==visitor)end(s,p);
+    }
     public static boolean active(Walker w) {
         if (!(w.level() instanceof ServerLevel level))return false;
         var s=STATES.get(level.getServer());return s!=null&&s.pairs.containsKey(w.getUUID());

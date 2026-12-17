@@ -42,7 +42,7 @@ public final class GodoneOriginSpawn extends SavedData {
         }
     }
     static ServerLevel arrivalLevel(MinecraftServer server,GodoneOrigin.Choice choice){
-        return server.overworld();
+        return AngelOriginTutorial.angel(choice)?server.getLevel(angelgate.Gate.HEAVEN):server.overworld();
     }
     static GodoneOriginSpawn data(ServerLevel l){return l.getDataStorage().computeIfAbsent(FACTORY,STORAGE);}
     static boolean acceptsTown(String town,String country,String faction){
@@ -58,7 +58,7 @@ public final class GodoneOriginSpawn extends SavedData {
     }
     static String settledFaction(MinecraftServer server,UUID player){
         var a=data(server.overworld()).arrivals.get(player);
-        return a!=null&&a.house()?a.town():"";
+        return a!=null&&(a.house()||a.town().equals("angel"))?a.town():"";
     }
     private static void civilianMembership(ServerPlayer p,Arrival a){
         if(!a.house())return;
@@ -217,6 +217,7 @@ public final class GodoneOriginSpawn extends SavedData {
         if(level==null)return original;
         var db=data(server.overworld());
         if(db.arrivals.containsKey(p.getUUID()))return original;
+        if(AngelOriginTutorial.angel(choice))return angelFirstLogin(p,level,db).or(()->original);
         var random=new Random(level.getSeed()^p.getUUID().getLeastSignificantBits());
         Arrival arrival=null;
         if(choice.kind()==GodoneOrigin.Kind.EXISTING){
@@ -257,6 +258,17 @@ public final class GodoneOriginSpawn extends SavedData {
         if(now<probe.nextNotice)return;
         probe.nextNotice=now+240;p.displayClientMessage(Component.literal(line),true);
     }
+    static Optional<CompoundTag> angelFirstLogin(ServerPlayer p,ServerLevel level,GodoneOriginSpawn db){
+        if(level.dimension()!=angelgate.Gate.HEAVEN||db.arrivals.containsKey(p.getUUID()))return Optional.empty();
+        var at=AngelOriginTutorial.arrival(level);if(at==null)return Optional.empty();
+        p.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,180,0);
+        p.setRespawnPosition(level.dimension(),at,180,true,false);
+        AngelOriginTutorial.markNew(p,at);
+        db.arrivals.put(p.getUUID(),new Arrival(at,null,"angel"));db.setDirty();
+        var seed=new CompoundTag();seed.putString("Dimension",level.dimension().location().toString());
+        LOG.info("GODONE_ANGEL_LESSON_FIRST_LOGIN dimension={} player={}",level.dimension().location(),p.getUUID());
+        return Optional.of(seed);
+    }
     private static void place(ServerLevel l,ServerPlayer p,GodoneOriginSpawn db,Probe probe,Arrival arrival,GodoneOrigin.Choice choice){
         var at=arrival.spawn;
         if(!p.teleportTo(l,at.getX()+.5,at.getY(),at.getZ()+.5,Set.of(),p.getYRot(),0))return;
@@ -274,6 +286,11 @@ public final class GodoneOriginSpawn extends SavedData {
         var now=l.getGameTime();var db=data(s.overworld());var probe=PROBES.computeIfAbsent(s,ignored->new Probe());
         var player=s.getPlayerList().getPlayers().stream().filter(p->p.isAlive()&&!p.isSpectator()&&!db.arrivals.containsKey(p.getUUID())).findFirst().orElse(null);
         if(player==null){probe.release(l);return;}
+        if(AngelOriginTutorial.angel(choice)){
+            var at=AngelOriginTutorial.arrival(l);if(at==null)return;
+            AngelOriginTutorial.arriveLate(player,l,at);
+            db.arrivals.put(player.getUUID(),new Arrival(at,null,"angel"));db.setDirty();return;
+        }
         if(!player.getUUID().equals(probe.owner)){
             probe.release(l);probe.owner=player.getUUID();probe.scan=0;probe.nextSearch=0;probe.nextNotice=0;
         }
@@ -325,6 +342,14 @@ public final class GodoneOriginSpawn extends SavedData {
         if(e.isFromEndFight()||!(e.getEntity() instanceof ServerPlayer p)||p.getServer()==null)return;
         var s=p.getServer();var choice=GodoneOriginRuntime.choice(s).orElse(null);
         if(choice==null||choice.kind()==GodoneOrigin.Kind.GODLESS)return;
+        if(AngelOriginTutorial.angel(choice)){
+            if(!AngelOriginTutorial.done(p)){
+                var heaven=s.getLevel(angelgate.Gate.HEAVEN);
+                var at=heaven==null?null:AngelOriginTutorial.arrival(heaven);
+                if(at!=null)e.setDimensionTransition(new DimensionTransition(heaven,Vec3.atBottomCenterOf(at),Vec3.ZERO,180,0,e.getDimensionTransition().postDimensionTransition()));
+            }
+            return;
+        }
         var l=s.overworld();var arrival=data(l).arrivals.get(p.getUUID());
         if(arrival==null||arrival.house())return; // Native bed handling owns established homes, including deliberate bed changes.
         var old=e.getDimensionTransition();

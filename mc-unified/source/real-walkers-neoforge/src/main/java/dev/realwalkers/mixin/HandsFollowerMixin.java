@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class HandsFollowerMixin {
     @Inject(method="customServerAiStep",at=@At("HEAD"),cancellable=true,require=1)
     private void godone$yieldToHandsFollower(CallbackInfo ci) {
-        if(Handholding.ownsFollowerMotion((Walker)(Object)this))ci.cancel();
+        if(dev.realwalkers.AngelOriginTutorial.ownsGuide((Walker)(Object)this)||Handholding.ownsFollowerMotion((Walker)(Object)this))ci.cancel();
     }
 }
