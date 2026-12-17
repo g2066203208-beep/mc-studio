@@ -53,17 +53,17 @@ public final class WantedNoticeClient {
    g.blit(BG,0,0,0,0,WIDTH,HEIGHT,WIDTH,HEIGHT);
    if(poster.anonymous()){
     centered(g,"现场影像记录",WIDTH/2,27,INK_SOFT,.85f);
-    centered(g,"匿 名 目 击 单",WIDTH/2,40,INK_DARK,1.28f);
+    centered(g,"断角会".equals(poster.organization())?"断角会悬赏令":"匿 名 目 击 单",WIDTH/2,40,INK_DARK,1.28f);
     g.hLine(27,184,57,LINE);
     g.fill(62,65,151,154,0xff8e7658);
     if(anonymousPhoto.isEmpty()||!WantedPhotoScreen.ExposurePreview.render(g,anonymousPhoto,64,67,85))
-     centered(g,"正在读取原照片",WIDTH/2,103,INK_DARK,.86f);
+     centered(g,"原照片尚未加载",WIDTH/2,103,INK_DARK,.86f);
     String state=switch(poster.faceView()){
      case "HELMET"->"戴头盔，身份不明";case "BACK"->"背对镜头，身份不明";case "SIDE"->"侧脸，身份不明";
      case "DISTANCE"->"距离过远，身份不明";default->"脸部未拍清，身份不明";
     };
     centered(g,state,WIDTH/2,162,INK_DARK,1.06f);
-    centered(g,"没有姓名或个人肖像",WIDTH/2,180,INK_SOFT,.92f);
+    centered(g,"姓名／身份／人数／行踪：？",WIDTH/2,180,INK_SOFT,.92f);
     centered(g,"仅供查证 · 不能盖章通缉",WIDTH/2,196,INK_SOFT,.89f);
     g.pose().popPose();return;
    }

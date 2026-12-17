@@ -57,8 +57,11 @@ final class WantedExposureCompat {
    if(((java.util.Optional<?>)extraGet.invoke(data,selfie)).filter(Boolean.TRUE::equals).isPresent()
       ||((java.util.Optional<?>)extraGet.invoke(data,onStand)).filter(Boolean.TRUE::equals).isPresent())return;
    // Use Exposure's original full list, not a center ray. Record every distinct subject at shutter time.
+   List<?> actual=(List<?>)entities.invoke(event);
+   String original=(String)id.invoke(identifier.invoke(f));
+   if(EmptyCageStory.witnessFrame(p,actual,original))return; // a gang frame cannot become ordinary identifying evidence
    var seen=new java.util.HashSet<UUID>();
-   for(Object obj:((List<?>)entities.invoke(event)).stream().limit(10).toList()){
+   for(Object obj:actual.stream().limit(10).toList()){
     if(!(obj instanceof LivingEntity target)||!seen.add(target.getUUID()))continue;
     var verdict=WantedPhotoEvidence.faceView(p,target);
     UUID keyForSubject=UUID.nameUUIDFromBytes((key+":"+target.getUUID()).getBytes(StandardCharsets.UTF_8));

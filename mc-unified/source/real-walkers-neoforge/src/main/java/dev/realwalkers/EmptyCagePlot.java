@@ -18,5 +18,11 @@ public final class EmptyCagePlot {
   String links="在查卷宗：空笼列车"+(bankKnown?"、空白金库":"")+"。没有可公开的个人身份。";
   return java.util.List.of("断角会\n机械城悬赏告示\n\n"+identity,links);
  }
+ public static String distantView(double distance,double facing,boolean headVisible,boolean bodyVisible){
+  if(!Double.isFinite(distance)||!Double.isFinite(facing)||distance<14||distance>42||!bodyVisible)return "";
+  if(facing<=-.46)return "BACK";
+  if(Math.abs(facing)<=.32)return "SIDE";
+  return !headVisible?"OBSCURED":"";
+ }
  private EmptyCagePlot(){}
 }

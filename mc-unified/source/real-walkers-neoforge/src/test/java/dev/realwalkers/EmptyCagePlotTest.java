@@ -22,6 +22,14 @@ public class EmptyCagePlotTest{
    for(String name:new String[]{"岑砺","荷锈","乌汀","温棠"})check(!all.contains(name));
    check(all.contains("空白金库")==bank);
   }
+  check(distantView(25,-1,true,true).equals("BACK"));
+  check(distantView(25,0,true,true).equals("SIDE"));
+  check(distantView(25,1,false,true).equals("OBSCURED"));
+  check(distantView(25,1,true,true).isEmpty());
+  check(distantView(25,-1,false,false).isEmpty());
+  check(distantView(13,0,true,true).isEmpty());
+  check(distantView(43,0,true,true).isEmpty());
+  check(distantView(Double.NaN,0,true,true).isEmpty());
   System.out.println("GODONE_EMPTY_CAGE_PASS assertions="+count);
  }
 }

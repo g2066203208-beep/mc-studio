@@ -41,6 +41,7 @@ public final class WantedNotice extends ItemFrame {
  static final EntityDataAccessor<String> SEAL=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
  static final EntityDataAccessor<Integer> FLAG=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.INT);
  static final EntityDataAccessor<Integer> REWARD=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.INT);
+ static final EntityDataAccessor<String> ORGANIZATION=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
  static final EntityDataAccessor<String> EXPOSURE=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
  static final EntityDataAccessor<Boolean> ANONYMOUS=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.BOOLEAN);
  static final EntityDataAccessor<String> FACE_VIEW=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
@@ -52,19 +53,24 @@ public final class WantedNotice extends ItemFrame {
  WantedNotice(EntityType<? extends ItemFrame> type,Level level){super(type,level);}
  WantedNotice(Level level,BlockPos p,Direction face,CompoundTag data){super(TYPE,level,p,face);readNotice(data);}
  @Override protected void defineSynchedData(SynchedEntityData.Builder b){
-  super.defineSynchedData(b);b.define(CITY,"");b.define(TARGET,"");b.define(NAME,"");b.define(SKIN,"");b.define(SEAL,"");b.define(FLAG,0);b.define(REWARD,0);b.define(PLAYER,false);b.define(ACTIVE,false);b.define(EXPOSURE,"");b.define(ANONYMOUS,false);b.define(FACE_VIEW,"");b.define(DEMO,false);
+  super.defineSynchedData(b);b.define(CITY,"");b.define(TARGET,"");b.define(NAME,"");b.define(SKIN,"");b.define(SEAL,"");b.define(FLAG,0);b.define(REWARD,0);b.define(PLAYER,false);b.define(ACTIVE,false);b.define(ORGANIZATION,"");b.define(EXPOSURE,"");b.define(ANONYMOUS,false);b.define(FACE_VIEW,"");b.define(DEMO,false);
  }
  void readNotice(CompoundTag n){
   entityData.set(CITY,n.getString("City"));entityData.set(TARGET,n.hasUUID("Target")?n.getUUID("Target").toString():"");
   entityData.set(SEAL,n.hasUUID("Seal")?n.getUUID("Seal").toString():"");entityData.set(FLAG,n.getInt("Flag"));entityData.set(REWARD,n.getInt("Reward"));
   String exposure=n.getString("RawExposure");entityData.set(EXPOSURE,exposure.matches("[A-Za-z0-9_.-]{1,128}")?exposure:"");
-  entityData.set(ANONYMOUS,n.getBoolean("Anonymous"));entityData.set(FACE_VIEW,n.getString("FaceView"));
+  entityData.set(ANONYMOUS,n.getBoolean("Anonymous"));entityData.set(ORGANIZATION,"断角会".equals(n.getString("Organization"))?"断角会":"");entityData.set(FACE_VIEW,n.getString("FaceView"));
   entityData.set(NAME,n.getString("Name"));entityData.set(SKIN,n.getString("Skin"));entityData.set(PLAYER,n.getBoolean("Player"));entityData.set(DEMO,n.getBoolean("Demo"));entityData.set(ACTIVE,n.getBoolean("Active"));
  }
  CompoundTag noticeData(){
   var n=new CompoundTag();n.putString("City",city());var id=target();if(id!=null)n.putUUID("Target",id);
-  var seal=sealId();if(seal!=null)n.putUUID("Seal",seal);n.putInt("Flag",flag());n.putInt("Reward",reward());n.putString("Name",suspect());n.putString("Skin",skin());n.putBoolean("Player",isPlayerPoster());n.putBoolean("Active",active());n.putBoolean("Demo",demo());return n;
+  var seal=sealId();if(seal!=null)n.putUUID("Seal",seal);n.putInt("Flag",flag());n.putInt("Reward",reward());n.putString("Name",suspect());n.putString("Skin",skin());n.putBoolean("Player",isPlayerPoster());n.putBoolean("Active",active());n.putBoolean("Demo",demo());
+  if(anonymous()){
+   n.putBoolean("Anonymous",true);n.putString("FaceView",faceView());n.putString("RawExposure",sourceExposure());
+   if(!organization().isEmpty())n.putString("Organization",organization());
+  }return n;
  }
+ String organization(){return entityData.get(ORGANIZATION);}
  String sourceExposure(){return entityData.get(EXPOSURE);} boolean anonymous(){return entityData.get(ANONYMOUS);} String faceView(){return entityData.get(FACE_VIEW);}
  String city(){return entityData.get(CITY);} String suspect(){return entityData.get(NAME);} String skin(){return entityData.get(SKIN);}
  boolean isPlayerPoster(){return entityData.get(PLAYER);} boolean active(){return entityData.get(ACTIVE);} boolean demo(){return entityData.get(DEMO);}

@@ -92,6 +92,7 @@ public final class WantedPhotoEvidence extends SavedData {
  }
  static CompoundTag recordSubject(ServerPlayer photographer,LivingEntity entity,UUID id,boolean clear){
   var db=db(photographer.serverLevel());if(db.entries.size()>=4096||db.entries.containsKey(id))return null;
+  if(EmptyCageStory.storySuspect(photographer.serverLevel(),entity.getUUID()))clear=false;
   var n=WantedNotice.fromTarget(entity,"",false);
   n.putUUID("Photographer",photographer.getUUID());n.putLong("GameTick",photographer.serverLevel().getGameTime());
   n.putString("Type",net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());

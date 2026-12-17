@@ -10,7 +10,9 @@ import net.minecraft.server.network.Filterable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
@@ -48,6 +50,7 @@ public final class EmptyCageStory extends SavedData {
  private final EnumMap<Site,BlockPos> sites=new EnumMap<>(Site.class);
  private final EnumMap<Actor,UUID> actors=new EnumMap<>(Actor.class);
  private final Map<UUID,Integer> files=new HashMap<>();
+ private final LinkedHashMap<String,String> photos=new LinkedHashMap<>();
  private int stage;private long since;private UUID train;
  private static final Factory<EmptyCageStory> FACTORY=new Factory<>(EmptyCageStory::new,EmptyCageStory::load,null);
  private static EmptyCageStory at(ServerLevel l){return l.getDataStorage().computeIfAbsent(FACTORY,"godone_empty_cage");}
@@ -55,6 +58,10 @@ public final class EmptyCageStory extends SavedData {
   var s=new EmptyCageStory();var po=t.getCompound("Sites");var ap=t.getCompound("Cast");
   for(Site q:Site.values())if(po.contains(q.name()))s.sites.put(q,BlockPos.of(po.getLong(q.name())));
   for(Actor q:Actor.values())if(ap.hasUUID(q.name()))s.actors.put(q,ap.getUUID(q.name()));
+  for(var row:t.getList("WitnessFrames",Tag.TAG_COMPOUND)){
+   var n=(CompoundTag)row;String id=n.getString("Id"),v=n.getString("View");
+   if(s.photos.size()<18&&photoId(id)&&Set.of("BACK","SIDE","OBSCURED").contains(v))s.photos.put(id,v);
+  }
   var proof=t.getCompound("Evidence");
   for(String k:proof.getAllKeys())try{s.files.put(UUID.fromString(k),proof.getInt(k)&63);}catch(IllegalArgumentException ignored){}
   s.stage=Math.clamp(t.getInt("Stage"),0,2);s.since=t.getLong("Since");if(t.hasUUID("Train"))s.train=t.getUUID("Train");return s;
@@ -62,12 +69,65 @@ public final class EmptyCageStory extends SavedData {
  @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider regs){
   var po=new CompoundTag();sites.forEach((k,v)->po.putLong(k.name(),v.asLong()));t.put("Sites",po);
   var ap=new CompoundTag();actors.forEach((k,v)->ap.putUUID(k.name(),v));t.put("Cast",ap);
+  var frames=new ListTag();photos.forEach((raw,view)->{var n=new CompoundTag();n.putString("Id",raw);n.putString("View",view);frames.add(n);});t.put("WitnessFrames",frames);
   var ev=new CompoundTag();files.forEach((k,v)->ev.putInt(k.toString(),v));t.put("Evidence",ev);
   t.putInt("Stage",stage);t.putLong("Since",since);if(train!=null)t.putUUID("Train",train);return t;
  }
  private static void msg(ServerPlayer p,String s){p.sendSystemMessage(Component.literal(s));}
  private static boolean primary(ServerLevel l){return l.dimension()==net.minecraft.world.level.Level.OVERWORLD;}
  private static boolean play(ServerPlayer p){return p.gameMode.getGameModeForPlayer()==GameType.SURVIVAL;}
+ private static boolean photoId(String id){return id.matches("[A-Za-z0-9_.-]{1,128}");}
+ static boolean storySuspect(ServerLevel l,UUID id){
+  var cast=at(l.getServer().overworld()).actors;
+  return cast.entrySet().stream().anyMatch(e->e.getKey()!=Actor.WITNESS&&e.getValue().equals(id));
+ }
+ private static boolean clearRay(ServerPlayer p,LivingEntity target,Vec3 point){
+  Vec3 eye=p.getEyePosition();
+  var l=p.serverLevel();var hit=l.clip(new ClipContext(eye,point,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
+  if(hit.getType()!=HitResult.Type.MISS)return false;
+  return l.getEntitiesOfClass(LivingEntity.class,new AABB(eye,point).inflate(.1),
+     e->e!=p&&e!=target&&e.isAlive()&&!e.isInvisible()&&!e.isSpectator()).stream()
+     .noneMatch(e->e.getBoundingBox().clip(eye,point).isPresent());
+ }
+ /** The server receives the real Exposure shutter and never creates or poses its subjects. */
+ static boolean witnessFrame(ServerPlayer camera,List<?> inFrame,String original){
+  if(!primary(camera.serverLevel()))return false;
+  var d=at(camera.serverLevel());
+  var suspects=inFrame.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast)
+    .filter(w->storySuspect(camera.serverLevel(),w.getUUID())).distinct().toList();
+  if(suspects.isEmpty())return false;
+  if(d.stage==0||!photoId(original))return true;
+  String result="";
+  for(var w:suspects){
+   if(!w.isAlive()||w.isInvisible())return true;
+   Vec3 eye=w.getEyePosition(),delta=camera.getEyePosition().subtract(eye);
+   double length=delta.length();if(length<14||length>42)return true; // a nearby accomplice invalidates the whole frame
+   Vec3 forward=Vec3.directionFromRotation(0,w.getYHeadRot()), flat=new Vec3(delta.x,0,delta.z).normalize();
+   double dot=forward.dot(flat);Vec3 across=new Vec3(forward.z,0,-forward.x).scale(w.getBbWidth()*.20);
+   boolean head=clearRay(camera,w,eye)||clearRay(camera,w,eye.add(across))||clearRay(camera,w,eye.subtract(across));
+   boolean body=clearRay(camera,w,w.position().add(0,w.getBbHeight()*.55,0));
+   String kind=distantView(length,dot,head,body);
+   if(kind.isEmpty())return true; // no frontal image or wholly obscured actor can become a wanted attachment
+   if(result.isEmpty())result=kind;
+  }
+  if(d.photos.containsKey(original))return true;
+  String type=result;var same=d.photos.entrySet().stream().filter(e->e.getValue().equals(type)).toList();
+  if(same.size()>=6)d.photos.remove(same.getFirst().getKey());
+  d.photos.put(original,type);d.setDirty();return true;
+ }
+ private void issuePhoto(ServerPlayer p){
+  if(stage!=2||photos.isEmpty()){msg(p,"悬赏栏没有合格的远景照片，未消耗地图。");return;}
+  var frame=new ArrayList<>(photos.entrySet()).get(p.serverLevel().getRandom().nextInt(photos.size()));
+  var data=new CompoundTag();data.putBoolean("Anonymous",true);data.putString("Organization","断角会");
+  data.putString("Name","？（不明）");data.putString("RawExposure",frame.getKey());data.putString("FaceView",frame.getValue());
+  var notice=new ItemStack(WantedNotice.NOTICE);notice.set(DataComponents.CUSTOM_DATA,CustomData.of(data));
+  notice.set(DataComponents.CUSTOM_NAME,Component.literal("断角会悬赏令 · 远景目击照"));
+  var resource=p.getMainHandItem();
+  if(resource.getCount()==1)p.setItemInHand(InteractionHand.MAIN_HAND,notice);
+  else if(p.getInventory().add(notice))resource.shrink(1);
+  else{msg(p,"背包没有空位，未消耗地图。");return;}
+  p.inventoryMenu.broadcastChanges();msg(p,"已领取可张贴的远景悬赏照，人物身份仍不明。");
+ }
  private static void used(PlayerInteractEvent.RightClickBlock e){e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);e.getEntity().swing(e.getHand(),true);}
  private static void used(PlayerInteractEvent.EntityInteract e){e.setCancellationResult(InteractionResult.SUCCESS);e.setCanceled(true);e.getEntity().swing(e.getHand(),true);}
  private static void points(ServerLevel l,BlockPos p,int tone){
@@ -122,6 +182,7 @@ public final class EmptyCageStory extends SavedData {
   var d=at(l);var q=e.getPos();
   var site=d.sites.entrySet().stream().filter(v->v.getValue().equals(q)&&v.getKey().matches(l.getBlockState(q))).map(Map.Entry::getKey).findFirst().orElse(null);
   if(site==null)return;
+  if(site==Site.BOARD&&p.getMainHandItem().is(Items.MAP)){used(e);d.issuePhoto(p);return;}
   if(site==Site.BOARD&&p.getMainHandItem().is(Items.PAPER)){
    used(e);
    if(d.stage!=2){msg(p,"悬赏簿尚未刊出。");return;}
