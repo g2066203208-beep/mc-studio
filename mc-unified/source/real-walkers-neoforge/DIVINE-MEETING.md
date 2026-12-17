@@ -8,3 +8,4 @@
 - **表决。** 当前发言人提出条文，其他在席且有投票权的代理人每人一票，主桌和看台都计入。固定表决名单，未投和弃权不作赞成；赞成严格超过半数才写入正式律法记录。玩家自拟条文只作为文字保存，不执行命令；NPC 只自动提出已经编写的条文。
 - **入口。** 管理员：`/godone_meeting influence <神明ID> <实力> <声望>`、`ranking`、`proxy <神明ID> <实际选择器>`、`candidate <神明ID> <玩家>`、`icon <神明ID>`（手持物品）、`schedule <1..1440>`、`status`、`cancel`。代理人：`/council speak <发言>`、`/council pass`、`/council_law propose <条文>`、`/council_law vote yes|no|abstain`、`/council_law list`。
 - **验收测试。** DivineRankBoardTest、DivineGalleryTest、DivineCouncilSpeechTest、DivineLawCouncilTest。独立测试覆盖排名、320 席几何、发言顺序、固定表决名单、严格多数以及 NBT 序列化。实机到场数量与几何容量分开报告。
+- **天界时钟与云地基。** 原版客户端和 Iris 继续使用固定黄昏的渲染角度，维度不再用固定天文时刻，服务器 `dayTime`、世界 tick、作息和会议计时照常。云块仍有完整碰撞，允许天光穿透；天界既有云顶分批刷新天空光照数据。新大厅与连续的双层云地板齐平。迁移旧浮空大厅前核查实际地面、原有建筑和玩家修改；先完成新厅，再只清理确认为原会场的方块。不移动进行中的会议。

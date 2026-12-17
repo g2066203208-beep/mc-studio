@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.BlockEntityType.Builder;
@@ -62,7 +63,7 @@ public final class Gate {
    public static final int HEAVEN_FLOOR = 127;
    public static final Blocks BLOCKS = DeferredRegister.createBlocks("angel_cloud_gate");
    public static final Items ITEMS = DeferredRegister.createItems("angel_cloud_gate");
-   public static final DeferredBlock<Block> CLOUD_BLOCK = BLOCKS.register("cloud_block", () -> new Block(Properties.of().strength(0.45F).sound(SoundType.WOOL)));
+   public static final DeferredBlock<Block> CLOUD_BLOCK = BLOCKS.register("cloud_block", () -> new TransparentBlock(Properties.of().noOcclusion().strength(0.45F).sound(SoundType.WOOL)));
    public static final DeferredItem<BlockItem> CLOUD_ITEM = ITEMS.registerSimpleBlockItem(CLOUD_BLOCK);
    public static final DeferredBlock<Gate.CloudPane> PANE = BLOCKS.register(
       "cloud_pane", () -> new Gate.CloudPane(Properties.of().noOcclusion().noCollission().strength(0.2F).noLootTable())

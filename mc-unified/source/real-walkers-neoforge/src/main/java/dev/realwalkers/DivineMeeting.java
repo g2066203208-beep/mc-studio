@@ -51,7 +51,8 @@ public final class DivineMeeting extends SavedData {
     final Set<UUID> notified=new HashSet<>(), arrived=new HashSet<>();
     final List<Seat> agenda=new ArrayList<>();
     long due, retryHall;
-    BlockPos hall, planned;
+    BlockPos hall, planned, previousFloatingHall;
+    transient DivineGroundedHall groundMove;
     boolean failedRoom;
     final Map<String,ItemStack> icons=new HashMap<>();
     final Map<UUID,Integer> pendingSeats=new HashMap<>();
@@ -80,7 +81,7 @@ public final class DivineMeeting extends SavedData {
         int k=Math.floorMod(attempt,xs.length);
         int ring=1+Math.min(attempt/xs.length,3);
         // Relative to generated Heaven spawn and the actual downlink floor, not a save's exact coordinates.
-        int y=Math.clamp(Gate.HEAVEN_FLOOR+48,l.getMinBuildHeight()+8,l.getMaxBuildHeight()-DivineCloudHall.HEIGHT-5);
+        int y=Math.clamp(Gate.HEAVEN_FLOOR,l.getMinBuildHeight()+8,l.getMaxBuildHeight()-DivineGallery.HEIGHT-5);
         return new BlockPos((base.getX()>>4)*16+8+96*ring*xs[k],y,(base.getZ()>>4)*16+8+96*ring*zs[k]);
     }
     void prepare(ServerLevel l,long now){
@@ -292,7 +293,15 @@ public final class DivineMeeting extends SavedData {
         var s=e.getServer();if(s.getTickCount()%5!=0)return;
         var d=get(s);long now=clock(s);
         if(!d.returns.isEmpty()&&s.getTickCount()%20==0)d.sendBack(s,now);
-        if(d.due==0)return;
+        if(d.due==0){
+            var heaven=s.getLevel(Gate.HEAVEN);
+            if(heaven!=null&&!s.getPlayerList().getPlayers().isEmpty()&&d.returns.isEmpty()
+                &&(d.previousFloatingHall!=null||d.hall!=null&&d.layoutVersion==3&&d.hall.getY()>Gate.HEAVEN_FLOOR+8)){
+                if(d.groundMove==null)d.groundMove=new DivineGroundedHall(d);
+                d.groundMove.tick(heaven,d);
+            }
+            return;
+        }
         if(now>=d.due+SESSION){d.clear();return;}
         var heaven=s.getLevel(Gate.HEAVEN);
         if(heaven==null)return;
@@ -391,6 +400,7 @@ public final class DivineMeeting extends SavedData {
             if(!item.isEmpty())d.icons.put(id,item.copyWithCount(1));
         }
         if(n.contains("Hall")&&n.getInt("LayoutVersion")>=2)d.hall=BlockPos.of(n.getLong("Hall"));
+        if(n.contains("PreviousFloatingHall"))d.previousFloatingHall=BlockPos.of(n.getLong("PreviousFloatingHall"));
         if(n.contains("Planned")&&n.getInt("LayoutVersion")>=2)d.planned=BlockPos.of(n.getLong("Planned"));
         for(var raw:n.getList("Proxies",Tag.TAG_COMPOUND)){
             var x=(CompoundTag)raw;var id=x.getString("Deity");
@@ -430,6 +440,7 @@ public final class DivineMeeting extends SavedData {
         var symbols=new ListTag();if(ignored!=null)icons.forEach((id,graphic)->{
             var row=new CompoundTag();row.putString("Deity",id);row.put("Graphic",graphic.saveOptional(ignored));symbols.add(row);
         });n.put("Icons",symbols);offices.save(n);n.putLong("Due",due);if(hall!=null)n.putLong("Hall",hall.asLong());if(planned!=null)n.putLong("Planned",planned.asLong());
+        if(previousFloatingHall!=null)n.putLong("PreviousFloatingHall",previousFloatingHall.asLong());
         var a=new ListTag();roster.forEach((id,p)->a.add(entry(id,p)));n.put("Proxies",a);
         var b=new ListTag();candidates.forEach((id,u)->b.add(entry(id,new Proxy(u,true))));n.put("Candidates",b);
         var c=new ListTag();agenda.forEach(s->{var row=entry(s.deity,s.proxy);row.putInt("Seat",s.office);c.add(row);});n.put("Agenda",c);
