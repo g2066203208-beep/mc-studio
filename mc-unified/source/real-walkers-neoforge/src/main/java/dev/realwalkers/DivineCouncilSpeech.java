@@ -1,7 +1,6 @@
 package dev.realwalkers;
 
 import angelgate.Gate;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.*;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -22,10 +21,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 public final class DivineCouncilSpeech extends SavedData {
     static final Factory<DivineCouncilSpeech> FACTORY=new Factory<>(DivineCouncilSpeech::new,DivineCouncilSpeech::read,null);
-    private static final int TEXT_LIMIT=96,ROLL_CALL=100,PLAYER_TURN=250,NPC_LINE=95,PLAYER_LINE=95;
+    private static final int TEXT_LIMIT=96,ROLL_CALL=100,PLAYER_TURN=250,NPC_LINE=95;
     private static final String BUBBLE="godone_divine_floor_bubble";
     private final List<DivineMeeting.Seat> turns=new ArrayList<>();
     private long meeting,deadline;
+    private boolean composing;
     private int cursor;
     private String line="";
     private UUID bubble;
@@ -96,7 +96,7 @@ public final class DivineCouncilSpeech extends SavedData {
     }
     private DivineMeeting.Seat next(){return cursor<turns.size()?turns.get(cursor):null;}
     private void advance(ServerLevel heaven){
-        despawn(heaven);cursor++;deadline=0;line="";setDirty();
+        despawn(heaven);cursor++;deadline=0;composing=false;line="";setDirty();
     }
     private static String prepared(String deity){
         if(DivineOffices.ANGEL_ID.equals(deity))return "会议开始。请各席依次发言。";
@@ -104,7 +104,7 @@ public final class DivineCouncilSpeech extends SavedData {
         return "本席已到。请记录今日议程。";
     }
     private void reset(ServerLevel heaven){
-        despawn(heaven);turns.clear();meeting=0;deadline=0;cursor=0;line="";opened=false;setDirty();
+        despawn(heaven);turns.clear();meeting=0;deadline=0;composing=false;cursor=0;line="";opened=false;setDirty();
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         var s=e.getServer();
@@ -129,12 +129,19 @@ public final class DivineCouncilSpeech extends SavedData {
         if(floor.deadline==0){
             floor.deadline=now+(actor instanceof ServerPlayer?PLAYER_TURN:NPC_LINE);
             if(actor instanceof ServerPlayer p){
-                p.displayClientMessage(Component.literal("轮到你发言：/council speak <发言>  或  /council pass"),true);
+                DivineLawMenu.offer(p);
             }else {floor.line=prepared(current.deity());DivineLawCouncil.npcSuggestion(s,current);}
             floor.setDirty();
             System.out.println("GODONE_DIVINE_FLOOR deity="+current.deity()+" office="+(current.office()+1)+" proxy="+current.proxy().id());
         }
         if(!floor.line.isBlank())floor.show(heaven,actor,floor.line);
+    }
+    static void reserveProposalTime(ServerPlayer p){
+        var s=p.getServer();if(s==null)return;
+        var state=get(s);
+        if(state.composing||currentSpeaker(s).map(a->!a.proxy().id().equals(p.getUUID())).orElse(true))return;
+        state.composing=true;state.deadline=Math.max(state.deadline,DivineMeeting.clock(s)+900);
+        state.setDirty();
     }
     static int submit(ServerPlayer p,String line,boolean pass){
         var s=p.getServer();if(s==null)return 0;
@@ -146,11 +153,8 @@ public final class DivineCouncilSpeech extends SavedData {
             !status.line.isEmpty()||!current.proxy().player()||!current.proxy().id().equals(p.getUUID())||present(here,m,current)!=p){
             p.displayClientMessage(Component.literal("你没有当前发言权。"),true);return 0;
         }
-        if(pass){status.advance(here);return 1;}
-        var text=clean(line);
-        if(text.isBlank()){p.displayClientMessage(Component.literal("发言不能为空。"),true);return 0;}
-        status.line=text;status.deadline=now+PLAYER_LINE;status.setDirty();
-        return 1;
+        if(!pass)return 0;
+        status.advance(here);return 1;
     }
     @SubscribeEvent public static void reloadDisplay(EntityJoinLevelEvent e){
         if(!(e.getLevel() instanceof ServerLevel l)||!(e.getEntity() instanceof Display.TextDisplay d)||
@@ -161,13 +165,11 @@ public final class DivineCouncilSpeech extends SavedData {
     }
     @SubscribeEvent public static void commands(RegisterCommandsEvent e){
         e.getDispatcher().register(Commands.literal("council")
-            .then(Commands.literal("speak").then(Commands.argument("statement",StringArgumentType.greedyString())
-                .executes(c->submit(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"statement"),false))))
             .then(Commands.literal("pass").executes(c->submit(c.getSource().getPlayerOrException(),"",true))));
     }
     static DivineCouncilSpeech read(CompoundTag n,HolderLookup.Provider ignored){
         var d=new DivineCouncilSpeech();d.meeting=n.getLong("Meeting");d.deadline=n.getLong("Deadline");
-        d.line=clean(n.getString("Line"));d.opened=n.getBoolean("Opened");
+        d.line=clean(n.getString("Line"));d.opened=n.getBoolean("Opened");d.composing=n.getBoolean("Composing");
         if(n.hasUUID("Bubble"))d.bubble=n.getUUID("Bubble");
         var used=new HashSet<Integer>();
         for(var raw:n.getList("Turns",Tag.TAG_COMPOUND)){
@@ -180,7 +182,7 @@ public final class DivineCouncilSpeech extends SavedData {
     }
     @Override public CompoundTag save(CompoundTag n,HolderLookup.Provider ignored){
         n.putLong("Meeting",meeting);n.putLong("Deadline",deadline);n.putInt("Cursor",cursor);
-        n.putString("Line",line);n.putBoolean("Opened",opened);if(bubble!=null)n.putUUID("Bubble",bubble);
+        n.putString("Line",line);n.putBoolean("Opened",opened);if(composing)n.putBoolean("Composing",true);if(bubble!=null)n.putUUID("Bubble",bubble);
         var list=new ListTag();
         for(var row:turns){var t=new CompoundTag();t.putInt("Office",row.office());t.putString("Deity",row.deity());
             t.putUUID("Proxy",row.proxy().id());t.putBoolean("Player",row.proxy().player());list.add(t);}

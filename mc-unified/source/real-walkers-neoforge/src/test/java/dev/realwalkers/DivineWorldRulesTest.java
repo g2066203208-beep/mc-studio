@@ -1,0 +1,42 @@
+package dev.realwalkers;
+
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import static dev.realwalkers.DivineWorldRules.*;
+import static dev.realwalkers.DivineWorldRules.PopulationMode.*;
+
+public final class DivineWorldRulesTest {
+    private static final ResourceLocation PIG=ResourceLocation.parse("minecraft:pig"), SHEEP=ResourceLocation.parse("minecraft:sheep"),
+        WORLD=ResourceLocation.parse("minecraft:overworld"), HEAVEN=ResourceLocation.parse("angel_cloud_gate:heaven");
+    static void check(boolean yes,String what){if(!yes)throw new AssertionError(what);}
+    public static void main(String[] args){
+        var index=new Index();
+        var prevent=new PopulationRule(PIG,WORLD,PREVENT);
+        var purge=new PopulationRule(PIG,ALL,PURGE);
+        var restore=new PopulationRule(PIG,HEAVEN,RESTORE);
+        index.append(prevent,0);
+        check(index.blocks(PIG,WORLD,false)&&!index.blocks(PIG,WORLD,true),"prevent new, keep existing");
+        check(!index.blocks(PIG,HEAVEN,false)&&!index.blocks(SHEEP,WORLD,false),"respect dimension and entity");
+        index.append(purge,1);
+        check(index.blocks(PIG,WORLD,false)&&index.blocks(PIG,WORLD,true)&&index.blocks(PIG,HEAVEN,true),"purge covers old and new");
+        index.append(restore,2);
+        check(!index.blocks(PIG,HEAVEN,false)&&index.blocks(PIG,WORLD,true),"local repeal overrides global only in the chosen dimension");
+        index.append(purge,3);
+        check(index.blocks(PIG,HEAVEN,true),"later matching voted law wins");
+        try{new PopulationRule(ResourceLocation.parse("minecraft:player"),ALL,PURGE);throw new AssertionError("unregistered type allowed");}
+        catch(IllegalArgumentException expected){}
+        var author=UUID.randomUUID(); var voter=UUID.randomUUID();
+        var b=new DivineLawCouncil.Ballot(UUID.randomUUID(),author,"angel",prevent.preview(),DivineLawCouncil.Motion.CUSTOM,
+            1234,1240,1840,List.of(new DivineLawCouncil.Elector("dragon",voter,true,1)));
+        var d=new DivineLawCouncil();d.active=b;b.rule=prevent;
+        check(d.laws.isEmpty(),"pending ballot has no world effect");
+        check(b.vote(voter,DivineLawCouncil.Vote.YES)&&b.outcome(1245)==DivineLawCouncil.Outcome.PASSED,"strict majority required");
+        d.laws.add(new DivineLawCouncil.Law(b.id,b.text,b.deity,1,0,0,1,1245,prevent));
+        var read=DivineLawCouncil.load(d.save(new CompoundTag(),null),null);
+        check(prevent.equals(read.laws.getFirst().rule())&&prevent.equals(read.active.rule),"typed effect survives NBT persist");
+        check(PopulationRule.load(new CompoundTag())==null,"old prose deeds are not executable");
+        System.out.println("DIVINE_WORLD_RULES_PASS spawn gate, loaded guidance, scope, priority, repeal, genuine ballot and persistence");
+    }
+}
