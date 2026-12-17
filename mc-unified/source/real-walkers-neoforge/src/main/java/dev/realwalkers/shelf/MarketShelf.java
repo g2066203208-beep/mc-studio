@@ -35,19 +35,23 @@ public final class MarketShelf extends BaseEntityBlock {
  public static MarketShelf BLOCK;
  public static BlockEntityType<Shelf> TYPE;
  public static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
+ public static final BooleanProperty JOINED_ABOVE=BooleanProperty.create("joined_above");
  public static final MapCodec<MarketShelf> CODEC=simpleCodec(MarketShelf::new);
  private static final VoxelShape OUTLINE=Shapes.block();
  private static final int[][] FRAME={
   {0,0,0,2,16,16},{14,0,0,16,16,16},{2,2,0,14,3,16},
   {2,9,0,14,10,16},{2,15,0,14,16,16},{2,3,7,14,15,9}};
- private static final VoxelShape NORTH_SOUTH=shape(false), EAST_WEST=shape(true);
- private static VoxelShape shape(boolean turn){
+ private static final VoxelShape NORTH_SOUTH=shape(false,false), EAST_WEST=shape(true,false), NORTH_SOUTH_JOIN=shape(false,true), EAST_WEST_JOIN=shape(true,true);
+ private static VoxelShape shape(boolean turn,boolean joined){
   VoxelShape all=Shapes.empty();
-  for(int[] b:FRAME)all=Shapes.or(all,turn?Block.box(b[2],b[1],b[0],b[5],b[4],b[3]):Block.box(b[0],b[1],b[2],b[3],b[4],b[5]));
+  for(int[] b:FRAME){
+   if(joined&&b[1]==15)continue;
+   all=Shapes.or(all,turn?Block.box(b[2],b[1],b[0],b[5],b[4],b[3]):Block.box(b[0],b[1],b[2],b[3],b[4],b[5]));
+  }
   return all;
  }
  static final int SLOTS=12;
- MarketShelf(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH));}
+ MarketShelf(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH).setValue(JOINED_ABOVE,false));}
  @SubscribeEvent public static void register(RegisterEvent e){
   e.register(Registries.BLOCK,ID,()->BLOCK=new MarketShelf(Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()));
   e.register(Registries.ITEM,ID,()->new BlockItem(BLOCK,new Item.Properties()));
@@ -55,12 +59,18 @@ public final class MarketShelf extends BaseEntityBlock {
  }
  @Override protected MapCodec<? extends BaseEntityBlock> codec(){return CODEC;}
  @Override protected RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING);}
- @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,JOINED_ABOVE);}
+ @Override public BlockState getStateForPlacement(BlockPlaceContext c){return withAbove(defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite()),c.getLevel().getBlockState(c.getClickedPos().above()));}
+ static BlockState withAbove(BlockState s,BlockState above){
+  return s.setValue(JOINED_ABOVE,above.is(BLOCK)&&above.getValue(FACING).getAxis()==s.getValue(FACING).getAxis());
+ }
+ @Override protected BlockState updateShape(BlockState s,Direction side,BlockState other,LevelAccessor l,BlockPos p,BlockPos neighbor){
+  return side==Direction.UP?withAbove(s,other):super.updateShape(s,side,other,l,p,neighbor);
+ }
  @Override protected BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
  @Override protected BlockState mirror(BlockState s,Mirror m){return s.rotate(m.getRotation(s.getValue(FACING)));}
  @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return OUTLINE;}
- @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return s.getValue(FACING).getAxis()==Direction.Axis.X?EAST_WEST:NORTH_SOUTH;}
+ @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return s.getValue(FACING).getAxis()==Direction.Axis.X?(s.getValue(JOINED_ABOVE)?EAST_WEST_JOIN:EAST_WEST):(s.getValue(JOINED_ABOVE)?NORTH_SOUTH_JOIN:NORTH_SOUTH);}
  @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> t){
   return l.isClientSide?null:createTickerHelper(t,TYPE,NativeShelfRefill::tick);
  }

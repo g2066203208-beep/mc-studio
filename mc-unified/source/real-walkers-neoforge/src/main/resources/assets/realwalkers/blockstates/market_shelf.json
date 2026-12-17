@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,joined_above=false": {
       "model": "realwalkers:block/market_shelf"
     },
-    "facing=east": {
+    "facing=north,joined_above=true": {
+      "model": "realwalkers:block/market_shelf_joined"
+    },
+    "facing=east,joined_above=false": {
       "model": "realwalkers:block/market_shelf",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,joined_above=true": {
+      "model": "realwalkers:block/market_shelf_joined",
+      "y": 90
+    },
+    "facing=south,joined_above=false": {
       "model": "realwalkers:block/market_shelf",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,joined_above=true": {
+      "model": "realwalkers:block/market_shelf_joined",
+      "y": 180
+    },
+    "facing=west,joined_above=false": {
       "model": "realwalkers:block/market_shelf",
+      "y": 270
+    },
+    "facing=west,joined_above=true": {
+      "model": "realwalkers:block/market_shelf_joined",
       "y": 270
     }
   }
