@@ -58,11 +58,18 @@ public final class AbyssVeilClient {
   long ms=Util.getMillis()-start;
   if(mc.getConnection()==null||ms>18000||stage==AbyssVeilPacket.REVEAL&&ms>7800)receive(AbyssVeilPacket.CANCEL);
  }
- @SubscribeEvent(priority=EventPriority.LOWEST) static void hud(RenderGuiEvent.Post e){paint(e.getGuiGraphics());}
+ public static void renderFinal(){
+  if(stage==0)return;
+  var mc=Minecraft.getInstance();
+  var g=new GuiGraphics(mc,mc.renderBuffers().bufferSource());
+  g.pose().pushPose();g.pose().translate(0,0,5000);
+  paint(g);
+  g.pose().popPose();g.flush();
+ }
  // Preserve the native screen's tick and readiness logic; never render its vanilla text or texture on this entry.
  @SubscribeEvent(priority=EventPriority.HIGHEST) static void screen(ScreenEvent.Render.Pre e){
   if(!mixActive()||!(e.getScreen() instanceof ReceivingLevelScreen))return;
-  e.setCanceled(true);paint(e.getGuiGraphics());
+  e.setCanceled(true);
  }
  private static void paint(GuiGraphics g){
   if(stage==0)return;
@@ -85,7 +92,7 @@ public final class AbyssVeilClient {
   if(stage==AbyssVeilPacket.REVEAL)logo(g,ms);
  }
  private static void logo(GuiGraphics g,long ms){
-  int y=g.guiHeight()/3, scale=g.guiWidth()<350?2:3;
+  int y=g.guiHeight()*52/100, scale=g.guiWidth()<350?2:3;
   int x=g.guiWidth()-28-17*scale;
   int alpha=(int)(255*ease(clamp((ms-120)/550d))*(1-ease(clamp((ms-6600)/1050d))));
   if(alpha<8)return;
@@ -111,6 +118,7 @@ public final class AbyssVeilClient {
    float angle=(float)(ms*.0015);
    boolean gold=which==1,lit=(col-2)*Math.cos(angle)+(row-3)*Math.sin(angle)>.5;
    int c=alpha<<24|(gold?(lit?0xffd676:(row>4?0xb87b28:rgb)):rgb);
+   g.fill(px+1,py+1,px+s+1,py+s+1,alpha<<24|0x241a19);
    g.fill(px,py,px+s,py+s,c);
    if(out>0&&hash%6==0){
     int drift=1+(int)(out*6),spark=(int)(alpha*(1-out)*.68);

@@ -9,6 +9,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -24,11 +25,13 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 final class AbyssMudTransit {
  static final int SOURCE_TICKS=62,FIRST_ROOF_TICKS=116;
  private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
+ private static final TicketType<ChunkPos> RESTORE=TicketType.create("godone_abyss_mud_restore",Comparator.comparingLong(ChunkPos::toLong));
  private static final Map<MinecraftServer,Map<UUID,Run>> RUNS=new WeakHashMap<>();
  private record Run(long start,Vec3 safe){}
  private static final class Journal extends SavedData{
   static final Factory<Journal> F=new Factory<>(Journal::new,Journal::load,null);
   final Map<BlockPos,BlockState> original=new HashMap<>();
+  final Set<ChunkPos> held=new HashSet<>();
   static Journal load(CompoundTag n,HolderLookup.Provider p){
    var j=new Journal();var blocks=p.lookupOrThrow(Registries.BLOCK);
    for(var v:n.getList("Changes",Tag.TAG_COMPOUND)){
@@ -63,12 +66,22 @@ final class AbyssMudTransit {
   }
   return cells;
  }
+ private static void hold(ServerLevel l,Journal j,BlockPos pos){
+  var c=new ChunkPos(pos);if(j.held.add(c))l.getChunkSource().addRegionTicket(RESTORE,c,1,c);
+ }
  private static void release(ServerLevel l,Journal j,Set<BlockPos> occupied){
+  j.original.keySet().forEach(p->hold(l,j,p));
   var it=j.original.entrySet().iterator();
   while(it.hasNext()){
    var e=it.next();var p=e.getKey();if(occupied.contains(p)||!l.hasChunkAt(p))continue;
    if(l.getBlockState(p).is(GodoneAbyss.mudBlock()))l.setBlock(p,e.getValue(),FLAGS);
    it.remove();j.setDirty();
+  }
+  var active=new HashSet<ChunkPos>();
+  j.original.keySet().forEach(p->active.add(new ChunkPos(p)));
+  for(var hold=j.held.iterator();hold.hasNext();){
+   var c=hold.next();
+   if(!active.contains(c)){l.getChunkSource().removeRegionTicket(RESTORE,c,1,c);hold.remove();}
   }
  }
  private static void reset(LivingEntity p,Run r){
@@ -97,7 +110,7 @@ final class AbyssMudTransit {
    for(var pos:cells){
     var old=l.getBlockState(pos);
     if(terrain(old)&&j.original.size()<128&&!j.original.containsKey(pos)){
-     j.original.put(pos,old);j.setDirty();
+     hold(l,j,pos);j.original.put(pos,old);j.setDirty();
      if(!l.setBlock(pos,GodoneAbyss.mudBlock().defaultBlockState(),FLAGS)){j.original.remove(pos);j.setDirty();}
     }
    }
@@ -115,6 +128,9 @@ final class AbyssMudTransit {
  @SubscribeEvent public static void stopping(ServerStoppingEvent event){
   var s=event.getServer();var l=s.overworld();var runs=RUNS.remove(s);
   if(runs!=null)runs.forEach((id,run)->{if(l.getEntity(id) instanceof LivingEntity p)reset(p,run);});
-  if(GodoneAbyss.mudBlock()!=null)release(l,journal(l),Set.of());
+  if(GodoneAbyss.mudBlock()!=null){
+   var j=journal(l);for(var pos:j.original.keySet())l.getChunkAt(pos);
+   release(l,j,Set.of());
+  }
  }
 }

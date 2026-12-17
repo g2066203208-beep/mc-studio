@@ -289,6 +289,8 @@ public final class GodoneAbyss {
   if(!(move instanceof LivingEntity passenger)||passenger.level()!=dark)return false;
   passenger.getPersistentData().putLong(FALL,dark.getGameTime()+850);passenger.fallDistance=0;
   passenger.getPersistentData().putLong("GodoneAbyssRoofStart",dark.getGameTime());
+  passenger.getPersistentData().putBoolean("GodoneAbyssRoofGravity",passenger.isNoGravity());
+  passenger.setNoGravity(true);tether(passenger,-1);
   var uuid=passenger.getUUID();
   if(passenger instanceof ServerPlayer player){
    boolean first=!player.getPersistentData().getBoolean("GodoneAbyssSeenEntry");
@@ -301,15 +303,16 @@ public final class GodoneAbyss {
   if(!(event.getEntity() instanceof LivingEntity p)||!(p.level() instanceof ServerLevel l)||l.dimension()!=REALM)return;
   var tag=p.getPersistentData();if(!tag.contains(FALL))return;
   if(p.onGround()&&p.getY()<FLOOR+3){
+   if(tag.contains("GodoneAbyssRoofStart"))endRoof(p);
    tag.remove(FALL);p.removeEffect(MobEffects.DARKNESS);
    if(p instanceof ServerPlayer player)announce(player,"你落在了黑塔城外。进城找猎人，天使币在这里换不到东西。");
    return;
   }
-  if(l.getGameTime()>tag.getLong(FALL)){tag.remove(FALL);return;}
+  if(l.getGameTime()>tag.getLong(FALL)){tag.remove(FALL);if(tag.contains("GodoneAbyssRoofStart"))endRoof(p);return;}
   p.fallDistance=0;
   if(tag.contains("GodoneAbyssRoofStart")){
    if(p.getY()+p.getEyeHeight()<242.96){
-    tag.remove("GodoneAbyssRoofStart");
+    endRoof(p);
     if(p instanceof ServerPlayer player){
      boolean first=!tag.getBoolean("GodoneAbyssSeenEntry");
      tag.putBoolean("GodoneAbyssSeenEntry",true);
@@ -320,9 +323,13 @@ public final class GodoneAbyss {
     int duration=first?AbyssMudTransit.FIRST_ROOF_TICKS:46;
     double elapsed=l.getGameTime()-tag.getLong("GodoneAbyssRoofStart");
     double want=(DROP_Y-.35)+(242.80-p.getEyeHeight()-(DROP_Y-.35))*Math.clamp((elapsed+1)/duration,0,1);
-    p.setDeltaMovement(0,Math.clamp(want-p.getY(),-.30,-.012),0);p.hurtMarked=true;
+    p.setDeltaMovement(0,Math.clamp(want-p.getY(),-.18,0),0);p.hurtMarked=true;
    }
   }
+ }
+ private static void endRoof(LivingEntity p){
+  var tag=p.getPersistentData();p.setNoGravity(tag.getBoolean("GodoneAbyssRoofGravity"));
+  tag.remove("GodoneAbyssRoofGravity");tag.remove("GodoneAbyssRoofStart");tether(p,0);
  }
  @SubscribeEvent public static void landing(LivingFallEvent e){
   if(e.getEntity().level() instanceof ServerLevel l&&l.dimension()==REALM&&e.getEntity().getPersistentData().getLong(FALL)>l.getGameTime())e.setDamageMultiplier(0);
@@ -536,6 +543,7 @@ public final class GodoneAbyss {
  @SubscribeEvent public static void leave(PlayerEvent.PlayerLoggedOutEvent e){
   if(!(e.getEntity() instanceof ServerPlayer p))return;
   var s=p.getServer();if(s==null)return;
+  if(p.getPersistentData().contains("GodoneAbyssRoofStart"))endRoof(p);
   var live=LIVE.get(s);if(live==null)return;
   var h=live.hunts.remove(p.getUUID());
   var over=s.overworld();if(h!=null)endHunt(over,h,over.getEntity(h.mob),p,"logout",over.getGameTime());
