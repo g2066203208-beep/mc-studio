@@ -146,6 +146,7 @@ public final class NaturalCityDistrict {
         final Map<String,Integer> housingRejections=new TreeMap<>();
         boolean supplemented;
         final boolean regional;
+        boolean beforeLogin;
         int visited;
         List<Road> roads;List<Lot> lots;Cell hub;int i,j,k,wait,roadBlocks,wideRoadBlocks;String status="SURVEY";
         Job(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos anchor,Map<Place,Integer> previous,boolean regional){
@@ -167,6 +168,8 @@ public final class NaturalCityDistrict {
             boolean ok=true;
             for(var q:cells){
                 var c=new ChunkPos(q.x(),q.z());if(held.add(c))l.getChunkSource().addRegionTicket(TICKET,c,0,c.toLong());
+                if(beforeLogin && l.getChunkSource().getChunkNow(c.x,c.z)==null)
+                    l.getChunk(c.x,c.z); // Main-server synchronous preparation; existing client ticks never take this path.
                 ok&=l.getChunkSource().getChunkNow(c.x,c.z)!=null;
             }
             if(!ok)wait++;return ok;
@@ -675,17 +678,20 @@ public final class NaturalCityDistrict {
         try{if(!job.step())return;}
         catch(Exception ex){job.status="STOPPED";LOG.error("GODONE_NATURAL_CITY_STOP {}",job.town,ex);}
         job.clear();RUNS.remove(s);
+        record(l,index,job);
+    }
+    private static void record(ServerLevel l,Index index,Job job){
         String proof=job.describe();
         var progress=index.progress.computeIfAbsent(job.town,k->new EnumMap<>(Place.class));job.placed.forEach((k,n)->progress.merge(k,n,Integer::sum));
         long sector=ChunkPos.asLong(job.target.x(),job.target.z());
-        if(job.regional&&job.visited*4>=job.scan.size()*3){
+        if(job.regional&&!job.beforeLogin&&job.visited*4>=job.scan.size()*3){
             index.surveyedSectors.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(sector);
             if(job.placed.getOrDefault(Place.HOUSING,0)>=4&&job.wideRoadBlocks>0)
                 index.builtSectors.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(sector);
         }
         // Do not certify a complete city from one prosperous district or unused territory alone.
         index.retry.put(job.town,l.getGameTime()+(job.placed.isEmpty()?220:780));
-        if(job.placed.isEmpty())index.tried.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(ChunkPos.asLong(job.target.x(),job.target.z()));
+        if(job.placed.isEmpty()&&!job.beforeLogin)index.tried.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(ChunkPos.asLong(job.target.x(),job.target.z()));
         if(!job.placed.isEmpty()&&!job.onRoad.isEmpty()){
             if(job.hub!=null)index.zones.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(ChunkPos.asLong(job.hub.x(),job.hub.z()));
             if(job.hub!=null)index.hubs.put(job.town,l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
@@ -693,6 +699,71 @@ public final class NaturalCityDistrict {
         }
         index.stats.put(job.town,proof+" cumulative="+progress);index.setDirty();
         LOG.info("GODONE_NATURAL_CITY_RESULT town={} {}",job.town,proof);
+    }
+
+    /**
+     * Called only when the natural realm atlas is first installed, inside ServerStartedEvent.
+     * Real roads and buildings use the same terrain/ownership checks as ordinary city growth.
+     * Do not visit 100 claims, or keep five districts held in memory at once.
+     */
+    public static void prepareBeforeEntry(ServerLevel l,List<TerritoryHundredPlan.Claim> claims){
+        if(!l.getServer().isSameThread()||!GodoneNaturalRealms.enabled(l))return;
+        Index index=data(l);
+        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(75);
+        var existing=SettlementMap.get(l).atlasClaims();
+        for(var proposed:claims){
+            String town=proposed.id();
+            if(GodoneNaturalRealms.patron(town).isBlank()||System.nanoTime()>=deadline)continue;
+            var claim=existing.stream().filter(c->c.id().equals(town)).findFirst().orElse(null);
+            if(claim==null||index.hubs.containsKey(town))continue;
+            BlockPos anchor=entryAnchor(l,claim);
+            if(anchor==null){LOG.info("GODONE_PRE_ENTRY_CITY town={} outcome=NO_DRY_APPROACH",town);continue;}
+            var job=new Job(l,claim,anchor,index.progress.getOrDefault(town,new EnumMap<>(Place.class)),true);
+            job.beforeLogin=true;
+            var localDeadline=Math.min(deadline,System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(14));
+            boolean finished=false;
+            try{
+                for(int step=0;step<420&&System.nanoTime()<localDeadline;step++){
+                    if(job.step()){finished=true;break;}
+                    if(job.hub!=null&&job.wideRoadBlocks>=32&&job.placed.getOrDefault(Place.TOWN_HALL,0)>0&&
+                        job.placed.getOrDefault(Place.HOUSING,0)>0){job.status="INITIAL_DISTRICT";break;}
+                }
+                if(!finished&&!job.status.equals("INITIAL_DISTRICT"))job.status="PRE_ENTRY_BUDGET";
+            }catch(Exception issue){
+                job.status="PRE_ENTRY_DEFERRED";
+                LOG.warn("GODONE_PRE_ENTRY_CITY failed for {}",town,issue);
+            }finally{job.clear();}
+            record(l,index,job);
+            boolean core=job.wideRoadBlocks>=32&&job.placed.getOrDefault(Place.TOWN_HALL,0)>0&&job.placed.getOrDefault(Place.HOUSING,0)>0;
+            if(!core&&index.hubs.containsKey(town)){index.resurvey.add(town);index.setDirty();}
+            LOG.info("GODONE_PRE_ENTRY_CITY town={} initialCore={} {}",town,core,job.describe());
+        }
+    }
+    private static BlockPos entryAnchor(ServerLevel l,TerritoryHundredPlan.Claim claim){
+        var generator=l.getChunkSource().getGenerator();
+        var random=l.getChunkSource().randomState();
+        var spawn=l.getSharedSpawnPos();
+        int ox=claim.id().equals("realm_001")?spawn.getX()>>4:claim.centerX()>>4;
+        int oz=claim.id().equals("realm_001")?spawn.getZ()>>4:claim.centerZ()>>4;
+        ox=Math.max(claim.minX()+2,Math.min(claim.maxX()-2,ox));
+        oz=Math.max(claim.minZ()+2,Math.min(claim.maxZ()-2,oz));
+        BlockPos best=null;int smallest=Integer.MAX_VALUE;
+        for(int x=ox-6;x<=ox+6;x+=2)for(int z=oz-6;z<=oz+6;z+=2){
+            if(!claim.owns(x,z))continue;
+            int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE,wet=0,owned=0;
+            for(int dx=-2;dx<=2;dx+=2)for(int dz=-2;dz<=2;dz+=2){
+                if(!claim.owns(x+dx,z+dz))continue;
+                int bx=(x+dx)*16+8,bz=(z+dz)*16+8;owned++;
+                int dry=generator.getBaseHeight(bx,bz,Heightmap.Types.OCEAN_FLOOR_WG,l,random);
+                int top=generator.getBaseHeight(bx,bz,Heightmap.Types.WORLD_SURFACE_WG,l,random);
+                if(top-dry>1||top<l.getSeaLevel()-1){wet++;continue;}
+                low=Math.min(low,top);high=Math.max(high,top);
+            }
+            if(owned<8||wet>2||high==Integer.MIN_VALUE)continue;
+            int score=(high-low)*10+wet*22+Math.abs(x-ox)+Math.abs(z-oz);
+            if(score<smallest){smallest=score;best=new BlockPos(x*16+8,(low+high)/2,z*16+8);}
+        }
+        return best;
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent e){var r=RUNS.remove(e.getServer());if(r!=null)r.clear();}
 }

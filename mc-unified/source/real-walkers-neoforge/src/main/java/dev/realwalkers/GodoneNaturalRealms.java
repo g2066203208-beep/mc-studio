@@ -68,6 +68,8 @@ public final class GodoneNaturalRealms extends SavedData {
             // Existing maps keep their saved buildings and exact claim masks.
             var d=data(l);
             for(var site:claims)if(!patron(site.id()).isBlank())d.shape(l,site,true);
+            // Actual core construction, before play. Keep load bounded and never run against an existing atlas.
+            dev.realwalkers.territory.NaturalCityDistrict.prepareBeforeEntry(l,claims);
             l.getDataStorage().save();
             LOG.info("GODONE_NATURAL_REALMS_REGISTERED count={} fixed_surface_factions={} terrain={}",claims.size(),FactionTerritoryLocator.OVERWORLD.size(),l.getChunkSource().getGenerator().getClass().getSimpleName());
         }
