@@ -99,13 +99,27 @@ function windMaterial(mat,strength=.08){const m=mat.clone(),uniform={value:0};m.
  float sway=sin(uForestTime*1.13+wp.x*.37+wp.z*.22)+.4*sin(uForestTime*2.03+wp.z*.83);
  transformed.x+=sway*${strength.toFixed(4)}*min(1.5,windH*.19+.15);
  transformed.z+=cos(uForestTime*.91+wp.x*.32)*${(strength*.55).toFixed(4)}*min(1.5,windH*.19+.15);`);};m.customProgramCacheKey=()=>`forestwind-${strength}`;m.userData.windUniform=uniform;return m;}
-function needleTexture(){
- const size=32,pixels=new Uint8Array(size*size*4),palette=[0x3d6258,0x52796a,0x71917b,0x90aa8b].map(c=>new THREE.Color(c).convertLinearToSRGB());
+export function needleTexture(){
+ const size=32,pixels=new Uint8Array(size*size*4);
+ // Original directional needle packets: cool recesses, mossy body and muted
+ // warm growing tips. The texture is opaque; no alpha cards or extra passes.
+ const palette=[0x304c43,0x496d52,0x66865a,0x83995e,0xa5af75].map(c=>new THREE.Color(c).convertLinearToSRGB());
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  // Quiet, connected clusters describe a mass of needles at game scale.
-  // Repeated diagonal stitches became visual noise on every tiny triangle.
-  const n=smoothNoise(x/7,y/6,347)*.72+smoothNoise(x/3,y/3,151)*.28;
-  const band=n<.25?0:n<.46?1:n>.72?3:2;
+  const flank=Math.abs(y-15.5),side=y<16?0:1;
+  const n=smoothNoise(x/9,y/7,347)*.72+smoothNoise(x/4,y/4,151)*.28;
+  let band=n<.29?0:n<.48?1:n>.72?3:2;
+  // Short, staggered packets project from the woody axis instead of
+  // painting random green blotches over a broad leaf.
+  const packetX=x-Math.floor(flank*.55)+side*3;
+  const packet=Math.floor(packetX/8),phase=packetX-packet*8;
+  const width=5+Math.floor(hash(packet,side,149)*6);
+  const start=2+Math.floor(hash(packet,side,193)*3);
+  if(flank>=start&&flank<start+width){
+   if(phase===0||phase===1)band=Math.max(0,band-1);
+   if(phase===2||phase===3)band=Math.min(3,band+1);
+   if(phase===4&&flank>start+width-3&&hash(packet,side,283)>.54)band=4;
+  }
+  if(flank<1.6&&x<25)band=Math.min(band,1);
   const c=palette[band],i=(y*size+x)*4;pixels.set([c.r*255,c.g*255,c.b*255,255],i);
  }
  return dataTexture(pixels,size,true);
@@ -138,38 +152,38 @@ function markLocalSurvivor(actor){
   m.stencilFail=m.stencilZFail=THREE.KeepStencilOp;m.stencilZPass=THREE.ReplaceStencilOp;
  });
 }
-// A short, full bough with three stepped needle shoulders and a deep underside. The previous
-// three metre-long tetrahedral sprays read as knife blades from the game camera.
-// Returning each shoulder toward the branch axis separates short needle groups;
-// a continuously wide rim looked like one giant broad leaf in the actual camera.
-// Both LODs preserve the full outer whorls and tree extent. Low simplifies the
-// perimeter and omits one interior bough in each of the three middle whorls.
+// Each bough is two staggered, closed needle packets on one woody axis.
+// This replaces the single broad polygon leaf seen in the actual forest review.
+// Both tiers share the same extrema; high adds inward notches, not a larger
+// silhouette. The texture repeats per packet instead of stretching across a bough.
 function needleFan(seed,lod=false){
  const r=random(seed),positions=[],uv=[],colors=[];
  const shoulder=.96+r()*.08,skew=(r()-.5)*.05;
- const contour=lod?
-  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[1.32,0],[.70,.39],[.53,.17],[.30,.30]]:
-  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[.83,-.20],[1.10,-.28],
-   [1.32,0],[1.07,.26],[.88,.19],[.70,.39],[.53,.17],[.30,.30]];
- const points=contour.map(([x,z])=>[x,-.045-Math.max(0,x-.65)*.11,z*shoulder+skew]);
- const top=[.59,.38,skew],bottom=[.62,-.26,skew];
  const topTint=new THREE.Color(0xe8eedc),sideTint=new THREE.Color(0xd3e3d4),shadeTint=new THREE.Color(0xb2cac1);
- const tri=(a,b,c,color)=>{
-  for(const p of[a,b,c]){
-   positions.push(...p);uv.push(p[0]/1.32,.5+(p[2]-skew)/(1.05*shoulder));
-   colors.push(color.r,color.g,color.b);
+ const packets=[
+  {rim:[[.04,-.02],[.37,-.36],[.82,-.14],[.38,.055]],center:[.40,-.12],crest:.30,belly:-.24},
+  {rim:[[.48,.045],[.89,-.045],[1.32,.05],[.93,.35]],center:[.91,.12],crest:.27,belly:-.23}
+ ];
+ const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+ for(const packet of packets){
+  const rim=packet.rim.map(([x,z])=>[x,-.045-Math.max(0,x-.65)*.11,z*shoulder+skew]);
+  const [cx,cz]=packet.center,top=[cx,packet.crest,cz*shoulder+skew],bottom=[cx,packet.belly,cz*shoulder+skew];
+  const hub=mix(top,bottom,.5);
+  // Interior notches lie inside the shared hull, so switching tier cannot
+  // change the packet's outer bounds or expose a different tree silhouette.
+  const notch=(a,b)=>mix(mix(a,b,.55),hub,.20);
+  const contour=lod?rim:[rim[0],rim[1],notch(rim[1],rim[2]),rim[2],notch(rim[2],rim[3]),rim[3]];
+  const x0=rim[0][0],x1=rim[2][0],z0=Math.min(...rim.map(p=>p[2])),z1=Math.max(...rim.map(p=>p[2]));
+  const tri=(a,b,c,color)=>{
+   for(const p of [a,b,c]){
+    positions.push(...p);uv.push((p[0]-x0)/(x1-x0),(p[2]-z0)/(z1-z0));colors.push(color.r,color.g,color.b);
+   }
+  };
+  for(let j=0;j<contour.length;j++){
+   const a=contour[j],b=contour[(j+1)%contour.length];
+   tri(top,b,a,j<contour.length/2?topTint:sideTint);
+   tri(bottom,a,b,shadeTint);
   }
- };
- for(let j=0;j<points.length;j++){
-  const next=points[(j+1)%points.length];
-  const tint=j<6?topTint:sideTint;
-  if(!lod&&(j===1||j===5)){
-   // Small ridges give the near and terminal needle groups their own mass.
-   // They stay below the main crest; neither is a long, thin needle triangle.
-   const p=points[j],crest=[(top[0]+next[0]+p[0])/3,(top[1]+next[1]+p[1])/3+.10,(top[2]+next[2]+p[2])/3];
-   tri(top,next,crest,tint);tri(next,p,crest,tint);tri(p,top,crest,tint);
-  }else tri(top,next,points[j],tint);
-  tri(bottom,points[j],next,shadeTint);
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
 }
@@ -187,13 +201,19 @@ export function buildTreePrototype(seed,variant,lod=false){
  if(variant===0){
   const fan=needleFan(seed,lod),layers=5;
   for(let layer=0;layer<layers;layer++){
-   const t=layer/(layers-1),y=3.05+t*3.30+(r()-.5)*.14,reach=Math.pow(1-t,.78)*1.65+.38,offset=layer*2.399+r()*.35;
+   // Open the playable ground below the crown. Preserve the leader and
+   // the tree's solid trunk/collision; shorten the longest lower branches.
+   const t=layer/(layers-1),y=3.52+t*2.83+(r()-.5)*.14,reach=Math.pow(1-t,.78)*1.36+.38,offset=layer*2.399+r()*.35;
    for(let j=0;j<4;j++){
     const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.90+r()*.20),pitch=-.035+(r()-.5)*.10,width=.93+r()*.16;
     // Raised live branches leave a readable trunk beneath five open whorls.
     // A bough's length/width is about 2:1, rather than the old 9:1 sprays.
     if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.82,y-.12,Math.sin(a)*L*.82],.045*(1-t)+.012,.008);
-    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.50*width,0,-a,pitch));
+    // Keep the shorter upper whorls compact in every dimension. A fixed
+    // vertical floor made the two short packets tall, knife-like solids.
+    // The same length-dependent cap in both LODs preserves their outline.
+    const packetHeight=Math.min(.72+L*.14,.95*L);
+    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,packetHeight,L*.47*width,0,-a,pitch));
    }
   }
   // One compact vertical crown joins the final whorl to the living leader.
@@ -217,6 +237,83 @@ function chunkedInstances(parent,geo,mat,placements,shadows=false,range=36){
  for(const p of placements){const x=p.matrix.elements[12],z=p.matrix.elements[14],key=Math.floor(x/size)+','+Math.floor(z/size);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(p);}
  const meshes=[];for(const [key,items]of cells){const [x,z]=key.split(',').map(Number),m=instance(parent,geo,mat,items,shadows);m.userData.forestCell={x:(x+.5)*size,z:(z+.5)*size,range,lowRange:range>=40?28:range>=35?26:range===22?17:range===25?19:18};m.userData.nativeGeometry=geo;m.userData.nativeMaterial=mat;m.userData.nativeCount=m.count;m.userData.role='vegetation';meshes.push(m);}return meshes;
 }
+// Scatter only on vertices shared by the high and low horizon meshes. This
+// keeps the roots planted on the actual rendered heightfield at either tier.
+// The apron is view-only; it never mutates the authority's tree or obstacle list.
+export function horizonTreePlacements(world,geometry){
+ const p=geometry.attributes.position,hw=world.width*SCALE/2,hd=world.height*SCALE/2;
+ const candidates=new Map(),seed=world.seed+831;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),outside=Math.max(Math.abs(x)-hw,Math.abs(z)-hd);
+  if(outside<5||outside>25)continue;
+  const ix=Math.round(x*1000),iz=Math.round(z*1000),key=ix+','+iz;
+  if(!candidates.has(key))candidates.set(key,{x,y,z,ix,iz,order:hash(ix,iz,seed)});
+ }
+ const result=[],cells=new Map(),spacing=5.6;
+ for(const v of [...candidates.values()].sort((a,b)=>a.order-b.order||a.ix-b.ix||a.iz-b.iz)){
+  const cx=Math.floor(v.x/spacing),cz=Math.floor(v.z/spacing);
+  let close=false;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const q of cells.get((cx+dx)+','+(cz+dz))||[]){
+   if(Math.hypot(v.x-q.x,v.z-q.z)<spacing)close=true;
+  }
+  if(close)continue;
+  const key=cx+','+cz,list=cells.get(key)||[];list.push(v);cells.set(key,list);
+  result.push({x:v.x,y:v.y,z:v.z,scale:.76+hash(v.ix,v.iz,seed+91)*.44,
+   yaw:hash(v.ix,v.iz,seed+193)*TAU,tint:Math.floor(hash(v.ix,v.iz,seed+271)*4)});
+  if(result.length>=128)break;
+ }
+ return result;
+}
+// A closed, low-cost spruce silhouette: six downturned branches in each of
+// three whorls, rather than billboard trees or an opaque green wall.
+function horizonNeedles(){
+ const points=[],uv=[],colors=[],tints=[0x9dae87,0xd8e5be,0xb0c6a8].map(c=>new THREE.Color(c));
+ const emit=(a,b,c,tint,coords)=>{
+  for(const [i,v] of [a,b,c].entries()){points.push(...v);uv.push(...coords[i]);colors.push(tint.r,tint.g,tint.b);}
+ };
+ for(let layer=0;layer<3;layer++){
+  const y=3.15+layer*1.12,reach=1.38-layer*.36,angle=layer*.61;
+  const rim=Array.from({length:12},(_,i)=>{
+   const a=angle+i*TAU/12,tip=i%2===0,r=reach*(tip?1:.51);
+   return [Math.cos(a)*r,y+(tip?-.24:.08),Math.sin(a)*r];
+  });
+  const top=[0,y+1.13,0],bottom=[0,y-.39,0];
+  for(let i=0;i<12;i++){
+   const j=(i+1)%12,a=rim[i],b=rim[j],u=i%2===0?[1,.5]:[.46,.14],v=j%2===0?[1,.5]:[.46,.86];
+   emit(top,b,a,tints[layer%2+1],[[0,.5],v,u]);
+   emit(bottom,a,b,tints[0],[[0,.5],u,v]);
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
+}
+function makeHorizonForest(group,world,mats,needleMap){
+ const apron=group.getObjectByName('forest-horizon-apron'),ground=apron?.getObjectByName('horizon-heightfield');
+ if(!ground)return;
+ const placements=horizonTreePlacements(world,ground.userData.lowGeometry);
+ if(!placements.length)return;
+ const forest=new THREE.Group();forest.name='horizon-woodland';apron.add(forest);
+ const trunk=new THREE.CylinderGeometry(.045,.19,6.8,5,1);
+ trunk.translate(0,3.0,0); // foot extends below the shared terrain vertex
+ const needles=horizonNeedles(),leaf=new THREE.MeshLambertMaterial({map:needleMap,color:0xffffff,vertexColors:true});
+ const tints=[0xffffff,0xe3e8cb,0xc5d8d2,0xd9e1c5],sectors=[[],[],[],[]];
+ for(const t of placements){
+  const m=matrix(t.x,t.y,t.z,t.scale,t.scale,t.scale,0,t.yaw,0);
+  sectors[(t.x>=0?1:0)+(t.z>=0?2:0)].push({matrix:m,color:tints[t.tint]});
+ }
+ // Only four spatial batches of each material. No shadow caster, no stencil
+ // override and no distance-pop toggle; ordinary frustum culling handles them.
+ for(const items of sectors){
+  if(!items.length)continue;
+  const bark=instance(forest,trunk,mats.bark,items.map(t=>({matrix:t.matrix})),false);
+  const crown=instance(forest,needles,leaf,items,false);
+  bark.name='horizon-trunks';crown.name='horizon-needles';
+  bark.receiveShadow=crown.receiveShadow=false;
+ }
+}
 function makeForest(group,world,mats,wind){
  const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73),tints=[0xffffff,0xf0eee0,0xd3e6df,0xe5e9d5];
  for(const t of world.trees||[]){const kind=t.variant===4?2:t.variant===3?1:0,scale=.78+r()*.43,p=position(world,t.x,t.y);types[kind].push({matrix:matrix(p.x,p.y,p.z,scale,scale*(.9+r()*.2),scale,0,r()*TAU,0),color:tints[Math.floor(r()*tints.length)]});}
@@ -225,10 +322,41 @@ function makeForest(group,world,mats,wind){
   for(const m of chunkedInstances(group,p.bark,variant===1?mats.birch:mats.bark,trunks,true,42))m.userData.lowGeometry=low.bark;
   if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],true,36)){m.userData.lowGeometry=low.foliage;m.renderOrder=CANOPY_LEAF_ORDER;}}else{p.foliage.dispose();low.foliage.dispose();}
  }
+ makeHorizonForest(group,world,mats,leaf.map);
  return leaf;
 }
-export function terrainPalette(world){
- const size=512,data=new Uint8Array(size*size*4),litter=new Float32Array(size*size);
+// Jittered, coherent motifs in the 1024px atlas, not a parity/checkerboard.
+// Two small stamps per 8x8 region; each 2x2 macro tile retains >=2 base texels.
+export function terrainDetailMask(px,py,seed,set){
+ const cx=Math.floor(px/4),cy=Math.floor(py/4),lx=(px-cx*4)*2,ly=(py-cy*4)*2;
+ const h=hash(cx,cy,seed+701+set*83),v=hash(cx,cy,seed+947+set*31);
+ const flip=h<.5,ax=1+Math.floor(v*3),ay=1+Math.floor(hash(cx,cy,seed+1097)*3);
+ const bx=5+Math.floor(hash(cx,cy,seed+1511)*2),by=5+Math.floor(hash(cx,cy,seed+1811)*2);
+ const slope=[0,.5,-.5,1,-1][Math.min(4,Math.floor(h*5))];
+ const slope2=[-1,-.5,.5,1][Math.min(3,Math.floor(v*4))];
+ let mask=0,count=0;
+ const start=Math.min(3,Math.floor(hash(px,py,seed+2027)*4));
+ for(let k=0;k<4;k++){
+  const i=(start+k)&3,x=lx+(i&1),y=ly+(i>>1);
+  const u=x-ax,w=y-(flip?7-ay:ay),p=x-bx,q=y-(flip?7-by:by);
+  let hit;
+  if(set===3){
+   // Broken, tilted needles of varying direction, rather than alternating rows.
+   hit=(Math.abs(u)<=2&&w===Math.round(slope*u))||(Math.abs(p)<=2&&q===Math.round(slope2*p));
+  }else if(set===1||set===4){
+   // Small irregular gravel clusters, a second isolated grain on some stamps.
+   hit=Math.abs(u)+Math.abs(w)<=1||(v>.28&&p===0&&Math.abs(q)<=1);
+  }else{
+   // Moss/grass fragments have asymmetric, short connected silhouettes.
+   hit=(Math.abs(u)<=1&&Math.abs(w)<=1&&!(u===1&&w===1))||
+       (h>.25&&Math.abs(p)+Math.abs(q)<=1);
+  }
+  if(hit&&count<2){mask|=1<<i;count++;}
+ }
+ return mask;
+}
+export function terrainPalette(world,{detail=false}={}){
+ const size=512,scale=detail?2:1,atlasSize=size*scale,data=new Uint8Array(atlasSize*atlasSize*4),litter=new Float32Array(size*size);
  // Original dry-needle aprons around actual trunks. Stamp bounded local areas once;
  // no new geometry, lights, per-frame CPU work, or tree-by-texel global search.
  const sx=size/world.width,sy=size/world.height;
@@ -255,18 +383,107 @@ export function terrainPalette(world){
   let band=cluster<.32?0:cluster<.50?1:cluster<.67?2:3;
   if(set===1&&border<-8&&band===0)band=1;
   if(set===3&&litter[i]>.75&&band>0)band--;
-  data.set(palettes[set][band],i*4);
+  if(!detail){data.set(palettes[set][band],i*4);continue;}
+  const mask=terrainDetailMask(px,py,world.seed,set);
+  const packet=hash(Math.floor(px/4),Math.floor(py/4),world.seed+317+set*19);
+  const minBand=set===1&&border<-8?1:0;
+  const alternate=band===minBand?band+1:band===3?band-1:band+(packet<.24?1:-1);
+  for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){
+   const shade=(mask&(1<<(dy*2+dx)))?Math.max(minBand,alternate):band;
+   data.set(palettes[set][shade],((py*2+dy)*atlasSize+px*2+dx)*4);
+  }
  }
- const map=dataTexture(data,size,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;
+ const map=dataTexture(data,atlasSize,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;
 }
 function groundMesh(group,world,mats){
  const terrain=new THREE.Group();terrain.name='terrain-raycast-chunks';group.add(terrain);
- const width=world.width*SCALE,depth=world.height*SCALE,size=16,terrainMaterial=new THREE.MeshLambertMaterial({map:terrainPalette(world),color:0xffffff});
+ const width=world.width*SCALE,depth=world.height*SCALE,size=16,terrainMaterial=new THREE.MeshLambertMaterial({map:terrainPalette(world,{detail:true}),color:0xffffff});
  function chunk(cx,cz,w,d,segments){const geo=new THREE.PlaneGeometry(w,d,segments,segments);geo.rotateX(-PI/2);const p=geo.attributes.position,normals=new Float32Array(p.count*3),colors=new Float32Array(p.count*3),color=new THREE.Color(),normal=new THREE.Vector3();
   for(let i=0;i<p.count;i++){const wx=p.getX(i)+cx,wz=p.getZ(i)+cz,x=wx/SCALE+world.width/2,y=wz/SCALE+world.height/2,hit=pathDistance(world,x,y),n=noise(x/120,y/120,world.seed);p.setXYZ(i,wx,height(world,x,y),wz);color.setRGB(.29+n*.22,.40+n*.22,.27+n*.19);const path=clamp(1-hit/27,0,1);color.lerp(new THREE.Color(.48,.39,.28),path*.72);if(insideBuilding(world,x,y))color.setRGB(.29,.31,.25);colors.set([color.r,color.g,color.b],i*3);const e=5;normal.set((height(world,x-e,y)-height(world,x+e,y))/(2*e*SCALE),1,(height(world,x,y-e)-height(world,x,y+e))/(2*e*SCALE)).normalize();normals.set(normal.toArray(),i*3);geo.attributes.uv.setXY(i,(wx+width/2)/width,(depth/2-wz)/depth);}
   geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setAttribute('normal',new THREE.BufferAttribute(normals,3));geo.computeBoundingSphere();return geo;
  }
- for(let x=-width/2;x<width/2-.01;x+=size)for(let z=-depth/2;z<depth/2-.01;z+=size){const w=Math.min(size,width/2-x),d=Math.min(size,depth/2-z),cx=x+w/2,cz=z+d/2,geo=chunk(cx,cz,w,d,12),low=chunk(cx,cz,w,d,6),mesh=new THREE.Mesh(geo,terrainMaterial);mesh.receiveShadow=true;mesh.userData.role='terrain';mesh.userData.nativeGeometry=geo;mesh.userData.lowGeometry=low;mesh.userData.nativeMaterial=terrainMaterial;terrain.add(mesh);}return terrain;
+ for(let x=-width/2;x<width/2-.01;x+=size)for(let z=-depth/2;z<depth/2-.01;z+=size){const w=Math.min(size,width/2-x),d=Math.min(size,depth/2-z),cx=x+w/2,cz=z+d/2,geo=chunk(cx,cz,w,d,12),low=chunk(cx,cz,w,d,6),mesh=new THREE.Mesh(geo,terrainMaterial);mesh.receiveShadow=true;mesh.userData.role='terrain';mesh.userData.nativeGeometry=geo;mesh.userData.lowGeometry=low;mesh.userData.nativeMaterial=terrainMaterial;terrain.add(mesh);}
+ // The playable heightfield used to end abruptly within the camera frustum,
+ // exposing bright sky below the forest. Continue the same seeded elevation
+ // outside the simulation rectangle; this decorative terrain is deliberately
+ // a sibling of the raycast group, so it cannot extend movement or aiming.
+ const apron=new THREE.Group();apron.name='forest-horizon-apron';group.add(apron);
+ const pad=48;
+ // Reflect edge texels beyond the map instead of smearing one border pixel.
+ // Interior UVs remain unchanged; the same material and elevation meet at the seam.
+ terrainMaterial.map.wrapS=terrainMaterial.map.wrapT=THREE.MirroredRepeatWrapping;
+ terrainMaterial.map.needsUpdate=true;
+ const edges=extent=>{const a=[-extent/2];for(let v=-extent/2+size;v<extent/2-.01;v+=size)a.push(v);a.push(extent/2);return [a[0]-pad,...a,a[a.length-1]+pad];};
+ const xs=edges(width),zs=edges(depth),highParts=[],lowParts=[];
+ for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
+  if(i>0&&i<xs.length-2&&j>0&&j<zs.length-2)continue;
+  const w=xs[i+1]-xs[i],d=zs[j+1]-zs[j],cx=xs[i]+w/2,cz=zs[j]+d/2;
+  for(const [parts,segments] of [[highParts,12],[lowParts,6]]){
+   const geo=chunk(cx,cz,w,d,segments),unindexed=geo.toNonIndexed();geo.dispose();parts.push(unindexed);
+  }
+ }
+ const high=merge(highParts),low=merge(lowParts),backdrop=new THREE.Mesh(high,terrainMaterial);
+ backdrop.name='horizon-heightfield';backdrop.receiveShadow=true;backdrop.castShadow=false;
+ backdrop.userData.nativeGeometry=high;backdrop.userData.lowGeometry=low;apron.add(backdrop);
+ return terrain;
+}
+// Decorative deadfall, aligned to both triangulated terrain LODs. A branch
+// remains a small ground object; it never becomes a collider or runtime spawn.
+export function renderedTerrainHeight(world,x,y,segments){
+ const axis=(p,extent)=>{
+  const metre=clamp(p,0,extent)*SCALE,total=extent*SCALE;
+  const start=Math.min(Math.floor(metre/16)*16,Math.floor((total-1e-7)/16)*16);
+  const step=Math.min(16,total-start)/segments,i=Math.min(segments-1,Math.floor((metre-start)/step));
+  return [(start+i*step)/SCALE,(start+(i+1)*step)/SCALE,clamp((metre-start-i*step)/step,0,1)];
+ };
+ const [x0,x1,u]=axis(x,world.width),[y0,y1,v]=axis(y,world.height);
+ const a=height(world,x0,y0),b=height(world,x1,y0),c=height(world,x0,y1),d=height(world,x1,y1);
+ return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
+}
+export function forestDebrisPlacements(world){
+ const items=[],r=random(world.seed+98231);
+ for(const tree of world.trees||[]){
+  const angle=r()*TAU,distance=36+r()*26,yaw=r()*TAU,length=.95+r()*.62;
+  if(r()>.55)continue;
+  const x=tree.x+Math.cos(angle)*distance,y=tree.y+Math.sin(angle)*distance;
+  const dx=Math.cos(yaw)*length/(2*SCALE),dy=Math.sin(yaw)*length/(2*SCALE),margin=length/(2*SCALE)+12;
+  if(x<margin||y<margin||x>world.width-margin||y>world.height-margin||insideBuilding(world,x,y,margin)||pathDistance(world,x,y)<margin)continue;
+  if((world.clearings||[]).some(c=>Math.hypot(x-c.x,y-c.y)<c.r+margin))continue;
+  if((world.trees||[]).some(t=>Math.hypot(x-t.x,y-t.y)<t.r+margin)||items.some(t=>Math.hypot(x-t.x,y-t.y)<45))continue;
+  const samples=[[-1],[0],[1]].map(([t])=>{
+   const xx=x+dx*t,yy=y+dy*t;
+   return [renderedTerrainHeight(world,xx,yy,12),renderedTerrainHeight(world,xx,yy,6)];
+  });
+  // Reject a steep or non-planar patch rather than showing hovering litter
+  // when switching quality. The thick end stays partially embedded.
+  if(samples.some(([a,b])=>Math.abs(a-b)>.075))continue;
+  const [a,c,b]=samples.map(s=>(s[0]+s[1])*.5);
+  if(Math.abs(b-a)>.22*length||Math.abs(c-(a+b)*.5)>.035)continue;
+  items.push({x,y,yaw,length,base:(a+b)*.5+.038,rise:b-a,shade:r()});
+  if(items.length===180)break;
+ }
+ return items;
+}
+function makeForestDebris(group,world,mats){
+ const items=forestDebrisPlacements(world);if(!items.length)return;
+ const parts=[];
+ const beam=(a,b,r1,r2)=>{
+  const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),delta=bv.clone().sub(av);
+  const g=new THREE.CylinderGeometry(r2,r1,delta.length(),5,1,false);
+  const q=new THREE.Quaternion().setFromUnitVectors(Y_AXIS,delta.normalize());
+  parts.push(transformed(g,new THREE.Matrix4().compose(av.add(bv).multiplyScalar(.5),q,new THREE.Vector3(1,1,1))));g.dispose();
+ };
+ beam([-.5,0,0],[.5,0,0],.073,.032);
+ beam([-.12,0,0],[.14,.045,.22],.037,.012);
+ beam([.08,0,0],[.31,.042,-.17],.031,.010);
+ const geometry=merge(parts),axis=new THREE.Vector3(1,0,0);
+ const placements=items.map(t=>{
+  const direction=new THREE.Vector3(Math.cos(t.yaw)*t.length,t.rise,Math.sin(t.yaw)*t.length);
+  const q=new THREE.Quaternion().setFromUnitVectors(axis,direction.clone().normalize());
+  return{matrix:new THREE.Matrix4().compose(new THREE.Vector3((t.x-world.width/2)*SCALE,t.base,(t.y-world.height/2)*SCALE),q,new THREE.Vector3(direction.length(),1,1)),color:t.shade<.35?0xd6c9b3:t.shade<.7?0xf1e7d5:0xffffff};
+ });
+ // One additional instanced draw, no shadow pass, same geometry at both tiers.
+ const mesh=instance(group,geometry,mats.bark,placements,false);mesh.name='forest-deadfall';mesh.receiveShadow=true;
 }
 function vegetation(group,world,mats,wind){const r=random(world.seed+441),grass=[],ferns=[],pebbles=[],twigs=[],puddles=[];const blades=[];for(let j=0;j<7;j++){const a=j*2.4,x=Math.cos(a)*.1,z=Math.sin(a)*.1,h=.17+r()*.24,w=.025+r()*.022;const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.Float32BufferAttribute([x-w,0,z,x+w,0,z,x+Math.sin(a)*.15,h,z+Math.cos(a)*.12],3));geom.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,.5,1],2));geom.computeVertexNormals();blades.push(geom);}const grassGeo=merge(blades),grassMat=windMaterial(new THREE.MeshLambertMaterial({color:0x87aa60,side:THREE.DoubleSide}),.07);wind.push(grassMat.userData.windUniform);const fernParts=[];for(let stem=0;stem<6;stem++){const a=stem*TAU/6,len=.36+r()*.24;for(let i=1;i<12;i++){const t=i/12,xx=Math.sin(a)*len*t,zz=Math.cos(a)*len*t,yy=Math.sin(t*PI*.78)*.3,w=(1-t)*.15;for(const side of[-1,1]){const geo=new THREE.BufferGeometry(),dx=Math.cos(a)*w*side,dz=-Math.sin(a)*w*side;geo.setAttribute('position',new THREE.Float32BufferAttribute([xx,yy,zz,xx+dx+Math.sin(a)*.035,yy-.015,zz+dz+Math.cos(a)*.035,xx+Math.sin(a)*.035,yy+.012,zz+Math.cos(a)*.035],3));geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,.5,1],2));geo.computeVertexNormals();fernParts.push(geo);}}}const fernGeo=merge(fernParts),fernMat=windMaterial(new THREE.MeshLambertMaterial({color:0x75a573,side:THREE.DoubleSide}),.035);wind.push(fernMat.userData.windUniform);
  for(let i=0;i<7200;i++){const x=20+r()*(world.width-40),y=20+r()*(world.height-40),path=pathDistance(world,x,y),b=insideBuilding(world,x,y,15);if(b||path<-7||r()>.64||noise(x/95,y/95,world.seed)<.38)continue;const p=position(world,x,y),s=.45+r()*.8;grass.push({matrix:matrix(p.x,p.y,p.z,s,s,s,0,r()*TAU,0),color:new THREE.Color([0xf3e5a7,0xc1dea0,0xa0cba2,0xe0dda0][Math.floor(r()*4)])});if(i%8===0&&path>12)ferns.push({matrix:matrix(p.x,p.y+.015,p.z,.65+r()*.6,.8+r()*.4,.65+r()*.6,0,r()*TAU,0)});if(i%15===0)pebbles.push({matrix:matrix(p.x,p.y-.015,p.z,.1+r()*.14,.07+r()*.1,.1+r()*.2,0,r()*TAU,0)});}
@@ -320,7 +537,7 @@ function applyEnvironmentQuality(group,options={}){
  for(const texture of textures){const value=1;if(texture.anisotropy!==value){texture.anisotropy=value;texture.needsUpdate=true;}}
 }
 function disposeOwned(group){const protectedGeometry=new Set(Object.values(GEO)),protectedMaterials=new Set(Object.values(materials())),protectedTextures=new Set(),disposeMaterials=new Set(),disposeTextures=new Set(),geometries=new Set();for(const material of protectedMaterials)for(const key of['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','bumpMap','aoMap'])if(material[key])protectedTextures.add(material[key]);group.traverse(o=>{for(const geo of[o.geometry,o.userData.nativeGeometry,o.userData.lowGeometry])if(geo&&!protectedGeometry.has(geo))geometries.add(geo);for(const material of[...(o.material?(Array.isArray(o.material)?o.material:[o.material]):[]),o.userData.nativeMaterial])if(material&&!protectedMaterials.has(material))disposeMaterials.add(material);});for(const[source,proxy]of group.userData.lambertMaterials||[]){LAMBERT_PROXIES.get(source)?.delete(proxy);if(LAMBERT_PROXIES.get(source)?.size===0)LAMBERT_PROXIES.delete(source);disposeMaterials.add(proxy);}for(const geo of geometries)geo.dispose();for(const material of disposeMaterials){for(const key of['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','bumpMap','aoMap'])if(material[key]&&!protectedTextures.has(material[key]))disposeTextures.add(material[key]);material.dispose();}for(const texture of disposeTextures)texture.dispose();group.removeFromParent();}
-export function buildEnvironment(scene,world){const group=new THREE.Group();group.name='runtime-forest';const mats=materials(),wind=[],cabins=[],moving=[];const terrain=groundMesh(group,world,mats),leaf=makeForest(group,world,mats,wind),canopy={enabled:true,active:false};vegetation(group,world,mats,wind);for(const b of world.buildings||[])cabins.push(buildCabin(group,world,b,mats));const staticBatches=new Map();for(let i=0;i<(world.props||[]).length;i++){const p=world.props[i],asset=propGeometry(p.type,mats,world.seed+i*31),v=position(world,p.x,p.y);asset.position.set(v.x,propsHeight(world,p.x,p.y),v.z);asset.rotation.y=-(p.angle||0);if(p.type==='rock'){const size=(p.r||18)*SCALE;asset.scale.set(size,size,size);}asset.name=p.id||p.type;asset.updateMatrixWorld(true);if(['radio','generator'].includes(p.type)){group.add(asset);moving.push({asset,prop:p});}else{const key=Math.floor(v.x/16)+','+Math.floor(v.z/16);if(!staticBatches.has(key))staticBatches.set(key,new Batch(group));const staticBatch=staticBatches.get(key);asset.traverse(obj=>{if(!obj.isMesh)return;const list=staticBatch.parts.get(obj.material)||[];list.push(transformed(obj.geometry,obj.matrixWorld));staticBatch.parts.set(obj.material,list);});asset.traverse(obj=>{if(obj.isMesh)obj.geometry.dispose();});}}for(const batch of staticBatches.values())batch.finish(true);if(scene)scene.add(group);const cells=[];group.traverse(o=>{if(o.userData.forestCell)cells.push(o);});let doorAngle=0;return{group,terrain,cabins,canopy,setQuality:options=>applyEnvironmentQuality(group,options),update(dt,time,state,player,camera){for(const u of wind)u.value=time;const center=player?position(world,player.x,player.y):new THREE.Vector3();canopy.active=!!(canopy.enabled&&player&&player.alive!==false&&!player.extracted&&camera);leaf.stencilWrite=canopy.active;for(const cell of cells){const c=cell.userData.forestCell;cell.visible=Math.hypot(c.x-center.x,c.z-center.z)<(QUALITY.software?c.lowRange:c.range)+12.8;}for(const c of cabins){const b=c.bounds,inside=player&&player.x>b.x-14&&player.x<b.x+b.w+14&&player.y>b.y-14&&player.y<b.y+b.h+22,target=inside?0:1;c.fade=THREE.MathUtils.damp(c.fade,target,6,dt);c.roof.visible=c.fade>.02;for(const mesh of c.roofMeshes){mesh.material.opacity=c.fade;mesh.material.depthWrite=c.fade>.9;mesh.castShadow=c.fade>.6;}if(c.cutaway!==!!inside){c.cutaway=!!inside;for(const mesh of c.wallMeshes){mesh.material.clippingPlanes=inside?c.cutPlanes:null;mesh.material.needsUpdate=true;}}const targetAngle=state?.door?.hp<=0?-1.65:state?.door?.open?-PI*.55:0;c.door.rotation.y=THREE.MathUtils.damp(c.door.rotation.y,targetAngle,9,dt);c.door.visible=state?.door?.hp!==0;}for(const item of moving){if(item.prop.type==='generator'&&state?.progress?.generator)item.asset.rotation.z=Math.sin(time*75)*.0025;}},dispose(){disposeOwned(group);}};}
+export function buildEnvironment(scene,world){const group=new THREE.Group();group.name='runtime-forest';const mats=materials(),wind=[],cabins=[],moving=[];const terrain=groundMesh(group,world,mats),leaf=makeForest(group,world,mats,wind),canopy={enabled:true,active:false};makeForestDebris(group,world,mats);vegetation(group,world,mats,wind);for(const b of world.buildings||[])cabins.push(buildCabin(group,world,b,mats));const staticBatches=new Map();for(let i=0;i<(world.props||[]).length;i++){const p=world.props[i],asset=propGeometry(p.type,mats,world.seed+i*31),v=position(world,p.x,p.y);asset.position.set(v.x,propsHeight(world,p.x,p.y),v.z);asset.rotation.y=-(p.angle||0);if(p.type==='rock'){const size=(p.r||18)*SCALE;asset.scale.set(size,size,size);}asset.name=p.id||p.type;asset.updateMatrixWorld(true);if(['radio','generator'].includes(p.type)){group.add(asset);moving.push({asset,prop:p});}else{const key=Math.floor(v.x/16)+','+Math.floor(v.z/16);if(!staticBatches.has(key))staticBatches.set(key,new Batch(group));const staticBatch=staticBatches.get(key);asset.traverse(obj=>{if(!obj.isMesh)return;const list=staticBatch.parts.get(obj.material)||[];list.push(transformed(obj.geometry,obj.matrixWorld));staticBatch.parts.set(obj.material,list);});asset.traverse(obj=>{if(obj.isMesh)obj.geometry.dispose();});}}for(const batch of staticBatches.values())batch.finish(true);if(scene)scene.add(group);const cells=[];group.traverse(o=>{if(o.userData.forestCell)cells.push(o);});let doorAngle=0;return{group,terrain,cabins,canopy,setQuality:options=>applyEnvironmentQuality(group,options),update(dt,time,state,player,camera){for(const u of wind)u.value=time;const center=player?position(world,player.x,player.y):new THREE.Vector3();canopy.active=!!(canopy.enabled&&player&&player.alive!==false&&!player.extracted&&camera);leaf.stencilWrite=canopy.active;for(const cell of cells){const c=cell.userData.forestCell;cell.visible=Math.hypot(c.x-center.x,c.z-center.z)<(QUALITY.software?c.lowRange:c.range)+12.8;}for(const c of cabins){const b=c.bounds,inside=player&&player.x>b.x-14&&player.x<b.x+b.w+14&&player.y>b.y-14&&player.y<b.y+b.h+22,target=inside?0:1;c.fade=THREE.MathUtils.damp(c.fade,target,6,dt);c.roof.visible=c.fade>.02;for(const mesh of c.roofMeshes){mesh.material.opacity=c.fade;mesh.material.depthWrite=c.fade>.9;mesh.castShadow=c.fade>.6;}if(c.cutaway!==!!inside){c.cutaway=!!inside;for(const mesh of c.wallMeshes){mesh.material.clippingPlanes=inside?c.cutPlanes:null;mesh.material.needsUpdate=true;}}const targetAngle=state?.door?.hp<=0?-1.65:state?.door?.open?-PI*.55:0;c.door.rotation.y=THREE.MathUtils.damp(c.door.rotation.y,targetAngle,9,dt);c.door.visible=state?.door?.hp!==0;}for(const item of moving){if(item.prop.type==='generator'&&state?.progress?.generator)item.asset.rotation.z=Math.sin(time*75)*.0025;}},dispose(){disposeOwned(group);}};}
 export function buildWorld(_THREE,world){const env=buildEnvironment(null,world);return{...env,update:(time,dt,state,player,camera)=>env.update(dt,time,state,player,camera)};}
 function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function limb(parent,mat,x,y,z,length,radius,endMat=null){const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);mesh(pivot,new THREE.CapsuleGeometry(radius,Math.max(.02,length-radius*2),4,7),mat,0,-length/2,0);if(endMat)mesh(pivot,GEO.sphere,endMat,0,-length,0,radius*.9,radius*.7,radius*.9);return pivot;}

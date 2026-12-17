@@ -27,6 +27,63 @@ test('the procedural environment uses finite real geometry, dynamic world anchor
     for (const value of object.geometry.attributes.position.array) assert(Number.isFinite(value));
   });
   assert(meshes > 30 && instances > world.trees.length, 'world has batched 3D vegetation');
+  // The view-only horizon continues the real heightfield in both quality tiers.
+  // It must not silently become walkable or part of mouse terrain picking.
+  const apron=environment.group.getObjectByName('forest-horizon-apron');
+  assert(apron && apron.parent===environment.terrain.parent);
+  assert(!environment.terrain.getObjectByName('forest-horizon-apron'));
+  const horizon=apron.getObjectByName('horizon-heightfield');
+  assert.equal(horizon.castShadow,false);
+  assert.equal(horizon.material.map.wrapS,THREE.MirroredRepeatWrapping);
+  const halfW=world.width*assets.SCALE/2,halfD=world.height*assets.SCALE/2;
+  const down=new THREE.Vector3(0,-1,0);
+  for(const software of [false,true]){
+    environment.setQuality({software});
+    environment.group.updateMatrixWorld(true);
+    for(const [x,z] of [[-halfW,-halfD],[-halfW+16,-halfD],[halfW,halfD],[halfW,halfD-8]]){
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,30,z),down,0,60);
+      const inside=ray.intersectObjects(environment.terrain.children,false);
+      const outside=ray.intersectObject(horizon,false);
+      assert(inside.length&&outside.length,'seam covered by both actual meshes');
+      assert(Math.abs(inside[0].point.y-outside[0].point.y)<1e-4,'no height discontinuity at seam vertex');
+    }
+    for(const [x,z] of [[-halfW-10,0],[halfW+10,0],[0,-halfD-10],[0,halfD+10],[-halfW-10,-halfD-10]]){
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,30,z),down,0,60);
+      assert.equal(ray.intersectObjects(environment.terrain.children,false).length,0,'outside remains excluded from terrain aiming');
+      assert(ray.intersectObject(horizon,false).length,'view-only ground covers side and corner');
+    }
+  }
+  const woodland=apron.getObjectByName('horizon-woodland');
+  assert(woodland && !environment.terrain.getObjectByName('horizon-woodland'));
+  const placements=assets.horizonTreePlacements(world,horizon.userData.lowGeometry);
+  assert.deepEqual(placements,assets.horizonTreePlacements(world,horizon.userData.lowGeometry));
+  assert.notDeepEqual(placements,assets.horizonTreePlacements({...world,seed:42},horizon.userData.lowGeometry));
+  assert(placements.length>=40&&placements.length<=128,'bounded, non-empty view-only woodland');
+  let trunks=0,crowns=0,triangles=0;
+  for(const mesh of woodland.children){
+    assert(mesh.isInstancedMesh && !mesh.castShadow && !mesh.receiveShadow);
+    assert.equal(mesh.material.stencilWrite,false);
+    if(mesh.name==='horizon-trunks')trunks+=mesh.count;
+    else if(mesh.name==='horizon-needles')crowns+=mesh.count;
+    else assert.fail('unexpected horizon mesh');
+    triangles+=mesh.count*(mesh.geometry.index?.count||mesh.geometry.attributes.position.count)/3;
+  }
+  assert.equal(trunks,placements.length);assert.equal(crowns,placements.length);
+  assert(woodland.children.length<=8&&triangles<=128*92,'bounded horizon render budget');
+  for(const t of placements){
+    assert(Math.max(Math.abs(t.x)-halfW,Math.abs(t.z)-halfD)>=5);
+    assert(Math.max(Math.abs(t.x)-halfW,Math.abs(t.z)-halfD)<=25);
+    assert(!placements.some(q=>q!==t&&Math.hypot(t.x-q.x,t.z-q.z)<5.6));
+  }
+  for(const software of [false,true]){
+    environment.setQuality({software});environment.group.updateMatrixWorld(true);
+    for(const t of placements.filter((_,i)=>i%11===0)){
+      const ray=new THREE.Raycaster(new THREE.Vector3(t.x,30,t.z),down,0,60);
+      const hit=ray.intersectObject(horizon,false)[0];
+      assert(hit&&Math.abs(hit.point.y-t.y)<1e-4,'root anchored on actual high/low shared vertex');
+    }
+  }
+  environment.setQuality({software:false});
   const cabin = environment.cabins[0];
   assert(Math.abs(cabin.deckHeight - world.buildings[0].foundationHeight - .12) < 1e-9);
   // Probe the actual rendered cabin geometry, not just the dimensions of its recipe.
@@ -146,10 +203,10 @@ test('canopy stencil isolates local opaque geometry, not shared material or othe
 test('pine boughs have closed volume, open lower trunks and matching LOD extents within budget', () => {
  for(const seed of [73013,42,912345]){
   const high=assets.buildTreePrototype(seed,0),low=assets.buildTreePrototype(seed,0,true);
-  assert(high.foliage.attributes.position.count/3<=588,'do not exceed the previous high-detail leaf budget');
+  assert(high.foliage.attributes.position.count/3<=496,'two packets reduce the previous 576-triangle pine foliage budget');
   assert(low.foliage.attributes.position.count/3<=300,'do not exceed the previous mobile leaf budget');
   high.foliage.computeBoundingBox();low.foliage.computeBoundingBox();
-  assert(high.foliage.boundingBox.min.y>2.5,'live crown leaves an open lower trunk');
+  assert(high.foliage.boundingBox.min.y>3.0,'raised live crown leaves a readable lower trunk and more ground sightlines');
   assert(high.foliage.boundingBox.min.distanceTo(low.foliage.boundingBox.min)<1e-5);
   assert(high.foliage.boundingBox.max.distanceTo(low.foliage.boundingBox.max)<1e-5);
   for(const p of [high,low]){
@@ -168,6 +225,8 @@ test('pine boughs have closed volume, open lower trunks and matching LOD extents
    }
    assert([...edges.values()].every(n=>n===2),'each geometric edge has two incident faces');
    const solids=new Map();for(const t of triangles){const id=root(t.ids[0]);if(!solids.has(id))solids.set(id,[]);solids.get(id).push(t.v);}
+   assert.equal(solids.size,p===high?42:36,'two separate closed needle packets per retained bough, including leader');
+   assert([...solids.values()].every(faces=>faces.length===8||faces.length===12),'bounded packet tessellation');
    // Evaluate actual connected solids instead of relying on a fixed triangle
    // recipe. Volume/(surface area × diameter) rejects thin knife-like fans.
    for(const faces of solids.values()){
@@ -179,7 +238,8 @@ test('pine boughs have closed volume, open lower trunks and matching LOD extents
     }
     for(const a of points)for(const b of points)diameter=Math.max(diameter,a.distanceTo(b));
     assert(signedVolume>1e-6,'outward closed faces enclose positive volume');
-    assert(signedVolume/(surfaceArea*diameter)>.025,'each bough has mass rather than a thin leaf cross section');
+    const compactness=signedVolume/(surfaceArea*diameter);
+    assert(compactness>.025,`each bough has mass rather than a thin leaf cross section: seed=${seed}, tier=${p===high?'high':'low'}, compactness=${compactness}, center=${box.getCenter(new THREE.Vector3()).toArray()}`);
     assert(box.getSize(new THREE.Vector3()).toArray().every(n=>n>0),'real three-dimensional extent');
    }
    p.bark.dispose();p.foliage.dispose();
@@ -206,4 +266,86 @@ test('seeded forest floor has bounded discrete ramps and local tree litter witho
  assert.notDeepEqual(pixel(a,100,100),pixel(b,100,100),'actual tree changes local floor');
  assert.deepEqual(pixel(a,480,480),pixel(b,480,480),'distant texel unchanged');
  const c=pixel(b,100,100);assert(c[0]>c[1]&&c[1]>c[2],'warm dry needles');a.dispose();b.dispose();
+});
+
+
+test('directional needle atlas is deterministic, opaque and nearest-sampled', () => {
+ const a=assets.needleTexture(),b=assets.needleTexture();
+ assert.equal(a.image.width,32);assert.equal(a.image.height,32);
+ assert.equal(a.colorSpace,THREE.SRGBColorSpace);
+ assert.equal(a.minFilter,THREE.NearestFilter);assert.equal(a.magFilter,THREE.NearestFilter);
+ assert.deepEqual(a.image.data,b.image.data);
+ const colors=new Set();
+ for(let i=0;i<a.image.data.length;i+=4){
+  assert.equal(a.image.data[i+3],255);colors.add(a.image.data.slice(i,i+3).join(','));
+ }
+ assert.equal(colors.size,5,'five discrete recess/body/tip colors');
+ a.dispose();b.dispose();
+});
+
+
+test('two-scale ground atlas preserves macro classes and adds bounded connected pixel detail', () => {
+ const w=simulation.createWorld(73013),base=assets.terrainPalette(w),fine=assets.terrainPalette(w,{detail:true}),repeat=assets.terrainPalette(w,{detail:true});
+ assert.equal(fine.image.width,1024);assert.equal(fine.image.height,1024);
+ assert.equal(fine.minFilter,THREE.NearestFilter);assert.equal(fine.magFilter,THREE.NearestFilter);
+ assert.equal(fine.colorSpace,THREE.SRGBColorSpace);assert.deepEqual(fine.image.data,repeat.image.data);
+ const a=base.image.data,b=fine.image.data;
+ const colors=new Set(),key=(data,i)=>data.slice(i,i+4).join(',');
+ for(let i=0;i<a.length;i+=4)colors.add(key(a,i));
+ let changed=0;
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+  const k=key(a,(y*512+x)*4);let same=0;
+  for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){
+   const i=((y*2+dy)*1024+x*2+dx)*4,q=key(b,i);
+   assert.equal(b[i+3],255);assert(colors.has(q),'only the authored finite terrain palette');
+   if(q===k)same++;else changed++;
+  }
+  assert(same>=2,'each microtile retains at least half of its original macro color');
+ }
+ assert(changed>b.length/4*.05&&changed<b.length/4*.35,'visible detail without pervasive speckle');
+ base.dispose();fine.dispose();repeat.dispose();
+});
+
+
+test('irregular micro-stamps do not reproduce a mandatory checkerboard parity', () => {
+ for(const seed of [73013,42,912345])for(let set=0;set<5;set++){
+  const counts=[0,0,0,0],masks=new Set();let marked=0;
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+   const m=assets.terrainDetailMask(x,y,seed,set);masks.add(m);
+   assert.equal(m,assets.terrainDetailMask(x,y,seed,set));
+   let n=0;for(let i=0;i<4;i++)if(m&(1<<i)){counts[i]++;n++;marked++;}
+   assert(n<=2);
+  }
+  assert(masks.size>=8 && marked>64*64*4*.06 && marked<64*64*4*.35);
+  assert(Math.max(...counts)/Math.min(...counts)<1.6,'no dominant globally repeated subpixel corner');
+ }
+});
+
+test('deadfall is deterministic small real geometry, anchored across both terrain LODs, outside paths', () => {
+ const w=simulation.createWorld(73013),items=assets.forestDebrisPlacements(w);
+ assert.deepEqual(items,assets.forestDebrisPlacements(w));
+ assert(items.length>=20&&items.length<=180);
+ const e=assets.buildWorld(THREE,w),mesh=e.group.getObjectByName('forest-deadfall');
+ assert(mesh?.isInstancedMesh&&!mesh.castShadow&&mesh.receiveShadow);
+ assert.equal(mesh.count,items.length);
+ assert(mesh.geometry.attributes.position.count/3<=60);
+ for(const low of [false,true]){
+  e.setQuality({software:low});e.group.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster(),matrix=new THREE.Matrix4(),down=new THREE.Vector3(0,-1,0);
+  for(let i=0;i<items.length;i+=5){
+   const t=items[i];mesh.getMatrixAt(i,matrix);
+   for(const side of [-.5,0,.5]){
+    const p=new THREE.Vector3(side,0,0).applyMatrix4(matrix);
+    ray.set(new THREE.Vector3(p.x,30,p.z),down);
+    const hit=ray.intersectObjects(e.terrain.children,false)[0];
+    assert(hit&&Math.abs(p.y-hit.point.y)<.13,'no large floating or buried branch at either LOD');
+    const x=p.x/assets.SCALE+w.width/2,y=p.z/assets.SCALE+w.height/2;
+    assert(Math.abs(hit.point.y-assets.renderedTerrainHeight(w,x,y,low?6:12))<1e-4,'analytic triangle interpolation matches actual raycast');
+    assert(simulation.terrainSample(w,x,y).pathMask<.6,'clear trail centre');
+   }
+  }
+ }
+ assert.equal(mesh.count,items.length);
+ assert(!w.obstacles.some(o=>o.id==='forest-deadfall'));
+ e.dispose();
 });
