@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101714"><meta name="description" content="枯松林：原创实时 3D 合作生存游戏开发版。白天走进阳光，夜晚守住火光。动态昼夜、种子森林，零突然惊吓。"><title>HOLLOW PINES · 枯松林</title><link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.svg" type="image/svg+xml"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101714"><meta name="description" content="枯松林：原创实时 3D 合作生存游戏开发版。白天走进阳光，夜晚守住火光。动态昼夜、种子森林，零突然惊吓。"><title>HOLLOW PINES · 枯松林</title><link rel="stylesheet" href="./style.css?v=d3e05be21d2d"><link rel="icon" href="./favicon.svg" type="image/svg+xml"></head>
 <body>
 <main id="app">
  <canvas id="game" aria-label="枯松林游戏画面"></canvas>
  <div class="film-grain" aria-hidden="true"></div><div class="edge-vignette" aria-hidden="true"></div>
  <div id="loading" class="loading"><span class="loading-mark">Ⅱ</span><span>正在进入枯松林</span></div>
- <header class="topbar"><a class="wordmark" href="./" aria-label="枯松林首页"><span class="branch-mark">╱╲</span> HOLLOW PINES</a><div class="top-tools"><span id="net-status">离线 · 单人可玩</span><button id="settings-toggle" class="icon-button settings-toggle" aria-label="显示设置" aria-controls="display-settings" aria-expanded="false">设置</button><div id="display-settings" class="display-settings"><select id="quality-select" class="quality-select" aria-label="画质"><option value="auto">画质 · 自动</option><option value="high">画质 · 精细</option><option value="balanced">画质 · 均衡</option></select><button id="pixel-toggle" class="icon-button" aria-label="切换三维像素呈现" aria-pressed="true">像素</button><button id="sound-toggle" class="icon-button" title="开启或关闭声音" aria-label="开启或关闭声音">声音</button><button id="fullscreen-toggle" class="icon-button" title="切换全屏" aria-label="切换全屏">全屏</button></div><button id="pause-toggle" class="icon-button pause-button" title="暂停菜单" aria-label="暂停菜单">菜单</button></div></header>
+ <header class="topbar"><a class="wordmark" href="./" aria-label="枯松林首页"><span class="branch-mark">╱╲</span> HOLLOW PINES</a><div class="top-tools"><span id="net-status">离线 · 单人可玩</span><button id="settings-toggle" class="icon-button settings-toggle" aria-label="显示设置" aria-controls="display-settings" aria-expanded="false">设置</button><div id="display-settings" class="display-settings"><select id="quality-select" class="quality-select" aria-label="画质"><option value="auto">画质 · 自动</option><option value="high">画质 · 精细</option><option value="balanced">画质 · 均衡</option><option value="low">画质 · 省电</option></select><button id="pixel-toggle" class="icon-button" aria-label="切换三维像素呈现" aria-pressed="true">像素</button><button id="sound-toggle" class="icon-button" title="开启或关闭声音" aria-label="开启或关闭声音">声音</button><button id="fullscreen-toggle" class="icon-button" title="切换全屏" aria-label="切换全屏">全屏</button></div><button id="pause-toggle" class="icon-button pause-button" title="暂停菜单" aria-label="暂停菜单">菜单</button></div></header>
  <section id="menu" class="menu">
   <div class="menu-shade"></div>
   <div class="menu-content">
@@ -15,7 +15,10 @@
    <div class="chinese-title">枯 松 林</div>
    <p class="tagline">白昼，森林收留你。<br>入夜，让火光替你守望。</p>
    <div class="seed-controls"><label for="world-seed">林区种子</label><input id="world-seed" value="73013" maxlength="10" inputmode="numeric"><button id="new-forest" title="重新生成地形、道路和森林">生成新林区 ↻</button></div>
-   <div class="atmosphere-preview" role="group" aria-label="实时三维环境预览"><span>环境预览</span><button data-preview-hour="15" aria-pressed="true">☀ 午后</button><button data-preview-hour="23" aria-pressed="false">☽ 深夜</button><small>开局从午后开始</small></div><div class="menu-actions"><button id="play-solo" class="primary"><span>进入森林</span><small>单人生存</small></button><button id="watch-demo" class="secondary"><span>观看实机演示</span><small>AI 自动游玩</small></button></div>
+   <div class="atmosphere-preview" role="group" aria-label="实时三维环境预览"><span>环境预览</span><button data-preview-hour="15" aria-pressed="true">☀ 午后</button><button data-preview-hour="23" aria-pressed="false">☽ 深夜</button><small>开局从午后开始</small></div>
+   <div id="continue-card" class="continue-card" hidden><button id="continue-solo" class="continue-button"><span class="save-mark" aria-hidden="true">Ⅱ</span><span><strong id="continue-label">继续生存</strong><small id="save-progress"></small></span><span class="continue-arrow" aria-hidden="true">→</span></button><div id="save-date" class="save-date"></div></div>
+   <div class="save-note-row"><p id="save-note" class="save-note" role="status"></p><button id="export-save" class="save-export" hidden>导出记录</button></div>
+   <div class="menu-actions"><button id="play-solo" class="primary"><span>进入森林</span><small>单人生存</small></button><button id="watch-demo" class="secondary"><span>观看实机演示</span><small>AI 自动游玩</small></button></div>
    <div class="coop">
     <div class="section-label"><span>与同行者一起</span><span>2—4 人合作</span></div>
     <label class="sr-only" for="player-name">幸存者代号</label><input id="player-name" type="text" maxlength="14" placeholder="你的代号" value="幸存者" autocomplete="nickname">
@@ -41,8 +44,9 @@
   <div id="toast" class="toast" role="status" hidden></div>
   <div class="controls-hint"><span><kbd>W A S D</kbd> 移动</span><span><kbd>SHIFT</kbd> 冲刺</span><span><kbd>E</kbd> 拾取 / 使用</span><span><kbd>R</kbd> 装填</span><span><kbd>F</kbd> 手电</span><span><kbd>M</kbd> 地图</span><span>右键旋转 · 滚轮缩放</span></div>
  </section>
- <section id="pause-menu" class="overlay" hidden><div class="dialog"><span class="eyebrow">林间喘息</span><h2>别走出光里。</h2><p id="pause-detail">时间已暂停。</p><button id="resume" class="primary">继续生存</button><button id="restart" class="secondary">重新开始单人</button><button id="back-menu" class="text-button">返回主菜单</button><details><summary>操作说明</summary><p>WASD 移动，鼠标瞄准，左键攻击。E 交互，R 装填，Shift 冲刺，F 手电，Q 治疗。1／2／3 切换猎枪、手斧和信号棒。右键拖动旋转三维镜头，滚轮缩放。</p><p>手机：左摇杆移动，右摇杆静默瞄准，松手保留方向。按住攻击可拖动瞄准，左拇指仍能移动；起按沿当前朝向攻击，轻点只发出一次指令。「装备」展开武器、治疗、手电、冲刺和地图；再次点击收起。手指松开或被系统打断时停止输入。</p></details></div></section>
- <section id="end-screen" class="overlay" hidden><div class="dialog ending"><span class="eyebrow">这片森林仍在呼吸</span><h2 id="end-title">你回来了。</h2><p id="end-detail"></p><button data-action="restart" class="primary">再入森林</button><button data-action="menu" class="secondary">返回主菜单</button></div></section>
+ <section id="pause-menu" class="overlay" hidden><div class="dialog"><span class="eyebrow">林间喘息</span><h2>别走出光里。</h2><p id="pause-detail">时间已暂停。</p><button id="resume" class="primary">继续生存</button><p id="pause-save-status" class="pause-save-status" role="status"></p><button id="save-now" class="secondary">立即保存</button><button id="restart" class="secondary">重新开始单人</button><button id="back-menu" class="text-button">保存并返回主菜单</button><button id="leave-unsaved" class="text-button save-warning" hidden>放弃本次未保存进度并返回</button><details><summary>操作说明</summary><p>WASD 移动，鼠标瞄准，左键攻击。E 交互，R 装填，Shift 冲刺，F 手电，Q 治疗。1／2／3 切换猎枪、手斧和信号棒。右键拖动旋转三维镜头，滚轮缩放。</p><p>手机：左摇杆移动，右摇杆静默瞄准，松手保留方向。按住攻击可拖动瞄准，左拇指仍能移动；起按沿当前朝向攻击，轻点只发出一次指令。「装备」展开武器、治疗、手电、冲刺和地图；再次点击收起。手指松开或被系统打断时停止输入。</p></details></div></section>
+ <section id="end-screen" class="overlay" hidden><div class="dialog ending"><span class="eyebrow">这片森林仍在呼吸</span><h2 id="end-title">你回来了。</h2><p id="end-detail"></p><button data-action="restart" class="primary">再入森林</button><button data-action="menu" class="secondary">返回主菜单</button><button id="end-leave-unsaved" class="text-button save-warning" hidden>不保存并返回主菜单</button></div></section>
+ <section id="new-game-confirm" class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-game-title" aria-describedby="new-game-detail" hidden><div class="dialog"><span class="eyebrow">另一段旅程</span><h2 id="new-game-title">离开原来的林区？</h2><p id="new-game-detail"></p><button id="new-game-cancel" class="primary">取消，保留当前记录</button><button id="new-game-accept" class="secondary">开始新旅程并替换记录</button></div></section>
  <section id="touch-controls" class="touch-controls" hidden aria-label="触屏操作">
   <div id="move-pad" class="joystick" role="group" aria-label="移动摇杆"><div id="move-stick"></div><span>移动</span></div>
   <div id="aim-pad" class="joystick aim-pad" role="group" aria-label="瞄准摇杆，不自动攻击"><div id="aim-stick"></div><span>瞄准</span></div>
@@ -53,8 +57,8 @@
  <div id="rotate-hint" class="rotate-hint">横屏可看见更广阔的森林</div>
  <div id="fatal-error" class="fatal-error" hidden role="alert"></div>
 </main>
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script src="./vendor/peerjs.min.js"></script><script type="module" src="./client.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","./audio.js":"./audio.js?v=d3e05be21d2d","./client.js":"./client.js?v=d3e05be21d2d","./network.js":"./network.js?v=d3e05be21d2d","./persistence.js":"./persistence.js?v=d3e05be21d2d","./pixel-pipeline.js":"./pixel-pipeline.js?v=d3e05be21d2d","./render.js":"./render.js?v=d3e05be21d2d","./shared.js":"./shared.js?v=d3e05be21d2d","./world3d.js":"./world3d.js?v=d3e05be21d2d"}}</script>
+<script src="./vendor/peerjs.min.js"></script><script type="module" src="./client.js?v=d3e05be21d2d"></script>
 <script>
 window.addEventListener('error',e=>{if(!e.message||e.message==='Script error.')return;const f=document.getElementById('fatal-error');if(document.getElementById('loading').hidden===false){f.textContent='载入未完成：'+e.message;f.hidden=false;}});
 </script>

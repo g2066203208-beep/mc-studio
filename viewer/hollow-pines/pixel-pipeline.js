@@ -29,6 +29,7 @@ const fragmentShader = /* glsl */`
  uniform float cameraFar;
  uniform float cameraTanHalfFov;
  uniform float daylight;
+ uniform float shadowHuePreservation;
  uniform float hurt;
  uniform float vignette;
  uniform float pixelStyle;
@@ -41,9 +42,18 @@ const fragmentShader = /* glsl */`
 
  void main() {
    vec3 hdr = max(vec3(0.), texture2D(tDiffuse, vUv).rgb);
-   // Neutral preserves chosen greens, ochres and blues under real lighting.
-   // ACES's strong highlight desaturation was making every surface grey/olive.
-   vec3 c = sRGBTransferOETF(vec4(NeutralToneMapping(hdr), 1.)).rgb;
+   // Retain Neutral's highlight roll-off and target luminance. Its subtractive
+   // black offset otherwise oversaturates dark foliage by nearly removing the
+   // weakest colour channel. In daylight shade, preserve the incoming colour
+   // ratios instead; nighttime light levels and grading remain unchanged.
+   const vec3 luma = vec3(.2126, .7152, .0722);
+   vec3 mapped = NeutralToneMapping(hdr);
+   float sourceY = max(dot(hdr, luma), .00001);
+   float mappedY = dot(mapped, luma);
+   vec3 stableHue = hdr * (mappedY / sourceY);
+   float preserve = (1. - smoothstep(.04, .24, sourceY)) * daylight * .8 * shadowHuePreservation;
+   mapped = mix(mapped, stableHue, preserve);
+   vec3 c = sRGBTransferOETF(vec4(mapped, 1.)).rgb;
    float y = dot(c, vec3(.2126, .7152, .0722));
 
    if (pixelStyle > .5) {
@@ -72,7 +82,10 @@ const fragmentShader = /* glsl */`
      float gap = max(max(left - d, right - d), max(up - d, down - d));
      float silhouette = smoothstep(threshold, threshold * 3., gap);
      silhouette *= 1. - step(cameraFar * .96, d);
-     c *= vec3(1.) - silhouette * vec3(.22, .19, .13);
+     // Dark branches already have a readable silhouette. Avoid doubling their
+     // black edge, while retaining a thin outline on lit props and the player.
+     silhouette *= mix(.42, 1., smoothstep(.08, .38, y));
+     c *= vec3(1.) - silhouette * vec3(.16, .14, .10);
    }
 
    float edge = smoothstep(.28, .76, length((vUv - .5) * vec2(1.04, 1.)));
@@ -92,12 +105,15 @@ export class PixelPipeline {
      minFilter: THREE.NearestFilter,
      magFilter: THREE.NearestFilter,
      depthBuffer: true,
-     stencilBuffer: false,
+     stencilBuffer: true,
      generateMipmaps: false,
    });
    this.target.texture.name = 'Hollow Pines linear beauty';
    this.target.texture.colorSpace = THREE.LinearSRGBColorSpace;
-   this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+   // A packed depth/stencil attachment lets the same beauty pass isolate the
+   // local survivor's visible opaque pixels without a second scene pass.
+   this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type);
+   this.target.depthTexture.format = THREE.DepthStencilFormat;
    this.target.depthTexture.name = 'Hollow Pines view depth';
    this.target.depthTexture.minFilter = this.target.depthTexture.magFilter = THREE.NearestFilter;
    this.uniforms = {
@@ -109,6 +125,7 @@ export class PixelPipeline {
      cameraTanHalfFov: { value: Math.tan(THREE.MathUtils.degToRad(camera.fov) * .5) },
      toneMappingExposure: { value: .98 },
      daylight: { value: 1 },
+     shadowHuePreservation: { value: 1 },
      hurt: { value: 0 },
      vignette: { value: .035 },
      pixelStyle: { value: 1 },

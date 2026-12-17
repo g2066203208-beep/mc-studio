@@ -12,6 +12,15 @@ const pbr=(color,roughness=.65,metalness=0)=>new THREE.MeshStandardMaterial({col
 function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;if(parent)parent.add(m);return m;}
 function box(w,h,d,mat,parent,x=0,y=0,z=0){return mesh(new THREE.BoxGeometry(w,h,d),mat,parent,x,y,z);}
 
+// Preserve the desktop composition, but give a tall phone enough horizontal
+// space to read the trail. A fixed vertical FOV made portrait a narrow crop.
+export function cameraVerticalFov(width,height){
+ const aspect=Number(width)/Number(height);
+ if(!Number.isFinite(aspect)||aspect<=0)return 38;
+ const minHorizontal=28*Math.PI/180;
+ return Math.max(38,Math.min(70,2*Math.atan(Math.tan(minHorizontal*.5)/aspect)*180/Math.PI));
+}
+
 // Displayed displacement and its matching clock, independent of the smaller
 // integration step used to keep the skeletal solver stable on slow frames.
 // The short distance/time window removes fixed-step jitter without prescribing
@@ -144,7 +153,7 @@ export class Renderer{
   else{const ratio=this.qualityTier==='low'?Math.min(1,960/w):Math.min(devicePixelRatio||1,1.25);renderW=Math.round(w*ratio);renderH=Math.round(h*ratio);}
   this.internalWidth=renderW;this.internalHeight=renderH;
   this.gpu.setPixelRatio(1);this.gpu.setSize(renderW,renderH,false);
-  this.camera3D.aspect=w/h;this.camera3D.updateProjectionMatrix();
+  this.camera3D.aspect=w/h;this.camera3D.fov=cameraVerticalFov(w,h);this.camera3D.updateProjectionMatrix();
   this.pipeline.setSize(renderW,renderH);
   this.mistMaterial?.uniforms.pixelRatio&&(this.mistMaterial.uniforms.pixelRatio.value=renderH/h);
  }
@@ -153,7 +162,7 @@ export class Renderer{
   this.grade.uniforms.pixelStyle.value=this.pixelStyle?1:0;this.resize();
  }
  setQuality(mode='auto'){
-  if(mode==='mobile')mode='balanced';if(!['auto','high','balanced'].includes(mode))return;
+  if(mode==='mobile')mode='balanced';if(!['auto','high','balanced','low'].includes(mode))return;
   this.quality=mode;this.qualityTier=mode==='auto'?'low':mode;this.fastFrameSeconds=0;this.lastQualityChange=performance.now();this._applyQuality();this.resize();
  }
  _applyQuality(){
@@ -182,6 +191,21 @@ export class Renderer{
   this.effectGroup=new THREE.Group();this.scene.add(this.effectGroup);this._environmentLighting();this.environment=buildWorld(THREE,world);this.scene.add(this.environment.group);this.terrain=this.environment.terrain;
   this._lamps();this._weather();this._createLocalMarker();this._applyQuality();this.shadowStructure=null;this.motionTime=null;this.motionMode=null;this.camera={x:world.spawn?.x??world.width/2,y:world.spawn?.y??world.height/2};this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.firstFrame=true;this.hurt=0;this.shake=0;this.lastHp=100;
  }
+ // Loading a checkpoint is a discontinuity, not a sunrise or player movement.
+ // Establish the saved night, position and health before the player can resume.
+ // The ordinary render loop still smooths subsequent live weather/day cycles.
+ restoreState(state,localId){
+  const p=values(state.players).find(p=>p.id===localId);
+  if(!p)throw new Error('Saved survivor is missing.');
+  Object.assign(this.atmosphere,Sim.environmentAt(state));
+  this._atmosphere(state,0);this.lightOffset.copy(this.lightTarget);
+  this.camera.x=p.x+Math.cos(p.angle||0)*14;this.camera.y=p.y+Math.sin(p.angle||0)*14;
+  this._point(this.camera.x,this.camera.y,.4,this.focus);this.desiredFocus.copy(this.focus);this.renderFocus.copy(this.focus);
+  this.firstFrame=true;this.lastPositions.clear();this.motionTime=null;this.motionMode=null;
+  this.lastHp=p.hp;this.hurt=0;this.shake=0;
+  this.environment.update?.(this.windClock,2,state,p,this.camera3D);
+  this.shadowStructure=null;this.gpu.shadowMap.needsUpdate=true;
+ }
  _disposeScene(){
   this.environment?.dispose?.();for(const a of this.actors.values())a.dispose?.();for(const a of this.enemies.values())a.dispose?.();
   const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -209,7 +233,9 @@ export class Renderer{
   const d=e.daylight,n=e.night,tw=e.twilight;
   this.scene.background.copy(c.nightSky).lerp(c.daySky,d).lerp(c.duskSky,tw*.65);
   this.scene.fog.color.copy(c.nightFog).lerp(c.dayFog,d).lerp(c.duskFog,tw*.45);
-  this.scene.fog.density=.004*d+.021*n+.013*tw+e.rain*.006+n*e.threat*.002;
+  // A light daytime aerial perspective separates distant trees. Keep nearby
+  // materials and all night/rain coefficients intact; this uses existing fog.
+  this.scene.fog.density=.009*d+.021*n+.013*tw+e.rain*.006+n*e.threat*.002;
   this.hemi.color.copy(c.nightFill).lerp(c.dayFill,d);this.hemi.groundColor.copy(c.nightGround).lerp(c.dayGround,d);this.hemi.intensity=.66*n+1.28*d+.94*tw;
   this.ambient.color.copy(c.nightFill).lerp(c.dayFill,d);this.ambient.intensity=.08+.035*d;
   this.moon.color.copy(c.nightSun).lerp(c.daySun,d).lerp(c.duskSun,tw*.65);
@@ -369,7 +395,7 @@ export class Renderer{
   const nearest=[...this.staticLights].sort((a,b)=>a.light.position.distanceToSquared(this.focus)-b.light.position.distanceToSquared(this.focus));
   const activeLights=new Set(nearest.slice(0,lightBudget));
   for(const l of this.staticLights){l.light.visible=activeLights.has(l)&&l.light.position.distanceToSquared(this.focus)<(this.qualityTier==='low'?144:400);let k=l.type==='generator'?(state.progress?.generator?1:.12):1;const daylightScale=.32+.68*this.atmosphere.night;l.light.intensity=l.base*k*daylightScale*(1+.008*Math.sin(this.clock*.8+l.phase)+.006*Math.sin(this.clock*1.7+l.phase));}
-  this.environment.update?.(this.windClock,dt,state,p,this.camera3D);
+  this.environment.update?.(this.windClock,dt,state,p,mode==='menu'||mode==='preview'?null:this.camera3D);
   // Roof cutaways and doors change the occluders immediately. Refresh their
   // shadow map in this frame instead of leaving a hidden roof's tile lattice
   // on the floor until the performance-throttled shadow refresh is due.

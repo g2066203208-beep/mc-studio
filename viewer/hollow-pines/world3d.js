@@ -100,27 +100,77 @@ function windMaterial(mat,strength=.08){const m=mat.clone(),uniform={value:0};m.
  transformed.x+=sway*${strength.toFixed(4)}*min(1.5,windH*.19+.15);
  transformed.z+=cos(uForestTime*.91+wp.x*.32)*${(strength*.55).toFixed(4)}*min(1.5,windH*.19+.15);`);};m.customProgramCacheKey=()=>`forestwind-${strength}`;m.userData.windUniform=uniform;return m;}
 function needleTexture(){
- const size=32,pixels=new Uint8Array(size*size*4),palette=[0x365c4e,0x4d7256,0x67875f,0x7f986a].map(c=>new THREE.Color(c).convertLinearToSRGB());
+ const size=32,pixels=new Uint8Array(size*size*4),palette=[0x3d6258,0x52796a,0x71917b,0x90aa8b].map(c=>new THREE.Color(c).convertLinearToSRGB());
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  // Overlapping five-pixel needle sprays, not random light/dark speckles.
-  const row=Math.floor(y/6),xx=(x+row*3)%8,yy=y%6;
-  let band=2;if((yy===2&&xx<3)||(yy===3&&xx<2))band=3;
-  if((yy===5&&xx>2&&xx<6)||(yy===4&&xx>4&&xx<7))band=1;
-  if(xx>5&&yy>3&&row%3===0)band=0;
+  // Quiet, connected clusters describe a mass of needles at game scale.
+  // Repeated diagonal stitches became visual noise on every tiny triangle.
+  const n=smoothNoise(x/7,y/6,347)*.72+smoothNoise(x/3,y/3,151)*.28;
+  const band=n<.25?0:n<.46?1:n>.72?3:2;
   const c=palette[band],i=(y*size+x)*4;pixels.set([c.r*255,c.g*255,c.b*255,255],i);
  }
  return dataTexture(pixels,size,true);
 }
-function leafMaterial(){return windMaterial(new THREE.MeshLambertMaterial({map:needleTexture(),color:0xffffff,vertexColors:true,side:THREE.FrontSide}),.045);}
-// A closed, shallow fan of needle sprays. Serrated silhouettes are modelled geometry;
-// this is neither a billboard nor a smooth cone or ellipsoid covered in noise.
+// Draw opaque terrain, structures and hostile actors first; then mark only
+// depth-passing local survivor fragments in stencil bit 0. Draw leaves last,
+// testing that bit. This preserves every non-player pixel (including enemies)
+// and never reveals a player through a nearer opaque trunk, wall or creature.
+// Shadows use the original foliage geometry and its regular shadow materials.
+const LOCAL_SURVIVOR_ORDER=10,CANOPY_LEAF_ORDER=20;
+function leafMaterial(){
+ const m=windMaterial(new THREE.MeshLambertMaterial({map:needleTexture(),color:0xffffff,vertexColors:true,side:THREE.FrontSide}),.045);
+ m.userData.canopyLeaf=true;
+ m.stencilWrite=false;m.stencilRef=1;m.stencilFunc=THREE.NotEqualStencilFunc;
+ m.stencilFuncMask=1;m.stencilWriteMask=0;
+ m.stencilFail=m.stencilZFail=m.stencilZPass=THREE.KeepStencilOp;
+ return m;
+}
+function markLocalSurvivor(actor){
+ // Some weapon/accessory materials are shared with buildings and enemies.
+ // Never put a stencil write on the global material: clone only shared ones.
+ const shared=new Set(Object.values(materials())),clones=new Map();
+ actor.group.traverse(o=>{
+  if(!o.isMesh||o.material.transparent||!o.material.depthWrite)return;
+  let m=o.material;
+  if(shared.has(m)){if(!clones.has(m))clones.set(m,m.clone());m=clones.get(m);o.material=m;}
+  o.renderOrder=LOCAL_SURVIVOR_ORDER;
+  m.stencilWrite=true;m.stencilRef=1;m.stencilFunc=THREE.AlwaysStencilFunc;
+  m.stencilFuncMask=1;m.stencilWriteMask=1;
+  m.stencilFail=m.stencilZFail=THREE.KeepStencilOp;m.stencilZPass=THREE.ReplaceStencilOp;
+ });
+}
+// A short, full bough with three stepped needle shoulders and a deep underside. The previous
+// three metre-long tetrahedral sprays read as knife blades from the game camera.
+// Returning each shoulder toward the branch axis separates short needle groups;
+// a continuously wide rim looked like one giant broad leaf in the actual camera.
+// Both LODs preserve the full outer whorls and tree extent. Low simplifies the
+// perimeter and omits one interior bough in each of the three middle whorls.
 function needleFan(seed,lod=false){
- const r=random(seed),outline=lod?[[0,0],[.32,-.38],[.64,-.13],[.91,-.35],[1.7,0],[.98,.28],[.67,.12],[.33,.39]]:
- [[0,0],[.37,-.10],[.25,-.46],[.72,-.15],[.66,-.50],[1.13,-.13],[1.1,-.34],[1.75,0],[1.08,.14],[.83,.44],[.69,.12],[.29,.43],[.36,.10]];
- const points=outline.map(([x,z])=>[x,-.04+(x>1.2?.12:0),z*(.94+r()*.1)]),positions=[],uv=[],colors=[];
- const top=[.68,.33,0],bottom=[.64,-.22,0],topTints=[0xe8f2c8,0xc8dfac,0xd8e6b9,0xf5efca],lowTints=[0x83ad9d,0x6b9990];
- const tri=(a,b,c,tint)=>{const color=new THREE.Color(tint);for(const p of[a,b,c]){positions.push(...p);uv.push(p[0]*.57,p[2]+.5);colors.push(color.r,color.g,color.b);}};
- for(let i=0;i<points.length;i++){const next=points[(i+1)%points.length];tri(top,next,points[i],topTints[i%topTints.length]);tri(bottom,points[i],next,lowTints[i%2]);}
+ const r=random(seed),positions=[],uv=[],colors=[];
+ const shoulder=.96+r()*.08,skew=(r()-.5)*.05;
+ const contour=lod?
+  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[1.32,0],[.70,.39],[.53,.17],[.30,.30]]:
+  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[.83,-.20],[1.10,-.28],
+   [1.32,0],[1.07,.26],[.88,.19],[.70,.39],[.53,.17],[.30,.30]];
+ const points=contour.map(([x,z])=>[x,-.045-Math.max(0,x-.65)*.11,z*shoulder+skew]);
+ const top=[.59,.38,skew],bottom=[.62,-.26,skew];
+ const topTint=new THREE.Color(0xe8eedc),sideTint=new THREE.Color(0xd3e3d4),shadeTint=new THREE.Color(0xb2cac1);
+ const tri=(a,b,c,color)=>{
+  for(const p of[a,b,c]){
+   positions.push(...p);uv.push(p[0]/1.32,.5+(p[2]-skew)/(1.05*shoulder));
+   colors.push(color.r,color.g,color.b);
+  }
+ };
+ for(let j=0;j<points.length;j++){
+  const next=points[(j+1)%points.length];
+  const tint=j<6?topTint:sideTint;
+  if(!lod&&(j===1||j===5)){
+   // Small ridges give the near and terminal needle groups their own mass.
+   // They stay below the main crest; neither is a long, thin needle triangle.
+   const p=points[j],crest=[(top[0]+next[0]+p[0])/3,(top[1]+next[1]+p[1])/3+.10,(top[2]+next[2]+p[2])/3];
+   tri(top,next,crest,tint);tri(next,p,crest,tint);tri(p,top,crest,tint);
+  }else tri(top,next,points[j],tint);
+  tri(bottom,points[j],next,shadeTint);
+ }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
 }
 function broadleafCluster(seed,lod=false){
@@ -135,18 +185,19 @@ export function buildTreePrototype(seed,variant,lod=false){
  const lean=(r()-.5)*.4;beam(wood,[0,0,0],[lean,H,0],rad,.035);
  for(let j=0;j<5;j++){const a=j/5*TAU+r()*.2;if(!lod||j%2===0)beam(root,[0,.27,0],[Math.cos(a)*.63,.015,Math.sin(a)*.63],.13,.02);}
  if(variant===0){
-  const fan=needleFan(seed,lod),layers=6;
+  const fan=needleFan(seed,lod),layers=5;
   for(let layer=0;layer<layers;layer++){
-   const t=layer/(layers-1),y=2.55+t*3.85+(r()-.5)*.18,reach=(1-t)*1.75+.40,offset=layer*2.399+r()*.35;
+   const t=layer/(layers-1),y=3.05+t*3.30+(r()-.5)*.14,reach=Math.pow(1-t,.78)*1.65+.38,offset=layer*2.399+r()*.35;
    for(let j=0;j<4;j++){
-    const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.86+r()*.25),pitch=(r()-.5)*.16,width=.84+r()*.22;
-    // Low tier reduces fan contour triangles, preserving every branch/leader anchor.
-    if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.92,y-.12,Math.sin(a)*L*.92],.045*(1-t)+.012,.008);
-    append(leaves,fan,matrix(lean*t+Math.cos(a)*.12,y,Math.sin(a)*.12,L/1.75,.78+L*.12,L*.57*width,0,-a,pitch));
+    const a=offset+j*TAU/4+(r()-.5)*.23,L=reach*(.90+r()*.20),pitch=-.035+(r()-.5)*.10,width=.93+r()*.16;
+    // Raised live branches leave a readable trunk beneath five open whorls.
+    // A bough's length/width is about 2:1, rather than the old 9:1 sprays.
+    if(!lod||j%2===0)beam(wood,[lean*t,y,0],[Math.cos(a)*L*.82,y-.12,Math.sin(a)*L*.82],.045*(1-t)+.012,.008);
+    if(!lod||layer===0||layer===layers-1||j!==1)append(leaves,fan,matrix(lean*t+Math.cos(a)*.10,y,Math.sin(a)*.10,L/1.32,.72+L*.14,L*.50*width,0,-a,pitch));
    }
   }
-  // Same leader extent in both LODs. It is another closed spray, not a cone.
-  const leader=needleFan(seed+99,true);append(leaves,leader,matrix(lean,H-.72,0,.43,.74,.32,0,.2,PI/2));leader.dispose();fan.dispose();
+  // One compact vertical crown joins the final whorl to the living leader.
+  const leader=needleFan(seed+99,true);append(leaves,leader,matrix(lean,H-.96,0,.80,.70,.58,0,.2,PI/2));leader.dispose();fan.dispose();
  }else if(variant===1){
   const clump=broadleafCluster(seed,lod);
   for(let j=0;j<9;j++){
@@ -167,29 +218,44 @@ function chunkedInstances(parent,geo,mat,placements,shadows=false,range=36){
  const meshes=[];for(const [key,items]of cells){const [x,z]=key.split(',').map(Number),m=instance(parent,geo,mat,items,shadows);m.userData.forestCell={x:(x+.5)*size,z:(z+.5)*size,range,lowRange:range>=40?28:range>=35?26:range===22?17:range===25?19:18};m.userData.nativeGeometry=geo;m.userData.nativeMaterial=mat;m.userData.nativeCount=m.count;m.userData.role='vegetation';meshes.push(m);}return meshes;
 }
 function makeForest(group,world,mats,wind){
- const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73),tints=[0xffffff,0xf1ecc6,0xc5e4d1,0xdbe8b5];
+ const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73),tints=[0xffffff,0xf0eee0,0xd3e6df,0xe5e9d5];
  for(const t of world.trees||[]){const kind=t.variant===4?2:t.variant===3?1:0,scale=.78+r()*.43,p=position(world,t.x,t.y);types[kind].push({matrix:matrix(p.x,p.y,p.z,scale,scale*(.9+r()*.2),scale,0,r()*TAU,0),color:tints[Math.floor(r()*tints.length)]});}
  for(let variant=0;variant<3;variant++){
   const p=buildTreePrototype(world.seed+variant*109,variant),low=buildTreePrototype(world.seed+variant*109,variant,true),trunks=types[variant].map(t=>({matrix:t.matrix}));
   for(const m of chunkedInstances(group,p.bark,variant===1?mats.birch:mats.bark,trunks,true,42))m.userData.lowGeometry=low.bark;
-  if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],true,36))m.userData.lowGeometry=low.foliage;}else{p.foliage.dispose();low.foliage.dispose();}
+  if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],true,36)){m.userData.lowGeometry=low.foliage;m.renderOrder=CANOPY_LEAF_ORDER;}}else{p.foliage.dispose();low.foliage.dispose();}
  }
  return leaf;
 }
-function terrainPalette(world){
- const size=512,data=new Uint8Array(size*size*4),grass=[0x5c7b56,0x66855d,0x718d62,0x7e986c],earth=[0xad8d62,0xb59768,0xbfa371,0xc9af7d],moss=[0x53705b,0x5e7b63,0x6c896c,0x789573];
- const rgb=c=>{const k=new THREE.Color(c).convertLinearToSRGB();return[k.r*255,k.g*255,k.b*255,255];},palettes=[grass,earth,moss].map(p=>p.map(rgb));
+export function terrainPalette(world){
+ const size=512,data=new Uint8Array(size*size*4),litter=new Float32Array(size*size);
+ // Original dry-needle aprons around actual trunks. Stamp bounded local areas once;
+ // no new geometry, lights, per-frame CPU work, or tree-by-texel global search.
+ const sx=size/world.width,sy=size/world.height;
+ for(const t of world.trees||[]){
+  const radius=(t.variant===3?29:43)+hash(Math.floor(t.x),Math.floor(t.y),world.seed)*18;
+  const cx=t.x*sx,cy=(world.height-t.y)*sy,rx=radius*sx,ry=radius*sy;
+  for(let py=Math.max(0,Math.floor(cy-ry));py<Math.min(size,Math.ceil(cy+ry));py++)for(let px=Math.max(0,Math.floor(cx-rx));px<Math.min(size,Math.ceil(cx+rx));px++){
+   const d=Math.hypot((px+.5-cx)/rx,(py+.5-cy)/ry);if(d>=1)continue;
+   const ragged=.82+.24*smoothNoise(px/3,py/3,world.seed+163);
+   litter[py*size+px]=Math.max(litter[py*size+px],clamp((1-d)*ragged*2.2,0,1));
+  }
+ }
+ const grass=[0x75815a,0x859365,0x99a36f,0xb1b580],road=[0xa68a69,0xb79b77,0xc6aa82,0xd4b78c],moss=[0x536b59,0x637b62,0x758b6d,0x8b9d79],needles=[0x7d624d,0x927252,0xa68860,0xbba072],shoulder=[0x81735a,0x978361,0xaa956b,0xc3ac7c];
+ const rgb=c=>{const k=new THREE.Color(c).convertLinearToSRGB();return[k.r*255,k.g*255,k.b*255,255];},palettes=[grass,road,moss,needles,shoulder].map(p=>p.map(rgb));
  for(let py=0;py<size;py++)for(let px=0;px<size;px++){
-  const x=(px+.5)/size*world.width,y=(1-(py+.5)/size)*world.height,n=smoothNoise(x/135,y/135,world.seed+9),hit=pathDistance(world,x,y);
-  // Continuous, domain-warped regions are quantized into a fixed color ramp.
-  // The old independent three-texel cells read as a checkerboard at game scale.
+  const x=(px+.5)/size*world.width,y=(1-(py+.5)/size)*world.height,hit=pathDistance(world,x,y),n=smoothNoise(x/135,y/135,world.seed+9),i=py*size+px;
   const wx=px+(smoothNoise(px/29,py/29,world.seed+137)-.5)*9,wy=py+(smoothNoise(px/31,py/31,world.seed+211)-.5)*9;
-  const broad=smoothNoise(wx/23,wy/23,world.seed+71),cluster=smoothNoise(wx/7,wy/7,world.seed+29)*.65+broad*.35;
-  const border=hit+(smoothNoise(px/8,py/8,world.seed)*2-1)*5;
-  let set=border<0?1:n<.34?2:0,band=cluster<.30?0:cluster<.52?1:cluster<.74?2:3;
-  // Leaf litter forms sparse joined islands rather than individual brown tiles.
-  if(set===0&&n>.69&&broad>.65)set=1;
-  const i=(py*size+px)*4;data.set(palettes[set][band],i);
+  const broad=smoothNoise(wx/23,wy/23,world.seed+71),patch=smoothNoise(wx/5,wy/5,world.seed+29),grain=smoothNoise(wx/1.6,wy/1.6,world.seed+97),cluster=patch*.52+broad*.32+grain*.16;
+  const border=hit+(smoothNoise(px/4,py/4,world.seed)*2-1)*4;
+  // Road always wins over litter. Edge blends are discrete joined color clusters,
+  // not random isolated speckles. Damp hollows stay cooler than dry needle beds.
+  const dry=litter[i]>.36||(n>.60&&broad>.58&&patch>.47);
+  const set=border<0?1:border<11?4:dry?3:n<.42?2:0;
+  let band=cluster<.32?0:cluster<.50?1:cluster<.67?2:3;
+  if(set===1&&border<-8&&band===0)band=1;
+  if(set===3&&litter[i]>.75&&band>0)band--;
+  data.set(palettes[set][band],i*4);
  }
  const map=dataTexture(data,size,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;
 }
@@ -254,7 +320,7 @@ function applyEnvironmentQuality(group,options={}){
  for(const texture of textures){const value=1;if(texture.anisotropy!==value){texture.anisotropy=value;texture.needsUpdate=true;}}
 }
 function disposeOwned(group){const protectedGeometry=new Set(Object.values(GEO)),protectedMaterials=new Set(Object.values(materials())),protectedTextures=new Set(),disposeMaterials=new Set(),disposeTextures=new Set(),geometries=new Set();for(const material of protectedMaterials)for(const key of['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','bumpMap','aoMap'])if(material[key])protectedTextures.add(material[key]);group.traverse(o=>{for(const geo of[o.geometry,o.userData.nativeGeometry,o.userData.lowGeometry])if(geo&&!protectedGeometry.has(geo))geometries.add(geo);for(const material of[...(o.material?(Array.isArray(o.material)?o.material:[o.material]):[]),o.userData.nativeMaterial])if(material&&!protectedMaterials.has(material))disposeMaterials.add(material);});for(const[source,proxy]of group.userData.lambertMaterials||[]){LAMBERT_PROXIES.get(source)?.delete(proxy);if(LAMBERT_PROXIES.get(source)?.size===0)LAMBERT_PROXIES.delete(source);disposeMaterials.add(proxy);}for(const geo of geometries)geo.dispose();for(const material of disposeMaterials){for(const key of['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','bumpMap','aoMap'])if(material[key]&&!protectedTextures.has(material[key]))disposeTextures.add(material[key]);material.dispose();}for(const texture of disposeTextures)texture.dispose();group.removeFromParent();}
-export function buildEnvironment(scene,world){const group=new THREE.Group();group.name='runtime-forest';const mats=materials(),wind=[],cabins=[],moving=[];const terrain=groundMesh(group,world,mats);makeForest(group,world,mats,wind);vegetation(group,world,mats,wind);for(const b of world.buildings||[])cabins.push(buildCabin(group,world,b,mats));const staticBatches=new Map();for(let i=0;i<(world.props||[]).length;i++){const p=world.props[i],asset=propGeometry(p.type,mats,world.seed+i*31),v=position(world,p.x,p.y);asset.position.set(v.x,propsHeight(world,p.x,p.y),v.z);asset.rotation.y=-(p.angle||0);if(p.type==='rock'){const size=(p.r||18)*SCALE;asset.scale.set(size,size,size);}asset.name=p.id||p.type;asset.updateMatrixWorld(true);if(['radio','generator'].includes(p.type)){group.add(asset);moving.push({asset,prop:p});}else{const key=Math.floor(v.x/16)+','+Math.floor(v.z/16);if(!staticBatches.has(key))staticBatches.set(key,new Batch(group));const staticBatch=staticBatches.get(key);asset.traverse(obj=>{if(!obj.isMesh)return;const list=staticBatch.parts.get(obj.material)||[];list.push(transformed(obj.geometry,obj.matrixWorld));staticBatch.parts.set(obj.material,list);});asset.traverse(obj=>{if(obj.isMesh)obj.geometry.dispose();});}}for(const batch of staticBatches.values())batch.finish(true);if(scene)scene.add(group);const cells=[];group.traverse(o=>{if(o.userData.forestCell)cells.push(o);});let doorAngle=0;return{group,terrain,cabins,setQuality:options=>applyEnvironmentQuality(group,options),update(dt,time,state,player,camera){for(const u of wind)u.value=time;const center=player?position(world,player.x,player.y):new THREE.Vector3();for(const cell of cells){const c=cell.userData.forestCell;cell.visible=Math.hypot(c.x-center.x,c.z-center.z)<(QUALITY.software?c.lowRange:c.range)+12.8;}for(const c of cabins){const b=c.bounds,inside=player&&player.x>b.x-14&&player.x<b.x+b.w+14&&player.y>b.y-14&&player.y<b.y+b.h+22,target=inside?0:1;c.fade=THREE.MathUtils.damp(c.fade,target,6,dt);c.roof.visible=c.fade>.02;for(const mesh of c.roofMeshes){mesh.material.opacity=c.fade;mesh.material.depthWrite=c.fade>.9;mesh.castShadow=c.fade>.6;}if(c.cutaway!==!!inside){c.cutaway=!!inside;for(const mesh of c.wallMeshes){mesh.material.clippingPlanes=inside?c.cutPlanes:null;mesh.material.needsUpdate=true;}}const targetAngle=state?.door?.hp<=0?-1.65:state?.door?.open?-PI*.55:0;c.door.rotation.y=THREE.MathUtils.damp(c.door.rotation.y,targetAngle,9,dt);c.door.visible=state?.door?.hp!==0;}for(const item of moving){if(item.prop.type==='generator'&&state?.progress?.generator)item.asset.rotation.z=Math.sin(time*75)*.0025;}},dispose(){disposeOwned(group);}};}
+export function buildEnvironment(scene,world){const group=new THREE.Group();group.name='runtime-forest';const mats=materials(),wind=[],cabins=[],moving=[];const terrain=groundMesh(group,world,mats),leaf=makeForest(group,world,mats,wind),canopy={enabled:true,active:false};vegetation(group,world,mats,wind);for(const b of world.buildings||[])cabins.push(buildCabin(group,world,b,mats));const staticBatches=new Map();for(let i=0;i<(world.props||[]).length;i++){const p=world.props[i],asset=propGeometry(p.type,mats,world.seed+i*31),v=position(world,p.x,p.y);asset.position.set(v.x,propsHeight(world,p.x,p.y),v.z);asset.rotation.y=-(p.angle||0);if(p.type==='rock'){const size=(p.r||18)*SCALE;asset.scale.set(size,size,size);}asset.name=p.id||p.type;asset.updateMatrixWorld(true);if(['radio','generator'].includes(p.type)){group.add(asset);moving.push({asset,prop:p});}else{const key=Math.floor(v.x/16)+','+Math.floor(v.z/16);if(!staticBatches.has(key))staticBatches.set(key,new Batch(group));const staticBatch=staticBatches.get(key);asset.traverse(obj=>{if(!obj.isMesh)return;const list=staticBatch.parts.get(obj.material)||[];list.push(transformed(obj.geometry,obj.matrixWorld));staticBatch.parts.set(obj.material,list);});asset.traverse(obj=>{if(obj.isMesh)obj.geometry.dispose();});}}for(const batch of staticBatches.values())batch.finish(true);if(scene)scene.add(group);const cells=[];group.traverse(o=>{if(o.userData.forestCell)cells.push(o);});let doorAngle=0;return{group,terrain,cabins,canopy,setQuality:options=>applyEnvironmentQuality(group,options),update(dt,time,state,player,camera){for(const u of wind)u.value=time;const center=player?position(world,player.x,player.y):new THREE.Vector3();canopy.active=!!(canopy.enabled&&player&&player.alive!==false&&!player.extracted&&camera);leaf.stencilWrite=canopy.active;for(const cell of cells){const c=cell.userData.forestCell;cell.visible=Math.hypot(c.x-center.x,c.z-center.z)<(QUALITY.software?c.lowRange:c.range)+12.8;}for(const c of cabins){const b=c.bounds,inside=player&&player.x>b.x-14&&player.x<b.x+b.w+14&&player.y>b.y-14&&player.y<b.y+b.h+22,target=inside?0:1;c.fade=THREE.MathUtils.damp(c.fade,target,6,dt);c.roof.visible=c.fade>.02;for(const mesh of c.roofMeshes){mesh.material.opacity=c.fade;mesh.material.depthWrite=c.fade>.9;mesh.castShadow=c.fade>.6;}if(c.cutaway!==!!inside){c.cutaway=!!inside;for(const mesh of c.wallMeshes){mesh.material.clippingPlanes=inside?c.cutPlanes:null;mesh.material.needsUpdate=true;}}const targetAngle=state?.door?.hp<=0?-1.65:state?.door?.open?-PI*.55:0;c.door.rotation.y=THREE.MathUtils.damp(c.door.rotation.y,targetAngle,9,dt);c.door.visible=state?.door?.hp!==0;}for(const item of moving){if(item.prop.type==='generator'&&state?.progress?.generator)item.asset.rotation.z=Math.sin(time*75)*.0025;}},dispose(){disposeOwned(group);}};}
 export function buildWorld(_THREE,world){const env=buildEnvironment(null,world);return{...env,update:(time,dt,state,player,camera)=>env.update(dt,time,state,player,camera)};}
 function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function limb(parent,mat,x,y,z,length,radius,endMat=null){const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);mesh(pivot,new THREE.CapsuleGeometry(radius,Math.max(.02,length-radius*2),4,7),mat,0,-length/2,0);if(endMat)mesh(pivot,GEO.sphere,endMat,0,-length,0,radius*.9,radius*.7,radius*.9);return pivot;}
@@ -324,5 +390,5 @@ function humanoid(palette={}){const mats=materials(),group=new THREE.Group(),bod
 
 function creature(kind,palette={}){const mats=materials(),group=new THREE.Group(),body=new THREE.Group();group.add(body);const skin=mats.bone.clone();skin.color.set(kind==='crawler'?0x70786d:0x71776a);const dark=mats.cloth.clone();dark.color.set(0x3a443d);const crawler=kind==='crawler',bodyY=crawler?.53:1.3;body.position.y=bodyY;mesh(body,GEO.sphere,skin,0,0,0,crawler?.3:.23,crawler?.24:.48,crawler?.55:.23);mesh(body,GEO.sphere,dark,0,.08,-.1,.24,crawler?.23:.43,.19);for(let i=0;i<5;i++)mesh(body,GEO.sphere,mats.bone,0,crawler?.2:.35-i*.13,crawler?-.28+i*.13:-.23,.055,.055,.07);const head=new THREE.Group();head.position.set(0,crawler?.06:.5,crawler?.49:.13);body.add(head);mesh(head,GEO.sphere,skin,0,0,0,.17,.22,.2);mesh(head,GEO.sphere,mats.black,0,-.055,.168,.115,.095,.04);mesh(head,GEO.sphere,mats.black,-.065,.045,.172,.04,.035,.025);mesh(head,GEO.sphere,mats.black,.065,.045,.172,.04,.035,.025);for(const x of[-.062,-.02,.02,.062])mesh(head,GEO.cone,mats.bone,x,-.027,.196,.014,.06,.012,0,0,PI);const limbs=[],lower=[];const pairs=crawler?3:2;for(let pair=0;pair<pairs;pair++)for(const side of[-1,1]){const z=crawler?-.32+pair*.34:0,y=crawler?0:pair===0?.33:-.34,x=side*(crawler?.26:pair===0?.25:.13),len=crawler?.4:pair===0?.64:.52;const l=limb(body,skin,x,y,z,len,crawler?.052:pair===0?.066:.075);l.rotation.z=side*(crawler?1.15:pair===0?.3:0);const knee=limb(l,skin,0,-len,0,crawler?.45:pair===0?.6:.5,.043);mesh(knee,GEO.sphere,mats.black,0,-(crawler?.44:.5),.06,.06,.045,.12);for(let claw=0;claw<3;claw++)mesh(knee,GEO.cone,mats.black,(claw-1)*.034,-(crawler?.44:.5),.14,.012,.13,.012,PI/2);limbs.push(l);lower.push(knee);}return{group,body,head,limbs,lower,phase:0,update(p,dt,time){const speed=p._renderSpeed??(p.alive?35:0),amount=clamp(speed/60,0,1.4);this.phase+=dt*(6+amount*5);body.position.y=bodyY+Math.sin(this.phase*2)*.025*amount;head.rotation.z=Math.sin(time*1.6+(String(p.id).length))*.11;head.rotation.x=-.1+Math.sin(time*.85)*.06;for(let i=0;i<limbs.length;i++){const swing=Math.sin(this.phase+i*PI+(i>1?PI*.6:0));limbs[i].rotation.x=swing*(crawler?.62:.5)*amount+(crawler?.2:i<2?-.15:0);lower[i].rotation.x=(crawler?-.8:0)+Math.max(0,-swing)*.65*amount;}if(p.attackCd>1){body.rotation.x=-.26;head.rotation.x=-.3;}else body.rotation.x=crawler?.1:.08;if(p.alive===false){body.rotation.z=PI/2;body.position.y=.16;}else body.rotation.z=Math.sin(this.phase)*.03;}};}
 export function buildActor(kind='survivor',palette={}){const actor=kind==='survivor'||kind==='player'||kind==='human'?humanoid(palette):creature(kind,palette);actor.group.name=`actor-${kind}`;actor.dispose=()=>disposeOwned(actor.group);return actor;}
-export function createSurvivor(_THREE,p={},isLocal=false){return buildActor('survivor',{coat:isLocal?0xf0d59b:0x91c7c4});}
+export function createSurvivor(_THREE,p={},isLocal=false){const actor=buildActor('survivor',{coat:isLocal?0xf0d59b:0x91c7c4});if(isLocal)markLocalSurvivor(actor);return actor;}
 export function createEnemy(_THREE,e={}){return buildActor(e.type||'stalker');}
