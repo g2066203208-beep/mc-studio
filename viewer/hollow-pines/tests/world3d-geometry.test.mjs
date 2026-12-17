@@ -53,6 +53,36 @@ test('the procedural environment uses finite real geometry, dynamic world anchor
       assert(ray.intersectObject(horizon,false).length,'view-only ground covers side and corner');
     }
   }
+  const woodland=apron.getObjectByName('horizon-woodland');
+  assert(woodland && !environment.terrain.getObjectByName('horizon-woodland'));
+  const placements=assets.horizonTreePlacements(world,horizon.userData.lowGeometry);
+  assert.deepEqual(placements,assets.horizonTreePlacements(world,horizon.userData.lowGeometry));
+  assert.notDeepEqual(placements,assets.horizonTreePlacements({...world,seed:42},horizon.userData.lowGeometry));
+  assert(placements.length>=40&&placements.length<=128,'bounded, non-empty view-only woodland');
+  let trunks=0,crowns=0,triangles=0;
+  for(const mesh of woodland.children){
+    assert(mesh.isInstancedMesh && !mesh.castShadow && !mesh.receiveShadow);
+    assert.equal(mesh.material.stencilWrite,false);
+    if(mesh.name==='horizon-trunks')trunks+=mesh.count;
+    else if(mesh.name==='horizon-needles')crowns+=mesh.count;
+    else assert.fail('unexpected horizon mesh');
+    triangles+=mesh.count*(mesh.geometry.index?.count||mesh.geometry.attributes.position.count)/3;
+  }
+  assert.equal(trunks,placements.length);assert.equal(crowns,placements.length);
+  assert(woodland.children.length<=8&&triangles<=128*92,'bounded horizon render budget');
+  for(const t of placements){
+    assert(Math.max(Math.abs(t.x)-halfW,Math.abs(t.z)-halfD)>=5);
+    assert(Math.max(Math.abs(t.x)-halfW,Math.abs(t.z)-halfD)<=25);
+    assert(!placements.some(q=>q!==t&&Math.hypot(t.x-q.x,t.z-q.z)<5.6));
+  }
+  for(const software of [false,true]){
+    environment.setQuality({software});environment.group.updateMatrixWorld(true);
+    for(const t of placements.filter((_,i)=>i%11===0)){
+      const ray=new THREE.Raycaster(new THREE.Vector3(t.x,30,t.z),down,0,60);
+      const hit=ray.intersectObject(horizon,false)[0];
+      assert(hit&&Math.abs(hit.point.y-t.y)<1e-4,'root anchored on actual high/low shared vertex');
+    }
+  }
   environment.setQuality({software:false});
   const cabin = environment.cabins[0];
   assert(Math.abs(cabin.deckHeight - world.buildings[0].foundationHeight - .12) < 1e-9);

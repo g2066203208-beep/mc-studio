@@ -233,6 +233,83 @@ function chunkedInstances(parent,geo,mat,placements,shadows=false,range=36){
  for(const p of placements){const x=p.matrix.elements[12],z=p.matrix.elements[14],key=Math.floor(x/size)+','+Math.floor(z/size);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(p);}
  const meshes=[];for(const [key,items]of cells){const [x,z]=key.split(',').map(Number),m=instance(parent,geo,mat,items,shadows);m.userData.forestCell={x:(x+.5)*size,z:(z+.5)*size,range,lowRange:range>=40?28:range>=35?26:range===22?17:range===25?19:18};m.userData.nativeGeometry=geo;m.userData.nativeMaterial=mat;m.userData.nativeCount=m.count;m.userData.role='vegetation';meshes.push(m);}return meshes;
 }
+// Scatter only on vertices shared by the high and low horizon meshes. This
+// keeps the roots planted on the actual rendered heightfield at either tier.
+// The apron is view-only; it never mutates the authority's tree or obstacle list.
+export function horizonTreePlacements(world,geometry){
+ const p=geometry.attributes.position,hw=world.width*SCALE/2,hd=world.height*SCALE/2;
+ const candidates=new Map(),seed=world.seed+831;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),outside=Math.max(Math.abs(x)-hw,Math.abs(z)-hd);
+  if(outside<5||outside>25)continue;
+  const ix=Math.round(x*1000),iz=Math.round(z*1000),key=ix+','+iz;
+  if(!candidates.has(key))candidates.set(key,{x,y,z,ix,iz,order:hash(ix,iz,seed)});
+ }
+ const result=[],cells=new Map(),spacing=5.6;
+ for(const v of [...candidates.values()].sort((a,b)=>a.order-b.order||a.ix-b.ix||a.iz-b.iz)){
+  const cx=Math.floor(v.x/spacing),cz=Math.floor(v.z/spacing);
+  let close=false;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const q of cells.get((cx+dx)+','+(cz+dz))||[]){
+   if(Math.hypot(v.x-q.x,v.z-q.z)<spacing)close=true;
+  }
+  if(close)continue;
+  const key=cx+','+cz,list=cells.get(key)||[];list.push(v);cells.set(key,list);
+  result.push({x:v.x,y:v.y,z:v.z,scale:.76+hash(v.ix,v.iz,seed+91)*.44,
+   yaw:hash(v.ix,v.iz,seed+193)*TAU,tint:Math.floor(hash(v.ix,v.iz,seed+271)*4)});
+  if(result.length>=128)break;
+ }
+ return result;
+}
+// A closed, low-cost spruce silhouette: six downturned branches in each of
+// three whorls, rather than billboard trees or an opaque green wall.
+function horizonNeedles(){
+ const points=[],uv=[],colors=[],tints=[0x9dae87,0xd8e5be,0xb0c6a8].map(c=>new THREE.Color(c));
+ const emit=(a,b,c,tint,coords)=>{
+  for(const [i,v] of [a,b,c].entries()){points.push(...v);uv.push(...coords[i]);colors.push(tint.r,tint.g,tint.b);}
+ };
+ for(let layer=0;layer<3;layer++){
+  const y=3.15+layer*1.12,reach=1.38-layer*.36,angle=layer*.61;
+  const rim=Array.from({length:12},(_,i)=>{
+   const a=angle+i*TAU/12,tip=i%2===0,r=reach*(tip?1:.51);
+   return [Math.cos(a)*r,y+(tip?-.24:.08),Math.sin(a)*r];
+  });
+  const top=[0,y+1.13,0],bottom=[0,y-.39,0];
+  for(let i=0;i<12;i++){
+   const j=(i+1)%12,a=rim[i],b=rim[j],u=i%2===0?[1,.5]:[.46,.14],v=j%2===0?[1,.5]:[.46,.86];
+   emit(top,b,a,tints[layer%2+1],[[0,.5],v,u]);
+   emit(bottom,a,b,tints[0],[[0,.5],u,v]);
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
+}
+function makeHorizonForest(group,world,mats,needleMap){
+ const apron=group.getObjectByName('forest-horizon-apron'),ground=apron?.getObjectByName('horizon-heightfield');
+ if(!ground)return;
+ const placements=horizonTreePlacements(world,ground.userData.lowGeometry);
+ if(!placements.length)return;
+ const forest=new THREE.Group();forest.name='horizon-woodland';apron.add(forest);
+ const trunk=new THREE.CylinderGeometry(.045,.19,6.8,5,1);
+ trunk.translate(0,3.0,0); // foot extends below the shared terrain vertex
+ const needles=horizonNeedles(),leaf=new THREE.MeshLambertMaterial({map:needleMap,color:0xffffff,vertexColors:true});
+ const tints=[0xffffff,0xe3e8cb,0xc5d8d2,0xd9e1c5],sectors=[[],[],[],[]];
+ for(const t of placements){
+  const m=matrix(t.x,t.y,t.z,t.scale,t.scale,t.scale,0,t.yaw,0);
+  sectors[(t.x>=0?1:0)+(t.z>=0?2:0)].push({matrix:m,color:tints[t.tint]});
+ }
+ // Only four spatial batches of each material. No shadow caster, no stencil
+ // override and no distance-pop toggle; ordinary frustum culling handles them.
+ for(const items of sectors){
+  if(!items.length)continue;
+  const bark=instance(forest,trunk,mats.bark,items.map(t=>({matrix:t.matrix})),false);
+  const crown=instance(forest,needles,leaf,items,false);
+  bark.name='horizon-trunks';crown.name='horizon-needles';
+  bark.receiveShadow=crown.receiveShadow=false;
+ }
+}
 function makeForest(group,world,mats,wind){
  const leaf=leafMaterial();wind.push(leaf.userData.windUniform);const types=[[],[],[]],r=random(world.seed+73),tints=[0xffffff,0xf0eee0,0xd3e6df,0xe5e9d5];
  for(const t of world.trees||[]){const kind=t.variant===4?2:t.variant===3?1:0,scale=.78+r()*.43,p=position(world,t.x,t.y);types[kind].push({matrix:matrix(p.x,p.y,p.z,scale,scale*(.9+r()*.2),scale,0,r()*TAU,0),color:tints[Math.floor(r()*tints.length)]});}
@@ -241,6 +318,7 @@ function makeForest(group,world,mats,wind){
   for(const m of chunkedInstances(group,p.bark,variant===1?mats.birch:mats.bark,trunks,true,42))m.userData.lowGeometry=low.bark;
   if(variant!==2){for(const m of chunkedInstances(group,p.foliage,leaf,types[variant],true,36)){m.userData.lowGeometry=low.foliage;m.renderOrder=CANOPY_LEAF_ORDER;}}else{p.foliage.dispose();low.foliage.dispose();}
  }
+ makeHorizonForest(group,world,mats,leaf.map);
  return leaf;
 }
 export function terrainPalette(world){
