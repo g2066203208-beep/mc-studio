@@ -550,6 +550,7 @@ public final class Walker extends PathfinderMob {
 
    protected void customServerAiStep() {
       super.customServerAiStep();
+      if (AbyssFear.owns(this)) {WallRest.interrupt(this);TownCivilLife.release(this);return;}
       if (dev.realwalkers.encounter.GodoneRestraints.enforce(this)) {
          TownCivilLife.release(this);
          // Keep uncomplicated walking and escort movement, but no social/work/duel activity.
@@ -563,7 +564,7 @@ public final class Walker extends PathfinderMob {
          return;
       }
       if (this.level() instanceof ServerLevel escortLevel && dev.realwalkers.encounter.PrisonerEscort.isCaptive(escortLevel, this.getUUID())) return;
-      if (CityGateGuards.ownsMotion(this) || CityGateInspection.yields(this)) {TownCivilLife.release(this);return;}
+      if (CityGateGuards.ownsMotion(this) || CityGateInspection.yields(this)) {WallRest.interrupt(this);TownCivilLife.release(this);return;}
       if (CityPatrols.ownsMotion(this)) {TownCivilLife.release(this);return;}
       if (RoadTravelers.ownsMotion(this)) {TownCivilLife.release(this);return;} // the traffic scheduler owns this walker only
       if (this.tickCount % 120 == 0) this.ensureCatalogSkin();
@@ -582,6 +583,7 @@ public final class Walker extends PathfinderMob {
       if (NpcCrowd.owns(this)) { TownCivilLife.release(this); return; }
       if (this.journey == null && this.level() instanceof ServerLevel civic && TownCivilLife.step(this, civic)) return;
 
+      if(this.duelOpponent==null&&this.greeting==null&&this.level() instanceof ServerLevel restLevel&&WallRest.step(restLevel,this))return;
       if (this.duelOpponent != null) {
          this.fight();
       } else if (this.greeting != null && this.level() instanceof ServerLevel var6) {

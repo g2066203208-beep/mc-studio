@@ -98,7 +98,8 @@ public final class FactionRoadPedestrians {
             var path=direction>0?forward:back;
             int at=Math.clamp(n.getInt("Node"),0,path.size()-1);
             dev.realwalkers.FactionNightCamp.assignSquad(w,east?"realm_001-bound-party":"realm_002-bound-party");
-            if(dev.realwalkers.FactionNightCamp.step(level,w,path,at))return;
+            if(dev.realwalkers.FactionNightCamp.step(level,w,path,at)){dev.realwalkers.WallRest.interrupt(w);return;}
+            if(dev.realwalkers.WallRest.step(level,w))return;
 
             if(level.getGameTime()<n.getLong("RestUntil"))return;
             var target=path.get(at);
@@ -119,8 +120,19 @@ public final class FactionRoadPedestrians {
                     n.getBoolean("GodoneRoadEscort")&&!n.getString("GodoneRoadSquad").isBlank()))return;
             if(w.getNavigation().isDone()&&safe(target)){
                 var physicalPath=w.getNavigation().createPath(target,0);
-                if(physicalPath!=null&&physicalPath.canReach())
-                    w.getNavigation().moveTo(physicalPath,east?1.0:.94);
+                if(physicalPath!=null&&physicalPath.canReach()){
+                    double pace=.82;
+                    if(at>=5&&at<path.size()-5){
+                        var behind=path.get(at-4);var ahead=path.get(at+4);
+                        int straight=Math.max(Math.abs(ahead.getX()-behind.getX()),Math.abs(ahead.getZ()-behind.getZ()));
+                        if(straight>=7&&behind.getY()==ahead.getY()){
+                            // Stable per walker/segment; changes native path speed, not animation playback.
+                            int section=Math.floorMod(at/18+w.getUUID().hashCode(),7);
+                            pace=section<=1?1.48:section==2?.91:1.06;
+                        }
+                    }
+                    w.getNavigation().moveTo(physicalPath,pace);
+                }
             }
         }
         boolean safe(BlockPos feet){

@@ -95,7 +95,7 @@ final class GreetingClient {
          return;
       }
       long age=var2.level().getGameTime()-var3;
-      if(var5==SocialGesture.PRAY&&var3!=0&&age>=0&&age<var5.ticks){
+      if((var5==SocialGesture.PRAY||var5==SocialGesture.WALL_REST)&&var3!=0&&age>=0&&age<var5.ticks){
          this.seatedFallback=var5;this.seatedAge=(int)age;return;
       }
       if(var2.isPassenger() && var3!=0 && age>=0 && age<Math.min(var5.ticks,38)
@@ -193,14 +193,18 @@ final class GreetingClient {
             var1.head.xRot=.16f*blend;
             return;
          }
+         if(this.seatedFallback==SocialGesture.WALL_REST){
+            float t=this.seatedAge+var2, b=Math.max(0,Math.min(1,Math.min(t/12,(100-t)/12)));
+            b=b*b*(3-2*b);
+            var1.body.xRot=-.13f*b;var1.body.yRot=.09f*b;
+            var1.body.zRot=.06f*b;var1.head.xRot=.14f*b;var1.head.yRot=.13f*b;
+            var1.leftLeg.xRot=-.65f*b;var1.leftLeg.yRot=.10f*b;var1.leftLeg.y-=1.1f*b;
+            var1.rightLeg.xRot=.12f*b;var1.rightLeg.zRot=.09f*b;
+            var1.leftArm.xRot=-.39f*b;var1.leftArm.zRot=-.19f*b;var1.leftArm.yRot=.08f*b;
+            var1.rightArm.xRot=.11f*b;return;
+         }
          if(this.seatedFallback==SocialGesture.PRAY){
-            float t=this.seatedAge+var2;
-            float blend=Math.max(0f,Math.min(1f,Math.min(t/8f,(54f-t)/8f)));
-            var1.head.xRot=.52f*blend;
-            var1.body.xRot=.11f*blend;
-            var1.rightArm.xRot=var1.leftArm.xRot=-.98f*blend;
-            var1.rightArm.yRot=.26f*blend;var1.leftArm.yRot=-.26f*blend;
-            var1.rightArm.zRot=-.06f*blend;var1.leftArm.zRot=.06f*blend;
+            PrayerMotion.apply(var1,this.seatedAge+var2);
             return;
          }
          // Preserve the sitting silhouette even if Emotecraft is not installed.

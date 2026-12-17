@@ -26,7 +26,7 @@ public final class AbyssVeilClient {
   "11111 10000 10000 11110 10000 10000 11111"
  };
  static void receive(int next){
-  if(next<1||next>5)return;
+  if(next<1||next>6||next==AbyssVeilPacket.TITLE&&mixActive())return;
   if(hum!=null){Minecraft.getInstance().getSoundManager().stop(hum);hum=null;}
   stage=next==AbyssVeilPacket.CANCEL?0:next;start=Util.getMillis();
   if(stage==AbyssVeilPacket.OPEN){
@@ -56,7 +56,7 @@ public final class AbyssVeilClient {
  @SubscribeEvent static void tick(ClientTickEvent.Post e){
   var mc=Minecraft.getInstance();if(stage==0)return;
   long ms=Util.getMillis()-start;
-  if(mc.getConnection()==null||ms>18000||stage==AbyssVeilPacket.REVEAL&&ms>7800)receive(AbyssVeilPacket.CANCEL);
+  if(mc.getConnection()==null||ms>18000||stage>=AbyssVeilPacket.REVEAL&&ms>7800)receive(AbyssVeilPacket.CANCEL);
  }
  public static void renderFinal(){
   if(stage==0)return;
@@ -71,13 +71,26 @@ public final class AbyssVeilClient {
   if(!mixActive()||!(e.getScreen() instanceof ReceivingLevelScreen))return;
   e.setCanceled(true);
  }
+ private static boolean eyeInsideMud(net.minecraft.client.Camera camera){
+  var level=Minecraft.getInstance().level;
+  var mud=GodoneAbyss.mudBlock();
+  return level!=null&&mud!=null&&level.getBlockState(net.minecraft.core.BlockPos.containing(camera.getPosition())).is(mud);
+ }
+ @SubscribeEvent(priority=EventPriority.LOWEST) static void mudColor(ViewportEvent.ComputeFogColor e){
+  if(!eyeInsideMud(e.getCamera()))return;
+  e.setRed(0.0f);e.setGreen(0.0f);e.setBlue(0.0f);
+ }
+ @SubscribeEvent(priority=EventPriority.LOWEST) static void mudVision(ViewportEvent.RenderFog e){
+  if(!eyeInsideMud(e.getCamera()))return;
+  e.setNearPlaneDistance(-.07f);e.setFarPlaneDistance(.035f);
+  e.setFogShape(com.mojang.blaze3d.shaders.FogShape.SPHERE);
+  e.setCanceled(true);
+ }
  private static void paint(GuiGraphics g){
   if(stage==0)return;
   long ms=Util.getMillis()-start;
   int w=g.guiWidth(),h=g.guiHeight();
   if(mixActive()){
-   int opacity=stage==AbyssVeilPacket.OPEN?(int)(255*ease(clamp(ms/640.0))):255;
-   if(opacity>0)g.fill(0,0,w,h,opacity<<24);
    if(stage==AbyssVeilPacket.FIRST){
     int y=h-(int)((h+92)*clamp(ms/5540d));
     int alpha=(int)(255*ease(clamp(ms/550d))*(1-ease(clamp((ms-4860)/680d))));
@@ -89,10 +102,10 @@ public final class AbyssVeilClient {
    }
    return;
   }
-  if(stage==AbyssVeilPacket.REVEAL)logo(g,ms);
+  if(stage==AbyssVeilPacket.REVEAL||stage==AbyssVeilPacket.TITLE)logo(g,ms);
  }
  private static void logo(GuiGraphics g,long ms){
-  int y=g.guiHeight()*52/100, scale=g.guiWidth()<350?2:3;
+  int y=g.guiHeight()*63/100+(int)(12*(1-ease(clamp(ms/460d)))), scale=g.guiWidth()<350?2:3;
   int x=g.guiWidth()-28-17*scale;
   int alpha=(int)(255*ease(clamp((ms-120)/550d))*(1-ease(clamp((ms-6600)/1050d))));
   if(alpha<8)return;
@@ -114,9 +127,8 @@ public final class AbyssVeilClient {
    int hash=Math.floorMod(19*row+51*col+73*which,101);
    if(in<hash*.009f||out>1-hash*.009f)continue;
    int px=x+col*s,py=y+row*s;
-   // Fixed pixel lettering. Only a soft light texture travels through the gold, never a dial or pointer.
-   float angle=(float)(ms*.0015);
-   boolean gold=which==1,lit=(col-2)*Math.cos(angle)+(row-3)*Math.sin(angle)>.5;
+   // Fixed, hand-shaded pixels. Neither the mark nor its texture rotates.
+   boolean gold=which==1,lit=row+col<5;
    int c=alpha<<24|(gold?(lit?0xffd676:(row>4?0xb87b28:rgb)):rgb);
    g.fill(px+1,py+1,px+s+1,py+s+1,alpha<<24|0x241a19);
    g.fill(px,py,px+s,py+s,c);

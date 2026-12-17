@@ -157,7 +157,7 @@ public final class GodoneAbyss {
   for(int n=0;n<12;n++){
    double angle=l.random.nextDouble()*Math.PI*2,dist=9+l.random.nextInt(8);
    var v=target.position().add(Math.cos(angle)*dist,.2,Math.sin(angle)*dist);var pos=BlockPos.containing(v);
-   if(l.hasChunkAt(pos)&&!inside(l,pos)&&!RoadPrayerWard.protectsGround(l,pos))return v;
+   if(l.isPositionEntityTicking(pos)&&!inside(l,pos)&&!RoadPrayerWard.protectsGround(l,pos))return v;
   }return null;
  }
  private static void contestLog(Hunt h,String event,long tick){
@@ -228,7 +228,8 @@ public final class GodoneAbyss {
    var h=it.next().getValue();var e=over.getEntity(h.person);var shade=over.getEntity(h.mob);
    if(!(e instanceof LivingEntity target)){endHunt(over,h,shade,null,"target_absent",now);it.remove();continue;}
    if(protectedByWard(over,target)){endHunt(over,h,shade,target,"escaped_ward",now);it.remove();continue;}
-   if(shade==null||!shade.isAlive()){endHunt(over,h,shade,target,h.stage==HuntStage.PURSUIT?"shade_absent":"escaped_shade",now);it.remove();continue;}
+   if(shade==null||!shade.isAlive()){if(h.stage==HuntStage.PURSUIT)rt.huntNext.put(h.person,now+80);endHunt(over,h,shade,target,h.stage==HuntStage.PURSUIT?"shade_absent":"escaped_shade",now);it.remove();continue;}
+   if(now%10==0)AbyssFear.nearby(over,shade);
    if(!night(over)||!prey(over,target)||(h.stage==HuntStage.PURSUIT&&now-h.start>HUNT_TICKS)){
     endHunt(over,h,shade,target,"hunt_ended",now);it.remove();continue;
    }
@@ -263,7 +264,7 @@ public final class GodoneAbyss {
     }
     if(elapsed>=CONTEST_TICKS){
      h.stage=HuntStage.SINK;h.stageAt=now;tether(target,-.48);shade.setGlowingTag(false);
-     dark.getChunk(DROP_X>>4,0);
+     if(!AbyssHighFall.prepare(dark,mud)){endHunt(over,h,shade,target,"escaped_bad_entry",now);it.remove();continue;}
      if(target instanceof ServerPlayer p)announce(p,"黑泥正在吞没你……");
      over.playSound(null,target.blockPosition(),SoundEvents.SCULK_BLOCK_SPREAD,SoundSource.HOSTILE,1f,.44f);
      contestLog(h,"sink",now);
@@ -284,10 +285,11 @@ public final class GodoneAbyss {
   if(!(target.level() instanceof ServerLevel home)||home.dimension()!=Level.OVERWORLD||!target.isAlive()||protectedByWard(home,target))return false;
   var dark=home.getServer().getLevel(REALM);if(dark==null)return false;
   var db=state(home);
-  var arrival=new Vec3(DROP_X+.5,DROP_Y-.35,.5);
+  if(!AbyssHighFall.prepare(dark,mud))return false;
+  var arrival=new Vec3(AbyssHighFall.X+.5,AbyssHighFall.ENTRY_Y-.35,.5);
   var move=target.changeDimension(new DimensionTransition(dark,arrival,new Vec3(0,-.035,0),0,18,DimensionTransition.PLACE_PORTAL_TICKET));
   if(!(move instanceof LivingEntity passenger)||passenger.level()!=dark)return false;
-  passenger.getPersistentData().putLong(FALL,dark.getGameTime()+850);passenger.fallDistance=0;
+  passenger.getPersistentData().putLong(FALL,dark.getGameTime()+2200);passenger.fallDistance=0;
   passenger.getPersistentData().putLong("GodoneAbyssRoofStart",dark.getGameTime());
   passenger.getPersistentData().putBoolean("GodoneAbyssRoofGravity",passenger.isNoGravity());
   passenger.setNoGravity(true);tether(passenger,-1);
@@ -302,16 +304,16 @@ public final class GodoneAbyss {
  @SubscribeEvent public static void arrive(EntityTickEvent.Post event){
   if(!(event.getEntity() instanceof LivingEntity p)||!(p.level() instanceof ServerLevel l)||l.dimension()!=REALM)return;
   var tag=p.getPersistentData();if(!tag.contains(FALL))return;
-  if(p.onGround()&&p.getY()<FLOOR+3){
+  if(p.onGround()&&p.getY()<=AbyssHighFall.FLOOR+3&&AbyssHighFall.basin(p.getX(),p.getZ())){
    if(tag.contains("GodoneAbyssRoofStart"))endRoof(p);
    tag.remove(FALL);p.removeEffect(MobEffects.DARKNESS);
-   if(p instanceof ServerPlayer player)announce(player,"你落在了黑塔城外。进城找猎人，天使币在这里换不到东西。");
+   if(p instanceof ServerPlayer player)announce(player,"你落在了深渊底层。沿魂灯走到石门，可以进黑塔城。这里不用天使币。");
    return;
   }
   if(l.getGameTime()>tag.getLong(FALL)){tag.remove(FALL);if(tag.contains("GodoneAbyssRoofStart"))endRoof(p);return;}
   p.fallDistance=0;
   if(tag.contains("GodoneAbyssRoofStart")){
-   if(p.getY()+p.getEyeHeight()<242.96){
+   if(p.getY()+p.getEyeHeight()<AbyssHighFall.ROOF_BOTTOM-.04){
     endRoof(p);
     if(p instanceof ServerPlayer player){
      boolean first=!tag.getBoolean("GodoneAbyssSeenEntry");
@@ -322,7 +324,8 @@ public final class GodoneAbyss {
     boolean first=p instanceof ServerPlayer&&!tag.getBoolean("GodoneAbyssSeenEntry");
     int duration=first?AbyssMudTransit.FIRST_ROOF_TICKS:46;
     double elapsed=l.getGameTime()-tag.getLong("GodoneAbyssRoofStart");
-    double want=(DROP_Y-.35)+(242.80-p.getEyeHeight()-(DROP_Y-.35))*Math.clamp((elapsed+1)/duration,0,1);
+    double top=AbyssHighFall.ENTRY_Y-.35;
+    double want=top+(AbyssHighFall.ROOF_BOTTOM-.20-p.getEyeHeight()-top)*Math.clamp((elapsed+1)/duration,0,1);
     p.setDeltaMovement(0,Math.clamp(want-p.getY(),-.18,0),0);p.hurtMarked=true;
    }
   }
@@ -335,7 +338,13 @@ public final class GodoneAbyss {
   if(e.getEntity().level() instanceof ServerLevel l&&l.dimension()==REALM&&e.getEntity().getPersistentData().getLong(FALL)>l.getGameTime())e.setDamageMultiplier(0);
  }
  private static void belowTower(ServerLevel l,State s,ServerPlayer p){
-  if(p.getY()<FLOOR-8){p.teleportTo(l,DROP_X+.5,FLOOR+1.2,.5,90,0);return;}
+  if(p.getY()<FLOOR-8){
+   if(AbyssHighFall.basin(p.getX(),p.getZ())){
+    if(p.getY()<AbyssHighFall.FLOOR-7)p.teleportTo(l,AbyssHighFall.X+.5,AbyssHighFall.FLOOR+1.2,.5,90,0);
+    return;
+   }
+   p.teleportTo(l,DROP_X+.5,FLOOR+1.2,.5,90,0);return;
+  }
   int level=Math.floorDiv(p.getBlockY()-FLOOR-1,STEP);
   if(level<0||level>=FLOORS||Math.abs(p.getX())>11||Math.abs(p.getZ())>11)return;
   var run=progress(s,p.getUUID());
@@ -391,6 +400,11 @@ public final class GodoneAbyss {
   if(e.getHand()!=InteractionHand.MAIN_HAND||!(e.getEntity() instanceof ServerPlayer p)||p.isCreative()||p.isSpectator()||
       !(e.getLevel() instanceof ServerLevel l)||l.dimension()!=REALM||!e.getPos().closerToCenterThan(p.position(),4.5))return;
   var at=e.getPos();var s=state(l);var v=progress(s,p.getUUID());if(!v.joined)return;
+  if(at.equals(AbyssHighFall.CITY_GATE)&&l.getBlockState(at).is(Blocks.LODESTONE)){
+   e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+   l.getChunk(DROP_X>>4,0);p.teleportTo(l,DROP_X+.5,FLOOR+1.12,.5,90,0);
+   announce(p,"你穿过了深渊底层的城门。");return;
+  }
   if(at.getX()==0&&at.getZ()==0&&at.getY()>=FLOOR+1&&(at.getY()-FLOOR-1)%STEP==0&&l.getBlockState(at).is(Blocks.CRYING_OBSIDIAN)){
    int f=(at.getY()-FLOOR-1)/STEP;
    if(f>=FLOORS)return;

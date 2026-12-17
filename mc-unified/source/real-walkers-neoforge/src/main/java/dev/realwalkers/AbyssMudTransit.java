@@ -24,6 +24,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="realwalkers")
 final class AbyssMudTransit {
  static final int SOURCE_TICKS=62,FIRST_ROOF_TICKS=116;
+ private static final boolean QA=Boolean.getBoolean("godone.qa.abyssContest");
  private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
  private static final TicketType<ChunkPos> RESTORE=TicketType.create("godone_abyss_mud_restore",Comparator.comparingLong(ChunkPos::toLong));
  private static final Map<MinecraftServer,Map<UUID,Run>> RUNS=new WeakHashMap<>();
@@ -74,7 +75,10 @@ final class AbyssMudTransit {
   var it=j.original.entrySet().iterator();
   while(it.hasNext()){
    var e=it.next();var p=e.getKey();if(occupied.contains(p)||!l.hasChunkAt(p))continue;
-   if(l.getBlockState(p).is(GodoneAbyss.mudBlock()))l.setBlock(p,e.getValue(),FLAGS);
+   if(l.getBlockState(p).is(GodoneAbyss.mudBlock())){
+    l.setBlock(p,e.getValue(),FLAGS);
+    if(QA)System.out.println("GODONE_ABYSS_MUD_RESTORE cell="+p+" exact="+(l.getBlockState(p)==e.getValue())+" state="+e.getValue());
+   }
    it.remove();j.setDirty();
   }
   var active=new HashSet<ChunkPos>();
@@ -112,6 +116,7 @@ final class AbyssMudTransit {
     if(terrain(old)&&j.original.size()<128&&!j.original.containsKey(pos)){
      hold(l,j,pos);j.original.put(pos,old);j.setDirty();
      if(!l.setBlock(pos,GodoneAbyss.mudBlock().defaultBlockState(),FLAGS)){j.original.remove(pos);j.setDirty();}
+     else if(QA)System.out.println("GODONE_ABYSS_MUD_CONVERT cell="+pos+" state="+old+" target="+p.getUUID());
     }
    }
    if(l.getGameTime()-run.start<46){

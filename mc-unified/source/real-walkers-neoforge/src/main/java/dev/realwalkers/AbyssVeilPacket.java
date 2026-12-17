@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 @EventBusSubscriber(modid="realwalkers",bus=EventBusSubscriber.Bus.MOD)
 public record AbyssVeilPacket(int stage) implements CustomPacketPayload {
- static final int OPEN=1,FIRST=2,RETURN=3,REVEAL=4,CANCEL=5;
+ static final int OPEN=1,FIRST=2,RETURN=3,REVEAL=4,CANCEL=5,TITLE=6;
  static final Type<AbyssVeilPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("realwalkers","abyss_veil"));
  static final StreamCodec<ByteBuf,AbyssVeilPacket> CODEC=ByteBufCodecs.VAR_INT.map(AbyssVeilPacket::new,AbyssVeilPacket::stage);
  @Override public Type<AbyssVeilPacket> type(){return TYPE;}

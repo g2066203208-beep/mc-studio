@@ -9,7 +9,8 @@ enum SocialGesture {
    CLAP("96506a5e-a69c-4a18-9add-d43dfd272fa6", 47),
    HERE("3045b335-12ca-4ddb-aca5-0aef450a5e4c", 79),
    PRAY(null, 54),
-   EAT(null, 32);
+   EAT(null, 32),
+   WALL_REST(null, 100);
 
    final UUID id;
    final int ticks;
