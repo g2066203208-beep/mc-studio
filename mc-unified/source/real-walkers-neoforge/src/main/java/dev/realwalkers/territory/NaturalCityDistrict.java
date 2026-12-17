@@ -36,14 +36,42 @@ public final class NaturalCityDistrict {
         final Map<String,String> stats=new LinkedHashMap<>();
         final Map<String,BlockPos> hubs=new LinkedHashMap<>();
         final Map<String,Long> retry=new HashMap<>();
+        final Map<String,EnumMap<Place,Integer>> progress=new LinkedHashMap<>();
+        final Map<String,Set<Long>> zones=new LinkedHashMap<>();
+        final Map<String,Set<Long>> tried=new LinkedHashMap<>();
         static Index load(CompoundTag t,HolderLookup.Provider p){
             var d=new Index();for(var n:t.getList("Finished",Tag.TAG_STRING))d.completed.add(n.getAsString());
             var hubs=t.getCompound("Hubs");for(var key:hubs.getAllKeys())d.hubs.put(key,BlockPos.of(hubs.getLong(key)));
-            var s=t.getCompound("Stats");for(var key:s.getAllKeys())d.stats.put(key,s.getString(key));return d;
+            var s=t.getCompound("Stats");for(var key:s.getAllKeys())d.stats.put(key,s.getString(key));
+            var zones=t.getCompound("Zones");for(var key:zones.getAllKeys()){var set=new LinkedHashSet<Long>();for(long x:zones.getLongArray(key))set.add(x);d.zones.put(key,set);}
+            var attempts=t.getCompound("Attempted");for(var key:attempts.getAllKeys()){var set=new LinkedHashSet<Long>();for(long x:attempts.getLongArray(key))set.add(x);d.tried.put(key,set);}
+            d.hubs.forEach((town,pos)->d.zones.computeIfAbsent(town,k->new LinkedHashSet<>()).add(new ChunkPos(pos).toLong()));
+            var pset=t.getCompound("Roles");for(var key:pset.getAllKeys()){
+                var bucket=new EnumMap<Place,Integer>(Place.class);var row=pset.getCompound(key);
+                for(var role:Place.values())if(row.getInt(role.name())>0)bucket.put(role,row.getInt(role.name()));
+                d.progress.put(key,bucket);
+            }
+            // Migrate a truthful earlier physical-build report, not planned lots.
+            for(var entry:d.stats.entrySet())if(!d.progress.containsKey(entry.getKey())){
+                var summary=entry.getValue();int a=summary.indexOf("roles={"),b=a<0?-1:summary.indexOf('}',a);
+                var bucket=new EnumMap<Place,Integer>(Place.class);
+                if(b>a)for(String field:summary.substring(a+7,b).split(", ")){
+                    var kv=field.split("=");if(kv.length!=2)continue;
+                    try{int count=Integer.parseInt(kv[1]);if(count>0)bucket.put(Place.valueOf(kv[0]),count);}catch(IllegalArgumentException ignored){}
+                }
+                d.progress.put(entry.getKey(),bucket);
+            }
+            d.completed.removeIf(k->!complete(d.progress.get(k)));
+            return d;
         }
         @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider p){
             var a=new ListTag();completed.stream().sorted().forEach(s->a.add(StringTag.valueOf(s)));t.put("Finished",a);
-            var b=new CompoundTag();stats.forEach(b::putString);t.put("Stats",b);var h=new CompoundTag();hubs.forEach((key,pos)->h.putLong(key,pos.asLong()));t.put("Hubs",h);return t;
+            var b=new CompoundTag();stats.forEach(b::putString);t.put("Stats",b);var h=new CompoundTag();hubs.forEach((key,pos)->h.putLong(key,pos.asLong()));t.put("Hubs",h);
+            var roles=new CompoundTag();progress.forEach((town,items)->{
+                var row=new CompoundTag();items.forEach((role,n)->row.putInt(role.name(),n));roles.put(town,row);
+            });t.put("Roles",roles);
+            var zs=new CompoundTag();zones.forEach((town,centers)->zs.putLongArray(town,centers.stream().mapToLong(Long::longValue).toArray()));t.put("Zones",zs);
+            var attempts=new CompoundTag();tried.forEach((town,centers)->attempts.putLongArray(town,centers.stream().mapToLong(Long::longValue).toArray()));t.put("Attempted",attempts);return t;
         }
     }
     private static Index data(ServerLevel l){return l.getDataStorage().computeIfAbsent(Index.FACTORY,"godone_natural_city_districts");}
@@ -52,6 +80,18 @@ public final class NaturalCityDistrict {
     private static boolean dry(BlockState s){
         return s.getFluidState().isEmpty()&&DRY.contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath())
             &&net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft");
+    }
+    private static boolean softEnoughToCut(BlockState s){
+        return s.is(BlockTags.DIRT)||s.is(Blocks.SAND)||s.is(Blocks.RED_SAND)||s.is(Blocks.GRAVEL)||s.is(Blocks.SNOW_BLOCK)
+            ||s.is(Blocks.CLAY);
+    }
+    private static boolean alreadyPaved(BlockState s){
+        return s.is(Blocks.STONE_BRICKS)||s.is(Blocks.COBBLESTONE)||s.is(Blocks.POLISHED_ANDESITE);
+    }
+    private static boolean complete(Map<Place,Integer> existing){
+        if(existing==null||existing.getOrDefault(Place.HOUSING,0)<60)return false;
+        return EnumSet.of(Place.MARKET,Place.TOWN_HALL,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE)
+            .stream().allMatch(role->existing.getOrDefault(role,0)>0);
     }
     private static boolean loose(BlockState s){
         return s.isAir()||s.is(Blocks.SNOW)||s.is(BlockTags.LEAVES)||s.is(Blocks.SHORT_GRASS)||s.is(Blocks.TALL_GRASS)
@@ -64,22 +104,25 @@ public final class NaturalCityDistrict {
         for(int y=start;y>=start-2;y--){
             var p=new BlockPos(x,y,z);var b=l.getBlockState(p);
             if(loose(b)&&b.getFluidState().isEmpty())continue;
-            if(!dry(b)||!b.isFaceSturdy(l,p,Direction.UP))return null;
+            if((!dry(b)&&!alreadyPaved(b))||!b.isFaceSturdy(l,p,Direction.UP))return null;
             var a=l.getBlockState(p.above());var c=l.getBlockState(p.above(2));
             return loose(a)&&a.getFluidState().isEmpty()&&loose(c)&&c.getFluidState().isEmpty()?p:null;
         }
         return null;
     }
-    private record Tile(Cell cell,int floor,int range,int points){}
+    private record Tile(Cell cell,int floor,int range,int points,int originalStreets){}
     private record Edit(BlockPos p,BlockState old,BlockState next){}
     private static final class Job{
         final ServerLevel l;final String town;final long seed;final Cell target;final List<Cell> scan;
         final Map<Cell,Tile> tested=new TreeMap<>();final Set<Cell> onRoad=new HashSet<>(),used=new HashSet<>();
         final Map<String,BlockState> states=new HashMap<>();final EnumMap<Place,Integer> placed=new EnumMap<>(Place.class);
         final Set<ChunkPos> held=new HashSet<>();
-        List<Road> roads;List<Lot> lots;Cell hub;int i,j,k,wait,roadBlocks;String status="SURVEY";
-        Job(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos anchor){
+        final EnumMap<Place,Integer> previous;
+        boolean supplemented;
+        List<Road> roads;List<Lot> lots;Cell hub;int i,j,k,wait,roadBlocks,wideRoadBlocks;String status="SURVEY";
+        Job(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos anchor,Map<Place,Integer> previous){
             this.l=l;town=claim.id();seed=l.getSeed()^((long)town.hashCode()*0x9E3779B97F4A7C15L);
+            this.previous=new EnumMap<>(Place.class);this.previous.putAll(previous);
             target=new Cell(anchor.getX()>>4,anchor.getZ()>>4);
             var region=new ArrayList<Cell>();
             for(int x=target.x()-6;x<=target.x()+6;x++)for(int z=target.z()-6;z<=target.z()+6;z++)
@@ -105,11 +148,11 @@ public final class NaturalCityDistrict {
                     var c=scan.get(i);
                     var n=l.getChunkSource().getChunkNow(c.x(),c.z());
                     if(n==null||!n.getBlockEntities().isEmpty())continue;
-                    var heights=new ArrayList<Integer>();
+                    var heights=new ArrayList<Integer>();int existingRoad=0;
                     for(int x=2;x<16;x+=4)for(int z=2;z<16;z+=4){
-                        var g=ground(l,c.x()*16+x,c.z()*16+z);if(g!=null)heights.add(g.getY());}
+                        var g=ground(l,c.x()*16+x,c.z()*16+z);if(g!=null){heights.add(g.getY());if(alreadyPaved(l.getBlockState(g)))existingRoad++;}}
                     if(heights.size()>=10){Collections.sort(heights);int range=heights.getLast()-heights.getFirst();
-                        if(range<=5)tested.put(c,new Tile(c,heights.get(heights.size()/2),range,heights.size()));
+                        if(range<=5)tested.put(c,new Tile(c,heights.get(heights.size()/2),range,heights.size(),existingRoad));
                     }
                 }
                 if(i>=scan.size())LOG.info("GODONE_NATURAL_CITY_SURVEY town={} candidates={} dry={}",town,scan.size(),tested.size());
@@ -123,7 +166,11 @@ public final class NaturalCityDistrict {
                 j++;clear();return false;
             }
             if(k<lots.size()){
-                var lot=lots.get(k);var field=form(lot);var usedParcels=footprint(lot.cell(),field);
+                var lot=lots.get(k);
+                int limit=lot.place()==Place.HOUSING?18:lot.place()==Place.SHOPHOUSE?8:lot.place()==Place.WORKSHOP?5:1;
+                int already=placed.getOrDefault(lot.place(),0)+(lot.place()==Place.HOUSING?0:previous.getOrDefault(lot.place(),0));
+                if(already>=limit){k++;return false;}
+                var field=form(lot);var usedParcels=footprint(lot.cell(),field);
                 if(field==null||usedParcels.isEmpty()||!onRoad.contains(lot.cell().move(lot.facing()))){k++;return false;}
                 if(!acquire(usedParcels)){if(wait>160){k++;clear();}return false;}
                 if(erect(lot,field,usedParcels)){
@@ -131,6 +178,18 @@ public final class NaturalCityDistrict {
                     LOG.info("GODONE_NATURAL_CITY_LANDMARK town={} role={} at={} {}",town,lot.place(),lot.cell().x(),lot.cell().z());
                 }
                 k++;clear();return false;
+            }
+            if(!supplemented){
+                supplemented=true;
+                var extra=new ArrayList<Lot>();
+                var need=List.of(Place.TOWN_HALL,Place.SHOPHOUSE,Place.WORKSHOP,Place.INN,Place.SCHOOL,Place.GUARDHOUSE,Place.WAREHOUSE,Place.HOUSING);
+                var ordered=tested.keySet().stream().filter(c->!onRoad.contains(c)&&!used.contains(c))
+                    .sorted(Comparator.<Cell>comparingInt(c->dist(c,hub)).thenComparing(Comparator.naturalOrder())).limit(42).toList();
+                for(var role:need)for(var c:ordered){
+                    var facing=Arrays.stream(Side.values()).filter(x->onRoad.contains(c.move(x))).findFirst().orElse(null);
+                    if(facing!=null)extra.add(new Lot(c,role,0,0,15,15,facing,8,8,3,2));
+                }
+                if(!extra.isEmpty()){var more=new ArrayList<>(lots);more.addAll(extra);lots=List.copyOf(more);return false;}
             }
             status="CHECKED";return true;
         }
@@ -145,11 +204,16 @@ public final class NaturalCityDistrict {
                 var rim=reach.stream().filter(c->dist(c,h.cell)>=3)
                     .sorted(Comparator.<Cell>comparingInt(c->-dist(c,h.cell)).thenComparing(Comparator.naturalOrder())).limit(2).toList();
                 if(rim.isEmpty())continue;
+                var prior=reach.stream().filter(c->tested.get(c).originalStreets>=4)
+                    .min(Comparator.comparingInt(c->dist(c,h.cell))).orElse(null);
+                if(prior!=null&&!prior.equals(h.cell)&&!rim.contains(prior)){
+                    var withExisting=new ArrayList<>(rim);withExisting.add(prior);rim=List.copyOf(withExisting);
+                }
                 var surveyed=new ArrayList<Survey>();
                 for(var c:reach){
                     var sides=EnumSet.noneOf(Side.class);
                     for(var side:Side.values())if(reach.contains(c.move(side))&&seam(c,side))sides.add(side);
-                    surveyed.add(new Survey(c,c.equals(h.cell)?Use.PLAZA:rim.contains(c)?Use.OLD_STREET:Use.VACANT,0,sides));
+                    surveyed.add(new Survey(c,c.equals(h.cell)?Use.PLAZA:rim.contains(c)||tested.get(c).originalStreets>=4?Use.OLD_STREET:Use.VACANT,0,sides));
                 }
                 var approaches=new ArrayList<Gate>();for(int n=0;n<rim.size();n++)approaches.add(new Gate("terrain-approach-"+n,rim.get(n)));
                 var profile=new GodoneCityProfile.Layout(11,5,250,720,150,1,1,true);
@@ -176,7 +240,14 @@ public final class NaturalCityDistrict {
             return a!=null&&b!=null&&Math.abs(a.floor-b.floor)<=2;
         }
         private int pave(Road road){
-            var c=road.cell();int half=road.clearWidth()/2;
+            var c=road.cell();
+            if(road.clearWidth()>=NaturalRoadGrade.WIDTH&&!c.equals(hub)&&road.joins().size()==2&&
+                ((road.joins().contains(Side.NORTH)&&road.joins().contains(Side.SOUTH))||
+                 (road.joins().contains(Side.WEST)&&road.joins().contains(Side.EAST)))){
+                int paved=gradeMain(road,road.joins().contains(Side.NORTH));
+                if(paved>0){wideRoadBlocks+=paved;return paved;}
+            }
+            int half=Math.min(2,road.clearWidth()/2);
             var surface=new TreeMap<Integer,BlockPos>();
             for(int x=0;x<16;x++)for(int z=0;z<16;z++){
                 boolean use=Math.abs(x-8)<=half&&(z>=8?road.joins().contains(Side.SOUTH):road.joins().contains(Side.NORTH))
@@ -198,9 +269,63 @@ public final class NaturalCityDistrict {
             var material=c.equals(hub)?Blocks.POLISHED_ANDESITE:half>=4?Blocks.STONE_BRICKS:Blocks.COBBLESTONE;
             int done=0;
             for(int key:reachable){var pos=surface.get(key);
-                if(l.setBlock(pos,material.defaultBlockState(),FLAGS))done++;
+                if(alreadyPaved(l.getBlockState(pos))||l.setBlock(pos,material.defaultBlockState(),FLAGS))done++;
                 var snow=l.getBlockState(pos.above());if(snow.is(Blocks.SNOW))l.setBlock(pos.above(),Blocks.AIR.defaultBlockState(),FLAGS);}
             return done;
+        }
+        private int gradeMain(Road road,boolean axisZ){
+            var c=road.cell();
+            var stations=new ArrayList<NaturalRoadGrade.Section>();
+            var positions=new ArrayList<List<BlockPos>>();
+            for(int u=0;u<16;u++){
+                var row=new ArrayList<NaturalRoadGrade.Column>();
+                var posRow=new ArrayList<BlockPos>();
+                Integer pin=null;
+                for(int v=-5;v<=5;v++){
+                    var p=ground(l,c.x()*16+(axisZ?8+v:u),c.z()*16+(axisZ?u:8+v));
+                    if(p==null)return 0;
+                    var soil=l.getBlockState(p);boolean old=alreadyPaved(soil);
+                    int cut=old?0:softEnoughToCut(soil)?2:0,fill=old?0:2;
+                    row.add(new NaturalRoadGrade.Column(p.getY(),NaturalRoadGrade.Surface.DRY,cut,fill));posRow.add(p);
+                    if(v==0&&(u==0||u==15)){
+                        int step=u==0?-1:1;var neighbor=ground(l,p.getX()+(axisZ?0:step),p.getZ()+(axisZ?step:0));
+                        if(neighbor!=null&&alreadyPaved(l.getBlockState(neighbor)))pin=neighbor.getY();
+                    }
+                }
+                stations.add(new NaturalRoadGrade.Section(row,pin));positions.add(posRow);
+            }
+            var fit=NaturalRoadGrade.solve(stations);if(!fit.feasible())return 0;
+            var edits=new LinkedHashMap<BlockPos,Edit>();
+            for(int u=0;u<positions.size();u++){
+                int y=fit.plan().floorAt(u);
+                for(var p:positions.get(u)){
+                    for(int yy=Math.min(y,p.getY());yy<=Math.max(y+3,p.getY()+1);yy++){
+                        var q=p.atY(yy);var old=l.getBlockState(q);BlockState next;
+                        if(yy>y){
+                            if(!loose(old)&&!(yy<=p.getY()&&softEnoughToCut(old)))return 0;
+                            next=Blocks.AIR.defaultBlockState();
+                        }else if(yy==y){
+                            if(!dry(old)&&!loose(old)&&!alreadyPaved(old))return 0;
+                            next=Blocks.STONE_BRICKS.defaultBlockState();
+                        }else{
+                            if(yy==p.getY())continue;
+                            if(!loose(old))return 0;
+                            next=Blocks.COBBLESTONE.defaultBlockState();
+                        }
+                        if(!old.getFluidState().isEmpty()||l.getBlockEntity(q)!=null)return 0;
+                        if(!old.equals(next))edits.put(q,new Edit(q,old,next));
+                    }
+                }
+            }
+            var placedNow=new ArrayList<Edit>();
+            for(var edit:edits.values()){
+                if(!l.getBlockState(edit.p).equals(edit.old)||!l.setBlock(edit.p,edit.next,FLAGS)){
+                    for(var changed:placedNow.reversed())l.setBlock(changed.p,changed.old,FLAGS);
+                    return 0;
+                }
+                placedNow.add(edit);
+            }
+            return 16*NaturalRoadGrade.WIDTH;
         }
         private VillageCapitalBlueprints.Blueprint form(Lot lot){
             final var f=VillageCapitalBlueprints.Facing.valueOf(lot.facing().name());
@@ -225,14 +350,32 @@ public final class NaturalCityDistrict {
             }return cells;
         }
         private boolean erect(Lot lot,VillageCapitalBlueprints.Blueprint form,Set<Cell> parcels)throws Exception{
-            var c=lot.cell();var plan=new LinkedHashMap<BlockPos,Edit>();var tile=tested.get(c);
+            var c=lot.cell();var tile=tested.get(c);
             var entrance=form.entrances().stream().findFirst().orElse(null);
             if(entrance==null)return false;
             int dx=c.x()*16,dz=c.z()*16;
             var front=entrance.approach();var near=ground(l,dx+front.x(),dz+front.z());
             if(near==null)return false;
             int base=near.getY();
-            if(Math.abs(base-tile.floor)>3)return false;
+            if(Math.abs(base-tile.floor)>4)return false;
+            var sample=new ArrayList<NaturalPlotEarthworks.Column>();
+            for(var entry:form.cells()){
+                if(entry.pos().y()!=0)continue;
+                int x=dx+entry.pos().x(),z=dz+entry.pos().z();var soil=ground(l,x,z);
+                if(soil==null)return false;
+                var layer=l.getBlockState(soil);
+                sample.add(new NaturalPlotEarthworks.Column(x,z,soil.getY(),softEnoughToCut(layer),dry(layer),alreadyPaved(layer)));
+            }
+            for(var bench:NaturalPlotEarthworks.rank(sample,base,1,3,3)){
+                if(erectAt(form,dx,dz,bench.gradeY())){
+                    LOG.info("GODONE_NATURAL_CITY_BENCH town={} grade={} cut={} fill={} doorStep={}",town,bench.gradeY(),bench.cut(),bench.fill(),Math.abs(base-bench.gradeY()));
+                    return true;
+                }
+            }
+            return false;
+        }
+        private boolean erectAt(VillageCapitalBlueprints.Blueprint form,int dx,int dz,int base)throws Exception{
+            var plan=new LinkedHashMap<BlockPos,Edit>();
             var owner=SettlementMap.get(l);
             for(var v:form.cells()){
                 var p=v.pos();var at=new BlockPos(dx+p.x(),base+p.y(),dz+p.z());
@@ -243,12 +386,12 @@ public final class NaturalCityDistrict {
                 if(target.equals(old))continue;
                 if(p.y()==0){
                     var soil=ground(l,at.getX(),at.getZ());
-                    if(soil==null||Math.abs(soil.getY()-base)>2)return false;
+                    if(soil==null||alreadyPaved(l.getBlockState(soil))||Math.abs(soil.getY()-base)>3)return false;
                     if(soil.getY()<base)for(int y=soil.getY()+1;y<base;y++){var q=at.atY(y);var b=l.getBlockState(q);
                          if(!loose(b)||!b.getFluidState().isEmpty())return false;
                          plan.putIfAbsent(q,new Edit(q,b,Blocks.COBBLESTONE.defaultBlockState()));}
                     if(soil.getY()>base)for(int y=base+1;y<=soil.getY();y++){var q=at.atY(y);var b=l.getBlockState(q);
-                         if(!dry(b)||l.getBlockEntity(q)!=null)return false;
+                         if(!softEnoughToCut(b)||l.getBlockEntity(q)!=null)return false;
                          plan.putIfAbsent(q,new Edit(q,b,Blocks.AIR.defaultBlockState()));}
                     if(!dry(old)&&!loose(old)||!old.getFluidState().isEmpty())return false;
                 }else if(!plan.containsKey(at)&&(!loose(old)||!old.getFluidState().isEmpty()))return false;
@@ -265,10 +408,46 @@ public final class NaturalCityDistrict {
             }
             return !done.isEmpty();
         }
-        String describe(){return "status="+status+" buildings="+placed.values().stream().mapToInt(Integer::intValue).sum()+" roles="+placed+" roadBlocks="+roadBlocks+" connectedRoadParcels="+onRoad.size();}
+        String describe(){return "status="+status+" buildings="+placed.values().stream().mapToInt(Integer::intValue).sum()+" roles="+placed+" roadBlocks="+roadBlocks+" road11="+wideRoadBlocks+" connectedRoadParcels="+onRoad.size();}
     }
     private static int dist(Cell a,Cell b){return Math.abs(a.x()-b.x())+Math.abs(a.z()-b.z());}
     private static int priority(Place p){return switch(p){case MARKET,TOWN_HALL,SHOPHOUSE,WORKSHOP,INN->0;case SCHOOL,BATH,SHRINE,GUARDHOUSE,PRISON->1;case HOUSING->3;default->2;};}
+    /** Find room for the next large district, away from finished cores but near land and the city already built. */
+    private static BlockPos nextDistrict(ServerLevel l,TerritoryHundredPlan.Claim claim,BlockPos player,BlockPos existing,Set<Long> zones,Set<Long> tried){
+        if(zones.isEmpty()&&tried.isEmpty())return existing==null?player:existing;
+        var candidates=new ArrayList<BlockPos>();
+        var pc=new ChunkPos(player);
+        var table=new HashMap<Long,BlockPos>();
+        int min=Math.max(claim.minX(),pc.x-9),max=Math.min(claim.maxX(),pc.x+9);
+        int zi=Math.max(claim.minZ(),pc.z-9),za=Math.min(claim.maxZ(),pc.z+9);
+        for(int x=min;x<=max;x++)for(int z=zi;z<=za;z++){
+            if(!claim.owns(x,z)||l.getChunkSource().getChunkNow(x,z)==null)continue;
+            var q=ground(l,x*16+8,z*16+8);if(q!=null)table.put(ChunkPos.asLong(x,z),q);
+        }
+        var quality=new HashMap<BlockPos,Integer>();
+        for(int x=min;x<=max;x++)for(int z=zi;z<=za;z++){
+            if(!claim.owns(x,z)||l.getChunkSource().getChunkNow(x,z)==null)continue;
+            int separation=Integer.MAX_VALUE;
+            for(long q:zones)separation=Math.min(separation,Math.abs(x-ChunkPos.getX(q))+Math.abs(z-ChunkPos.getZ(q)));
+            if(!zones.isEmpty()&&(separation<5||separation>17))continue;
+            boolean used=false;for(long q:tried)if(Math.abs(x-ChunkPos.getX(q))+Math.abs(z-ChunkPos.getZ(q))<=2){used=true;break;}
+            if(used)continue;
+            int bx=x*16+8,bz=z*16+8;var center=ground(l,bx,bz);if(center==null)continue;
+            int good=0;for(int dz:new int[]{-7,0,7})for(int dx:new int[]{-7,0,7}){
+                var g=ground(l,bx+dx,bz+dz);if(g!=null&&Math.abs(g.getY()-center.getY())<=2)good++;
+            }
+            if(good>=7){
+                int neighbors=0;
+                for(int iz=-2;iz<=2;iz++)for(int ix=-2;ix<=2;ix++){
+                    var n=table.get(ChunkPos.asLong(x+ix,z+iz));if(n!=null&&Math.abs(n.getY()-center.getY())<=3)neighbors++;
+                }
+                if(neighbors>=12){var elevated=center.above();candidates.add(elevated);quality.put(elevated,neighbors);}
+            }
+        }
+        candidates.sort(Comparator.<BlockPos>comparingInt(a->-quality.get(a)*12+(existing==null?a.distManhattan(player):a.distManhattan(existing)))
+            .thenComparingLong(a->Long.rotateLeft(l.getSeed()^a.asLong(),27)));
+        return candidates.isEmpty()?null:candidates.getFirst();
+    }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         var s=e.getServer();var l=s.overworld();
         if(!GodoneNaturalRealms.enabled(l)||s.getPlayerList().getPlayers().isEmpty())return;
@@ -280,18 +459,25 @@ public final class NaturalCityDistrict {
             if(!town.matches("realm_[0-9]{3}")||index.completed.contains(town)||index.retry.getOrDefault(town,0L)>l.getGameTime())return;
             var claim=TerritoryHundredRuntime.claims(s).stream().filter(c->c.id().equals(town)).findFirst().orElse(null);
             if(claim==null)return;
-            job=new Job(l,claim,where);RUNS.put(s,job);LOG.info("GODONE_NATURAL_CITY_ENTER town={} anchor={}",town,where.toShortString());
+            var oldHub=index.hubs.get(town);
+            var anchor=nextDistrict(l,claim,where,oldHub,index.zones.getOrDefault(town,Set.of()),index.tried.getOrDefault(town,Set.of()));
+            if(anchor==null){index.retry.put(town,l.getGameTime()+360);return;}
+            job=new Job(l,claim,anchor,index.progress.getOrDefault(town,new EnumMap<>(Place.class)));RUNS.put(s,job);LOG.info("GODONE_NATURAL_CITY_ENTER town={} anchor={}",town,where.toShortString());
         }
         try{if(!job.step())return;}
         catch(Exception ex){job.status="STOPPED";LOG.error("GODONE_NATURAL_CITY_STOP {}",job.town,ex);}
         job.clear();RUNS.remove(s);
         String proof=job.describe();
+        var progress=index.progress.computeIfAbsent(job.town,k->new EnumMap<>(Place.class));job.placed.forEach((k,n)->progress.merge(k,n,Integer::sum));
+        if(complete(progress))index.completed.add(job.town);
+        else index.retry.put(job.town,l.getGameTime()+(job.placed.isEmpty()?220:780));
+        if(job.placed.isEmpty())index.tried.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(ChunkPos.asLong(job.target.x(),job.target.z()));
         if(!job.placed.isEmpty()&&!job.onRoad.isEmpty()){
-            index.completed.add(job.town);
+            if(job.hub!=null)index.zones.computeIfAbsent(job.town,k->new LinkedHashSet<>()).add(ChunkPos.asLong(job.hub.x(),job.hub.z()));
             if(job.hub!=null)index.hubs.put(job.town,l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 new BlockPos(job.hub.x()*16+8,0,job.hub.z()*16+8)));
-        }else index.retry.put(job.town,l.getGameTime()+1200);
-        index.stats.put(job.town,proof);index.setDirty();
+        }
+        index.stats.put(job.town,proof+" cumulative="+progress);index.setDirty();
         LOG.info("GODONE_NATURAL_CITY_RESULT town={} {}",job.town,proof);
     }
     @SubscribeEvent public static void stop(ServerStoppingEvent e){var r=RUNS.remove(e.getServer());if(r!=null)r.clear();}
