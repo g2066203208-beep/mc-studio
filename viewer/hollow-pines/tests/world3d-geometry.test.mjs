@@ -203,7 +203,7 @@ test('canopy stencil isolates local opaque geometry, not shared material or othe
 test('pine boughs have closed volume, open lower trunks and matching LOD extents within budget', () => {
  for(const seed of [73013,42,912345]){
   const high=assets.buildTreePrototype(seed,0),low=assets.buildTreePrototype(seed,0,true);
-  assert(high.foliage.attributes.position.count/3<=588,'do not exceed the previous high-detail leaf budget');
+  assert(high.foliage.attributes.position.count/3<=496,'two packets reduce the previous 576-triangle pine foliage budget');
   assert(low.foliage.attributes.position.count/3<=300,'do not exceed the previous mobile leaf budget');
   high.foliage.computeBoundingBox();low.foliage.computeBoundingBox();
   assert(high.foliage.boundingBox.min.y>3.0,'raised live crown leaves a readable lower trunk and more ground sightlines');
@@ -225,6 +225,8 @@ test('pine boughs have closed volume, open lower trunks and matching LOD extents
    }
    assert([...edges.values()].every(n=>n===2),'each geometric edge has two incident faces');
    const solids=new Map();for(const t of triangles){const id=root(t.ids[0]);if(!solids.has(id))solids.set(id,[]);solids.get(id).push(t.v);}
+   assert.equal(solids.size,p===high?42:36,'two separate closed needle packets per retained bough, including leader');
+   assert([...solids.values()].every(faces=>faces.length===8||faces.length===12),'bounded packet tessellation');
    // Evaluate actual connected solids instead of relying on a fixed triangle
    // recipe. Volume/(surface area × diameter) rejects thin knife-like fans.
    for(const faces of solids.values()){

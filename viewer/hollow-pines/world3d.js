@@ -152,38 +152,38 @@ function markLocalSurvivor(actor){
   m.stencilFail=m.stencilZFail=THREE.KeepStencilOp;m.stencilZPass=THREE.ReplaceStencilOp;
  });
 }
-// A short, full bough with three stepped needle shoulders and a deep underside. The previous
-// three metre-long tetrahedral sprays read as knife blades from the game camera.
-// Returning each shoulder toward the branch axis separates short needle groups;
-// a continuously wide rim looked like one giant broad leaf in the actual camera.
-// Both LODs preserve the full outer whorls and tree extent. Low simplifies the
-// perimeter and omits one interior bough in each of the three middle whorls.
+// Each bough is two staggered, closed needle packets on one woody axis.
+// This replaces the single broad polygon leaf seen in the actual forest review.
+// Both tiers share the same extrema; high adds inward notches, not a larger
+// silhouette. The texture repeats per packet instead of stretching across a bough.
 function needleFan(seed,lod=false){
  const r=random(seed),positions=[],uv=[],colors=[];
  const shoulder=.96+r()*.08,skew=(r()-.5)*.05;
- const contour=lod?
-  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[1.32,0],[.70,.39],[.53,.17],[.30,.30]]:
-  [[.04,0],[.33,-.32],[.48,-.16],[.68,-.42],[.83,-.20],[1.10,-.28],
-   [1.32,0],[1.07,.26],[.88,.19],[.70,.39],[.53,.17],[.30,.30]];
- const points=contour.map(([x,z])=>[x,-.045-Math.max(0,x-.65)*.11,z*shoulder+skew]);
- const top=[.59,.38,skew],bottom=[.62,-.26,skew];
  const topTint=new THREE.Color(0xe8eedc),sideTint=new THREE.Color(0xd3e3d4),shadeTint=new THREE.Color(0xb2cac1);
- const tri=(a,b,c,color)=>{
-  for(const p of[a,b,c]){
-   positions.push(...p);uv.push(p[0]/1.32,.5+(p[2]-skew)/(1.05*shoulder));
-   colors.push(color.r,color.g,color.b);
+ const packets=[
+  {rim:[[.04,-.02],[.37,-.36],[.82,-.14],[.38,.055]],center:[.40,-.12],crest:.30,belly:-.24},
+  {rim:[[.48,.045],[.89,-.045],[1.32,.05],[.93,.35]],center:[.91,.12],crest:.27,belly:-.23}
+ ];
+ const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+ for(const packet of packets){
+  const rim=packet.rim.map(([x,z])=>[x,-.045-Math.max(0,x-.65)*.11,z*shoulder+skew]);
+  const [cx,cz]=packet.center,top=[cx,packet.crest,cz*shoulder+skew],bottom=[cx,packet.belly,cz*shoulder+skew];
+  const hub=mix(top,bottom,.5);
+  // Interior notches lie inside the shared hull, so switching tier cannot
+  // change the packet's outer bounds or expose a different tree silhouette.
+  const notch=(a,b)=>mix(mix(a,b,.55),hub,.20);
+  const contour=lod?rim:[rim[0],rim[1],notch(rim[1],rim[2]),rim[2],notch(rim[2],rim[3]),rim[3]];
+  const x0=rim[0][0],x1=rim[2][0],z0=Math.min(...rim.map(p=>p[2])),z1=Math.max(...rim.map(p=>p[2]));
+  const tri=(a,b,c,color)=>{
+   for(const p of [a,b,c]){
+    positions.push(...p);uv.push((p[0]-x0)/(x1-x0),(p[2]-z0)/(z1-z0));colors.push(color.r,color.g,color.b);
+   }
+  };
+  for(let j=0;j<contour.length;j++){
+   const a=contour[j],b=contour[(j+1)%contour.length];
+   tri(top,b,a,j<contour.length/2?topTint:sideTint);
+   tri(bottom,a,b,shadeTint);
   }
- };
- for(let j=0;j<points.length;j++){
-  const next=points[(j+1)%points.length];
-  const tint=j<6?topTint:sideTint;
-  if(!lod&&(j===1||j===5)){
-   // Small ridges give the near and terminal needle groups their own mass.
-   // They stay below the main crest; neither is a long, thin needle triangle.
-   const p=points[j],crest=[(top[0]+next[0]+p[0])/3,(top[1]+next[1]+p[1])/3+.10,(top[2]+next[2]+p[2])/3];
-   tri(top,next,crest,tint);tri(next,p,crest,tint);tri(p,top,crest,tint);
-  }else tri(top,next,points[j],tint);
-  tri(bottom,points[j],next,shadeTint);
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
 }
