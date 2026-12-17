@@ -12,5 +12,13 @@
   "item.realwalkers.remedy_twilight": "Brightdew",
   "item.realwalkers.remedy_frost": "Emberdew",
   "item.realwalkers.clinical_chart": "Clinical Chart",
-  "item.realwalkers.recovery_wrap": "Support Wrap"
+  "item.realwalkers.recovery_wrap": "Support Wrap",
+  "item.realwalkers.arcade_neon": "Neon Pulse",
+  "item.realwalkers.arcade_echo": "Echo Fan",
+  "item.realwalkers.arcade_beacon": "Beacon Repeater",
+  "item.realwalkers.arcade_long_night": "Long Night",
+  "item.realwalkers.pixel_cell": "Pixel Cell",
+  "item.realwalkers.arcade_chip_capacitor": "Capacity Chip",
+  "item.realwalkers.arcade_chip_cooler": "Cooling Chip",
+  "item.realwalkers.arcade_chip_visor": "Focus Chip"
 }
