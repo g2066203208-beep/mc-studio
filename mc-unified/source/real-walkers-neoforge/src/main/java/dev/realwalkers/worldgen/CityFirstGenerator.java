@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,8).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,9).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,8);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,9);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -340,7 +340,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             }
         }
         if(revision>=8&&(use==CityFirstLayout.Use.STREET||use==CityFirstLayout.Use.SQUARE)){
-            layStreets(c,a,seed,profile.palette(),gate,cross);
+            layStreets(c,a,seed,profile.palette(),gate,cross,revision);
             return;
         }
         if(use==CityFirstLayout.Use.STREET||use==CityFirstLayout.Use.SQUARE){
@@ -430,16 +430,17 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             }
         }
     }
-    private static void layStreets(ChunkAccess c,City city,long seed,int palette,int gate,boolean square){
+    private static void layStreets(ChunkAccess c,City city,long seed,int palette,int gate,boolean square,int revision){
         var p=c.getPos();
-        byte[] mask=OrganicStreetSurface.paint(city.claim,p.x,p.z,seed,city.faction,gate,square);
+        byte[] mask=OrganicStreetSurface.paint(city.claim,p.x,p.z,seed,city.faction,gate,square,revision);
         for(int z=0;z<16;z++)for(int x=0;x<16;x++){
             int type=mask[z*16+x];
             if(type==0)continue;
             long s=ClaimCityLayout.style(seed,p.getMinBlockX()+x,p.getMinBlockZ()+z,palette);
             Block material=switch(type){
                 case 3->(s&15)==0?masonry(palette,3):stone(palette);
-                case 2->(s&7)<3?Blocks.GRAVEL:(s&7)==3?Blocks.COBBLESTONE:Blocks.COARSE_DIRT;
+                case 2->revision<9?((s&7)<3?Blocks.GRAVEL:(s&7)==3?Blocks.COBBLESTONE:Blocks.COARSE_DIRT):
+                    (s&31)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT;
                 default->(s&7)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT;
             };
             put(c,p.getMinBlockX()+x,city.floor,p.getMinBlockZ()+z,material);

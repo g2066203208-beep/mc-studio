@@ -1,0 +1,5 @@
+# Old-town street hierarchy
+
+* [UNESCO: historic centre of Siena](https://whc.unesco.org/en/list/717/) describes three principal streets converging on the Campo rather than an evenly spaced orthogonal grid. Godone borrows the hierarchy, not the footprint: three seeded winding approaches meet the civic core; a fourth city gate normally joins a different arterial approach before the square.
+* [UNESCO: Old Town of Lijiang](https://whc.unesco.org/en/list/811) describes streets and alleys responding to canals and bridges. The current Godone planner takes inspiration from a street having a destination and from keeping large pieces of open land: short residential lanes and courtyard approaches do not all have to go through. It does not generate or claim to trace real canals.
+* Gate apertures, the claim mask and the two civic parcel addresses are unchanged. Older saves retain their generator revision. The fourth branch falls back to a direct core approach if its lateral connection would cross the perimeter or the civic lots.

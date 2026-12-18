@@ -7,6 +7,9 @@ import static dev.realwalkers.worldgen.ClaimCityLayout.*;
 final class OrganicStreetSurface {
     private OrganicStreetSurface(){}
     static byte[] paint(Claim c,int cx,int cz,long seed,int faction,int gate,boolean square){
+        return paint(c,cx,cz,seed,faction,gate,square,8);
+    }
+    static byte[] paint(Claim c,int cx,int cz,long seed,int faction,int gate,boolean square,int revision){
         var map=new byte[256];
         int u=cx-(c.centerX()>>4),v=cz-(c.centerZ()>>4);
         long local=style(seed,cx,cz,faction);
@@ -15,11 +18,12 @@ final class OrganicStreetSurface {
         for(int face:new int[]{WEST,EAST,NORTH,SOUTH}){
             int x=cx+(face==WEST?-1:face==EAST?1:0),z=cz+(face==NORTH?-1:face==SOUTH?1:0);
             boolean ew=(face&3)!=0,negative=face==WEST||face==NORTH;
-            boolean road=(gate&face)!=0||street(c,x,z,seed,faction,8);
-            boolean main=road&&(ew?v==0:u==0);
+            boolean road=(gate&face)!=0||street(c,x,z,seed,faction,revision);
+            boolean main=road&&(revision>=9?
+                (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction).trunk(cx,cz,face):(ew?v==0:u==0));
             boolean walk=false;
             if(!road&&c.owns(x,z)){
-                var lot=parcel(c,x,z,seed,faction,8);
+                var lot=parcel(c,x,z,seed,faction,revision);
                 walk=lot.faceX()==cx-x&&lot.faceZ()==cz-z&&switch(lot.use()){case HOME,HALL,MARKET->true;default->false;};
             }
             if(!road&&!walk)continue;

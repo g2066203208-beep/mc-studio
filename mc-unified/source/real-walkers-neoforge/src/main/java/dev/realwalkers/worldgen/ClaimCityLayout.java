@@ -62,6 +62,7 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return false;
         if(edge(c,x,z)!=0)return gate(c,x,z)!=0;
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
+        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction).road(x,z);
         if(revision>=8){
             if(u==0||v==0)return true;
             long district=style(seed,c.centerX(),c.centerZ(),faction);
