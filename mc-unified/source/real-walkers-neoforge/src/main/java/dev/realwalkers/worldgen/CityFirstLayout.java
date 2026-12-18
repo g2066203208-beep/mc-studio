@@ -9,6 +9,13 @@ public final class CityFirstLayout {
     static final int EDGE_LOW=-RADIUS*16, EDGE_HIGH=(RADIUS+1)*16-1;
     public enum Use { OUTSIDE, WALL, STREET, SQUARE, HALL, MARKET, HOME, GARDEN }
     public record Parcel(Use use,int faceX,int faceZ){}
+    // One algorithm; profiles change density, scale and silhouette rather than storing builds.
+    public record Profile(int palette,int homeInset,int minWall,int wallVariants,int roofDivisor,int gardenNumerator,int gardenDenominator){}
+    private static final List<Profile> PROFILES=List.of(
+        new Profile(0,3,4,2,2,2,3),new Profile(1,2,5,3,4,1,4),
+        new Profile(2,3,5,3,1,3,4),new Profile(3,3,4,2,2,1,3),
+        new Profile(4,2,4,3,3,1,2));
+    public static Profile profile(int settlementIndex){return PROFILES.get(settlementIndex<5?settlementIndex:0);}
     private CityFirstLayout(){}
     public static boolean road(int x,int z){return Math.abs(x)<=RADIUS&&Math.abs(z)<=RADIUS
         && (x==0||z==0||Math.abs(x)==2&&Math.abs(z)<RADIUS);}
@@ -23,8 +30,9 @@ public final class CityFirstLayout {
         else if(z<0&&road(x,z+1))faceZ=1;
         else if(road(x-1,z))faceX=-1;
         else if(road(x+1,z))faceX=1;
+        var profile=profile(faction);
         var use=x==1&&z==1?Use.HALL:x==-1&&z==1?Use.MARKET:
-            Math.abs(x)==3&&Math.abs(z)==3&&Math.floorMod(seed^x*9137L^z*3617L^faction*71L,3)!=0?Use.GARDEN:Use.HOME;
+            Math.abs(x)==3&&Math.abs(z)==3&&Math.floorMod(seed^x*9137L^z*3617L^faction*71L,profile.gardenDenominator())<profile.gardenNumerator()?Use.GARDEN:Use.HOME;
         if(faceX==0&&faceZ==0)use=Use.GARDEN;
         return new Parcel(use,faceX,faceZ);
     }

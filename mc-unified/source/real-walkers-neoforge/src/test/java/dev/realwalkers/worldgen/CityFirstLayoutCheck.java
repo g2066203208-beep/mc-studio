@@ -6,7 +6,20 @@ import static dev.realwalkers.worldgen.CityFirstLayout.*;
 /** Input seeds and chunk visitation order cannot change gate/lot connectivity. */
 public final class CityFirstLayoutCheck {
     public static void main(String[] args){
-        for(int n=0;n<100;n++)for(int faction=0;faction<5;faction++){
+        for(int n=0;n<100;n++){
+            long seed=(n-51)*0x9E3779B97F4A7C15L;
+            var atlas=dev.realwalkers.territory.TerritoryHundredPlan.make(seed,-15,-15,key->false);
+            var pads=new HashSet<Long>();
+            need(atlas.size()==100,"missing towns");
+            for(var claim:atlas)for(int dz=-9;dz<=9;dz++)for(int dx=-9;dx<=9;dx++){
+                int x=(claim.centerX()>>4)+dx,z=(claim.centerZ()>>4)+dz;
+                need(claim.owns(x,z),"town footprint exceeds claim");
+                need(pads.add(dev.realwalkers.territory.ChunkTerritoryIndex.key(x,z)),"overlapping town plans");
+            }
+        }
+        need(java.util.stream.IntStream.range(0,5).mapToObj(CityFirstLayout::profile).distinct().count()==5,
+            "missing faction profile");
+        for(int n=0;n<100;n++)for(int faction=0;faction<100;faction++){
             long seed=(n-51)*0x9E3779B97F4A7C15L;
             var reachable=new HashSet<Integer>();
             var q=new ArrayDeque<Integer>();
@@ -57,7 +70,7 @@ public final class CityFirstLayoutCheck {
                 previous=y;
             }
         }
-        System.out.println("CITY_FIRST_LAYOUT_PASS seedFactionPairs=500 gates=4 civicDoorConnectivity=true gradualTerrain=true approachLength=48 approachWidth=11");
+        System.out.println("CITY_FIRST_LAYOUT_PASS seedSettlementPairs=10000 claimsNoOverlap=true gates=4 civicDoorConnectivity=true gradualTerrain=true approachLength=48 approachWidth=11");
     }
     private static void need(boolean b,String report){if(!b)throw new AssertionError(report);}
 }
