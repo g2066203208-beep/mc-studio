@@ -251,7 +251,11 @@ public final class TownResidentDay {
       var in=raw.relative(d.getOpposite());var out=raw.relative(d);
       if(!safeStand(level,in)||!safeStand(level,out)||level.canSeeSky(in))continue;
       var clear=out.relative(d);
-      if(!level.canSeeSky(out)&&(!level.hasChunkAt(clear)||!level.canSeeSky(clear)))continue;
+      // New family porches extend two cells beyond the actual door.
+      var open=clear.relative(d);
+      if(!level.canSeeSky(out)&&(!level.hasChunkAt(clear)||!level.canSeeSky(clear))
+          &&(!npc.getPersistentData().getBoolean("GodoneSpringResident")||!safeStand(level,clear)
+             ||!safeStand(level,open)||!level.canSeeSky(open)))continue;
       int score=in.distManhattan(plan.homeStand);
       if(score>=best)continue;
       var trial=nav.createPath(in,0);

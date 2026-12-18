@@ -64,7 +64,7 @@ public final class InnVisits {
         int hour=(int)Math.floorMod(l.getDayTime(),24000L);
         if(!mem.contains(LODGING)){
             if(hour<12200||hour>=14500||w.isPassenger()||w.isLawfullyRestrained()||
-               !mem.getString(RoadTravelers.MODE).equals("foot")||w.getTarget()!=null)return false;
+               (!mem.getString(RoadTravelers.MODE).equals("foot")&&!SpringVisitors.ownsMotion(w))||w.getTarget()!=null)return false;
             String town=WantedWarrants.location(l,w.blockPosition());
             var inn=InnService.site(l,town);
             if(inn==null||!inn.door().closerToCenterThan(w.position(),22))return false;
@@ -126,7 +126,7 @@ public final class InnVisits {
             other->other!=w&&other.getPersistentData().contains(LODGING)&&
                 other.getPersistentData().getCompound(LODGING).getLong("Bed")==bed.asLong()).isEmpty();
     }
-    private static boolean walk(ServerLevel l,String town,Walker w,BlockPos goal){
+    static boolean walk(ServerLevel l,String town,Walker w,BlockPos goal){
         var n=w.getNavigation();
         if(n instanceof GroundPathNavigation g){g.setCanOpenDoors(true);g.setCanPassDoors(true);}
         var path=n.getPath();
