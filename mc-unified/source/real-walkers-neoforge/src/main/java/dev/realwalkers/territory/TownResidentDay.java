@@ -114,9 +114,10 @@ public final class TownResidentDay {
   if(e.getServer().getTickCount()%10!=0)return;
   for(var r:List.copyOf(LOADED.values()))if(r.level.getServer()==e.getServer())r.step();
  }
+ private record HomeExit(BlockPos inside,BlockPos door,BlockPos outside){}
  private static final class Resident{
   final ServerLevel level;final Walker npc;final Assignment plan;final int stagger;
-  Period last;long nextAction,nextPath,nextFatigue;boolean busy,resting;int fatigue;BlockPos previousGoal,meeting,lastMeetGoal,streetGoal;List<BlockPos> streetPath=List.of();int streetIndex;long arrived=-1,failedUntil,shopSince=-1;boolean atStock;
+  Period last;long nextAction,nextPath,nextFatigue;boolean busy,resting;int fatigue;BlockPos previousGoal,meeting,lastMeetGoal,streetGoal;List<BlockPos> streetPath=List.of();int streetIndex;long arrived=-1,failedUntil,shopSince=-1;boolean atStock,leftHome; HomeExit homeExit;
   Resident(ServerLevel l,Walker w,Assignment a){
    level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);fatigue=Math.clamp(npc.getPersistentData().getInt("GodoneResidentFatigue"),0,100);
    resting=LifeSquadRules.needsRest(fatigue,npc.getPersistentData().getBoolean("GodoneResidentResting"));
@@ -188,12 +189,16 @@ public final class TownResidentDay {
    boolean marketWork=(phase==Period.WORK_AM||phase==Period.WORK_PM)&&plan.role==Role.SHOPKEEPER&&
      npc.getPersistentData().getBoolean("GodoneSpringResident");
    if(marketWork&&atStock)target=plan.eveningStand;
+   if(target.equals(plan.homeStand)&&target.closerToCenterThan(npc.position(),1.5)){leftHome=false;homeExit=null;}
    if(phase==Period.SLEEP&&npc.isSleeping())return;
    if(!target.closerToCenterThan(npc.position(),1.4)){
     if(now>=nextPath){
       nextPath=now+40;
       var nav=npc.getNavigation();if(nav instanceof GroundPathNavigation g){g.setCanOpenDoors(true);g.setCanPassDoors(true);}
-      if(npc.getPersistentData().getBoolean("GodoneSpringResident"))walkDistrict(target);
+      if(npc.getPersistentData().getBoolean("GodoneSpringResident")){
+       if(!target.equals(plan.homeStand)&&!leftHome&&plan.homeStand.closerToCenterThan(npc.position(),13)&&walkOutOfHome())return;
+       walkDistrict(target);
+      }
      else if(!target.equals(previousGoal)||nav.isDone()){previousGoal=target;nav.moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.88);}
     }
     openDoorAhead();
@@ -228,6 +233,43 @@ public final class TownResidentDay {
     }
     default->{}
    }
+  }
+  boolean walkOutOfHome(){
+   if(homeExit==null&&level.canSeeSky(npc.blockPosition())){leftHome=true;return false;}
+   var nav=npc.getNavigation();
+   if(homeExit==null){
+    int best=Integer.MAX_VALUE;
+    for(var raw:BlockPos.withinManhattan(plan.homeStand,11,0,11)){
+     if(raw.distManhattan(plan.homeStand)>11||!level.hasChunkAt(raw))continue;
+     var state=level.getBlockState(raw);
+     if(!state.is(BlockTags.WOODEN_DOORS)||!(state.getBlock() instanceof DoorBlock)||
+        state.getValue(DoorBlock.HALF)!=net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)continue;
+     for(var d:List.of(state.getValue(DoorBlock.FACING),state.getValue(DoorBlock.FACING).getOpposite())){
+      var in=raw.relative(d.getOpposite());var out=raw.relative(d);
+      if(!safeStand(level,in)||!safeStand(level,out)||level.canSeeSky(in))continue;
+      var clear=out.relative(d);
+      if(!level.canSeeSky(out)&&(!level.hasChunkAt(clear)||!level.canSeeSky(clear)))continue;
+      int score=in.distManhattan(plan.homeStand);
+      if(score>=best)continue;
+      var trial=nav.createPath(in,0);
+      if(trial!=null&&trial.canReach()){best=score;homeExit=new HomeExit(in,raw.immutable(),out);}
+     }
+    }
+    if(homeExit==null)return false;
+   }
+   if(homeExit.outside.closerToCenterThan(npc.position(),.95)){
+    leftHome=true;homeExit=null;streetGoal=null;nav.stop();return false;
+   }
+   if(homeExit.inside.closerToCenterThan(npc.position(),1.15)||homeExit.door.closerToCenterThan(npc.position(),1.6)){
+    var state=level.getBlockState(homeExit.door);
+    if(state.getBlock() instanceof DoorBlock d&&!state.getValue(DoorBlock.OPEN))d.setOpen(npc,level,state,homeExit.door,true);
+    var path=nav.createPath(homeExit.outside,0);
+    if(path!=null&&path.canReach()&&nav.moveTo(path,.85))return true;
+   }
+   if(!nav.isDone()){openDoorAhead();return true;}
+   var path=nav.createPath(homeExit.inside,0);
+   if(path!=null&&path.canReach()&&nav.moveTo(path,.85)){openDoorAhead();return true;}
+   homeExit=null;return false;
   }
   void walkDistrict(BlockPos target){
    var nav=npc.getNavigation();
