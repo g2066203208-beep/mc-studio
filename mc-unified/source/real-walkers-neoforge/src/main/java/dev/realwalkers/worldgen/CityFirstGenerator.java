@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,FishingHut.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,FishingHut.GATE_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,FishingHut.REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,FishingHut.GATE_REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -451,6 +451,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             FoodDistrict.build(chunk,food,city.floor,region.getSeed(),city.faction,
                 revision>=21&&food.broad()?town.fieldTracks(region.getSeed(),city.faction,revision>=22):null,architecture(city));
             if(districtArchitecture(city))RuralCraftFinish.build(chunk,food,city.floor);
+            if(revision>=FishingHut.GATE_REVISION)FishingHut.gateToBank(chunk,town.landscape,city.floor);
         }
         else if(revision>=18&&lot.use()==CityFirstLayout.Use.INN){
             var inn=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).inn;

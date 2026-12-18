@@ -10,7 +10,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 
 /** A small usable building, kept within the pond's reserved parcels and aligned with its original landing. */
 final class FishingHut {
-    static final int REVISION=33;
+    static final int REVISION=33, GATE_REVISION=34;
     private static final int HALF=4,LENGTH=6;
     private FishingHut(){}
     private record Site(int x,int z,int sign,int start,int trailEnd){
@@ -109,6 +109,20 @@ final class FishingHut {
                 put(c,x,y+4,z,stair(Blocks.SPRUCE_STAIRS,Direction.WEST));
             }
         }
+    }
+    static void gateToBank(ChunkAccess c,SpringLandscape lake,int y){
+        if(lake==null)return;
+        var s=site(lake);
+        if(s==null)return;
+        var gate=s.at(0,s.trailEnd+1,y+1);
+        if((gate.getX()>>4)!=c.getPos().x||(gate.getZ()>>4)!=c.getPos().z)return;
+        if(!c.getBlockState(gate).is(Blocks.OAK_FENCE)||!c.getBlockState(gate.above()).isAir())return;
+        var inside=gate.relative(s.land());
+        if((inside.getX()>>4)!=c.getPos().x||(inside.getZ()>>4)!=c.getPos().z||
+            !c.getBlockState(inside).isAir()||!c.getBlockState(inside.above()).isAir())return;
+        c.setBlockState(gate,Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING,s.land()),false);
+        if(c.getBlockState(inside.below()).is(Blocks.GRASS_BLOCK))
+            c.setBlockState(inside.below(),Blocks.GRAVEL.defaultBlockState(),false);
     }
     private static BlockState stair(Block b,Direction d){return b.defaultBlockState().setValue(StairBlock.FACING,d);}
     private static void put(ChunkAccess c,int x,int y,int z,Block b){put(c,x,y,z,b.defaultBlockState());}
