@@ -164,7 +164,12 @@ public final class GodoneOriginSpawn extends SavedData {
                 if(b.getBlock() instanceof DoorBlock){
                     door=true;var other=q.relative(d);
                     if(!loaded(l,other))return null;
-                    if(safe(l,other)&&underRoof(l,other)&&seen.add(other))open.add(other);
+                    // A roofed one-block doorstep is still outside if the next step
+                    // along this doorway opens onto a safe, uncovered street.
+                    var street=other.relative(d);
+                    boolean coveredDoorstep=d.getAxis()==b.getValue(DoorBlock.FACING).getAxis()
+                        &&safe(l,street)&&!underRoof(l,street);
+                    if(!coveredDoorstep&&safe(l,other)&&underRoof(l,other)&&seen.add(other))open.add(other);
                     continue;
                 }
                 if(safe(l,q)){
