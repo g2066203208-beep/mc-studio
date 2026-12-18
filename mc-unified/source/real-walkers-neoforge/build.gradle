@@ -207,3 +207,14 @@ tasks.register('ragdollTetherCheck', JavaExec) {
   mainClass = 'dev.realwalkers.blessing.RagdollTetherCheck'
 }
 tasks.named('check') { dependsOn tasks.named('ragdollTetherCheck') }
+
+// Checked-in textures are curated; generators only fill missing assets.
+tasks.named('processResources') {
+  def authored = layout.projectDirectory.dir('src/main/resources').asFile.toPath()
+  eachFile { entry ->
+    if (!entry.file.toPath().startsWith(authored) &&
+        java.nio.file.Files.isRegularFile(authored.resolve(entry.relativePath.pathString))) {
+      entry.exclude()
+    }
+  }
+}
