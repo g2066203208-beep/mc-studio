@@ -12,7 +12,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 
 /** Spring's inn: clear street reception and stair, public dining hall, independent rear goods court. */
 final class TimberInn {
-    static final int REVISION=37;
+    static final int REBUILD_REVISION=37, REVISION=38;
     private static final int LEFT=3,RIGHT=27,FRONT=4,BACK=22,UPPER=6;
     private static final int[] ROWS={8,13,18}, TABLES={7,11,14};
     private static final Block STONE=Blocks.STONE_BRICKS, PANEL=Blocks.WHITE_TERRACOTTA,
@@ -28,7 +28,7 @@ final class TimberInn {
             at(s,12,11,y+1),at(s,19,26,y+1),at(s,23,15,y+2),
             List.of(at(s,6,7,y+7),at(s,6,20,y+7),at(s,25,7,y+7),at(s,25,20,y+7)),List.copyOf(tables));
     }
-    static void build(ChunkAccess c,CivicHallSite s,int y){
+    static void build(ChunkAccess c,CivicHallSite s,int y,boolean layoutContract){
         var cp=c.getPos();
         Direction out=Direction.fromDelta(s.dx(),0,s.dz()),in=out.getOpposite(),along=(s.facing()&12)!=0?Direction.EAST:Direction.SOUTH;
         int port=s.port()*16+8;
@@ -62,7 +62,7 @@ final class TimberInn {
             if(goods&&u>=12&&u<=14&&v==27)put(c,x,y+1,z,stair(Blocks.SPRUCE_STAIRS,out));
             if(!main)continue;
             boolean face=v==FRONT||v==BACK,wall=face||u==LEFT||u==RIGHT;
-            boolean guest=v==FRONT&&u==18, rear=v==BACK&&u==18, service=u==RIGHT&&v==18;
+            boolean guest=v==FRONT&&u==18, rear=v==BACK&&u==18, service=u==RIGHT&&v==(layoutContract?20:18);
             boolean door=guest||rear||service;
             boolean stairs=u>=17&&u<=18&&v>=7&&v<=12;
             int run=v-6;
@@ -123,8 +123,10 @@ final class TimberInn {
             }
             if((v==7||v==20)&&(u==6||u==7||u==24||u==25)){
                 boolean head=u==6||u==25;
-                put(c,x,y+7,z,Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,u<12?along.getOpposite():along)
-                    .setValue(BedBlock.PART,head?BedPart.HEAD:BedPart.FOOT));
+                var bed=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,u<12?along.getOpposite():along)
+                    .setValue(BedBlock.PART,head?BedPart.HEAD:BedPart.FOOT);
+                if(layoutContract)fixture(c,x,y+7,z,bed);
+                else put(c,x,y+7,z,bed);
             }
             if((v==8||v==21)&&(u==5||u==26)){
                 fixture(c,x,y+7,z,Blocks.BARREL.defaultBlockState());put(c,x,y+8,z,Blocks.LANTERN);
@@ -151,6 +153,7 @@ final class TimberInn {
             if(u==27&&(v==15||v==16))for(int h=3;h<=19;h++)
                 put(c,x,y+h,z,h==19?Blocks.POLISHED_ANDESITE:h%5==0?STONE:Blocks.BRICKS);
         }
+        if(layoutContract)InnWalkContract.check(c,s,y,pins(s,y));
     }
     private static BlockState lantern(){return Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true);}
     private static BlockState stair(Block block,Direction d){return block.defaultBlockState().setValue(StairBlock.FACING,d);}

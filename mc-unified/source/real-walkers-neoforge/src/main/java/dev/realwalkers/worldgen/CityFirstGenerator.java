@@ -469,7 +469,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         else if(revision>=18&&lot.use()==CityFirstLayout.Use.INN){
             var inn=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).inn;
             if(inn!=null){
-                if(renovatedInn(city))TimberInn.build(chunk,inn,city.floor);
+                if(renovatedInn(city))TimberInn.build(chunk,inn,city.floor,revision>=TimberInn.REVISION);
                 else CityInn.build(chunk,inn,city.floor,CityFirstLayout.profile(city.faction).palette(),architecture(city),secureArchitecture(city),districtArchitecture(city));
             }
         }
@@ -489,7 +489,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(secureArchitecture(city))ArchitectureChecks.check(chunk,city.floor,lot,DenseTownFabric.rows(u,v,lot,revision));
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
     }
-    private boolean renovatedInn(City city){return revision>=TimberInn.REVISION&&architecture(city);}
+    private boolean renovatedInn(City city){return revision>=TimberInn.REBUILD_REVISION&&architecture(city);}
     private boolean districtArchitecture(City city){return revision>=CivicArchitecture.DISTRICT_REVISION&&architecture(city);}
     private boolean secureArchitecture(City city){return revision>=ArchitectureChecks.REVISION&&architecture(city);}
     private boolean architecture(City city){return revision>=ResidentialArchitecture.REVISION&&"realm_001".equals(city.town);}

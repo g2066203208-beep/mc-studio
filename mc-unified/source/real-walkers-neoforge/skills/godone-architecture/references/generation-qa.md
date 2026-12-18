@@ -36,3 +36,8 @@
 - 分段看了 [ItsMarloe 中世纪旅馆教程（B 站转载）](https://www.bilibili.com/video/BV12P4y1h7Av/)：开头约 0:08 的错落屋面、石烟囱与檐下窗，以及约 44:55 的客房床边家具，未宣称看完全片。春明城借鉴建筑分层、明确的入口与客房收纳，不复制作者布局或投影。
 - God One 在原旅馆地块用单独生成器重建两层布置和后院。对街正门、楼梯、四间客房、九桌饭厅、接待和厨房都按新版坐标注册；炉具/库存/餐柜保留现有交互。侧门连后院卸货棚，不和入住入口共用门。
 - 验收分开记录方块与实机动线、NPC 实际入住和餐饮订单闭环。前者通过不代表后两者通过。
+
+### 结构原档怎么转成自己的规则（R38）
+- [MineColonies 官方 Medieval Spruce 旅馆蓝图](https://github.com/ldtteam/minecolonies/tree/version/main/src/main/resources/blueprints/minecolonies/medievalspruce/fundamentals)：实际下载并读过一到三级的原始数据，三档外框同为 13×20×15。God One 借鉴固定地块与关键落点，不移植格式和资产。
+- [Dungeons and Taverns](https://modrinth.com/mod/dungeons-and-taverns/) 1.21.1 数据包：检查了入口、院子、主屋、储料、长凳与商车的原始 NBT。它把模块放到不同连接点。God One 据此区分住客通道与后勤通道，将后门对准空的工作巷而非炉身。
+- R38 的 InnWalkContract 直接查实际生成的公共过道、客房走廊、卸货通道和九桌菜单/餐柜，客房床还要检查方块实体。严格验收可失败并报对应位置；普通生成只报问题。阶段升级只验证房屋使用条件，NPC 全流程另测。
