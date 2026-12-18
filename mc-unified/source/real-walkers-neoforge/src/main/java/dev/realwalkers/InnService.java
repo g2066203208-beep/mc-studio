@@ -38,13 +38,14 @@ public final class InnService extends SavedData {
         boolean stocked;
         int active;
         long retry;
+        Integer printed;
         final List<Ticket> queue=new ArrayList<>();
     }
     final Map<String,Kitchen> kitchens=new HashMap<>();
     int next=1;
     private static InnService bank(ServerLevel l){return l.getDataStorage().computeIfAbsent(STORE,"godone_inn_service");}
     static boolean owns(Walker w){return w.getPersistentData().contains(COOK);}
-    private static CityFirstGenerator.InnSite site(ServerLevel l,String town){
+    static CityFirstGenerator.InnSite site(ServerLevel l,String town){
         return l.getChunkSource().getGenerator() instanceof CityFirstGenerator g?g.innSite(l.getSeed(),town).orElse(null):null;
     }
     static boolean queue(ServerLevel l,String town,CityFirstGenerator.InnSite inn,CityFirstGenerator.InnTable t,int recipe,UUID customer){
@@ -53,6 +54,15 @@ public final class InnService extends SavedData {
         if(kitchen.queue.size()>=24||kitchen.queue.stream().anyMatch(row->row.customer.equals(customer)&&row.table==t.number()))return false;
         kitchen.queue.add(new Ticket(data.next++,t.number(),recipe,customer));data.setDirty();
         return true;
+    }
+    static boolean tableVacant(ServerLevel l,String town,CityFirstGenerator.InnTable t){
+        var k=bank(l).kitchens.get(town);
+        if(k!=null&&k.queue.stream().anyMatch(ticket->ticket.table==t.number()))return false;
+        return l.getBlockEntity(t.tray()) instanceof BarrelBlockEntity b&&b.isEmpty();
+    }
+    static void removeWaiting(ServerLevel l,String town,UUID customer){
+        var bank=bank(l);var k=bank.kitchens.get(town);
+        if(k!=null&&k.queue.removeIf(t->t.id!=k.active&&t.customer.equals(customer)))bank.setDirty();
     }
     @SubscribeEvent public static void command(RegisterCommandsEvent e){
         e.getDispatcher().register(Commands.literal("godone_order").then(Commands.argument("menu",BlockPosArgument.blockPos())
@@ -76,17 +86,27 @@ public final class InnService extends SavedData {
         var town=WantedWarrants.location(l,pos);var inn=site(l,town);
         if(inn==null)return;
         for(var t:inn.tables())if(t.menu().equals(pos)){
-            MutableComponent page=Component.literal("今日菜单\n第 "+t.number()+" 桌\n\n").withStyle(ChatFormatting.DARK_RED);
-            for(int i=0;i<MENU.size();i++){
-                String cmd="/godone_order "+pos.getX()+" "+pos.getY()+" "+pos.getZ()+" "+i;
-                page.append(Component.literal(MENU.get(i).label+"  [点餐]\n").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,cmd))));
-            }
-            page.append(Component.literal("\n按落单顺序制作。\n出餐后到本桌餐柜取用。").withStyle(ChatFormatting.DARK_GRAY));
-            book(l,pos,lectern,"第 "+t.number()+" 桌 · 菜单",List.of(page));p.openMenu(lectern);e.setCanceled(true);return;
+            menuBook(l,t,lectern);p.openMenu(lectern);e.setCanceled(true);return;
         }
         if(inn.orders().equals(pos)){
-            var k=bank(l).kitchens.get(town);
+            kitchenBook(l,inn,bank(l).kitchens.get(town),lectern);p.openMenu(lectern);e.setCanceled(true);
+        }else if(inn.frontDesk().equals(pos)){
+            book(l,pos,lectern,"旅店接待",List.of(Component.literal("旅店接待\n\n楼下饭堂，楼上四间客房。门前进店，马车请到侧巷与后院。")));
+            p.openMenu(lectern);e.setCanceled(true);
+        }
+    }
+    private static void menuBook(ServerLevel l,CityFirstGenerator.InnTable t,LecternBlockEntity lectern){
+        var pos=t.menu();
+        MutableComponent page=Component.literal("今日菜单\n第 "+t.number()+" 桌\n\n").withStyle(ChatFormatting.DARK_RED);
+        for(int i=0;i<MENU.size();i++){
+            String cmd="/godone_order "+pos.getX()+" "+pos.getY()+" "+pos.getZ()+" "+i;
+            page.append(Component.literal(MENU.get(i).label+"  [点餐]\n").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,cmd))));
+        }
+        page.append(Component.literal("\n按落单顺序制作。\n出餐后到本桌餐柜取用。").withStyle(ChatFormatting.DARK_GRAY));
+        book(l,pos,lectern,"第 "+t.number()+" 桌 · 菜单",List.of(page));
+    }
+    private static void kitchenBook(ServerLevel l,CityFirstGenerator.InnSite inn,Kitchen k,LecternBlockEntity lectern){
             List<Component> pages=new ArrayList<>();
             MutableComponent page=Component.literal("后厨 · 出餐顺序\n\n");
             if(k==null||k.queue.isEmpty())page.append("当前没有订单。");
@@ -96,11 +116,9 @@ public final class InnService extends SavedData {
                 page.append(Component.literal("#"+t.id+"  "+t.table+"桌\n"+MENU.get(t.dish).label+
                     (k.active==t.id?" · 制作中\n":" · 等候\n")));
             }
-            pages.add(page);book(l,pos,lectern,"后厨订单",pages);p.openMenu(lectern);e.setCanceled(true);
-        }else if(inn.frontDesk().equals(pos)){
-            book(l,pos,lectern,"旅店接待",List.of(Component.literal("旅店接待\n\n楼下饭堂，楼上四间客房。门前进店，马车请到侧巷与后院。")));
-            p.openMenu(lectern);e.setCanceled(true);
-        }
+            pages.add(page);
+            book(l,inn.orders(),lectern,"后厨订单",pages);
+            if(k!=null)k.printed=Objects.hash(k.active,k.queue);
     }
     private static void book(ServerLevel l,BlockPos pos,LecternBlockEntity lectern,String name,List<Component> pages){
         var item=new ItemStack(Items.WRITTEN_BOOK);
@@ -124,6 +142,11 @@ public final class InnService extends SavedData {
            !(l.getBlockEntity(inn.pantry()) instanceof BarrelBlockEntity pantry)||
            !(l.getBlockEntity(inn.oven()) instanceof FurnaceBlockEntity oven))return;
         var data=bank(l);var k=data.kitchens.computeIfAbsent(town,ignored->new Kitchen());
+        for(var table:inn.tables())if(l.getBlockEntity(table.menu()) instanceof LecternBlockEntity menu&&menu.getBook().isEmpty())
+            menuBook(l,table,menu);
+        if(l.getBlockEntity(inn.orders()) instanceof LecternBlockEntity list&&
+           (list.getBook().isEmpty()||!Objects.equals(k.printed,Objects.hash(k.active,k.queue))))
+            kitchenBook(l,inn,k,list);
         var uid=UUID.nameUUIDFromBytes(("godone/inn/cook/"+l.getSeed()+"/"+town).getBytes(StandardCharsets.UTF_8));
         Walker cook=l.getEntity(uid) instanceof Walker w?w:null;
         if(cook==null&&!k.stocked){

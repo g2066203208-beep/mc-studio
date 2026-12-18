@@ -147,6 +147,7 @@ public final class TownResidentDay {
       last=phase;nextAction=now;nextPath=now;previousGoal=null;
       LOG.info("GODONE_RESIDENT_PHASE city={} resident={} role={} phase={} tick={}",plan.city,npc.getUUID(),plan.role,phase,level.getDayTime());
    }
+   if(dev.realwalkers.InnVisits.localLunch(level,npc,plan.city(),phase==Period.MIDDAY&&!resting))return;
    if(resting&&phase!=Period.SLEEP){
     if(meeting!=null){meeting=null;previousGoal=null;nextPath=now;}
     if(plan.homeStand.closerToCenterThan(npc.position(),1.5)){npc.getNavigation().stop();return;}

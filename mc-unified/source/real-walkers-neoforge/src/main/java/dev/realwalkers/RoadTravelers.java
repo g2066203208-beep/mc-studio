@@ -115,6 +115,7 @@ public final class RoadTravelers {
             if(!"foot".equals(mode)&&!"handcart".equals(mode))continue;
             if("handcart".equals(mode)&&!Handcart.towReady(level,w)){w.getNavigation().stop();continue;}
             if(!hasAudience(level,w.position(),false)){if(!w.getNavigation().isDone())w.getNavigation().stop();continue;}
+            if(InnVisits.roadOvernight(level,w))continue;
             var tags=w.getPersistentData();
             if(RoadThreats.enabled()&&"foot".equals(mode)&&tags.getInt(MEMBER)==0&&tags.getString(TRIP).endsWith("-couriers")&&!tags.getBoolean(RoadThreats.ESCORT)){
                 tags.putBoolean(RoadThreats.ESCORT,true);
