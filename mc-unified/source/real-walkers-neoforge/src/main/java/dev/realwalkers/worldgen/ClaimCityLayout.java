@@ -28,26 +28,59 @@ final class ClaimCityLayout {
     }
     static boolean vertical(int u,int v,int faction){return u==0||Math.floorMod(u,faction==1?4:3)==0;}
     static boolean horizontal(int u,int v,int faction){return v==0||Math.floorMod(v,faction==1?3:4)==0;}
+    static long mix(long h){
+        h=(h^(h>>>30))*0xbf58476d1ce4e5b9L;
+        h=(h^(h>>>27))*0x94d049bb133111ebL;
+        return h^(h>>>31);
+    }
+    static long style(long seed,int u,int v,int faction){
+        return mix(seed+u*0x9e3779b97f4a7c15L+v*0x632be59bd9b4e019L+faction*733L);
+    }
+    private static boolean axis(int offset,long seed){
+        if(offset==0)return true;
+        int dist=Math.abs(offset),at=0;
+        long direction=offset<0?~seed:seed;
+        for(int i=0;at<dist;i++)at+=3+(int)Math.floorMod(mix(direction+i*0x9e3779b97f4a7c15L),3L);
+        return at==dist;
+    }
+    private static boolean vertical(Claim c,int u,int v,long seed,int faction,int revision){
+        return revision<4?vertical(u,v,faction):axis(u,style(seed,c.centerX(),c.centerZ(),faction));
+    }
+    private static boolean horizontal(Claim c,int u,int v,long seed,int faction,int revision){
+        return revision<4?horizontal(u,v,faction):axis(v,style(seed^0x753a76f5L,c.centerX(),c.centerZ(),faction));
+    }
+    static int monumentalFace(Claim c,int x,int z){
+        int sides=edge(c,x,z);
+        if((sides&(WEST|EAST))!=0&&Math.abs(z-(c.centerZ()>>4))<=1)return sides&(WEST|EAST);
+        if((sides&(NORTH|SOUTH))!=0&&Math.abs(x-(c.centerX()>>4))<=1)return sides&(NORTH|SOUTH);
+        return 0;
+    }
     static boolean street(Claim c,int x,int z,int faction){
+        return street(c,x,z,0L,faction,3);
+    }
+    static boolean street(Claim c,int x,int z,long seed,int faction,int revision){
         if(!c.owns(x,z))return false;
         if(edge(c,x,z)!=0)return gate(c,x,z)!=0;
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
-        return vertical(u,v,faction)||horizontal(u,v,faction);
+        return vertical(c,u,v,seed,faction,revision)||horizontal(c,u,v,seed,faction,revision);
     }
     static Parcel parcel(Claim c,int x,int z,long seed,int faction){
+        return parcel(c,x,z,seed,faction,3);
+    }
+    static Parcel parcel(Claim c,int x,int z,long seed,int faction,int revision){
         if(!c.owns(x,z))return new Parcel(Use.OUTSIDE,0,0);
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
         if(u==0&&v==0)return new Parcel(Use.SQUARE,0,0);
-        if(street(c,x,z,faction))return new Parcel(Use.STREET,0,0);
+        if(street(c,x,z,seed,faction,revision))return new Parcel(Use.STREET,0,0);
         if(edge(c,x,z)!=0)return new Parcel(Use.WALL,0,0);
         int dx=0,dz=0;
-        if(street(c,x,z+(v>0?-1:1),faction))dz=v>0?-1:1;
-        else if(street(c,x+(u>0?-1:1),z,faction))dx=u>0?-1:1;
-        else if(street(c,x,z+(v>0?1:-1),faction))dz=v>0?1:-1;
-        else if(street(c,x+(u>0?1:-1),z,faction))dx=u>0?1:-1;
+        if(street(c,x,z+(v>0?-1:1),seed,faction,revision))dz=v>0?-1:1;
+        else if(street(c,x+(u>0?-1:1),z,seed,faction,revision))dx=u>0?-1:1;
+        else if(street(c,x,z+(v>0?1:-1),seed,faction,revision))dz=v>0?1:-1;
+        else if(street(c,x+(u>0?1:-1),z,seed,faction,revision))dx=u>0?1:-1;
         boolean center=Math.max(Math.abs(u),Math.abs(v))<=4;
         int keep=center?8:profile(faction).gardenDenominator()+2;
-        boolean garden=Math.floorMod(seed^u*9137L^v*3617L^faction*71L,keep)<profile(faction).gardenNumerator();
+        boolean garden=Math.floorMod(revision>=4?style(seed,u+c.centerX(),v+c.centerZ(),faction):seed^u*9137L^v*3617L^faction*71L,keep)<profile(faction).gardenNumerator();
         var use=u==1&&v==1?Use.HALL:u==-1&&v==1?Use.MARKET:
             dx==0&&dz==0||garden?Use.GARDEN:Use.HOME;
         return new Parcel(use,dx,dz);
