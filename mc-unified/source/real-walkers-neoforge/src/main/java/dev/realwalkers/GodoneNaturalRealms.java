@@ -75,15 +75,11 @@ public final class GodoneNaturalRealms extends SavedData {
                 for(var site:claims)if(!patron(site.id()).isBlank())d.shape(l,site,true);
                 dev.realwalkers.territory.NaturalCityDistrict.prepareBeforeEntry(l,claims);
             }else{
-                // This preset already writes its city blocks during chunk generation.
-                // Bring the primary city's nine-by-nine layout all the way to FULL before login.
                 var spawn=cityFirst.primarySpawn(l.getSeed());
-                var center=new ChunkPos(spawn);
-                int radius=dev.realwalkers.worldgen.CityFirstLayout.RADIUS;
                 l.setDefaultSpawnPos(spawn,0);
-                for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++)
-                    l.getChunk(center.x+dx,center.z+dz);
-                LOG.info("GODONE_CITY_FIRST_READY primary={} fullCityChunks={}",spawn.toShortString(),(2*radius+1)*(2*radius+1));
+                var cityChunks=cityFirst.primaryBuildChunks(l.getSeed());
+                for(var part:cityChunks)l.getChunk(part.x,part.z);
+                LOG.info("GODONE_CITY_FIRST_READY primary={} fullCityChunks={}",spawn.toShortString(),cityChunks.size());
             }
             l.getDataStorage().save();
             LOG.info("GODONE_NATURAL_REALMS_REGISTERED count={} fixed_surface_factions={} terrain={}",claims.size(),FactionTerritoryLocator.OVERWORLD.size(),l.getChunkSource().getGenerator().getClass().getSimpleName());

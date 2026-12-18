@@ -1,6 +1,7 @@
 package dev.realwalkers.worldgen;
 
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.realwalkers.territory.TerritoryHundredPlan;
 import net.minecraft.core.*;
@@ -28,14 +29,27 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private static final int R=CityFirstLayout.RADIUS;
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
-        NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings)
+        NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
+        Codec.intRange(1,2).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
+    private final int revision;
     private volatile Atlas known;
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
-    private record City(String town,int x,int z,int floor,int faction){}
+    private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){super(source,noise);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,2);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
+        super(source,noise);this.revision=revision;
+    }
+    public List<ChunkPos> primaryBuildChunks(long seed){
+        var city=atlas(seed).ordered.getFirst();var out=new ArrayList<ChunkPos>();
+        int xmin=revision==2?city.claim.minX():city.x-R,xmax=revision==2?city.claim.maxX():city.x+R;
+        int zmin=revision==2?city.claim.minZ():city.z-R,zmax=revision==2?city.claim.maxZ():city.z+R;
+        for(int z=zmin;z<=zmax;z++)for(int x=xmin;x<=xmax;x++)if(city.claim.owns(x,z))out.add(new ChunkPos(x,z));
+        out.sort(Comparator.comparingInt(c->Math.abs(c.x-city.x)+Math.abs(c.z-city.z)));
+        return List.copyOf(out);
+    }
     @Override protected MapCodec<? extends ChunkGenerator> codec(){return CODEC;}
     @SubscribeEvent public static void register(RegisterEvent e){
         e.register(Registries.CHUNK_GENERATOR,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("realwalkers","city_first"),()->CODEC);
@@ -56,8 +70,15 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         for(var c:claims(seed)){
             int n=out.size();
             int y=Math.max(getSeaLevel()+11,72)+Math.floorMod(Long.hashCode(seed)^n*47,6);
-            var city=new City(c.id(),c.centerX()>>4,c.centerZ()>>4,y,n);
+            var city=new City(c.id(),c.centerX()>>4,c.centerZ()>>4,y,n,c);
             out.add(city);towns.put(city.town,city);
+            if(revision==2){
+                for(int z=c.minZ()-2;z<=c.maxZ()+2;z++)for(int x=c.minX()-2;x<=c.maxX()+2;x++){
+                    long k=ChunkPos.asLong(x,z);
+                    if(c.owns(x,z))chunks.put(k,city);else chunks.putIfAbsent(k,city);
+                }
+                continue;
+            }
             for(int dz=-REACH;dz<=REACH;dz++)for(int dx=-REACH;dx<=REACH;dx++){
                 if(!c.owns(city.x+dx,city.z+dz))throw new IllegalStateException("Site exceeds claim: "+city.town);
                 if(chunks.putIfAbsent(ChunkPos.asLong(city.x+dx,city.z+dz),city)!=null)
@@ -67,6 +88,11 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         return known=new Atlas(seed,List.copyOf(out),Map.copyOf(towns),Map.copyOf(chunks));
     }
     public boolean reserved(long seed,ChunkPos pos){
+        if(revision==2){
+            var a=atlas(seed).chunks.get(pos.toLong());
+            return a!=null&&(ClaimCityLayout.approach(a.claim,pos.x,pos.z)!=0||
+                a.claim.owns(pos.x,pos.z)&&ClaimCityLayout.parcel(a.claim,pos.x,pos.z,seed,a.faction).use()!=CityFirstLayout.Use.GARDEN);
+        }
         var a=near(seed,pos,R+4);
         return a!=null&&(Math.max(Math.abs(pos.x-a.x),Math.abs(pos.z-a.z))<=R+1||
             CityFirstLayout.apronChunk(pos.x-a.x,pos.z-a.z,1));
@@ -80,7 +106,8 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(city==null)return List.of();
         var beds=new ArrayList<BlockPos>();
         for(int v=-R+1;v<R;v++)for(int u=-R+1;u<R;u++)
-            if(CityFirstLayout.at(u,v,seed,city.faction).use()==CityFirstLayout.Use.HOME)
+            if((revision==2?ClaimCityLayout.parcel(city.claim,city.x+u,city.z+v,seed,city.faction):
+                CityFirstLayout.at(u,v,seed,city.faction)).use()==CityFirstLayout.Use.HOME)
                 beds.add(homeBed((city.x+u)*16,city.floor,(city.z+v)*16,CityFirstLayout.profile(city.faction)));
         beds.sort(Comparator.comparingInt((BlockPos b)->Math.abs((b.getX()>>4)-city.x)+Math.abs((b.getZ()>>4)-city.z))
             .thenComparingLong(BlockPos::asLong));
@@ -101,14 +128,17 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     }
     @Override public void createStructures(RegistryAccess regs,ChunkGeneratorStructureState structures,
             StructureManager manager,ChunkAccess chunk,StructureTemplateManager templates){
-        if(near(structures.getLevelSeed(),chunk.getPos(),R+2)==null&&!reserved(structures.getLevelSeed(),chunk.getPos()))
+        if((revision==2||near(structures.getLevelSeed(),chunk.getPos(),R+2)==null)
+            &&!reserved(structures.getLevelSeed(),chunk.getPos()))
             super.createStructures(regs,structures,manager,chunk,templates);
     }
     @Override public void buildSurface(WorldGenRegion region,StructureManager manager,RandomState rng,ChunkAccess chunk){
-        var city=near(region.getSeed(),chunk.getPos(),R+5);
+        var city=revision==2?atlas(region.getSeed()).chunks.get(chunk.getPos().toLong()):
+            near(region.getSeed(),chunk.getPos(),R+5);
         // Natural noise fills bedrock/underground first; city pads intentionally trump surface ecology.
         super.buildSurface(region,manager,rng,chunk);
         if(city==null)return;
+        if(revision==2){buildClaimSurface(region,rng,chunk,city);return;}
         var cp=chunk.getPos();
         int ux=cp.x-city.x,uz=cp.z-city.z;
         var lot=CityFirstLayout.at(ux,uz,region.getSeed(),city.faction);
@@ -138,6 +168,43 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             if(pave)put(chunk,wx,floor,wz,run<=16?stone(CityFirstLayout.profile(city.faction).palette()):Blocks.COARSE_DIRT);
         }
         if(lot.use()!=CityFirstLayout.Use.OUTSIDE)place(chunk,city,lot,ux,uz);
+        Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
+    }
+    private void buildClaimSurface(WorldGenRegion region,RandomState rng,ChunkAccess chunk,City city){
+        var cp=chunk.getPos();var claim=city.claim;
+        var lot=ClaimCityLayout.parcel(claim,cp.x,cp.z,region.getSeed(),city.faction);
+        int u=cp.x-city.x,v=cp.z-city.z;
+        int edge=ClaimCityLayout.edge(claim,cp.x,cp.z),gate=ClaimCityLayout.gate(claim,cp.x,cp.z);
+        if(lot.use()==CityFirstLayout.Use.GARDEN)return; // keep real grove/park terrain and ecology
+        if(lot.use()==CityFirstLayout.Use.OUTSIDE){
+            int face=ClaimCityLayout.approach(claim,cp.x,cp.z);
+            if(face==0)return;
+            boolean horizontal=(face&3)!=0;
+            int wall=switch(face){
+                case 1->claim.minX()*16;case 2->(claim.maxX()+1)*16-1;
+                case 4->claim.minZ()*16;default->(claim.maxZ()+1)*16-1;
+            },sign=face==1||face==4?-1:1;
+            int end=getBaseHeight(horizontal?wall+sign*32:city.x*16+7,
+                horizontal?city.z*16+7:wall+sign*32,Heightmap.Types.WORLD_SURFACE_WG,chunk,rng)-1;
+            end=Math.max(getSeaLevel()+1,end);
+            for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+                int cross=horizontal?z:x;
+                if(cross<2||cross>12)continue;
+                int wx=cp.getMinBlockX()+x,wz=cp.getMinBlockZ()+z;
+                int run=Math.abs((horizontal?wx:wz)-wall);
+                int target=city.floor+Math.clamp(end-city.floor,-6,6)*Math.max(0,run-8)/24;
+                grade(chunk,wx,wz,chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z),target,false);
+                put(chunk,wx,target,wz,run<=12?stone(CityFirstLayout.profile(city.faction).palette()):Blocks.COARSE_DIRT);
+            }
+            Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
+            return;
+        }
+        for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+            int wx=cp.getMinBlockX()+x,wz=cp.getMinBlockZ()+z;
+            int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
+            grade(chunk,wx,wz,top,city.floor,true);
+        }
+        placeCoherent(chunk,city,lot,u,v,edge,gate,true);
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
     }
     @Override public void applyCarvers(WorldGenRegion region,long seed,RandomState rng,BiomeManager biomes,
@@ -170,6 +237,10 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             case 3->Blocks.DEEPSLATE_BRICKS;case 4->Blocks.MUD_BRICKS;default->Blocks.STONE_BRICKS;};
     }
     private static void place(ChunkAccess c,City a,CityFirstLayout.Parcel lot,int u,int v){
+        int edge=(u==-R?1:0)|(u==R?2:0)|(v==-R?4:0)|(v==R?8:0);
+        placeCoherent(c,a,lot,u,v,edge,lot.use()==CityFirstLayout.Use.STREET?edge:0,false);
+    }
+    private static void placeCoherent(ChunkAccess c,City a,CityFirstLayout.Parcel lot,int u,int v,int sides,int gate,boolean full){
         int x0=c.getPos().getMinBlockX(),z0=c.getPos().getMinBlockZ(),y=a.floor;
         var profile=CityFirstLayout.profile(a.faction);
         Block stone=stone(profile.palette());
@@ -177,21 +248,23 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             case 3->Blocks.DARK_OAK_PLANKS;case 4->Blocks.MANGROVE_PLANKS;default->Blocks.OAK_PLANKS;};
         var use=lot.use();
         boolean cross=u==0&&v==0;
-        boolean edge=Math.abs(u)==R||Math.abs(v)==R;
+        boolean edge=sides!=0;
         if(use==CityFirstLayout.Use.WALL||use==CityFirstLayout.Use.STREET&&edge){
             for(int z=0;z<16;z++)for(int x=0;x<16;x++){
-                boolean wall=(u==-R&&x<=2)||(u==R&&x>=13)||(v==-R&&z<=2)||(v==R&&z>=13);
-                int lateral=Math.abs(u)==R?z:x;
-                boolean opening=use==CityFirstLayout.Use.STREET&&lateral>=2&&lateral<=12;
-                if(!wall)continue;
-                int heart=Math.abs(u)==R&&Math.abs(v)==R?10:7;
+                int wall=((sides&1)!=0&&x<=2?1:0)|((sides&2)!=0&&x>=13?2:0)|
+                    ((sides&4)!=0&&z<=2?4:0)|((sides&8)!=0&&z>=13?8:0);
+                boolean opening=(wall&gate&3)!=0&&z>=2&&z<=12||(wall&gate&12)!=0&&x>=2&&x<=12;
+                if(wall==0)continue;
+                int heart=Integer.bitCount(sides)>1?10:7;
                 for(int h=1;h<=heart;h++)if(!opening||h>=6)
                     if(h<heart||((x+z)&2)==0)put(c,x0+x,y+h,z0+z,stone);
             }
         }
         if(use==CityFirstLayout.Use.STREET||use==CityFirstLayout.Use.SQUARE){
             for(int z=0;z<16;z++)for(int x=0;x<16;x++){
-                boolean surface=cross||((u==0||Math.abs(u)==2&&!edge)&&x>=2&&x<=12)
+                boolean surface=full?(cross||edge&&((gate&12)!=0&&x>=2&&x<=12||(gate&3)!=0&&z>=2&&z<=12)
+                    ||!edge&&(ClaimCityLayout.vertical(u,v,a.faction)||ClaimCityLayout.horizontal(u,v,a.faction))):
+                    cross||((u==0||Math.abs(u)==2&&!edge)&&x>=2&&x<=12)
                     ||(v==0&&z>=2&&z<=12);
                 boolean approach=!edge&&((u==0||Math.abs(u)==2)&&z>=7&&z<=9||v==0&&x>=7&&x<=9);
                 if(surface||approach)put(c,x0+x,y,z0+z,stone);
