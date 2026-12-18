@@ -37,7 +37,8 @@ final class PrecinctBuilding {
         point(p,m-5,officeFront()+5,floor+2),point(p,m+5,officeFront()+5,floor+2),
         point(p,m,(compact?compactFront(p):jailFront(p)),floor+1),face(p),List.copyOf(cells));
  }
- static void build(ChunkAccess c,CivicHallSite p,int y,int palette,boolean compact){
+ static void build(ChunkAccess c,CivicHallSite p,int y,int palette,boolean compact){build(c,p,y,palette,compact,false);}
+ static void build(ChunkAccess c,CivicHallSite p,int y,int palette,boolean compact,boolean secure){
     var cp=c.getPos();
     int m=p.width()/2,front=officeFront(),jail=compact?compactFront(p):jailFront(p),borderDepth=depth(p);
     int officeBack=Math.min(19,jail-4), half=p.size()>=3?14:10, last=borderDepth-3;
@@ -92,7 +93,13 @@ final class PrecinctBuilding {
         if(office&&v==officeBack-1&&dist>=6&&dist<=8){
             put(c,wx,y+1,wz,Blocks.BARREL);defer(c,wx,y+1,wz);
         }
-        if(office&&v==front+1&&dist==3)put(c,wx,y+3,wz,Blocks.LANTERN);
+        if(office&&v==front+1&&dist==3){
+            if(secure){
+                put(c,wx,y+1,wz,Blocks.TUFF_BRICK_WALL);
+                put(c,wx,y+2,wz,Blocks.CHISELED_TUFF_BRICKS);
+            }
+            put(c,wx,y+3,wz,Blocks.LANTERN);
+        }
         if(office&&dist==4&&v==front-1)put(c,wx,y+6,wz,Blocks.LANTERN);
         if(holding&&v==jail+3&&dist%5==0&&dist<=10)put(c,wx,y+1,wz,Blocks.LANTERN);
         if(holding)for(int bay:cellOffsets(p)){

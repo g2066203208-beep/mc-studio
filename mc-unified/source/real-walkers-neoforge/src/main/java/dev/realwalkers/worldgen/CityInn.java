@@ -43,7 +43,8 @@ final class CityInn {
             List.of(at(s,8,8,y+6),at(s,8,17,y+6),at(s,23,8,y+6),at(s,23,17,y+6)),List.copyOf(tables));
     }
     static void build(ChunkAccess c,CivicHallSite site,int y,int palette){build(c,site,y,palette,false);}
-    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted){
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted){build(c,site,y,palette,crafted,false);}
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted,boolean secure){
         var cp=c.getPos();
         Direction out=switch(site.facing()){case WEST->Direction.WEST;case EAST->Direction.EAST;case NORTH->Direction.NORTH;default->Direction.SOUTH;};
         Direction in=out.getOpposite(), across=(site.facing()&12)!=0?Direction.EAST:Direction.SOUTH;
@@ -63,7 +64,8 @@ final class CityInn {
                 }
             }
             if(crafted&&v==4&&u>=13&&u<=19){
-                put(c,x,y+4,z,Blocks.DARK_OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP));
+                if(secure&&(u==13||u==19))put(c,x,y+4,z,timber);
+                else put(c,x,y+4,z,Blocks.DARK_OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP));
                 if(u==13||u==19){
                     put(c,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
                     put(c,x,y+5,z,Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in));
@@ -110,8 +112,12 @@ final class CityInn {
             }else put(c,x,y+top,z,roof.defaultBlockState().setValue(StairBlock.FACING,v<=13?in:out));
             if(crafted&&(u==8||u==9||u==10||u==22||u==23||u==24)&&v>=6&&v<=8){
                 int middle=u<16?9:23,riseWing=1-Math.abs(u-middle);
-                if(v==6)put(c,x,y+13,z,u==middle?DenseTownFabric.pane(out.getAxis()==Direction.Axis.Z):timber.defaultBlockState());
+                if(secure){
+                    for(int k=top+1;k<14+riseWing;k++)
+                        put(c,x,y+k,z,v==6&&u==middle&&k==13?DenseTownFabric.pane(out.getAxis()==Direction.Axis.Z):timber.defaultBlockState());
+                }else if(v==6)put(c,x,y+13,z,u==middle?DenseTownFabric.pane(out.getAxis()==Direction.Axis.Z):timber.defaultBlockState());
                 put(c,x,y+14+riseWing,z,Blocks.BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,u<=middle?across:across.getOpposite()));
+                if(secure)ArchitectureChecks.roofColumn(c,new BlockPos(x,y+14+riseWing,z));
             }
             if(u==19&&v==8){put(c,x,y+1,z,Blocks.DARK_OAK_PLANKS);entity(c,x,y+2,z,Blocks.LECTERN);}
             if((u==7||u==10||u==13)&&(v==8||v==14||v==18)){

@@ -37,15 +37,15 @@ final class ResidentialArchitecture {
         return paired?List.of(world(x,y+1,z,3,9,r),world(x,y+1,z,12,9,r)):
             List.of(world(x,y+1,z,8,10,r));
     }
-    static void build(ChunkAccess c,int y,CityFirstLayout.Parcel p,long seed,boolean paired){
+    static void build(ChunkAccess c,int y,CityFirstLayout.Parcel p,long seed,boolean paired,boolean secure){
         var cp=c.getPos();
         var home=new ResidentialArchitecture(c,y,facing(p),ClaimCityLayout.style(seed,cp.x,cp.z,0));
         if(paired){
             home.row(0,3,home.pattern);
             home.row(8,12,ClaimCityLayout.mix(home.pattern));
-        }else home.detached();
+        }else home.detached(secure);
     }
-    private void detached(){
+    private void detached(boolean secure){
         // Retain the approved massing and fixtures. Ground-floor resident address is compatible
         // with the current one-level bed census; the decorated loft is still accessible to players.
         ChunmingLaneHouse.build(BlockPos.ZERO,(q,state)->{
@@ -53,7 +53,7 @@ final class ResidentialArchitecture {
             if(state.is(Blocks.GREEN_BED)&&q.getY()==5)state=Blocks.RED_CARPET.defaultBlockState();
             if(state.is(Blocks.PACKED_MUD)&&(pattern&3)==1)state=Blocks.MUD_BRICKS.defaultBlockState();
             set(q.getX(),q.getY(),q.getZ(),state);
-        });
+        },secure);
         bed(8,10,(pattern&1)==0?Blocks.GREEN_BED:Blocks.BROWN_BED);
         porch(3,0);
     }

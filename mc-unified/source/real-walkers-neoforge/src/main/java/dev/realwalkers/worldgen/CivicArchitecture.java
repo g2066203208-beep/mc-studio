@@ -23,7 +23,7 @@ final class CivicArchitecture {
  private static boolean glass(BlockState b){return b.getBlock() instanceof StainedGlassBlock||b.is(Blocks.GLASS);}
  private static BlockState lamp(){return Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true);}
  private static final Block STONE=Blocks.TUFF_BRICKS, KEY=Blocks.CHISELED_TUFF_BRICKS, STEP=Blocks.TUFF_BRICK_STAIRS;
- static void hall(ChunkAccess c,CivicHallSite s,int y){
+ static void hall(ChunkAccess c,CivicHallSite s,int y,boolean secure){
   var cp=c.getPos();int w=s.width(),m=w/2,half=w>=64?24:w>=48?19:13,f=w/4,b=f+(w>=64?32:w>=48?26:18)-1;
   int left=m-half,right=m+half-1;
   Direction in=in(s),out=in.getOpposite(),across=lateral(s);
@@ -39,7 +39,7 @@ final class CivicArchitecture {
    if(v==f-1&&d>=6){
     int bay=(u-left)%8;
     if(bay>=3&&bay<=5){put(c,x,y+3,z,stair(STEP,out));put(c,x,y+12,z,stair(STEP,out));}
-    if(d>=7&&d<=12&&bay==0){put(c,x,y+7,z,lamp());put(c,x,y+8,z,Blocks.CHAIN);}
+    if(d>=7&&d<=12&&bay==0){put(c,x,y+(secure?6:7),z,lamp());put(c,x,y+(secure?7:8),z,Blocks.CHAIN);}
    }
    if(v==f-3&&(d==5||d==11)&&!state(c,x,y+3,z).isAir()){
     for(int h=3;h<=6;h++)put(c,x,y+h,z,Blocks.STRIPPED_SPRUCE_WOOD);
@@ -79,7 +79,7 @@ final class CivicArchitecture {
   }
  }
  private static BlockState stepTop(Direction d){return STEP.defaultBlockState().setValue(StairBlock.FACING,d);}
- static void precinct(ChunkAccess c,CivicHallSite s,int y){
+ static void precinct(ChunkAccess c,CivicHallSite s,int y,boolean secure){
   var cp=c.getPos();int w=s.width(),m=w/2,front=5,jail=PrecinctBuilding.depth(s)>=48?25:15;
   int end=Math.min(19,jail-4),half=s.size()>=3?14:10,last=PrecinctBuilding.depth(s)-3;
   Direction out=in(s).getOpposite(),across=lateral(s);
@@ -92,8 +92,9 @@ final class CivicArchitecture {
     if(d==0){put(c,x,y+7,z,Blocks.WAXED_CUT_COPPER);put(c,x,y+8,z,KEY);}
    }
    if(v==front-1&&d>=4&&d<=half-2){
-    if(d%5>=1&&d%5<=3)put(c,x,y+3,z,stair(STEP,out));
-    if(d<=6)put(c,x,y+7,z,stair(Blocks.DARK_OAK_STAIRS,out));
+    if(d%5>=1&&d%5<=3)put(c,x,y+(secure?2:3),z,stair(STEP,out));
+    if(d<=6){if(secure&&d==4)put(c,x,y+7,z,Blocks.STRIPPED_DARK_OAK_WOOD);
+      else put(c,x,y+7,z,stair(Blocks.DARK_OAK_STAIRS,out));}
     if(d==4)put(c,x,y+6,z,lamp());
    }
    if(d==half&&v>=front+1&&v<end&&(v-front)%4==0)

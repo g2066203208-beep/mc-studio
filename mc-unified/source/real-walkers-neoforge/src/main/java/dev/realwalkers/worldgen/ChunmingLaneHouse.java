@@ -14,7 +14,8 @@ public final class ChunmingLaneHouse {
     private final BlockPos base;
     private final BiConsumer<BlockPos,BlockState> write;
     private ChunmingLaneHouse(BlockPos base,BiConsumer<BlockPos,BlockState> write){this.base=base;this.write=write;}
-    public static void build(BlockPos p,BiConsumer<BlockPos,BlockState> writer){new ChunmingLaneHouse(p,writer).build();}
+    public static void build(BlockPos p,BiConsumer<BlockPos,BlockState> writer){build(p,writer,true);}
+    static void build(BlockPos p,BiConsumer<BlockPos,BlockState> writer,boolean secure){new ChunmingLaneHouse(p,writer).build(secure);}
     public static BlockPos door(BlockPos p){return p.offset(3,1,3);}
     public static BlockPos bed(BlockPos p){return p.offset(8,5,10);}
     public static BlockPos landing(BlockPos p){return p.offset(2,5,9);}
@@ -24,7 +25,7 @@ public final class ChunmingLaneHouse {
         set(x,0,z,wall?STONE:Blocks.SPRUCE_PLANKS);
         if(!(x==2&&z>=6&&z<=8))set(x,4,z,Blocks.SPRUCE_PLANKS);
     }
-    private void build(){
+    private void build(boolean secure){
         for(int z=1;z<=12;z++)for(int x=1;x<=11;x++){
             boolean facade=z==1, side=x==1||x==11, wall=facade||side||z==12;
             floor(x,z,wall);
@@ -55,7 +56,8 @@ public final class ChunmingLaneHouse {
         set(8,0,0,Blocks.MOSSY_COBBLESTONE);
         glazed(3,6,1,2,false);glazed(7,6,1,2,false);glazed(11,6,5,1,false);
         glazed(8,6,12,2,false);
-        set(3,5,0,Blocks.SPRUCE_SLAB);set(4,5,0,Blocks.SPRUCE_SLAB);
+        var sill=Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,secure?SlabType.TOP:SlabType.BOTTOM);
+        set(3,5,0,sill);set(4,5,0,sill);
         set(3,6,0,Blocks.POTTED_POPPY);set(4,6,0,Blocks.POTTED_FERN);
         // Low, stepped gable. Clay accents are restricted to the lower weathered eave.
         for(int z=0;z<=13;z++){
