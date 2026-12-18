@@ -153,11 +153,14 @@ public final class TownResidentDay {
    if(dev.realwalkers.InnVisits.localLunch(level,npc,plan.city(),phase==Period.MIDDAY&&!resting))return;
    if(resting&&phase!=Period.SLEEP){
     if(meeting!=null){meeting=null;previousGoal=null;nextPath=now;}
-    if(plan.homeStand.closerToCenterThan(npc.position(),1.5)){npc.getNavigation().stop();return;}
+    if(plan.homeStand.closerToCenterThan(npc.position(),1.5)){
+     leftHome=false;homeExit=null;npc.getNavigation().stop();return;
+    }
     if(level.hasChunkAt(plan.homeStand)&&now>=nextPath){
      nextPath=now+40;var nav=npc.getNavigation();
      if(nav instanceof GroundPathNavigation g){g.setCanOpenDoors(true);g.setCanPassDoors(true);}
-     var path=nav.createPath(plan.homeStand,0);if(path!=null&&path.canReach())nav.moveTo(path,.77);
+     if(npc.getPersistentData().getBoolean("GodoneSpringResident"))walkDistrict(plan.homeStand);
+     else {var path=nav.createPath(plan.homeStand,0);if(path!=null&&path.canReach())nav.moveTo(path,.77);}
     }
     openDoorAhead();return;
    }

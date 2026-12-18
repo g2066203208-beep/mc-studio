@@ -153,14 +153,27 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         var city=atlas(seed).towns.get(town);
         if(city==null)return List.of();
         var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).market;
-        if(site==null||to.getY()!=city.floor+1||!site.owns(to.getX()>>4,to.getZ()>>4))return List.of();
-        var inside=MarketCourt.approach(site,to);
-        if(inside.isEmpty())return List.of();
-        var portal=inside.getFirst();
-        var result=new ArrayList<>(neighborhoodStreets(seed,town,from,portal));
-        if(result.isEmpty()||!result.getLast().equals(portal))result.add(portal);
-        result.addAll(inside.subList(1,inside.size()));
-        return List.copyOf(result);
+        if(site==null)return List.of();
+        boolean inFrom=site.owns(from.getX()>>4,from.getZ()>>4)&&from.getY()==city.floor+1;
+        boolean inTo=site.owns(to.getX()>>4,to.getZ()>>4)&&to.getY()==city.floor+1;
+        if(inTo){
+            var inside=MarketCourt.approach(site,to);
+            if(inside.isEmpty())return List.of();
+            var portal=inside.getFirst();
+            var result=new ArrayList<>(neighborhoodStreets(seed,town,from,portal));
+            if(result.isEmpty()||!result.getLast().equals(portal))result.add(portal);
+            result.addAll(inside.subList(1,inside.size()));
+            return List.copyOf(result);
+        }
+        if(inFrom){
+            var inside=MarketCourt.approach(site,from);
+            if(inside.isEmpty())return List.of();
+            var portal=inside.getFirst();
+            var outward=new ArrayList<>(inside.reversed());
+            outward.addAll(neighborhoodStreets(seed,town,portal,to));
+            return List.copyOf(outward);
+        }
+        return List.of();
     }
     public record InnSite(BlockPos door,BlockPos frontDesk,BlockPos oven,BlockPos pantry,BlockPos kitchen,
                           BlockPos diners,BlockPos court,BlockPos orders,List<BlockPos> beds,List<InnTable> tables){}
