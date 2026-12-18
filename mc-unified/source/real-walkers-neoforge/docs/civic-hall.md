@@ -13,3 +13,5 @@ The default world's city generator reserves a civic plot near the public square 
 | Three-block side stair, open well and upper landing | Actual walkable geometry between the two floors, without dividing the public queue in half. |
 
 The two desk blocks are wired to the existing city desk registry. This does not implement a new civil-service NPC schedule, a timed clock, or ten days of new quest content.
+
+Interior finish adds oak ceiling ribs, chain-hung lanterns at readable height, separate queues and waiting benches, a central stone-and-terracotta wayfinding inlay, low dividers for the rear work areas, and an upper meeting table with lit seating. Fixtures outside the stairwell are kept low so the public route stays clear. The stairs and the two functional desks are unchanged.

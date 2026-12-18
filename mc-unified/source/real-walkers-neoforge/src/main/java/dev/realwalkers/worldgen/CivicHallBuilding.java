@@ -18,7 +18,7 @@ final class CivicHallBuilding {
             new BlockPos(site.worldX(m-7,v),y+2,site.worldZ(m-7,v)),
             new BlockPos(site.worldX(m+7,v),y+2,site.worldZ(m+7,v)));
     }
-    static void build(ChunkAccess c,CivicHallSite site,int y,int palette){
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,int revision){
         var pos=c.getPos();
         int width=site.width(), mid=width/2, half=width>=64?24:width>=48?19:13;
         int left=mid-half,right=mid+half-1, front=front(site),back=front+depth(site)-1;
@@ -108,6 +108,7 @@ final class CivicHallBuilding {
                 if(v==front+8&&du<=2)put(c,wx,y+11,wz,Blocks.DARK_OAK_PLANKS);
                 if(v==front+7&&du<=2)put(c,wx,y+1,wz,Blocks.GREEN_CARPET);
                 if(v==front+7&&(du==5||du==11))put(c,wx,y+9,wz,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
+                if(revision>=11)fitOut(c,wx,wz,y,u,v,mid,left,right,front,back,in,flag,band);
             }
             for(BlockPos p:new BlockPos[]{pair.squad(),pair.property()})if(wx==p.getX()&&wz==p.getZ()){
                 put(c,wx,y+2,wz,Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING,in.getOpposite()));
@@ -115,6 +116,42 @@ final class CivicHallBuilding {
                 c.setBlockEntityNbt(n);
             }
         }
+    }
+    private static void fitOut(ChunkAccess c,int wx,int wz,int y,int u,int v,int mid,
+                               int left,int right,int front,int back,Direction in,Block flag,Block trim){
+        int dx=u-mid,d=Math.abs(dx),r=v-front;
+        var bench=Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in);
+        var hanging=Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true);
+        // Timber ceiling ribs and paired, lower light sources above the public route.
+        if(r==5||r==13||r==21||r==27&&v<=back-2)put(c,wx,y+9,wz,Blocks.STRIPPED_DARK_OAK_WOOD);
+        if((d==5||d==13)&&(r==5||r==13||r==21||r==27&&v<=back-2)){
+            for(int h=6;h<=8;h++)put(c,wx,y+h,wz,Blocks.CHAIN);
+            put(c,wx,y+5,wz,hanging);
+        }
+        // A central aisle stays clear; benches sit out of the desk queues.
+        if((r==5||r==8)&&d>=10&&d<=14)put(c,wx,y+1,wz,bench);
+        if((r==5||r==8)&&d==15)put(c,wx,y+1,wz,Blocks.SPRUCE_PLANKS);
+        if(r<=14&&d<=2)put(c,wx,y,wz,d==2?trim:Blocks.GREEN_TERRACOTTA);
+        if(Math.abs(r-20)+d<=5&&v<=back-3)put(c,wx,y,wz,
+            Math.abs(r-20)+d==5?trim:Math.abs(dx)+Math.abs(r-20)<2?flag:Blocks.GREEN_TERRACOTTA);
+        // Low wing partitions break up the big hall without walling off the rear passage.
+        if(r==17&&d>=8&&d<=17&&d!=12&&v<back-2){
+            for(int h=1;h<=2;h++)put(c,wx,y+h,wz,Blocks.DARK_OAK_PLANKS);
+            put(c,wx,y+3,wz,Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN,true)
+                .setValue(TrapDoorBlock.FACING,in));
+        }
+        if(r>=20&&v<=back-3&&d>=10&&d<=14){
+            if(r==22||r==26)put(c,wx,y+1,wz,Blocks.SPRUCE_SLAB);
+            if(r==21||r==27)put(c,wx,y+1,wz,bench);
+            if((r==22||r==26)&&d==13)put(c,wx,y+2,wz,Blocks.LANTERN);
+        }
+        if(u==right-2&&r>=18&&v<=back-3){
+            for(int h=1;h<=3;h++)put(c,wx,y+h,wz,(r&1)==0?Blocks.BOOKSHELF:Blocks.CHISELED_BOOKSHELF);
+        }
+        // Upper assembly has a real table, seating, and a lit central floor.
+        if(d<=2&&r>=11&&r<=19&&v<back-2)put(c,wx,y+11,wz,Blocks.DARK_OAK_SLAB);
+        if(d==4&&r>=11&&r<=19&&r%2==1&&v<back-2)put(c,wx,y+11,wz,bench);
+        if(d==0&&(r==12||r==17)&&v<back-2)put(c,wx,y+12,wz,Blocks.LANTERN);
     }
     private static void put(ChunkAccess c,int x,int y,int z,Block b){put(c,x,y,z,b.defaultBlockState());}
     private static void put(ChunkAccess c,int x,int y,int z,BlockState b){c.setBlockState(new BlockPos(x,y,z),b,false);}
