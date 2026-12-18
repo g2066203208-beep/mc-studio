@@ -53,7 +53,8 @@ final class CivicArchitecture {
    }
   }
  }
- static void church(ChunkAccess c,CivicHallSite s,int y){
+ static final int MONUMENT_REVISION=29;
+ static void church(ChunkAccess c,CivicHallSite s,int y,boolean monument){
   var cp=c.getPos();int w=s.width(),m=w/2,half=w==48?12:9,f=w==48?8:6,b=w-7;
   Direction in=in(s),across=lateral(s);
   for(int z=cp.getMinBlockZ();z<=cp.getMaxBlockZ();z++)for(int x=cp.getMinBlockX();x<=cp.getMaxBlockX();x++){
@@ -63,13 +64,13 @@ final class CivicArchitecture {
     if(d==3||d==4)for(int h=2;h<=13;h++)if(!state(c,x,y+h,z).isAir())put(c,x,y+h,z,h==3||h==9||h==12?KEY:STONE);
     if(d<=2)for(int h=14;h<=15;h++)if(!state(c,x,y+h,z).isAir())put(c,x,y+h,z,h==15?KEY:STONE);
    }
-   if(d==half&&v>=f+5&&v<=b-1){
+   if(!monument&&d==half&&v>=f+5&&v<=b-1){
     int bay=(v-f)%8;
     if(bay>=2&&bay<=4)for(int h=4;h<=11;h++)if(glass(state(c,x,y+h,z)))
         put(c,x,y+h,z,pane((h+v+u)%5==0?Blocks.YELLOW_STAINED_GLASS_PANE:Blocks.LIME_STAINED_GLASS_PANE,in));
     if(bay==1||bay==5)for(int h:new int[]{4,11,14})if(!state(c,x,y+h,z).isAir())put(c,x,y+h,z,KEY);
    }
-   if(d==half+1&&v>=f+5&&v<=b-1){
+   if(!monument&&d==half+1&&v>=f+5&&v<=b-1){
     int bay=(v-f)%8;var side=u<m?across.getOpposite():across;
     if(bay>=2&&bay<=4)put(c,x,y+3,z,stair(STEP,side));
     if(bay==2){for(int h=4;h<=6;h++)put(c,x,y+h,z,STONE);put(c,x,y+7,z,stepTop(side));}
@@ -78,6 +79,42 @@ final class CivicArchitecture {
     put(c,x,y+h,z,pane((h+u)%5==0?Blocks.YELLOW_STAINED_GLASS_PANE:Blocks.LIME_STAINED_GLASS_PANE,across));
   }
  }
+ // Repeated buttresses set the nave's rhythm before glass or trim is added.
+ static void churchMonument(ChunkAccess c,CivicHallSite s,int y){
+  var cp=c.getPos();int w=s.width(),m=w/2,half=w==48?12:9,f=w==48?8:6,b=w-7;
+  Direction along=in(s),across=lateral(s);
+  for(int z=cp.getMinBlockZ();z<=cp.getMaxBlockZ();z++)for(int x=cp.getMinBlockX();x<=cp.getMaxBlockX();x++){
+   int u=s.u(x,z),v=s.v(x,z),d=Math.abs(u-m),r=v-f;
+   if(d<half-1||d>half+1||r<2||v>b-1)continue;
+   int center=5+8*Math.floorDiv(r-1,8),k=Math.abs(r-center);
+   if(k>3||center-3<2||f+center+3>b-1)continue;
+   int peak=chapelArch(k),next=k==0?peak:chapelArch(k-1);
+   Direction outward=u<m?across.getOpposite():across;
+   if(d==half+1){
+    if(k==3){
+     put(c,x,y,z,Blocks.STONE_BRICKS);
+     for(int h=1;h<=12;h++)put(c,x,y+h,z,h<=2?Blocks.STONE_BRICKS:h==3||h==12?KEY:STONE);
+     put(c,x,y+13,z,stepTop(outward.getOpposite()));
+    }
+    continue;
+   }
+   if(d==half){
+    for(int h=1;h<=15;h++){
+     if(h>=4&&h<=peak){put(c,x,y+h,z,Blocks.AIR);continue;}
+     Block masonry=h<=2?Blocks.STONE_BRICKS:h==3||h==14?Blocks.POLISHED_ANDESITE:Blocks.SMOOTH_SANDSTONE;
+     if((h==peak+1&&peak>0)||(k>=1&&h>=4&&h<=next)||(k==0&&h==13))masonry=h==13&&k==0?KEY:STONE;
+     put(c,x,y+h,z,masonry);
+    }
+    continue;
+   }
+   if(peak>0)put(c,x,y+3,z,Blocks.POLISHED_ANDESITE);
+   for(int h=4;h<=12;h++){
+    if(h<=peak)put(c,x,y+h,z,pane((k==0&&h>=10||(h+v+u)%7==0)?Blocks.YELLOW_STAINED_GLASS_PANE:Blocks.LIME_STAINED_GLASS_PANE,along));
+    else if((k>0&&h<=next)||(h==peak+1&&peak>0))put(c,x,y+h,z,STONE);
+   }
+  }
+ }
+ private static int chapelArch(int k){return k==0?12:k==1?11:k==2?9:0;}
  private static BlockState stepTop(Direction d){return STEP.defaultBlockState().setValue(StairBlock.FACING,d);}
  static void precinct(ChunkAccess c,CivicHallSite s,int y,boolean secure){
   var cp=c.getPos();int w=s.width(),m=w/2,front=5,jail=PrecinctBuilding.depth(s)>=48?25:15;
