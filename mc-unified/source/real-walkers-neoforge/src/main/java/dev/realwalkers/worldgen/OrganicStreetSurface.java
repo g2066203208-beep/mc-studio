@@ -20,16 +20,17 @@ final class OrganicStreetSurface {
             boolean ew=(face&3)!=0,negative=face==WEST||face==NORTH;
             boolean road=(gate&face)!=0||street(c,x,z,seed,faction,revision);
             boolean main=road&&(revision>=9?
-                (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14).trunk(cx,cz,face):(ew?v==0:u==0));
-            boolean walk=false;
+                (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14,revision>=16).trunk(cx,cz,face):(ew?v==0:u==0));
+            boolean walk=false,market=false;
             if(!road&&c.owns(x,z)){
                 var lot=parcel(c,x,z,seed,faction,revision);
                 walk=lot.faceX()==cx-x&&lot.faceZ()==cz-z&&switch(lot.use()){case HOME,HALL,CHAPEL,PRECINCT,MARKET->true;default->false;};
+                market=walk&&revision>=16&&lot.use()==CityFirstLayout.Use.MARKET;
             }
             if(!road&&!walk)continue;
             long shared=style(seed^(ew?0x71597a1L:0x2183be9L),Math.min(cx,x),Math.min(cz,z),faction);
             int end=main?7:walk?8:5+(int)Math.floorMod(shared,6L);
-            int width=main?5:walk?1:2+(int)(shared&1);
+            int width=main||market?5:walk?1:2+(int)(shared&1);
             int half=ew?mx:mz, mid=ew?mz:mx, bound=negative?0:15;
             int len=Math.abs(half-bound);
             for(int i=0;i<=len;i++){

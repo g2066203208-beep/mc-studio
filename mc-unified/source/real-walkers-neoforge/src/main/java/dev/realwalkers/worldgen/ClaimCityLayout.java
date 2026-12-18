@@ -62,7 +62,7 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return false;
         if(edge(c,x,z)!=0)return gate(c,x,z)!=0;
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
-        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14).road(x,z);
+        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14,revision>=16).road(x,z);
         if(revision>=8){
             if(u==0||v==0)return true;
             long district=style(seed,c.centerX(),c.centerZ(),faction);
@@ -79,10 +79,13 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return new Parcel(Use.OUTSIDE,0,0);
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
         if(u==0&&v==0)return new Parcel(Use.SQUARE,0,0);
-        var publicSites=revision>=10?OldTownRoadPlan.forClaim(c,seed,faction,true,revision>=13,revision>=14):null;
+        var publicSites=revision>=10?OldTownRoadPlan.forClaim(c,seed,faction,true,revision>=13,revision>=14,revision>=16):null;
         var hall=publicSites==null?null:publicSites.hall;
         var chapel=publicSites==null?null:publicSites.chapel;
         var precinct=publicSites==null?null:publicSites.precinct;
+        var market=publicSites==null?null:publicSites.market;
+        if(market!=null&&market.owns(x,z))
+            return market.portChunk(x,z)?new Parcel(Use.MARKET,market.dx(),market.dz()):new Parcel(Use.MARKET,0,0);
         if(precinct!=null&&PrecinctBuilding.covers(precinct,x,z))
             return precinct.portChunk(x,z)?new Parcel(Use.PRECINCT,precinct.dx(),precinct.dz()):new Parcel(Use.PRECINCT,0,0);
         if(chapel!=null&&chapel.owns(x,z))
@@ -103,7 +106,7 @@ final class ClaimCityLayout {
             // Preserve some close-in greens, and all non-fronting terrain; no filling hills indiscriminately.
             garden=garden&&Math.floorMod(style(seed^0x4e37c1dL,x,z,faction),3L)==0;
         }
-        var use=u==1&&v==1&&hall==null?Use.HALL:u==-1&&v==1?Use.MARKET:
+        var use=u==1&&v==1&&hall==null?Use.HALL:u==-1&&v==1&&market==null?Use.MARKET:
             dx==0&&dz==0||garden?Use.GARDEN:Use.HOME;
         return new Parcel(use,dx,dz);
     }
