@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,WaterfrontCraft.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,ForestryYard.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,WaterfrontCraft.REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,ForestryYard.REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -186,6 +186,15 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         return p==null?Optional.empty():Optional.of(CityInn.pins(p,city.floor));
     }
     public record Pen(BlockPos center,int species){}
+    public record ForestryPins(BlockPos entry,BlockPos saw,BlockPos stock,BlockPos stack,Direction outward){}
+    public Optional<ForestryPins> forestryPins(long seed,String town){
+        if(revision<ForestryYard.REVISION)return Optional.empty();
+        var city=atlas(seed).towns.get(town);
+        if(city==null)return Optional.empty();
+        var plan=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision);
+        var site=plan.forestryYard();
+        return site==null?Optional.empty():Optional.of(ForestryYard.pins(site,city.floor));
+    }
     public record FisherPins(BlockPos roadDoor,BlockPos waterDoor,BlockPos desk,BlockPos barrel,BlockPos bed,BlockPos landing,Direction landward){}
     public Optional<FisherPins> fisherPins(long seed,String town){
         if(revision<FishingHut.REVISION)return Optional.empty();
@@ -400,17 +409,21 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
             return;
         }
-        var scenic=lot.use()==CityFirstLayout.Use.POND||lot.use()==CityFirstLayout.Use.WOODLAND?
-            OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).landscape:null;
+        var nature=lot.use()==CityFirstLayout.Use.POND||lot.use()==CityFirstLayout.Use.WOODLAND?
+            OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision):null;
+        var scenic=nature==null?null:nature.landscape;
+        var yard=revision>=ForestryYard.REVISION&&scenic!=null&&lot.use()==CityFirstLayout.Use.WOODLAND?
+            nature.forestryYard():null;
         for(int z=0;z<16;z++)for(int x=0;x<16;x++){
             int wx=cp.getMinBlockX()+x,wz=cp.getMinBlockZ()+z;
             int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
-            int floor=scenic==null?city.floor:scenic.ground(wx,wz,city.floor);
+            int floor=scenic==null||yard!=null&&yard.reserves(wx,wz)?city.floor:scenic.ground(wx,wz,city.floor);
             grade(chunk,wx,wz,top,floor,true);
             if(revision>=3)capVoid(chunk,wx,wz,floor);
         }
         if(scenic!=null){
-            scenic.plant(chunk,city.floor);
+            scenic.plant(chunk,city.floor,yard);
+            if(yard!=null)ForestryYard.build(chunk,yard,city.floor);
             if(revision>=FishingHut.REVISION&&lot.use()==CityFirstLayout.Use.POND)
                 FishingHut.build(chunk,scenic,city.floor,revision>=WaterfrontCraft.REVISION);
             Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));

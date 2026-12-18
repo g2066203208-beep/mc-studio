@@ -16,6 +16,12 @@ final class OldTownRoadPlan {
     private final Claim claim;
     private final long salt;
     final SpringLandscape landscape;
+    private ForestryYard.Site timberSite;
+    private boolean timberPlanned;
+    ForestryYard.Site forestryYard(){
+        if(!timberPlanned){timberSite=ForestryYard.find(landscape,this);timberPlanned=true;}
+        return timberSite;
+    }
     boolean scenery(int x,int z){return landscape!=null&&landscape.occupies(x,z);}
     final CivicHallSite hall,chapel,precinct,market,inn;
     private FoodDistrict.District food,wideFood;

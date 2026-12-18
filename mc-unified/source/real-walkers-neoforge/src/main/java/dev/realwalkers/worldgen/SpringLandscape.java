@@ -68,7 +68,7 @@ final class SpringLandscape {
         while(shore<pond.rz*2&&pond.shape(pond.x,pond.z+townward*shore)<1)shore++;
         return shore;
     }
-    void plant(ChunkAccess c,int floor){
+    void plant(ChunkAccess c,int floor,ForestryYard.Site yard){
         var pos=c.getPos();
         if(pond!=null&&pond.lots.contains(pos)){
             for(int z=0;z<16;z++)for(int x=0;x<16;x++){
@@ -109,11 +109,11 @@ final class SpringLandscape {
             for(int gx=Math.floorDiv(x0-4,7);gx<=Math.floorDiv(x0+19,7);gx++){
                 long s=style(forest.seed,gx,gz,0);
                 int x=gx*7+2+(int)Math.floorMod(s,4),z=gz*7+2+(int)Math.floorMod(s>>>10,4);
-                if(forest.shape(x,z)>1.07||(s&7)==0)continue;
+                if(forest.shape(x,z)>1.07||(s&7)==0||yard!=null&&yard.reserves(x,z))continue;
                 int stem=ground(x,z,floor);int h=mature?(Math.floorMod(s>>>16,5)==0?8:12+(int)Math.floorMod(s>>>8,8)):5+(int)Math.floorMod(s>>>8,4), crown=stem+h;
                 boolean birch=(s&3)==0;
                 for(int a=x-3;a<=x+3;a++)for(int b=z-3;b<=z+3;b++){
-                    if(a<x0||a>=x0+16||b<z0||b>=z0+16||!forest.owns(a>>4,b>>4))continue;
+                    if(a<x0||a>=x0+16||b<z0||b>=z0+16||!forest.owns(a>>4,b>>4)||yard!=null&&yard.reserves(a,b))continue;
                     int d=Math.abs(a-x)+Math.abs(b-z);
                     for(int y=crown-(mature?4:2);y<=crown+(mature?2:1);y++){
                         int rel=y-crown;
