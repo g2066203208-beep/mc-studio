@@ -44,7 +44,8 @@ final class CityInn {
     }
     static void build(ChunkAccess c,CivicHallSite site,int y,int palette){build(c,site,y,palette,false);}
     static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted){build(c,site,y,palette,crafted,false);}
-    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted,boolean secure){
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted,boolean secure){build(c,site,y,palette,crafted,secure,false);}
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted,boolean secure,boolean streetCraft){
         var cp=c.getPos();
         Direction out=switch(site.facing()){case WEST->Direction.WEST;case EAST->Direction.EAST;case NORTH->Direction.NORTH;default->Direction.SOUTH;};
         Direction in=out.getOpposite(), across=(site.facing()&12)!=0?Direction.EAST:Direction.SOUTH;
@@ -118,6 +119,23 @@ final class CityInn {
                 }else if(v==6)put(c,x,y+13,z,u==middle?DenseTownFabric.pane(out.getAxis()==Direction.Axis.Z):timber.defaultBlockState());
                 put(c,x,y+14+riseWing,z,Blocks.BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,u<=middle?across:across.getOpposite()));
                 if(secure)ArchitectureChecks.roofColumn(c,new BlockPos(x,y+14+riseWing,z));
+            }
+            // Projected timber gable rises from the existing roof, above every circulation floor.
+            if(streetCraft&&u>=14&&u<=18&&v>=5&&v<=9){
+                int crest=16-Math.abs(u-16);
+                for(int k=top+1;k<crest;k++){
+                    boolean light=v==5&&u==16&&(k==13||k==14);
+                    put(c,x,y+k,z,light?DenseTownFabric.pane(out.getAxis()==Direction.Axis.Z):
+                        (v==5&&(k==12||u==14||u==18)?timber:panel).defaultBlockState());
+                }
+                Block cap=roof==Blocks.DARK_OAK_STAIRS?Blocks.DARK_OAK_SLAB:Blocks.DEEPSLATE_TILE_SLAB;
+                if(u==16)put(c,x,y+crest,z,cap.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP));
+                else put(c,x,y+crest,z,roof.defaultBlockState().setValue(StairBlock.FACING,u<16?across:across.getOpposite()));
+                ArchitectureChecks.roofColumn(c,new BlockPos(x,y+crest,z));
+            }
+            if(streetCraft&&(u==13||u==19)&&v==5){
+                put(c,x,y+1,z,Blocks.POLISHED_ANDESITE);
+                for(int k=2;k<=4;k++)put(c,x,y+k,z,timber);
             }
             if(u==19&&v==8){put(c,x,y+1,z,Blocks.DARK_OAK_PLANKS);entity(c,x,y+2,z,Blocks.LECTERN);}
             if((u==7||u==10||u==13)&&(v==8||v==14||v==18)){

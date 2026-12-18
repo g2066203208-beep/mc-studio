@@ -55,6 +55,7 @@ final class CivicArchitecture {
  }
  static final int MONUMENT_REVISION=29;
  static final int HALL_REVISION=30;
+ static final int DISTRICT_REVISION=31;
  static void church(ChunkAccess c,CivicHallSite s,int y,boolean monument){
   var cp=c.getPos();int w=s.width(),m=w/2,half=w==48?12:9,f=w==48?8:6,b=w-7;
   Direction in=in(s),across=lateral(s);
@@ -147,4 +148,49 @@ final class CivicArchitecture {
    }
   }
  }
+ /** The public entrance reads as an office; the holding court uses the city's darker stone. */
+ static void precinctDistrict(ChunkAccess c,CivicHallSite s,int y){
+  var cp=c.getPos();int m=s.width()/2,front=5,half=s.size()>=3?14:10;
+  int jail=PrecinctBuilding.depth(s)>=48?25:15;
+  Direction out=in(s).getOpposite(),across=lateral(s);
+  for(int z=cp.getMinBlockZ();z<=cp.getMaxBlockZ();z++)for(int x=cp.getMinBlockX();x<=cp.getMaxBlockX();x++){
+   int u=s.u(x,z),v=s.v(x,z),d=Math.abs(u-m);
+   if(v==front-1&&d>=2&&d<=half-2){
+    if(d==4){put(c,x,y+6,z,lamp());put(c,x,y+7,z,Blocks.STRIPPED_DARK_OAK_WOOD);}
+    if(d==3||d==half-2){
+     put(c,x,y,z,Blocks.STONE_BRICKS);
+     for(int h=1;h<=7;h++)put(c,x,y+h,z,h==1||h==7?Blocks.POLISHED_ANDESITE:STONE);
+     put(c,x,y+8,z,stair(Blocks.STONE_BRICK_STAIRS,out));
+    }else{
+     if(d>=6&&d<=half-4){
+      put(c,x,y+2,z,stair(Blocks.POLISHED_ANDESITE_STAIRS,out));
+      put(c,x,y+7,z,stair(Blocks.POLISHED_ANDESITE_STAIRS,out));
+     }
+    }
+   }
+   if(v==front&&d<=half){
+    for(int h=3;h<=6;h++)if(state(c,x,y+h,z).is(Blocks.GLASS))
+     put(c,x,y+h,z,pane(Blocks.GRAY_STAINED_GLASS_PANE,across));
+    if(d>=3&&(d==3||d==half-2||d==half))for(int h=3;h<=9;h++)
+     put(c,x,y+h,z,h==3||h==9?KEY:STONE);
+    if(d<=2){
+     int crest=8-Math.abs(d);
+     put(c,x,y+crest,z,d==0?Blocks.WAXED_CUT_COPPER:Blocks.CHISELED_TUFF_BRICKS);
+     if(d==0)put(c,x,y+9,z,KEY);
+    }
+   }
+   if(v==jail&&d==5)for(int h=1;h<=6;h++)
+    put(c,x,y+h,z,h==1||h==6?Blocks.POLISHED_ANDESITE:Blocks.DEEPSLATE_BRICKS);
+   if(v==jail&&d<=2){
+    for(int h=3;h<=6;h++)if(!state(c,x,y+h,z).isAir())
+     put(c,x,y+h,z,h==5&&d==0?Blocks.CHISELED_DEEPSLATE:h==3&&d==1?Blocks.POLISHED_ANDESITE:Blocks.DEEPSLATE_BRICKS);
+   }
+   if(v==jail-1&&d==3){
+    put(c,x,y,z,Blocks.STONE_BRICKS);
+    for(int h=1;h<=5;h++)put(c,x,y+h,z,h==1||h==5?Blocks.POLISHED_ANDESITE:Blocks.DEEPSLATE_BRICKS);
+    put(c,x,y+6,z,stair(Blocks.DEEPSLATE_BRICK_STAIRS,out));
+   }
+  }
+ }
+
 }
