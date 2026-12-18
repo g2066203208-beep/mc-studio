@@ -233,8 +233,11 @@ public final class TownResidentDay {
    var nav=npc.getNavigation();
    if(!target.equals(streetGoal)){
     streetGoal=target;streetIndex=0;streetPath=List.of();nav.stop();
-    if(level.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator world)
-      streetPath=world.neighborhoodStreets(level.getSeed(),plan.city,npc.blockPosition(),target);
+    if(level.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator world){
+      if(plan.role==Role.SHOPKEEPER||plan.role==Role.TRADESPERSON||plan.role==Role.PORTER)
+       streetPath=world.marketWalk(level.getSeed(),plan.city,npc.blockPosition(),target);
+      if(streetPath.isEmpty())streetPath=world.neighborhoodStreets(level.getSeed(),plan.city,npc.blockPosition(),target);
+    }
    }
    if(!nav.isDone())return;
    if(target.closerToCenterThan(npc.position(),25)){

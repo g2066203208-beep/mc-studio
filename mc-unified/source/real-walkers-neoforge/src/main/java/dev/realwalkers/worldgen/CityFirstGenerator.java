@@ -148,6 +148,20 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).market;
         return site==null?List.of():MarketCourt.workplaces(site,city.floor+1);
     }
+    public List<BlockPos> marketWalk(long seed,String town,BlockPos from,BlockPos to){
+        if(revision<26)return List.of();
+        var city=atlas(seed).towns.get(town);
+        if(city==null)return List.of();
+        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).market;
+        if(site==null||to.getY()!=city.floor+1||!site.owns(to.getX()>>4,to.getZ()>>4))return List.of();
+        var inside=MarketCourt.approach(site,to);
+        if(inside.isEmpty())return List.of();
+        var portal=inside.getFirst();
+        var result=new ArrayList<>(neighborhoodStreets(seed,town,from,portal));
+        if(result.isEmpty()||!result.getLast().equals(portal))result.add(portal);
+        result.addAll(inside.subList(1,inside.size()));
+        return List.copyOf(result);
+    }
     public record InnSite(BlockPos door,BlockPos frontDesk,BlockPos oven,BlockPos pantry,BlockPos kitchen,
                           BlockPos diners,BlockPos court,BlockPos orders,List<BlockPos> beds,List<InnTable> tables){}
     public record InnTable(int number,BlockPos menu,BlockPos standing,BlockPos tray){}

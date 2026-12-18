@@ -46,6 +46,31 @@ final class MarketCourt {
         }
         return List.copyOf(result);
     }
+    static List<BlockPos> approach(CivicHallSite site,BlockPos target){
+        int w=site.width(),u=site.u(target.getX(),target.getZ()),v=site.v(target.getX(),target.getZ()),y=target.getY();
+        for(var b:layout(w))if(b.shop()&&u>b.x&&u<b.x+b.w-1&&v>b.z&&v<b.z+b.d-1){
+            int port=site.port()*16+8,cross=8,aisle=u<w/2?15:w-16;
+            var points=new ArrayList<BlockPos>();
+            point(points,site,y,port,-4);
+            run(points,site,y,port,-4,port,cross);
+            run(points,site,y,port,cross,aisle,cross);
+            int landing=b.facing==2?w-12:v;
+            run(points,site,y,aisle,cross,aisle,landing);
+            if(b.facing==2)run(points,site,y,aisle,landing,u,landing);
+            points.add(target);
+            return List.copyOf(points);
+        }
+        return List.of();
+    }
+    private static void point(List<BlockPos> points,CivicHallSite s,int y,int u,int v){
+        points.add(new BlockPos(s.worldX(u,v),y,s.worldZ(u,v)));
+    }
+    private static void run(List<BlockPos> points,CivicHallSite s,int y,int u,int v,int endU,int endV){
+        int length=Math.abs(endU-u)+Math.abs(endV-v);
+        int du=Integer.signum(endU-u),dv=Integer.signum(endV-v);
+        for(int k=10;k<length;k+=10)point(points,s,y,u+k*du,v+k*dv);
+        if(length>0)point(points,s,y,endU,endV);
+    }
     private static BlockPos workPin(CivicHallSite s,Booth b,int y,int along,int in){
         int u=b.x+(b.facing==2?along:b.facing==1?b.w-1-in:in),v=b.z+(b.facing==2?in:along);
         return new BlockPos(s.worldX(u,v),y,s.worldZ(u,v));
