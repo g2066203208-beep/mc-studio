@@ -62,6 +62,13 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return false;
         if(edge(c,x,z)!=0)return gate(c,x,z)!=0;
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
+        if(revision>=8){
+            if(u==0||v==0)return true;
+            long district=style(seed,c.centerX(),c.centerZ(),faction);
+            // The two sides of each artery have independent lanes, so local roads end at T junctions.
+            return axis(u,district^(v<0?0x5f4f26a71L:0x61c886468L))||
+                axis(v,district^(u<0?0x27d4eb2f1L:0x165667b19L));
+        }
         return vertical(c,u,v,seed,faction,revision)||horizontal(c,u,v,seed,faction,revision);
     }
     static Parcel parcel(Claim c,int x,int z,long seed,int faction){

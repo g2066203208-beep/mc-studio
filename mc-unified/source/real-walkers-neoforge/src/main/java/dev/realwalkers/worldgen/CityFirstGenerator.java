@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,7).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,8).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,7);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,8);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -339,6 +339,10 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                     if(h<heart||((x+z)&2)==0)put(c,x0+x,y+h,z0+z,stone);
             }
         }
+        if(revision>=8&&(use==CityFirstLayout.Use.STREET||use==CityFirstLayout.Use.SQUARE)){
+            layStreets(c,a,seed,profile.palette(),gate,cross);
+            return;
+        }
         if(use==CityFirstLayout.Use.STREET||use==CityFirstLayout.Use.SQUARE){
             for(int z=0;z<16;z++)for(int x=0;x<16;x++){
                 boolean surface=full?(cross||edge&&((gate&12)!=0&&x>=2&&x<=12||(gate&3)!=0&&z>=2&&z<=12)
@@ -366,23 +370,39 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         int h=use==CityFirstLayout.Use.HALL?7:use==CityFirstLayout.Use.MARKET?4:profile.minWall()+Math.floorMod(u*17+v*11+a.faction,profile.wallVariants());
         if(revision>=4&&home)h=4+(int)(style>>>16&7);
         int dx=lot.faceX(),dz=lot.faceZ();
+        int houseStyle=(int)Math.floorMod(style>>>21,5L);
+        Block roof=revision>=8&&home?switch(houseStyle){
+            case 0->Blocks.DARK_OAK_PLANKS;case 1->Blocks.TERRACOTTA;
+            case 2->Blocks.BRICKS;case 3->Blocks.SPRUCE_PLANKS;default->stone;
+        }:stone;
+        Block beam=profile.palette()==1||profile.palette()==3?Blocks.STRIPPED_SPRUCE_WOOD:Blocks.STRIPPED_DARK_OAK_WOOD;
+        Block infill=houseStyle==1||houseStyle==2?Blocks.CALCITE:wood;
         for(int z=0;z<16;z++)for(int x=0;x<16;x++){
             boolean bx=x>=lo&&x<=hi&&z>=front&&z<=back;
             boolean hallway=dx<0&&x<=lo&&Math.abs(z-8)<=1||dx>0&&x>=hi&&Math.abs(z-8)<=1||
                 dz<0&&z<=front&&Math.abs(x-8)<=1||dz>0&&z>=back&&Math.abs(x-8)<=1;
             if(hallway)put(c,x0+x,y,z0+z,stone);
-            if(!bx)continue;
+            if(!bx){
+                if(revision>=8&&home&&!hallway&&x>=1&&x<=14&&z>=1&&z<=14){
+                    boolean yard=dx<0?x<lo:dx>0?x>hi:dz<0?z<front:z>back;
+                    if(yard&&Math.floorMod(style+x*19+z*31,13)==0)
+                        put(c,x0+x,y+1,z0+z,houseStyle==2?Blocks.FERN:Blocks.POPPY);
+                }
+                continue;
+            }
             put(c,x0+x,y,z0+z,wood);
             boolean wall=x==lo||x==hi||z==front||z==back;
             if(wall)for(int k=1;k<=h;k++){
                 if(hallway&&use!=CityFirstLayout.Use.HOME&&k<=3)continue;
                 if(hallway&&use==CityFirstLayout.Use.HOME&&(dx==0?x==8:z==8)&&k<=2)continue;
                 boolean pane=k>=2&&k<=3&&((x+z)%4==0)&&x!=z&&x+z!=lo+hi;
-                put(c,x0+x,y+k,z0+z,pane?Blocks.GLASS:k==1?stone:wood);
+                boolean frame=revision>=8&&home&&(((x==lo||x==hi)&&(z==front||z==back))||k==h||h>=8&&k==5);
+                Block facing=revision>=8&&home?infill:wood;
+                put(c,x0+x,y+k,z0+z,frame?beam:pane?Blocks.GLASS:k==1?stone:facing);
             }
             int pitch=(roofAcross?Math.min(z-front,back-z):Math.min(x-lo,hi-x))/profile.roofDivisor();
             for(int k=h+1;k<=h+1+pitch;k++)
-                if(k==h+1+pitch||(roofAcross?x==lo||x==hi:z==front||z==back))put(c,x0+x,y+k,z0+z,stone);
+                if(k==h+1+pitch||(roofAcross?x==lo||x==hi:z==front||z==back))put(c,x0+x,y+k,z0+z,roof);
         }
         if(use==CityFirstLayout.Use.HOME){
             var facing=dx<0?Direction.WEST:dx>0?Direction.EAST:dz<0?Direction.NORTH:Direction.SOUTH;
@@ -408,6 +428,21 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                 put(c,p.getX(),p.getY(),p.getZ(),Blocks.LECTERN);
                 deferBlockEntity(c,p);
             }
+        }
+    }
+    private static void layStreets(ChunkAccess c,City city,long seed,int palette,int gate,boolean square){
+        var p=c.getPos();
+        byte[] mask=OrganicStreetSurface.paint(city.claim,p.x,p.z,seed,city.faction,gate,square);
+        for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+            int type=mask[z*16+x];
+            if(type==0)continue;
+            long s=ClaimCityLayout.style(seed,p.getMinBlockX()+x,p.getMinBlockZ()+z,palette);
+            Block material=switch(type){
+                case 3->(s&15)==0?masonry(palette,3):stone(palette);
+                case 2->(s&7)<3?Blocks.GRAVEL:(s&7)==3?Blocks.COBBLESTONE:Blocks.COARSE_DIRT;
+                default->(s&7)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT;
+            };
+            put(c,p.getMinBlockX()+x,city.floor,p.getMinBlockZ()+z,material);
         }
     }
     private static Block masonry(int palette,int course){
