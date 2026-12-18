@@ -70,14 +70,39 @@ public final class InnVisits {
             if(inn==null||!inn.door().closerToCenterThan(w.position(),22))return false;
             for(var bed:inn.beds())if(free(l,w,bed)){
                 var tag=new CompoundTag();tag.putLong("Bed",bed.asLong());tag.putString("Town",town);
-                tag.putLong("Deadline",l.getGameTime()+500L);mem.put(LODGING,tag);
+                tag.putLong("Deadline",l.getGameTime()+580L);tag.putLong("Street",w.blockPosition().asLong());
+                tag.putLong("Day",Math.floorDiv(l.getDayTime(),24000L));mem.put(LODGING,tag);
                 w.getNavigation().stop();break;
             }
         }
         if(!mem.contains(LODGING))return false;
         var stay=mem.getCompound(LODGING);
-        if(hour<1100||hour>=22000||!w.isAlive()||w.isLawfullyRestrained()||!w.isSleeping()&&l.getGameTime()>stay.getLong("Deadline")){
+        if(!w.isAlive()||w.isLawfullyRestrained()){
             if(w.isSleeping())w.stopSleeping();mem.remove(LODGING);w.getNavigation().stop();return false;
+        }
+        long now=l.getGameTime();
+        boolean morning=stay.contains("Day")?Math.floorDiv(l.getDayTime(),24000L)>stay.getLong("Day"):hour<1100;
+        if(!stay.getBoolean("Leaving")&&(morning||!w.isSleeping()&&now>stay.getLong("Deadline"))){
+            if(w.isSleeping())w.stopSleeping();
+            w.getNavigation().stop();stay.putBoolean("Leaving",true);stay.putLong("ExitUntil",now+620L);
+        }
+        if(stay.getBoolean("Leaving")){
+            var inn=InnService.site(l,stay.getString("Town"));
+            if(inn==null||now>stay.getLong("ExitUntil")){
+                mem.remove(LODGING);w.getNavigation().stop();return false;
+            }
+            BlockPos street=stay.contains("Street")?BlockPos.of(stay.getLong("Street")):null;
+            if(street==null||!CityPatrols.walkable(l,street)){
+                var state=l.getBlockState(inn.door());
+                if(!(state.getBlock() instanceof DoorBlock))return true;
+                street=inn.door().relative(state.getValue(DoorBlock.FACING),2);
+            }
+            if(w.reached(street)){
+                mem.remove(LODGING);w.getNavigation().stop();
+                System.out.println("GODONE_INN_GUEST_CHECKED_OUT trip="+mem.getString(RoadTravelers.TRIP)+" street="+street);
+                return false;
+            }
+            walk(l,stay.getString("Town"),w,street);return true;
         }
         if(w.isSleeping())return true;
         var bed=BlockPos.of(stay.getLong("Bed"));
