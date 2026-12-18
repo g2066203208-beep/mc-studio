@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,TimberInn.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,FamilyHomestead.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,TimberInn.REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,FamilyHomestead.REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -288,6 +288,14 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         }
         return best;
     }
+    public List<BlockPos> familyBedGroup(long seed,String town,BlockPos position){
+        var city=atlas(seed).towns.get(town);
+        if(city==null||!familyHomesteads(city))return List.of();
+        var chunk=new ChunkPos(position);
+        var lot=ClaimCityLayout.parcel(city.claim,chunk.x,chunk.z,seed,city.faction,revision);
+        if(lot.use()!=CityFirstLayout.Use.HOME||reservedSale(seed,city,chunk))return List.of();
+        return FamilyHomestead.memberBeds(chunk.getMinBlockX(),city.floor,chunk.getMinBlockZ(),lot);
+    }
     public List<BlockPos> homeBeds(long seed,String town){
         var city=atlas(seed).towns.get(town);
         if(city==null)return List.of();
@@ -300,7 +308,8 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                 CityFirstLayout.at(u,v,seed,city.faction);
             if(lot.use()!=CityFirstLayout.Use.HOME||revision>=25&&reservedSale(seed,city,new ChunkPos(city.x+u,city.z+v)))continue;
             int x=(city.x+u)*16,z=(city.z+v)*16;
-            if(architecture(city))beds.addAll(ResidentialArchitecture.beds(x,city.floor,z,lot,DenseTownFabric.rows(u,v,lot,revision)));
+            if(familyHomesteads(city))beds.add(FamilyHomestead.primaryBed(x,city.floor,z,lot));
+            else if(architecture(city))beds.addAll(ResidentialArchitecture.beds(x,city.floor,z,lot,DenseTownFabric.rows(u,v,lot,revision)));
             else if(revision>=12&&DenseTownFabric.rows(u,v,lot,revision)){
                 beds.add(DenseTownFabric.bed(x,city.floor,z,lot,0));
                 beds.add(DenseTownFabric.bed(x,city.floor,z,lot,1));
@@ -481,14 +490,17 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                 else MarketQuarter.build(chunk,market,city.floor,palette);
             }else placeCoherent(chunk,city,lot,u,v,edge,gate,true,revision,region.getSeed());
         }
-        else if(architecture(city)&&lot.use()==CityFirstLayout.Use.HOME)
-            ResidentialArchitecture.build(chunk,city.floor,lot,region.getSeed(),DenseTownFabric.rows(u,v,lot,revision),secureArchitecture(city));
+        else if(architecture(city)&&lot.use()==CityFirstLayout.Use.HOME){
+            if(familyHomesteads(city))FamilyHomestead.build(chunk,city.floor,lot,region.getSeed());
+            else ResidentialArchitecture.build(chunk,city.floor,lot,region.getSeed(),DenseTownFabric.rows(u,v,lot,revision),secureArchitecture(city));
+        }
         else if(revision>=12&&DenseTownFabric.rows(u,v,lot,revision))
             DenseTownFabric.build(chunk,city.floor,CityFirstLayout.profile(city.faction).palette(),lot,region.getSeed(),revision>=25);
         else placeCoherent(chunk,city,lot,u,v,edge,gate,true,revision,region.getSeed());
-        if(secureArchitecture(city))ArchitectureChecks.check(chunk,city.floor,lot,DenseTownFabric.rows(u,v,lot,revision));
+        if(secureArchitecture(city))ArchitectureChecks.check(chunk,city.floor,lot,DenseTownFabric.rows(u,v,lot,revision),familyHomesteads(city));
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
     }
+    private boolean familyHomesteads(City city){return revision>=FamilyHomestead.REVISION&&architecture(city);}
     private boolean renovatedInn(City city){return revision>=TimberInn.REBUILD_REVISION&&architecture(city);}
     private boolean districtArchitecture(City city){return revision>=CivicArchitecture.DISTRICT_REVISION&&architecture(city);}
     private boolean secureArchitecture(City city){return revision>=ArchitectureChecks.REVISION&&architecture(city);}

@@ -22,7 +22,8 @@ final class ArchitectureChecks {
         }
     }
     private ArchitectureChecks(){}
-    static void check(ChunkAccess c,int y,CityFirstLayout.Parcel lot,boolean pair){
+    static void check(ChunkAccess c,int y,CityFirstLayout.Parcel lot,boolean pair){check(c,y,lot,pair,false);}
+    static void check(ChunkAccess c,int y,CityFirstLayout.Parcel lot,boolean pair,boolean family){
         var use=lot.use();
         if(use==CityFirstLayout.Use.OUTSIDE||use==CityFirstLayout.Use.GARDEN||use==CityFirstLayout.Use.POND||
             use==CityFirstLayout.Use.WOODLAND)return;
@@ -60,7 +61,7 @@ final class ArchitectureChecks {
                         }
                     }
                 }
-        if(use==CityFirstLayout.Use.HOME){
+        if(use==CityFirstLayout.Use.HOME&&!family){
             var r=ResidentialArchitecture.facing(lot);int x=cp.getMinBlockX(),z=cp.getMinBlockZ();
             for(var bed:ResidentialArchitecture.beds(x,y,z,lot,pair))
                 if(!(c.getBlockState(bed).getBlock() instanceof BedBlock)||c.getBlockState(bed).getValue(BedBlock.PART)!=BedPart.HEAD)

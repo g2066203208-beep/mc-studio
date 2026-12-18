@@ -135,6 +135,10 @@ public final class GodoneOriginSpawn extends SavedData {
     /** Conservative physical test: covered bounded dwelling, entrance, one free bed, no physical occupants or retail/work fixtures. */
     static Arrival verifiedHome(ServerLevel l,BlockPos bed,String town,Set<BlockPos> reserved){
         if(!loaded(l,bed)||reserved.contains(bed))return null;
+        var family=l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator world
+            ?world.familyBedGroup(l.getSeed(),town,bed):List.<BlockPos>of();
+        // Only the primary address can be independently assigned; the other beds remain part of the same household.
+        if(!family.isEmpty()&&(!family.getFirst().equals(bed)||family.stream().anyMatch(reserved::contains)))return null;
         var s=l.getBlockState(bed);
         if(!(s.getBlock() instanceof BedBlock)||s.getValue(BedBlock.PART)!=BedPart.HEAD||s.getValue(BedBlock.OCCUPIED))return null;
         var poi=l.getPoiManager();
@@ -159,7 +163,9 @@ public final class GodoneOriginSpawn extends SavedData {
                 var b=l.getBlockState(q);
                 if(b.getBlock() instanceof BedBlock){
                     var head=b.getValue(BedBlock.PART)==BedPart.HEAD?q:q.relative(b.getValue(BedBlock.FACING));
-                    if(!bed.equals(head))return null;withBed=true;continue;
+                    if(!bed.equals(head)&&!family.contains(head))return null;
+                    if(bed.equals(head))withBed=true;
+                    continue;
                 }
                 if(b.getBlock() instanceof DoorBlock){
                     door=true;var other=q.relative(d);
@@ -169,6 +175,10 @@ public final class GodoneOriginSpawn extends SavedData {
                     var street=other.relative(d);
                     boolean coveredDoorstep=d.getAxis()==b.getValue(DoorBlock.FACING).getAxis()
                         &&safe(l,street)&&!underRoof(l,street);
+                    if(!coveredDoorstep&&!family.isEmpty()&&d.getAxis()==b.getValue(DoorBlock.FACING).getAxis()&&safe(l,other)){
+                        var farther=street.relative(d);
+                        coveredDoorstep=safe(l,street)&&safe(l,farther)&&!underRoof(l,farther);
+                    }
                     if(!coveredDoorstep&&safe(l,other)&&underRoof(l,other)&&seen.add(other))open.add(other);
                     continue;
                 }
