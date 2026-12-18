@@ -11,6 +11,8 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.biome.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.levelgen.*;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -72,6 +74,20 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public Optional<CivicDesks> civicDesks(long seed,String town){
         return Optional.ofNullable(atlas(seed).towns.get(town))
             .map(c->desks((c.x+1)*16,c.floor,(c.z+1)*16));
+    }
+    public List<BlockPos> homeBeds(long seed,String town){
+        var city=atlas(seed).towns.get(town);
+        if(city==null)return List.of();
+        var beds=new ArrayList<BlockPos>();
+        for(int v=-R+1;v<R;v++)for(int u=-R+1;u<R;u++)
+            if(CityFirstLayout.at(u,v,seed,city.faction).use()==CityFirstLayout.Use.HOME)
+                beds.add(homeBed((city.x+u)*16,city.floor,(city.z+v)*16,CityFirstLayout.profile(city.faction)));
+        beds.sort(Comparator.comparingInt((BlockPos b)->Math.abs((b.getX()>>4)-city.x)+Math.abs((b.getZ()>>4)-city.z))
+            .thenComparingLong(BlockPos::asLong));
+        return List.copyOf(beds);
+    }
+    private static BlockPos homeBed(int x,int y,int z,CityFirstLayout.Profile profile){
+        return new BlockPos(x+profile.homeInset()+2,y+1,z+profile.homeInset()+3);
     }
     private static CivicDesks desks(int x,int y,int z){
         return new CivicDesks(new BlockPos(x+5,y+2,z+11),new BlockPos(x+10,y+2,z+11));
@@ -199,7 +215,8 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             put(c,x0+x,y,z0+z,wood);
             boolean wall=x==lo||x==hi||z==lo||z==hi;
             if(wall)for(int k=1;k<=h;k++){
-                if(hallway&&k<=3)continue;
+                if(hallway&&use!=CityFirstLayout.Use.HOME&&k<=3)continue;
+                if(hallway&&use==CityFirstLayout.Use.HOME&&(dx==0?x==8:z==8)&&k<=2)continue;
                 boolean pane=k>=2&&k<=3&&((x+z)%4==0)&&x!=z&&x+z!=lo+hi;
                 put(c,x0+x,y+k,z0+z,pane?Blocks.GLASS:k==1?stone:wood);
             }
@@ -207,17 +224,36 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             for(int k=h+1;k<=h+1+pitch;k++)
                 if(k==h+1+pitch||z==lo||z==hi)put(c,x0+x,y+k,z0+z,stone);
         }
+        if(use==CityFirstLayout.Use.HOME){
+            var facing=dx<0?Direction.WEST:dx>0?Direction.EAST:dz<0?Direction.NORTH:Direction.SOUTH;
+            var door=switch(profile.palette()){case 1->Blocks.SPRUCE_DOOR;case 2->Blocks.CHERRY_DOOR;
+                case 3->Blocks.DARK_OAK_DOOR;case 4->Blocks.MANGROVE_DOOR;default->Blocks.OAK_DOOR;};
+            int doorX=dx<0?lo:dx>0?hi:8,doorZ=dz<0?lo:dz>0?hi:8;
+            var state=door.defaultBlockState().setValue(DoorBlock.FACING,facing);
+            put(c,x0+doorX,y+1,z0+doorZ,state);
+            put(c,x0+doorX,y+2,z0+doorZ,state.setValue(DoorBlock.HALF,DoubleBlockHalf.UPPER));
+            var bed=switch(profile.palette()){case 1->Blocks.GRAY_BED;case 2->Blocks.PURPLE_BED;
+                case 3->Blocks.BLACK_BED;case 4->Blocks.ORANGE_BED;default->Blocks.RED_BED;};
+            var head=homeBed(x0,y,z0,profile);
+            var foot=head.north();
+            var bedState=bed.defaultBlockState().setValue(BedBlock.FACING,Direction.SOUTH);
+            put(c,foot.getX(),foot.getY(),foot.getZ(),bedState);
+            put(c,head.getX(),head.getY(),head.getZ(),bedState.setValue(BedBlock.PART,BedPart.HEAD));
+            deferBlockEntity(c,foot);deferBlockEntity(c,head);
+        }
         if(use==CityFirstLayout.Use.HALL){
             var pair=desks(x0,y,z0);
             for(var p:List.of(pair.squad(),pair.property())){
                 put(c,p.getX(),p.getY()-1,p.getZ(),wood);
                 put(c,p.getX(),p.getY(),p.getZ(),Blocks.LECTERN);
-                // Same deferred block-entity marker used by WorldGenRegion on protochunks.
-                var pending=new CompoundTag();
-                pending.putString("id","DUMMY");
-                pending.putInt("x",p.getX());pending.putInt("y",p.getY());pending.putInt("z",p.getZ());
-                c.setBlockEntityNbt(pending);
+                deferBlockEntity(c,p);
             }
         }
     }
+    /** Mirrors WorldGenRegion's deferred block entity marker for newly generated protochunks. */
+    private static void deferBlockEntity(ChunkAccess c,BlockPos p){
+        var n=new CompoundTag();n.putString("id","DUMMY");
+        n.putInt("x",p.getX());n.putInt("y",p.getY());n.putInt("z",p.getZ());c.setBlockEntityNbt(n);
+    }
+
 }

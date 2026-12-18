@@ -131,7 +131,17 @@ public final class GodoneNaturalRealms extends SavedData {
         var d=data(l);
         for(var t:SettlementMap.get(l).atlasClaims()){
             if(!patron(t.id()).equals(faith))continue;
-            if(d.bedrooms.getOrDefault(t.id(),new ArrayList<>()).isEmpty())d.build(l,t.id(),18,true);
+            var rooms=d.bedrooms.computeIfAbsent(t.id(),key->new ArrayList<>());
+            if(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator g
+                    &&rooms.isEmpty()){
+                for(var bed:g.homeBeds(l.getSeed(),t.id()).stream().limit(12).toList()){
+                    var c=new ChunkPos(bed);l.getChunk(c.x,c.z);
+                    if(GodoneOriginSpawn.verifiedHome(l,bed,t.id(),Set.of())!=null)rooms.add(bed);
+                    if(rooms.size()>=STARTER_ROOMS)break;
+                }
+                if(!rooms.isEmpty())d.setDirty();
+            }
+            if(rooms.isEmpty())d.build(l,t.id(),18,true);
             return;
         }
     }
