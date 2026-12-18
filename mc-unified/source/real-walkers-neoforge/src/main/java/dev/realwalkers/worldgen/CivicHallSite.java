@@ -25,8 +25,12 @@ record CivicHallSite(int x,int z,int size,int facing,int port) {
     int worldZ(int u,int v){return (facing&3)!=0?z*16+u:facing==NORTH?z*16+v:(z+size)*16-1-v;}
     static CivicHallSite find(Claim c,BiPredicate<Integer,Integer> reserved,
                                 BiPredicate<Integer,Integer> road,long salt){
+        return find(c,reserved,road,salt,c.size()>=400?4:3);
+    }
+    static CivicHallSite find(Claim c,BiPredicate<Integer,Integer> reserved,
+                              BiPredicate<Integer,Integer> road,long salt,int largest){
         int cx=c.centerX()>>4,cz=c.centerZ()>>4;
-        for(int size=c.size()>=400?4:3;size>=2;size--){
+        for(int size=largest;size>=2;size--){
             CivicHallSite best=null;long bestScore=Long.MAX_VALUE;
             for(int z=c.minZ()+1;z+size-1<c.maxZ();z++)for(int x=c.minX()+1;x+size-1<c.maxX();x++){
                 boolean good=true;
