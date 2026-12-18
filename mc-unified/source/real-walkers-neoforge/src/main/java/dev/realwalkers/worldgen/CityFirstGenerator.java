@@ -6,6 +6,7 @@ import dev.realwalkers.territory.TerritoryHundredPlan;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.biome.*;
 import net.minecraft.world.level.block.*;
@@ -29,7 +30,8 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     ).apply(i,CityFirstGenerator::new));
     private long knownSeed;
     private List<City> known=List.of();
-    private record City(int x,int z,int floor,int faction){}
+    private record City(String town,int x,int z,int floor,int faction){}
+    public record CivicDesks(BlockPos squad,BlockPos property){}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){super(source,noise);}
     @Override protected MapCodec<? extends ChunkGenerator> codec(){return CODEC;}
     @SubscribeEvent public static void register(RegisterEvent e){
@@ -43,13 +45,24 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             var out=new ArrayList<City>();int n=0;
             for(var c:claims(seed).subList(0,5)){
                 int y=Math.max(getSeaLevel()+11,72)+Math.floorMod(Long.hashCode(seed)^n*47,6);
-                out.add(new City(c.centerX()>>4,c.centerZ()>>4,y,n++));
+                out.add(new City(c.id(),c.centerX()>>4,c.centerZ()>>4,y,n++));
             }
             known=List.copyOf(out);knownSeed=seed;
         }
         return known;
     }
-    public boolean reserved(long seed,ChunkPos pos){return near(seed,pos,R+1)!=null;}
+    public boolean reserved(long seed,ChunkPos pos){
+        var a=near(seed,pos,R+4);
+        return a!=null&&(Math.max(Math.abs(pos.x-a.x),Math.abs(pos.z-a.z))<=R+1||
+            CityFirstLayout.apronChunk(pos.x-a.x,pos.z-a.z,1));
+    }
+    public Optional<CivicDesks> civicDesks(long seed,String town){
+        return cities(seed).stream().filter(c->c.town.equals(town)).findFirst()
+            .map(c->desks((c.x+1)*16,c.floor,(c.z+1)*16));
+    }
+    private static CivicDesks desks(int x,int y,int z){
+        return new CivicDesks(new BlockPos(x+5,y+2,z+11),new BlockPos(x+10,y+2,z+11));
+    }
     public BlockPos primarySpawn(long seed){
         var c=cities(seed).getFirst();return new BlockPos(c.x*16+8,c.floor+1,c.z*16+8);
     }
@@ -59,36 +72,51 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     }
     @Override public void createStructures(RegistryAccess regs,ChunkGeneratorStructureState structures,
             StructureManager manager,ChunkAccess chunk,StructureTemplateManager templates){
-        if(near(structures.getLevelSeed(),chunk.getPos(),R+2)==null)
+        if(near(structures.getLevelSeed(),chunk.getPos(),R+2)==null&&!reserved(structures.getLevelSeed(),chunk.getPos()))
             super.createStructures(regs,structures,manager,chunk,templates);
     }
     @Override public void buildSurface(WorldGenRegion region,StructureManager manager,RandomState rng,ChunkAccess chunk){
-        var city=near(region.getSeed(),chunk.getPos(),R+3);
+        var city=near(region.getSeed(),chunk.getPos(),R+5);
         // Natural noise fills bedrock/underground first; city pads intentionally trump surface ecology.
         super.buildSurface(region,manager,rng,chunk);
         if(city==null)return;
         var cp=chunk.getPos();
         int ux=cp.x-city.x,uz=cp.z-city.z;
         var lot=CityFirstLayout.at(ux,uz,region.getSeed(),city.faction);
+        // Samples come from seeded noise, never from another (possibly unfinished) chunk.
+        boolean ns=ux>=-1&&ux<=1&&Math.abs(uz)>R;
+        boolean ew=uz>=-1&&uz<=1&&Math.abs(ux)>R;
+        int reach=(ns?uz:ux)<0?CityFirstLayout.EDGE_LOW-CityFirstLayout.APPROACH_LENGTH:
+            CityFirstLayout.EDGE_HIGH+CityFirstLayout.APPROACH_LENGTH;
+        int end=ns||ew?getBaseHeight(city.x*16+(ew?reach:7),city.z*16+(ns?reach:7),
+            Heightmap.Types.WORLD_SURFACE_WG,chunk,rng)-1:city.floor;
+        end=Math.max(end,getSeaLevel()+1);
         for(int z=0;z<16;z++)for(int x=0;x<16;x++){
             int wx=cp.getMinBlockX()+x,wz=cp.getMinBlockZ()+z;
             int ax=wx-city.x*16,az=wz-city.z*16;
             int d=Math.max(Math.max(-R*16-ax,ax-((R+1)*16-1)),Math.max(-R*16-az,az-((R+1)*16-1)));
             double mix=CityFirstLayout.weight(d);
-            if(mix<=0)continue;
+            int run=CityFirstLayout.gateRun(ax,az);
+            double apron=run==0?0:CityFirstLayout.apronWeight(run,CityFirstLayout.gateOffset(ax,az));
+            if(mix<=0&&apron<=0)continue;
             int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
-            int floor=(int)Math.round(top+(city.floor-top)*mix);
-            if(d<=0||floor!=top)grade(chunk,wx,wz,top,floor,d<=0);
+            double naturalBlend=top+(city.floor-top)*mix;
+            int roadY=CityFirstLayout.approachGrade(city.floor,end,run);
+            int floor=(int)Math.round(naturalBlend+(roadY-naturalBlend)*apron);
+            floor=Math.max(chunk.getMinBuildHeight()+8,Math.min(chunk.getMaxBuildHeight()-20,floor));
+            boolean pave=CityFirstLayout.pavedApproach(ax,az);
+            if(d<=0||floor!=top||pave)grade(chunk,wx,wz,top,floor,d<=0);
+            if(pave)put(chunk,wx,floor,wz,run<=16?stone(city.faction):Blocks.COARSE_DIRT);
         }
         if(lot.use()!=CityFirstLayout.Use.OUTSIDE)place(chunk,city,lot,ux,uz);
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
     }
     @Override public void applyCarvers(WorldGenRegion region,long seed,RandomState rng,BiomeManager biomes,
             StructureManager structures,ChunkAccess chunk,GenerationStep.Carving step){
-        if(near(seed,chunk.getPos(),R)==null)super.applyCarvers(region,seed,rng,biomes,structures,chunk,step);
+        if(!reserved(seed,chunk.getPos()))super.applyCarvers(region,seed,rng,biomes,structures,chunk,step);
     }
     @Override public void applyBiomeDecoration(WorldGenLevel region,ChunkAccess chunk,StructureManager structures){
-        if(near(region.getSeed(),chunk.getPos(),R+1)==null)super.applyBiomeDecoration(region,chunk,structures);
+        if(!reserved(region.getSeed(),chunk.getPos()))super.applyBiomeDecoration(region,chunk,structures);
     }
     private static void grade(ChunkAccess chunk,int x,int z,int top,int floor,boolean city){
         floor=Math.max(chunk.getMinBuildHeight()+8,Math.min(chunk.getMaxBuildHeight()-20,floor));
@@ -108,10 +136,13 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     }
     private static void put(ChunkAccess c,int x,int y,int z,Block b){put(c,x,y,z,b.defaultBlockState());}
     private static void put(ChunkAccess c,int x,int y,int z,BlockState b){c.setBlockState(new BlockPos(x,y,z),b,false);}
+    private static Block stone(int faction){
+        return switch(faction){case 1->Blocks.TUFF_BRICKS;case 2->Blocks.POLISHED_ANDESITE;
+            case 3->Blocks.DEEPSLATE_BRICKS;case 4->Blocks.MUD_BRICKS;default->Blocks.STONE_BRICKS;};
+    }
     private static void place(ChunkAccess c,City a,CityFirstLayout.Parcel lot,int u,int v){
         int x0=c.getPos().getMinBlockX(),z0=c.getPos().getMinBlockZ(),y=a.floor;
-        Block stone=switch(a.faction){case 1->Blocks.TUFF_BRICKS;case 2->Blocks.POLISHED_ANDESITE;
-            case 3->Blocks.DEEPSLATE_BRICKS;case 4->Blocks.MUD_BRICKS;default->Blocks.STONE_BRICKS;};
+        Block stone=stone(a.faction);
         Block wood=switch(a.faction){case 1->Blocks.SPRUCE_PLANKS;case 2->Blocks.CHERRY_PLANKS;
             case 3->Blocks.DARK_OAK_PLANKS;case 4->Blocks.MANGROVE_PLANKS;default->Blocks.OAK_PLANKS;};
         var use=lot.use();
@@ -161,6 +192,18 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             int pitch=Math.min(x-lo,hi-x)/2;
             for(int k=h+1;k<=h+1+pitch;k++)
                 if(k==h+1+pitch||z==lo||z==hi)put(c,x0+x,y+k,z0+z,stone);
+        }
+        if(use==CityFirstLayout.Use.HALL){
+            var pair=desks(x0,y,z0);
+            for(var p:List.of(pair.squad(),pair.property())){
+                put(c,p.getX(),p.getY()-1,p.getZ(),wood);
+                put(c,p.getX(),p.getY(),p.getZ(),Blocks.LECTERN);
+                // Same deferred block-entity marker used by WorldGenRegion on protochunks.
+                var pending=new CompoundTag();
+                pending.putString("id","DUMMY");
+                pending.putInt("x",p.getX());pending.putInt("y",p.getY());pending.putInt("z",p.getZ());
+                c.setBlockEntityNbt(pending);
+            }
         }
     }
 }

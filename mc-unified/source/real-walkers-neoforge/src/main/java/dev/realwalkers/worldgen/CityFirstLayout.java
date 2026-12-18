@@ -5,6 +5,8 @@ import java.util.*;
 /** Pure chunk-coordinate CAD for a city. No blocks, chunks, world time or terrain are consulted. */
 public final class CityFirstLayout {
     public static final int RADIUS=4;
+    public static final int APPROACH_LENGTH=48, APPROACH_BLEND=32;
+    static final int EDGE_LOW=-RADIUS*16, EDGE_HIGH=(RADIUS+1)*16-1;
     public enum Use { OUTSIDE, WALL, STREET, SQUARE, HALL, MARKET, HOME, GARDEN }
     public record Parcel(Use use,int faceX,int faceZ){}
     private CityFirstLayout(){}
@@ -25,6 +27,32 @@ public final class CityFirstLayout {
             Math.abs(x)==3&&Math.abs(z)==3&&Math.floorMod(seed^x*9137L^z*3617L^faction*71L,3)!=0?Use.GARDEN:Use.HOME;
         if(faceX==0&&faceZ==0)use=Use.GARDEN;
         return new Parcel(use,faceX,faceZ);
+    }
+    /** Returns gate-axis distance beyond the curtain, or zero where neither gate feeds the column. */
+    public static int gateRun(int x,int z){
+        if(Math.abs(z-7)<=15){if(x<EDGE_LOW)return EDGE_LOW-x;if(x>EDGE_HIGH)return x-EDGE_HIGH;}
+        if(Math.abs(x-7)<=15){if(z<EDGE_LOW)return EDGE_LOW-z;if(z>EDGE_HIGH)return z-EDGE_HIGH;}
+        return 0;
+    }
+    public static int gateOffset(int x,int z){
+        return Math.abs(((x<EDGE_LOW||x>EDGE_HIGH)?z:x)-7);
+    }
+    public static boolean pavedApproach(int x,int z){
+        int run=gateRun(x,z);
+        return run>0&&run<=APPROACH_LENGTH&&gateOffset(x,z)<=5;
+    }
+    public static boolean apronChunk(int x,int z,int buffer){
+        int axis=Math.max(Math.abs(x),Math.abs(z)),side=Math.min(Math.abs(x),Math.abs(z));
+        return axis>RADIUS&&axis<=RADIUS+3+buffer&&side<=buffer;
+    }
+    public static int approachGrade(int floor,int end,int run){
+        int rise=Math.max(-10,Math.min(10,end-floor));
+        return floor+rise*Math.max(0,Math.min(40,run-8))/40;
+    }
+    public static double apronWeight(int run,int offset){
+        double t=Math.max(0,Math.min(1,1-(run-APPROACH_LENGTH)/(double)APPROACH_BLEND));
+        double w=Math.max(0,Math.min(1,1-(offset-5)/11.0));
+        return t*t*(3-2*t)*w*w*(3-2*w);
     }
     public static double weight(int edgeDistance){
         double t=Math.max(0,Math.min(1,1-edgeDistance/48.0));return t*t*(3-2*t);

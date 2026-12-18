@@ -61,3 +61,8 @@ GitHub 是整个 Minecraft 工作室的开发中心。代码、需求、研究�
 - 任务分支 `feat/blueprint-creative-play-20261208`：基于 95c31a6676b2 的蓝图库和施工预览，新增 3D 展示区启动按钮、第一人称相机、WASD、飞行/跳跃、碰撞、触屏控制、九格原版方块热栏与拆放。大世界拼装入口也在普通蓝图库启用。
 - 当前加载 NBT/材质复用；游玩修改为临时副本，可导出 JSON 差异，退出恢复原始蓝图和楼层剖面。不是完整 Minecraft Java 客户端、没有原生 Mod 机制、多人联机或无限地形。
 - workspace-test.cjs 新增单栋与大世界的浏览器回归；发布依赖现有 Pages 资源构建和浏览器验收。提交时尚未完成新一轮 CI。
+
+
+### Godone 城市优先生成
+
+使用任务分支 `work/godone-city-first-worldgen`，新世界预设 `Godone｜城市优先`，不迁移旧地图。城内十字主路、城墙与地块先于地表生态，四门均有 48 格预留引道，城市大厅在预定位置接入原柜台注册机制。详见 [生成与验收说明](../mc-unified/source/real-walkers-neoforge/NATURAL-DISTRICTS.md)。布局及 API 编译核验与 NeoForge 实机验收分开，不用旧本地存档冒充结果。

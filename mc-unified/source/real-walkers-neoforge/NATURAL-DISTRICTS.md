@@ -21,3 +21,10 @@ This explicit **new-world** preset changes the order at the chunk generator rath
 Spring City is the selected normal spawn for this preset and its 81 inner chunks are brought to FULL before the first join. The legacy repair and wall builders do not run over this preset's district. This does not add a new save automatically, replace player saves, implement furnished civic gameplay, or claim the full world has been prebuilt. Native launch, placement timing, moving wagon clearance and the world-selection screen still need an in-game test.
 
 City First checks: Java 21 compiled the generator against the local NeoForge 21.1.268 API; a 500 seed/faction paired-case test checked four connected gate approaches, civic frontage, housing and transition bounds. Preset tags and translations parse. The rest of the restored source checkout still has baseline missing dependencies / symbols; this is not a complete runtime build.
+
+
+### 城市优先：城外引道与办事大厅
+
+- 四个城门各沿原轴线预留 48 格长、11 格宽的引道。门外头 8 格保持同一标高，之后按种子地形高度渐升降；接路两侧和终端逐步过渡到自然地表。建城区和引道避开原版结构及植被占位。不等玩家走到城门才铺路。
+- 城市优先大厅生成小队和土地/委托两个真实讲台。只在预定坐标、两个讲台都完好且归同一领地时登记，沿用原办事大厅交互；普通讲台和普通存档不接管。
+- 几何测试覆盖四向连续宽度与高程；不等于马车实机或大厅菜单已打通。验收需在 NeoForge 第一次进世界后，从城外步行/驾驶穿门，进入大厅实点两个柜台。

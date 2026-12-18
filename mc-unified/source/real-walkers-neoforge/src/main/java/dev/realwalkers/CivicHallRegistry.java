@@ -54,6 +54,9 @@ public final class CivicHallRegistry extends SavedData {
   if(desks.size()!=2)return false;
   var a=desks.getFirst();var b=desks.getLast();
   var s=new BlockPos(x+a.x(),y+a.y(),z+a.z());var w=new BlockPos(x+b.x(),y+b.y(),z+b.z());
+  return bindVerifiedPair(l,town,s,w);
+ }
+ private static boolean bindVerifiedPair(ServerLevel l,String town,BlockPos s,BlockPos w){
   if(!lectern(l,s)||!lectern(l,w)||!owns(l,town,s)||!owns(l,town,w))return false;
   var d=data(l);var ancient=d.halls.get(town);
   if(ancient!=null&&!ancient.equals(new Hall(s,w))){
@@ -75,7 +78,13 @@ public final class CivicHallRegistry extends SavedData {
  }
  /** Match surviving hall architecture before adopting old counters; arbitrary lecterns are not a hall. */
  public static boolean recoverAt(ServerLevel l,String town,BlockPos one){
-  if(!lectern(l,one)||!NaturalCityDistrict.hasBuiltTownHall(l,town))return false;
+  if(!lectern(l,one))return false;
+  if(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator g){
+   var pair=g.civicDesks(l.getSeed(),town).orElse(null);
+   if(pair!=null&&(one.equals(pair.squad())||one.equals(pair.property())))
+    return bindVerifiedPair(l,town,pair.squad(),pair.property());
+  }
+  if(!NaturalCityDistrict.hasBuiltTownHall(l,town))return false;
   for(var plan:OLD.values()){
    var desks=CivicHallDesign.counters(plan);if(desks.size()!=2)continue;
    for(var d:desks){
