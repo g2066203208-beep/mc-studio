@@ -49,11 +49,33 @@ public final class InnService extends SavedData {
         return l.getChunkSource().getGenerator() instanceof CityFirstGenerator g?g.innSite(l.getSeed(),town).orElse(null):null;
     }
     static boolean queue(ServerLevel l,String town,CityFirstGenerator.InnSite inn,CityFirstGenerator.InnTable t,int recipe,UUID customer){
-        if(recipe<0||recipe>=MENU.size()||!(l.getBlockEntity(t.tray()) instanceof BarrelBlockEntity))return false;
+        if(recipe<0||recipe>=MENU.size()||!(l.getBlockEntity(t.tray()) instanceof BarrelBlockEntity tray)
+           ||!(l.getBlockEntity(inn.pantry()) instanceof BarrelBlockEntity pantry)
+           ||!(l.getBlockEntity(inn.oven()) instanceof FurnaceBlockEntity oven))return false;
         var data=bank(l);var kitchen=data.kitchens.computeIfAbsent(town,ignored->new Kitchen());
         if(kitchen.queue.size()>=24||kitchen.queue.stream().anyMatch(row->row.customer.equals(customer)&&row.table==t.number()))return false;
+        var empty=0;
+        for(int i=0;i<tray.getContainerSize();i++)if(tray.getItem(i).isEmpty())empty++;
+        if(kitchen.queue.stream().filter(row->row.table==t.number()).count()>=empty)return false;
+        if(!canQueue(pantry,oven.getItem(1),kitchen,recipe))return false;
         kitchen.queue.add(new Ticket(data.next++,t.number(),recipe,customer));data.setDirty();
         return true;
+    }
+    /** Pending tickets reserve against actual inventory; the active ticket was already debited. */
+    static boolean canQueue(net.minecraft.world.Container pantry,ItemStack ovenFuel,Kitchen k,int recipe){
+        if(recipe<0||recipe>=MENU.size())return false;
+        int[] required=new int[MENU.size()];required[recipe]++;
+        for(var row:k.queue)if(row.id!=k.active)required[row.dish]++;
+        int[] available=new int[MENU.size()];
+        for(int i=0;i<required.length;i++)available[i]=count(pantry,MENU.get(i).raw);
+        int fuel=count(pantry,Items.COAL)+count(pantry,Items.CHARCOAL);
+        if(k.active==0&&(ovenFuel.is(Items.COAL)||ovenFuel.is(Items.CHARCOAL)))fuel+=ovenFuel.getCount();
+        return InnDemand.fits(available,required,fuel);
+    }
+    private static int count(net.minecraft.world.Container storage,Item item){
+        int n=0;
+        for(int i=0;i<storage.getContainerSize();i++)if(storage.getItem(i).is(item))n+=storage.getItem(i).getCount();
+        return n;
     }
     static boolean tableVacant(ServerLevel l,String town,CityFirstGenerator.InnTable t){
         var k=bank(l).kitchens.get(town);
@@ -73,7 +95,7 @@ public final class InnService extends SavedData {
                 if(inn==null)return 0;
                 for(var t:inn.tables())if(t.menu().equals(pos)){
                     boolean ok=queue(l,town,inn,t,IntegerArgumentType.getInteger(c,"dish"),p.getUUID());
-                    p.displayClientMessage(Component.literal(ok?"第 "+t.number()+" 桌已下单。":"该桌已有待处理订单，或餐厅暂时满单。"),true);
+                    p.displayClientMessage(Component.literal(ok?"第 "+t.number()+" 桌已下单。":"暂不能下单：本桌有待处理订单、餐柜已满，或食材与燃料不足。"),true);
                     return ok?1:0;
                 }
                 return 0;
@@ -86,7 +108,7 @@ public final class InnService extends SavedData {
         var town=WantedWarrants.location(l,pos);var inn=site(l,town);
         if(inn==null)return;
         for(var t:inn.tables())if(t.menu().equals(pos)){
-            menuBook(l,t,lectern);p.openMenu(lectern);e.setCanceled(true);return;
+            menuBook(l,inn,t,lectern);p.openMenu(lectern);e.setCanceled(true);return;
         }
         if(inn.orders().equals(pos)){
             kitchenBook(l,inn,bank(l).kitchens.get(town),lectern);p.openMenu(lectern);e.setCanceled(true);
@@ -95,13 +117,19 @@ public final class InnService extends SavedData {
             p.openMenu(lectern);e.setCanceled(true);
         }
     }
-    private static void menuBook(ServerLevel l,CityFirstGenerator.InnTable t,LecternBlockEntity lectern){
+    private static void menuBook(ServerLevel l,CityFirstGenerator.InnSite inn,CityFirstGenerator.InnTable t,LecternBlockEntity lectern){
         var pos=t.menu();
+        var k=bank(l).kitchens.get(WantedWarrants.location(l,pos));
+        if(k==null)k=new Kitchen();
+        var pantry=l.getBlockEntity(inn.pantry());
+        var oven=l.getBlockEntity(inn.oven());
         MutableComponent page=Component.literal("今日菜单\n第 "+t.number()+" 桌\n\n").withStyle(ChatFormatting.DARK_RED);
         for(int i=0;i<MENU.size();i++){
             String cmd="/godone_order "+pos.getX()+" "+pos.getY()+" "+pos.getZ()+" "+i;
-            page.append(Component.literal(MENU.get(i).label+"  [点餐]\n").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
+            boolean available=pantry instanceof BarrelBlockEntity b&&oven instanceof FurnaceBlockEntity f&&canQueue(b,f.getItem(1),k,i);
+            if(available)page.append(Component.literal(MENU.get(i).label+"  [点餐]\n").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,cmd))));
+            else page.append(Component.literal(MENU.get(i).label+"  [暂缺]\n").withStyle(ChatFormatting.DARK_GRAY));
         }
         page.append(Component.literal("\n按落单顺序制作。\n出餐后到本桌餐柜取用。").withStyle(ChatFormatting.DARK_GRAY));
         book(l,pos,lectern,"第 "+t.number()+" 桌 · 菜单",List.of(page));
@@ -143,7 +171,7 @@ public final class InnService extends SavedData {
            !(l.getBlockEntity(inn.oven()) instanceof FurnaceBlockEntity oven))return;
         var data=bank(l);var k=data.kitchens.computeIfAbsent(town,ignored->new Kitchen());
         for(var table:inn.tables())if(l.getBlockEntity(table.menu()) instanceof LecternBlockEntity menu&&menu.getBook().isEmpty())
-            menuBook(l,table,menu);
+            menuBook(l,inn,table,menu);
         if(l.getBlockEntity(inn.orders()) instanceof LecternBlockEntity list&&
            (list.getBook().isEmpty()||!Objects.equals(k.printed,Objects.hash(k.active,k.queue))))
             kitchenBook(l,inn,k,list);
@@ -180,7 +208,8 @@ public final class InnService extends SavedData {
             cook.setItemInHand(InteractionHand.MAIN_HAND,oven.removeItem(2,1));oven.setChanged();return;
         }
         if(k.active!=0||!oven.getItem(0).isEmpty()||!oven.getItem(2).isEmpty()||!cook.getMainHandItem().isEmpty())return;
-        int raw=find(pantry,dish.raw),fuel=find(pantry,Items.COAL);
+        int raw=find(pantry,dish.raw),fuel=find(pantry,Items.CHARCOAL);
+        if(fuel<0)fuel=find(pantry,Items.COAL);
         if(raw<0||oven.getItem(1).isEmpty()&&fuel<0)return;
         oven.setItem(0,pantry.removeItem(raw,1));
         if(oven.getItem(1).isEmpty())oven.setItem(1,pantry.removeItem(fuel,1));
