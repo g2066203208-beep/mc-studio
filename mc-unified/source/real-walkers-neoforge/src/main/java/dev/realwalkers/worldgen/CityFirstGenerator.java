@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,5).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,6).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,5);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,6);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -322,7 +322,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         boolean edge=sides!=0;
         if(revision>=5&&edge){
             for(int face:new int[]{1,2,4,8})
-                if((sides&face)!=0)curtain(c,a,face,gate,seed,profile.palette());
+                if((sides&face)!=0)curtain(c,a,face,gate,seed,profile.palette(),revision);
         }
         if(revision>=4&&edge){
             int face=ClaimCityLayout.monumentalFace(a.claim,c.getPos().x,c.getPos().z);
@@ -424,7 +424,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                 case 3->Blocks.POLISHED_ANDESITE;case 4->Blocks.COBBLESTONE;default->Blocks.STONE_BRICKS;};
         };
     }
-    private static void curtain(ChunkAccess chunk,City city,int face,int gate,long seed,int palette){
+    private static void curtain(ChunkAccess chunk,City city,int face,int gate,long seed,int palette,int revision){
         var pos=chunk.getPos();
         boolean alongX=(face&12)!=0,reverse=(face&10)!=0;
         int start=alongX?pos.getMinBlockX():pos.getMinBlockZ();
@@ -444,7 +444,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                 int x=alongX?u:xd,z=alongX?xd:u;
                 for(int h=1;h<=towerRise+2;h++){
                     boolean buttress=(pier<=1&&Math.abs(along-center)>25);
-                    int outside=h<=4||buttress&&h<=rise-5||h==rise-4?0:1;
+                    int outside=h<=4||buttress&&h<=rise-5||h==rise-4||revision>=6&&h==rise?0:1;
                     int inside=h<=4||buttress&&h<=rise-6?7:6;
                     boolean body=depth>=outside&&depth<=inside&&h<=rise;
                     boolean towerBody=tower&&h<=towerRise&&depth<=(dist<=3?11:9);
