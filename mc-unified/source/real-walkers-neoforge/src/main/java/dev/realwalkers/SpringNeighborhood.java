@@ -35,11 +35,12 @@ public final class SpringNeighborhood extends SavedData {
   if(db.issued.size()>=4+marketStaff)return;
   var ag=g.agriculture(l.getSeed(),CITY).orElse(null);var market=g.marketSite(l.getSeed(),CITY).orElse(null);
   var inn=g.innSite(l.getSeed(),CITY).orElse(null);
-  if(ag==null||market==null||inn==null)return;
-  var granary=ag.granary();var warehouse=near(l,granary,2);
-  if(warehouse==null||!(l.getBlockEntity(granary) instanceof BarrelBlockEntity))return;
-  var foods=new ArrayList<Job>();var field=ag.fields();var used=new HashSet<BlockPos>();
-  for(int n=0;n<2;n++){
+  if(market==null)return;
+  var granary=ag==null?null:ag.granary();
+  var warehouse=granary!=null&&l.hasChunkAt(granary)&&l.getBlockEntity(granary) instanceof BarrelBlockEntity?near(l,granary,2):null;
+  var foods=new ArrayList<Job>();var used=new HashSet<BlockPos>();
+  for(int n=0;warehouse!=null&&n<2;n++){
+   var field=ag.fields();
    var crops=new LinkedHashSet<BlockPos>();BlockPos stand=null;
    for(var current:BlockPos.withinManhattan(field,31,0,31)){
     if(stand!=null)break;
@@ -56,7 +57,6 @@ public final class SpringNeighborhood extends SavedData {
    foods.add(new Job("grain-"+n,"麦田农工",TownResidentDay.Role.FARMER,stand,granary,granary,warehouse,List.copyOf(crops).subList(0,Math.min(20,crops.size()))));
   }
   var center=market.entrance().relative(market.inward(),12);
-  BlockPos bakerTable=null;
   for(var raw:BlockPos.withinManhattan(center,18,0,18)){
    var table=raw.immutable();
    if(!l.hasChunkAt(table)||!l.getBlockState(table).is(Blocks.CRAFTING_TABLE)||!inTown(l,table))continue;
@@ -65,16 +65,15 @@ public final class SpringNeighborhood extends SavedData {
    for(var s:BlockPos.withinManhattan(table,5,0,5))if(table.distManhattan(s)<=5&&l.hasChunkAt(s)&&l.getBlockEntity(s) instanceof BarrelBlockEntity){bin=s.immutable();break;}
    if(bin==null)continue;
    var delivery=near(l,bin,1);if(delivery==null)continue;
-   bakerTable=table;
    foods.add(new Job("bread","市集面包师",TownResidentDay.Role.TRADESPERSON,work,bin,bin,delivery,List.of()));
-   foods.add(new Job("wheat-haul","粮仓送麦伙计",TownResidentDay.Role.PORTER,delivery,granary,bin,warehouse,List.of()));
+   if(warehouse!=null)foods.add(new Job("wheat-haul","粮仓送麦伙计",TownResidentDay.Role.PORTER,delivery,granary,bin,warehouse,List.of()));
    break;
   }
   // Evenly staffed fronts, with separate real beds. Never fabricate stock or displace a player plot.
-  if(bakerTable!=null&&marketStaff>0){
+  if(marketStaff>0){
    var fronts=new ArrayList<>(workplaces);
-   var bakery=bakerTable;
-   fronts.removeIf(p->p.table().equals(bakery));
+   // Keep stable stall IDs across chunk loading; a participating baker can share the room.
+   // Place the merchant at the front, leaving the baker's adjacent workbench free.
    for(int i=0;i<marketStaff;i++){
     var shop=fronts.get(((2*i+1)*fronts.size())/(2*marketStaff));
     if(!CityPatrols.walkable(l,shop.counter())||!CityPatrols.walkable(l,shop.stockStand())||
@@ -89,7 +88,7 @@ public final class SpringNeighborhood extends SavedData {
   var usedChunks=new HashSet<ChunkPos>();
   for(var bed:reserved)usedChunks.add(new ChunkPos(bed));
   var beds=g.homeBeds(l.getSeed(),CITY);
-  var lunch=near(l,inn.door(),4);if(lunch==null)return;
+  var lunch=inn==null?null:near(l,inn.door(),4);
   for(var j:foods){
    if(db.issued.contains(j.key()))continue;
    var homes=beds.stream().filter(b->!usedChunks.contains(new ChunkPos(b))&&
@@ -103,7 +102,7 @@ public final class SpringNeighborhood extends SavedData {
     if(l.getEntity(w.getUUID())!=null)continue;
     w.assignSocial(CITY,"reserved");w.setPersistenceRequired();
     w.setCustomName(Component.literal(j.name()));w.getPersistentData().putBoolean("GodoneSpringResident",true);
-    var meal=j.role()==TownResidentDay.Role.PORTER?warehouse:lunch;
+    var meal=j.role()==TownResidentDay.Role.PORTER?warehouse:lunch!=null?lunch:home.spawn();
     if(!l.noCollision(w,w.getBoundingBox())||!TownResidentDay.bind(l,w,new TownResidentDay.Assignment(CITY,j.role(),bed,home.spawn(),j.work(),meal,j.rest(),j.crop(),j.supply(),j.delivery())))continue;
     if(!l.addFreshEntity(w)){TownChunkRoster.releaseHome(l,w.getUUID());continue;}
     db.issued.add(j.key());db.setDirty();
