@@ -97,7 +97,7 @@ final class ClaimCityLayout {
             return hall.portChunk(x,z)?new Parcel(Use.HALL,hall.dx(),hall.dz()):new Parcel(Use.HALL,0,0);
         if(street(c,x,z,seed,faction,revision))return new Parcel(Use.STREET,0,0);
         if(revision>=19&&publicSites!=null){
-            var food=publicSites.food(seed,faction);
+            var food=publicSites.food(seed,faction,revision>=20);
             var here=new net.minecraft.world.level.ChunkPos(x,z);
             boolean farm=food.farm(here);
             if(farm||food.ranch(here)){

@@ -12,7 +12,7 @@ import static dev.realwalkers.worldgen.ClaimCityLayout.*;
 
 /** Inner-wall food belt. No arterial, civic site, wall, or foreign block is repurposed. */
 final class FoodDistrict {
-    record District(List<ChunkPos> fields,List<ChunkPos> paddocks,int fieldFront,int stockFront){
+    record District(List<ChunkPos> fields,List<ChunkPos> paddocks,int fieldFront,int stockFront,boolean broad){
         boolean farm(ChunkPos p){return fields.contains(p);}
         boolean ranch(ChunkPos p){return paddocks.contains(p);}
     }
@@ -30,8 +30,45 @@ final class FoodDistrict {
         int extent=c.size()>=400?20:c.size()>=220?12:7;
         var farm=pick(c,p,seed,faction,Set.of(),extent);
         var stock=pick(c,p,seed^0x8735d90aL,faction,new HashSet<>(farm),Math.max(5,extent-4));
-        return new District(farm,stock,front(p,farm),front(p,stock));
+        return new District(farm,stock,front(p,farm),front(p,stock),false);
     }
+    static District expand(Claim c,OldTownRoadPlan p,District old){
+        if(old.fields.isEmpty()||old.paddocks.isEmpty())return old;
+        var east=old.fields.getFirst();
+        var west=old.paddocks.getFirst();
+        boolean useX=Math.abs(east.x-west.x)>=Math.abs(east.z-west.z);
+        var field=grow(c,p,old.fields,new HashSet<>(old.paddocks),east,west,useX,88);
+        var ranch=grow(c,p,old.paddocks,new HashSet<>(field),west,east,useX,72);
+        return new District(field,ranch,old.fieldFront,old.stockFront,true);
+    }
+    private static List<ChunkPos> grow(Claim c,OldTownRoadPlan p,List<ChunkPos> start,Set<ChunkPos> forbidden,
+             ChunkPos anchor,ChunkPos competitor,boolean useX,int size){
+        int midX=(anchor.x+competitor.x)/2,midZ=(anchor.z+competitor.z)/2;
+        int side=useX?Integer.signum(anchor.x-competitor.x):Integer.signum(anchor.z-competitor.z);
+        var ranked=new PriorityQueue<>(Comparator.comparingInt((ChunkPos q)->{
+            int dx=q.x-anchor.x,dz=q.z-anchor.z;
+            int cross=useX?q.x-midX:q.z-midZ;
+            return 6*Math.max(0,-side*cross)+2*Math.abs(dx)+2*Math.abs(dz)+
+                Math.max(0,Math.abs(dx)+Math.abs(dz)-12)+Math.max(0,Math.abs(dx)+Math.abs(dz)-18);
+        }).thenComparingLong(ChunkPos::toLong));
+        var visited=new HashSet<ChunkPos>();var used=new LinkedHashSet<>(start);
+        ranked.addAll(start);visited.addAll(start);
+        while(used.size()<size&&!ranked.isEmpty()){
+            var q=ranked.remove();
+            if(open(c,p,q.x,q.z,3))used.add(q);
+            for(int f:DIRS){
+                var next=new ChunkPos(q.x+dx(f),q.z+dz(f));
+                if(forbidden.contains(next)||!c.owns(next.x,next.z)||edge(c,next.x,next.z)!=0)continue;
+                if((p.road(next.x,next.z)||open(c,p,next.x,next.z,3))&&visited.add(next))ranked.add(next);
+            }
+        }
+        return List.copyOf(used);
+    }
+    private static int kind(District d,ChunkPos p,long seed){
+        if(!d.broad)return (d.fields.indexOf(p)+(int)Math.floorMod(seed,3))%5;
+        return (int)Math.floorMod(Math.floorDiv(p.x,3)+2L*Math.floorDiv(p.z,6)+Math.floorMod(seed,5),5);
+    }
+    private static int penStride(District d){return d.broad?8:3;}
     private static int front(OldTownRoadPlan p,List<ChunkPos> q){
         if(!q.isEmpty()){
             var at=q.getFirst();for(int f:DIRS)if(p.road(at.x+dx(f),at.z+dz(f)))return f;
@@ -72,9 +109,9 @@ final class FoodDistrict {
         var f=d.fields.getFirst();var r=d.paddocks.getFirst();
         var pens=new ArrayList<CityFirstGenerator.Pen>();
         for(int i=0;i<d.paddocks.size();i++){
-            if(i%3!=0)continue;
+            if(i%penStride(d)!=0)continue;
             var q=d.paddocks.get(i);
-            pens.add(new CityFirstGenerator.Pen(new BlockPos(q.getMinBlockX()+9,y+1,q.getMinBlockZ()+9),(i/3)%3));
+            pens.add(new CityFirstGenerator.Pen(new BlockPos(q.getMinBlockX()+9,y+1,q.getMinBlockZ()+9),(i/penStride(d))%3));
         }
         return new CityFirstGenerator.AgricultureSite(new BlockPos(f.getMinBlockX()+4,y+1,f.getMinBlockZ()+4),
             new BlockPos(f.getMinBlockX()+9,y+1,f.getMinBlockZ()+9),new BlockPos(r.getMinBlockX()+8,y+1,r.getMinBlockZ()+8),
@@ -83,13 +120,13 @@ final class FoodDistrict {
     static CityFirstGenerator.FoodRoute route(District d,OldTownRoadPlan town,long seed,int y){
         if(d.fields.isEmpty()||town.inn==null)return null;
         var root=d.fields.getFirst();
-        var patch=d.fields.stream().filter(q->(d.fields.indexOf(q)+Math.floorMod(seed,3))%5==3)
+        var patch=d.fields.stream().filter(q->kind(d,q,seed)==3)
             .min(Comparator.comparingInt(q->Math.abs(q.x-root.x)+Math.abs(q.z-root.z))).orElse(null);
         if(patch==null)return null;
         var crops=new ArrayList<BlockPos>();
         for(int v=2;v<=13;v++)for(int u:new int[]{3,6,8,9,10,11,13})
             crops.add(new BlockPos(patch.getMinBlockX()+u,y+1,patch.getMinBlockZ()+v));
-        var fieldTrail=path(patch,root,q->d.fields.contains(q),y);
+        var fieldTrail=path(patch,root,q->d.fields.contains(q)||d.broad&&town.road(q.x,q.z),y);
         var hotel=town.inn;
         var start=new ChunkPos(root.x+dx(d.fieldFront),root.z+dz(d.fieldFront));
         int portX=hotel.facing()==WEST?hotel.x()-1:hotel.facing()==EAST?hotel.x()+2:hotel.x()+hotel.port();
@@ -133,7 +170,10 @@ final class FoodDistrict {
         int ix=lots.indexOf(cp);
         if(ix<0)return;
         int gateAt=ix==0?(field?d.fieldFront:d.stockFront):SOUTH;
-        int crop=(ix+(int)Math.floorMod(seed,3))%5;
+        int crop=field?kind(d,cp,seed):0;
+        boolean pen=ix%penStride(d)==0, broadField=d.broad&&field&&ix!=0, broadRanch=d.broad&&!field&&!pen;
+        boolean west=!lots.contains(new ChunkPos(cp.x-1,cp.z)),east=!lots.contains(new ChunkPos(cp.x+1,cp.z));
+        boolean north=!lots.contains(new ChunkPos(cp.x,cp.z-1)),south=!lots.contains(new ChunkPos(cp.x,cp.z+1));
         Block planted=crop<3?Blocks.WHEAT:crop==3?Blocks.POTATOES:Blocks.CARROTS;
         for(int v=0;v<16;v++)for(int u=0;u<16;u++){
             int x=cp.getMinBlockX()+u,z=cp.getMinBlockZ()+v;
@@ -141,7 +181,13 @@ final class FoodDistrict {
             boolean edgeGap=(gateAt==WEST&&u==1||gateAt==EAST&&u==14)&&v==8||
                 (gateAt==NORTH&&v==1||gateAt==SOUTH&&v==14)&&u==8;
             boolean road=(gateAt==WEST||gateAt==EAST?v==8:u==8);
-            if(u==0||u==15||v==0||v==15||road){
+            boolean edge=u==0&&west||u==15&&east||v==0&&north||v==15&&south;
+            boolean verge=broadField?
+                edge||Math.floorMod(z,32)==0||Math.floorMod(x,48)==0||
+                (u>=7&&u<=9&&v>=7&&v<=9)||v==7&&u>=3&&u<=13:
+                broadRanch?edge||Math.floorMod(z,48)==0||Math.floorMod(x,48)==0:
+                u==0||u==15||v==0||v==15||road;
+            if(verge){
                 put(c,x,y,z,((u+v)&3)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT);
             }
             if(field){
@@ -156,20 +202,23 @@ final class FoodDistrict {
                     if(u==5&&v==5)put(c,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
                     continue;
                 }
-                if(u<=1||u>=14||v<=1||v>=14||road)continue;
-                if(u==5||u==12){put(c,x,y,z,Blocks.WATER);continue;}
+                if(broadField?verge:(u<=1||u>=14||v<=1||v>=14||road))continue;
+                if(broadField?Math.floorMod(x,9)==4:u==5||u==12){put(c,x,y,z,Blocks.WATER);continue;}
                 put(c,x,y,z,Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));
                 int age=3+(int)Math.floorMod(style(seed,x,z,faction),5);
                 put(c,x,y+1,z,planted.defaultBlockState().setValue(CropBlock.AGE,age));
             }else{
-                if(outer){
-                    if(edgeGap)put(c,x,y+1,z,Blocks.OAK_FENCE_GATE.defaultBlockState()
-                        .setValue(FenceGateBlock.FACING,gateAt==WEST||gateAt==EAST?Direction.EAST:Direction.SOUTH));
+                if(broadRanch?edge:outer){
+                    boolean runX=broadRanch?v==0&&north||v==15&&south:v==1||v==14;
+                    boolean runZ=broadRanch?u==0&&west||u==15&&east:u==1||u==14;
+                    boolean broadGate=broadRanch&&ix%7==2&&(runX&&u==8||runZ&&v==8);
+                    if(broadGate||edgeGap&&!broadRanch)put(c,x,y+1,z,Blocks.OAK_FENCE_GATE.defaultBlockState()
+                        .setValue(FenceGateBlock.FACING,runX?Direction.SOUTH:Direction.EAST));
                     else put(c,x,y+1,z,Blocks.OAK_FENCE.defaultBlockState()
-                        .setValue(FenceBlock.EAST,v==1||v==14).setValue(FenceBlock.WEST,v==1||v==14)
-                        .setValue(FenceBlock.NORTH,u==1||u==14).setValue(FenceBlock.SOUTH,u==1||u==14));
+                        .setValue(FenceBlock.EAST,runX).setValue(FenceBlock.WEST,runX)
+                        .setValue(FenceBlock.NORTH,runZ).setValue(FenceBlock.SOUTH,runZ));
                 }
-                if(u>=3&&u<=7&&v>=3&&v<=6){
+                if((!broadRanch||ix%11==0)&&u>=3&&u<=7&&v>=3&&v<=6){
                     if((u==3||u==7)&&(v==3||v==6))for(int j=1;j<=3;j++)put(c,x,y+j,z,Blocks.SPRUCE_FENCE);
                     put(c,x,y+4,z,Blocks.SPRUCE_SLAB);
                     if(u==5&&v==4)put(c,x,y+1,z,Blocks.HAY_BLOCK);
