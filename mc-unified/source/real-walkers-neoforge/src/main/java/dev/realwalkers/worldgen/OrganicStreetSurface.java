@@ -25,8 +25,10 @@ final class OrganicStreetSurface {
             if(!road&&c.owns(x,z)){
                 var lot=parcel(c,x,z,seed,faction,revision);
                 walk=lot.faceX()==cx-x&&lot.faceZ()==cz-z&&switch(lot.use()){case HOME,HALL,CHAPEL,PRECINCT,MARKET,INN,FARM,RANCH->true;default->false;};
-                farmTrack=walk&&revision>=21&&lot.use()==CityFirstLayout.Use.FARM&&
-                    OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true).food(seed,faction,true).broad();
+                if(walk&&revision>=21&&lot.use()==CityFirstLayout.Use.FARM){
+                    var field=OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true).food(seed,faction,true);
+                    farmTrack=field.broad()&&(revision<22||field.fields().getFirst().x==x&&field.fields().getFirst().z==z);
+                }
                 market=walk&&revision>=16&&lot.use()==CityFirstLayout.Use.MARKET;
             }
             if(!road&&!walk)continue;

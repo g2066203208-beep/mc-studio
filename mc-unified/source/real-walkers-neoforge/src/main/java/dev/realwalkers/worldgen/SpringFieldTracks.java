@@ -9,10 +9,36 @@ final class SpringFieldTracks {
     private static final int[] FACES={NORTH,SOUTH,WEST,EAST};
     private final Map<ChunkPos,Integer> trunks=new HashMap<>(), branches=new HashMap<>(), ports=new HashMap<>();
     private final Set<ChunkPos> yards=new HashSet<>();
+    private final boolean quiet;
 
     SpringFieldTracks(FoodDistrict.District district,OldTownRoadPlan town,long seed){
+        this(district,town,seed,false);
+    }
+    SpringFieldTracks(FoodDistrict.District district,OldTownRoadPlan town,long seed,boolean quiet){
+        this.quiet=quiet;
         var fields=district.fields();
         if(fields.isEmpty())return;
+        if(quiet){
+            // The warehouse already has a town road. Give it an apron, not a duplicate road along the walls.
+            var root=fields.getFirst();
+            ports.put(root,district.fieldFront());
+            trunks.put(root,district.fieldFront());
+            // Just enough field-edge access to step off the public street. Leave the broad crop blocks whole.
+            var entrances=new ArrayList<>(fields);
+            entrances.removeIf(q->q.equals(root)||front(town,q)==0||
+                Math.abs(q.x-root.x)+Math.abs(q.z-root.z)<4||
+                Arrays.stream(FACES).filter(face->district.farm(next(q,face))).count()<2);
+            entrances.sort(Comparator.comparingLong(q->style(seed^0x6b7d011L,q.x,q.z,0)));
+            for(var q:entrances){
+                if(ports.size()>=4)break;
+                if(ports.keySet().stream().noneMatch(other->Math.abs(q.x-other.x)+Math.abs(q.z-other.z)<5)){
+                    int side=front(town,q);
+                    ports.put(q,side);
+                    branches.put(q,side);
+                }
+            }
+            return;
+        }
         var remaining=new HashSet<>(fields);
         for(var first:fields){
             if(!remaining.contains(first))continue;
@@ -77,6 +103,7 @@ final class SpringFieldTracks {
             q=p;
         }
     }
+    boolean quiet(){return quiet;}
     int port(ChunkPos p){return ports.getOrDefault(p,0);}
     int trunk(ChunkPos p){return trunks.getOrDefault(p,0);}
     int branch(ChunkPos p){return branches.getOrDefault(p,0);}
@@ -93,6 +120,26 @@ final class SpringFieldTracks {
         var cells=new byte[256];
         int shift=(int)Math.floorMod(style(seed,p.x,p.z,0),3)-1;
         int cx=8+shift,cz=granary?10:8-shift;
+        if(quiet){
+            int face=port(p);
+            if(face!=0){
+                boolean ew=(face&3)!=0,negative=face==WEST||face==NORTH;
+                int length=granary?(ew?11:9):7;
+                for(int i=0;i<=length;i++){
+                    int along=negative?i:15-i;
+                    int across=8+(i>=4?Integer.signum(shift):0)+(granary&&ew&&i>=8?1:0);
+                    int half=granary?(i<2?2:i<7?1:2):i<2?1:0;
+                    for(int j=-half;j<=half;j++)fill(cells,ew?along:across+j,ew?across+j:along,granary?3:1);
+                }
+                if(granary)for(int z=6;z<=10;z++)for(int x=5;x<=9;x++)fill(cells,x,z,2);
+                else{
+                    int endpoint=negative?length:15-length;
+                    for(int a=4;a<=11;a++)fill(cells,ew?endpoint:a,ew?a:endpoint,1);
+                }
+            }
+            if(workerPad)for(int z=7;z<=9;z++)for(int x=7;x<=9;x++)fill(cells,x,z,1);
+            return cells;
+        }
         for(int face:FACES){
             boolean main=(trunk(p)&face)!=0;
             if(!main&&(branch(p)&face)==0)continue;

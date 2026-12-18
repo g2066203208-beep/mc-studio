@@ -13,7 +13,7 @@ public final class SpringFieldTracksCheck {
    var food=roads.food(seed,0,true);var lanes=roads.fieldTracks(seed,0);
    var root=food.fields().getFirst();
    if(lanes.port(root)!=food.fieldFront())throw new AssertionError("Granary must connect to original town road");
-   var route=FoodDistrict.route(food,roads,seed,75,true);
+   var route=FoodDistrict.route(food,roads,seed,75,21);
    if(route==null||route.cropTargets().size()<12)throw new AssertionError("No potato patch after paving");
    int haul=0,small=0,walk=0,ports=0;
    for(var p:food.fields()){
@@ -44,6 +44,23 @@ public final class SpringFieldTracksCheck {
    }
    if(haul<300||walk<100||ports<1||(haul+small+walk)>food.fields().size()*256*.23)
     throw new AssertionError("Roads overwhelm the fields or don't serve them "+seed);
+   var quiet=roads.fieldTracks(seed,0,true);
+   int paved=0,entries=0,wagonPlots=0;
+   for(var lot:food.fields()){
+     var mask=quiet.surface(lot,seed,lot.equals(root),false);
+     int face=quiet.port(lot);
+     if(face!=0){
+       entries++;
+       if(!roads.road(lot.x+FoodDistrict.dx(face),lot.z+FoodDistrict.dz(face)))throw new AssertionError("Isolated track");
+     }
+     if(quiet.trunk(lot)!=0)wagonPlots++;
+     for(byte v:mask)if(v!=0)paved++;
+   }
+   if(wagonPlots!=1||entries<2||entries>4||paved*12>haul+small+walk)
+      throw new AssertionError("Crop-first tracks must be small and tied to the street: "+seed+" "+entries+" "+paved);
+   var newRoute=FoodDistrict.route(food,roads,seed,75,22);
+   if(newRoute==null||newRoute.cropTargets().size()<12)throw new AssertionError("Crop-first removed the crop supply.");
+   System.out.println("SPRING_CROP_FIRST seed="+seed+" previousTrackBlocks="+(haul+small+walk)+" newTrackBlocks="+paved+" entrances="+entries);
    System.out.println("FIELD_TRACK_PASS seed="+seed+" cart="+haul+" spur="+small+" foot="+walk+" ports="+ports+" wheatBelt="+food.fields().size());
    if(seed==177361){
     for(int z=town.minZ();z<=town.maxZ();z++){

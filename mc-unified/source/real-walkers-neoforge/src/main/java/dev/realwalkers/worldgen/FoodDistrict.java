@@ -118,16 +118,16 @@ final class FoodDistrict {
             List.copyOf(pens),d.fields.size(),d.paddocks.size());
     }
     static CityFirstGenerator.FoodRoute route(District d,OldTownRoadPlan town,long seed,int y){
-        return route(d,town,seed,y,false);
+        return route(d,town,seed,y,20);
     }
-    static CityFirstGenerator.FoodRoute route(District d,OldTownRoadPlan town,long seed,int y,boolean tracks){
+    static CityFirstGenerator.FoodRoute route(District d,OldTownRoadPlan town,long seed,int y,int revision){
         if(d.fields.isEmpty()||town.inn==null)return null;
         var root=d.fields.getFirst();
         var patch=d.fields.stream().filter(q->kind(d,q,seed)==3)
             .min(Comparator.comparingInt(q->Math.abs(q.x-root.x)+Math.abs(q.z-root.z))).orElse(null);
         if(patch==null)return null;
         var crops=new ArrayList<BlockPos>();
-        var surface=tracks&&d.broad?town.fieldTracks(seed,0).surface(patch,seed,patch.equals(root),true):null;
+        var surface=revision>=21&&d.broad?town.fieldTracks(seed,0,revision>=22).surface(patch,seed,patch.equals(root),true):null;
         for(int v=2;v<=13;v++)for(int u:new int[]{3,6,8,9,10,11,13}){
             if(surface!=null&&(surface[v*16+u]!=0||channel(d,patch,u)||patch.equals(root)&&u>=2&&u<=8&&v<=6))continue;
             crops.add(new BlockPos(patch.getMinBlockX()+u,y+1,patch.getMinBlockZ()+v));
@@ -221,17 +221,26 @@ final class FoodDistrict {
                             put(c,x,y,z,Blocks.SPRUCE_PLANKS);
                         }else{
                             long wear=style(seed,x,z,faction);
-                            var material=rank==1?((wear&3)==0?Blocks.GRASS_BLOCK:Blocks.DIRT_PATH)
-                                : (wear&15)==0?Blocks.GRAVEL:(wear&3)==0?Blocks.COARSE_DIRT:Blocks.PACKED_MUD;
+                            var material=tracks.quiet()?
+                                (rank==1?((wear&3)==0?Blocks.GRASS_BLOCK:Blocks.DIRT_PATH):
+                                    ((wear&7)==0?Blocks.COARSE_DIRT:Blocks.PACKED_MUD)):
+                                rank==1?((wear&3)==0?Blocks.GRASS_BLOCK:Blocks.DIRT_PATH)
+                                    : (wear&15)==0?Blocks.GRAVEL:(wear&3)==0?Blocks.COARSE_DIRT:Blocks.PACKED_MUD;
                             put(c,x,y,z,material);
                         }
                         continue;
                     }
-                    if(edge)continue;
+                    if(edge||tracks.quiet()&&ix==0&&(u<=1||u>=14||v<=1||v>=14))continue;
                 }else if(broadField?verge:(u<=1||u>=14||v<=1||v>=14||road))continue;
                 if(channel(d,cp,u)){put(c,x,y,z,Blocks.WATER);continue;}
                 put(c,x,y,z,Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));
                 int age=3+(int)Math.floorMod(style(seed,x,z,faction),5);
+                if(tracks!=null&&tracks.quiet()){
+                    // Neighbouring crop rows ripen together instead of speckling a field by block.
+                    long band=style(seed,Math.floorDiv(x,9),Math.floorDiv(z,24),faction);
+                    age=5+(int)Math.floorMod(band,3);
+                    if(planted==Blocks.WHEAT&&age==5)age=7;
+                }
                 put(c,x,y+1,z,planted.defaultBlockState().setValue(CropBlock.AGE,age));
             }else{
                 if(broadRanch?edge:outer){

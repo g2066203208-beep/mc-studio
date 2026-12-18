@@ -27,8 +27,15 @@ final class OldTownRoadPlan {
         return wideFood;
     }
 
-    private SpringFieldTracks springTracks;
+    private SpringFieldTracks springTracks, quietSpringTracks;
     SpringFieldTracks fieldTracks(long seed,int faction){
+        return fieldTracks(seed,faction,false);
+    }
+    SpringFieldTracks fieldTracks(long seed,int faction,boolean quiet){
+        if(quiet){
+            if(quietSpringTracks==null)quietSpringTracks=new SpringFieldTracks(food(seed,faction,true),this,seed,true);
+            return quietSpringTracks;
+        }
         if(springTracks==null)springTracks=new SpringFieldTracks(food(seed,faction,true),this,seed);
         return springTracks;
     }
