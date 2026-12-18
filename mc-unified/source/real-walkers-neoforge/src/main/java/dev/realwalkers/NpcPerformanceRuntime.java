@@ -32,7 +32,9 @@ public final class NpcPerformanceRuntime {
   else if(NpcPhysicalShopping.ownsMotion(w)){pool=SHOP;mood=CALM;}
   else if(NpcShelfRestock.ownsMotion(w)||TownResidentDay.ownsMotion(w)){pool=WORK;mood=CALM;}
   if(w.getHealth()<w.getMaxHealth()*.6f){pool=SICK;mood=TIRED;}
-  else if(NpcDisposition.value(w,audience)>=35)mood=CONCERNED;
+  else if(SettlementMap.get(l).settlementAt(w.chunkPosition()).map(town ->
+      TownReputation.standing(TownReputation.publicStanding(l,town,audience.getUUID()),
+        TownReputation.personalStanding(l,town,w.getUUID(),audience.getUUID()))<=-35).orElse(false))mood=CONCERNED;
   if(pool==IDLE&&(w.getDeltaMovement().horizontalDistanceSqr()>.006||rnd.nextInt(4)!=0))return;
   var main=pool[rnd.nextInt(pool.length)];int rhythm=rnd.nextInt(10);
   play(w,main,mood,rhythm);

@@ -40,7 +40,7 @@ public final class RoadsideWantedBoard extends SavedData {
   var graph=TerritoryHundredRuntime.roadNetwork(l.getServer()).orElse(null);
   String local=WantedWarrants.location(l,p);
   if(local.isEmpty())local=claims.stream().filter(c->claimDistance(c,p)<=NEAR*NEAR)
-    .min(Comparator.<TerritoryHundredPlan.Claim>comparingInt(c->claimDistance(c,p)).thenComparing(TerritoryHundredPlan.Claim::id))
+    .min(Comparator.<TerritoryHundredPlan.Claim>comparingLong(c->claimDistance(c,p)).thenComparing(TerritoryHundredPlan.Claim::id))
     .map(TerritoryHundredPlan.Claim::id).orElse("");
   if(local.isEmpty())return Set.of();
   Set<String> connected=new HashSet<>();connected.add(local);
@@ -51,7 +51,7 @@ public final class RoadsideWantedBoard extends SavedData {
   String home=local;
   Set<String> near=new HashSet<>();near.add(home);
   claims.stream().filter(c->!c.id().equals(home)&&connected.contains(c.id())&&claimDistance(c,p)<=NEAR*NEAR)
-    .sorted(Comparator.<TerritoryHundredPlan.Claim>comparingInt(c->claimDistance(c,p)).thenComparing(TerritoryHundredPlan.Claim::id))
+    .sorted(Comparator.<TerritoryHundredPlan.Claim>comparingLong(c->claimDistance(c,p)).thenComparing(TerritoryHundredPlan.Claim::id))
     .limit(4).forEach(c->near.add(c.id()));
   return near;
  }
