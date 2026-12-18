@@ -41,3 +41,13 @@
 - [MineColonies 官方 Medieval Spruce 旅馆蓝图](https://github.com/ldtteam/minecolonies/tree/version/main/src/main/resources/blueprints/minecolonies/medievalspruce/fundamentals)：实际下载并读过一到三级的原始数据，三档外框同为 13×20×15。God One 借鉴固定地块与关键落点，不移植格式和资产。
 - [Dungeons and Taverns](https://modrinth.com/mod/dungeons-and-taverns/) 1.21.1 数据包：检查了入口、院子、主屋、储料、长凳与商车的原始 NBT。它把模块放到不同连接点。God One 据此区分住客通道与后勤通道，将后门对准空的工作巷而非炉身。
 - R38 的 InnWalkContract 直接查实际生成的公共过道、客房走廊、卸货通道和九桌菜单/餐柜，客房床还要检查方块实体。严格验收可失败并报对应位置；普通生成只报问题。阶段升级只验证房屋使用条件，NPC 全流程另测。
+
+### Spring City road finishes (R40)
+
+References for design, not copied assets:
+- [MineColonies Colonial road blueprint inventory](https://github.com/ldtteam/minecolonies/tree/7e5256af423a6f4ab4193441d9a82154ace0f5d6/src/main/resources/blueprints/minecolonies/colonial/infrastructure/roads) separately names corners, junctions, intersections, straight links, gradual slopes and steep stairs, each with variants. The category separation is useful; their stair modules are not our wagon approaches.
+- [MineColonies pathfinding documentation](https://minecolonies.com/wiki/systems/pathing/) distinguishes navigation and waypoints from road finishes. Likewise keep ours tied to the underlying road mask, not the palette.
+
+God One's first pass preserves the existing rank-4/3/2/1 masks and doorway links. The main road and the plaza get different stone/brick treatments, side streets use cobble, and access lanes use earth/gravel. Gate approaches interleave stone and earth over distance instead of switching on one straight line. The sampler uses world coordinates across chunk seams and places only full floor blocks, leaving the existing width, profile and light locations unchanged. Pre-R40 saves retain their encoded revision.
+
+Acceptance: compare the prior/new road mask byte-for-byte, sample the generated pavement and clearance at the gate, review actual client images, then drive a loaded wagon both ways before labeling the wagon route tested. Bridge geometry and regional connector rerouting are separate from this surface pass.

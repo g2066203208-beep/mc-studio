@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,FamilyHomestead.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,ChunmingStreetFinish.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,FamilyHomestead.REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,ChunmingStreetFinish.REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -550,7 +550,12 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                 target=Math.clamp(target,chunk.getMinBuildHeight()+12,chunk.getMaxBuildHeight()-20);
                 grade(chunk,wx,wz,top,target,false);
                 capVoid(chunk,wx,wz,target);
-                if(pave)put(chunk,wx,target,wz,run<=12?stone(CityFirstLayout.profile(city.faction).palette()):Blocks.COARSE_DIRT);
+                if(pave) {
+                    int lateral=Math.abs((alongX?wz:wx)-(alongX?centerZ:centerX));
+                    put(chunk,wx,target,wz,revision>=ChunmingStreetFinish.REVISION&&architecture(city)
+                        ?ChunmingStreetFinish.gateApproach(region.getSeed(),wx,wz,run,lateral)
+                        :run<=12?stone(CityFirstLayout.profile(city.faction).palette()):Blocks.COARSE_DIRT);
+                }
             }
         }
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
@@ -787,7 +792,9 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             int type=mask[z*16+x];
             if(type==0)continue;
             long s=ClaimCityLayout.style(seed,p.getMinBlockX()+x,p.getMinBlockZ()+z,palette);
-            Block material=switch(type){
+            Block material=revision>=ChunmingStreetFinish.REVISION&&"realm_001".equals(city.town)
+                ?ChunmingStreetFinish.paving(seed,p.getMinBlockX()+x,p.getMinBlockZ()+z,type,ChunmingStreetFinish.verge(mask,x,z),square)
+                :switch(type){
                 case 4->(s&15)==0?masonry(palette,3):stone(palette);
                 case 3->revision>=17?((s&7)==0?Blocks.ANDESITE:Blocks.COBBLESTONE):
                     (s&15)==0?masonry(palette,3):stone(palette);
