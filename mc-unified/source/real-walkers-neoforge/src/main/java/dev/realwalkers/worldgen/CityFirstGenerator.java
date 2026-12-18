@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,ForestryYard.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,TimberInn.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,ForestryYard.REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,TimberInn.REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -183,7 +183,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         var city=atlas(seed).towns.get(town);
         if(city==null)return Optional.empty();
         var p=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).inn;
-        return p==null?Optional.empty():Optional.of(CityInn.pins(p,city.floor));
+        return p==null?Optional.empty():Optional.of(renovatedInn(city)?TimberInn.pins(p,city.floor):CityInn.pins(p,city.floor));
     }
     public record Pen(BlockPos center,int species){}
     public record ForestryPins(BlockPos entry,BlockPos saw,BlockPos stock,BlockPos stack,Direction outward){}
@@ -468,7 +468,10 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         }
         else if(revision>=18&&lot.use()==CityFirstLayout.Use.INN){
             var inn=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).inn;
-            if(inn!=null)CityInn.build(chunk,inn,city.floor,CityFirstLayout.profile(city.faction).palette(),architecture(city),secureArchitecture(city),districtArchitecture(city));
+            if(inn!=null){
+                if(renovatedInn(city))TimberInn.build(chunk,inn,city.floor);
+                else CityInn.build(chunk,inn,city.floor,CityFirstLayout.profile(city.faction).palette(),architecture(city),secureArchitecture(city),districtArchitecture(city));
+            }
         }
         else if(revision>=16&&lot.use()==CityFirstLayout.Use.MARKET){
             var market=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).market;
@@ -486,6 +489,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(secureArchitecture(city))ArchitectureChecks.check(chunk,city.floor,lot,DenseTownFabric.rows(u,v,lot,revision));
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
     }
+    private boolean renovatedInn(City city){return revision>=TimberInn.REVISION&&architecture(city);}
     private boolean districtArchitecture(City city){return revision>=CivicArchitecture.DISTRICT_REVISION&&architecture(city);}
     private boolean secureArchitecture(City city){return revision>=ArchitectureChecks.REVISION&&architecture(city);}
     private boolean architecture(City city){return revision>=ResidentialArchitecture.REVISION&&"realm_001".equals(city.town);}
