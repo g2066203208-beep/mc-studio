@@ -21,16 +21,18 @@ final class OrganicStreetSurface {
             boolean road=(gate&face)!=0||street(c,x,z,seed,faction,revision);
             boolean main=road&&(revision>=9?
                 (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14,revision>=16).trunk(cx,cz,face):(ew?v==0:u==0));
-            boolean walk=false,market=false;
+            boolean walk=false,market=false,farmTrack=false;
             if(!road&&c.owns(x,z)){
                 var lot=parcel(c,x,z,seed,faction,revision);
                 walk=lot.faceX()==cx-x&&lot.faceZ()==cz-z&&switch(lot.use()){case HOME,HALL,CHAPEL,PRECINCT,MARKET,INN,FARM,RANCH->true;default->false;};
+                farmTrack=walk&&revision>=21&&lot.use()==CityFirstLayout.Use.FARM&&
+                    OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true).food(seed,faction,true).broad();
                 market=walk&&revision>=16&&lot.use()==CityFirstLayout.Use.MARKET;
             }
             if(!road&&!walk)continue;
             long shared=style(seed^(ew?0x71597a1L:0x2183be9L),Math.min(cx,x),Math.min(cz,z),faction);
             int end=main?7:walk?8:5+(int)Math.floorMod(shared,6L);
-            int rank=revision<17?(main?3:road?2:1):main||market?4:walk?1:
+            int rank=revision<17?(main?3:road?2:1):main||market?4:farmTrack?2:walk?1:
                 OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true).streetRank(cx,cz,face);
             int width=revision<17?(main||market?5:walk?1:2+(int)(shared&1)):
                 switch(rank){case 4->5;case 3->3;case 2->2;default->1;};

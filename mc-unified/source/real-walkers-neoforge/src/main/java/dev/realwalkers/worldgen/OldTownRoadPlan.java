@@ -27,6 +27,12 @@ final class OldTownRoadPlan {
         return wideFood;
     }
 
+    private SpringFieldTracks springTracks;
+    SpringFieldTracks fieldTracks(long seed,int faction){
+        if(springTracks==null)springTracks=new SpringFieldTracks(food(seed,faction,true),this,seed);
+        return springTracks;
+    }
+
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction){return forClaim(c,seed,faction,false);}
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction,boolean civic){
         return forClaim(c,seed,faction,civic,false);

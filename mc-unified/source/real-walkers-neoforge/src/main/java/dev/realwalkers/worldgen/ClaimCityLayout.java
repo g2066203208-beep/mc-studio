@@ -103,6 +103,7 @@ final class ClaimCityLayout {
             if(farm||food.ranch(here)){
                 var list=farm?food.fields():food.paddocks();
                 int face=list.getFirst().equals(here)?(farm?food.fieldFront():food.stockFront()):0;
+                if(farm&&food.broad()&&revision>=21)face=publicSites.fieldTracks(seed,faction).port(here);
                 return new Parcel(farm?Use.FARM:Use.RANCH,FoodDistrict.dx(face),FoodDistrict.dz(face));
             }
         }

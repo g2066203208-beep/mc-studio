@@ -118,14 +118,20 @@ final class FoodDistrict {
             List.copyOf(pens),d.fields.size(),d.paddocks.size());
     }
     static CityFirstGenerator.FoodRoute route(District d,OldTownRoadPlan town,long seed,int y){
+        return route(d,town,seed,y,false);
+    }
+    static CityFirstGenerator.FoodRoute route(District d,OldTownRoadPlan town,long seed,int y,boolean tracks){
         if(d.fields.isEmpty()||town.inn==null)return null;
         var root=d.fields.getFirst();
         var patch=d.fields.stream().filter(q->kind(d,q,seed)==3)
             .min(Comparator.comparingInt(q->Math.abs(q.x-root.x)+Math.abs(q.z-root.z))).orElse(null);
         if(patch==null)return null;
         var crops=new ArrayList<BlockPos>();
-        for(int v=2;v<=13;v++)for(int u:new int[]{3,6,8,9,10,11,13})
+        var surface=tracks&&d.broad?town.fieldTracks(seed,0).surface(patch,seed,patch.equals(root),true):null;
+        for(int v=2;v<=13;v++)for(int u:new int[]{3,6,8,9,10,11,13}){
+            if(surface!=null&&(surface[v*16+u]!=0||channel(d,patch,u)||patch.equals(root)&&u>=2&&u<=8&&v<=6))continue;
             crops.add(new BlockPos(patch.getMinBlockX()+u,y+1,patch.getMinBlockZ()+v));
+        }
         var fieldTrail=path(patch,root,q->d.fields.contains(q)||d.broad&&town.road(q.x,q.z),y);
         var hotel=town.inn;
         var start=new ChunkPos(root.x+dx(d.fieldFront),root.z+dz(d.fieldFront));
@@ -164,11 +170,15 @@ final class FoodDistrict {
         }
         return List.of();
     }
-    static void build(ChunkAccess c,District d,int y,long seed,int faction){
+    private static boolean channel(District d,ChunkPos p,int u){
+        return d.broad&&!p.equals(d.fields.getFirst())?Math.floorMod(p.getMinBlockX()+u,9)==4:u==5||u==12;
+    }
+    static void build(ChunkAccess c,District d,int y,long seed,int faction,SpringFieldTracks tracks){
         var cp=c.getPos();boolean field=d.farm(cp);
         var lots=field?d.fields:d.paddocks;
         int ix=lots.indexOf(cp);
         if(ix<0)return;
+        var surface=field&&tracks!=null?tracks.surface(cp,seed,ix==0,cropPatch(d,cp,seed)):null;
         int gateAt=ix==0?(field?d.fieldFront:d.stockFront):SOUTH;
         int crop=field?kind(d,cp,seed):0;
         boolean pen=ix%penStride(d)==0, broadField=d.broad&&field&&ix!=0, broadRanch=d.broad&&!field&&!pen;
@@ -187,7 +197,7 @@ final class FoodDistrict {
                 (u>=7&&u<=9&&v>=7&&v<=9)||v==7&&u>=3&&u<=13:
                 broadRanch?edge||Math.floorMod(z,48)==0||Math.floorMod(x,48)==0:
                 u==0||u==15||v==0||v==15||road;
-            if(verge){
+            if(surface==null&&verge){
                 put(c,x,y,z,((u+v)&3)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT);
             }
             if(field){
@@ -202,8 +212,24 @@ final class FoodDistrict {
                     if(u==5&&v==5)put(c,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
                     continue;
                 }
-                if(broadField?verge:(u<=1||u>=14||v<=1||v>=14||road))continue;
-                if(broadField?Math.floorMod(x,9)==4:u==5||u==12){put(c,x,y,z,Blocks.WATER);continue;}
+                if(surface!=null){
+                    int rank=surface[v*16+u];
+                    if(rank!=0){
+                        // Short timber crossings over channels; keep water visible on both sides.
+                        if(channel(d,cp,u)&&(rank==1||u>0&&u<15&&surface[v*16+u-1]>0&&surface[v*16+u+1]>0)){
+                            put(c,x,y-1,z,Blocks.WATER);
+                            put(c,x,y,z,Blocks.SPRUCE_PLANKS);
+                        }else{
+                            long wear=style(seed,x,z,faction);
+                            var material=rank==1?((wear&3)==0?Blocks.GRASS_BLOCK:Blocks.DIRT_PATH)
+                                : (wear&15)==0?Blocks.GRAVEL:(wear&3)==0?Blocks.COARSE_DIRT:Blocks.PACKED_MUD;
+                            put(c,x,y,z,material);
+                        }
+                        continue;
+                    }
+                    if(edge)continue;
+                }else if(broadField?verge:(u<=1||u>=14||v<=1||v>=14||road))continue;
+                if(channel(d,cp,u)){put(c,x,y,z,Blocks.WATER);continue;}
                 put(c,x,y,z,Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));
                 int age=3+(int)Math.floorMod(style(seed,x,z,faction),5);
                 put(c,x,y+1,z,planted.defaultBlockState().setValue(CropBlock.AGE,age));
@@ -226,6 +252,11 @@ final class FoodDistrict {
                 }
             }
         }
+    }
+    private static boolean cropPatch(District d,ChunkPos p,long seed){
+        var root=d.fields.getFirst();
+        return d.fields.stream().filter(q->kind(d,q,seed)==3)
+            .min(Comparator.comparingInt(q->Math.abs(q.x-root.x)+Math.abs(q.z-root.z))).filter(p::equals).isPresent();
     }
     private static void defer(ChunkAccess c,int x,int y,int z){var n=new CompoundTag();n.putString("id","DUMMY");n.putInt("x",x);n.putInt("y",y);n.putInt("z",z);c.setBlockEntityNbt(n);}
     private static void put(ChunkAccess c,int x,int y,int z,Block b){put(c,x,y,z,b.defaultBlockState());}
