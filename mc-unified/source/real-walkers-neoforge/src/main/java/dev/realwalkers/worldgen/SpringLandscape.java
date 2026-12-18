@@ -20,7 +20,9 @@ final class SpringLandscape {
     }
     final Basin pond,forest;
     private final int townward;
-    SpringLandscape(Claim claim,long seed,BiPredicate<Integer,Integer> artery){
+    private final boolean mature;
+    SpringLandscape(Claim claim,long seed,BiPredicate<Integer,Integer> artery,boolean mature){
+        this.mature=mature;
         pond=fit(claim,seed,artery,null,true);
         townward=pond==null||Math.abs(claim.centerZ()-pond.z)<4?1:Integer.signum(claim.centerZ()-pond.z);
         forest=fit(claim,seed^0x1b940L,artery,pond,false);
@@ -102,13 +104,14 @@ final class SpringLandscape {
                 long s=style(forest.seed,gx,gz,0);
                 int x=gx*7+2+(int)Math.floorMod(s,4),z=gz*7+2+(int)Math.floorMod(s>>>10,4);
                 if(forest.shape(x,z)>1.07||(s&7)==0)continue;
-                int stem=ground(x,z,floor);int h=5+(int)Math.floorMod(s>>>8,4), crown=stem+h;
+                int stem=ground(x,z,floor);int h=mature?(Math.floorMod(s>>>16,5)==0?8:12+(int)Math.floorMod(s>>>8,8)):5+(int)Math.floorMod(s>>>8,4), crown=stem+h;
                 boolean birch=(s&3)==0;
                 for(int a=x-3;a<=x+3;a++)for(int b=z-3;b<=z+3;b++){
                     if(a<x0||a>=x0+16||b<z0||b>=z0+16||!forest.owns(a>>4,b>>4))continue;
                     int d=Math.abs(a-x)+Math.abs(b-z);
-                    for(int y=crown-2;y<=crown+1;y++){
-                        int limit=y==crown+1?2:y==crown-2?3:4;
+                    for(int y=crown-(mature?4:2);y<=crown+(mature?2:1);y++){
+                        int rel=y-crown;
+                        int limit=mature?(rel>=2?1:rel==1||rel==-4?3:5):y==crown+1?2:y==crown-2?3:4;
                         if(d<=limit&&c.getBlockState(new BlockPos(a,y,b)).isAir()){
                             var leaves=birch?Blocks.BIRCH_LEAVES:Blocks.OAK_LEAVES;
                             c.setBlockState(new BlockPos(a,y,b),leaves.defaultBlockState()

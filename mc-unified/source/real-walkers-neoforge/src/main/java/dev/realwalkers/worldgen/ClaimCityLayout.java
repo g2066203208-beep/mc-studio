@@ -121,6 +121,10 @@ final class ClaimCityLayout {
         boolean center=Math.max(Math.abs(u),Math.abs(v))<=4;
         int keep=center?8:profile(faction).gardenDenominator()+2;
         boolean garden=Math.floorMod(revision>=4?style(seed,u+c.centerX(),v+c.centerZ(),faction):seed^u*9137L^v*3617L^faction*71L,keep)<profile(faction).gardenNumerator();
+        if(revision>=25&&(dx!=0||dz!=0)){
+            boolean inner=Math.abs(u)+Math.abs(v)<=13&&Math.max(Math.abs(u),Math.abs(v))<=8;
+            if(inner)garden=garden&&Math.floorMod(style(seed^0x48d32d5L,x,z,faction),5L)==0;
+        }
         if(revision>=12&&DenseTownFabric.compact(u,v)){
             // Preserve some close-in greens, and all non-fronting terrain; no filling hills indiscriminately.
             garden=garden&&Math.floorMod(style(seed^0x4e37c1dL,x,z,faction),3L)==0;

@@ -9,7 +9,7 @@ final class OldTownRoadPlan {
     private record Pt(int x,int z){
         Pt plus(int x,int z){return new Pt(this.x+x,this.z+z);}
     }
-    private record Memo(Claim claim,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,boolean scenic,OldTownRoadPlan plan){}
+    private record Memo(Claim claim,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,boolean scenic,boolean mature,OldTownRoadPlan plan){}
     private static final ThreadLocal<Memo> CACHE=new ThreadLocal<>();
     private final Set<Pt> streets=new HashSet<>();
     private final Map<Pt,Integer> artery=new HashMap<>(), collector=new HashMap<>();
@@ -58,9 +58,9 @@ final class OldTownRoadPlan {
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,int revision){
         boolean scenic=revision>=24&&c.id().equals("realm_001")&&c.size()>=350;
         Memo m=CACHE.get();
-        if(m!=null&&m.claim==c&&m.seed==seed&&m.faction==faction&&m.civic==civic&&m.worship==worship&&m.justice==justice&&m.trade==trade&&m.scenic==scenic)return m.plan;
-        var p=new OldTownRoadPlan(c,seed,faction,civic,worship,justice,trade,scenic);
-        CACHE.set(new Memo(c,seed,faction,civic,worship,justice,trade,scenic,p));
+        if(m!=null&&m.claim==c&&m.seed==seed&&m.faction==faction&&m.civic==civic&&m.worship==worship&&m.justice==justice&&m.trade==trade&&m.scenic==scenic&&m.mature==(revision>=25))return m.plan;
+        var p=new OldTownRoadPlan(c,seed,faction,civic,worship,justice,trade,scenic,revision>=25);
+        CACHE.set(new Memo(c,seed,faction,civic,worship,justice,trade,scenic,revision>=25,p));
         return p;
     }
     boolean road(int x,int z){return streets.contains(new Pt(x,z));}
@@ -70,7 +70,7 @@ final class OldTownRoadPlan {
         if((artery.getOrDefault(pt,0)&face)!=0)return 4;
         return (collector.getOrDefault(pt,0)&face)!=0?3:2;
     }
-    private OldTownRoadPlan(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,boolean scenic){
+    private OldTownRoadPlan(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,boolean scenic,boolean mature){
         claim=c;salt=style(seed,c.centerX(),c.centerZ(),faction);
         Pt plaza=new Pt(c.centerX()>>4,c.centerZ()>>4);
         Pt[] ends={new Pt(c.minX(),plaza.z),new Pt(c.maxX(),plaza.z),
@@ -101,7 +101,7 @@ final class OldTownRoadPlan {
         }
         lay(path,true);
         mains.set(side,path);
-        landscape=scenic?new SpringLandscape(c,seed,(x,z)->artery.containsKey(new Pt(x,z))):null;
+        landscape=scenic?new SpringLandscape(c,seed,(x,z)->artery.containsKey(new Pt(x,z)),mature):null;
         // Short links and cul-de-sacs leave large uncut blocks for yards, groves and gardens.
         for(int ix=0;ix<2;ix++)for(int iz=2;iz<4;iz++){
             var a=mains.get(ix);var b=mains.get(iz);

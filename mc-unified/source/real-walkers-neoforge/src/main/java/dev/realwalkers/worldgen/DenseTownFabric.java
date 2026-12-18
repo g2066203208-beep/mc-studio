@@ -17,6 +17,15 @@ final class DenseTownFabric {
     static boolean rows(int u,int v,CityFirstLayout.Parcel lot){
         return lot.use()==CityFirstLayout.Use.HOME&&compact(u,v)&&(lot.faceX()!=0||lot.faceZ()!=0);
     }
+    static boolean rows(int u,int v,CityFirstLayout.Parcel lot,int revision){
+        return rows(u,v,lot)||revision>=25&&Math.abs(u)+Math.abs(v)<=15&&Math.max(Math.abs(u),Math.abs(v))<=10&&
+            lot.use()==CityFirstLayout.Use.HOME&&(lot.faceX()!=0||lot.faceZ()!=0);
+    }
+    static BlockState pane(boolean alongX){
+        return Blocks.GLASS_PANE.defaultBlockState()
+            .setValue(IronBarsBlock.EAST,alongX).setValue(IronBarsBlock.WEST,alongX)
+            .setValue(IronBarsBlock.NORTH,!alongX).setValue(IronBarsBlock.SOUTH,!alongX);
+    }
     private static Direction towardStreet(CityFirstLayout.Parcel lot){
         return lot.faceX()<0?Direction.WEST:lot.faceX()>0?Direction.EAST:
             lot.faceZ()<0?Direction.NORTH:Direction.SOUTH;
@@ -27,7 +36,7 @@ final class DenseTownFabric {
         int u=bay==0?3:12,v=9;
         return new BlockPos(x+x(lot,u,v),y+1,z+z(lot,u,v));
     }
-    static void build(ChunkAccess chunk,int y,int palette,CityFirstLayout.Parcel lot,long worldSeed){
+    static void build(ChunkAccess chunk,int y,int palette,CityFirstLayout.Parcel lot,long worldSeed,boolean crafted){
         var cp=chunk.getPos();
         int x0=cp.getMinBlockX(),z0=cp.getMinBlockZ();
         long seed=style(worldSeed,cp.x,cp.z,palette);
@@ -62,6 +71,25 @@ final class DenseTownFabric {
                     boolean landing=h%5==0;
                     if(shell){
                         if(v==front&&u==entrance&&h<=2)continue;
+                        if(crafted){
+                            boolean facade=v==front||v==rear;
+                            boolean post=u==lo||u==hi;
+                            int within=h%5;
+                            int w=u-entrance;
+                            boolean tall=(k&32)!=0;
+                            boolean win=facade&&!post&&(
+                                h==2&&Math.abs(w)==2&&v==front||
+                                h>=6&&(within==2||within==3&&tall)&&
+                                   (tall?Math.abs(w)==1:w==0||w==1));
+                            boolean sill=facade&&!post&&h>=6&&within==1&&(tall?Math.abs(w)==1:w==0||w==1);
+                            boolean sash=facade&&!post&&tall&&h>=6&&within>=2&&within<=3&&w==0;
+                            boolean sideBrace=!facade&&(v==front+2||v==rear-2)&&
+                                (within==2||within==3||(within==1&&v==front+2));
+                            if(win)put(chunk,wx,y+h,wz,pane(lot.faceX()==0));
+                            else put(chunk,wx,y+h,wz,sill?Blocks.CHISELED_STONE_BRICKS:
+                                post||landing||sash||sideBrace?timber:h==1?wallBase:infill);
+                            continue;
+                        }
                         boolean glass=(v==rear||v==front)&&(u==entrance||u==entrance+1)&&
                             (h%5==2||h%5==3)&&!(h<=3&&u==entrance&&v==front);
                         boolean storefront=v==front&&h<=3&&h>=1&&Math.abs(u-entrance)==2;
@@ -78,7 +106,10 @@ final class DenseTownFabric {
                 for(int h=body+1;h<=body+pitch;h++)if(v==front||v==rear)put(chunk,wx,y+h,wz,infill);
                 Direction slope=u<=entrance?across:across.getOpposite();
                 put(chunk,wx,y+body+1+pitch,wz,ridge.defaultBlockState().setValue(StairBlock.FACING,slope));
-                if(v==front&&u==entrance)put(chunk,wx,y+4,wz,Blocks.SPRUCE_TRAPDOOR);
+                if(v==front&&u==entrance){
+                    if(crafted)put(chunk,wx,y+3,wz,timber);
+                    else put(chunk,wx,y+4,wz,Blocks.SPRUCE_TRAPDOOR);
+                }
             }
             int wx=x0+x(lot,entrance,front),wz=z0+z(lot,entrance,front);
             var door=Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING,out);
