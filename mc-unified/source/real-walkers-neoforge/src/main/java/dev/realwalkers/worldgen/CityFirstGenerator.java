@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,22).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,23).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,22);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,23);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -99,7 +99,8 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(revision>=2){
             var a=atlas(seed).chunks.get(pos.toLong());
             return a!=null&&(ClaimCityLayout.approach(a.claim,pos.x,pos.z)!=0||
-                a.claim.owns(pos.x,pos.z)&&ClaimCityLayout.parcel(a.claim,pos.x,pos.z,seed,a.faction,revision).use()!=CityFirstLayout.Use.GARDEN);
+                a.claim.owns(pos.x,pos.z)&&(ClaimCityLayout.parcel(a.claim,pos.x,pos.z,seed,a.faction,revision).use()!=CityFirstLayout.Use.GARDEN||
+                    reservedSale(seed,a,pos)));
         }
         var a=near(seed,pos,R+4);
         return a!=null&&(Math.max(Math.abs(pos.x-a.x),Math.abs(pos.z-a.z))<=R+1||
@@ -166,6 +167,43 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(city==null)return Optional.empty();
         var plan=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true);
         return Optional.ofNullable(FoodDistrict.route(plan.food(seed,city.faction,revision>=20),plan,seed,city.floor,revision));
+    }
+    public record SaleFrontage(ChunkPos chunk,Direction street){}
+    // Only unbuilt gaps next to actual housing; a field, civic lot, road or wall never enters the sale survey.
+    private record SaleKey(long seed,String town){}
+    private final Map<SaleKey,List<SaleFrontage>> saleSurvey=new java.util.concurrent.ConcurrentHashMap<>();
+    public List<SaleFrontage> saleFrontages(long seed,String town){
+        return saleSurvey.computeIfAbsent(new SaleKey(seed,town),k->findSaleFrontages(k.seed(),k.town()));
+    }
+    private boolean reservedSale(long seed,City city,ChunkPos p){
+        return revision>=23&&saleFrontages(seed,city.claim.id()).stream().anyMatch(f->f.chunk().equals(p));
+    }
+    private List<SaleFrontage> findSaleFrontages(long seed,String town){
+        var city=atlas(seed).towns.get(town);
+        if(city==null||revision<22)return List.of();
+        var c=city.claim;
+        var candidates=new ArrayList<SaleFrontage>();
+        for(int x=c.minX()+2;x<=c.maxX()-2;x++)for(int z=c.minZ()+2;z<=c.maxZ()-2;z++){
+            if(Math.abs(x-city.x)+Math.abs(z-city.z)<4)continue;
+            if(ClaimCityLayout.parcel(c,x,z,seed,city.faction,revision).use()!=CityFirstLayout.Use.GARDEN)continue;
+            boolean nearHomes=false;Direction front=null;
+            for(var dir:Direction.Plane.HORIZONTAL){
+                int nx=x+dir.getStepX(),nz=z+dir.getStepZ();
+                var use=ClaimCityLayout.parcel(c,nx,nz,seed,city.faction,revision).use();
+                if(use==CityFirstLayout.Use.HOME)nearHomes=true;
+                else if(use==CityFirstLayout.Use.STREET&&front==null)front=dir;
+            }
+            if(front==null)continue;
+            for(int dz=-3;dz<=3&&!nearHomes;dz++)for(int dx=-3;dx<=3;dx++){
+                if(Math.abs(dx)+Math.abs(dz)>3)continue;
+                if(ClaimCityLayout.parcel(c,x+dx,z+dz,seed,city.faction,revision).use()==CityFirstLayout.Use.HOME){
+                    nearHomes=true;break;
+                }
+            }
+            if(nearHomes)candidates.add(new SaleFrontage(new ChunkPos(x,z),front));
+        }
+        candidates.sort(Comparator.comparingInt(f->Math.abs(f.chunk().x-city.x)+Math.abs(f.chunk().z-city.z)));
+        return revision>=23?List.copyOf(candidates.subList(0,Math.min(2,candidates.size()))):List.copyOf(candidates);
     }
     public List<BlockPos> neighborhoodStreets(long seed,String town,BlockPos from,BlockPos to){
         var city=atlas(seed).towns.get(town);
@@ -279,6 +317,15 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         var lot=ClaimCityLayout.parcel(claim,cp.x,cp.z,region.getSeed(),city.faction,revision);
         int u=cp.x-city.x,v=cp.z-city.z;
         int edge=ClaimCityLayout.edge(claim,cp.x,cp.z),gate=ClaimCityLayout.gate(claim,cp.x,cp.z);
+        if(lot.use()==CityFirstLayout.Use.GARDEN&&reservedSale(region.getSeed(),city,cp)){
+            for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+                int wx=cp.getMinBlockX()+x,wz=cp.getMinBlockZ()+z;
+                grade(chunk,wx,wz,chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z),city.floor,true);
+                capVoid(chunk,wx,wz,city.floor);
+            }
+            Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
+            return;
+        }
         if(revision>=3&&(lot.use()==CityFirstLayout.Use.GARDEN||lot.use()==CityFirstLayout.Use.OUTSIDE)){
             blendClaimTerrain(region,rng,chunk,city,lot.use()==CityFirstLayout.Use.GARDEN);
             return;

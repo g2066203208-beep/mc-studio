@@ -73,6 +73,38 @@ public final class PlayerLandRegistry {
   if(access==null||prepare(l,cell,street,access.floor)==null||!apply(l,access.paving))return false;
   d.parcels.put(cell.toLong(),new Plot(town,street,Stage.OFFERED,null,0));d.setDirty();return true;
  }
+ /** A separate no-edit survey for procedurally generated cities. Bare residential gaps only. */
+ private static boolean offerGenerated(ServerLevel l,String town,ChunkPos c,Direction street){
+  if(!active(l)||!inTown(l,c,town)||reservedForPlayers(l,c)||HouseInspection.holdsListing(l,c)||
+      l.getChunkSource().getChunkNow(c.x,c.z)==null)return false;
+  for(int u=0;u<16;u++)for(int v=0;v<16;v++){
+   var at=ground(l,c.getMinBlockX()+u,c.getMinBlockZ()+v);
+   if(!safeNatural(l.getBlockState(at))||!clear(l.getBlockState(at.above()))||
+      !clear(l.getBlockState(at.above(2)))||l.getBlockEntity(at)!=null)return false;
+  }
+  if(prepare(l,c,street)==null)return false;
+  var d=data(l);
+  d.parcels.put(c.toLong(),new Plot(town,street,Stage.OFFERED,null,0));d.setDirty();
+  System.out.println("GODONE_GENERATED_LAND_OFFER town="+town+" chunk="+c+" front="+street);
+  return true;
+ }
+ private static final Map<ServerLevel,Map<String,List<dev.realwalkers.worldgen.CityFirstGenerator.SaleFrontage>>> GENERATED=
+     new WeakHashMap<>();
+ @SubscribeEvent public static void surveyNewCity(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
+  if(e.getServer().getTickCount()%120!=0)return;
+  var level=e.getServer().overworld();
+  if(!(level.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator g))return;
+  var seen=new HashSet<String>();
+  for(var player:level.players()){
+   var town=WantedWarrants.location(level,player.blockPosition());
+   if(town.isEmpty()||!seen.add(town))continue;
+   long slots=data(level).parcels.values().stream().filter(r->town.equals(r.town())).count();
+   if(slots>=4)continue;
+   var locations=GENERATED.computeIfAbsent(level,x->new HashMap<>())
+       .computeIfAbsent(town,key->g.saleFrontages(level.getSeed(),key));
+   for(var location:locations)if(offerGenerated(level,town,location.chunk(),location.street()))break;
+  }
+ }
  private static int roadY(ServerLevel l,ChunkPos c,Direction street){
   var next=new ChunkPos(c.x+street.getStepX(),c.z+street.getStepZ());
   if(l.getChunkSource().getChunkNow(next.x,next.z)==null)return Integer.MIN_VALUE;
@@ -81,9 +113,19 @@ public final class PlayerLandRegistry {
   x+=street==Direction.EAST?8:street==Direction.WEST?-9:0;z+=street==Direction.SOUTH?8:street==Direction.NORTH?-9:0;
   int h=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
   int floor=h-1;var b=l.getBlockState(new BlockPos(x,floor,z));if(b.is(Blocks.SNOW))b=l.getBlockState(new BlockPos(x,--floor,z));
-  return paved(b)?floor:Integer.MIN_VALUE;
+  if(frontageRoad(l,b))return floor;
+  if(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator)
+   for(int n=1;n<=7;n++){
+    var candidate=ground(l,x+n*street.getStepX(),z+n*street.getStepZ());
+    if(frontageRoad(l,l.getBlockState(candidate)))return candidate.getY();
+   }
+  return Integer.MIN_VALUE;
  }
  private static boolean paved(BlockState b){return b.is(Blocks.STONE_BRICKS)||b.is(Blocks.COBBLESTONE)||b.is(Blocks.POLISHED_ANDESITE);}
+ private static boolean frontageRoad(ServerLevel l,BlockState b){
+  return paved(b)||l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator&&
+      (b.is(Blocks.GRAVEL)||b.is(Blocks.ANDESITE));
+ }
  private static BlockPos ground(ServerLevel l,int x,int z){
   int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
   var p=new BlockPos(x,y,z);return l.getBlockState(p).is(Blocks.SNOW)?p.below():p;
