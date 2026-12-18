@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,FamilyHomestead.COURTYARD_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,NeighborhoodPocket.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,FamilyHomestead.COURTYARD_REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,NeighborhoodPocket.REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -392,6 +392,9 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         }
         if(revision>=3&&(lot.use()==CityFirstLayout.Use.GARDEN||lot.use()==CityFirstLayout.Use.OUTSIDE)){
             blendClaimTerrain(region,rng,chunk,city,lot.use()==CityFirstLayout.Use.GARDEN);
+            if(revision>=NeighborhoodPocket.REVISION&&architecture(city)&&lot.use()==CityFirstLayout.Use.GARDEN
+                &&NeighborhoodPocket.access(claim,cp.x,cp.z,region.getSeed(),city.faction,lot,revision))
+                NeighborhoodPocket.build(chunk,city.floor,lot);
             return;
         }
         if(lot.use()==CityFirstLayout.Use.GARDEN)return; // keep real grove/park terrain and ecology

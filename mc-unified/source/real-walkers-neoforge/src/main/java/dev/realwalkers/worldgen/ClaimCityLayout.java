@@ -135,6 +135,14 @@ final class ClaimCityLayout {
             var b=parcel(c,x-dz,z+dx,seed,faction,ChunmingStreetFinish.REVISION);
             garden=!(a.use()==Use.HOME&&b.use()==Use.HOME&&a.faceX()==dx&&b.faceX()==dx
                 &&a.faceZ()==dz&&b.faceZ()==dz);
+            if(garden&&revision>=NeighborhoodPocket.REVISION){
+                // Extend one existing frontage by at most one plot; never absorb large park interiors.
+                boolean left=a.use()==Use.HOME&&a.faceX()==dx&&a.faceZ()==dz;
+                boolean right=b.use()==Use.HOME&&b.faceX()==dx&&b.faceZ()==dz;
+                var flank=parcel(c,x-dx,z-dz,seed,faction,ChunmingStreetFinish.REVISION);
+                garden=!((left&&b.use()==Use.GARDEN||right&&a.use()==Use.GARDEN)&&flank.use()==Use.GARDEN);
+            }
+
         }
         var use=u==1&&v==1&&hall==null?Use.HALL:u==-1&&v==1&&market==null?Use.MARKET:
             dx==0&&dz==0||garden?Use.GARDEN:Use.HOME;
