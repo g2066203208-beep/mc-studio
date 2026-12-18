@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,4).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,5).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,4);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,5);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -320,11 +320,15 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         var use=lot.use();
         boolean cross=u==0&&v==0;
         boolean edge=sides!=0;
+        if(revision>=5&&edge){
+            for(int face:new int[]{1,2,4,8})
+                if((sides&face)!=0)curtain(c,a,face,gate,seed,profile.palette());
+        }
         if(revision>=4&&edge){
             int face=ClaimCityLayout.monumentalFace(a.claim,c.getPos().x,c.getPos().z);
-            if(face!=0)gatehouse(c,a,face,gate,stone,wood);
+            if(face!=0)gatehouse(c,a,face,gate,stone,wood,revision,seed);
         }
-        if(use==CityFirstLayout.Use.WALL||use==CityFirstLayout.Use.STREET&&edge){
+        if(revision<5&&(use==CityFirstLayout.Use.WALL||use==CityFirstLayout.Use.STREET&&edge)){
             for(int z=0;z<16;z++)for(int x=0;x<16;x++){
                 int wall=((sides&1)!=0&&x<=2?1:0)|((sides&2)!=0&&x>=13?2:0)|
                     ((sides&4)!=0&&z<=2?4:0)|((sides&8)!=0&&z>=13?8:0);
@@ -406,7 +410,59 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             }
         }
     }
-    private static void gatehouse(ChunkAccess c,City city,int face,int gate,Block stone,Block wood){
+    private static Block masonry(int palette,int course){
+        return switch(palette){
+            case 1->switch(course){case 1->Blocks.CRACKED_DEEPSLATE_BRICKS;case 2->Blocks.TUFF;
+                case 3->Blocks.POLISHED_ANDESITE;case 4->Blocks.COBBLED_DEEPSLATE;default->Blocks.DEEPSLATE_BRICKS;};
+            case 2->switch(course){case 1->Blocks.CHISELED_STONE_BRICKS;case 2->Blocks.MOSSY_STONE_BRICKS;
+                case 3->Blocks.POLISHED_DIORITE;case 4->Blocks.DIORITE;default->Blocks.STONE_BRICKS;};
+            case 3->switch(course){case 1->Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS;case 2->Blocks.BASALT;
+                case 3->Blocks.POLISHED_BLACKSTONE;case 4->Blocks.COBBLED_DEEPSLATE;default->Blocks.POLISHED_BLACKSTONE_BRICKS;};
+            case 4->switch(course){case 1->Blocks.TUFF_BRICKS;case 2->Blocks.MOSSY_COBBLESTONE;
+                case 3->Blocks.POLISHED_TUFF;case 4->Blocks.TUFF;default->Blocks.STONE_BRICKS;};
+            default->switch(course){case 1->Blocks.CRACKED_STONE_BRICKS;case 2->Blocks.MOSSY_STONE_BRICKS;
+                case 3->Blocks.POLISHED_ANDESITE;case 4->Blocks.COBBLESTONE;default->Blocks.STONE_BRICKS;};
+        };
+    }
+    private static void curtain(ChunkAccess chunk,City city,int face,int gate,long seed,int palette){
+        var pos=chunk.getPos();
+        boolean alongX=(face&12)!=0,reverse=(face&10)!=0;
+        int start=alongX?pos.getMinBlockX():pos.getMinBlockZ();
+        int center=(alongX?city.x:city.z)*16+7;
+        long seam=ClaimCityLayout.style(seed,city.x,city.z,face);
+        int size=city.claim.size();
+        for(int u=0;u<16;u++){
+            if((gate&face)!=0&&u>=2&&u<=12)continue;
+            int along=start+u;
+            int rise=MedievalCurtain.height(seam,along,size);
+            int dist=MedievalCurtain.towerDistance(seam,along,along-center);
+            int pier=Math.floorMod(along+(int)(seam&7),13);
+            boolean tower=dist<=5;
+            int towerRise=tower?rise+8+(dist<=3?3:0):rise;
+            for(int depth=0;depth<=11;depth++){
+                int xd=reverse?15-depth:depth;
+                int x=alongX?u:xd,z=alongX?xd:u;
+                for(int h=1;h<=towerRise+2;h++){
+                    boolean buttress=(pier<=1&&Math.abs(along-center)>25);
+                    int outside=h<=4||buttress&&h<=rise-5||h==rise-4?0:1;
+                    int inside=h<=4||buttress&&h<=rise-6?7:6;
+                    boolean body=depth>=outside&&depth<=inside&&h<=rise;
+                    boolean towerBody=tower&&h<=towerRise&&depth<=(dist<=3?11:9);
+                    boolean tooth=(Math.floorMod(along,5)<3);
+                    boolean merlon=h>rise&&h<=rise+2&&(depth==0||depth==6)&&tooth&&!tower;
+                    boolean towerMerlon=tower&&(h>towerRise)&&tooth&&(depth==0||depth==(dist<=3?11:9));
+                    if(!(body||towerBody||merlon||towerMerlon))continue;
+                    boolean narrowSlit=tower&&dist==0&&(depth<=3||depth>=8)&&
+                        (h==rise-6||h==rise-5||h==towerRise-6||h==towerRise-5);
+                    if(narrowSlit)continue;
+                    int course=h==rise-4||h==rise||tower&&h==towerRise-3?3:
+                        MedievalCurtain.course(seam,along,h,depth);
+                    put(chunk,pos.getMinBlockX()+x,city.floor+h,pos.getMinBlockZ()+z,masonry(palette,course));
+                }
+            }
+        }
+    }
+    private static void gatehouse(ChunkAccess c,City city,int face,int gate,Block stone,Block wood,int revision,long seed){
         var pos=c.getPos();
         boolean acrossX=(face&12)!=0,reverse=(face&(ClaimCityLayout.EAST|ClaimCityLayout.SOUTH))!=0;
         int offset=acrossX?pos.x-city.x:pos.z-city.z;
@@ -430,6 +486,11 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                 if(slit)continue;
                 Block material=h==height-3||h==opening+1?Blocks.POLISHED_ANDESITE:
                     h>height-5&&dist%5==0&&depth==0?wood:stone;
+                if(revision>=5&&!(h>height-5&&dist%5==0&&depth==0)){
+                    int course=h==height-3||h==opening+1||clear>0&&h==clear+1?3:
+                        MedievalCurtain.course(seed+face*263L,lateral,h,depth);
+                    material=masonry(CityFirstLayout.profile(city.faction).palette(),course);
+                }
                 put(c,pos.getMinBlockX()+x,city.floor+h,pos.getMinBlockZ()+z,material);
             }
         }
