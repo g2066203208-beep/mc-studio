@@ -75,7 +75,8 @@ final class MarketCourt {
         int u=b.x+(b.facing==2?along:b.facing==1?b.w-1-in:in),v=b.z+(b.facing==2?in:along);
         return new BlockPos(s.worldX(u,v),y,s.worldZ(u,v));
     }
-    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,long seed){
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,long seed){build(c,site,y,palette,seed,false);}
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,long seed,boolean crafted){
         int w=site.width(),mid=w/2,port=site.port()*16+8;
         var booths=layout(w);
         var wood=Blocks.STRIPPED_SPRUCE_WOOD;
@@ -116,7 +117,14 @@ final class MarketCourt {
                     if(entrance&&k<=2)continue;
                     boolean pane=in==0&&k==2&&Math.abs(along-door)==1;
                     var plaster=(b.hue&1)==0?Blocks.CALCITE:Blocks.WHITE_TERRACOTTA;
-                    put(c,x,y+k,z,pane?Blocks.GLASS:corner||k==4?wood:k==1?Blocks.COBBLESTONE:plaster);
+                    if(!crafted)put(c,x,y+k,z,pane?Blocks.GLASS:corner||k==4?wood:k==1?Blocks.COBBLESTONE:plaster);
+                    else if(pane)put(c,x,y+k,z,DenseTownFabric.pane(face.getAxis()==Direction.Axis.Z));
+                    else {
+                        boolean jamb=in==0&&Math.abs(along-door)==1&&k==3;
+                        boolean sill=in==0&&Math.abs(along-door)==1&&k==1;
+                        Block frame=corner||k==4||jamb?wood:k==1?(sill?Blocks.POLISHED_ANDESITE:Blocks.TUFF_BRICKS):plaster;
+                        put(c,x,y+k,z,frame);
+                    }
                 }
                 if(entrance){
                     var s=Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING,in==0?face:face.getOpposite());
@@ -125,7 +133,16 @@ final class MarketCourt {
                 int pitch=Math.min(in,depth-1-in);
                 if(corner)for(int k=5;k<=4+pitch;k++)put(c,x,y+k,z,wood);
                 var roof=(b.hue&3)==1?Blocks.DARK_OAK_STAIRS:(b.hue&3)==2?Blocks.DEEPSLATE_TILE_STAIRS:Blocks.BRICK_STAIRS;
-                put(c,x,y+5+pitch,z,roof.defaultBlockState().setValue(StairBlock.FACING,in<depth/2?face.getOpposite():face));
+                var slope=in<depth/2?face.getOpposite():face;
+                int height=y+5+pitch;
+                if(crafted&&in*2>=depth-2&&in*2<=depth){
+                    var cap=roof==Blocks.DARK_OAK_STAIRS?Blocks.DARK_OAK_SLAB:roof==Blocks.BRICK_STAIRS?Blocks.BRICK_SLAB:Blocks.DEEPSLATE_TILE_SLAB;
+                    put(c,x,height,z,cap.defaultBlockState().setValue(SlabBlock.TYPE,net.minecraft.world.level.block.state.properties.SlabType.TOP));
+                }else put(c,x,height,z,roof.defaultBlockState().setValue(StairBlock.FACING,slope));
+                if(crafted&&(in==0||in==depth-1)&&along==door)
+                    put(c,x,y+3,z,Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,slope)
+                        .setValue(StairBlock.HALF,net.minecraft.world.level.block.state.properties.Half.TOP));
+                if(crafted&&corner&&(in==0||in==depth-1))put(c,x,y+4,z,Blocks.DARK_OAK_WOOD);
                 if(in==depth-2&&(along==1||along==longer-2))barrel(c,x,y+1,z);
                 if(in==1&&along==longer-2)put(c,x,y+1,z,Blocks.CRAFTING_TABLE);
                 if(in==0&&along==1)put(c,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
@@ -139,7 +156,13 @@ final class MarketCourt {
                 int arch=along==longer/2||along==(longer-1)/2?1:0;
                 var color=awnings[Math.floorMod(b.hue+palette,awnings.length)];
                 put(c,x,y+roof+arch,z,(along==0||along==longer-1)?Blocks.SPRUCE_SLAB:color);
-                if(in==0&&!end)put(c,x,y+roof-1,z,color);
+                if(in==0&&!end)put(c,x,y+roof-1,z,crafted&&along%2==0?Blocks.WHITE_WOOL:color);
+                if(crafted&&!end&&along%2==0)put(c,x,y+roof+arch,z,Blocks.WHITE_WOOL);
+                if(crafted&&end&&(in==0||in==depth-1)){
+                    put(c,x,y+1,z,Blocks.TUFF_BRICK_WALL);
+                    put(c,x,y+roof,z,Blocks.STRIPPED_SPRUCE_WOOD);
+                }
+                if(crafted&&end&&in==1)put(c,x,y+roof-1,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
             }
         }
     }

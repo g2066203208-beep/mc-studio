@@ -179,6 +179,9 @@ final class FoodDistrict {
         return d.broad&&!p.equals(d.fields.getFirst())?Math.floorMod(p.getMinBlockX()+u,9)==4:u==5||u==12;
     }
     static void build(ChunkAccess c,District d,int y,long seed,int faction,SpringFieldTracks tracks){
+        build(c,d,y,seed,faction,tracks,false);
+    }
+    static void build(ChunkAccess c,District d,int y,long seed,int faction,SpringFieldTracks tracks,boolean detailed){
         var cp=c.getPos();boolean field=d.farm(cp);
         var lots=field?d.fields:d.paddocks;
         int ix=lots.indexOf(cp);
@@ -208,6 +211,7 @@ final class FoodDistrict {
             if(field){
                 if(ix==0&&u>=2&&u<=8&&v>=2&&v<=6){
                     if(outer)continue;
+                    if(detailed){granary(c,x,y,z,u,v);continue;}
                     put(c,x,y,z,Blocks.STONE_BRICKS);
                     boolean wall=u==2||u==8||v==2||v==6;
                     boolean door=v==6&&u>=5&&u<=6;
@@ -259,12 +263,55 @@ final class FoodDistrict {
                         .setValue(FenceBlock.NORTH,runZ).setValue(FenceBlock.SOUTH,runZ));
                 }
                 if((!broadRanch||ix%11==0)&&u>=3&&u<=7&&v>=3&&v<=6){
+                    if(detailed){stockShelter(c,x,y,z,u,v);continue;}
                     if((u==3||u==7)&&(v==3||v==6))for(int j=1;j<=3;j++)put(c,x,y+j,z,Blocks.SPRUCE_FENCE);
                     put(c,x,y+4,z,Blocks.SPRUCE_SLAB);
                     if(u==5&&v==4)put(c,x,y+1,z,Blocks.HAY_BLOCK);
                     if(u==6&&v==4)put(c,x,y+1,z,Blocks.WATER_CAULDRON);
                 }
             }
+        }
+    }
+    // Keep the loading apron, food barrels and every crop/animal pin unchanged.
+    private static void granary(ChunkAccess c,int x,int y,int z,int u,int v){
+        boolean side=u==2||u==8, end=v==2||v==6, corner=side&&end;
+        boolean entry=v==6&&(u==5||u==6);
+        put(c,x,y,z,side||end?Blocks.TUFF_BRICKS:Blocks.SPRUCE_PLANKS);
+        if(side||end)for(int h=1;h<=3;h++){
+            if(entry&&h<3)continue;
+            boolean vent=h==2&&(side&&v==4||v==2&&(u==4||u==6));
+            put(c,x,y+h,z,vent?Blocks.SPRUCE_FENCE:corner||h==3?Blocks.STRIPPED_SPRUCE_WOOD:
+                h==1?Blocks.TUFF_BRICKS:Blocks.PACKED_MUD);
+        }
+        int pitch=Math.min(u-2,8-u);
+        if(end)for(int h=4;h<4+pitch;h++)
+            put(c,x,y+h,z,u==5?Blocks.STRIPPED_SPRUCE_WOOD:Blocks.CALCITE);
+        if(u==5)put(c,x,y+4+pitch,z,v==2||v==6?Blocks.DARK_OAK_SLAB:Blocks.BRICK_SLAB);
+        else put(c,x,y+4+pitch,z,(v==2||v==6?Blocks.DARK_OAK_STAIRS:Blocks.BRICK_STAIRS).defaultBlockState()
+            .setValue(StairBlock.FACING,u<5?Direction.EAST:Direction.WEST));
+        if(u>=4&&u<=6&&v==4){put(c,x,y+1,z,Blocks.BARREL);defer(c,x,y+1,z);}
+        if(u==5&&v==5){
+            put(c,x,y+4,z,Blocks.STRIPPED_SPRUCE_WOOD);
+            put(c,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
+        }
+    }
+    private static void stockShelter(ChunkAccess c,int x,int y,int z,int u,int v){
+        boolean jamb=u==3||u==7, end=v==3||v==6;
+        if(jamb&&end){
+            put(c,x,y+1,z,Blocks.TUFF_BRICKS);
+            put(c,x,y+2,z,Blocks.STRIPPED_SPRUCE_WOOD);
+            put(c,x,y+3,z,Blocks.STRIPPED_SPRUCE_WOOD);
+        }
+        if(jamb&&!end)put(c,x,y+3,z,Blocks.STRIPPED_SPRUCE_WOOD);
+        int pitch=Math.min(u-3,7-u);
+        if(u==5)put(c,x,y+4+pitch,z,Blocks.SPRUCE_SLAB);
+        else put(c,x,y+4+pitch,z,(end?Blocks.DARK_OAK_STAIRS:Blocks.SPRUCE_STAIRS).defaultBlockState()
+            .setValue(StairBlock.FACING,u<5?Direction.EAST:Direction.WEST));
+        if(v==4&&u==5)put(c,x,y+1,z,Blocks.HAY_BLOCK);
+        if(v==4&&u==6)put(c,x,y+1,z,Blocks.WATER_CAULDRON);
+        if(v==5&&u==5){
+            put(c,x,y+4,z,Blocks.STRIPPED_SPRUCE_WOOD);
+            put(c,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
         }
     }
     private static boolean cropPatch(District d,ChunkPos p,long seed){

@@ -42,7 +42,8 @@ final class CityInn {
             at(s,24,17,y+1),at(s,23,17,y+1),at(s,11,11,y+1),at(s,16,24,y+1),at(s,23,15,y+2),
             List.of(at(s,8,8,y+6),at(s,8,17,y+6),at(s,23,8,y+6),at(s,23,17,y+6)),List.copyOf(tables));
     }
-    static void build(ChunkAccess c,CivicHallSite site,int y,int palette){
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette){build(c,site,y,palette,false);}
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,boolean crafted){
         var cp=c.getPos();
         Direction out=switch(site.facing()){case WEST->Direction.WEST;case EAST->Direction.EAST;case NORTH->Direction.NORTH;default->Direction.SOUTH;};
         Direction in=out.getOpposite(), across=(site.facing()&12)!=0?Direction.EAST:Direction.SOUTH;
@@ -61,6 +62,13 @@ final class CityInn {
                     put(c,x,y+1,z,Blocks.COBBLESTONE_WALL);put(c,x,y+2,z,Blocks.LANTERN);
                 }
             }
+            if(crafted&&v==4&&u>=13&&u<=19){
+                put(c,x,y+4,z,Blocks.DARK_OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP));
+                if(u==13||u==19){
+                    put(c,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
+                    put(c,x,y+5,z,Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in));
+                }
+            }
             if(!shell)continue;
             boolean wall=u==4||u==27||v==5||v==21;
             put(c,x,y,z,wall?stone:Blocks.SPRUCE_PLANKS);
@@ -77,7 +85,17 @@ final class CityInn {
                 if(door&&h<=2)continue;
                 boolean pane=(v==5||v==21)?u%6==2||u%6==3:v%5==2||v%5==3;
                 boolean beam=h==5||h==10||((u==4||u==27)?v%5==0:u%6==0);
-                put(c,x,y+h,z,h==1?stone:beam?timber:pane&&(h==3||h==4||h==7||h==8)?Blocks.GLASS_PANE:panel);
+                if(!crafted)put(c,x,y+h,z,h==1?stone:beam?timber:pane&&(h==3||h==4||h==7||h==8)?Blocks.GLASS_PANE:panel);
+                else {
+                    boolean front=v==5||v==21;
+                    boolean corner=(u==4||u==27)&&front;
+                    boolean threshold=door&&h==3;
+                    boolean sill=pane&&(h==2||h==6);
+                    if(!beam&&pane&&(h==3||h==4||h==7||h==8)){
+                        Direction wallFace=front?out:across;
+                        put(c,x,y+h,z,DenseTownFabric.pane(wallFace.getAxis()==Direction.Axis.Z));
+                    }else put(c,x,y+h,z,threshold||sill?Blocks.POLISHED_ANDESITE:corner||beam?timber:h==1?stone:panel);
+                }
             }
             if(door){
                 var face=v==5?out:v==21?in:across;
@@ -86,7 +104,15 @@ final class CityInn {
             }
             int rise=Math.min(v-5,21-v),top=11+(rise+1)/2;
             if(u==4||u==27)for(int k=11;k<top;k++)put(c,x,y+k,z,panel);
-            put(c,x,y+top,z,roof.defaultBlockState().setValue(StairBlock.FACING,v<=13?in:out));
+            if(crafted&&v==13){
+                Block cap=roof==Blocks.DARK_OAK_STAIRS?Blocks.DARK_OAK_SLAB:Blocks.DEEPSLATE_TILE_SLAB;
+                put(c,x,y+top,z,cap.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP));
+            }else put(c,x,y+top,z,roof.defaultBlockState().setValue(StairBlock.FACING,v<=13?in:out));
+            if(crafted&&(u==8||u==9||u==10||u==22||u==23||u==24)&&v>=6&&v<=8){
+                int middle=u<16?9:23,riseWing=1-Math.abs(u-middle);
+                if(v==6)put(c,x,y+13,z,u==middle?DenseTownFabric.pane(out.getAxis()==Direction.Axis.Z):timber.defaultBlockState());
+                put(c,x,y+14+riseWing,z,Blocks.BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,u<=middle?across:across.getOpposite()));
+            }
             if(u==19&&v==8){put(c,x,y+1,z,Blocks.DARK_OAK_PLANKS);entity(c,x,y+2,z,Blocks.LECTERN);}
             if((u==7||u==10||u==13)&&(v==8||v==14||v==18)){
                 put(c,x,y+1,z,Blocks.DARK_OAK_PLANKS);entity(c,x,y+2,z,Blocks.LECTERN);
