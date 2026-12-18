@@ -62,7 +62,7 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return false;
         if(edge(c,x,z)!=0)return gate(c,x,z)!=0;
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
-        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13).road(x,z);
+        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14).road(x,z);
         if(revision>=8){
             if(u==0||v==0)return true;
             long district=style(seed,c.centerX(),c.centerZ(),faction);
@@ -79,9 +79,12 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return new Parcel(Use.OUTSIDE,0,0);
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
         if(u==0&&v==0)return new Parcel(Use.SQUARE,0,0);
-        var publicSites=revision>=10?OldTownRoadPlan.forClaim(c,seed,faction,true,revision>=13):null;
+        var publicSites=revision>=10?OldTownRoadPlan.forClaim(c,seed,faction,true,revision>=13,revision>=14):null;
         var hall=publicSites==null?null:publicSites.hall;
         var chapel=publicSites==null?null:publicSites.chapel;
+        var precinct=publicSites==null?null:publicSites.precinct;
+        if(precinct!=null&&PrecinctBuilding.covers(precinct,x,z))
+            return precinct.portChunk(x,z)?new Parcel(Use.PRECINCT,precinct.dx(),precinct.dz()):new Parcel(Use.PRECINCT,0,0);
         if(chapel!=null&&chapel.owns(x,z))
             return chapel.portChunk(x,z)?new Parcel(Use.CHAPEL,chapel.dx(),chapel.dz()):new Parcel(Use.CHAPEL,0,0);
         if(hall!=null&&hall.owns(x,z))

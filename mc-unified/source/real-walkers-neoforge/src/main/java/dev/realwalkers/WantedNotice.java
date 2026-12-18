@@ -32,6 +32,11 @@ public final class WantedNotice extends ItemFrame {
  static final ResourceLocation ID=ResourceLocation.fromNamespaceAndPath("realwalkers","wanted_notice");
  static EntityType<WantedNotice> TYPE;
  static Item NOTICE;
+ static final ResourceLocation AD_ID=ResourceLocation.fromNamespaceAndPath("realwalkers","street_advert");
+ static final ResourceLocation FLYER_ID=ResourceLocation.fromNamespaceAndPath("realwalkers","street_flyer");
+ static Item AD,FLYER;
+ static final EntityDataAccessor<String> LEAFLET=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
+ static final EntityDataAccessor<String> LEAFLET_TITLE=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
  static final EntityDataAccessor<String> CITY=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
  static final EntityDataAccessor<String> TARGET=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
  static final EntityDataAccessor<String> NAME=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.STRING);
@@ -48,14 +53,19 @@ public final class WantedNotice extends ItemFrame {
  static final EntityDataAccessor<Boolean> DEMO=SynchedEntityData.defineId(WantedNotice.class,EntityDataSerializers.BOOLEAN);
  @SubscribeEvent public static void register(RegisterEvent e){
   e.register(Registries.ENTITY_TYPE,ID,()->TYPE=EntityType.Builder.<WantedNotice>of(WantedNotice::new,MobCategory.MISC).sized(.813f,.813f).clientTrackingRange(10).updateInterval(10).build(ID.toString()));
-  e.register(Registries.ITEM,ID,()->NOTICE=new Sticker());
+  e.register(Registries.ITEM,ID,()->NOTICE=new Sticker(""));
+  e.register(Registries.ITEM,AD_ID,()->AD=new Sticker("advert"));
+  e.register(Registries.ITEM,FLYER_ID,()->FLYER=new Sticker("flyer"));
  }
  WantedNotice(EntityType<? extends ItemFrame> type,Level level){super(type,level);}
  WantedNotice(Level level,BlockPos p,Direction face,CompoundTag data){super(TYPE,level,p,face);readNotice(data);}
  @Override protected void defineSynchedData(SynchedEntityData.Builder b){
-  super.defineSynchedData(b);b.define(CITY,"");b.define(TARGET,"");b.define(NAME,"");b.define(SKIN,"");b.define(SEAL,"");b.define(FLAG,0);b.define(REWARD,0);b.define(PLAYER,false);b.define(ACTIVE,false);b.define(ORGANIZATION,"");b.define(EXPOSURE,"");b.define(ANONYMOUS,false);b.define(FACE_VIEW,"");b.define(DEMO,false);
+  super.defineSynchedData(b);b.define(LEAFLET,"");b.define(LEAFLET_TITLE,"");b.define(CITY,"");b.define(TARGET,"");b.define(NAME,"");b.define(SKIN,"");b.define(SEAL,"");b.define(FLAG,0);b.define(REWARD,0);b.define(PLAYER,false);b.define(ACTIVE,false);b.define(ORGANIZATION,"");b.define(EXPOSURE,"");b.define(ANONYMOUS,false);b.define(FACE_VIEW,"");b.define(DEMO,false);
  }
  void readNotice(CompoundTag n){
+  String type=n.getString("Leaflet"),title=n.getString("LeafletTitle");
+  entityData.set(LEAFLET,"advert".equals(type)||"flyer".equals(type)?type:"");
+  entityData.set(LEAFLET_TITLE,title.substring(0,Math.min(title.length(),64)));
   entityData.set(CITY,n.getString("City"));entityData.set(TARGET,n.hasUUID("Target")?n.getUUID("Target").toString():"");
   entityData.set(SEAL,n.hasUUID("Seal")?n.getUUID("Seal").toString():"");entityData.set(FLAG,n.getInt("Flag"));entityData.set(REWARD,n.getInt("Reward"));
   String exposure=n.getString("RawExposure");entityData.set(EXPOSURE,exposure.matches("[A-Za-z0-9_.-]{1,128}")?exposure:"");
@@ -63,13 +73,17 @@ public final class WantedNotice extends ItemFrame {
   entityData.set(NAME,n.getString("Name"));entityData.set(SKIN,n.getString("Skin"));entityData.set(PLAYER,n.getBoolean("Player"));entityData.set(DEMO,n.getBoolean("Demo"));entityData.set(ACTIVE,n.getBoolean("Active"));
  }
  CompoundTag noticeData(){
-  var n=new CompoundTag();n.putString("City",city());var id=target();if(id!=null)n.putUUID("Target",id);
+  var n=new CompoundTag();
+  if(!leaflet().isEmpty()){n.putString("Leaflet",leaflet());n.putString("LeafletTitle",leafletTitle());return n;}
+  n.putString("City",city());var id=target();if(id!=null)n.putUUID("Target",id);
   var seal=sealId();if(seal!=null)n.putUUID("Seal",seal);n.putInt("Flag",flag());n.putInt("Reward",reward());n.putString("Name",suspect());n.putString("Skin",skin());n.putBoolean("Player",isPlayerPoster());n.putBoolean("Active",active());n.putBoolean("Demo",demo());
   if(anonymous()){
    n.putBoolean("Anonymous",true);n.putString("FaceView",faceView());n.putString("RawExposure",sourceExposure());
    if(!organization().isEmpty())n.putString("Organization",organization());
   }return n;
  }
+ String leaflet(){return entityData.get(LEAFLET);}
+ String leafletTitle(){return entityData.get(LEAFLET_TITLE);}
  String organization(){return entityData.get(ORGANIZATION);}
  String sourceExposure(){return entityData.get(EXPOSURE);} boolean anonymous(){return entityData.get(ANONYMOUS);} String faceView(){return entityData.get(FACE_VIEW);}
  String city(){return entityData.get(CITY);} String suspect(){return entityData.get(NAME);} String skin(){return entityData.get(SKIN);}
@@ -80,10 +94,15 @@ public final class WantedNotice extends ItemFrame {
  @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);readNotice(n.getCompound("WantedNotice"));}
  @Override protected ItemStack getFrameItemStack(){
   if(demo()||getPersistentData().contains(RoadsideWantedBoard.REPLICA))return ItemStack.EMPTY;
+  if(!leaflet().isEmpty()){
+   var i=new ItemStack(leaflet().equals("advert")?AD:FLYER);
+   if(!leafletTitle().isEmpty())i.set(DataComponents.CUSTOM_NAME,Component.literal(leafletTitle()));
+   return i;
+  }
   var i=new ItemStack(NOTICE);i.set(DataComponents.CUSTOM_DATA,CustomData.of(noticeData()));return i;
  }
  @Override public void tick(){
-  super.tick();if(demo()||tickCount%40!=0||!(level() instanceof ServerLevel l))return;
+  super.tick();if(!leaflet().isEmpty()||demo()||tickCount%40!=0||!(level() instanceof ServerLevel l))return;
   var id=target();var seal=WantedWarrants.verify(l,sealId(),id,city());entityData.set(ACTIVE,seal!=null);entityData.set(FLAG,seal==null?0:seal.flag());entityData.set(REWARD,seal==null?0:seal.reward());
   if(seal!=null)WantedWarrants.publish(l,this);else if(sealId()!=null)WantedWarrants.erase(l,getUUID());
   if(id!=null&&!isPlayerPoster()&&l.getEntity(id) instanceof Walker w&&w.assignedSkinKey().matches("[0-9a-f]{64}:(slim|wide)"))entityData.set(SKIN,w.assignedSkinKey());
@@ -91,6 +110,11 @@ public final class WantedNotice extends ItemFrame {
  @Override public void remove(Entity.RemovalReason reason){if(reason.shouldDestroy()&&!demo()&&sealId()!=null&&level() instanceof ServerLevel l)WantedWarrants.erase(l,getUUID());super.remove(reason);}
  @Override public InteractionResult interact(Player p,InteractionHand h){
   if(h!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
+  if(!leaflet().isEmpty()&&p.isShiftKeyDown()&&getPersistentData().hasUUID("LeafletOwner")&&
+      (p.getUUID().equals(getPersistentData().getUUID("LeafletOwner"))||p.hasPermissions(2))){
+   if(level() instanceof ServerLevel){spawnAtLocation(getFrameItemStack());discard();}
+   return InteractionResult.sidedSuccess(level().isClientSide);
+  }
   if(level().isClientSide)WantedNoticeClient.open(this);
   return InteractionResult.sidedSuccess(level().isClientSide);
  }
@@ -101,7 +125,8 @@ public final class WantedNotice extends ItemFrame {
   t.putBoolean("Demo",demo);t.putBoolean("Active",false);return t;
  }
  static final class Sticker extends Item{
-  Sticker(){super(new Item.Properties().stacksTo(1));}
+  private final String type;
+  Sticker(String type){super(new Item.Properties().stacksTo(type.isEmpty()?1:16));this.type=type;}
   @Override public InteractionResult useOn(UseOnContext c){
    var p=c.getPlayer();if(p==null)return InteractionResult.PASS;
    var n=c.getItemInHand().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
@@ -109,8 +134,20 @@ public final class WantedNotice extends ItemFrame {
    var face=c.getClickedFace();var anchor=c.getClickedPos().relative(face);var l=c.getLevel();
    if(!p.mayUseItemAt(anchor,face,c.getItemInHand()))return InteractionResult.FAIL;
    if(!(l instanceof ServerLevel server))return InteractionResult.SUCCESS;
+   if(!type.isEmpty()){
+    var leaf=new CompoundTag();leaf.putString("Leaflet",type);
+    if(c.getItemInHand().has(DataComponents.CUSTOM_NAME))leaf.putString("LeafletTitle",c.getItemInHand().getHoverName().getString());
+    var poster=new WantedNotice(l,anchor,face,leaf);
+    poster.getPersistentData().putUUID("LeafletOwner",p.getUUID());
+    if(!poster.survives()||!server.addFreshEntity(poster))return InteractionResult.FAIL;
+    poster.playPlacementSound();if(!p.hasInfiniteMaterials())c.getItemInHand().shrink(1);return InteractionResult.CONSUME;
+   }
    var seal=WantedWarrants.verify(server,n.hasUUID("Seal")?n.getUUID("Seal"):null,n.hasUUID("Target")?n.getUUID("Target"):null,n.getString("City"));
-   n.putBoolean("Active",seal!=null);n.putInt("Flag",seal==null?0:seal.flag());n.putInt("Reward",seal==null?0:seal.reward());
+   if(seal==null){
+    p.displayClientMessage(net.minecraft.network.chat.Component.literal("通缉草稿未加盖有效公章，不能张贴。"),true);
+    return InteractionResult.FAIL;
+   }
+   n.putBoolean("Active",true);n.putInt("Flag",seal.flag());n.putInt("Reward",seal.reward());
    var poster=new WantedNotice(l,anchor,face,n);
    if(!poster.survives()||!l.addFreshEntity(poster))return InteractionResult.FAIL;
    if(seal!=null)WantedWarrants.publish(server,poster);poster.playPlacementSound();if(!p.hasInfiniteMaterials())c.getItemInHand().shrink(1);return InteractionResult.CONSUME;

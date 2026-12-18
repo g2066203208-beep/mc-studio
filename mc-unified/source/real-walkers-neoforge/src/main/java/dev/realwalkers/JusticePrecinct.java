@@ -134,8 +134,42 @@ public final class JusticePrecinct extends SavedData {
         }
         return picked.stream().allMatch(c->visited.contains(c.outside()));
     }
+    static dev.realwalkers.worldgen.CityFirstGenerator.PrecinctPins generated(ServerLevel l,String town){
+        if(!(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator g))return null;
+        return g.precinct(l.getSeed(),town).orElse(null);
+    }
+    private static Site commissionGenerated(ServerLevel l,String town,
+                    dev.realwalkers.worldgen.CityFirstGenerator.PrecinctPins pins){
+        var desk=pins.office().relative(pins.outward().getOpposite(),3);
+        if(!l.hasChunkAt(pins.office())||!l.hasChunkAt(pins.prison())||!l.hasChunkAt(pins.report())||
+           !l.hasChunkAt(pins.notices())||!CityPatrols.walkable(l,desk)||
+           !l.getBlockState(pins.office()).is(Blocks.SPRUCE_DOOR)||
+           !l.getBlockState(pins.prison()).is(Blocks.SPRUCE_DOOR)||
+           !l.getBlockState(pins.report()).is(Blocks.LECTERN)||!l.getBlockState(pins.notices()).is(Blocks.LECTERN))return null;
+        var cells=pins.cells().stream().map(at->new CivicCell.Cell(at,pins.outward(),true)).toList();
+        if(cells.size()<2||cells.stream().anyMatch(c->!CivicCell.valid(l,c)))return null;
+        var view=Vec3.atBottomCenterOf(desk);
+        var officer=Walkers.TYPE.get().create(l);
+        if(officer==null)return null;
+        officer.moveTo(view.x,view.y,view.z,0,0);
+        if(!l.noCollision(officer,officer.getBoundingBox())||
+           !l.getEntities((Entity)null,officer.getBoundingBox(),x->x instanceof Walker).isEmpty())return null;
+        officer.setPersistenceRequired();officer.assignSocial(town,"reserved");
+        officer.getPersistentData().putString(OFFICER,town);officer.setCustomName(Component.literal("警务所 · 值勤警员"));
+        NpcUniforms.forEscort(officer);GuardKit.issue(officer);
+        if(!l.addFreshEntity(officer))return null;
+        var s=new Site(pins.office(),pins.prison(),officer.getUUID(),cells);var d=get(l);
+        d.sites.put(town,s);d.setDirty();
+        CivicCell.get(l).cells.put(town,cells.getFirst());CivicCell.get(l).setDirty();
+        sign(l,pins.office(),"警 务 所","报案与签发");
+        sign(l,pins.prison(),"城 市 监 狱","地面羁押区");
+        System.out.println("GODONE_GENERATED_PRECINCT town="+town+" bays="+cells.size()+" officer="+officer.getUUID());
+        return s;
+    }
     static Site commission(ServerLevel l,String town,BlockPos near){
         var d=get(l);var old=d.sites.get(town);if(old!=null)return old;
+        var generated=generated(l,town);
+        if(generated!=null)return commissionGenerated(l,town,generated);
         var ward=CapitalWard.active(l);int y=ward==null?near.getY():ward.core();
         var origin=new ChunkPos(near);Room jail=null,bureau=null;
         for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){

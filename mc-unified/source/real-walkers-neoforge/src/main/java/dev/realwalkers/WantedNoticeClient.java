@@ -20,6 +20,9 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 @EventBusSubscriber(modid="realwalkers",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
 public final class WantedNoticeClient {
  static final ResourceLocation PAPER=ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/godone_wanted_notice.png");
+ static ResourceLocation sheet(WantedNotice a){
+  return a.leaflet().isEmpty()?PAPER:ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/godone_"+a.leaflet()+".png");
+ }
  static final int[] INK={167,38,27,255};
  static final int SEAL_SIZE=20;
  static boolean ring(int x,int y){
@@ -51,6 +54,14 @@ public final class WantedNoticeClient {
    float factor=Math.min(1f,Math.min((width-6f)/WIDTH,(height-6f)/HEIGHT));
    g.pose().pushPose();g.pose().translate((width-WIDTH*factor)*.5f,(height-HEIGHT*factor)*.5f,0);g.pose().scale(factor,factor,1);
    g.blit(BG,0,0,0,0,WIDTH,HEIGHT,WIDTH,HEIGHT);
+   if(!poster.leaflet().isEmpty()){
+    centered(g,poster.leaflet().equals("advert")?"街坊小广告":"民间告示",WIDTH/2,38,INK_DARK,1.4f);
+    g.hLine(26,188,59,LINE);
+    centered(g,font.plainSubstrByWidth(poster.leafletTitle().isEmpty()?"没有署名的贴纸":poster.leafletTitle(),176),
+        WIDTH/2,86,INK_DARK,1f);
+    centered(g,"非官方文书 · 不带通缉效力",WIDTH/2,190,INK_SOFT,.9f);
+    g.pose().popPose();return;
+   }
    if(poster.anonymous()){
     centered(g,"现场影像记录",WIDTH/2,27,INK_SOFT,.85f);
     centered(g,"断角会".equals(poster.organization())?"断角会悬赏令":"匿 名 目 击 单",WIDTH/2,40,INK_DARK,1.28f);
@@ -137,7 +148,7 @@ public final class WantedNoticeClient {
  }
  static final class Render extends EntityRenderer<WantedNotice>{
   Render(EntityRendererProvider.Context c){super(c);}
-  @Override public ResourceLocation getTextureLocation(WantedNotice n){return PAPER;}
+  @Override public ResourceLocation getTextureLocation(WantedNotice n){return sheet(n);}
   @Override public void render(WantedNotice n,float y,float t,PoseStack p,MultiBufferSource b,int light){
    p.pushPose();
    switch(n.getDirection()){
@@ -146,7 +157,7 @@ public final class WantedNoticeClient {
     case DOWN->p.mulPose(Axis.XP.rotationDegrees(90));default->{}
    }
    p.translate(0,0,-.020);
-   quad(b.getBuffer(RenderType.entityCutoutNoCull(PAPER)),p.last(),-.40625f,-.40625f,.40625f,.40625f,0,0,1,1,light);
+   quad(b.getBuffer(RenderType.entityCutoutNoCull(sheet(n))),p.last(),-.40625f,-.40625f,.40625f,.40625f,0,0,1,1,light);
    var head=portrait(n);
    if(head!=null){
     p.translate(0,0,.0015);

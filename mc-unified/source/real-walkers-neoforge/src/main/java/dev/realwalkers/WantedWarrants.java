@@ -29,6 +29,7 @@ final class WantedWarrants extends SavedData {
  static UUID signId(ServerPlayer officer,String issuer,UUID person,int reward){
   var l=officer.serverLevel();int flag=banner(l,issuer);
   if(flag<1||!issuer.equals(location(l,officer.blockPosition()))||!officer.hasPermissions(2)
+      ||!JusticeDesk.canSignHere(l,issuer,officer.blockPosition())
       ||!CityGateInspection.Ledger.forLevel(l.getServer().overworld()).wanted(issuer,person))return null;
   var db=get(l);
   for(var e:db.seals.entrySet())if(e.getValue().issuer.equals(issuer)&&e.getValue().target.equals(person))
@@ -55,8 +56,15 @@ final class WantedWarrants extends SavedData {
   if(seal==null||seal.reward<=0||verify(l,caseId,accused.getUUID(),seal.issuer)==null||
       !seal.issuer.equals(location(l,holder.blockPosition()))||!seal.issuer.equals(location(l,accused.blockPosition()))||
       !seal.issuer.equals(location(l,receiving.blockPosition())))return false;
+  var pins=JusticePrecinct.generated(l,seal.issuer);
+  if(pins!=null){
+   var station=JusticePrecinct.get(l).sites.get(seal.issuer);
+   if(station==null||!station.officer().equals(receiving.getUUID())||
+      pins.office().distSqr(receiving.blockPosition())>9*9)return false;
+  }
   var coin=coin();int free=holder.getInventory().getFreeSlot();
   if(coin==null||free<0||!dev.realwalkers.encounter.GodoneRestraints.handOverWanted(holder,accused,receiving))return false;
+  if(pins!=null)CitySafety.acceptHandover(l,seal.issuer,receiving,accused);
   db.claimed.add(caseId);db.posted.values().removeIf(p->p.caseId.equals(caseId));db.setDirty();
   holder.getInventory().setItem(free,new net.minecraft.world.item.ItemStack(coin,seal.reward));holder.getInventory().setChanged();
   TownReputation.bounty(l,seal.issuer,holder,receiving);return true;

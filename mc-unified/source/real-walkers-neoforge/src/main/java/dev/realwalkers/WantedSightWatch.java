@@ -87,7 +87,7 @@ public final class WantedSightWatch{
  }
  public static boolean isPolice(Walker w){return role(w)==Role.POLICE;}
  static Role role(Walker w){
-  if(CityGateGuards.ownsMotion(w))return Role.POLICE;
+  if(CityGateGuards.ownsMotion(w)||JusticePrecinct.owns(w))return Role.POLICE;
   try{return Role.valueOf(w.getPersistentData().getString(ROLE));}catch(IllegalArgumentException e){return Role.CIVILIAN;}
  }
  @SubscribeEvent public static void commands(RegisterCommandsEvent e){

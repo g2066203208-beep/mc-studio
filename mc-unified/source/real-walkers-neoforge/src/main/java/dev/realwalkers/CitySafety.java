@@ -176,6 +176,13 @@ public final class CitySafety extends SavedData {
         CivicCell.begin(l,town,guard,offender);
         return true;
     }
+    static void acceptHandover(ServerLevel l,String town,Walker officer,Walker accused){
+        var d=get(l);var hold=new Hold(officer.getUUID(),l.getGameTime()+120);
+        accused.getPersistentData().putUUID(DETAINED,hold.officer);d.holds.put(accused.getUUID(),hold);
+        for(var c:new ArrayList<>(d.cases.values()))if(c.town.equals(town)&&c.suspect.equals(accused.getUUID())&&
+            (c.stage==Stage.REPORTED||c.stage==Stage.UNKNOWN))d.put(c.resolve(Stage.DETAINED,c.recovered));
+        CivicCell.begin(l,town,officer,accused);
+    }
     static void jailed(ServerLevel l,UUID id){
         var d=get(l);
         for(var c:new ArrayList<>(d.cases.values()))if(c.suspect.equals(id)&&c.stage==Stage.DETAINED)d.put(c.resolve(Stage.JAILED,c.recovered));

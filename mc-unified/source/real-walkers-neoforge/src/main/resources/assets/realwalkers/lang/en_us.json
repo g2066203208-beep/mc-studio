@@ -37,5 +37,7 @@
   "item.realwalkers.arcane_element_storm": "Storm Essence",
   "item.realwalkers.arcane_element_growth": "Growth Essence",
   "item.realwalkers.arcane_element_shadow": "Shadow Essence",
-  "generator.realwalkers.city_first": "Godone | City First"
+  "generator.realwalkers.city_first": "Godone | City First",
+  "item.realwalkers.street_advert": "Street Advertisement",
+  "item.realwalkers.street_flyer": "Community Flyer"
 }

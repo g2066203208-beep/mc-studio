@@ -144,16 +144,23 @@ public final class WantedPhotoEvidence extends SavedData {
     return print(p,candidates(p,photo));
    }))));
    e.getDispatcher().register(Commands.literal("godone_stamp_wanted_draft").requires(c->c.hasPermission(2)).then(Commands.argument("issuer",StringArgumentType.word()).executes(ctx->{
-    var p=ctx.getSource().getPlayerOrException();var draft=p.getMainHandItem();if(!draft.is(WantedNotice.NOTICE))return 0;
-    var n=draft.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
-    if(!n.hasUUID("SourcePhoto"))return 0;var record=db(p.serverLevel()).entries.get(n.getUUID("SourcePhoto"));
-    if(!validPortrait(record))return 0;
-    String city=StringArgumentType.getString(ctx,"issuer");var subject=record.getUUID("Target");var id=WantedWarrants.signId(p,city,subject,0);
-    if(id==null){ctx.getSource().sendFailure(Component.literal("签发国境内、已有实际通缉记录，才可盖章。"));return 0;}
-    var data=record.copy();data.putUUID("SourcePhoto",n.getUUID("SourcePhoto"));data.putString("City",city);data.putUUID("Seal",id);data.putInt("Flag",WantedWarrants.banner(p.serverLevel(),city));data.putBoolean("Active",true);
-    draft.set(DataComponents.CUSTOM_DATA,CustomData.of(data));return 1;
+    var p=ctx.getSource().getPlayerOrException();String city=StringArgumentType.getString(ctx,"issuer");
+    if(stampDraft(p,city))return 1;
+    ctx.getSource().sendFailure(Component.literal("需要在签发国警务所，持有效草稿，并有实际通缉记录。"));return 0;
    })));
   }
+ }
+ static boolean stampDraft(ServerPlayer p,String city){
+  var draft=p.getMainHandItem();if(!draft.is(WantedNotice.NOTICE))return false;
+  var n=draft.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+  if(!n.hasUUID("SourcePhoto"))return false;
+  var record=db(p.serverLevel()).entries.get(n.getUUID("SourcePhoto"));
+  if(!validPortrait(record))return false;
+  var id=WantedWarrants.signId(p,city,record.getUUID("Target"),0);
+  if(id==null)return false;
+  var data=record.copy();data.putUUID("SourcePhoto",n.getUUID("SourcePhoto"));data.putString("City",city);
+  data.putUUID("Seal",id);data.putInt("Flag",WantedWarrants.banner(p.serverLevel(),city));data.putBoolean("Active",true);
+  draft.set(DataComponents.CUSTOM_DATA,CustomData.of(data));return true;
  }
  static UUID heldPhoto(ServerPlayer p){
   var print=p.getMainHandItem();
