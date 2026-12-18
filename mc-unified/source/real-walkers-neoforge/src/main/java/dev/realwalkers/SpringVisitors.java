@@ -45,17 +45,21 @@ public final class SpringVisitors extends SavedData {
         if(!(door.getBlock() instanceof DoorBlock))return;
         var outward=door.getValue(DoorBlock.FACING);
         var goal=inn.door().relative(outward,2);
+        int probes=0;
         for(var raw:BlockPos.withinManhattan(goal,22,0,22)){
             var p=raw.immutable();int dist=p.distManhattan(goal);
             if(dist<15||dist>22||!CityPatrols.walkable(l,p)||!l.canSeeSky(p)||
                 !TOWN.equals(WantedWarrants.location(l,p))||audience.stream().anyMatch(observer->p.closerToCenterThan(observer.position(),9)))continue;
             var floor=l.getBlockState(p.below());
             if(!(floor.is(Blocks.STONE)||floor.is(Blocks.COBBLESTONE)||floor.is(Blocks.ANDESITE)||floor.is(Blocks.STONE_BRICKS)))continue;
+            if(++probes>8)return;
             var w=Walkers.TYPE.get().create(l);if(w==null)return;
             w.setUUID(UUID.nameUUIDFromBytes(("godone/spring-visitor/"+l.getSeed()+"/"+day).getBytes(StandardCharsets.UTF_8)));
             w.setCustomName(Component.literal("过路旅客"));
             w.setPersistenceRequired();
             w.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            // Preflight starts on the verified sturdy walking surface before the first entity tick.
+            w.setOnGround(true);
             var data=new CompoundTag();
             data.putLong("Arrival",p.asLong());data.putLong("Day",day);data.putString("Phase","APPROACH");
             w.getPersistentData().put(KEY,data);
