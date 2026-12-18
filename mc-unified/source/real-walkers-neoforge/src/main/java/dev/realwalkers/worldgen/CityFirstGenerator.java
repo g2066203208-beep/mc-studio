@@ -1,0 +1,166 @@
+package dev.realwalkers.worldgen;
+
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.realwalkers.territory.TerritoryHundredPlan;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.biome.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.*;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import java.util.*;
+
+/** Explicit opt-in generator: a seed fixes the street/lot plan before the first chunk is filled. */
+@EventBusSubscriber(modid="realwalkers",bus=EventBusSubscriber.Bus.MOD)
+public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
+    public static final int ATLAS_ORIGIN=-15;
+    private static final int R=CityFirstLayout.RADIUS;
+    public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
+        BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
+        NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings)
+    ).apply(i,CityFirstGenerator::new));
+    private long knownSeed;
+    private List<City> known=List.of();
+    private record City(int x,int z,int floor,int faction){}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){super(source,noise);}
+    @Override protected MapCodec<? extends ChunkGenerator> codec(){return CODEC;}
+    @SubscribeEvent public static void register(RegisterEvent e){
+        e.register(Registries.CHUNK_GENERATOR,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("realwalkers","city_first"),()->CODEC);
+    }
+    public static List<TerritoryHundredPlan.Claim> claims(long seed){
+        return TerritoryHundredPlan.make(seed,ATLAS_ORIGIN,ATLAS_ORIGIN,key->false);
+    }
+    private synchronized List<City> cities(long seed){
+        if(known.isEmpty()||knownSeed!=seed){
+            var out=new ArrayList<City>();int n=0;
+            for(var c:claims(seed).subList(0,5)){
+                int y=Math.max(getSeaLevel()+11,72)+Math.floorMod(Long.hashCode(seed)^n*47,6);
+                out.add(new City(c.centerX()>>4,c.centerZ()>>4,y,n++));
+            }
+            known=List.copyOf(out);knownSeed=seed;
+        }
+        return known;
+    }
+    public boolean reserved(long seed,ChunkPos pos){return near(seed,pos,R+1)!=null;}
+    public BlockPos primarySpawn(long seed){
+        var c=cities(seed).getFirst();return new BlockPos(c.x*16+8,c.floor+1,c.z*16+8);
+    }
+    private City near(long seed,ChunkPos p,int radius){
+        for(var c:cities(seed))if(Math.abs(p.x-c.x)<=radius&&Math.abs(p.z-c.z)<=radius)return c;
+        return null;
+    }
+    @Override public void createStructures(RegistryAccess regs,ChunkGeneratorStructureState structures,
+            StructureManager manager,ChunkAccess chunk,StructureTemplateManager templates){
+        if(near(structures.getLevelSeed(),chunk.getPos(),R+2)==null)
+            super.createStructures(regs,structures,manager,chunk,templates);
+    }
+    @Override public void buildSurface(WorldGenRegion region,StructureManager manager,RandomState rng,ChunkAccess chunk){
+        var city=near(region.getSeed(),chunk.getPos(),R+3);
+        // Natural noise fills bedrock/underground first; city pads intentionally trump surface ecology.
+        super.buildSurface(region,manager,rng,chunk);
+        if(city==null)return;
+        var cp=chunk.getPos();
+        int ux=cp.x-city.x,uz=cp.z-city.z;
+        var lot=CityFirstLayout.at(ux,uz,region.getSeed(),city.faction);
+        for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+            int wx=cp.getMinBlockX()+x,wz=cp.getMinBlockZ()+z;
+            int ax=wx-city.x*16,az=wz-city.z*16;
+            int d=Math.max(Math.max(-R*16-ax,ax-((R+1)*16-1)),Math.max(-R*16-az,az-((R+1)*16-1)));
+            double mix=CityFirstLayout.weight(d);
+            if(mix<=0)continue;
+            int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
+            int floor=(int)Math.round(top+(city.floor-top)*mix);
+            if(d<=0||floor!=top)grade(chunk,wx,wz,top,floor,d<=0);
+        }
+        if(lot.use()!=CityFirstLayout.Use.OUTSIDE)place(chunk,city,lot,ux,uz);
+        Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
+    }
+    @Override public void applyCarvers(WorldGenRegion region,long seed,RandomState rng,BiomeManager biomes,
+            StructureManager structures,ChunkAccess chunk,GenerationStep.Carving step){
+        if(near(seed,chunk.getPos(),R)==null)super.applyCarvers(region,seed,rng,biomes,structures,chunk,step);
+    }
+    @Override public void applyBiomeDecoration(WorldGenLevel region,ChunkAccess chunk,StructureManager structures){
+        if(near(region.getSeed(),chunk.getPos(),R+1)==null)super.applyBiomeDecoration(region,chunk,structures);
+    }
+    private static void grade(ChunkAccess chunk,int x,int z,int top,int floor,boolean city){
+        floor=Math.max(chunk.getMinBuildHeight()+8,Math.min(chunk.getMaxBuildHeight()-20,floor));
+        if(top<floor){
+            int base=top;
+            var p=new BlockPos.MutableBlockPos();
+            while(base>chunk.getMinBuildHeight()+5){
+                var b=chunk.getBlockState(p.set(x,base,z));
+                if(!b.isAir()&&b.getFluidState().isEmpty())break;
+                base--;
+            }
+            for(int y=base+1;y<floor;y++)put(chunk,x,y,z,y<floor-4?Blocks.STONE:Blocks.DIRT);
+        }
+        for(int y=floor+1;y<=top;y++)put(chunk,x,y,z,Blocks.AIR);
+        put(chunk,x,floor,z,Blocks.GRASS_BLOCK);
+        if(city)for(int y=floor-3;y<floor;y++)put(chunk,x,y,z,Blocks.DIRT);
+    }
+    private static void put(ChunkAccess c,int x,int y,int z,Block b){put(c,x,y,z,b.defaultBlockState());}
+    private static void put(ChunkAccess c,int x,int y,int z,BlockState b){c.setBlockState(new BlockPos(x,y,z),b,false);}
+    private static void place(ChunkAccess c,City a,CityFirstLayout.Parcel lot,int u,int v){
+        int x0=c.getPos().getMinBlockX(),z0=c.getPos().getMinBlockZ(),y=a.floor;
+        Block stone=switch(a.faction){case 1->Blocks.TUFF_BRICKS;case 2->Blocks.POLISHED_ANDESITE;
+            case 3->Blocks.DEEPSLATE_BRICKS;case 4->Blocks.MUD_BRICKS;default->Blocks.STONE_BRICKS;};
+        Block wood=switch(a.faction){case 1->Blocks.SPRUCE_PLANKS;case 2->Blocks.CHERRY_PLANKS;
+            case 3->Blocks.DARK_OAK_PLANKS;case 4->Blocks.MANGROVE_PLANKS;default->Blocks.OAK_PLANKS;};
+        var use=lot.use();
+        boolean cross=u==0&&v==0;
+        boolean edge=Math.abs(u)==R||Math.abs(v)==R;
+        if(use==CityFirstLayout.Use.WALL||use==CityFirstLayout.Use.STREET&&edge){
+            for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+                boolean wall=(u==-R&&x<=2)||(u==R&&x>=13)||(v==-R&&z<=2)||(v==R&&z>=13);
+                int lateral=Math.abs(u)==R?z:x;
+                boolean opening=use==CityFirstLayout.Use.STREET&&lateral>=2&&lateral<=12;
+                if(!wall)continue;
+                int heart=Math.abs(u)==R&&Math.abs(v)==R?10:7;
+                for(int h=1;h<=heart;h++)if(!opening||h>=6)
+                    if(h<heart||((x+z)&2)==0)put(c,x0+x,y+h,z0+z,stone);
+            }
+        }
+        if(use==CityFirstLayout.Use.STREET||use==CityFirstLayout.Use.SQUARE){
+            for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+                boolean surface=cross||((u==0||Math.abs(u)==2&&!edge)&&x>=2&&x<=12)
+                    ||(v==0&&z>=2&&z<=12);
+                boolean approach=!edge&&((u==0||Math.abs(u)==2)&&z>=7&&z<=9||v==0&&x>=7&&x<=9);
+                if(surface||approach)put(c,x0+x,y,z0+z,stone);
+            }
+            return;
+        }
+        if(use==CityFirstLayout.Use.WALL)return;
+        if(use==CityFirstLayout.Use.GARDEN){
+            for(int q=3;q<=12;q+=3)put(c,x0+q,y+1,z0+8,(q%2==0)?Blocks.OXEYE_DAISY:Blocks.POPPY);
+            return;
+        }
+        int lo=use==CityFirstLayout.Use.HOME?3:2,hi=15-lo;
+        int h=use==CityFirstLayout.Use.HALL?7:use==CityFirstLayout.Use.MARKET?4:4+Math.floorMod(u*17+v*11+a.faction,3);
+        int dx=lot.faceX(),dz=lot.faceZ();
+        for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+            boolean bx=x>=lo&&x<=hi&&z>=lo&&z<=hi;
+            boolean hallway=dx<0&&x<=lo&&Math.abs(z-8)<=1||dx>0&&x>=hi&&Math.abs(z-8)<=1||
+                dz<0&&z<=lo&&Math.abs(x-8)<=1||dz>0&&z>=hi&&Math.abs(x-8)<=1;
+            if(hallway)put(c,x0+x,y,z0+z,stone);
+            if(!bx)continue;
+            put(c,x0+x,y,z0+z,wood);
+            boolean wall=x==lo||x==hi||z==lo||z==hi;
+            if(wall)for(int k=1;k<=h;k++){
+                if(hallway&&k<=3)continue;
+                boolean pane=k>=2&&k<=3&&((x+z)%4==0)&&x!=z&&x+z!=lo+hi;
+                put(c,x0+x,y+k,z0+z,pane?Blocks.GLASS:k==1?stone:wood);
+            }
+            int pitch=Math.min(x-lo,hi-x)/2;
+            for(int k=h+1;k<=h+1+pitch;k++)
+                if(k==h+1+pitch||z==lo||z==hi)put(c,x0+x,y+k,z0+z,stone);
+        }
+    }
+}

@@ -89,7 +89,7 @@ public final class NaturalCapitalCurtain {
                 if(Math.abs(cross-fixed)>.6||axis<lo||axis>=lo+16)continue;
                 int x=vertical?fixed:(int)Math.round(axis),z=vertical?(int)Math.round(axis):fixed;
                 if(results.stream().noneMatch(q->Math.abs(q.x()-x)+Math.abs(q.z()-z)<24))
-                    results.add(new TownWallFootprint.Gate(x,z,11));
+                    results.add(new TownWallFootprint.Gate(x,z,11,vertical));
             }
         }
         // Natural land can have no registered trade alignment yet. Leave entrances
@@ -119,7 +119,7 @@ public final class NaturalCapitalCurtain {
                     low=Math.min(low,floor);high=Math.max(high,floor);
                 }
                 int cost=(water?10000:0)+(high-low)*25+depth*3+(vertical?Math.abs(z-midZ):Math.abs(x-midX));
-                if(cost<best){best=cost;candidate=new TownWallFootprint.Gate(x,z,11);}
+                if(cost<best){best=cost;candidate=new TownWallFootprint.Gate(x,z,11,vertical);}
             }
             if(candidate!=null)results.add(candidate);
         }
@@ -196,6 +196,7 @@ public final class NaturalCapitalCurtain {
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         var s=e.getServer();if(s.getTickCount()%5!=0)return;
         var l=s.overworld();if(!GodoneNaturalRealms.enabled(l)||s.getPlayerList().getPlayers().isEmpty())return;
+        if(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator)return;
         var j=RUNS.get(s);
         if(j==null){
             if(s.getTickCount()%100!=0)return;

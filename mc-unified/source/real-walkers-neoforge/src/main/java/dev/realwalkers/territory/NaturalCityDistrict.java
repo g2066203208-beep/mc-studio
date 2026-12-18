@@ -647,6 +647,7 @@ public final class NaturalCityDistrict {
     @SubscribeEvent public static void tick(ServerTickEvent.Post e){
         var s=e.getServer();var l=s.overworld();
         if(!GodoneNaturalRealms.enabled(l)||s.getPlayerList().getPlayers().isEmpty())return;
+        if(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator)return;
         var index=data(l);var job=RUNS.get(s);
         if(job==null){
             if(s.getTickCount()%40!=0)return;

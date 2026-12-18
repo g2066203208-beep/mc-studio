@@ -31,7 +31,8 @@ public final class GodoneNaturalRealms extends SavedData {
     public static boolean enabled(ServerLevel l){
         return l.dimension()==Level.OVERWORLD
           &&l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator
-          &&GodoneOriginRuntime.choice(l.getServer()).isPresent();
+          &&(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator
+              ||GodoneOriginRuntime.choice(l.getServer()).isPresent());
     }
     private static GodoneNaturalRealms data(ServerLevel l){return l.getDataStorage().computeIfAbsent(FACTORY,KEY);}
     public static String patron(String realm){
@@ -56,7 +57,10 @@ public final class GodoneNaturalRealms extends SavedData {
         var known=map.save(new CompoundTag(),l.registryAccess()).getCompound("Towns");
         for(var name:known.getAllKeys())if(!name.matches("realm_[0-9]{3}"))for(var pos:map.town(name))
             nonRealm.add(dev.realwalkers.territory.ChunkTerritoryIndex.key(pos.x,pos.z));
-        var claims=TerritoryHundredPlan.make(l.getSeed(),c.x-15,c.z-15,nonRealm::contains);
+        var generator=l.getChunkSource().getGenerator();
+        var cityFirst=generator instanceof dev.realwalkers.worldgen.CityFirstGenerator first?first:null;
+        var claims=cityFirst==null?TerritoryHundredPlan.make(l.getSeed(),c.x-15,c.z-15,nonRealm::contains)
+            :dev.realwalkers.worldgen.CityFirstGenerator.claims(l.getSeed());
         if(known.getAllKeys().stream().anyMatch(key->key.matches("realm_[0-9]{3}"))){
             var repaired=map.repairIncompleteNaturalRealms(claims);
             var d=data(l);d.polished.removeAll(repaired);d.setDirty();
@@ -67,9 +71,20 @@ public final class GodoneNaturalRealms extends SavedData {
             // Only new claims: settle the five playable surface nations before first login.
             // Existing maps keep their saved buildings and exact claim masks.
             var d=data(l);
-            for(var site:claims)if(!patron(site.id()).isBlank())d.shape(l,site,true);
-            // Actual core construction, before play. Keep load bounded and never run against an existing atlas.
-            dev.realwalkers.territory.NaturalCityDistrict.prepareBeforeEntry(l,claims);
+            if(cityFirst==null){
+                for(var site:claims)if(!patron(site.id()).isBlank())d.shape(l,site,true);
+                dev.realwalkers.territory.NaturalCityDistrict.prepareBeforeEntry(l,claims);
+            }else{
+                // This preset already writes its city blocks during chunk generation.
+                // Bring the primary city's nine-by-nine layout all the way to FULL before login.
+                var spawn=cityFirst.primarySpawn(l.getSeed());
+                var center=new ChunkPos(spawn);
+                int radius=dev.realwalkers.worldgen.CityFirstLayout.RADIUS;
+                l.setDefaultSpawnPos(spawn,0);
+                for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++)
+                    l.getChunk(center.x+dx,center.z+dz);
+                LOG.info("GODONE_CITY_FIRST_READY primary={} fullCityChunks={}",spawn.toShortString(),(2*radius+1)*(2*radius+1));
+            }
             l.getDataStorage().save();
             LOG.info("GODONE_NATURAL_REALMS_REGISTERED count={} fixed_surface_factions={} terrain={}",claims.size(),FactionTerritoryLocator.OVERWORLD.size(),l.getChunkSource().getGenerator().getClass().getSimpleName());
         }
@@ -97,6 +112,7 @@ public final class GodoneNaturalRealms extends SavedData {
         for(int i=0;i<budget;i++){
             if(cursor>=tiles.size())break;
             var c=tiles.get(cursor++);cursors.put(realm,cursor);setDirty();
+            if(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator first&&first.reserved(l.getSeed(),c))continue;
             var p=c.getMiddleBlockPosition(0);
             int solid=g.getBaseHeight(p.getX(),p.getZ(),Heightmap.Types.OCEAN_FLOOR_WG,l,random);
             int surface=g.getBaseHeight(p.getX(),p.getZ(),Heightmap.Types.WORLD_SURFACE_WG,l,random);
@@ -125,7 +141,7 @@ public final class GodoneNaturalRealms extends SavedData {
         var d=data(l);var claims=SettlementMap.get(l).atlasClaims();
         if(claims.isEmpty())return;
         var player=s.getPlayerList().getPlayers().getFirst();var p=player.blockPosition();
-        if(s.getTickCount()%140==0){
+        if(s.getTickCount()%140==0&&!(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator)){
             var toShape=claims.stream().filter(c->!d.polished.contains(c.id()))
                 .min(Comparator.comparingLong(c->Math.abs((long)c.centerX()-p.getX())+Math.abs((long)c.centerZ()-p.getZ()))).orElse(null);
             if(toShape!=null)d.shape(l,toShape,false);
