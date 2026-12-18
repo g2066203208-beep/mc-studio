@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,CivicArchitecture.MONUMENT_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,CivicArchitecture.HALL_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,CivicArchitecture.MONUMENT_REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,CivicArchitecture.HALL_REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -408,7 +408,11 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         }
         var hall=revision>=10&&lot.use()==CityFirstLayout.Use.HALL?
             OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,revision>=13,revision>=14,revision>=16,revision).hall:null;
-        if(hall!=null&&hall.owns(cp.x,cp.z)){CivicHallBuilding.build(chunk,hall,city.floor,CityFirstLayout.profile(city.faction).palette(),revision);if(architecture(city))CivicArchitecture.hall(chunk,hall,city.floor,secureArchitecture(city));}
+        if(hall!=null&&hall.owns(cp.x,cp.z)){
+            boolean newHall=architecture(city)&&revision>=CivicArchitecture.HALL_REVISION;
+            CivicHallBuilding.build(chunk,hall,city.floor,CityFirstLayout.profile(city.faction).palette(),revision,newHall);
+            if(architecture(city)&&!newHall)CivicArchitecture.hall(chunk,hall,city.floor,secureArchitecture(city));
+        }
         else if(revision>=13&&lot.use()==CityFirstLayout.Use.CHAPEL){
             var church=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,revision>=14,revision>=16,revision).chapel;
             if(church!=null){

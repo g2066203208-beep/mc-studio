@@ -18,7 +18,7 @@ final class CivicHallBuilding {
             new BlockPos(site.worldX(m-7,v),y+2,site.worldZ(m-7,v)),
             new BlockPos(site.worldX(m+7,v),y+2,site.worldZ(m+7,v)));
     }
-    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,int revision){
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette,int revision,boolean articulated){
         var pos=c.getPos();
         int width=site.width(), mid=width/2, half=width>=64?24:width>=48?19:13;
         int left=mid-half,right=mid+half-1, front=front(site),back=front+depth(site)-1;
@@ -44,7 +44,24 @@ final class CivicHallBuilding {
                 put(c,wx,y,wz,paving);
             }
             boolean column=v==front-3&&(du==5||du==11);
-            if(v>=front-5&&v<front&&du<=12){
+            if(articulated&&v>=front-4&&v<front&&du<=11){
+                // Broad stone bases carry real columns; the projecting canopy rests on their beam.
+                int hd=11-du;
+                int cap=9+hd/2;
+                put(c,wx,y,wz,base);
+                if(v==front-4&&(du==5||du==10))
+                    for(int h=1;h<=7;h++)put(c,wx,y+h,wz,h==1||h==7?band:wall);
+                put(c,wx,y+8,wz,beam);
+                for(int h=9;h<cap;h++)put(c,wx,y+h,wz,v==front-4?wall:base);
+                if(du==0)put(c,wx,y+cap,wz,Blocks.DEEPSLATE_TILES);
+                if(du!=0)put(c,wx,y+cap,wz,roof.defaultBlockState()
+                    .setValue(StairBlock.FACING,u<mid?rightward:rightward.getOpposite()));
+                if(v==front-3&&du==7){
+                    put(c,wx,y+7,wz,Blocks.CHAIN);
+                    put(c,wx,y+6,wz,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
+                }
+            }
+            if(!articulated&&v>=front-5&&v<front&&du<=12){
                 int ped=9+Math.max(0,(12-du)/3);
                 put(c,wx,y+8,wz,band);put(c,wx,y+ped,wz,base);
                 if(column)for(int h=1;h<8;h++)put(c,wx,y+h,wz,h<=2||h==7?band:wall);
@@ -80,19 +97,30 @@ final class CivicHallBuilding {
                 if(step>1)put(c,wx,y+step-1,wz,base);
                 put(c,wx,y+step,wz,Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in));
             }
+            if(articulated&&v==front&&du>=12){
+                // Each floor gets matching paired lights, lintel and sill. Masonry separates every bay.
+                int bay=Math.floorMod(u-left,8);
+                boolean light=bay==2||bay==3||bay==5||bay==6;
+                for(int h=1;h<=20;h++){
+                    boolean window=light&&(h>=4&&h<=7||h>=13&&h<=17);
+                    boolean reveal=(bay>=1&&bay<=7)&&(h==3||h==8||h==12||h==18);
+                    put(c,wx,y+h,wz,window?mullion:reveal||h==10||h==20?band:
+                        h<=2||bay==0||bay==4?base:wall);
+                }
+            }
             int roofRise=(int)Math.floor((double)Math.min(v-front,back-v)*0.51);
             int top=21+roofRise;
             if(u==left||u==right)for(int h=21;h<top;h++)put(c,wx,y+h,wz,wall);
             put(c,wx,y+top,wz,roof.defaultBlockState().setValue(StairBlock.FACING,
                 v-front<=back-v?in:in.getOpposite()));
             if(v>=front&&v<=front+5&&du<=gable){
-                int high=32-(du*10/gable);
+                int high=articulated?32-du*11/gable:32-(du*10/gable);
                 for(int h=20;h<high;h++){
                     boolean display=h>=23&&h<=29&&du<=4&&du+Math.abs(h-26)<=5;
                     Block surface=display?(du+Math.abs(h-26)==5?band:flag):h==21||h==high-1?band:wall;
                     if(display&&du==0&&h>=26&&h<=29)surface=Blocks.GOLD_BLOCK;
                     if(display&&u==mid+1&&h==26)surface=Blocks.GOLD_BLOCK;
-                    if(v<=front+1)put(c,wx,y+h,wz,surface);
+                    if(v<=front+1||articulated&&h>21+roofRise)put(c,wx,y+h,wz,surface);
                 }
                 put(c,wx,y+high,wz,roof.defaultBlockState().setValue(StairBlock.FACING,u<mid?rightward:rightward.getOpposite()));
             }

@@ -54,6 +54,7 @@ final class CivicArchitecture {
   }
  }
  static final int MONUMENT_REVISION=29;
+ static final int HALL_REVISION=30;
  static void church(ChunkAccess c,CivicHallSite s,int y,boolean monument){
   var cp=c.getPos();int w=s.width(),m=w/2,half=w==48?12:9,f=w==48?8:6,b=w-7;
   Direction in=in(s),across=lateral(s);
