@@ -43,7 +43,7 @@ final class FishingHut {
             s.at(-2,s.start+2,floor+1),s.at(2,s.start+2,floor+1),s.at(-2,s.start+4,floor+1),
             s.at(0,-5,floor+1),s.land());
     }
-    static void build(ChunkAccess c,SpringLandscape lake,int y){
+    static void build(ChunkAccess c,SpringLandscape lake,int y,boolean waterfront){
         var s=site(lake);if(s==null)return;
         var cp=c.getPos();int start=s.start,end=start+LENGTH;
         Direction land=s.land(),water=land.getOpposite();
@@ -61,6 +61,8 @@ final class FishingHut {
                 for(int h=y-1;h>=y-7&&c.getBlockState(new BlockPos(x,h,z)).is(Blocks.WATER);h--)
                     put(c,x,h,z,Blocks.STRIPPED_SPRUCE_LOG);
             }
+            if(waterfront&&b>=-1&&b<start&&d<=HALF&&lake.pond.owns(x>>4,z>>4))
+                WaterfrontCraft.platformColumn(c,x,y,z,a,b,start,land);
             if(d<=HALF&&b>=start&&b<=end){
                 boolean wall=d==HALF||b==start||b==end,ends=b==start||b==end;
                 boolean doorway=ends&&a==0;
@@ -70,6 +72,7 @@ final class FishingHut {
                     boolean timber=d==HALF&&ends||ends&&d==1||!ends&&(b==start+1||b==end-1);
                     boolean opening=!timber&&!doorway&&(ends&&d==2||!ends&&b==start+3)&&h>=2&&h<=3;
                     if(opening)put(c,x,y+h,z,DenseTownFabric.pane(ends));
+                    else if(waterfront)put(c,x,y+h,z,WaterfrontCraft.wall(a,b,h,timber,ends,b==start));
                     else put(c,x,y+h,z,h==1?Blocks.MOSSY_COBBLESTONE:h==4||timber?
                         Blocks.STRIPPED_SPRUCE_WOOD:Blocks.CALCITE);
                 }
@@ -77,11 +80,15 @@ final class FishingHut {
                     var door=Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING,b==start?water:land);
                     put(c,x,y+1,z,door);put(c,x,y+2,z,door.setValue(DoorBlock.HALF,DoubleBlockHalf.UPPER));
                 }
-                int roof=9-d;
-                if(ends)for(int h=5;h<roof;h++)
-                    put(c,x,y+h,z,d==0||h==roof-1?Blocks.STRIPPED_SPRUCE_WOOD:Blocks.CALCITE);
-                if(d==0)put(c,x,y+roof,z,Blocks.DARK_OAK_PLANKS);
-                else put(c,x,y+roof,z,stair(Blocks.DARK_OAK_STAIRS,a<0?Direction.EAST:Direction.WEST));
+                if(waterfront){
+                    WaterfrontCraft.roofColumn(c,x,y,z,a,ends,b==start);
+                }else{
+                    int roof=9-d;
+                    if(ends)for(int h=5;h<roof;h++)
+                        put(c,x,y+h,z,d==0||h==roof-1?Blocks.STRIPPED_SPRUCE_WOOD:Blocks.CALCITE);
+                    if(d==0)put(c,x,y+roof,z,Blocks.DARK_OAK_PLANKS);
+                    else put(c,x,y+roof,z,stair(Blocks.DARK_OAK_STAIRS,a<0?Direction.EAST:Direction.WEST));
+                }
                 if(a==-2&&b==start+2)put(c,x,y+1,z,Blocks.CRAFTING_TABLE);
                 if(a==2&&b==start+2){
                     put(c,x,y+1,z,Blocks.BARREL);
@@ -98,7 +105,7 @@ final class FishingHut {
                 }
             }
             // Narrow side drying berth: full real posts on dry footing and net-like bars under a crossbeam.
-            if(a==5&&b>=start+1&&b<=end-1){
+            if(!waterfront&&a==5&&b>=start+1&&b<=end-1){
                 if(b==start+1||b==end-1)
                     for(int h=0;h<=3;h++)put(c,x,y+h,z,h==0?Blocks.COBBLESTONE:Blocks.STRIPPED_SPRUCE_WOOD);
                 else{

@@ -22,3 +22,8 @@
 ### 警务所起型（R32）
 - 职能对照：[Historic England 的 Pevensey Court House 档案](https://historicengland.org.uk/education/schools-resources/educational-images/the-court-house-the-village-street-pevensey-east-sussex-ioe01-01265-17)，是办事空间与拘留空间有明确区分的历史案例，不把现存立面当作原样复原。
 - 体块对照：[AegonCraft 的中世纪房与瞭望楼教程项目](https://www.planetminecraft.com/project/minecraft-how-to-build-medieval-house-watch-tower/)。核对的是作者项目说明，不当作完整看完视频，不复用其蓝图。警务所自有的目标是低办事厅、朝街长屋脊、独立入口雨棚以及偏侧的高瞭望体块；前台、拘留区和道路仍按 Godone 现存位置。
+
+### 有作业面的临水建筑（R35）
+- 参考 [Stevler 钓鱼码头建造实录（B 站转载）](https://www.bilibili.com/video/BV1Yx4y1o7JP/)。分段看了开头约 0:20 的檐下作业空间、0:31 的成品体块、7:29 的搭建画面，可见先把实木横梁接到深色承重体，而不是把一片薄屋顶贴在墙上。没有完整观看或复用原建筑投影。
+- 可复用模块 WaterfrontCraft 分开生成偏脊短坡/缓坡屋顶、落底木桩和开放作业平台。雨棚只覆盖装卸区，屋门至码头的中央三格不放家具，真正的抛线水域不加屋面。干湿边界、两处门、现有便门和室内功能不因外观升级迁移。
+- 验收看新档实际方块，并各拍岸边与水边。核查工作梁、栏门、两道屋门、储物桶、工作台、床和码头空水，不能只看编译结果。
