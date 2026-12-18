@@ -5,7 +5,10 @@ import java.util.Optional;
 import dev.realwalkers.GodoneOrigin;
 import dev.realwalkers.GodoneOriginScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -22,6 +25,18 @@ abstract class GodoneWorldOriginMixin implements dev.realwalkers.GodoneOriginEnt
     @Shadow public abstract WorldCreationUiState getUiState();
     @Shadow private void onCreate(){throw new AssertionError();}
     @Unique private GodoneOrigin.Choice godone$origin;
+    /** Only a fresh client world gets the default. Recreated/imported worlds and existing saves retain their generator. */
+    @Inject(method="openFresh",at=@At("TAIL"),require=1)
+    private static void godone$defaultCityFirst(Minecraft minecraft,Screen parent,CallbackInfo ci){
+        if(!(minecraft.screen instanceof CreateWorldScreen create))return;
+        var state=create.getUiState();
+        var current=state.getWorldType().preset();
+        if(current==null||!current.is(WorldPresets.NORMAL))return;
+        var cityFirst=ResourceLocation.fromNamespaceAndPath("realwalkers","city_first");
+        state.getNormalPresetList().stream().filter(entry->entry.preset()!=null
+            &&entry.preset().unwrapKey().filter(key->key.location().equals(cityFirst)).isPresent())
+            .findFirst().ifPresent(state::setWorldType);
+    }
     @Inject(method="onCreate",at=@At("HEAD"),cancellable=true,require=1)
     private void godone$choose(CallbackInfo ci){
         var create=(CreateWorldScreen)(Object)this;
