@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,6).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,7).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,6);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,7);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -463,6 +463,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         }
     }
     private static void gatehouse(ChunkAccess c,City city,int face,int gate,Block stone,Block wood,int revision,long seed){
+        if(revision>=7){pointedGatehouse(c,city,face,gate,seed);return;}
         var pos=c.getPos();
         boolean acrossX=(face&12)!=0,reverse=(face&(ClaimCityLayout.EAST|ClaimCityLayout.SOUTH))!=0;
         int offset=acrossX?pos.x-city.x:pos.z-city.z;
@@ -492,6 +493,86 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
                     material=masonry(CityFirstLayout.profile(city.faction).palette(),course);
                 }
                 put(c,pos.getMinBlockX()+x,city.floor+h,pos.getMinBlockZ()+z,material);
+            }
+        }
+    }
+    /** Thick, pointed spring arch with a keep on one side and an open fighting tower on the other. */
+    private static void pointedGatehouse(ChunkAccess c,City city,int face,int gate,long seed){
+        var pos=c.getPos();
+        boolean acrossX=(face&12)!=0,reverse=(face&10)!=0;
+        int offset=acrossX?pos.x-city.x:pos.z-city.z;
+        int size=city.claim.size(), keep=size>=400?40:size>=220?32:28;
+        int palette=CityFirstLayout.profile(city.faction).palette();
+        int spring=size>=400?16:size>=220?14:12, apex=spring+10;
+        Block trim=masonry(palette,3);
+        Block field=switch(palette){case 1->Blocks.ORANGE_TERRACOTTA;case 2->Blocks.MAGENTA_TERRACOTTA;
+            case 3->Blocks.PURPLE_TERRACOTTA;case 4->Blocks.RED_TERRACOTTA;default->Blocks.GREEN_TERRACOTTA;};
+        Block mark=switch(palette){case 1->Blocks.WAXED_CUT_COPPER;case 2->Blocks.AMETHYST_BLOCK;
+            case 3->Blocks.GOLD_BLOCK;case 4->Blocks.YELLOW_TERRACOTTA;default->Blocks.EMERALD_BLOCK;};
+        Direction right=acrossX?Direction.EAST:Direction.SOUTH;
+        for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+            int depth=acrossX?z:x;if(reverse)depth=15-depth;
+            int lateral=offset*16+(acrossX?x:z)-7,dist=Math.abs(lateral);
+            int wx=pos.getMinBlockX()+x,wz=pos.getMinBlockZ()+z;
+            if(dist>21||depth>14)continue;
+            boolean roofSide=lateral<0;
+            int centerDist=Math.abs(dist-14);
+            boolean tower=centerDist<=5;
+            int clear=gate!=0&&dist<=5?apex-2*dist:0;
+            int towerTop=keep-(roofSide?3:0);
+            int crown=Math.max(keep-4,apex+10);
+            int max=tower?towerTop:crown;
+            long key=seed+face*263L;
+            for(int h=clear+1;h<=max;h++){
+                boolean plinth=h<=5&&centerDist<=7&&depth<=13;
+                boolean buttress=centerDist<=7&&(depth<=1||depth>=11&&depth<=13)&&h<=keep-11
+                    &&(centerDist>=4||h<=8);
+                boolean body=dist<=9&&depth<=12;
+                boolean shaft=tower&&depth>=1&&depth<=12;
+                boolean lip=tower&&depth<=13&&h>=towerTop-3;
+                boolean ribs=dist==10&&depth<=12&&h<=crown-3;
+                boolean wallJoint=dist>=19&&depth<=6&&h<=crown-9;
+                if(!(plinth||buttress||body||shaft||lip||ribs||wallJoint))continue;
+                boolean slit=tower&&centerDist==0&&(depth==1||depth==12)&&h>=10&&h<towerTop-3&&h%10>=3&&h%10<=5;
+                if(slit)continue;
+                if(!tower&&!roofSide&&h==crown&&depth==0&&lateral%4==1)continue;
+                int course=(h==5||h==crown-3||tower&&h==towerTop-3||clear>0&&h<=clear+2)?3:
+                    MedievalCurtain.course(key,lateral,h,depth);
+                put(c,wx,city.floor+h,wz,masonry(palette,course));
+            }
+            if(gate!=0&&dist>=1&&dist<=5&&(depth==0||depth==12)){
+                Direction in=lateral<0?right:right.getOpposite();
+                var arch=Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in)
+                    .setValue(StairBlock.HALF,net.minecraft.world.level.block.state.properties.Half.TOP);
+                put(c,wx,city.floor+clear+1,wz,arch);
+            }
+            if(gate!=0&&dist<=3&&depth==0){
+                for(int r=0;r<7;r++){
+                    int width=r==0||r==6?1:r==1||r==5?2:3;
+                    if(dist>width)continue;
+                    Block tile=dist==width||r==0||r==6?trim:dist+Math.abs(r-3)<=2?mark:field;
+                    put(c,wx,city.floor+apex+4+r,wz,tile);
+                }
+            }
+            if(dist==8&&(depth==0||depth==12)){
+                int h=spring+1;
+                var lantern=Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true);
+                put(c,wx,city.floor+h+1,wz,trim);
+                put(c,wx,city.floor+h,wz,lantern);
+                put(c,wx,city.floor+h-1,wz,Blocks.AIR);
+            }
+            if(roofSide&&centerDist<=6&&depth<=13){
+                int up=towerTop+1+2*(6-centerDist);
+                Direction towardRidge=dist>14?right:right.getOpposite();
+                var shingle=Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,towardRidge);
+                if(depth==0||depth==13)for(int h=towerTop+1;h<up;h++)
+                    put(c,wx,city.floor+h,wz,h%6==0?Blocks.STRIPPED_DARK_OAK_WOOD:Blocks.SPRUCE_PLANKS);
+                put(c,wx,city.floor+up-1,wz,Blocks.DARK_OAK_PLANKS);
+                if(centerDist==0)put(c,wx,city.floor+up,wz,Blocks.DARK_OAK_SLAB);
+                else put(c,wx,city.floor+up,wz,shingle);
+            }else if(tower&&depth<=13&&(depth<=1||depth>=12||centerDist>=4)&&Math.floorMod(lateral+depth,5)<3){
+                put(c,wx,city.floor+towerTop+1,wz,trim);
+                put(c,wx,city.floor+towerTop+2,wz,trim);
             }
         }
     }
