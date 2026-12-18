@@ -30,7 +30,10 @@ final class OrganicStreetSurface {
             if(!road&&!walk)continue;
             long shared=style(seed^(ew?0x71597a1L:0x2183be9L),Math.min(cx,x),Math.min(cz,z),faction);
             int end=main?7:walk?8:5+(int)Math.floorMod(shared,6L);
-            int width=main||market?5:walk?1:2+(int)(shared&1);
+            int rank=revision<17?(main?3:road?2:1):main||market?4:walk?1:
+                OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true).streetRank(cx,cz,face);
+            int width=revision<17?(main||market?5:walk?1:2+(int)(shared&1)):
+                switch(rank){case 4->5;case 3->3;case 2->2;default->1;};
             int half=ew?mx:mz, mid=ew?mz:mx, bound=negative?0:15;
             int len=Math.abs(half-bound);
             for(int i=0;i<=len;i++){
@@ -38,12 +41,12 @@ final class OrganicStreetSurface {
                 int across=end+(int)Math.round((mid-end)*(i/(double)Math.max(1,len)));
                 for(int d=-width;d<=width;d++){
                     int xx=ew?along:across+d,zz=ew?across+d:along;
-                    if(xx>=0&&xx<16&&zz>=0&&zz<16)map[zz*16+xx]=(byte)Math.max(map[zz*16+xx],main?3:road?2:1);
+                    if(xx>=0&&xx<16&&zz>=0&&zz<16)map[zz*16+xx]=(byte)Math.max(map[zz*16+xx],rank);
                 }
             }
         }
         if(square)for(int z=1;z<15;z++)for(int x=1;x<15;x++)
-            if(Math.abs(x-7.5)+Math.abs(z-7.5)<12)map[z*16+x]=3;
+            if(Math.abs(x-7.5)+Math.abs(z-7.5)<12)map[z*16+x]=(byte)(revision>=17?4:3);
         return map;
     }
 }

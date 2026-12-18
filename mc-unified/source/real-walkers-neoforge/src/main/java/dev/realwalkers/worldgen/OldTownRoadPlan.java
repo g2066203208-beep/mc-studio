@@ -12,7 +12,7 @@ final class OldTownRoadPlan {
     private record Memo(Claim claim,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,OldTownRoadPlan plan){}
     private static final ThreadLocal<Memo> CACHE=new ThreadLocal<>();
     private final Set<Pt> streets=new HashSet<>();
-    private final Map<Pt,Integer> artery=new HashMap<>();
+    private final Map<Pt,Integer> artery=new HashMap<>(), collector=new HashMap<>();
     private final Claim claim;
     private final long salt;
     final CivicHallSite hall,chapel,precinct,market;
@@ -36,6 +36,11 @@ final class OldTownRoadPlan {
     }
     boolean road(int x,int z){return streets.contains(new Pt(x,z));}
     boolean trunk(int x,int z,int face){return (artery.getOrDefault(new Pt(x,z),0)&face)!=0;}
+    int streetRank(int x,int z,int face){
+        var pt=new Pt(x,z);
+        if((artery.getOrDefault(pt,0)&face)!=0)return 4;
+        return (collector.getOrDefault(pt,0)&face)!=0?3:2;
+    }
     private OldTownRoadPlan(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade){
         claim=c;salt=style(seed,c.centerX(),c.centerZ(),faction);
         Pt plaza=new Pt(c.centerX()>>4,c.centerZ()>>4);
@@ -81,8 +86,12 @@ final class OldTownRoadPlan {
                 int x=plaza.x+sx*Math.min(extentX-2,ux+1+(int)(variation>>>4&1));
                 int z=plaza.z+sz*Math.min(extentZ-2,vz-1+(int)(variation>>>7&3));
                 Pt turn=new Pt(x,z);
-                List<Pt> lane=((variation>>>9&3)==0)?stroke(List.of(aa,turn)):stroke(List.of(aa,turn,bb));
-                if(valid(lane))lay(lane,false);
+                boolean through=(variation>>>9&3)!=0;
+                List<Pt> lane=through?stroke(List.of(aa,turn,bb)):stroke(List.of(aa,turn));
+                if(valid(lane)){
+                    lay(lane,false);
+                    if(through)tag(lane,collector);
+                }
             }
         }
         hall=civic?CivicHallSite.find(c,(x,z)->artery.containsKey(new Pt(x,z))||plaza.equals(new Pt(x,z)),
@@ -162,10 +171,13 @@ final class OldTownRoadPlan {
     }
     private void lay(List<Pt> path,boolean main){
         streets.addAll(path);
-        if(main)for(int i=1;i<path.size();i++){
+        if(main)tag(path,artery);
+    }
+    private static void tag(List<Pt> path,Map<Pt,Integer> mask){
+        for(int i=1;i<path.size();i++){
             Pt a=path.get(i-1),b=path.get(i);
-            artery.merge(a,face(a,b),(x,y)->x|y);
-            artery.merge(b,face(b,a),(x,y)->x|y);
+            mask.merge(a,face(a,b),(x,y)->x|y);
+            mask.merge(b,face(b,a),(x,y)->x|y);
         }
     }
 }

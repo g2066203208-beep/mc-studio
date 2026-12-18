@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,16).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,17).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,16);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,17);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -324,6 +324,45 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             }
         }
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
+        if(garden&&revision>=17)layHillsideTrail(region.getSeed(),chunk,city);
+    }
+    private static void layHillsideTrail(long seed,ChunkAccess chunk,City city){
+        var pos=chunk.getPos();var claim=city.claim;
+        if(ClaimCityLayout.edge(claim,pos.x,pos.z)!=0)return;
+        int[] sides={ClaimCityLayout.WEST,ClaimCityLayout.EAST,ClaimCityLayout.NORTH,ClaimCityLayout.SOUTH};
+        long salt=ClaimCityLayout.style(seed,pos.x,pos.z,city.faction);
+        for(int i=0;i<sides.length;i++){
+            int face=sides[(i+(int)(salt&3))&3];
+            int dx=face==ClaimCityLayout.WEST?-1:face==ClaimCityLayout.EAST?1:0;
+            int dz=face==ClaimCityLayout.NORTH?-1:face==ClaimCityLayout.SOUTH?1:0;
+            if(!ClaimCityLayout.street(claim,pos.x+dx,pos.z+dz,seed,city.faction,17))continue;
+            var trail=HillsideFootpath.trace(face,city.floor,6+(int)(salt>>>4&3),(x,z)->{
+                int h=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
+                int wx=pos.getMinBlockX()+x,wz=pos.getMinBlockZ()+z;
+                var ground=chunk.getBlockState(new BlockPos(wx,h,wz));
+                return ground.getFluidState().isEmpty()&&!ground.isAir()?h:HillsideFootpath.INVALID;
+            });
+            if(trail.isEmpty())continue;
+            for(var step:trail){
+                int wx=pos.getMinBlockX()+step.x(),wz=pos.getMinBlockZ()+step.z();
+                int old=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,step.x(),step.z());
+                if(old!=step.y())grade(chunk,wx,wz,old,step.y(),false);
+                put(chunk,wx,step.y(),wz,((wx+wz)&3)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT);
+            }
+            var foot=trail.getFirst();
+            int lx=foot.x()+Math.abs(dz),lz=foot.z()+Math.abs(dx);
+            int h=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,lx,lz);
+            if(Math.abs(h-foot.y())<=1&&trail.stream().noneMatch(p->p.x()==lx&&p.z()==lz)){
+                var post=new BlockPos(pos.getMinBlockX()+lx,h+1,pos.getMinBlockZ()+lz);
+                if(chunk.getBlockState(post).isAir()&&chunk.getBlockState(post.above()).isAir()&&
+                   chunk.getBlockState(post.below()).getFluidState().isEmpty()){
+                    put(chunk,post.getX(),h+1,post.getZ(),Blocks.COBBLESTONE_WALL);
+                    put(chunk,post.getX(),h+2,post.getZ(),Blocks.LANTERN);
+                }
+            }
+            Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
+            return;
+        }
     }
     private static void capVoid(ChunkAccess c,int x,int z,int floor){
         var p=new BlockPos.MutableBlockPos();
@@ -493,12 +532,25 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             if(type==0)continue;
             long s=ClaimCityLayout.style(seed,p.getMinBlockX()+x,p.getMinBlockZ()+z,palette);
             Block material=switch(type){
-                case 3->(s&15)==0?masonry(palette,3):stone(palette);
+                case 4->(s&15)==0?masonry(palette,3):stone(palette);
+                case 3->revision>=17?((s&7)==0?Blocks.ANDESITE:Blocks.COBBLESTONE):
+                    (s&15)==0?masonry(palette,3):stone(palette);
                 case 2->revision<9?((s&7)<3?Blocks.GRAVEL:(s&7)==3?Blocks.COBBLESTONE:Blocks.COARSE_DIRT):
+                    revision>=17?((s&7)==0?Blocks.GRAVEL:Blocks.PACKED_MUD):
                     (s&31)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT;
                 default->(s&7)==0?Blocks.GRAVEL:Blocks.COARSE_DIRT;
             };
             put(c,p.getMinBlockX()+x,city.floor,p.getMinBlockZ()+z,material);
+        }
+        if(revision>=17)for(var lamp:RoadLighting.posts(mask,ClaimCityLayout.style(seed,p.x,p.z,palette))){
+            int x=p.getMinBlockX()+lamp.x(),z=p.getMinBlockZ()+lamp.z(),y=city.floor;
+            if(!c.getBlockState(new BlockPos(x,y+1,z)).isAir()
+               ||!c.getBlockState(new BlockPos(x,y+2,z)).isAir())continue;
+            put(c,x,y,z,stone(palette));
+            put(c,x,y+1,z,Blocks.STONE_BRICK_WALL);
+            int t=lamp.rank()>=3?3:2;
+            for(int i=2;i<=t;i++)put(c,x,y+i,z,Blocks.SPRUCE_FENCE);
+            put(c,x,y+t+1,z,Blocks.LANTERN);
         }
     }
     private static Block masonry(int palette,int course){
