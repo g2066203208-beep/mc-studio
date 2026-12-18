@@ -51,3 +51,9 @@ References for design, not copied assets:
 God One's first pass preserves the existing rank-4/3/2/1 masks and doorway links. The main road and the plaza get different stone/brick treatments, side streets use cobble, and access lanes use earth/gravel. Gate approaches interleave stone and earth over distance instead of switching on one straight line. The sampler uses world coordinates across chunk seams and places only full floor blocks, leaving the existing width, profile and light locations unchanged. Pre-R40 saves retain their encoded revision.
 
 Acceptance: compare the prior/new road mask byte-for-byte, sample the generated pavement and clearance at the gate, review actual client images, then drive a loaded wagon both ways before labeling the wagon route tested. Bridge geometry and regional connector rerouting are separate from this surface pass.
+
+### Spring City residential courts (R41)
+
+Reference: [BlueNerd's garden and planting examples](https://www.youtube.com/watch?v=nMkFycf-fR8). The applicable idea is to frame entrances with low planting and separate greens, utility surfaces and footpaths; no third-party assets are packaged.
+
+Keep one detached home per parcel. Expand each side wall one block into the leftover grass while keeping a gap at roof level. Preserve the three-wide entrance and the door, bed and service pins; give the rear three-wide lane its own paving and separate planted and utility side areas. Plant low front pockets and isolated rear canopy, never across the lanes. Infill only a fronting garden parcel between two pre-existing same-facing residential parcels, not hills, farms, civic lots or non-fronting parks. Older generation revisions retain the previous yard and walls. Verify all three real bed heads, three-by-four rear passages, and the actual distinction between detached homes, courts and travel lanes in the client.

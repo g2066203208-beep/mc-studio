@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,ChunmingStreetFinish.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,FamilyHomestead.COURTYARD_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,ChunmingStreetFinish.REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,FamilyHomestead.COURTYARD_REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -491,7 +491,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             }else placeCoherent(chunk,city,lot,u,v,edge,gate,true,revision,region.getSeed());
         }
         else if(architecture(city)&&lot.use()==CityFirstLayout.Use.HOME){
-            if(familyHomesteads(city))FamilyHomestead.build(chunk,city.floor,lot,region.getSeed());
+            if(familyHomesteads(city))FamilyHomestead.build(chunk,city.floor,lot,region.getSeed(),revision>=FamilyHomestead.COURTYARD_REVISION);
             else ResidentialArchitecture.build(chunk,city.floor,lot,region.getSeed(),DenseTownFabric.rows(u,v,lot,revision),secureArchitecture(city));
         }
         else if(revision>=12&&DenseTownFabric.rows(u,v,lot,revision))

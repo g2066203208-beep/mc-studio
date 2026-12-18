@@ -129,6 +129,13 @@ final class ClaimCityLayout {
             // Preserve some close-in greens, and all non-fronting terrain; no filling hills indiscriminately.
             garden=garden&&Math.floorMod(style(seed^0x4e37c1dL,x,z,faction),3L)==0;
         }
+        if(revision>=FamilyHomestead.COURTYARD_REVISION&&faction==0&&garden&&(dx!=0||dz!=0)){
+            // Infill single breaks along existing residential rows, not solitary hills or district parks.
+            var a=parcel(c,x+dz,z-dx,seed,faction,ChunmingStreetFinish.REVISION);
+            var b=parcel(c,x-dz,z+dx,seed,faction,ChunmingStreetFinish.REVISION);
+            garden=!(a.use()==Use.HOME&&b.use()==Use.HOME&&a.faceX()==dx&&b.faceX()==dx
+                &&a.faceZ()==dz&&b.faceZ()==dz);
+        }
         var use=u==1&&v==1&&hall==null?Use.HALL:u==-1&&v==1&&market==null?Use.MARKET:
             dx==0&&dz==0||garden?Use.GARDEN:Use.HOME;
         return new Parcel(use,dx,dz);
