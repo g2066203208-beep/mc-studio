@@ -84,6 +84,9 @@ final class ClaimCityLayout {
         var chapel=publicSites==null?null:publicSites.chapel;
         var precinct=publicSites==null?null:publicSites.precinct;
         var market=publicSites==null?null:publicSites.market;
+        var inn=revision>=18&&publicSites!=null?publicSites.inn:null;
+        if(inn!=null&&inn.owns(x,z))
+            return inn.portChunk(x,z)?new Parcel(Use.INN,inn.dx(),inn.dz()):new Parcel(Use.INN,0,0);
         if(market!=null&&market.owns(x,z))
             return market.portChunk(x,z)?new Parcel(Use.MARKET,market.dx(),market.dz()):new Parcel(Use.MARKET,0,0);
         if(precinct!=null&&PrecinctBuilding.covers(precinct,x,z))

@@ -15,7 +15,7 @@ final class OldTownRoadPlan {
     private final Map<Pt,Integer> artery=new HashMap<>(), collector=new HashMap<>();
     private final Claim claim;
     private final long salt;
-    final CivicHallSite hall,chapel,precinct,market;
+    final CivicHallSite hall,chapel,precinct,market,inn;
 
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction){return forClaim(c,seed,faction,false);}
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction,boolean civic){
@@ -120,6 +120,7 @@ final class OldTownRoadPlan {
             }
             streets.retainAll(seen);
         }
+        inn=trade?CityInn.find(c,this,seed,faction):null;
     }
     private Pt around(List<Pt> path,int x,int z){
         Pt best=path.get(0);int md=Integer.MAX_VALUE;
