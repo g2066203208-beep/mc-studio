@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,CivicArchitecture.WATCH_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,FishingHut.REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,CivicArchitecture.WATCH_REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,FishingHut.REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -186,6 +186,14 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         return p==null?Optional.empty():Optional.of(CityInn.pins(p,city.floor));
     }
     public record Pen(BlockPos center,int species){}
+    public record FisherPins(BlockPos roadDoor,BlockPos waterDoor,BlockPos desk,BlockPos barrel,BlockPos bed,BlockPos landing,Direction landward){}
+    public Optional<FisherPins> fisherPins(long seed,String town){
+        if(revision<FishingHut.REVISION)return Optional.empty();
+        var city=atlas(seed).towns.get(town);
+        if(city==null)return Optional.empty();
+        var plan=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision);
+        return Optional.ofNullable(plan.landscape==null?null:FishingHut.pins(plan.landscape,city.floor));
+    }
     public record AgricultureSite(BlockPos granary,BlockPos fields,BlockPos ranch,List<Pen> pens,int fieldChunks,int ranchChunks){}
     public Optional<AgricultureSite> agriculture(long seed,String town){
         if(revision<19)return Optional.empty();
@@ -403,6 +411,8 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         }
         if(scenic!=null){
             scenic.plant(chunk,city.floor);
+            if(revision>=FishingHut.REVISION&&lot.use()==CityFirstLayout.Use.POND)
+                FishingHut.build(chunk,scenic,city.floor);
             Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
             return;
         }

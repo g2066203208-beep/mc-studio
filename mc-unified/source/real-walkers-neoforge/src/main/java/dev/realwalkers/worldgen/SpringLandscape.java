@@ -61,6 +61,13 @@ final class SpringLandscape {
         double wave=2.7+1.7*Math.sin((x-forest.x)/13.0)+1.3*Math.cos((z-forest.z)/16.0);
         return base+(int)Math.round(weight*wave);
     }
+    int landDirection(){return townward;}
+    int shore(){
+        if(pond==null)return 0;
+        int shore=0;
+        while(shore<pond.rz*2&&pond.shape(pond.x,pond.z+townward*shore)<1)shore++;
+        return shore;
+    }
     void plant(ChunkAccess c,int floor){
         var pos=c.getPos();
         if(pond!=null&&pond.lots.contains(pos)){
@@ -80,8 +87,7 @@ final class SpringLandscape {
                 }
             }
             // One narrow timber landing on the town-facing shore, with unobstructed deep water ahead.
-            int shore=0;
-            while(shore<pond.rz*2&&pond.shape(pond.x,pond.z+townward*shore)<1)shore++;
+            int shore=shore();
             for(int a=-1;a<=1;a++)for(int b=shore-5;b<=shore+1;b++){
                 int wx=pond.x+a,wz=pond.z+townward*b;
                 if((wx>>4)!=pos.x||(wz>>4)!=pos.z)continue;
