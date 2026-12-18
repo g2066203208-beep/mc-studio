@@ -7,7 +7,7 @@ public final class CityFirstLayout {
     public static final int RADIUS=4;
     public static final int APPROACH_LENGTH=48, APPROACH_BLEND=32;
     static final int EDGE_LOW=-RADIUS*16, EDGE_HIGH=(RADIUS+1)*16-1;
-    public enum Use { OUTSIDE, WALL, STREET, SQUARE, HALL, CHAPEL, PRECINCT, MARKET, INN, FARM, RANCH, HOME, GARDEN }
+    public enum Use { OUTSIDE, WALL, STREET, SQUARE, HALL, CHAPEL, PRECINCT, MARKET, INN, FARM, RANCH, HOME, GARDEN, POND, WOODLAND }
     public record Parcel(Use use,int faceX,int faceZ){}
     // One algorithm; profiles change density, scale and silhouette rather than storing builds.
     public record Profile(int palette,int homeInset,int minWall,int wallVariants,int roofDivisor,int gardenNumerator,int gardenDenominator){}

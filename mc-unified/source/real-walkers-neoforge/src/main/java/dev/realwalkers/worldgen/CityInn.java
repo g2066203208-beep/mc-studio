@@ -18,7 +18,7 @@ final class CityInn {
         for(int x=c.minX()+1;x<c.maxX()-1;x++)for(int z=c.minZ()+1;z<c.maxZ()-1;z++){
             boolean valid=true;
             for(int a=x;a<=x+1;a++)for(int b=z;b<=z+1;b++)
-                if(!c.owns(a,b)||edge(c,a,b)!=0||plan.road(a,b)||market.owns(a,b)||
+                if(!c.owns(a,b)||edge(c,a,b)!=0||plan.road(a,b)||plan.scenery(a,b)||market.owns(a,b)||
                    plan.hall!=null&&plan.hall.owns(a,b)||plan.chapel!=null&&plan.chapel.owns(a,b)||
                    plan.precinct!=null&&plan.precinct.owns(a,b))valid=false;
             if(!valid)continue;

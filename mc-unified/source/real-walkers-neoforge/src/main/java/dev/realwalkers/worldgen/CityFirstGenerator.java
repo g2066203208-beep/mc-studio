@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,23).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,24).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,23);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,24);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -109,7 +109,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public Optional<CivicDesks> civicDesks(long seed,String town){
         return Optional.ofNullable(atlas(seed).towns.get(town))
             .map(c->{
-                var hall=revision>=10?OldTownRoadPlan.forClaim(c.claim,seed,c.faction,true,revision>=13,revision>=14,revision>=16).hall:null;
+                var hall=revision>=10?OldTownRoadPlan.forClaim(c.claim,seed,c.faction,true,revision>=13,revision>=14,revision>=16,revision).hall:null;
                 return hall==null?desks((c.x+1)*16,c.floor,(c.z+1)*16):CivicHallBuilding.desks(hall,c.floor);
             });
     }
@@ -117,7 +117,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(revision<13)return Optional.empty();
         var city=atlas(seed).towns.get(town);
         if(city==null)return Optional.empty();
-        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,revision>=14,revision>=16).chapel;
+        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,revision>=14,revision>=16,revision).chapel;
         return site==null?Optional.empty():Optional.of(ChapterChurch.lectern(site,city.floor));
     }
     public record PrecinctPins(BlockPos office,BlockPos report,BlockPos notices,BlockPos prison,
@@ -126,7 +126,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(revision<14)return Optional.empty();
         var city=atlas(seed).towns.get(town);
         if(city==null)return Optional.empty();
-        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,revision>=16).precinct;
+        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,revision>=16,revision).precinct;
         return site==null?Optional.empty():Optional.of(PrecinctBuilding.pins(site,city.floor,revision>=15));
     }
     public record MarketSite(BlockPos entrance, Direction inward, int width, int shopCount) {}
@@ -134,7 +134,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(revision<16)return Optional.empty();
         var city=atlas(seed).towns.get(town);
         if(city==null)return Optional.empty();
-        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true).market;
+        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).market;
         if(site==null)return Optional.empty();
         int port=site.port()*16+8;
         return Optional.of(new MarketSite(new BlockPos(site.worldX(port,0),city.floor+1,site.worldZ(port,0)),
@@ -147,7 +147,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(revision<18)return Optional.empty();
         var city=atlas(seed).towns.get(town);
         if(city==null)return Optional.empty();
-        var p=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true).inn;
+        var p=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).inn;
         return p==null?Optional.empty():Optional.of(CityInn.pins(p,city.floor));
     }
     public record Pen(BlockPos center,int species){}
@@ -156,7 +156,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(revision<19)return Optional.empty();
         var city=atlas(seed).towns.get(town);
         if(city==null)return Optional.empty();
-        return Optional.ofNullable(FoodDistrict.pins(OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true)
+        return Optional.ofNullable(FoodDistrict.pins(OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision)
             .food(seed,city.faction,revision>=20),city.floor));
     }
     public record FoodRoute(BlockPos loading,BlockPos farmEntry,List<BlockPos> cropTargets,
@@ -165,7 +165,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(revision<19)return Optional.empty();
         var city=atlas(seed).towns.get(town);
         if(city==null)return Optional.empty();
-        var plan=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true);
+        var plan=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision);
         return Optional.ofNullable(FoodDistrict.route(plan.food(seed,city.faction,revision>=20),plan,seed,city.floor,revision));
     }
     public record SaleFrontage(ChunkPos chunk,Direction street){}
@@ -208,7 +208,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public List<BlockPos> neighborhoodStreets(long seed,String town,BlockPos from,BlockPos to){
         var city=atlas(seed).towns.get(town);
         if(city==null||revision<22)return List.of();
-        var roads=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true);
+        var roads=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision);
         var start=nearestStreet(roads,new ChunkPos(from));
         var goal=nearestStreet(roads,new ChunkPos(to));
         if(start==null||goal==null)return List.of();
@@ -354,35 +354,43 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
             return;
         }
+        var scenic=lot.use()==CityFirstLayout.Use.POND||lot.use()==CityFirstLayout.Use.WOODLAND?
+            OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).landscape:null;
         for(int z=0;z<16;z++)for(int x=0;x<16;x++){
             int wx=cp.getMinBlockX()+x,wz=cp.getMinBlockZ()+z;
             int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
-            grade(chunk,wx,wz,top,city.floor,true);
-            if(revision>=3)capVoid(chunk,wx,wz,city.floor);
+            int floor=scenic==null?city.floor:scenic.ground(wx,wz,city.floor);
+            grade(chunk,wx,wz,top,floor,true);
+            if(revision>=3)capVoid(chunk,wx,wz,floor);
+        }
+        if(scenic!=null){
+            scenic.plant(chunk,city.floor);
+            Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
+            return;
         }
         var hall=revision>=10&&lot.use()==CityFirstLayout.Use.HALL?
-            OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,revision>=13,revision>=14,revision>=16).hall:null;
+            OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,revision>=13,revision>=14,revision>=16,revision).hall:null;
         if(hall!=null&&hall.owns(cp.x,cp.z))CivicHallBuilding.build(chunk,hall,city.floor,CityFirstLayout.profile(city.faction).palette(),revision);
         else if(revision>=13&&lot.use()==CityFirstLayout.Use.CHAPEL){
-            var church=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,revision>=14,revision>=16).chapel;
+            var church=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,revision>=14,revision>=16,revision).chapel;
             if(church!=null)ChapterChurch.build(chunk,church,city.floor,CityFirstLayout.profile(city.faction).palette());
         }
         else if(revision>=14&&lot.use()==CityFirstLayout.Use.PRECINCT){
-            var station=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,revision>=16).precinct;
+            var station=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,revision>=16,revision).precinct;
             if(station!=null)PrecinctBuilding.build(chunk,station,city.floor,CityFirstLayout.profile(city.faction).palette(),revision>=15);
         }
         else if(revision>=19&&(lot.use()==CityFirstLayout.Use.FARM||lot.use()==CityFirstLayout.Use.RANCH)){
-            var town=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true);
+            var town=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision);
             var food=town.food(region.getSeed(),city.faction,revision>=20);
             FoodDistrict.build(chunk,food,city.floor,region.getSeed(),city.faction,
                 revision>=21&&food.broad()?town.fieldTracks(region.getSeed(),city.faction,revision>=22):null);
         }
         else if(revision>=18&&lot.use()==CityFirstLayout.Use.INN){
-            var inn=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true).inn;
+            var inn=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).inn;
             if(inn!=null)CityInn.build(chunk,inn,city.floor,CityFirstLayout.profile(city.faction).palette());
         }
         else if(revision>=16&&lot.use()==CityFirstLayout.Use.MARKET){
-            var market=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true).market;
+            var market=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true,revision).market;
             if(market!=null&&market.owns(cp.x,cp.z))MarketQuarter.build(chunk,market,city.floor,CityFirstLayout.profile(city.faction).palette());
             else placeCoherent(chunk,city,lot,u,v,edge,gate,true,revision,region.getSeed());
         }

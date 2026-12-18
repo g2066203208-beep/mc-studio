@@ -22,7 +22,7 @@ final class FoodDistrict {
     static int dz(int f){return f==NORTH?-1:f==SOUTH?1:0;}
     private static boolean owns(CivicHallSite s,int x,int z){return s!=null&&s.owns(x,z);}
     private static boolean open(Claim c,OldTownRoadPlan p,int x,int z,int margin){
-        return c.owns(x,z)&&edge(c,x,z)==0&&!p.road(x,z)&&
+        return c.owns(x,z)&&edge(c,x,z)==0&&!p.road(x,z)&&!p.scenery(x,z)&&
             Math.max(Math.abs(x-(c.centerX()>>4)),Math.abs(z-(c.centerZ()>>4)))>=margin&&
             !owns(p.hall,x,z)&&!owns(p.chapel,x,z)&&!owns(p.precinct,x,z)&&!owns(p.market,x,z)&&!owns(p.inn,x,z);
     }
@@ -31,6 +31,11 @@ final class FoodDistrict {
         var farm=pick(c,p,seed,faction,Set.of(),extent);
         var stock=pick(c,p,seed^0x8735d90aL,faction,new HashSet<>(farm),Math.max(5,extent-4));
         return new District(farm,stock,front(p,farm),front(p,stock),false);
+    }
+    static District scenic(Claim c,OldTownRoadPlan p,long seed,int faction){
+        var field=pick(c,p,seed,faction,Set.of(),42);
+        var ranch=pick(c,p,seed^0x8735d90aL,faction,new HashSet<>(field),32);
+        return new District(field,ranch,front(p,field),front(p,ranch),true);
     }
     static District expand(Claim c,OldTownRoadPlan p,District old){
         if(old.fields.isEmpty()||old.paddocks.isEmpty())return old;

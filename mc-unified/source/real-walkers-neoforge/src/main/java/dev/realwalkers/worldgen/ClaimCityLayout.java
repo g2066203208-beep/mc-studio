@@ -62,7 +62,7 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return false;
         if(edge(c,x,z)!=0)return gate(c,x,z)!=0;
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
-        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14,revision>=16).road(x,z);
+        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14,revision>=16,revision).road(x,z);
         if(revision>=8){
             if(u==0||v==0)return true;
             long district=style(seed,c.centerX(),c.centerZ(),faction);
@@ -79,7 +79,7 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return new Parcel(Use.OUTSIDE,0,0);
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
         if(u==0&&v==0)return new Parcel(Use.SQUARE,0,0);
-        var publicSites=revision>=10?OldTownRoadPlan.forClaim(c,seed,faction,true,revision>=13,revision>=14,revision>=16):null;
+        var publicSites=revision>=10?OldTownRoadPlan.forClaim(c,seed,faction,true,revision>=13,revision>=14,revision>=16,revision):null;
         var hall=publicSites==null?null:publicSites.hall;
         var chapel=publicSites==null?null:publicSites.chapel;
         var precinct=publicSites==null?null:publicSites.precinct;
@@ -96,6 +96,11 @@ final class ClaimCityLayout {
         if(hall!=null&&hall.owns(x,z))
             return hall.portChunk(x,z)?new Parcel(Use.HALL,hall.dx(),hall.dz()):new Parcel(Use.HALL,0,0);
         if(street(c,x,z,seed,faction,revision))return new Parcel(Use.STREET,0,0);
+        if(publicSites!=null&&publicSites.landscape!=null){
+            var scenic=publicSites.landscape;
+            if(scenic.pond!=null&&scenic.pond.owns(x,z))return new Parcel(Use.POND,0,0);
+            if(scenic.forest!=null&&scenic.forest.owns(x,z))return new Parcel(Use.WOODLAND,0,0);
+        }
         if(revision>=19&&publicSites!=null){
             var food=publicSites.food(seed,faction,revision>=20);
             var here=new net.minecraft.world.level.ChunkPos(x,z);

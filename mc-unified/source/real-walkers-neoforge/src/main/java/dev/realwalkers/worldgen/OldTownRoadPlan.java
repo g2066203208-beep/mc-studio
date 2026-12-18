@@ -9,12 +9,14 @@ final class OldTownRoadPlan {
     private record Pt(int x,int z){
         Pt plus(int x,int z){return new Pt(this.x+x,this.z+z);}
     }
-    private record Memo(Claim claim,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,OldTownRoadPlan plan){}
+    private record Memo(Claim claim,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,boolean scenic,OldTownRoadPlan plan){}
     private static final ThreadLocal<Memo> CACHE=new ThreadLocal<>();
     private final Set<Pt> streets=new HashSet<>();
     private final Map<Pt,Integer> artery=new HashMap<>(), collector=new HashMap<>();
     private final Claim claim;
     private final long salt;
+    final SpringLandscape landscape;
+    boolean scenery(int x,int z){return landscape!=null&&landscape.occupies(x,z);}
     final CivicHallSite hall,chapel,precinct,market,inn;
     private FoodDistrict.District food,wideFood;
     FoodDistrict.District food(long seed,int faction){
@@ -23,7 +25,7 @@ final class OldTownRoadPlan {
     }
     FoodDistrict.District food(long seed,int faction,boolean wide){
         if(!wide||!claim.id().equals("realm_001"))return food(seed,faction);
-        if(wideFood==null)wideFood=FoodDistrict.expand(claim,this,food(seed,faction));
+        if(wideFood==null)wideFood=landscape!=null?FoodDistrict.scenic(claim,this,seed,faction):FoodDistrict.expand(claim,this,food(seed,faction));
         return wideFood;
     }
 
@@ -51,10 +53,14 @@ final class OldTownRoadPlan {
         return forClaim(c,seed,faction,civic,worship,justice,false);
     }
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade){
+        return forClaim(c,seed,faction,civic,worship,justice,trade,23);
+    }
+    static OldTownRoadPlan forClaim(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,int revision){
+        boolean scenic=revision>=24&&c.id().equals("realm_001")&&c.size()>=350;
         Memo m=CACHE.get();
-        if(m!=null&&m.claim==c&&m.seed==seed&&m.faction==faction&&m.civic==civic&&m.worship==worship&&m.justice==justice&&m.trade==trade)return m.plan;
-        var p=new OldTownRoadPlan(c,seed,faction,civic,worship,justice,trade);
-        CACHE.set(new Memo(c,seed,faction,civic,worship,justice,trade,p));
+        if(m!=null&&m.claim==c&&m.seed==seed&&m.faction==faction&&m.civic==civic&&m.worship==worship&&m.justice==justice&&m.trade==trade&&m.scenic==scenic)return m.plan;
+        var p=new OldTownRoadPlan(c,seed,faction,civic,worship,justice,trade,scenic);
+        CACHE.set(new Memo(c,seed,faction,civic,worship,justice,trade,scenic,p));
         return p;
     }
     boolean road(int x,int z){return streets.contains(new Pt(x,z));}
@@ -64,7 +70,7 @@ final class OldTownRoadPlan {
         if((artery.getOrDefault(pt,0)&face)!=0)return 4;
         return (collector.getOrDefault(pt,0)&face)!=0?3:2;
     }
-    private OldTownRoadPlan(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade){
+    private OldTownRoadPlan(Claim c,long seed,int faction,boolean civic,boolean worship,boolean justice,boolean trade,boolean scenic){
         claim=c;salt=style(seed,c.centerX(),c.centerZ(),faction);
         Pt plaza=new Pt(c.centerX()>>4,c.centerZ()>>4);
         Pt[] ends={new Pt(c.minX(),plaza.z),new Pt(c.maxX(),plaza.z),
@@ -95,12 +101,13 @@ final class OldTownRoadPlan {
         }
         lay(path,true);
         mains.set(side,path);
+        landscape=scenic?new SpringLandscape(c,seed,(x,z)->artery.containsKey(new Pt(x,z))):null;
         // Short links and cul-de-sacs leave large uncut blocks for yards, groves and gardens.
         for(int ix=0;ix<2;ix++)for(int iz=2;iz<4;iz++){
             var a=mains.get(ix);var b=mains.get(iz);
             int sx=ix==0?-1:1,sz=iz==2?-1:1;
             int extentX=Math.abs(ends[ix].x-plaza.x), extentZ=Math.abs(ends[iz].z-plaza.z);
-            for(int band=0;band<3;band++){
+            for(int band=0;band<(scenic?2:3);band++){
                 long variation=mix(salt+(ix*11+iz*7+band*31)*0x9e3779b97f4a7c15L);
                 double portion=.30+.22*band;
                 Pt aa=around(a,plaza.x+sx*(int)Math.round(extentX*portion),plaza.z);
@@ -109,24 +116,24 @@ final class OldTownRoadPlan {
                 int x=plaza.x+sx*Math.min(extentX-2,ux+1+(int)(variation>>>4&1));
                 int z=plaza.z+sz*Math.min(extentZ-2,vz-1+(int)(variation>>>7&3));
                 Pt turn=new Pt(x,z);
-                boolean through=(variation>>>9&3)!=0;
+                boolean through=scenic?band==0&&(variation>>>9&3)==0:(variation>>>9&3)!=0;
                 List<Pt> lane=through?stroke(List.of(aa,turn,bb)):stroke(List.of(aa,turn));
-                if(valid(lane)){
+                if(valid(lane)&&lane.stream().noneMatch(p->scenery(p.x,p.z))){
                     lay(lane,false);
                     if(through)tag(lane,collector);
                 }
             }
         }
-        hall=civic?CivicHallSite.find(c,(x,z)->artery.containsKey(new Pt(x,z))||plaza.equals(new Pt(x,z)),
+        hall=civic?CivicHallSite.find(c,(x,z)->scenery(x,z)||artery.containsKey(new Pt(x,z))||plaza.equals(new Pt(x,z)),
             (x,z)->streets.contains(new Pt(x,z)),salt):null;
-        chapel=worship?CivicHallSite.find(c,(x,z)->artery.containsKey(new Pt(x,z))||
+        chapel=worship?CivicHallSite.find(c,(x,z)->scenery(x,z)||artery.containsKey(new Pt(x,z))||
             plaza.equals(new Pt(x,z))||hall!=null&&hall.owns(x,z),(x,z)->streets.contains(new Pt(x,z))&&
             (hall==null||!hall.owns(x,z)),salt^0x70fcd06a1L,3):null;
-        precinct=justice?CivicHallSite.find(c,(x,z)->artery.containsKey(new Pt(x,z))||
+        precinct=justice?CivicHallSite.find(c,(x,z)->scenery(x,z)||artery.containsKey(new Pt(x,z))||
             plaza.equals(new Pt(x,z))||hall!=null&&hall.owns(x,z)||chapel!=null&&chapel.owns(x,z),
             (x,z)->streets.contains(new Pt(x,z))&&(hall==null||!hall.owns(x,z))&&
                 (chapel==null||!chapel.owns(x,z)),salt^0x32ea785L,4):null;
-        market=trade?CivicHallSite.find(c,(x,z)->artery.containsKey(new Pt(x,z))||
+        market=trade?CivicHallSite.find(c,(x,z)->scenery(x,z)||artery.containsKey(new Pt(x,z))||
             plaza.equals(new Pt(x,z))||hall!=null&&hall.owns(x,z)||chapel!=null&&chapel.owns(x,z)||
             precinct!=null&&precinct.owns(x,z),(x,z)->artery.containsKey(new Pt(x,z)),
             salt^0x20e5ba51L,c.size()>=400?4:3):null;

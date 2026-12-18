@@ -20,13 +20,13 @@ final class OrganicStreetSurface {
             boolean ew=(face&3)!=0,negative=face==WEST||face==NORTH;
             boolean road=(gate&face)!=0||street(c,x,z,seed,faction,revision);
             boolean main=road&&(revision>=9?
-                (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14,revision>=16).trunk(cx,cz,face):(ew?v==0:u==0));
+                (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction,revision>=10,revision>=13,revision>=14,revision>=16,revision).trunk(cx,cz,face):(ew?v==0:u==0));
             boolean walk=false,market=false,farmTrack=false;
             if(!road&&c.owns(x,z)){
                 var lot=parcel(c,x,z,seed,faction,revision);
                 walk=lot.faceX()==cx-x&&lot.faceZ()==cz-z&&switch(lot.use()){case HOME,HALL,CHAPEL,PRECINCT,MARKET,INN,FARM,RANCH->true;default->false;};
                 if(walk&&revision>=21&&lot.use()==CityFirstLayout.Use.FARM){
-                    var field=OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true).food(seed,faction,true);
+                    var field=OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true,revision).food(seed,faction,true);
                     farmTrack=field.broad()&&(revision<22||field.fields().getFirst().x==x&&field.fields().getFirst().z==z);
                 }
                 market=walk&&revision>=16&&lot.use()==CityFirstLayout.Use.MARKET;
@@ -35,7 +35,7 @@ final class OrganicStreetSurface {
             long shared=style(seed^(ew?0x71597a1L:0x2183be9L),Math.min(cx,x),Math.min(cz,z),faction);
             int end=main?7:walk?8:5+(int)Math.floorMod(shared,6L);
             int rank=revision<17?(main?3:road?2:1):main||market?4:farmTrack?2:walk?1:
-                OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true).streetRank(cx,cz,face);
+                OldTownRoadPlan.forClaim(c,seed,faction,true,true,true,true,revision).streetRank(cx,cz,face);
             int width=revision<17?(main||market?5:walk?1:2+(int)(shared&1)):
                 switch(rank){case 4->5;case 3->3;case 2->2;default->1;};
             int half=ew?mx:mz, mid=ew?mz:mx, bound=negative?0:15;
