@@ -1,0 +1,121 @@
+package dev.realwalkers.worldgen;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+
+/** Quarried base, public portico, two usable floors and a steep civic roof. */
+final class CivicHallBuilding {
+    private CivicHallBuilding(){}
+    private static int front(CivicHallSite site){return site.width()/4;}
+    private static int depth(CivicHallSite site){return site.width()>=64?32:site.width()>=48?26:18;}
+    static CityFirstGenerator.CivicDesks desks(CivicHallSite site,int y){
+        int m=site.width()/2, v=front(site)+11;
+        return new CityFirstGenerator.CivicDesks(
+            new BlockPos(site.worldX(m-7,v),y+2,site.worldZ(m-7,v)),
+            new BlockPos(site.worldX(m+7,v),y+2,site.worldZ(m+7,v)));
+    }
+    static void build(ChunkAccess c,CivicHallSite site,int y,int palette){
+        var pos=c.getPos();
+        int width=site.width(), mid=width/2, half=width>=64?24:width>=48?19:13;
+        int left=mid-half,right=mid+half-1, front=front(site),back=front+depth(site)-1;
+        int gable=13, leftStair=left+3, stepStart=front+(width>=48?8:5), storey=10;
+        int port=site.port()*16+8;
+        Block base=palette==1?Blocks.POLISHED_DEEPSLATE:palette==3?Blocks.POLISHED_BLACKSTONE_BRICKS:Blocks.STONE_BRICKS;
+        Block band=palette==4?Blocks.POLISHED_TUFF:Blocks.POLISHED_ANDESITE;
+        Block wall=palette==1?Blocks.TUFF_BRICKS:palette==3?Blocks.DEEPSLATE_BRICKS:Blocks.SMOOTH_SANDSTONE;
+        Block mullion=palette==3?Blocks.BLACK_STAINED_GLASS:Blocks.BROWN_STAINED_GLASS;
+        Block beam=Blocks.STRIPPED_DARK_OAK_WOOD, roof=Blocks.DEEPSLATE_TILE_STAIRS;
+        Block flag=switch(palette){case 1->Blocks.ORANGE_WOOL;case 2->Blocks.PURPLE_WOOL;case 3->Blocks.BLACK_WOOL;
+            case 4->Blocks.RED_WOOL;default->Blocks.GREEN_WOOL;};
+        Direction in=switch(site.facing()){case 1->Direction.EAST;case 2->Direction.WEST;case 4->Direction.SOUTH;default->Direction.NORTH;};
+        Direction rightward=(site.facing()&12)!=0?Direction.EAST:Direction.SOUTH;
+        var pair=desks(site,y);
+        for(int wz=pos.getMinBlockZ();wz<=pos.getMaxBlockZ();wz++)for(int wx=pos.getMinBlockX();wx<=pos.getMaxBlockX();wx++){
+            int u=site.u(wx,wz),v=site.v(wx,wz),du=Math.abs(u-mid);
+            boolean inside=u>=left&&u<=right&&v>=front&&v<=back;
+            boolean square=v>=3&&v<front&&u>=left+1&&u<right;
+            boolean align=(Math.abs(u-port)<=2&&v<=front/2)||(v>=front/2-2&&v<=front/2+2&&u>=Math.min(port,mid)-2&&u<=Math.max(port,mid)+2);
+            if(square||align||v<=front&&du<=5){
+                Block paving=(v==front-2||u==left+1||u==right-1)?band:(u+v)%9==0?Blocks.COBBLESTONE:base;
+                put(c,wx,y,wz,paving);
+            }
+            boolean column=v==front-3&&(du==5||du==11);
+            if(v>=front-5&&v<front&&du<=12){
+                int ped=9+Math.max(0,(12-du)/3);
+                put(c,wx,y+8,wz,band);put(c,wx,y+ped,wz,base);
+                if(column)for(int h=1;h<8;h++)put(c,wx,y+h,wz,h<=2||h==7?band:wall);
+                if(v==front-2&&(du==5||du==11))
+                    put(c,wx,y+7,wz,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
+            }
+            if(!inside){
+                if(square&&v==front-8&&du==15){
+                    put(c,wx,y+1,wz,band);put(c,wx,y+2,wz,Blocks.LANTERN);
+                }
+                if(v==back+2&&du<half-2)put(c,wx,y,wz,Blocks.COARSE_DIRT);
+                continue;
+            }
+            boolean outer=u==left||u==right||v==front||v==back;
+            boolean pier=outer&&((v==front||v==back)?(u-left)%8<=1:(v-front)%8<=1);
+            boolean stairs=u>=leftStair&&u<=leftStair+2&&v>=stepStart&&v<stepStart+storey;
+            boolean stairVoid=stairs&&v>=stepStart+5;
+            put(c,wx,y,wz,outer?base:du<=2?band:Blocks.POLISHED_ANDESITE);
+            if(!stairVoid)put(c,wx,y+storey,wz,outer?band:Blocks.DARK_OAK_PLANKS);
+            if(outer)for(int h=1;h<=20;h++){
+                int entryTop=7-Math.max(0,du-1);
+                if(v==front&&du<=4&&h<=entryTop)continue;
+                if(v==back&&u>=right-6&&u<=right-4&&h<=4)continue;
+                int panel=(v==front||v==back)?Math.floorMod(u-left,8):Math.floorMod(v-front,8);
+                boolean opening=!pier&&panel>=3&&panel<=5&&((h>=4&&h<=7)||(h>=13&&h<=17));
+                boolean tall=v==front&&du>=5&&du<=8&&h>=13&&h<=19;
+                Block b=h==2||h==9||h==11||h==19||h==20?band:opening||tall?mullion:pier?base:wall;
+                if(v==front&&du<=5&&h==entryTop+1)b=band;
+                put(c,wx,y+h,wz,b);
+            }
+            if(stairs){
+                int step=v-stepStart+1;
+                if(step>1)put(c,wx,y+step-1,wz,base);
+                put(c,wx,y+step,wz,Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in));
+            }
+            int roofRise=(int)Math.floor((double)Math.min(v-front,back-v)*0.51);
+            int top=21+roofRise;
+            if(u==left||u==right)for(int h=21;h<top;h++)put(c,wx,y+h,wz,wall);
+            put(c,wx,y+top,wz,roof.defaultBlockState().setValue(StairBlock.FACING,
+                v-front<=back-v?in:in.getOpposite()));
+            if(v>=front&&v<=front+5&&du<=gable){
+                int high=32-(du*10/gable);
+                for(int h=20;h<high;h++){
+                    boolean display=h>=23&&h<=29&&du<=4&&du+Math.abs(h-26)<=5;
+                    Block surface=display?(du+Math.abs(h-26)==5?band:flag):h==21||h==high-1?band:wall;
+                    if(display&&du==0&&h>=26&&h<=29)surface=Blocks.GOLD_BLOCK;
+                    if(display&&u==mid+1&&h==26)surface=Blocks.GOLD_BLOCK;
+                    if(v<=front+1)put(c,wx,y+h,wz,surface);
+                }
+                put(c,wx,y+high,wz,roof.defaultBlockState().setValue(StairBlock.FACING,u<mid?rightward:rightward.getOpposite()));
+            }
+            if(!outer&&!stairs){
+                int deskV=front+11;
+                if(v==deskV&&(u>=mid-10&&u<=mid-4||u>=mid+4&&u<=mid+10))
+                    put(c,wx,y+1,wz,Blocks.DARK_OAK_PLANKS);
+                if(v>=front+18&&v<=back-3&&(u==right-3||u==right-4)&&v%4!=0){
+                    put(c,wx,y+11,wz,Blocks.BOOKSHELF);put(c,wx,y+12,wz,Blocks.BOOKSHELF);
+                }
+                if(v>=front+4&&v<=front+9&&(du==7||du==8))
+                    put(c,wx,y+11,wz,Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in));
+                if(v==front+8&&du<=2)put(c,wx,y+11,wz,Blocks.DARK_OAK_PLANKS);
+                if(v==front+7&&du<=2)put(c,wx,y+1,wz,Blocks.GREEN_CARPET);
+                if(v==front+7&&(du==5||du==11))put(c,wx,y+9,wz,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
+            }
+            for(BlockPos p:new BlockPos[]{pair.squad(),pair.property()})if(wx==p.getX()&&wz==p.getZ()){
+                put(c,wx,y+2,wz,Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING,in.getOpposite()));
+                var n=new CompoundTag();n.putString("id","DUMMY");n.putInt("x",wx);n.putInt("y",y+2);n.putInt("z",wz);
+                c.setBlockEntityNbt(n);
+            }
+        }
+    }
+    private static void put(ChunkAccess c,int x,int y,int z,Block b){put(c,x,y,z,b.defaultBlockState());}
+    private static void put(ChunkAccess c,int x,int y,int z,BlockState b){c.setBlockState(new BlockPos(x,y,z),b,false);}
+}

@@ -62,7 +62,7 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return false;
         if(edge(c,x,z)!=0)return gate(c,x,z)!=0;
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
-        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction).road(x,z);
+        if(revision>=9)return OldTownRoadPlan.forClaim(c,seed,faction,revision>=10).road(x,z);
         if(revision>=8){
             if(u==0||v==0)return true;
             long district=style(seed,c.centerX(),c.centerZ(),faction);
@@ -79,6 +79,9 @@ final class ClaimCityLayout {
         if(!c.owns(x,z))return new Parcel(Use.OUTSIDE,0,0);
         int u=x-(c.centerX()>>4),v=z-(c.centerZ()>>4);
         if(u==0&&v==0)return new Parcel(Use.SQUARE,0,0);
+        var hall=revision>=10?OldTownRoadPlan.forClaim(c,seed,faction,true).hall:null;
+        if(hall!=null&&hall.owns(x,z))
+            return hall.portChunk(x,z)?new Parcel(Use.HALL,hall.dx(),hall.dz()):new Parcel(Use.HALL,0,0);
         if(street(c,x,z,seed,faction,revision))return new Parcel(Use.STREET,0,0);
         if(edge(c,x,z)!=0)return new Parcel(Use.WALL,0,0);
         int dx=0,dz=0;
@@ -89,7 +92,7 @@ final class ClaimCityLayout {
         boolean center=Math.max(Math.abs(u),Math.abs(v))<=4;
         int keep=center?8:profile(faction).gardenDenominator()+2;
         boolean garden=Math.floorMod(revision>=4?style(seed,u+c.centerX(),v+c.centerZ(),faction):seed^u*9137L^v*3617L^faction*71L,keep)<profile(faction).gardenNumerator();
-        var use=u==1&&v==1?Use.HALL:u==-1&&v==1?Use.MARKET:
+        var use=u==1&&v==1&&hall==null?Use.HALL:u==-1&&v==1?Use.MARKET:
             dx==0&&dz==0||garden?Use.GARDEN:Use.HOME;
         return new Parcel(use,dx,dz);
     }

@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,9).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,10).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,9);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,10);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -107,7 +107,10 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     }
     public Optional<CivicDesks> civicDesks(long seed,String town){
         return Optional.ofNullable(atlas(seed).towns.get(town))
-            .map(c->desks((c.x+1)*16,c.floor,(c.z+1)*16));
+            .map(c->{
+                var hall=revision>=10?OldTownRoadPlan.forClaim(c.claim,seed,c.faction,true).hall:null;
+                return hall==null?desks((c.x+1)*16,c.floor,(c.z+1)*16):CivicHallBuilding.desks(hall,c.floor);
+            });
     }
     public List<BlockPos> homeBeds(long seed,String town){
         var city=atlas(seed).towns.get(town);
@@ -217,7 +220,10 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             grade(chunk,wx,wz,top,city.floor,true);
             if(revision>=3)capVoid(chunk,wx,wz,city.floor);
         }
-        placeCoherent(chunk,city,lot,u,v,edge,gate,true,revision,region.getSeed());
+        var hall=revision>=10&&lot.use()==CityFirstLayout.Use.HALL?
+            OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true).hall:null;
+        if(hall!=null&&hall.owns(cp.x,cp.z))CivicHallBuilding.build(chunk,hall,city.floor,CityFirstLayout.profile(city.faction).palette());
+        else placeCoherent(chunk,city,lot,u,v,edge,gate,true,revision,region.getSeed());
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
     }
     private void blendClaimTerrain(WorldGenRegion region,RandomState rng,ChunkAccess chunk,City city,boolean garden){

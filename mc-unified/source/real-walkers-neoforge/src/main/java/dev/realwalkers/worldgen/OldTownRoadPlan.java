@@ -9,23 +9,25 @@ final class OldTownRoadPlan {
     private record Pt(int x,int z){
         Pt plus(int x,int z){return new Pt(this.x+x,this.z+z);}
     }
-    private record Memo(Claim claim,long seed,int faction,OldTownRoadPlan plan){}
+    private record Memo(Claim claim,long seed,int faction,boolean civic,OldTownRoadPlan plan){}
     private static final ThreadLocal<Memo> CACHE=new ThreadLocal<>();
     private final Set<Pt> streets=new HashSet<>();
     private final Map<Pt,Integer> artery=new HashMap<>();
     private final Claim claim;
     private final long salt;
+    final CivicHallSite hall;
 
-    static OldTownRoadPlan forClaim(Claim c,long seed,int faction){
+    static OldTownRoadPlan forClaim(Claim c,long seed,int faction){return forClaim(c,seed,faction,false);}
+    static OldTownRoadPlan forClaim(Claim c,long seed,int faction,boolean civic){
         Memo m=CACHE.get();
-        if(m!=null&&m.claim==c&&m.seed==seed&&m.faction==faction)return m.plan;
-        var p=new OldTownRoadPlan(c,seed,faction);
-        CACHE.set(new Memo(c,seed,faction,p));
+        if(m!=null&&m.claim==c&&m.seed==seed&&m.faction==faction&&m.civic==civic)return m.plan;
+        var p=new OldTownRoadPlan(c,seed,faction,civic);
+        CACHE.set(new Memo(c,seed,faction,civic,p));
         return p;
     }
     boolean road(int x,int z){return streets.contains(new Pt(x,z));}
     boolean trunk(int x,int z,int face){return (artery.getOrDefault(new Pt(x,z),0)&face)!=0;}
-    private OldTownRoadPlan(Claim c,long seed,int faction){
+    private OldTownRoadPlan(Claim c,long seed,int faction,boolean civic){
         claim=c;salt=style(seed,c.centerX(),c.centerZ(),faction);
         Pt plaza=new Pt(c.centerX()>>4,c.centerZ()>>4);
         Pt[] ends={new Pt(c.minX(),plaza.z),new Pt(c.maxX(),plaza.z),
@@ -73,6 +75,20 @@ final class OldTownRoadPlan {
                 List<Pt> lane=((variation>>>9&3)==0)?stroke(List.of(aa,turn)):stroke(List.of(aa,turn,bb));
                 if(valid(lane))lay(lane,false);
             }
+        }
+        hall=civic?CivicHallSite.find(c,(x,z)->artery.containsKey(new Pt(x,z))||plaza.equals(new Pt(x,z)),
+            (x,z)->streets.contains(new Pt(x,z)),salt):null;
+        if(hall!=null){
+            streets.removeIf(p->hall.owns(p.x,p.z));
+            var seen=new HashSet<Pt>();
+            var queue=new ArrayDeque<Pt>();
+            seen.add(plaza);queue.add(plaza);
+            while(!queue.isEmpty()){
+                Pt p=queue.remove();
+                for(Pt n:new Pt[]{p.plus(-1,0),p.plus(1,0),p.plus(0,-1),p.plus(0,1)})
+                    if(streets.contains(n)&&seen.add(n))queue.add(n);
+            }
+            streets.retainAll(seen);
         }
     }
     private Pt around(List<Pt> path,int x,int z){

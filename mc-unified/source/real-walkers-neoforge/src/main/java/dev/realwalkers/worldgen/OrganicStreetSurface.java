@@ -20,7 +20,7 @@ final class OrganicStreetSurface {
             boolean ew=(face&3)!=0,negative=face==WEST||face==NORTH;
             boolean road=(gate&face)!=0||street(c,x,z,seed,faction,revision);
             boolean main=road&&(revision>=9?
-                (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction).trunk(cx,cz,face):(ew?v==0:u==0));
+                (gate&face)!=0||OldTownRoadPlan.forClaim(c,seed,faction,revision>=10).trunk(cx,cz,face):(ew?v==0:u==0));
             boolean walk=false;
             if(!road&&c.owns(x,z)){
                 var lot=parcel(c,x,z,seed,faction,revision);
