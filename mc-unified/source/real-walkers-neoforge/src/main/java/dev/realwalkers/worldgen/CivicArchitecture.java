@@ -56,6 +56,7 @@ final class CivicArchitecture {
  static final int MONUMENT_REVISION=29;
  static final int HALL_REVISION=30;
  static final int DISTRICT_REVISION=31;
+ static final int WATCH_REVISION=32;
  static void church(ChunkAccess c,CivicHallSite s,int y,boolean monument){
   var cp=c.getPos();int w=s.width(),m=w/2,half=w==48?12:9,f=w==48?8:6,b=w-7;
   Direction in=in(s),across=lateral(s);
@@ -149,13 +150,13 @@ final class CivicArchitecture {
   }
  }
  /** The public entrance reads as an office; the holding court uses the city's darker stone. */
- static void precinctDistrict(ChunkAccess c,CivicHallSite s,int y){
+ static void precinctDistrict(ChunkAccess c,CivicHallSite s,int y,boolean oldFront){
   var cp=c.getPos();int m=s.width()/2,front=5,half=s.size()>=3?14:10;
   int jail=PrecinctBuilding.depth(s)>=48?25:15;
   Direction out=in(s).getOpposite(),across=lateral(s);
   for(int z=cp.getMinBlockZ();z<=cp.getMaxBlockZ();z++)for(int x=cp.getMinBlockX();x<=cp.getMaxBlockX();x++){
    int u=s.u(x,z),v=s.v(x,z),d=Math.abs(u-m);
-   if(v==front-1&&d>=2&&d<=half-2){
+   if(oldFront&&v==front-1&&d>=2&&d<=half-2){
     if(d==4){put(c,x,y+6,z,lamp());put(c,x,y+7,z,Blocks.STRIPPED_DARK_OAK_WOOD);}
     if(d==3||d==half-2){
      put(c,x,y,z,Blocks.STONE_BRICKS);
@@ -168,7 +169,7 @@ final class CivicArchitecture {
      }
     }
    }
-   if(v==front&&d<=half){
+   if(oldFront&&v==front&&d<=half){
     for(int h=3;h<=6;h++)if(state(c,x,y+h,z).is(Blocks.GLASS))
      put(c,x,y+h,z,pane(Blocks.GRAY_STAINED_GLASS_PANE,across));
     if(d>=3&&(d==3||d==half-2||d==half))for(int h=3;h<=9;h++)

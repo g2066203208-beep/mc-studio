@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,CivicArchitecture.DISTRICT_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,CivicArchitecture.WATCH_REVISION).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,CivicArchitecture.DISTRICT_REVISION);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,CivicArchitecture.WATCH_REVISION);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -427,9 +427,10 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         else if(revision>=14&&lot.use()==CityFirstLayout.Use.PRECINCT){
             var station=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,revision>=16,revision).precinct;
             if(station!=null){
-                PrecinctBuilding.build(chunk,station,city.floor,CityFirstLayout.profile(city.faction).palette(),revision>=15,secureArchitecture(city));
+                boolean watch=architecture(city)&&revision>=CivicArchitecture.WATCH_REVISION;
+                PrecinctBuilding.build(chunk,station,city.floor,CityFirstLayout.profile(city.faction).palette(),revision>=15,secureArchitecture(city),watch);
                 if(architecture(city)){
-                    if(revision>=CivicArchitecture.DISTRICT_REVISION)CivicArchitecture.precinctDistrict(chunk,station,city.floor);
+                    if(revision>=CivicArchitecture.DISTRICT_REVISION)CivicArchitecture.precinctDistrict(chunk,station,city.floor,!watch);
                     else CivicArchitecture.precinct(chunk,station,city.floor,secureArchitecture(city));
                 }
             }

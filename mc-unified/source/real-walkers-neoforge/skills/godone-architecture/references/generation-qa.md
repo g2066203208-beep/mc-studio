@@ -18,3 +18,7 @@
 - R29 教堂新图核对两侧每跨石基到外柱连续、尖拱从五格收到三格最后一格、玻璃内退一格、日光可通过。保留钟楼、讲台、长椅和两翼床位的独立验收；不要拿外墙一张照片证明上述功能。
 - [Catlinecrafting 市政厅实录，B 站转载](https://www.bilibili.com/video/BV1ZQzmB8E1Q/)：已看开头成品和约 13:24 的搭建段，前后山墙先立轮廓，侧墙用线脚和成组窗洞确定层高；广场侧中央入口比街边开窗更显眼。用于春明城市政厅的下一轮设计对照，尚未据此改市政厅。
 - 每个自选案例分别记录起型、平面、断面、细部和内外动线，标明看完、部分观看或未看。对 Godone 分开写清保留的功能锚点、借鉴的结构规则、不照搬的外形。一个技巧不算看完整期；一个样板不代表覆盖整城。
+
+### 警务所起型（R32）
+- 职能对照：[Historic England 的 Pevensey Court House 档案](https://historicengland.org.uk/education/schools-resources/educational-images/the-court-house-the-village-street-pevensey-east-sussex-ioe01-01265-17)，是办事空间与拘留空间有明确区分的历史案例，不把现存立面当作原样复原。
+- 体块对照：[AegonCraft 的中世纪房与瞭望楼教程项目](https://www.planetminecraft.com/project/minecraft-how-to-build-medieval-house-watch-tower/)。核对的是作者项目说明，不当作完整看完视频，不复用其蓝图。警务所自有的目标是低办事厅、朝街长屋脊、独立入口雨棚以及偏侧的高瞭望体块；前台、拘留区和道路仍按 Godone 现存位置。

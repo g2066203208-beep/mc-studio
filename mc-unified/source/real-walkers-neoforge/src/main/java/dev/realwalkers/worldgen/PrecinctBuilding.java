@@ -38,7 +38,8 @@ final class PrecinctBuilding {
         point(p,m,(compact?compactFront(p):jailFront(p)),floor+1),face(p),List.copyOf(cells));
  }
  static void build(ChunkAccess c,CivicHallSite p,int y,int palette,boolean compact){build(c,p,y,palette,compact,false);}
- static void build(ChunkAccess c,CivicHallSite p,int y,int palette,boolean compact,boolean secure){
+ static void build(ChunkAccess c,CivicHallSite p,int y,int palette,boolean compact,boolean secure){build(c,p,y,palette,compact,secure,false);}
+ static void build(ChunkAccess c,CivicHallSite p,int y,int palette,boolean compact,boolean secure,boolean watch){
     var cp=c.getPos();
     int m=p.width()/2,front=officeFront(),jail=compact?compactFront(p):jailFront(p),borderDepth=depth(p);
     int officeBack=Math.min(19,jail-4), half=p.size()>=3?14:10, last=borderDepth-3;
@@ -66,6 +67,16 @@ final class PrecinctBuilding {
             continue;
         }
         boolean sideRoute=v>=front&&v<=jail+2&&(dist>=half+1&&dist<=half+3&&u>=2&&u<p.width()-2);
+        if(watch&&!office&&v>=2&&v<front&&dist<=5){
+            put(c,wx,y,wz,Blocks.STONE_BRICKS);
+            if(v==2&&(dist==4||dist==5)){
+                for(int h=1;h<=4;h++)put(c,wx,y+h,wz,h==1?Blocks.STONE_BRICKS:Blocks.STRIPPED_DARK_OAK_WOOD);
+            }
+            put(c,wx,y+5,wz,Blocks.STRIPPED_DARK_OAK_WOOD);
+            put(c,wx,y+6+(v-2)/2,wz,Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,in));
+            if(v==3&&dist==3)put(c,wx,y+4,wz,Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true));
+            continue;
+        }
         if(!(office||holding||approach||court||sideRoute))continue;
         put(c,wx,y,wz,dist==2?trim:base);
         if(court&&dist>5&&(v==officeBack+2||v==jail-2)&&dist%5==0)
@@ -77,13 +88,46 @@ final class PrecinctBuilding {
         if(shell)for(int h=1;h<=ceiling;h++){
             if(door&&h<=2)continue;
             boolean pane=office&&dist>2&&dist<half-1&&dist%5>=1&&dist%5<=3&&h>=3&&h<=6&&(v==a||v==b);
-            put(c,wx,y+h,wz,pane?Blocks.GLASS:h==1||h==2||h==ceiling-1||dist==half?base:wall);
+            if(watch&&office){
+                int bay=Math.floorMod(v==a||v==b?u-m+half:v-a,5);
+                boolean pier=dist==half&&(v==a||v==b)||bay==0;
+                boolean light=!pier&&(bay==2||bay==3)&&((h>=3&&h<=5)||(h>=7&&h<=8))&&!(door&&h==3);
+                Block mat=h<=2?base:pier||h==6||h==10?Blocks.STRIPPED_DARK_OAK_WOOD:
+                    (bay==1&&h==4||bay==4&&h==8)?Blocks.STRIPPED_SPRUCE_WOOD:Blocks.CALCITE;
+                put(c,wx,y+h,wz,light?DenseTownFabric.pane((v==a||v==b?out:across).getAxis()==Direction.Axis.Z):mat.defaultBlockState());
+            }else put(c,wx,y+h,wz,pane?Blocks.GLASS:h==1||h==2||h==ceiling-1||dist==half?base:wall);
         }
         if(door)door(c,wx,y+1,wz,Blocks.SPRUCE_DOOR,v==a?out:in);
-        int h=ceiling+1+(office?Math.max(0,(half-dist)/3):0);
-        if(office&&(v==a||v==b))for(int n=ceiling+1;n<h;n++)put(c,wx,y+n,wz,wall);
-        put(c,wx,y+h,wz,office?Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING,
-            u<m?across:across.getOpposite()):Blocks.STONE_BRICK_SLAB.defaultBlockState());
+        if(watch&&office){
+            // Long ridge is parallel to the street. Only the side ends need full gables.
+            int rise=Math.min(v-a,b-v), h=10+(rise+1)/2;
+            if(dist==half)for(int k=11;k<=h;k++)
+                put(c,wx,y+k,wz,k==11||k==h?Blocks.STRIPPED_DARK_OAK_WOOD:Blocks.CALCITE);
+            var slope=v-a<=b-v?in:out;
+            put(c,wx,y+h+1,wz,Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,slope));
+            // The small, offset watch volume leaves the public canopy and the whole lower floor intact.
+            int dU=Math.abs(u-(m+half-4)),dV=Math.abs(v-(a+4));
+            if(dU<=3&&dV<=3){
+                boolean rim=dU==3||dV==3;
+                for(int k=h+2;k<=17;k++)if(rim||k==14||k==17){
+                    boolean slit=k==15||k==16;
+                    boolean frontLight=dV==3&&dU==0, sideLight=dU==3&&dV==0;
+                    put(c,wx,y+k,wz,slit&&(frontLight||sideLight)?
+                        DenseTownFabric.pane((frontLight?out:across).getAxis()==Direction.Axis.Z):
+                        (k==14||k==17||dU==3&&dV==3?Blocks.STRIPPED_DARK_OAK_WOOD:Blocks.STONE_BRICKS).defaultBlockState());
+                }
+                int taper=Math.max(dU,dV);
+                for(int k=18;k<22-taper;k++)put(c,wx,y+k,wz,Blocks.DARK_OAK_PLANKS);
+                Direction edge=dU>=dV?(u<m+half-4?across:across.getOpposite()):(v<a+4?in:out);
+                put(c,wx,y+22-taper,wz,taper==0?Blocks.DARK_OAK_PLANKS.defaultBlockState():
+                    Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING,edge));
+            }
+        }else{
+            int h=ceiling+1+(office?Math.max(0,(half-dist)/3):0);
+            if(office&&(v==a||v==b))for(int n=ceiling+1;n<h;n++)put(c,wx,y+n,wz,wall);
+            put(c,wx,y+h,wz,office?Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING,
+                u<m?across:across.getOpposite()):Blocks.STONE_BRICK_SLAB.defaultBlockState());
+        }
         if(office&&v==front+5&&dist>=3&&dist<=8){
             put(c,wx,y+1,wz,Blocks.DARK_OAK_PLANKS);
             if(dist==5){put(c,wx,y+2,wz,Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING,out));defer(c,wx,y+2,wz);}
@@ -100,7 +144,7 @@ final class PrecinctBuilding {
             }
             put(c,wx,y+3,wz,Blocks.LANTERN);
         }
-        if(office&&dist==4&&v==front-1)put(c,wx,y+6,wz,Blocks.LANTERN);
+        if(!watch&&office&&dist==4&&v==front-1)put(c,wx,y+6,wz,Blocks.LANTERN);
         if(holding&&v==jail+3&&dist%5==0&&dist<=10)put(c,wx,y+1,wz,Blocks.LANTERN);
         if(holding)for(int bay:cellOffsets(p)){
             int offset=Math.abs(u-(m+bay)),back=v-cellV(p);
