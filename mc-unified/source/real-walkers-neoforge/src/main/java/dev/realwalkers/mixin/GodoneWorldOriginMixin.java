@@ -5,10 +5,10 @@ import java.util.Optional;
 import dev.realwalkers.GodoneOrigin;
 import dev.realwalkers.GodoneOriginScreen;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import dev.realwalkers.worldgen.CityFirstGenerator;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -23,20 +23,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(CreateWorldScreen.class)
 abstract class GodoneWorldOriginMixin implements dev.realwalkers.GodoneOriginEntry {
     @Shadow public abstract WorldCreationUiState getUiState();
+    @Shadow private boolean recreated;
     @Shadow private void onCreate(){throw new AssertionError();}
     @Unique private GodoneOrigin.Choice godone$origin;
-    /** Only a fresh client world gets the default. Recreated/imported worlds and existing saves retain their generator. */
-    @Inject(method="openFresh",at=@At("TAIL"),require=1)
-    private static void godone$defaultCityFirst(Minecraft minecraft,Screen parent,CallbackInfo ci){
-        if(!(minecraft.screen instanceof CreateWorldScreen create))return;
-        var state=create.getUiState();
-        var current=state.getWorldType().preset();
-        if(current==null||!current.is(WorldPresets.NORMAL))return;
-        var cityFirst=ResourceLocation.fromNamespaceAndPath("realwalkers","city_first");
-        state.getNormalPresetList().stream().filter(entry->entry.preset()!=null
-            &&entry.preset().unwrapKey().filter(key->key.location().equals(cityFirst)).isPresent())
-            .findFirst().ifPresent(state::setWorldType);
-    }
     @Inject(method="onCreate",at=@At("HEAD"),cancellable=true,require=1)
     private void godone$choose(CallbackInfo ci){
         var create=(CreateWorldScreen)(Object)this;
@@ -56,6 +45,20 @@ abstract class GodoneWorldOriginMixin implements dev.realwalkers.GodoneOriginEnt
                 ci.cancel();godone$origin=null;
                 Minecraft.getInstance().setScreen(new GodoneOriginScreen(create,choice->{godone$origin=choice;Minecraft.getInstance().setScreen(create);onCreate();},
                     "调试世界不能使用无神极限开局。返回后换一个世界类型。"));
+            }
+        }
+        if(!ci.isCancelled()&&!recreated){
+            var state=getUiState();
+            var selected=state.getWorldType().preset();
+            // Keep the vanilla "Normal" UI and exact noise/biome definition. Add Godone surface
+            // structures only when this is a fresh default world, before dimensions are baked.
+            if(selected!=null&&selected.is(WorldPresets.NORMAL)&&
+               state.getSettings().selectedDimensions().overworld().getClass()==NoiseBasedChunkGenerator.class){
+                state.updateDimensions((registries,world)->{
+                    var terrain=(NoiseBasedChunkGenerator)world.overworld();
+                    return world.replaceOverworldGenerator(registries,
+                        new CityFirstGenerator(terrain.getBiomeSource(),terrain.generatorSettings()));
+                });
             }
         }
     }
