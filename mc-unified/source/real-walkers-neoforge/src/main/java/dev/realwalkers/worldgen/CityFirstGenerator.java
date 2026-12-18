@@ -140,6 +140,14 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         return Optional.of(new MarketSite(new BlockPos(site.worldX(port,0),city.floor+1,site.worldZ(port,0)),
             Direction.fromDelta(-site.dx(),0,-site.dz()),site.width(),revision>=26?MarketCourt.shops(site.width()):2*MarketQuarter.units(site)));
     }
+    public record MarketWorkplace(BlockPos counter,BlockPos stockStand,BlockPos stock,BlockPos display,BlockPos table){}
+    public List<MarketWorkplace> marketWorkplaces(long seed,String town){
+        if(revision<26)return List.of();
+        var city=atlas(seed).towns.get(town);
+        if(city==null)return List.of();
+        var site=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).market;
+        return site==null?List.of():MarketCourt.workplaces(site,city.floor+1);
+    }
     public record InnSite(BlockPos door,BlockPos frontDesk,BlockPos oven,BlockPos pantry,BlockPos kitchen,
                           BlockPos diners,BlockPos court,BlockPos orders,List<BlockPos> beds,List<InnTable> tables){}
     public record InnTable(int number,BlockPos menu,BlockPos standing,BlockPos tray){}

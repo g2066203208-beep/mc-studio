@@ -34,6 +34,22 @@ final class MarketCourt {
         }
         return List.copyOf(b);
     }
+    static List<CityFirstGenerator.MarketWorkplace> workplaces(CivicHallSite site,int y){
+        var result=new ArrayList<CityFirstGenerator.MarketWorkplace>();
+        for(var b:layout(site.width()))if(b.shop()){
+            int door=(b.facing==2?b.w:b.d)/2;
+            result.add(new CityFirstGenerator.MarketWorkplace(
+                workPin(site,b,y,door,1),workPin(site,b,y,door,b.facing==2?b.d-2:b.w-2),
+                workPin(site,b,y,1,b.facing==2?b.d-2:b.w-2),
+                workPin(site,b,y,1,1),
+                workPin(site,b,y,(b.facing==2?b.w:b.d)-2,1)));
+        }
+        return List.copyOf(result);
+    }
+    private static BlockPos workPin(CivicHallSite s,Booth b,int y,int along,int in){
+        int u=b.x+(b.facing==2?along:b.facing==1?b.w-1-in:in),v=b.z+(b.facing==2?in:along);
+        return new BlockPos(s.worldX(u,v),y,s.worldZ(u,v));
+    }
     static void build(ChunkAccess c,CivicHallSite site,int y,int palette,long seed){
         int w=site.width(),mid=w/2,port=site.port()*16+8;
         var booths=layout(w);

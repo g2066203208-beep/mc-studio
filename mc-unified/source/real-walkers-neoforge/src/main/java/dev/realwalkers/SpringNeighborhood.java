@@ -30,7 +30,9 @@ public final class SpringNeighborhood extends SavedData {
   if(!(l.getChunkSource().getGenerator() instanceof CityFirstGenerator g)||
       l.players().stream().noneMatch(p->CITY.equals(WantedWarrants.location(l,p.blockPosition()))))return;
   var db=l.getDataStorage().computeIfAbsent(FACTORY,"godone_spring_neighborhood");
-  if(db.issued.size()>=4)return;
+  var workplaces=g.marketWorkplaces(l.getSeed(),CITY);
+  int marketStaff=Math.min(6,workplaces.size()/2);
+  if(db.issued.size()>=4+marketStaff)return;
   var ag=g.agriculture(l.getSeed(),CITY).orElse(null);var market=g.marketSite(l.getSeed(),CITY).orElse(null);
   var inn=g.innSite(l.getSeed(),CITY).orElse(null);
   if(ag==null||market==null||inn==null)return;
@@ -54,6 +56,7 @@ public final class SpringNeighborhood extends SavedData {
    foods.add(new Job("grain-"+n,"麦田农工",TownResidentDay.Role.FARMER,stand,granary,granary,warehouse,List.copyOf(crops).subList(0,Math.min(20,crops.size()))));
   }
   var center=market.entrance().relative(market.inward(),12);
+  BlockPos bakerTable=null;
   for(var raw:BlockPos.withinManhattan(center,18,0,18)){
    var table=raw.immutable();
    if(!l.hasChunkAt(table)||!l.getBlockState(table).is(Blocks.CRAFTING_TABLE)||!inTown(l,table))continue;
@@ -62,9 +65,24 @@ public final class SpringNeighborhood extends SavedData {
    for(var s:BlockPos.withinManhattan(table,5,0,5))if(table.distManhattan(s)<=5&&l.hasChunkAt(s)&&l.getBlockEntity(s) instanceof BarrelBlockEntity){bin=s.immutable();break;}
    if(bin==null)continue;
    var delivery=near(l,bin,1);if(delivery==null)continue;
+   bakerTable=table;
    foods.add(new Job("bread","市集面包师",TownResidentDay.Role.TRADESPERSON,work,bin,bin,delivery,List.of()));
    foods.add(new Job("wheat-haul","粮仓送麦伙计",TownResidentDay.Role.PORTER,delivery,granary,bin,warehouse,List.of()));
    break;
+  }
+  // Evenly staffed fronts, with separate real beds. Never fabricate stock or displace a player plot.
+  if(bakerTable!=null&&marketStaff>0){
+   var fronts=new ArrayList<>(workplaces);
+   var bakery=bakerTable;
+   fronts.removeIf(p->p.table().equals(bakery));
+   for(int i=0;i<marketStaff;i++){
+    var shop=fronts.get(((2*i+1)*fronts.size())/(2*marketStaff));
+    if(!CityPatrols.walkable(l,shop.counter())||!CityPatrols.walkable(l,shop.stockStand())||
+       !l.hasChunkAt(shop.stock())||!(l.getBlockEntity(shop.stock()) instanceof BarrelBlockEntity)||
+       !l.getBlockState(shop.table()).is(Blocks.CRAFTING_TABLE))continue;
+    foods.add(new Job("market-clerk-"+i,"市集摊主",TownResidentDay.Role.SHOPKEEPER,shop.counter(),
+      shop.stock(),shop.table(),shop.stockStand(),List.of()));
+   }
   }
   var reserved=TownChunkRoster.reservedHomes(l);
   for(var a:GodoneOriginSpawn.data(l).arrivals.values())if(a.bed()!=null)reserved.add(a.bed());

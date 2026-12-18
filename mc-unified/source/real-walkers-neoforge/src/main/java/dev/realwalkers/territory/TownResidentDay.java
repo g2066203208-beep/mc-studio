@@ -116,7 +116,7 @@ public final class TownResidentDay {
  }
  private static final class Resident{
   final ServerLevel level;final Walker npc;final Assignment plan;final int stagger;
-  Period last;long nextAction,nextPath,nextFatigue;boolean busy,resting;int fatigue;BlockPos previousGoal,meeting,lastMeetGoal,streetGoal;List<BlockPos> streetPath=List.of();int streetIndex;long arrived=-1,failedUntil;
+  Period last;long nextAction,nextPath,nextFatigue;boolean busy,resting;int fatigue;BlockPos previousGoal,meeting,lastMeetGoal,streetGoal;List<BlockPos> streetPath=List.of();int streetIndex;long arrived=-1,failedUntil,shopSince=-1;boolean atStock;
   Resident(ServerLevel l,Walker w,Assignment a){
    level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);fatigue=Math.clamp(npc.getPersistentData().getInt("GodoneResidentFatigue"),0,100);
    resting=LifeSquadRules.needsRest(fatigue,npc.getPersistentData().getBoolean("GodoneResidentResting"));
@@ -128,7 +128,8 @@ public final class TownResidentDay {
    return !work&&(phase==Period.WORK_AM||phase==Period.WORK_PM)?Period.EVENING:phase;
   }
   void fatigueStep(long now,Period phase){
-   if(now<nextFatigue)return;nextFatigue=now+100;
+   if(now<nextFatigue)return;
+   nextFatigue=now+(npc.getPersistentData().getBoolean("GodoneSpringResident")&&!resting?320:100);
    boolean home=plan.homeStand.closerToCenterThan(npc.position(),1.5);
    var effort=npc.isSleeping()?LifeSquadRules.Effort.SLEEP:(resting&&home)?LifeSquadRules.Effort.REST:
      meeting!=null||resting?LifeSquadRules.Effort.WALK:phase==Period.WORK_AM||phase==Period.WORK_PM?LifeSquadRules.Effort.WORK:
@@ -145,6 +146,7 @@ public final class TownResidentDay {
    if(dev.realwalkers.NpcCrowd.owns(npc)&&mayWatch(npc)&&meeting==null&&!resting)return;
    if(last!=phase){
       last=phase;nextAction=now;nextPath=now;previousGoal=null;streetGoal=null;
+      atStock=false;shopSince=-1;
       LOG.info("GODONE_RESIDENT_PHASE city={} resident={} role={} phase={} tick={}",plan.city,npc.getUUID(),plan.role,phase,level.getDayTime());
    }
    if(dev.realwalkers.InnVisits.localLunch(level,npc,plan.city(),phase==Period.MIDDAY&&!resting))return;
@@ -183,6 +185,9 @@ public final class TownResidentDay {
     var carry=npc.getMainHandItem();
     target=!carry.isEmpty()?plan.workStand:plan.mealStand;
    }
+   boolean marketWork=(phase==Period.WORK_AM||phase==Period.WORK_PM)&&plan.role==Role.SHOPKEEPER&&
+     npc.getPersistentData().getBoolean("GodoneSpringResident");
+   if(marketWork&&atStock)target=plan.eveningStand;
    if(phase==Period.SLEEP&&npc.isSleeping())return;
    if(!target.closerToCenterThan(npc.position(),1.4)){
     if(now>=nextPath){
@@ -213,7 +218,7 @@ public final class TownResidentDay {
       if(npc.getPersistentData().getBoolean("GodoneSpringResident"))marketBread();
       else dev.realwalkers.TownCivilLife.bakeAtWork(npc,level,plan.workStand);
      }
-     // Store's registered clerk and shelf schedulers act independently on real stock.
+     if(marketWork)inspectShop(now);
     }
     case MIDDAY->takeMeal();
     case EVENING->{
@@ -243,6 +248,25 @@ public final class TownResidentDay {
      var path=nav.createPath(way,0);
      if(path!=null&&path.canReach()&&nav.moveTo(path,.88)){streetIndex=i;return;}
    }
+  }
+  void inspectShop(long now){
+   if(shopSince<0){
+    shopSince=now;
+    LOG.info("GODONE_MARKET_STAFF_ARRIVE resident={} duty={} position={}",
+      npc.getUUID(),atStock?"STOCK":"COUNTER",npc.blockPosition());
+   }
+   var pin=atStock?plan.supply:plan.delivery;
+   if(level.hasChunkAt(pin))npc.getLookControl().setLookAt(pin.getX()+.5,pin.getY()+.5,pin.getZ()+.5);
+   if(now-shopSince<(atStock?100:250+Math.floorMod(npc.getUUID().hashCode(),180)))return;
+   // A stock check is not a sale. Empty barrels stay empty, and there is no free replenishment.
+   if(atStock&&hasBarrel(level,plan.supply)){
+    var stock=(BarrelBlockEntity)level.getBlockEntity(plan.supply);
+    int units=0;
+    for(int i=0;i<stock.getContainerSize();i++)units+=stock.getItem(i).getCount();
+    npc.swing(InteractionHand.MAIN_HAND);
+    LOG.debug("Market worker {} checked {} real units",npc.getUUID(),units);
+   }
+   atStock=!atStock;shopSince=-1;nextPath=now;
   }
   void marketBread(){
    if(!hasBarrel(level,plan.supply)||!plan.supply.closerToCenterThan(npc.position(),6))return;
