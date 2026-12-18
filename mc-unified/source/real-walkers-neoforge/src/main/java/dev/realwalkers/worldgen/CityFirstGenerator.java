@@ -30,7 +30,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     public static final MapCodec<CityFirstGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
         BiomeSource.CODEC.fieldOf("biome_source").forGetter(CityFirstGenerator::getBiomeSource),
         NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(CityFirstGenerator::generatorSettings),
-        Codec.intRange(1,18).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
+        Codec.intRange(1,19).optionalFieldOf("layout_revision",1).forGetter(g->g.revision)
     ).apply(i,CityFirstGenerator::new));
     private static final int REACH=R+5;
     private final int revision;
@@ -38,7 +38,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
     private record Atlas(long seed,List<City> ordered,Map<String,City> towns,Map<Long,City> chunks){}
     private record City(String town,int x,int z,int floor,int faction,TerritoryHundredPlan.Claim claim){}
     public record CivicDesks(BlockPos squad,BlockPos property){}
-    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,18);}
+    public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise){this(source,noise,19);}
     public CityFirstGenerator(BiomeSource source,Holder<NoiseGeneratorSettings> noise,int revision){
         super(source,noise);this.revision=revision;
     }
@@ -148,6 +148,15 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         if(city==null)return Optional.empty();
         var p=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true).inn;
         return p==null?Optional.empty():Optional.of(CityInn.pins(p,city.floor));
+    }
+    public record Pen(BlockPos center,int species){}
+    public record AgricultureSite(BlockPos granary,BlockPos fields,BlockPos ranch,List<Pen> pens,int fieldChunks,int ranchChunks){}
+    public Optional<AgricultureSite> agriculture(long seed,String town){
+        if(revision<19)return Optional.empty();
+        var city=atlas(seed).towns.get(town);
+        if(city==null)return Optional.empty();
+        return Optional.ofNullable(FoodDistrict.pins(OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true)
+            .food(seed,city.faction),city.floor));
     }
     public List<BlockPos> homeBeds(long seed,String town){
         var city=atlas(seed).towns.get(town);
@@ -274,6 +283,10 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         else if(revision>=14&&lot.use()==CityFirstLayout.Use.PRECINCT){
             var station=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,revision>=16).precinct;
             if(station!=null)PrecinctBuilding.build(chunk,station,city.floor,CityFirstLayout.profile(city.faction).palette(),revision>=15);
+        }
+        else if(revision>=19&&(lot.use()==CityFirstLayout.Use.FARM||lot.use()==CityFirstLayout.Use.RANCH)){
+            var food=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true).food(region.getSeed(),city.faction);
+            FoodDistrict.build(chunk,food,city.floor,region.getSeed(),city.faction);
         }
         else if(revision>=18&&lot.use()==CityFirstLayout.Use.INN){
             var inn=OldTownRoadPlan.forClaim(claim,region.getSeed(),city.faction,true,true,true,true).inn;

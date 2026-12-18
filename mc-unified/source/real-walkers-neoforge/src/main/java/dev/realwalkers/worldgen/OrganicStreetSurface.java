@@ -24,7 +24,7 @@ final class OrganicStreetSurface {
             boolean walk=false,market=false;
             if(!road&&c.owns(x,z)){
                 var lot=parcel(c,x,z,seed,faction,revision);
-                walk=lot.faceX()==cx-x&&lot.faceZ()==cz-z&&switch(lot.use()){case HOME,HALL,CHAPEL,PRECINCT,MARKET,INN->true;default->false;};
+                walk=lot.faceX()==cx-x&&lot.faceZ()==cz-z&&switch(lot.use()){case HOME,HALL,CHAPEL,PRECINCT,MARKET,INN,FARM,RANCH->true;default->false;};
                 market=walk&&revision>=16&&lot.use()==CityFirstLayout.Use.MARKET;
             }
             if(!road&&!walk)continue;

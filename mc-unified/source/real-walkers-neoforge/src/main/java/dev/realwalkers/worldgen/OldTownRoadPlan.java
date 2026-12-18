@@ -16,6 +16,11 @@ final class OldTownRoadPlan {
     private final Claim claim;
     private final long salt;
     final CivicHallSite hall,chapel,precinct,market,inn;
+    private FoodDistrict.District food;
+    FoodDistrict.District food(long seed,int faction){
+        if(food==null)food=FoodDistrict.plan(claim,this,seed,faction);
+        return food;
+    }
 
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction){return forClaim(c,seed,faction,false);}
     static OldTownRoadPlan forClaim(Claim c,long seed,int faction,boolean civic){

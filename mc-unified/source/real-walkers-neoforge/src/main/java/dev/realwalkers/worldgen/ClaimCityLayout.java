@@ -96,6 +96,16 @@ final class ClaimCityLayout {
         if(hall!=null&&hall.owns(x,z))
             return hall.portChunk(x,z)?new Parcel(Use.HALL,hall.dx(),hall.dz()):new Parcel(Use.HALL,0,0);
         if(street(c,x,z,seed,faction,revision))return new Parcel(Use.STREET,0,0);
+        if(revision>=19&&publicSites!=null){
+            var food=publicSites.food(seed,faction);
+            var here=new net.minecraft.world.level.ChunkPos(x,z);
+            boolean farm=food.farm(here);
+            if(farm||food.ranch(here)){
+                var list=farm?food.fields():food.paddocks();
+                int face=list.getFirst().equals(here)?(farm?food.fieldFront():food.stockFront()):0;
+                return new Parcel(farm?Use.FARM:Use.RANCH,FoodDistrict.dx(face),FoodDistrict.dz(face));
+            }
+        }
         if(edge(c,x,z)!=0)return new Parcel(Use.WALL,0,0);
         int dx=0,dz=0;
         if(street(c,x,z+(v>0?-1:1),seed,faction,revision))dz=v>0?-1:1;
