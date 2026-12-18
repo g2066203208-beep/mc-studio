@@ -70,7 +70,7 @@ public final class InnVisits {
             if(inn==null||!inn.door().closerToCenterThan(w.position(),22))return false;
             for(var bed:inn.beds())if(free(l,w,bed)){
                 var tag=new CompoundTag();tag.putLong("Bed",bed.asLong());tag.putString("Town",town);
-                tag.putLong("Deadline",l.getGameTime()+580L);tag.putLong("Street",w.blockPosition().asLong());
+                tag.putLong("Deadline",l.getGameTime()+1100L);tag.putLong("Street",w.blockPosition().asLong());
                 tag.putLong("Day",Math.floorDiv(l.getDayTime(),24000L));mem.put(LODGING,tag);
                 w.getNavigation().stop();break;
             }
@@ -84,7 +84,7 @@ public final class InnVisits {
         boolean morning=stay.contains("Day")?Math.floorDiv(l.getDayTime(),24000L)>stay.getLong("Day"):hour<1100;
         if(!stay.getBoolean("Leaving")&&(morning||!w.isSleeping()&&now>stay.getLong("Deadline"))){
             if(w.isSleeping())w.stopSleeping();
-            w.getNavigation().stop();stay.putBoolean("Leaving",true);stay.putLong("ExitUntil",now+620L);
+            w.getNavigation().stop();stay.putBoolean("Leaving",true);stay.putLong("ExitUntil",now+950L);
         }
         if(stay.getBoolean("Leaving")){
             var inn=InnService.site(l,stay.getString("Town"));
@@ -102,21 +102,56 @@ public final class InnVisits {
                 System.out.println("GODONE_INN_GUEST_CHECKED_OUT trip="+mem.getString(RoadTravelers.TRIP)+" street="+street);
                 return false;
             }
-            walk(l,stay.getString("Town"),w,street);return true;
+            var checkpoints=guestRoute(l,stay);
+            if(!checkpoints.isEmpty()&&followRoute(l,w,stay,checkpoints,true))return true;
+            openNear(l,w,inn.door());walk(l,stay.getString("Town"),w,street);return true;
         }
         if(w.isSleeping())return true;
         var bed=BlockPos.of(stay.getLong("Bed"));
         if(!free(l,w,bed)){mem.remove(LODGING);return false;}
+        var checkpoints=guestRoute(l,stay);
+        if(!checkpoints.isEmpty()&&followRoute(l,w,stay,checkpoints,false))return true;
         var state=l.getBlockState(bed);
         for(var s:List.of(bed.relative(state.getValue(BedBlock.FACING).getClockWise()),bed.relative(state.getValue(BedBlock.FACING).getCounterClockWise()),
                           bed.relative(state.getValue(BedBlock.FACING)))){
             if(!CityPatrols.walkable(l,s))continue;
             if(w.reached(s)){
                 w.getNavigation().stop();w.startSleeping(bed);
-                System.out.println("GODONE_INN_GUEST_SLEPT trip="+mem.getString(RoadTravelers.TRIP)+" bed="+bed);return true;
+                System.out.println("GODONE_INN_GUEST_SLEPT visitor="+w.getUUID()+" trip="+mem.getString(RoadTravelers.TRIP)+" bed="+bed);return true;
             }
             if(walk(l,stay.getString("Town"),w,s))break;
         }
+        return true;
+    }
+    private static List<BlockPos> guestRoute(ServerLevel l,CompoundTag stay){
+        return l.getChunkSource().getGenerator() instanceof CityFirstGenerator g
+            ?g.innGuestRoute(l.getSeed(),stay.getString("Town"),BlockPos.of(stay.getLong("Bed"))):List.of();
+    }
+    private static void openNear(ServerLevel l,Walker w,BlockPos pos){
+        if(!pos.closerToCenterThan(w.position(),2.7)||!l.hasChunkAt(pos))return;
+        var state=l.getBlockState(pos);
+        if(state.getBlock() instanceof DoorBlock d&&state.is(Blocks.SPRUCE_DOOR)&&!state.getValue(DoorBlock.OPEN))
+            d.setOpen(w,l,state,pos,true);
+    }
+    private static boolean followRoute(ServerLevel l,Walker w,CompoundTag stay,List<BlockPos> route,boolean leaving){
+        var inn=InnService.site(l,stay.getString("Town"));if(inn==null)return false;
+        String key=leaving?"ReturnStep":"EntryStep";
+        int i=stay.getInt(key);
+        if(leaving&&i==0&&!stay.contains("ReturnStep")){
+            // A guest who timed out halfway in only reverses the portions actually reached.
+            i=Math.max(0,route.size()-stay.getInt("EntryStep"));
+        }
+        while(i<route.size()&&w.reached(route.get(leaving?route.size()-1-i:i)))i++;
+        stay.putInt(key,i);
+        if(i>=route.size())return false;
+        int j=leaving?route.size()-1-i:i;
+        var p=route.get(j);
+        openNear(l,w,inn.door());
+        if(j>=3){
+            var a=route.get(3);var b=route.get(4);
+            openNear(l,w,new BlockPos((a.getX()+b.getX())>>1,a.getY(),(a.getZ()+b.getZ())>>1));
+        }
+        walk(l,stay.getString("Town"),w,p);
         return true;
     }
     private static boolean free(ServerLevel l,Walker w,BlockPos bed){

@@ -185,6 +185,12 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         var p=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).inn;
         return p==null?Optional.empty():Optional.of(renovatedInn(city)?TimberInn.pins(p,city.floor):CityInn.pins(p,city.floor));
     }
+    public List<BlockPos> innGuestRoute(long seed,String town,BlockPos bed){
+        var city=atlas(seed).towns.get(town);
+        if(city==null||!renovatedInn(city))return List.of();
+        var p=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true,revision).inn;
+        return p==null?List.of():TimberInn.guestRoute(p,city.floor,bed);
+    }
     public record Pen(BlockPos center,int species){}
     public record ForestryPins(BlockPos entry,BlockPos saw,BlockPos stock,BlockPos stack,Direction outward){}
     public Optional<ForestryPins> forestryPins(long seed,String town){

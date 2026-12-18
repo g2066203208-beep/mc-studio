@@ -28,6 +28,13 @@ final class TimberInn {
             at(s,12,11,y+1),at(s,19,26,y+1),at(s,23,15,y+2),
             List.of(at(s,6,7,y+7),at(s,6,20,y+7),at(s,25,7,y+7),at(s,25,20,y+7)),List.copyOf(tables));
     }
+    static List<BlockPos> guestRoute(CivicHallSite s,int y,BlockPos bed){
+        int u=s.u(bed.getX(),bed.getZ()),v=s.v(bed.getX(),bed.getZ());
+        if(bed.getY()!=y+7||u!=6&&u!=25||v!=7&&v!=20)return List.of();
+        int room=v==7?9:18, side=u==6?13:21, inside=u==6?11:23;
+        return List.of(at(s,18,5,y+1),at(s,18,6,y+1),at(s,18,12,y+7),
+            at(s,side,room,y+7),at(s,inside,room,y+7));
+    }
     static void build(ChunkAccess c,CivicHallSite s,int y,boolean layoutContract){
         var cp=c.getPos();
         Direction out=Direction.fromDelta(s.dx(),0,s.dz()),in=out.getOpposite(),along=(s.facing()&12)!=0?Direction.EAST:Direction.SOUTH;
