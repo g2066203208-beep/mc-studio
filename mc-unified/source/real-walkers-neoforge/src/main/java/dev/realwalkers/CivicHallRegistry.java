@@ -65,7 +65,7 @@ public final class CivicHallRegistry extends SavedData {
   }
   d.halls.put(town,new Hall(s,w));d.setDirty();
   placeGuide(l,s,"小队登记","持小队手册蹲下右键本柜台登记，再亲自找队员谈条款。双方签字后才入队。");
-  placeGuide(l,w,"土地与委托","持地契右键查本城已挂牌的住宅地块；持验房手册右键查本城建房委托。购买与施工要到现场。");
+  placeGuide(l,w,"土地与委托","持地契右键查本城已挂牌的住宅地块；持验房手册右键查本城建房委托。可在柜台选区块确认购买，也可拿地契到现场看地并确认。");
   return true;
  }
  private static void placeGuide(ServerLevel l,BlockPos pos,String heading,String instruction){
@@ -119,7 +119,7 @@ public final class CivicHallRegistry extends SavedData {
   if(a.isEmpty()&&b.isEmpty())return;String town=a.orElseGet(b::orElseThrow);
   String faction=GodoneOrigin.catalogue().stream().filter(q->q.id().equals(GodoneNaturalRealms.patron(town))).map(GodoneOrigin.Deity::name).findFirst().orElse(town);
   if(l.getBlockEntity(at) instanceof LecternBlockEntity book&&!book.getBook().isEmpty())return;
-  String content=a.isPresent()?"小队登记柜台：持小队手册，蹲下右键登记。":"土地与委托柜台：持地契查挂牌，持验房手册查建房委托。";
+  String content=a.isPresent()?"小队登记柜台：持小队手册，蹲下右键登记。":"土地与委托柜台：持地契在柜台买 16×16 挂牌区块；持验房手册查建房委托。";
   p.sendSystemMessage(Component.literal("【"+faction+"办事大厅】"+content));e.setCanceled(true);e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
  }
  @SubscribeEvent public static void scan(ServerTickEvent.Post e){

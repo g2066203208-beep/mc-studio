@@ -2,6 +2,7 @@ package dev.realwalkers;
 
 import java.util.*;
 import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.*;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
@@ -10,6 +11,11 @@ import net.minecraft.server.level.*;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.*;
@@ -232,14 +238,7 @@ public final class PlayerLandRegistry {
   var l=p.serverLevel();
   if(!active(l)||p.isSpectator()||!p.isAlive()||!p.chunkPosition().equals(c))return Result.UNSAFE;
   var d=data(l);var row=d.parcels.get(c.toLong());if(row==null||!inTown(l,c,row.town))return Result.NOT_LISTED;
-  if(row.stage==Stage.OFFERED){
-   if(HouseInspection.holdsListing(l,c))return Result.UNSAFE;
-   if(!member(p,row.town))return Result.NOT_MEMBER;
-   if(prepare(l,c,row.street)==null)return Result.UNSAFE;
-   var coin=BuiltInRegistries.ITEM.getOptional(PlayerStorefront.COIN).orElse(null);
-   var after=coin==null?null:debitPlan(p,Map.of(coin,COST));if(after==null)return Result.NO_COINS;
-   debit(p,after);d.parcels.put(c.toLong(),row.after(Stage.OWNED,p.getUUID(),0));d.treasury.merge(row.town,(long)COST,Long::sum);d.setDirty();return Result.BUY_OK;
-  }
+  if(row.stage==Stage.OFFERED)return buyListed(p,c,row);
   if(!p.getUUID().equals(row.owner))return Result.NOT_OWNER;
   if(row.stage==Stage.BUILT)return Result.ALREADY_BUILT;
   var plan=row.stage==Stage.OWNED?prepare(l,c,row.street):house(l,c,row);
@@ -250,6 +249,69 @@ public final class PlayerLandRegistry {
   boolean base=row.stage==Stage.OWNED;
   d.parcels.put(c.toLong(),row.after(base?Stage.DEVELOPED:Stage.BUILT,p.getUUID(),plan.floor));d.setDirty();
   return base?Result.DEVELOP_OK:Result.BUILD_OK;
+ }
+ private static Result buyListed(ServerPlayer p,ChunkPos c,Plot row){
+  var l=p.serverLevel();var d=data(l);
+  if(row==null||row.stage()!=Stage.OFFERED||!inTown(l,c,row.town()))return Result.NOT_LISTED;
+   if(HouseInspection.holdsListing(l,c))return Result.UNSAFE;
+   if(!member(p,row.town))return Result.NOT_MEMBER;
+   if(prepare(l,c,row.street)==null)return Result.UNSAFE;
+   var coin=BuiltInRegistries.ITEM.getOptional(PlayerStorefront.COIN).orElse(null);
+   var after=coin==null?null:debitPlan(p,Map.of(coin,COST));if(after==null)return Result.NO_COINS;
+   debit(p,after);d.parcels.put(c.toLong(),row.after(Stage.OWNED,p.getUUID(),0));d.treasury.merge(row.town,(long)COST,Long::sum);d.setDirty();return Result.BUY_OK;
+ }
+
+ /** Display only existing listings and require an explicit, separate confirmation slot. */
+ private static final class HallDeeds extends ChestMenu {
+  private final ServerPlayer buyer;
+  private final BlockPos desk;
+  private final String town;
+  private final List<Long> lots;
+  private final SimpleContainer view;
+  private Long selected;
+  HallDeeds(int id,Inventory inv,ServerPlayer p,BlockPos desk,String town,List<Long> lots){
+   this(id,inv,p,desk,town,lots,new SimpleContainer(27));
+  }
+  HallDeeds(int id,Inventory inv,ServerPlayer p,BlockPos desk,String town,List<Long> lots,SimpleContainer list){
+   super(MenuType.GENERIC_9x3,id,inv,list,3);
+   this.buyer=p;this.desk=desk.immutable();this.town=town;this.lots=List.copyOf(lots);this.view=list;
+   update();
+  }
+  private static ItemStack label(Item item,String name){
+   var stack=new ItemStack(item);stack.set(DataComponents.CUSTOM_NAME,Component.literal(name));return stack;
+  }
+  private void update(){
+   for(int i=0;i<lots.size();i++){
+    var c=new ChunkPos(lots.get(i));var row=at(buyer.serverLevel(),c);
+    var available=row!=null&&row.stage()==Stage.OFFERED&&town.equals(row.town());
+    view.setItem(i,label(available?Items.MAP:Items.GRAY_DYE,"区块 "+c.x+", "+c.z+" · "+(available?COST+" 天使币":"已下架")));
+   }
+   if(selected==null)view.setItem(22,label(Items.PAPER,"先选一个 16×16 区块"));
+   else{var c=new ChunkPos(selected);view.setItem(22,label(Items.EMERALD,"确认购买 "+c.x+", "+c.z+" · "+COST+" 天使币"));}
+   broadcastChanges();
+  }
+  @Override public boolean stillValid(Player p){
+   var level=buyer.serverLevel();
+   return p==buyer&&buyer.isAlive()&&!buyer.isSpectator()&&active(level)&&desk.closerToCenterThan(buyer.position(),5)&&
+       member(buyer,town)&&CivicHallRegistry.townAt(level,desk,CivicHallRegistry.Desk.PROPERTY).filter(town::equals).isPresent();
+  }
+  @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
+  @Override public void clicked(int i,int button,ClickType type,Player p){
+   if(!stillValid(p)||type!=ClickType.PICKUP||button!=0||!getCarried().isEmpty())return;
+   if(i>=0&&i<lots.size()){selected=lots.get(i);update();return;}
+   if(i!=22||selected==null)return;
+   var level=buyer.serverLevel();var chunk=new ChunkPos(selected);
+   var row=at(level,chunk);selected=null;
+   var result=row==null||!town.equals(row.town())?Result.NOT_LISTED:buyListed(buyer,chunk,row);
+   say(buyer,switch(result){
+    case BUY_OK->"已买下 16×16 区块 "+chunk.x+", "+chunk.z+"，已登记地契。施工时再到地块。";
+    case NO_COINS->"天使币不足，未扣款。";
+    case UNSAFE->"地块暂时无法核验，未扣款。";
+    case NOT_MEMBER->"只能买本阵营的挂牌土地。";
+    default->"这块地已不可购买，未扣款。";
+   });
+   update();
+  }
  }
  private static boolean apply(ServerLevel l,List<Edit> edits){
   var done=new ArrayList<Edit>();
@@ -280,7 +342,9 @@ public final class PlayerLandRegistry {
    var offered=data(l).parcels.entrySet().stream().filter(q->q.getValue().stage==Stage.OFFERED&&town.equals(q.getValue().town))
     .sorted(Comparator.comparingInt(q->{var at=new ChunkPos(q.getKey());return Math.abs(at.x-c.x)+Math.abs(at.z-c.z);})).limit(6).toList();
    if(offered.isEmpty()){say(p,"本城暂无已挂牌土地，不把未测地块当成可购买。");return;}
-   for(var q:offered){var pos=new ChunkPos(q.getKey());p.sendSystemMessage(Component.literal("住宅用地 X "+pos.getMiddleBlockX()+" / Z "+pos.getMiddleBlockZ()+" · "+COST+" 天使币"));}
+   var lots=offered.stream().map(Map.Entry::getKey).toList();
+   var desk=e.getPos().immutable();
+   p.openMenu(new SimpleMenuProvider((id,inv,viewer)->new HallDeeds(id,inv,p,desk,town,lots),Component.literal("市政厅 · 按区块买地")));
    return;
   }
   if(!e.getPos().closerToCenterThan(p.position(),4.5)||!p.chunkPosition().equals(c)){say(p,"站在目标区块内再查看或施工。");return;}
@@ -293,7 +357,7 @@ public final class PlayerLandRegistry {
   }
   if(!p.isShiftKeyDown()){
    detail=switch(row.stage){
-    case OFFERED->"住宅地块 16×16 · "+COST+" 天使币 · "+(member(p,row.town)?"蹲下右键确认购买":"仅对所属阵营开放");
+    case OFFERED->"住宅地块 16×16 · "+COST+" 天使币 · "+(member(p,row.town)?"可在市政厅购买，也可蹲下右键确认":"仅对所属阵营开放");
     case OWNED->"开发地基： "+price(prepare(l,c,row.street));
     case DEVELOPED->"建木屋： "+price(house(l,c,row));
     case BUILT->"住宅已建成。";

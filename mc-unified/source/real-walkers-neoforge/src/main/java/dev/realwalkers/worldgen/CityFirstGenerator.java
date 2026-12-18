@@ -167,6 +167,37 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         var plan=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true);
         return Optional.ofNullable(FoodDistrict.route(plan.food(seed,city.faction,revision>=20),plan,seed,city.floor,revision));
     }
+    public List<BlockPos> neighborhoodStreets(long seed,String town,BlockPos from,BlockPos to){
+        var city=atlas(seed).towns.get(town);
+        if(city==null||revision<22)return List.of();
+        var roads=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true);
+        var start=nearestStreet(roads,new ChunkPos(from));
+        var goal=nearestStreet(roads,new ChunkPos(to));
+        if(start==null||goal==null)return List.of();
+        var end=new ArrayDeque<ChunkPos>();var previous=new HashMap<ChunkPos,ChunkPos>();
+        end.add(start);previous.put(start,null);
+        while(!end.isEmpty()){
+            var here=end.remove();
+            if(here.equals(goal)){
+                var result=new ArrayList<BlockPos>();
+                for(var q=here;q!=null;q=previous.get(q))result.add(new BlockPos(q.getMiddleBlockX(),city.floor+1,q.getMiddleBlockZ()));
+                java.util.Collections.reverse(result);result.add(to);return List.copyOf(result);
+            }
+            for(var dir:Direction.Plane.HORIZONTAL){
+                var next=new ChunkPos(here.x+dir.getStepX(),here.z+dir.getStepZ());
+                if(roads.road(next.x,next.z)&&!previous.containsKey(next)){previous.put(next,here);end.add(next);}
+            }
+        }
+        return List.of();
+    }
+    private static ChunkPos nearestStreet(OldTownRoadPlan roads,ChunkPos from){
+        ChunkPos best=null;int distance=5;
+        for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++){
+            int d=Math.abs(x)+Math.abs(z);
+            if(d<distance&&roads.road(from.x+x,from.z+z)){best=new ChunkPos(from.x+x,from.z+z);distance=d;}
+        }
+        return best;
+    }
     public List<BlockPos> homeBeds(long seed,String town){
         var city=atlas(seed).towns.get(town);
         if(city==null)return List.of();

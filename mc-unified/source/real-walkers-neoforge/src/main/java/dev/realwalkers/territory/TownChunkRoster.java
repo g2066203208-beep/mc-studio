@@ -42,7 +42,12 @@ public final class TownChunkRoster extends SavedData {
  }
  private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
  static boolean reserve(ServerLevel l,Walker resident,TownResidentDay.Assignment a){
-  if(!l.getServer().isSameThread()||!ID.equals(a.city())||survey(l)==0)return false;
+  if(!l.getServer().isSameThread()||!ID.equals(a.city()))return false;
+  if(l.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator g){
+   if(!g.homeBeds(l.getSeed(),a.city()).contains(a.bed()))return false;
+   return saveAddress(index(l),resident,a);
+  }
+  if(survey(l)==0)return false;
   var data=index(l);long home=new ChunkPos(a.bed()).toLong(), job=new ChunkPos(a.workStand()).toLong();
   if(!data.zoning.containsKey(home)||!data.zoning.containsKey(job)||home!=new ChunkPos(a.homeStand()).toLong())return false;
   if(!(l.getBlockState(a.bed()).getBlock() instanceof BedBlock))return false;
@@ -52,6 +57,18 @@ public final class TownChunkRoster extends SavedData {
     l.hasChunkAt(q)&&l.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.CropBlock))return false;
   if(a.role()==TownResidentDay.Role.SHOPKEEPER&&!Place.SHOPHOUSE.name().equals(use)&&!Place.MARKET.name().equals(use))return false;
   if(a.role()==TownResidentDay.Role.PORTER&&!data.zoning.containsKey(new ChunkPos(a.supply()).toLong()))return false;
+  return saveAddress(data,resident,a);
+ }
+ public static Set<BlockPos> reservedHomes(ServerLevel l){
+  var beds=new HashSet<BlockPos>();
+  for(var r:index(l).residents.values())beds.add(BlockPos.of(r.bed));
+  return beds;
+ }
+ public static void releaseHome(ServerLevel l,UUID owner){
+  var data=index(l);if(data.residents.remove(owner)!=null)data.setDirty();
+ }
+ private static boolean saveAddress(TownChunkRoster data,Walker resident,TownResidentDay.Assignment a){
+  var home=new ChunkPos(a.bed()).toLong();var job=new ChunkPos(a.workStand()).toLong();
   var next=new Address(home,job,a.bed().asLong(),a.role().name());
   for(var item:data.residents.entrySet())if(!item.getKey().equals(resident.getUUID())&&item.getValue().bed==next.bed)return false;
   var previous=data.residents.put(resident.getUUID(),next);

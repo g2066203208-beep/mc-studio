@@ -130,14 +130,7 @@ public final class GodoneOriginSpawn extends SavedData {
     static Set<BlockPos> nativeAssignedBeds(ServerLevel l){
         Set<BlockPos> out=new HashSet<>();
         if(l.dimension()!=Level.OVERWORLD)return out;
-        var file=l.getServer().getWorldPath(LevelResource.ROOT).resolve("data").resolve("godone_village_chunk_roster.dat");
-        if(Files.isRegularFile(file)){
-            try{
-                var n=NbtIo.readCompressed(file,NbtAccounter.create(16*1024*1024)).getCompound("data");
-                for(var q:n.getList("Residents",Tag.TAG_COMPOUND)){var c=(CompoundTag)q;if(c.contains("Bed",Tag.TAG_LONG))out.add(BlockPos.of(c.getLong("Bed")));}
-            }catch(java.io.IOException bad){LOG.warn("Cannot prove existing resident home reservations",bad);return null;}
-        }
-        return out;
+        return dev.realwalkers.territory.TownChunkRoster.reservedHomes(l);
     }
     /** Conservative physical test: covered bounded dwelling, entrance, one free bed, no physical occupants or retail/work fixtures. */
     static Arrival verifiedHome(ServerLevel l,BlockPos bed,String town,Set<BlockPos> reserved){

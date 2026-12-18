@@ -116,7 +116,7 @@ public final class TownResidentDay {
  }
  private static final class Resident{
   final ServerLevel level;final Walker npc;final Assignment plan;final int stagger;
-  Period last;long nextAction,nextPath,nextFatigue;boolean busy,resting;int fatigue;BlockPos previousGoal,meeting,lastMeetGoal;long arrived=-1,failedUntil;
+  Period last;long nextAction,nextPath,nextFatigue;boolean busy,resting;int fatigue;BlockPos previousGoal,meeting,lastMeetGoal,streetGoal;List<BlockPos> streetPath=List.of();int streetIndex;long arrived=-1,failedUntil;
   Resident(ServerLevel l,Walker w,Assignment a){
    level=l;npc=w;plan=a;stagger=Math.floorMod(w.getUUID().hashCode(),240);fatigue=Math.clamp(npc.getPersistentData().getInt("GodoneResidentFatigue"),0,100);
    resting=LifeSquadRules.needsRest(fatigue,npc.getPersistentData().getBoolean("GodoneResidentResting"));
@@ -144,7 +144,7 @@ public final class TownResidentDay {
    long now=level.getGameTime();var phase=current();busy=true;fatigueStep(now,phase);
    if(dev.realwalkers.NpcCrowd.owns(npc)&&mayWatch(npc)&&meeting==null&&!resting)return;
    if(last!=phase){
-      last=phase;nextAction=now;nextPath=now;previousGoal=null;
+      last=phase;nextAction=now;nextPath=now;previousGoal=null;streetGoal=null;
       LOG.info("GODONE_RESIDENT_PHASE city={} resident={} role={} phase={} tick={}",plan.city,npc.getUUID(),plan.role,phase,level.getDayTime());
    }
    if(dev.realwalkers.InnVisits.localLunch(level,npc,plan.city(),phase==Period.MIDDAY&&!resting))return;
@@ -177,6 +177,8 @@ public final class TownResidentDay {
    if(meeting!=null){meeting=null;previousGoal=null;nextPath=now;}
    if(phase!=Period.SLEEP&&npc.isSleeping())npc.stopSleeping();
    var target=switch(phase){case SLEEP,PREPARE,RETURN->plan.homeStand;case WORK_AM,WORK_PM->plan.workStand;case MIDDAY->plan.mealStand;case EVENING->plan.eveningStand;};
+   if((phase==Period.WORK_AM||phase==Period.WORK_PM)&&plan.role==Role.FARMER&&npc.getPersistentData().getBoolean("GodoneSpringResident")
+      &&((WorkerInventory)(Object)npc).realwalkersWorkInventory().countItem(Items.WHEAT)>=4)target=plan.eveningStand;
    if((phase==Period.WORK_AM||phase==Period.WORK_PM)&&plan.role==Role.PORTER){
     var carry=npc.getMainHandItem();
     target=!carry.isEmpty()?plan.workStand:plan.mealStand;
@@ -186,7 +188,8 @@ public final class TownResidentDay {
     if(now>=nextPath){
       nextPath=now+40;
       var nav=npc.getNavigation();if(nav instanceof GroundPathNavigation g){g.setCanOpenDoors(true);g.setCanPassDoors(true);}
-      if(!target.equals(previousGoal)||nav.isDone()){previousGoal=target;nav.moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.88);}
+      if(npc.getPersistentData().getBoolean("GodoneSpringResident"))walkDistrict(target);
+     else if(!target.equals(previousGoal)||nav.isDone()){previousGoal=target;nav.moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.88);}
     }
     openDoorAhead();
     return;
@@ -204,9 +207,12 @@ public final class TownResidentDay {
      }
     }
     case WORK_AM,WORK_PM->{
-     if(plan.role==Role.FARMER)harvest();
+     if(plan.role==Role.FARMER){if(target.equals(plan.workStand))harvest();else depositCrop();}
      if(plan.role==Role.PORTER)transfer();
-     if(plan.role==Role.TRADESPERSON)dev.realwalkers.TownCivilLife.bakeAtWork(npc,level,plan.workStand);
+     if(plan.role==Role.TRADESPERSON){
+      if(npc.getPersistentData().getBoolean("GodoneSpringResident"))marketBread();
+      else dev.realwalkers.TownCivilLife.bakeAtWork(npc,level,plan.workStand);
+     }
      // Store's registered clerk and shelf schedulers act independently on real stock.
     }
     case MIDDAY->takeMeal();
@@ -216,6 +222,49 @@ public final class TownResidentDay {
      if(!people.isEmpty())npc.getLookControl().setLookAt(people.getFirst(),30,20);
     }
     default->{}
+   }
+  }
+  void walkDistrict(BlockPos target){
+   var nav=npc.getNavigation();
+   if(!target.equals(streetGoal)){
+    streetGoal=target;streetIndex=0;streetPath=List.of();nav.stop();
+    if(level.getChunkSource().getGenerator() instanceof dev.realwalkers.worldgen.CityFirstGenerator world)
+      streetPath=world.neighborhoodStreets(level.getSeed(),plan.city,npc.blockPosition(),target);
+   }
+   if(!nav.isDone())return;
+   if(target.closerToCenterThan(npc.position(),25)){
+     var direct=nav.createPath(target,0);
+     if(direct!=null&&direct.canReach()&&nav.moveTo(direct,.88))return;
+   }
+   while(streetIndex<streetPath.size()&&streetPath.get(streetIndex).closerToCenterThan(npc.position(),2.1))streetIndex++;
+   // Prefer the nearest forward road node that has a real walkable path; don't step into unloaded terrain.
+   for(int i=Math.min(streetIndex+1,streetPath.size()-1);i>=streetIndex;i--){
+     var way=streetPath.get(i);if(!level.hasChunkAt(way)||!way.closerToCenterThan(npc.position(),29))continue;
+     var path=nav.createPath(way,0);
+     if(path!=null&&path.canReach()&&nav.moveTo(path,.88)){streetIndex=i;return;}
+   }
+  }
+  void marketBread(){
+   if(!hasBarrel(level,plan.supply)||!plan.supply.closerToCenterThan(npc.position(),6))return;
+   var bin=(BarrelBlockEntity)level.getBlockEntity(plan.supply);
+   var bag=((WorkerInventory)(Object)npc).realwalkersWorkInventory();
+   if(bag.countItem(Items.WHEAT)<3){
+    for(int i=0;i<bin.getContainerSize();i++)if(bin.getItem(i).is(Items.WHEAT)&&bin.getItem(i).getCount()>=3){
+     var cargo=bin.getItem(i).copyWithCount(3);
+     if(bag.canAddItem(cargo)){var taken=bin.removeItem(i,3);var leftover=bag.addItem(taken);
+      if(!leftover.isEmpty()){var old=bin.getItem(i);bin.setItem(i,leftover.copyWithCount(old.getCount()+leftover.getCount()));}
+      bin.setChanged();bag.setChanged();}break;
+    }
+   }
+   if(dev.realwalkers.TownCivilLife.bakeAtWork(npc,level,plan.workStand)){
+    var bread=new ItemStack(Items.BREAD);
+    if(bag.countItem(Items.BREAD)>1)for(int i=0;i<bin.getContainerSize();i++){
+     var b=bin.getItem(i);
+     if(!b.isEmpty()&&(!b.is(Items.BREAD)||b.getCount()>=b.getMaxStackSize()))continue;
+     for(int j=0;j<bag.getContainerSize();j++)if(bag.getItem(j).is(Items.BREAD)){
+      bag.removeItem(j,1);bin.setItem(i,bread.copyWithCount(1+b.getCount()));bin.setChanged();bag.setChanged();return;
+     }
+    }
    }
   }
   void takeMeal(){
