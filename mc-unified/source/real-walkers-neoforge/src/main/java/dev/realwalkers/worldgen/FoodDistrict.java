@@ -80,6 +80,53 @@ final class FoodDistrict {
             new BlockPos(f.getMinBlockX()+9,y+1,f.getMinBlockZ()+9),new BlockPos(r.getMinBlockX()+8,y+1,r.getMinBlockZ()+8),
             List.copyOf(pens),d.fields.size(),d.paddocks.size());
     }
+    static CityFirstGenerator.FoodRoute route(District d,OldTownRoadPlan town,long seed,int y){
+        if(d.fields.isEmpty()||town.inn==null)return null;
+        var root=d.fields.getFirst();
+        var patch=d.fields.stream().filter(q->(d.fields.indexOf(q)+Math.floorMod(seed,3))%5==3)
+            .min(Comparator.comparingInt(q->Math.abs(q.x-root.x)+Math.abs(q.z-root.z))).orElse(null);
+        if(patch==null)return null;
+        var crops=new ArrayList<BlockPos>();
+        for(int v=2;v<=13;v++)for(int u:new int[]{3,6,8,9,10,11,13})
+            crops.add(new BlockPos(patch.getMinBlockX()+u,y+1,patch.getMinBlockZ()+v));
+        var fieldTrail=path(patch,root,q->d.fields.contains(q),y);
+        var hotel=town.inn;
+        var start=new ChunkPos(root.x+dx(d.fieldFront),root.z+dz(d.fieldFront));
+        int portX=hotel.facing()==WEST?hotel.x()-1:hotel.facing()==EAST?hotel.x()+2:hotel.x()+hotel.port();
+        int portZ=hotel.facing()==NORTH?hotel.z()-1:hotel.facing()==SOUTH?hotel.z()+2:hotel.z()+hotel.port();
+        var road=path(start,new ChunkPos(portX,portZ),q->town.road(q.x,q.z),y);
+        if(fieldTrail.isEmpty()||road.isEmpty())return null;
+        var doorway=new BlockPos(hotel.worldX(16,5),y+1,hotel.worldZ(16,5));
+        var station=new BlockPos(hotel.worldX(23,17),y+1,hotel.worldZ(23,17));
+        var fieldEntry=new BlockPos(patch.getMinBlockX()+8,y+1,patch.getMinBlockZ()+8);
+        var load=new BlockPos(root.getMinBlockX()+5,y+1,root.getMinBlockZ()+5);
+        var cropWalk=new ArrayList<>(fieldTrail.reversed());cropWalk.add(fieldEntry);
+        var haul=new ArrayList<>(road);
+        // Keep a waypoint on each side of the actual front door.
+        haul.add(doorway.offset(hotel.dx()*2,0,hotel.dz()*2));
+        haul.add(doorway.offset(-hotel.dx()*2,0,-hotel.dz()*2));
+        haul.add(station);
+        return new CityFirstGenerator.FoodRoute(load,fieldEntry,List.copyOf(crops),List.copyOf(cropWalk),List.copyOf(haul));
+    }
+    private static List<BlockPos> path(ChunkPos start,ChunkPos end,java.util.function.Predicate<ChunkPos> allowed,int y){
+        if(!allowed.test(start)||!allowed.test(end))return List.of();
+        var queue=new ArrayDeque<ChunkPos>();var from=new HashMap<ChunkPos,ChunkPos>();
+        queue.add(start);from.put(start,null);
+        while(!queue.isEmpty()){
+            var a=queue.remove();
+            if(a.equals(end)){
+                var route=new ArrayList<BlockPos>();
+                for(var p=a;p!=null;p=from.get(p))route.add(new BlockPos(p.getMinBlockX()+8,y+1,p.getMinBlockZ()+8));
+                Collections.reverse(route);
+                return route;
+            }
+            for(int f:DIRS){
+                var n=new ChunkPos(a.x+dx(f),a.z+dz(f));
+                if(!from.containsKey(n)&&allowed.test(n)){from.put(n,a);queue.add(n);}
+            }
+        }
+        return List.of();
+    }
     static void build(ChunkAccess c,District d,int y,long seed,int faction){
         var cp=c.getPos();boolean field=d.farm(cp);
         var lots=field?d.fields:d.paddocks;

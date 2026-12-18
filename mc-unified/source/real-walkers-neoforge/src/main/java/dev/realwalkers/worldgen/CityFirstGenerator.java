@@ -158,6 +158,15 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         return Optional.ofNullable(FoodDistrict.pins(OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true)
             .food(seed,city.faction),city.floor));
     }
+    public record FoodRoute(BlockPos loading,BlockPos farmEntry,List<BlockPos> cropTargets,
+                            List<BlockPos> fieldWaypoints,List<BlockPos> innWaypoints){}
+    public Optional<FoodRoute> foodRoute(long seed,String town){
+        if(revision<19)return Optional.empty();
+        var city=atlas(seed).towns.get(town);
+        if(city==null)return Optional.empty();
+        var plan=OldTownRoadPlan.forClaim(city.claim,seed,city.faction,true,true,true,true);
+        return Optional.ofNullable(FoodDistrict.route(plan.food(seed,city.faction),plan,seed,city.floor));
+    }
     public List<BlockPos> homeBeds(long seed,String town){
         var city=atlas(seed).towns.get(town);
         if(city==null)return List.of();
