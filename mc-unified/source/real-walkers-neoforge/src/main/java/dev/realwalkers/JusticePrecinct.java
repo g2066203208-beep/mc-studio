@@ -146,7 +146,13 @@ public final class JusticePrecinct extends SavedData {
            !l.getBlockState(pins.office()).is(Blocks.SPRUCE_DOOR)||
            !l.getBlockState(pins.prison()).is(Blocks.SPRUCE_DOOR)||
            !l.getBlockState(pins.report()).is(Blocks.LECTERN)||!l.getBlockState(pins.notices()).is(Blocks.LECTERN))return null;
-        var cells=pins.cells().stream().map(at->new CivicCell.Cell(at,pins.outward(),true)).toList();
+        var cells=new ArrayList<CivicCell.Cell>(pins.cells().size());
+        for(var at:pins.cells()){
+            if(!l.hasChunkAt(at))return null;
+            var state=l.getBlockState(at);
+            if(!state.is(Blocks.IRON_DOOR)||state.getValue(DoorBlock.HALF)!=DoubleBlockHalf.LOWER)return null;
+            cells.add(new CivicCell.Cell(at,state.getValue(DoorBlock.FACING),true));
+        }
         if(cells.size()<2||cells.stream().anyMatch(c->!CivicCell.valid(l,c)))return null;
         var view=Vec3.atBottomCenterOf(desk);
         var officer=Walkers.TYPE.get().create(l);
@@ -158,7 +164,7 @@ public final class JusticePrecinct extends SavedData {
         officer.getPersistentData().putString(OFFICER,town);officer.setCustomName(Component.literal("警务所 · 值勤警员"));
         NpcUniforms.forEscort(officer);GuardKit.issue(officer);
         if(!l.addFreshEntity(officer))return null;
-        var s=new Site(pins.office(),pins.prison(),officer.getUUID(),cells);var d=get(l);
+        var s=new Site(pins.office(),pins.prison(),officer.getUUID(),List.copyOf(cells));var d=get(l);
         d.sites.put(town,s);d.setDirty();
         CivicCell.get(l).cells.put(town,cells.getFirst());CivicCell.get(l).setDirty();
         sign(l,pins.office(),"警 务 所","报案与签发");
