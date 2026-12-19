@@ -52,6 +52,7 @@ public final class Walker extends PathfinderMob {
    private static final java.util.List<EntityDataAccessor<Long>> NPC_PARTS =
        java.util.stream.IntStream.range(0,NpcPerformance.Part.values().length)
          .mapToObj(i->SynchedEntityData.defineId(Walker.class,EntityDataSerializers.LONG)).toList();
+   private static final EntityDataAccessor<String> LINEAGE = SynchedEntityData.defineId(Walker.class, EntityDataSerializers.STRING);
    private UUID duelOpponent;
    private long duelAt;
    private Object oldNativeAttack;
@@ -129,9 +130,18 @@ public final class Walker extends PathfinderMob {
       var1.define(DUEL_VISUAL, false);
       var1.define(LAWFULLY_RESTRAINED, false);
       var1.define(NPC_SKIN_KEY, "");
+      var1.define(LINEAGE, "");
       var1.define(ANGEL_WINGS, 0);
       var1.define(UNDEAD_STAGE, 0);
       for(var key:NPC_PARTS)var1.define(key,0L);
+   }
+
+   public CharacterLineage lineage() {
+      return CharacterLineage.byId(this.entityData.get(LINEAGE));
+   }
+
+   public void setLineage(CharacterLineage lineage) {
+      if (!this.level().isClientSide) this.entityData.set(LINEAGE, lineage.id());
    }
 
    public boolean isLawfullyRestrained() {
@@ -694,6 +704,7 @@ public final class Walker extends PathfinderMob {
    public void addAdditionalSaveData(CompoundTag var1) {
       super.addAdditionalSaveData(var1);
       var1.put("WalkSocial", this.social.save());
+      if (this.lineage() != CharacterLineage.UNSET) var1.putString("GodoneLineage", this.lineage().id());
       var1.putInt("CharacterRank", this.characterRank);
       var1.putString("WalkMode", this.mode.name());
       if (this.journey != null) {
@@ -723,6 +734,7 @@ public final class Walker extends PathfinderMob {
    public void readAdditionalSaveData(CompoundTag var1) {
       super.readAdditionalSaveData(var1);
       this.social.load(var1.getCompound("WalkSocial"));
+      this.setLineage(CharacterLineage.byId(var1.getString("GodoneLineage")));
       boolean var2 = "angel".equals(this.social.faction);
       this.characterRank = var1.contains("CharacterRank", 3)
          ? CharacterProgression.clamp(var1.getInt("CharacterRank"))
