@@ -217,63 +217,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./viewer
-  ellen-quick:
-    # Isolated character-viewer release: restore last verified Pages bytes and overlay only Ellen.
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ellen:')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Restore the last successful complete Pages artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/verified-pages viewer/ellen-fbx
-          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-viewer.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
-          test -n "$run" && test "$run" != null
-          gh run download "$run" --repo "$GITHUB_REPOSITORY" -n github-pages -D /tmp/verified-pages
-          test -s /tmp/verified-pages/artifact.tar
-          tar -xf /tmp/verified-pages/artifact.tar -C viewer
-          for f in index.html browser-test.cjs; do
-            curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/viewer/ellen-fbx/$f?ref=$GITHUB_SHA" -o "viewer/ellen-fbx/$f"
-            test -s "viewer/ellen-fbx/$f"
-          done
-          echo "RESTORED_VERIFIED_PAGES_RUN=$run"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install browser test runtime
-        run: |
-          npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk
-      - name: Test the actual hosted route in Chromium before deployment
-        run: |
-          set -euo pipefail
-          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
-          test -n "$CHROME_BIN"
-          python3 -m http.server 8791 --directory viewer >/tmp/ellen-pages-http.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          ready=false
-          for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:8791/ellen-fbx/ >/dev/null; then ready=true; break; fi
-            sleep 1
-          done
-          test "$ready" = true
-          node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ellen-fbx-browser-qa
-          path: /tmp/ellen-pages-http.log
-          if-no-files-found: warn
-          retention-days: 30
-      - uses: actions/configure-pages@v5
-      - name: Upload complete verified site with only Ellen route overlaid
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: ./viewer
   build:
     needs: route
     if: >-
@@ -283,7 +226,7 @@ jobs:
          needs.route.result == 'success' && needs.route.outputs.mode == 'full')
         ||
         (!(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')) &&
-         (github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'werewolf:') && !startsWith(github.event.head_commit.message, 'ellen:'))))
+         (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'werewolf:')))
       )
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -417,6 +360,21 @@ jobs:
           name: werewolf-browser-qa
           path: werewolf-qa/
           if-no-files-found: warn
+      - name: Verify Ellen FBX viewer in real Chromium and WebGL
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          python3 -m http.server 8791 --directory viewer >/tmp/ellen-viewer-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8791/ellen-fbx/ >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/
       - name: Prepare pinned Hollow Pines 3D runtime and licensed surface maps
         run: |
           set -euo pipefail
@@ -471,18 +429,17 @@ jobs:
         with:
           path: ./viewer
   deploy:
-    needs: [build, werewolf-quick, hollow-quick, ellen-quick]
+    needs: [build, werewolf-quick, hollow-quick]
     # Exactly one mutually exclusive producer may supply the github-pages artifact.
     if: >-
       always() && !cancelled() &&
       (
-        (needs.build.result == 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success' && needs.ellen-quick.result != 'success')
+        (needs.build.result == 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success')
         ||
         (needs.werewolf-quick.result == 'success' && needs.build.result != 'success' && needs.hollow-quick.result != 'success' && needs.ellen-quick.result != 'success')
         ||
         (needs.hollow-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success' && needs.ellen-quick.result != 'success')
-        ||
-        (needs.ellen-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success')
+
       )
     timeout-minutes: 15
     environment:
@@ -494,7 +451,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Verify Ellen viewer is live after Pages deployment
-        if: needs.ellen-quick.result == 'success'
+        if: needs.build.result == 'success'
         run: |
           set -euo pipefail
           url="https://g2066203208-beep.github.io/mc-studio/ellen-fbx/"
