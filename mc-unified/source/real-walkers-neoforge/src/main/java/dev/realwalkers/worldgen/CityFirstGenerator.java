@@ -350,7 +350,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
         // Natural noise fills bedrock/underground first; city pads intentionally trump surface ecology.
         super.buildSurface(region,manager,rng,chunk);
         if(city==null)return;
-        if(revision>=2){buildClaimSurface(region,rng,chunk,city);return;}
+        if(revision>=2){buildClaimSurface(region,rng,chunk,city);BuildingSlabAudit.generated(chunk);return;}
         var cp=chunk.getPos();
         int ux=cp.x-city.x,uz=cp.z-city.z;
         var lot=CityFirstLayout.at(ux,uz,region.getSeed(),city.faction);
@@ -380,6 +380,7 @@ public final class CityFirstGenerator extends NoiseBasedChunkGenerator {
             if(pave)put(chunk,wx,floor,wz,run<=16?stone(CityFirstLayout.profile(city.faction).palette()):Blocks.COARSE_DIRT);
         }
         if(lot.use()!=CityFirstLayout.Use.OUTSIDE)place(chunk,city,lot,ux,uz);
+        BuildingSlabAudit.generated(chunk);
         Heightmap.primeHeightmaps(chunk,EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,Heightmap.Types.OCEAN_FLOOR_WG));
     }
     private void buildClaimSurface(WorldGenRegion region,RandomState rng,ChunkAccess chunk,City city){

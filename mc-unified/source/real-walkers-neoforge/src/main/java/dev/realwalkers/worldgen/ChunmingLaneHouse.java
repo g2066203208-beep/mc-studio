@@ -56,7 +56,7 @@ public final class ChunmingLaneHouse {
         set(8,0,0,Blocks.MOSSY_COBBLESTONE);
         glazed(3,6,1,2,false);glazed(7,6,1,2,false);glazed(11,6,5,1,false);
         glazed(8,6,12,2,false);
-        var sill=Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,secure?SlabType.TOP:SlabType.BOTTOM);
+        var sill=Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP);
         set(3,5,0,sill);set(4,5,0,sill);
         set(3,6,0,Blocks.POTTED_POPPY);set(4,6,0,Blocks.POTTED_FERN);
         // Low, stepped gable. Clay accents are restricted to the lower weathered eave.

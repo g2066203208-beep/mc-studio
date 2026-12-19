@@ -169,7 +169,7 @@ final class CivicHallBuilding {
                 .setValue(TrapDoorBlock.FACING,in));
         }
         if(r>=20&&v<=back-3&&d>=10&&d<=14){
-            if(r==22||r==26)put(c,wx,y+1,wz,secure&&d==13?Blocks.SPRUCE_PLANKS:Blocks.SPRUCE_SLAB);
+            if(r==22||r==26)put(c,wx,y+1,wz,d==13?Blocks.SPRUCE_PLANKS:Blocks.SPRUCE_SLAB);
             if(r==21||r==27)put(c,wx,y+1,wz,bench);
             if((r==22||r==26)&&d==13)put(c,wx,y+2,wz,Blocks.LANTERN);
         }
@@ -177,7 +177,7 @@ final class CivicHallBuilding {
             for(int h=1;h<=3;h++)put(c,wx,y+h,wz,(r&1)==0?Blocks.BOOKSHELF:Blocks.CHISELED_BOOKSHELF);
         }
         // Upper assembly has a real table, seating, and a lit central floor.
-        if(d<=2&&r>=11&&r<=19&&v<back-2)put(c,wx,y+11,wz,secure&&d==0&&(r==12||r==17)?Blocks.DARK_OAK_PLANKS:Blocks.DARK_OAK_SLAB);
+        if(d<=2&&r>=11&&r<=19&&v<back-2)put(c,wx,y+11,wz,d==0&&(r==12||r==17)?Blocks.DARK_OAK_PLANKS:Blocks.DARK_OAK_SLAB);
         if(d==4&&r>=11&&r<=19&&r%2==1&&v<back-2)put(c,wx,y+11,wz,bench);
         if(d==0&&(r==12||r==17)&&v<back-2)put(c,wx,y+12,wz,Blocks.LANTERN);
     }
