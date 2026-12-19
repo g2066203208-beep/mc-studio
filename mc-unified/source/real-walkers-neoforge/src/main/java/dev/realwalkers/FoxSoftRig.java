@@ -4,94 +4,99 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/** Original fox mesh. Separate ears and a continuous seven-control tail follow the native pose.
- *  No third-party models, animation keys, skins, or runtime dependencies are embedded. */
+/** Original articulated cuboids. No surface smoothing, rounded mesh, imported geometry or keys. */
 final class FoxSoftRig {
     private static final RenderType MAT=RenderType.entityCutoutNoCull(
         ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/lineage/pigment.png"));
-    private static final int SIDES=9, RINGS=15;
-    private static final float[] WIDTH={.057f,.098f,.148f,.173f,.154f,.102f,.018f};
-    private static final float[] LENGTH={0,.13f,.28f,.43f,.59f,.73f,.86f};
-    private static final float[] HEIGHT={0,.034f,.10f,.16f,.16f,.11f,.058f};
-    private static final float[] EAR_WIDTH={.103f,.10f,.084f,.053f,.013f};
-    private static final float[] EAR_DEPTH={.070f,.068f,.053f,.035f,.010f};
-    private static final int COPPER=0xb66a45, SHADOW=0x805141, CREAM=0xf7e1c8, INNER=0xd79d8f, EDGE=0x5a3f42;
+    private static final float[] WIDTH={3.1f,4.6f,5.8f,6.0f,4.85f,3.4f,1.75f};
+    private static final float[] HEIGHT={2.7f,3.9f,4.45f,4.6f,3.8f,2.75f,1.5f};
+    private static final float[] LENGTH={2.1f,2.75f,3.35f,3.4f,2.55f,2.2f,1.55f};
+    private static final float[] BEND={-29,4,7,10,12,8,5};
+    private static final int RUSSET=0xbf784f, SHADE=0x985738, GOLD=0xd38c56, CREAM=0xf0d5ad, TIP=0xffe7c7, EAR=0xe1aaa1, DARK=0x643c35;
+    private static final ModelPart PIECES=pieces();
     private FoxSoftRig(){}
-    static void render(HumanoidModel<?> model,PoseStack ps,MultiBufferSource buffers,int light,
+    private static void cuboid(PartDefinition root,String name,float x,float y,float z,float w,float h,float d){
+        root.addOrReplaceChild(name,CubeListBuilder.create().texOffs(0,0).addBox(x,y,z,w,h,d),PartPose.ZERO);
+    }
+    private static ModelPart pieces(){
+        var mesh=new MeshDefinition();var r=mesh.getRoot();
+        // Small slanted bars build the rim. Three progressively narrower blocks fill the inner step.
+        cuboid(r,"earBase",-1.54f,-1.65f,-.72f,3.08f,1.72f,1.41f);
+        cuboid(r,"earMiddle",-1.11f,-3.59f,-.56f,2.22f,2.03f,1.13f);
+        cuboid(r,"earPoint",-.52f,-4.59f,-.39f,1.04f,1.1f,.78f);
+        cuboid(r,"earBar",-.30f,-3.96f,-.69f,.60f,3.96f,.73f);
+        cuboid(r,"earShade",-.97f,-1.43f,-.82f,1.94f,.96f,.26f);
+        cuboid(r,"earIn",-.64f,-2.68f,-.67f,1.28f,1.32f,.25f);
+        cuboid(r,"earTip",-.27f,-3.41f,-.55f,.54f,.80f,.21f);
+        cuboid(r,"earTuft",-.32f,-.88f,-.49f,.64f,.89f,1.02f);
+        for(int i=0;i<WIDTH.length;i++){
+            float w=WIDTH[i],h=HEIGHT[i],len=LENGTH[i]+(i==6?.12f:.67f);
+            // Root overlap keeps segments attached even at the maximum bend.
+            cuboid(r,"tail"+i,-w/2,-h/2,-.46f,w,h,len);
+            if(i>0&&i<6){
+                float capW=w*.81f,capH=h*.73f;
+                cuboid(r,"cap"+i,-capW/2,-capH/2,-.45f,capW,capH,len*.96f);
+                cuboid(r,"frill"+i,-.23f,-.44f,.38f,.65f,.88f,len*.71f);
+            }
+        }
+        return LayerDefinition.create(mesh,32,32).bakeRoot();
+    }
+    private static void draw(PoseStack ps,VertexConsumer v,int light,String part,int color){
+        PIECES.getChild(part).render(ps,v,light,OverlayTexture.NO_OVERLAY,0xff000000|color);
+    }
+    static void render(HumanoidModel<?> m,PoseStack ps,MultiBufferSource buffers,int light,
                        float age,float stride,float speed,float glance,boolean crouched){
-        var v=buffers.getBuffer(MAT);
-        float gait=Mth.clamp(speed*2.2f,0,1), phase=stride*.72f, look=Mth.clamp(glance/45,-1,1);
-        float t=age*.19f;
+        var v=buffers.getBuffer(MAT);float gait=Mth.clamp(speed*2.2f,0,1), phase=stride*.67f;
+        float look=Mth.clamp(glance/45,-1,1), s=crouched?1:0;
         for(int d:new int[]{-1,1}){
-            float flick=Mth.sin(age*.13f+d*1.7f);
-            flick=4.5f*Math.max(0,flick*flick*flick*flick*flick);
-            ps.pushPose();model.head.translateAndRotate(ps);ps.translate(d*.164,-.43,.018);
-            ps.mulPose(Axis.ZP.rotationDegrees(d*(17+5*gait+flick)+look*4));
-            ps.mulPose(Axis.YP.rotationDegrees(d*(8+flick)+look*11));
-            ps.mulPose(Axis.XP.rotationDegrees(8+crouch(crouched)*16-gait*9
-                +4*Mth.sin(phase+d*.7f)*gait));
-            ear(ps,v,light,d);
-            ps.popPose();
+            float twitch=Mth.sin(age*.13f+d*1.77f);float flick=5*Math.max(0,twitch*twitch*twitch*twitch*twitch);
+            ps.pushPose();m.head.translateAndRotate(ps);ps.translate(d*2.65/16,-7.05/16,.65/16);
+            ps.mulPose(Axis.ZP.rotationDegrees(d*(19+4*gait+flick)+look*4));
+            ps.mulPose(Axis.YP.rotationDegrees(d*(9+flick)+look*12));
+            ps.mulPose(Axis.XP.rotationDegrees(6+s*13-gait*9+4*Mth.sin(phase+d*.7f)*gait));
+            draw(ps,v,light,"earBase",SHADE);draw(ps,v,light,"earMiddle",RUSSET);draw(ps,v,light,"earPoint",DARK);
+            for(int edge:new int[]{-1,1}){
+                ps.pushPose();ps.translate(edge*1.42/16,.02,-.007);
+                ps.mulPose(Axis.ZP.rotationDegrees(-edge*20));
+                draw(ps,v,light,"earBar",edge==d?GOLD:RUSSET);ps.popPose();
+            }
+            draw(ps,v,light,"earShade",CREAM);draw(ps,v,light,"earIn",EAR);draw(ps,v,light,"earTip",EAR);
+            ps.pushPose();ps.translate(d*1.31/16,-.19/16,.025);ps.mulPose(Axis.ZP.rotationDegrees(d*32));
+            draw(ps,v,light,"earTuft",SHADE);ps.popPose();ps.popPose();
         }
-        ps.pushPose();model.body.translateAndRotate(ps);ps.translate(0,.58,.129);
-        // Continuous skin across seven shaping controls. The wave travels base-first rather than
-        // moving the whole tail as a rigid stick; running blends over the idle motion.
-        tail(ps,v,light,t,phase,gait,look,crouched);
+        ps.pushPose();m.body.translateAndRotate(ps);ps.translate(0,8.95/16,1.88/16);
+        for(int i=0;i<WIDTH.length;i++){
+            float response=(1-gait)*Mth.sin(age*.18f-i*.69f)+gait*Mth.sin(phase-i*.82f);
+            // Nested pivots: each child follows the parent, then contributes its own delayed sway.
+            ps.mulPose(Axis.XP.rotationDegrees(BEND[i]+response*(i==0?3:2.1f)+s*(i==0?-9:1.1f)));
+            ps.mulPose(Axis.YP.rotationDegrees(response*(i==0?10:3.05f)+look*(i==0?4:0)));
+            int body=i>=5?CREAM:i==4?0xd8a16c:i==0?SHADE:RUSSET;
+            draw(ps,v,light,"tail"+i,i==6?TIP:body);
+            if(i>0&&i<6){
+                for(int layer:new int[]{-1,1}){
+                    ps.pushPose();ps.mulPose(Axis.ZP.rotationDegrees(layer*(i%2==0?19:23)));
+                    ps.translate(layer*.40/16,-.20/16,0);
+                    draw(ps,v,light,"cap"+i,i>=4?CREAM:layer<0?GOLD:SHADE);
+                    ps.popPose();
+                }
+                ps.pushPose();ps.translate((i%2==0?-1:1)*(WIDTH[i]*.37)/16,-1.25/16,.05);
+                ps.mulPose(Axis.YP.rotationDegrees(i%2==0?-13:12));
+                draw(ps,v,light,"frill"+i,i>=4?TIP:GOLD);ps.popPose();
+            }
+            ps.translate(0,0,LENGTH[i]/16);
+        }
         ps.popPose();
-    }
-    private static float crouch(boolean b){return b?1:0;}
-    private static void ear(PoseStack ps,VertexConsumer v,int light,int side){
-        for(int j=0;j<EAR_WIDTH.length-1;j++)for(int k=0;k<SIDES;k++){
-            earVertex(v,ps,light,j,k,side);earVertex(v,ps,light,j+1,k,side);
-            earVertex(v,ps,light,j+1,k+1,side);earVertex(v,ps,light,j,k+1,side);
-        }
-    }
-    private static void earVertex(VertexConsumer v,PoseStack ps,int light,int j,int k,int side){
-        float y=j/(float)(EAR_WIDTH.length-1);
-        float angle=k*(float)Math.PI*2/SIDES,s=Mth.sin(angle),c=Mth.cos(angle);
-        int shade=j==EAR_WIDTH.length-1?EDGE:s<-.64f&&j>0?INNER:s>.68f?SHADOW:COPPER;
-        vertex(v,ps,light,shade,EAR_WIDTH[j]*c+side*.066f*y*y,-.256f*y,
-            EAR_DEPTH[j]*s+.032f*y*y,c,-.28f,s);
-    }
-    private static void tail(PoseStack ps,VertexConsumer v,int light,float t,float pace,float gait,float turn,boolean crouched){
-        for(int j=0;j<RINGS-1;j++)for(int k=0;k<SIDES;k++){
-            tailVertex(v,ps,light,j,k,t,pace,gait,turn,crouched);
-            tailVertex(v,ps,light,j+1,k,t,pace,gait,turn,crouched);
-            tailVertex(v,ps,light,j+1,k+1,t,pace,gait,turn,crouched);
-            tailVertex(v,ps,light,j,k+1,t,pace,gait,turn,crouched);
-        }
-    }
-    private static float sample(float[] a,float t){
-        float step=t*(a.length-1);int i=Math.min(a.length-2,(int)step);float f=step-i;
-        int j0=Math.max(0,i-1),j3=Math.min(a.length-1,i+2);
-        float p0=a[j0],p1=a[i],p2=a[i+1],p3=a[j3],f2=f*f;
-        return .5f*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f2+(-p0+3*p1-3*p2+p3)*f2*f);
-    }
-    private static void tailVertex(VertexConsumer v,PoseStack ps,int light,int j,int k,float t,float phase,
-                                   float gait,float turn,boolean crouched){
-        float s=j/(float)(RINGS-1), a=k*(float)Math.PI*2/SIDES,c=Mth.cos(a),n=Mth.sin(a);
-        float wave=(1-gait)*.108f*Mth.sin(t-s*2.8f)+gait*.182f*Mth.sin(phase-s*3.85f);
-        float cx=s*(wave+turn*.048f), cy=sample(HEIGHT,s)+(crouched?.145f*s:-.032f*gait*s)
-            +(.026f+.023f*gait)*s*Mth.sin(t*.73f-s*2);
-        float z=sample(LENGTH,s)*(crouched?.93f:1);
-        float rad=Math.max(.01f,sample(WIDTH,s)), yRad=rad*.80f;
-        // Break the color boundary along the fur instead of inserting a hard joint.
-        float tip=Mth.clamp((s-(.71f+.035f*c+.023f*n))/.16f,0,1);
-        int color=mix(n>.3f?SHADOW:COPPER,CREAM,tip);
-        vertex(v,ps,light,color,cx+rad*c,cy+yRad*n,z,c,n,.04f);
-    }
-    private static int mix(int a,int b,float f){
-        return (Math.round(Mth.lerp(f,a>>16&255,b>>16&255))<<16)
-            |(Math.round(Mth.lerp(f,a>>8&255,b>>8&255))<<8)|Math.round(Mth.lerp(f,a&255,b&255));
-    }
-    private static void vertex(VertexConsumer v,PoseStack ps,int light,int color,float x,float y,float z,float nx,float ny,float nz){
-        var pose=ps.last();v.addVertex(pose,x,y,z).setColor(color>>16&255,color>>8&255,color&255,255)
-            .setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,nx,ny,nz);
     }
 }
