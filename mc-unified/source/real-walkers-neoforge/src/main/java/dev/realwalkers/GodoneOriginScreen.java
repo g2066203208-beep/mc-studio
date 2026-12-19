@@ -45,7 +45,7 @@ public final class GodoneOriginScreen extends Screen {
             if(picked==null)return;
             if(GodoneOrigin.supportsBackground(picked.kind,picked.id)&&minecraft!=null){
                 minecraft.setScreen(new BackgroundScreen(picked));
-            }else submit.accept(GodoneOrigin.choose(picked.kind,picked.id));
+            }else chooseLineage(GodoneOrigin.choose(picked.kind,picked.id),this);
         }));
         refreshConfirm();
     }
@@ -110,6 +110,63 @@ public final class GodoneOriginScreen extends Screen {
             }else g.drawCenteredString(font,getMessage(),x+w/2,y+(h-8)/2,active?tone:0xff78838c);
         }
     }
+    private void chooseLineage(GodoneOrigin.Choice choice,Screen previous){
+        if(choice.kind()==GodoneOrigin.Kind.RISING){
+            submit.accept(choice.withLineage(CharacterLineage.OUTWORLDER));
+        }else if(choice.kind()==GodoneOrigin.Kind.EXISTING&&choice.god().equals("angel")){
+            submit.accept(choice);
+        }else if(minecraft!=null){
+            minecraft.setScreen(new LineageScreen(previous,choice,submit));
+        }
+    }
+    static final class LineageScreen extends Screen{
+        private final Screen back;
+        private final GodoneOrigin.Choice draft;
+        private final Consumer<GodoneOrigin.Choice> submit;
+        private CharacterLineage selected=CharacterLineage.UNSET;
+        private final long opened=System.nanoTime();
+        LineageScreen(Screen back,GodoneOrigin.Choice draft,Consumer<GodoneOrigin.Choice> submit){
+            super(Component.literal("Godone · 选择种族"));
+            this.back=back;this.draft=draft;this.submit=submit;
+        }
+        @Override protected void init(){
+            int panel=Math.min(480,width-16), x=(width-panel)/2, columns=5, gap=3;
+            int w=(panel-(columns-1)*gap)/columns, h=Math.clamp((height-61)/3,14,31);
+            int y=Math.max(24,(height-3*h-2*gap)/2-4), i=0;
+            for(var v:CharacterLineage.values()){
+                if(v==CharacterLineage.OUTWORLDER)continue;
+                var button=new Pixel(x+(i%columns)*(w+gap),y+(i/columns)*(h+gap),w,h,
+                   v==CharacterLineage.UNSET?"保持原样":v.title(),v,()->selected=v);
+                addRenderableWidget(button);i++;
+            }
+            addRenderableWidget(new Pixel(x,height-21,Math.min(91,panel/2),16,"返回",null,this::onClose));
+            addRenderableWidget(new Pixel(x+panel-Math.min(91,panel/2),height-21,Math.min(91,panel/2),16,"确认开局",null,
+                ()->submit.accept(draft.withLineage(selected))));
+        }
+        @Override public void onClose(){if(minecraft!=null)minecraft.setScreen(back);}
+        @Override public void renderBackground(GuiGraphics g,int x,int y,float f){}
+        @Override public void render(GuiGraphics g,int x,int y,float t){
+            GodoneOriginArt.hall(g,width,height,(System.nanoTime()-opened)/1e9,x,y);
+            g.drawCenteredString(font,"选择种族",width/2,5,CREAM);
+            g.drawCenteredString(font,"保留已选信仰和出身",width/2,17,MUTED);
+            super.render(g,x,y,t);
+        }
+        private final class Pixel extends AbstractButton{
+            private final CharacterLineage value;private final Runnable press;
+            Pixel(int x,int y,int w,int h,String label,CharacterLineage value,Runnable press){
+                super(x,y,w,h,Component.literal(label));this.value=value;this.press=press;
+            }
+            @Override public void onPress(){press.run();}
+            @Override protected void updateWidgetNarration(NarrationElementOutput o){defaultButtonNarrationText(o);}
+            @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt){
+                int x=getX(),y=getY(),w=getWidth(),h=getHeight();
+                boolean on=value==selected;
+                g.fillGradient(x,y,x+w,y+h,on?0xff67432e:0xff372831,0xff231a22);
+                frame(g,x,y,x+w,y+h,on?0xffefd09a:isHoveredOrFocused()?0xffc7a274:0xff805c48,0xff654a39);
+                g.drawCenteredString(font,font.plainSubstrByWidth(getMessage().getString(),w-4),x+w/2,y+(h-8)/2,CREAM);
+            }
+        }
+    }
     private record OriginOption(GodoneOrigin.Background key,String label,String icon,int tint,String story){}
     private final class BackgroundScreen extends Screen {
         private final Card faith;
@@ -162,7 +219,7 @@ public final class GodoneOriginScreen extends Screen {
             int buttonW=Math.min(87,(panelW-6)/2);
             addRenderableWidget(new BackgroundButton(panelX,height-22,buttonW,17,"返回信仰",null,this::onClose));
             accept=addRenderableWidget(new BackgroundButton(panelX+panelW-buttonW,height-22,buttonW,17,"确认开局",null,()->{
-                if(selected!=null)submit.accept(GodoneOrigin.choose(faith.kind,faith.id,selected.key,canSetSize()?bodySize:GodoneOrigin.BodySize.STANDARD));
+                if(selected!=null)chooseLineage(GodoneOrigin.choose(faith.kind,faith.id,selected.key,canSetSize()?bodySize:GodoneOrigin.BodySize.STANDARD),this);
             }));
             refreshChoices();
         }

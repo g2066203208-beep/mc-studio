@@ -29,5 +29,6 @@ public enum CharacterLineage {
     CharacterLineage(String id,String title){this.id=id;this.title=title;}
     public String id(){return id;}
     public String title(){return title;}
+    double bodyScale(){return switch(this){case FAIRY->.54;case GNOME->.73;case DWARF->.84;default->1;};}
     public static CharacterLineage byId(String id){return id==null?UNSET:BY_ID.getOrDefault(id,UNSET);}
 }

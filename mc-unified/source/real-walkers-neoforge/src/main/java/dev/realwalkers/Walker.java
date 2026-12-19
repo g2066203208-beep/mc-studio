@@ -141,7 +141,10 @@ public final class Walker extends PathfinderMob {
    }
 
    public void setLineage(CharacterLineage lineage) {
-      if (!this.level().isClientSide) this.entityData.set(LINEAGE, lineage.id());
+      if (!this.level().isClientSide) {
+         this.entityData.set(LINEAGE,lineage.id());
+         CharacterLineageAccess.applyScale(this,lineage);
+      }
    }
 
    public boolean isLawfullyRestrained() {

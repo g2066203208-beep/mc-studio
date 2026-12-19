@@ -45,6 +45,7 @@ public final class GodoneOriginRuntime {
         choice(p.getServer()).ifPresent(c->{
             if(!persisted.contains(ORIGIN)){
                 persisted.put(ORIGIN,c.tag());
+                if(c.lineage()!=CharacterLineage.UNSET&&!persisted.contains("GodoneLineage"))persisted.putString("GodoneLineage",c.lineage().id());
                 String settlement=GodoneOriginSpawn.settledFaction(p.getServer(),p.getUUID());
                 if(c.kind()==GodoneOrigin.Kind.EXISTING){
                     persisted.putString("RealWalkersStartFaction",settlement.isEmpty()?"wanderer":settlement);

@@ -14,6 +14,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -25,16 +28,29 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 @EventBusSubscriber(modid="realwalkers")
 public final class CharacterLineageAccess {
     private static final String KEY="GodoneLineage";
+    private static final ResourceLocation SIZE=ResourceLocation.fromNamespaceAndPath("realwalkers","lineage_scale");
     private CharacterLineageAccess(){}
     public static CharacterLineage read(Entity actor){
         if(actor instanceof Walker w)return w.lineage();
         if(actor instanceof ServerPlayer p)return CharacterLineage.byId(p.getPersistentData().getCompound("PlayerPersisted").getString(KEY));
         return CharacterLineage.UNSET;
     }
+    static void applyScale(LivingEntity actor,CharacterLineage value){
+        var scale=actor.getAttribute(Attributes.SCALE);
+        if(scale==null)return;
+        var last=scale.getModifier(SIZE);
+        double amount=value.bodyScale()-1;
+        if(amount==0&&last==null||last!=null&&last.amount()==amount)return;
+        scale.removeModifier(SIZE);
+        if(amount!=0)scale.addOrUpdateTransientModifier(new AttributeModifier(SIZE,amount,
+            AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        actor.refreshDimensions();
+    }
     private static void set(ServerPlayer p,CharacterLineage value){
         var n=p.getPersistentData().getCompound("PlayerPersisted");
         if(value==CharacterLineage.UNSET)n.remove(KEY);else n.putString(KEY,value.id());
         p.getPersistentData().put("PlayerPersisted",n);
+        applyScale(p,value);
         for(var viewer:p.serverLevel().players())send(viewer,p,value);
     }
     @SubscribeEvent public static void commands(RegisterCommandsEvent e){
@@ -64,10 +80,10 @@ public final class CharacterLineageAccess {
         if(e.getEntity() instanceof ServerPlayer viewer&&e.getTarget() instanceof ServerPlayer subject)send(viewer,subject,read(subject));
     }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){
-        if(e.getEntity() instanceof ServerPlayer p)send(p,p,read(p));
+        if(e.getEntity() instanceof ServerPlayer p){var v=read(p);applyScale(p,v);send(p,p,v);}
     }
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){
-        if(e.getEntity() instanceof ServerPlayer p)send(p,p,read(p));
+        if(e.getEntity() instanceof ServerPlayer p){var v=read(p);applyScale(p,v);send(p,p,v);}
     }
     private static void send(ServerPlayer viewer,ServerPlayer subject,CharacterLineage value){
         if(viewer.connection!=null&&NetworkRegistry.hasChannel(viewer.connection,Sync.TYPE.id()))

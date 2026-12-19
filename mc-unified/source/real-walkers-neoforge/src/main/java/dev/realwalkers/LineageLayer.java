@@ -45,6 +45,18 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
         ps.pushPose();p.translateAndRotate(ps);ps.translate(x/16f,y/16f,z/16f);
     }
     private static int solid(int color){return 0xff000000|color;}
+    private static void wings(PoseStack ps,VertexConsumer v,int light,HumanoidModel<?> model,float age,boolean elf){
+        for(int dir:new int[]{-1,1})for(int pair=0;pair<2;pair++){
+            at(ps,model.body,dir*.5f,3+2*pair,2.5f);
+            ps.mulPose(Axis.YP.rotationDegrees(dir*(24+(elf?4:17)*Mth.sin(age*(elf?.16f:.55f)))));
+            if(dir<0)ps.mulPose(Axis.YP.rotationDegrees(180));
+            ps.mulPose(Axis.ZP.rotationDegrees((pair==0?-27:18)*dir));
+            if(elf)ps.scale(1.34f,.72f,1);
+            if(pair>0)ps.scale(.79f,.82f,.85f);
+            draw(ps,v,light,elf?0x9dadb5ef:0xa88de2dc,"wing");
+            draw(ps,v,light,elf?0xe4d7dcff:0xe2defef6,"vein");ps.popPose();
+        }
+    }
     @Override public void render(PoseStack ps,MultiBufferSource src,int light,E actor,float phase,float power,float partial,
                                  float age,float headYaw,float pitch){
         var lineage=LineageClient.read(actor);
@@ -66,6 +78,7 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                     if(!rabbit&&lineage!=CharacterLineage.GNOME)draw(ps,v,light,solid(tint),"eartip");
                     ps.popPose();
                 }
+                if(lineage==CharacterLineage.ELF)wings(ps,v,light,model,age,true);
                 if(!side){
                     at(ps,model.body,0,9,2.2f);
                     ps.mulPose(Axis.XP.rotationDegrees(38));
@@ -89,16 +102,7 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                     draw(ps,v,light,solid(0xfff2dc),lineage==CharacterLineage.ORC?"tusk":"fang");ps.popPose();
                 }
             }
-            case FAIRY -> {
-                for(int dir:new int[]{-1,1})for(int pair=0;pair<2;pair++){
-                    at(ps,model.body,dir*.5f,3+2*pair,2.5f);
-                    ps.mulPose(Axis.YP.rotationDegrees(dir*(20+17*Mth.sin(age*.55f))));
-                    if(dir<0)ps.mulPose(Axis.YP.rotationDegrees(180));
-                    ps.mulPose(Axis.ZP.rotationDegrees((pair==0?-27:18)*dir));
-                    if(pair>0)ps.scale(.79f,.82f,.85f);
-                    draw(ps,v,light,0xa88de2dc,"wing");draw(ps,v,light,0xe2defef6,"vein");ps.popPose();
-                }
-            }
+            case FAIRY -> wings(ps,v,light,model,age,false);
             case TREEFOLK -> {
                 for(int dir:new int[]{-1,1}){
                     at(ps,model.head,dir*2.6f,-7.5f,.5f);ps.mulPose(Axis.ZP.rotationDegrees(dir*19));
