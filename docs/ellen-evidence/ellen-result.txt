@@ -1,0 +1,1 @@
+ELLEN_BROWSER_SMOKE_PASS {"title":"Ellen · FBX Character Lab | MC Studio","canvas":true,"canvasSize":[1130,898],"webgl":true,"overlayVisible":true,"fileInput":".fbx,application/octet-stream","chooseButton":true,"status":"等待导入 FBX。"}

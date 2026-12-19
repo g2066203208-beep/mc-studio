@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ellen · FBX Character Lab | MC Studio</title>
+<link rel="icon" href="data:,"><title>Ellen · FBX Character Lab | MC Studio</title>
 <meta name="description" content="MC Studio Ellen FBX character model and animation inspection lab.">
 <style>
 :root{color-scheme:dark;font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;background:#090e16;color:#eaf1f9}
@@ -39,7 +39,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .welcome h2{margin:0 0 10px;font-size:22px}.welcome p{color:#a9bbce;font-size:12px;line-height:1.7}
 @media(max-width:760px){.shell{height:auto;min-height:100vh;grid-template-columns:1fr;grid-template-rows:54px minmax(440px,60vh) auto}header{grid-column:1;padding:0 12px}.stage{grid-row:2}aside{grid-row:3;border-right:0;border-top:1px solid #29394c;overflow:visible}.hud{left:8px;right:8px;top:8px}.toolbar{max-width:190px}.toolbar button{padding:7px;font-size:10px}.panel{padding:8px;font-size:10px}.bottom{left:8px;right:8px;bottom:8px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
 <div class="shell">
@@ -101,18 +101,18 @@ function frameObject(obj){const box=new THREE.Box3().setFromObject(obj),size=box
 function disposeOld(){if(root){scene.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}if(skeletonHelper){scene.remove(skeletonHelper);skeletonHelper=null}if(mixer)mixer.stopAllAction();root=null;mixer=null;actions=[];active=null;materials=[]}
 function loadFile(file){if(!file||!file.name.toLowerCase().endsWith('.fbx')){say('请选择 .fbx 文件。');return}say('正在解析 '+file.name+' …');$('overlay').classList.add('hidden');const url=URL.createObjectURL(file);loader.load(url,obj=>{URL.revokeObjectURL(url);install(obj,file.name)},undefined,err=>{URL.revokeObjectURL(url);console.error(err);say('FBX 解析失败：'+(err?.message||err));$('overlay').classList.remove('hidden')})}
 function install(obj,name){disposeOld();root=obj;scene.add(root);let meshes=0,verts=0,bones=0;
-root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){meshes++;verts+=o.geometry?.attributes?.position?.count||0;o.frustumCulled=false;const arr=Array.isArray(o.material)?o.material:[o.material];arr.forEach(m=>{if(m){materials.push(m);m.side=THREE.DoubleSide}})}if(o.isBone)bones++});
-const box=frameObject(root);mixer=new THREE.AnimationMixer(root);const sel=$('clip');sel.innerHTML='';
+root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){meshes++;verts+=o.geometry?.attributes?.position?.count||0;o.frustumCulled=false;const arr=Array.isArray(o.material)?o.material:[o.material];arr.forEach(m=>{if(m){materials.push(m);m.side=THREE.DoubleSide;m.wireframe=$('wire').checked}})}if(o.isBone)bones++});
+root.updateMatrixWorld(true);const box=frameObject(root);grid.position.y=new THREE.Box3().setFromObject(root).min.y;grid.scale.setScalar(Math.max(box.size.x,box.size.y,box.size.z)/5);mixer=new THREE.AnimationMixer(root);mixer.timeScale=Number($('speed').value);const sel=$('clip');sel.innerHTML='';
 (root.animations||[]).forEach((c,i)=>{const opt=document.createElement('option');opt.value=i;opt.textContent=(c.name||'Animation '+(i+1))+' · '+c.duration.toFixed(2)+'s';sel.appendChild(opt);const a=mixer.clipAction(c);actions.push(a)});
-if(actions.length){active=actions[0];active.reset().play();playing=true;$('play').textContent='暂停';$('animInfo').textContent='动画：'+actions.length+' 段 · '+(root.animations[0].name||'Animation 1')}else{sel.innerHTML='<option>FBX 中没有动画片段</option>';$('animInfo').textContent='动画：未检测到片段'}
+if(actions.length){active=actions[0];active.reset().setLoop($('loop').checked?THREE.LoopRepeat:THREE.LoopOnce,$('loop').checked?Infinity:1).play();active.clampWhenFinished=true;playing=true;$('play').textContent='暂停';$('animInfo').textContent='动画：'+actions.length+' 段 · '+(root.animations[0].name||'Animation 1')}else{sel.innerHTML='<option>FBX 中没有动画片段</option>';$('animInfo').textContent='动画：未检测到片段'}
 $('meshCount').textContent=meshes.toLocaleString();$('vertexCount').textContent=verts.toLocaleString();$('boneCount').textContent=bones.toLocaleString();$('animCount').textContent=actions.length;
 $('modelName').textContent=name;$('modelInfo').textContent=box.size.x.toFixed(2)+' × '+box.size.y.toFixed(2)+' × '+box.size.z.toFixed(2)+' units';
-buildTree(root);say('载入成功：'+name+'\n网格对象 '+meshes+' · 顶点 '+verts.toLocaleString()+' · 骨骼 '+bones+'\n动画片段 '+actions.length+'\n注意：请实际播放每段动画检查蒙皮变形与穿模。');
+buildTree(root);if($('bones').checked)$('bones').dispatchEvent(new Event('change'));window.__ellenModel={name,meshes,verts,bones,clips:root.animations.map(c=>({name:c.name,duration:c.duration}))};say('载入成功：'+name+'\n网格对象 '+meshes+' · 顶点 '+verts.toLocaleString()+' · 骨骼 '+bones+'\n动画片段 '+actions.length+'\n注意：请实际播放每段动画检查蒙皮变形与穿模。');
 }
-function buildTree(obj){const host=$('parts');host.innerHTML='';let count=0;obj.traverse(o=>{if(o===obj)return;const b=document.createElement('button');b.className='part';const depth=Math.min(5,(o.parent?.name?1:0));b.style.paddingLeft=(9+depth*7)+'px';const dot=document.createElement('i');const nm=document.createElement('span');nm.className='nm';nm.textContent=(o.isSkinnedMesh?'◈ ':o.isMesh?'◆ ':o.isBone?'⌁ ':'▸ ')+(o.name||o.type);b.append(dot,nm);b.onclick=()=>{host.querySelectorAll('.part').forEach(x=>x.classList.remove('active'));b.classList.add('active');controls.target.setFromObject(o).getCenter(controls.target)};host.appendChild(b);count++});}
+function buildTree(obj){const host=$('parts');host.innerHTML='';let count=0;obj.traverse(o=>{if(o===obj)return;const b=document.createElement('button');b.className='part';const depth=Math.min(5,(o.parent?.name?1:0));b.style.paddingLeft=(9+depth*7)+'px';const dot=document.createElement('i');const nm=document.createElement('span');nm.className='nm';nm.textContent=(o.isSkinnedMesh?'◈ ':o.isMesh?'◆ ':o.isBone?'⌁ ':'▸ ')+(o.name||o.type);b.append(dot,nm);b.onclick=()=>{host.querySelectorAll('.part').forEach(x=>x.classList.remove('active'));b.classList.add('active');o.getWorldPosition(controls.target);controls.update()};host.appendChild(b);count++});}
 $('choose').onclick=$('choose2').onclick=()=> $('file').click();$('file').onchange=e=>loadFile(e.target.files[0]);
 const drop=$('drop');drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};drop.ondragleave=()=>drop.classList.remove('drag');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');loadFile(e.dataTransfer.files[0])};
-$('clip').onchange=e=>{if(!mixer||!actions.length)return;if(active)active.stop();active=actions[Number(e.target.value)];active.reset().play();playing=true;$('play').textContent='暂停';$('animInfo').textContent='动画：'+active.getClip().name};
+$('clip').onchange=e=>{if(!mixer||!actions.length)return;if(active)active.stop();active=actions[Number(e.target.value)];active.reset().setLoop($('loop').checked?THREE.LoopRepeat:THREE.LoopOnce,$('loop').checked?Infinity:1).play();active.clampWhenFinished=true;playing=true;$('play').textContent='暂停';$('animInfo').textContent='动画：'+active.getClip().name};
 $('play').onclick=()=>{if(!active)return;playing=!playing;active.paused=!playing;$('play').textContent=playing?'暂停':'播放'};
 $('restart').onclick=()=>{if(active){active.reset();active.paused=false;active.play();playing=true;$('play').textContent='暂停'}};
 $('speed').oninput=e=>{const v=Number(e.target.value);if(mixer)mixer.timeScale=v;$('speedVal').textContent=v.toFixed(1)+'×'};
@@ -123,6 +123,6 @@ $('grid').onchange=e=>grid.visible=e.target.checked;$('axes').onchange=e=>axes.v
 function view(v){if(!root)return;const b=new THREE.Box3().setFromObject(root),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),m=Math.max(s.x,s.y,s.z)||2;const d={front:[0,0,m*2.2],side:[m*2.2,0,0],back:[0,0,-m*2.2],top:[0,m*2.2,0],iso:[m*1.35,m*.82,m*1.7]}[v];camera.position.set(c.x+d[0],c.y+d[1],c.z+d[2]);controls.target.copy(c);controls.update()}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('frame').onclick=()=>root&&frameObject(root);
 const resize=()=>{const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};new ResizeObserver(resize).observe(stage);resize();
-function tick(){requestAnimationFrame(tick);const dt=clock.getDelta();if(mixer&&playing)mixer.update(dt);controls.update();renderer.render(scene,camera)}tick();window.__ellenViewerReady=true;
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),0.05);if(mixer&&playing)mixer.update(dt);controls.update();renderer.render(scene,camera)}tick();window.__ellenViewerReady=true;window.__ellenDebug={stats:()=>({time:active?.time||0,duration:active?.getClip().duration||0,playing,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,camera:camera.position.toArray(),target:controls.target.toArray(),skeletonVisible:!!skeletonHelper,wire:materials.every(m=>m.wireframe),model:window.__ellenModel}),seek:t=>{playing=false;if(active){active.paused=false;mixer.setTime(t);active.paused=true;root.updateMatrixWorld(true)}},view};
 </script>
 </body></html>
