@@ -123,6 +123,6 @@ $('grid').onchange=e=>grid.visible=e.target.checked;$('axes').onchange=e=>axes.v
 function view(v){if(!root)return;const b=new THREE.Box3().setFromObject(root),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),m=Math.max(s.x,s.y,s.z)||2;const d={front:[0,0,m*2.2],side:[m*2.2,0,0],back:[0,0,-m*2.2],top:[0,m*2.2,0],iso:[m*1.35,m*.82,m*1.7]}[v];camera.position.set(c.x+d[0],c.y+d[1],c.z+d[2]);controls.target.copy(c);controls.update()}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('frame').onclick=()=>root&&frameObject(root);
 const resize=()=>{const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};new ResizeObserver(resize).observe(stage);resize();
-function tick(){requestAnimationFrame(tick);const dt=clock.getDelta();if(mixer&&playing)mixer.update(dt);controls.update();renderer.render(scene,camera)}tick();
+function tick(){requestAnimationFrame(tick);const dt=clock.getDelta();if(mixer&&playing)mixer.update(dt);controls.update();renderer.render(scene,camera)}tick();window.__ellenViewerReady=true;
 </script>
 </body></html>
