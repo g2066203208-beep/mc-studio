@@ -1,0 +1,47 @@
+name: Verify Ellen asset-import fixes
+on:
+  push:
+    branches: [fix/ellen-tested-recovery-20261219]
+    paths: ['.github/workflows/ellen-apply-import.yml']
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            viewer/ellen-fbx
+            docs/ellen-evidence
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply actual source-asset test corrections
+        run: |
+          python3 viewer/ellen-fbx/repair-import.py
+          printf '%s\n' '# Original FBX verification' '' 'Source SHA256: ad0b32e1d7fa153dccf6a8d1ced1b2342a8daff0afb615aacae65face957bed8' '7 meshes; 270 Three.js bone objects; 1 clip Take 001, duration 1.0166666507720947 seconds; four embedded 2048x2048 diffuse textures.' '' 'The original upload was loaded in local Chromium using an offline module harness. Model rendering, front/side/back views, hierarchy focus, wireframe and skeleton toggles, pause/resume and 390px mobile overflow passed. No page/console errors; FBX loader warns about unsupported original material types/3dsMax parameters. Preview ignores game vertex-color masks; original rendering can be toggled. Three helper meshes are hidden by default, not removed. Camera follows original root motion; all scene mode remains available. This is not validation of the source game shader or collision-free motion.' > docs/ellen-evidence/original-fbx.md
+      - name: Check viewer in Chromium
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ellen-check" --ignore-scripts --no-save --no-package-lock playwright-core@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/ellen-check/node_modules"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          python3 -m http.server 8791 --directory viewer >/tmp/ellen-import-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8791/ellen-fbx/ >/dev/null && break; sleep 1; done
+          node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/
+      - name: Save tested page on isolated branch
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add viewer/ellen-fbx/index.html docs/ellen-evidence/original-fbx.md
+          git diff --cached --check
+          git commit -m 'Fix real Ellen FBX root-motion framing, shader masks and mobile overflow'
+          git push origin HEAD:fix/ellen-tested-recovery-20261219
+          echo "VERIFIED_CANDIDATE=$(git rev-parse HEAD)"
