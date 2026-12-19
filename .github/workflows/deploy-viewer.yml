@@ -235,6 +235,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          filter: blob:none
       - name: Restore last successful generated non-skin site when unchanged
         id: reuse
         env:
@@ -375,6 +376,14 @@ jobs:
           done
           test "$ready" = true
           node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/
+      - name: Preserve Ellen browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ellen-browser-evidence
+          path: /tmp/ellen-*.png
+          if-no-files-found: warn
+          retention-days: 30
       - name: Prepare pinned Hollow Pines 3D runtime and licensed surface maps
         run: |
           set -euo pipefail
@@ -424,6 +433,14 @@ jobs:
             showroom-qa/
           if-no-files-found: error
           retention-days: 30
+      - name: Preserve full verified site for incremental publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-complete-pages-site
+          path: ./viewer
+          retention-days: 30
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Upload static viewer website
         uses: actions/upload-pages-artifact@v4
         with:
