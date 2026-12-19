@@ -60,19 +60,19 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
         if(lineage==CharacterLineage.UNSET||lineage==CharacterLineage.OUTWORLDER||actor.isInvisible())return;
         var model=getParentModel();var v=src.getBuffer(MAT);
         switch(lineage){
-            case CATFOLK,BEASTFOLK,RABBITFOLK,ELF,GNOME -> {
+            case CATFOLK,RABBITFOLK -> CatRabbitStepRig.render(lineage,model,actor,ps,src,light,age,phase,power,headYaw);
+            case BEASTFOLK,ELF,GNOME -> {
                 int tint=switch(lineage){
-                    case RABBITFOLK->0xe6d8cf;case ELF->0xcda887;
+                    case ELF->0xcda887;
                     case GNOME->0xda9a84;case BEASTFOLK->0xbe9472;default->0xcb996f;
                 };
                 boolean side=lineage==CharacterLineage.ELF||lineage==CharacterLineage.GNOME;
-                boolean rabbit=lineage==CharacterLineage.RABBITFOLK;
                 for(int dir:new int[]{-1,1}){
                     at(ps,model.head,dir*(side?4:2.7f),side?-4:-7.6f,side?.3f:.35f);
-                    ps.mulPose(Axis.ZP.rotationDegrees(dir*(side?55:rabbit?12:20)));
-                    draw(ps,v,light,solid(tint),rabbit?"rabbit":"ear");
-                    draw(ps,v,light,solid(side?0x9b6859:0xe3a099),rabbit?"ri":"inner");
-                    if(!rabbit&&lineage!=CharacterLineage.GNOME)draw(ps,v,light,solid(tint),"eartip");
+                    ps.mulPose(Axis.ZP.rotationDegrees(dir*(side?55:20)));
+                    draw(ps,v,light,solid(tint),"ear");
+                    draw(ps,v,light,solid(side?0x9b6859:0xe3a099),"inner");
+                    if(lineage!=CharacterLineage.GNOME)draw(ps,v,light,solid(tint),"eartip");
                     ps.popPose();
                 }
                 if(lineage==CharacterLineage.ELF)wings(ps,v,light,model,age,true);
@@ -80,8 +80,7 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                     at(ps,model.body,0,9,2.2f);
                     ps.mulPose(Axis.XP.rotationDegrees(38));
                     ps.mulPose(Axis.ZP.rotationDegrees(Mth.sin(age*.19f)*12));
-                    if(rabbit)draw(ps,v,light,solid(tint),"roundtail");
-                    else{
+                    {
                         draw(ps,v,light,solid(tint),"tail");
                         ps.translate(0,3.15f/16,0);ps.mulPose(Axis.XP.rotationDegrees(33));
                         draw(ps,v,light,solid(0xe1bc93),
