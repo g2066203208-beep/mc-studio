@@ -1,0 +1,58 @@
+name: Import original Ellen FBX
+on:
+  push:
+    branches: [feat/ellen-hosted-source-20261219]
+    paths: ['transfer/ellen-envelope.json']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            viewer/ellen-fbx
+            transfer
+      - uses: actions/download-artifact@v4
+        with:
+          name: ellen-transfer-private
+          run-id: 50510936150
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/ellen-transfer-private
+      - name: Retrieve only the expected user-provided FBX
+        run: |
+          node <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),c=require('node:crypto');
+          (async()=>{
+            const e=JSON.parse(fs.readFileSync('transfer/ellen-envelope.json','utf8'));
+            const key=c.privateDecrypt({key:fs.readFileSync(path.join(process.env.RUNNER_TEMP,'ellen-transfer-private/key.pem')),oaepHash:'sha256',padding:c.constants.RSA_PKCS1_OAEP_PADDING},Buffer.from(e.key,'base64'));
+            const d=c.createDecipheriv('aes-256-gcm',key,Buffer.from(e.nonce,'base64'));d.setAuthTag(Buffer.from(e.tag,'base64'));
+            const address=Buffer.concat([d.update(Buffer.from(e.ciphertext,'base64')),d.final()]).toString('utf8');
+            const u=new URL(address);if(u.protocol!=='https:'||!u.hostname.endsWith('.oaiusercontent.com'))throw new Error('Unexpected transfer origin');
+            const response=await fetch(u,{signal:AbortSignal.timeout(90000)});if(!response.ok)throw new Error('Transfer HTTP failure');
+            const data=Buffer.from(await response.arrayBuffer());
+            const sha=c.createHash('sha256').update(data).digest('hex');
+            if(sha!=='ad0b32e1d7fa153dccf6a8d1ced1b2342a8daff0afb615aacae65face957bed8'||data.length!==15018592)throw new Error('Original asset checksum mismatch');
+            fs.mkdirSync('viewer/ellen-fbx/assets',{recursive:true});fs.writeFileSync('viewer/ellen-fbx/assets/ellen-assault-aid.fbx',data);
+            fs.writeFileSync('viewer/ellen-fbx/assets/source.json',JSON.stringify({source:'User-provided original FBX',file:'ellen-assault-aid.fbx',originalName:'Avatar_Female_Size02_Ellen_Ani_Attack_AssaultAid.fbx',sha256:sha,bytes:data.length},null,2)+'\n');
+            console.log('ORIGINAL_FBX_BYTES_VERIFIED',data.length,sha);
+          })().catch(e=>{console.error('SOURCE_TRANSFER_FAILED',e.name);process.exit(1)});
+          JS
+      - name: Commit original bytes without exposing transfer credentials
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add viewer/ellen-fbx/assets
+          git commit -m 'Store exact user-provided Ellen FBX and source hash for direct hosted playback'
+          git push origin HEAD:feat/ellen-hosted-source-20261219
+          echo "SOURCE_COMMIT=$(git rev-parse HEAD)"
+      - name: Destroy one-time transfer key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method DELETE repos/$GITHUB_REPOSITORY/actions/artifacts/17318508981
