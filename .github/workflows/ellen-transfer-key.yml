@@ -1,0 +1,30 @@
+name: Prepare Ellen source transfer
+on:
+  push:
+    branches: [feat/ellen-hosted-source-20261219]
+    paths: ['.github/workflows/ellen-transfer-key.yml']
+permissions:
+  contents: read
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Generate ephemeral transfer encryption key
+        run: |
+          umask 077
+          mkdir private public
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out private/key.pem 2>/dev/null
+          openssl pkey -in private/key.pem -pubout -out public/key.pub.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ellen-transfer-private
+          path: private/key.pem
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ellen-transfer-public
+          path: public/key.pub.pem
+          retention-days: 1
+          if-no-files-found: error
