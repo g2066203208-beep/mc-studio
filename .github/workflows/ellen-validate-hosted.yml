@@ -1,0 +1,82 @@
+name: Validate hosted original Ellen model
+on:
+  push:
+    branches: [feat/ellen-hosted-source-20261219]
+    paths: ['.github/workflows/ellen-validate-hosted.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            viewer/ellen-fbx
+            .github/workflows
+            docs/ellen-evidence
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare original model integration and staged release configuration
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('viewer/ellen-fbx/prepare-hosted.py')
+          p.write_text(p.read_text().replace("quick='''", "quick=r'''",1))
+          PY
+          python3 viewer/ellen-fbx/prepare-hosted.py
+          python3 -m pip install --user PyYAML
+          python3 - <<'PY'
+          import hashlib,yaml
+          from pathlib import Path
+          data=Path('viewer/ellen-fbx/assets/ellen-assault-aid.fbx').read_bytes()
+          assert len(data)==15018592 and hashlib.sha256(data).hexdigest()=='ad0b32e1d7fa153dccf6a8d1ced1b2342a8daff0afb615aacae65face957bed8'
+          for name in ('deploy-viewer','ellen-public-verification'):
+              p=Path('viewer/ellen-fbx')/(name+'.patched.yml')
+              y=yaml.safe_load(p.read_text());assert y['jobs'],name
+          print('SOURCE_HASH_AND_RELEASE_YAML_VALID')
+          PY
+      - name: Prepare real browser and readable Chinese screenshots
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ellen-check" --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Test actual model, source animation and touch orbit
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/ellen-check/node_modules"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROME_BIN"
+          python3 -m http.server 8791 --directory viewer >/tmp/ellen-hosted-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8791/ellen-fbx/ >/dev/null && break; sleep 1; done
+          node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/ | tee /tmp/ellen-hosted-result.txt
+          mkdir -p docs/ellen-evidence/hosted-model
+          cp /tmp/ellen-desktop.png /tmp/ellen-mobile.png /tmp/ellen-model-report.json docs/ellen-evidence/hosted-model/
+      - name: Commit verified candidate to the isolated branch
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add viewer/ellen-fbx docs/ellen-evidence/hosted-model
+          git diff --cached --check -- . ':!viewer/ellen-fbx/vendor/**'
+          git commit -m 'Automatically load original Ellen FBX and prove animation plus mobile touch controls'
+          git push origin HEAD:feat/ellen-hosted-source-20261219
+          echo "VERIFIED_HEAD=$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ellen-hosted-original-evidence
+          path: |
+            /tmp/ellen-hosted-*.txt
+            /tmp/ellen-hosted-*.log
+            /tmp/ellen-desktop.png
+            /tmp/ellen-mobile.png
+            /tmp/ellen-model-report.json
+          if-no-files-found: warn
+          retention-days: 30
