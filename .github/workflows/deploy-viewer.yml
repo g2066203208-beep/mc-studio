@@ -493,6 +493,15 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify Ellen viewer is live after Pages deployment
+        if: needs.ellen-quick.result == 'success'
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/ellen-fbx/"
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "$url?rev=$GITHUB_SHA" -o /tmp/ellen-live.html
+          grep -Fq 'Ellen · FBX 检视器' /tmp/ellen-live.html
+          grep -Fq 'FBXLoader' /tmp/ellen-live.html
+          echo "ELLEN_PAGES_HTTP_200_AND_SOURCE_VERIFIED $url"
       - name: Verify live armor assembly route
         if: needs.build.result == 'success'
         run: |
