@@ -37,18 +37,14 @@ final class CatRabbitStepRig {
         cuboid(r,"catBase",-1.45f,-1.30f,-.61f,2.90f,1.42f,1.22f);
         cuboid(r,"catMid",-1.02f,-2.44f,-.52f,2.04f,1.24f,1.04f);
         cuboid(r,"catPoint",-.52f,-3.37f,-.42f,1.04f,1.03f,.84f);
-        cuboid(r,"catInner",-.70f,-2.64f,-.66f,1.4f,1.83f,.29f);
-        cuboid(r,"catRim",-.23f,-2.52f,-.65f,.46f,2.56f,.69f);
+        
         for(int i=0;i<CAT_TAIL.length;i++){
-            float w=1.70f-i*.18f;
-            cuboid(r,"catTail"+i,-w/2,-.33f,-w/2,w,CAT_TAIL[i]+.56f,w);
+            float w=1.64f-i*.19f;
+            cuboid(r,"catTail"+i,-w/2,-.22f,-w/2,w,CAT_TAIL[i]+.42f,w);
         }
-        cuboid(r,"rabbitRoot",-1.08f,-2.27f,-.68f,2.16f,2.45f,1.34f);
-        cuboid(r,"rabbitInnerRoot",-.66f,-2.04f,-.76f,1.32f,1.99f,.28f);
-        cuboid(r,"rabbitBlade",-1.14f,-3.11f,-.60f,2.28f,3.42f,1.21f);
-        cuboid(r,"rabbitBladeInner",-.73f,-2.84f,-.67f,1.46f,2.99f,.29f);
+        cuboid(r,"rabbitRoot",-1.20f,-2.35f,-.73f,2.40f,2.69f,1.46f);
+        cuboid(r,"rabbitBlade",-1.04f,-3.20f,-.60f,2.08f,3.57f,1.20f);
         cuboid(r,"rabbitTip",-.86f,-1.52f,-.49f,1.72f,1.82f,.98f);
-        cuboid(r,"rabbitTipInner",-.45f,-1.20f,-.55f,.90f,1.29f,.21f);
         cuboid(r,"rabbitPuff",-1.32f,-1.2f,-.1f,2.64f,2.4f,1.71f);
         cuboid(r,"rabbitPuffTop",-.92f,-1.49f,.11f,1.84f,.84f,1.55f);
         cuboid(r,"rabbitPuffEnd",-.88f,-.83f,1.16f,1.76f,1.66f,.94f);
@@ -57,6 +53,15 @@ final class CatRabbitStepRig {
 
     private static void draw(PoseStack p,VertexConsumer v,int light,String key,int color){
         PARTS.getChild(key).render(p,v,light,OverlayTexture.NO_OVERLAY,0xff000000|color);
+    }
+
+    // Front-face pigment, not a second solid shell. Keep it clear of the articulated joints.
+    private static void inlay(PoseStack p,VertexConsumer v,int light,float w,float top,float bottom,float z){
+        var pose=p.last();
+        for(float[] corner:new float[][]{{-w,top},{-w,bottom},{w,bottom},{w,top}}){
+            v.addVertex(pose,corner[0]/16,corner[1]/16,z/16).setColor(0xff000000|PINK)
+                .setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,0,0,-1);
+        }
     }
 
     static void render(CharacterLineage lineage,HumanoidModel<?> model,LivingEntity actor,PoseStack ps,
@@ -83,23 +88,18 @@ final class CatRabbitStepRig {
             ps.mulPose(Axis.XP.rotationDegrees(3+crouch*13-gait*6+flick*.24f));
             ps.mulPose(Axis.ZP.rotationDegrees(d*(20+flick*.3f)));
             draw(ps,v,l,"catBase",CAT_BACK);draw(ps,v,l,"catMid",CAT_BASE);draw(ps,v,l,"catPoint",CAT_BACK);
-            draw(ps,v,l,"catInner",PINK);
-            for(int side:new int[]{-1,1}){
-                ps.pushPose();ps.translate(side*1.13/16,-.12/16,.006);
-                ps.mulPose(Axis.ZP.rotationDegrees(-side*17));
-                draw(ps,v,l,"catRim",side==d?CAT_TIP:CAT_BASE);ps.popPose();
-            }
+            inlay(ps,v,l,.63f,-2.36f,-1.36f,-.526f);
             ps.popPose();
         }
-        // A thin vertical S-curve with a deliberately delayed loose tip.
+        // A single continuous silhouette: every link advances away from the back.
         ps.pushPose();m.body.translateAndRotate(ps);ps.translate(0,9.1/16,2.07/16);
-        ps.mulPose(Axis.XP.rotationDegrees(134-crouch*35-gait*12));
+        ps.mulPose(Axis.XP.rotationDegrees(101-crouch*15-gait*8));
         ps.mulPose(Axis.ZP.rotationDegrees(glance*9));
         for(int i=0;i<CAT_TAIL.length;i++){
             float wiggle=(1-gait)*Mth.sin(age*.20f+seed-i*.63f)+gait*Mth.sin(step-i*.97f);
-            ps.mulPose(Axis.XP.rotationDegrees(i==0?wiggle*9:i==3?28+wiggle*10:13+wiggle*8));
-            ps.mulPose(Axis.ZP.rotationDegrees(wiggle*(5+3*i)));
-            draw(ps,v,l,"catTail"+i,i==3?CAT_TIP:i%2==0?CAT_BASE:CAT_BACK);
+            ps.mulPose(Axis.XP.rotationDegrees(i==0?wiggle*5:i==3?12+wiggle*5:6+wiggle*4));
+            ps.mulPose(Axis.ZP.rotationDegrees(wiggle*(4+2*i)));
+            draw(ps,v,l,"catTail"+i,i==3?CAT_TIP:CAT_BASE);
             ps.translate(0,CAT_TAIL[i]/16,0);
         }
         ps.popPose();
@@ -109,19 +109,19 @@ final class CatRabbitStepRig {
                                float glance,float crouch,float air,float seed){
         for(int d:new int[]{-1,1}){
             float idle=Mth.sin(age*.15f+seed+d*.63f), bounce=Mth.sin(step-d*.39f)*gait;
-            ps.pushPose();m.head.translateAndRotate(ps);ps.translate(d*2.05/16,-7.63/16,.21/16);
+            ps.pushPose();m.head.translateAndRotate(ps);ps.translate(d*2.18/16,-7.72/16,-.08/16);
             ps.mulPose(Axis.YP.rotationDegrees(d*6+glance*13));
             ps.mulPose(Axis.ZP.rotationDegrees(d*(10+gait*5)));
             ps.mulPose(Axis.XP.rotationDegrees(7-crouch*19-air*16+bounce*9));
-            draw(ps,v,l,"rabbitRoot",RABBIT_BASE);draw(ps,v,l,"rabbitInnerRoot",PINK);
+            draw(ps,v,l,"rabbitRoot",RABBIT_BASE);inlay(ps,v,l,.59f,-1.86f,-.34f,-.736f);
             ps.translate(0,-2.18/16,0);
-            ps.mulPose(Axis.XP.rotationDegrees(-4+idle*4-crouch*13-air*22+
-                Mth.sin(step-.95f+d*.42f)*gait*13));
-            draw(ps,v,l,"rabbitBlade",RABBIT_LIGHT);draw(ps,v,l,"rabbitBladeInner",PINK);
+            ps.mulPose(Axis.XP.rotationDegrees(-3+idle*3-crouch*9-air*14+
+                Mth.sin(step-.95f+d*.42f)*gait*9));
+            draw(ps,v,l,"rabbitBlade",RABBIT_LIGHT);inlay(ps,v,l,.62f,-2.69f,-.43f,-.606f);
             ps.translate(0,-2.98/16,0);
-            ps.mulPose(Axis.XP.rotationDegrees(-11+idle*7-crouch*9-air*18+
-                Mth.sin(step-1.65f+d*.33f)*gait*18));
-            draw(ps,v,l,"rabbitTip",RABBIT_LIGHT);draw(ps,v,l,"rabbitTipInner",PINK);
+            ps.mulPose(Axis.XP.rotationDegrees(-7+idle*5-crouch*6-air*12+
+                Mth.sin(step-1.65f+d*.33f)*gait*12));
+            draw(ps,v,l,"rabbitTip",RABBIT_LIGHT);
             ps.popPose();
         }
         ps.pushPose();m.body.translateAndRotate(ps);ps.translate(0,9.9/16,2.03/16);
