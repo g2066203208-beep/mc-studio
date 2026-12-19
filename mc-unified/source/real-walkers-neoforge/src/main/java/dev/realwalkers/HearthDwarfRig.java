@@ -39,7 +39,7 @@ final class HearthDwarfRig {
         box(r,"sleeve",-2.46f,-2.20f,-2.32f,4.93f,8.22f,4.64f);
         box(r,"cuff",-2.52f,5.37f,-2.38f,5.04f,1.25f,4.76f);
         box(r,"shoulder",-2.62f,-2.44f,-2.43f,5.24f,2.62f,4.86f);
-        box(r,"trouser",-2.24f,.02f,-2.27f,4.48f,11.86f,4.53f);
+        box(r,"trouser",-2.25f,-.48f,-2.29f,4.50f,12.36f,4.57f);
         box(r,"boot",-2.23f,7.77f,-2.72f,4.46f,4.20f,5.09f);
         box(r,"welt",-2.29f,11.18f,-2.80f,4.58f,.82f,5.20f);
         box(r,"toe",-2.08f,10.34f,-2.99f,4.16f,.93f,.34f);
