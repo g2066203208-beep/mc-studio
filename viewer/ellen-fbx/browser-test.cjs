@@ -1,25 +1,21 @@
-const { chromium } = require('playwright-core');
+const {chromium}=require('playwright-core');
+const fs=require('node:fs');
 (async()=>{
  const url=process.argv[2]||'http://127.0.0.1:8791/ellen-fbx/';
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist']});
- const page=await browser.newPage({viewport:{width:1440,height:960},deviceScaleFactor:1});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- const response=await page.goto(url,{waitUntil:'networkidle',timeout:90000});
- if(!response||response.status()!==200)throw new Error('Ellen route HTTP status '+(response&&response.status()));
- await page.waitForFunction(()=>window.__ellenViewerReady===true,null,{timeout:30000});
- const result=await page.evaluate(()=>{
-  const canvas=document.querySelector('#view');
-  const gl=canvas&&(canvas.getContext('webgl2')||canvas.getContext('webgl'));
-  return {title:document.title,canvas:!!canvas,canvasSize:[canvas?.clientWidth,canvas?.clientHeight],webgl:!!gl,overlayVisible:!document.querySelector('#overlay').classList.contains('hidden'),fileInput:document.querySelector('#file')?.accept,chooseButton:!!document.querySelector('#choose'),status:document.querySelector('#status')?.textContent};
- });
- if(!result.canvas||!result.webgl||result.canvasSize.some(n=>!n)||!result.overlayVisible||!result.fileInput.includes('.fbx'))throw new Error('Viewer smoke assertions failed: '+JSON.stringify(result));
- if(errors.length)throw new Error('Browser console errors: '+errors.join(' | '));
- await page.screenshot({path:process.env.ELLEN_SCREENSHOT||'/tmp/ellen-desktop.png',fullPage:true});
- await page.setViewportSize({width:390,height:844});
- await page.screenshot({path:'/tmp/ellen-mobile.png',fullPage:true});
- const mobile=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,canvas:document.querySelector('#view').clientWidth}));
- if(mobile.scroll>mobile.width||mobile.canvas<300)throw new Error('Mobile overflow '+JSON.stringify(mobile));
- console.log('ELLEN_BROWSER_SMOKE_PASS',JSON.stringify(result));
- await browser.close();
+ const errors=[],warnings=[],checks=[];
+ const attach=p=>{p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());if(m.type()==='warning')warnings.push(m.text())})};
+ const check=(name,ok)=>{checks.push({name,passed:!!ok});if(!ok)throw new Error(name)};
+ async function load(p){attach(p);const r=await p.goto(url,{waitUntil:'networkidle',timeout:90000});check('HTTP 200',r&&r.status()===200);await p.waitForFunction(()=>window.__ellenModel?.meshes===7&&window.__ellenDebug?.stats().texturesReady,null,{timeout:60000});await p.waitForTimeout(250)}
+ const page=await browser.newPage({viewport:{width:1440,height:960},deviceScaleFactor:1});await load(page);
+ let stats=await page.evaluate(()=>window.__ellenDebug.stats());check('original seven meshes and 270 bones',stats.model.meshes===7&&stats.model.bones===270);check('source animation duration',stats.duration>1&&stats.duration<1.1);check('rendered original triangles',stats.triangles>20000);check('embedded textures decoded',stats.texturesReady);check('no import overlay',await page.locator('#overlay').evaluate(e=>e.classList.contains('hidden')));
+ await page.locator('#play').click();const a=await page.evaluate(()=>window.__ellenDebug.stats().time);await page.waitForTimeout(200);const b=await page.evaluate(()=>window.__ellenDebug.stats().time);check('pause holds source time',Math.abs(a-b)<1e-7);await page.locator('#play').click();await page.waitForTimeout(250);const c=await page.evaluate(()=>window.__ellenDebug.stats().time);check('resume advances source time',Math.abs(c-b)>0.001);
+ await page.locator('#parts .part').first().click();check('hierarchy focus without exception',!errors.length);
+ for(const [id,key] of [['wire','wire'],['bones','skeletonVisible']]){await page.locator('#'+id).check();check(id+' enabled',await page.evaluate(k=>window.__ellenDebug.stats()[k],key));await page.locator('#'+id).uncheck();check(id+' disabled',!(await page.evaluate(k=>window.__ellenDebug.stats()[k],key)))}
+ await page.evaluate(()=>{window.__ellenDebug.seek(.72);window.__ellenDebug.view('back')});await page.waitForTimeout(250);await page.screenshot({path:'/tmp/ellen-desktop.png',fullPage:true});
+ const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});const mobile=await context.newPage();await load(mobile);await mobile.locator('#play').tap();check('touch pause',!(await mobile.evaluate(()=>window.__ellenDebug.stats().playing)));await mobile.locator('#view').scrollIntoViewIfNeeded();await mobile.waitForTimeout(150);
+ const box=await mobile.locator('#view').boundingBox(),before=await mobile.evaluate(()=>window.__ellenDebug.stats().camera);const cdp=await context.newCDPSession(mobile);const x=box.x+box.width*.4,y=box.y+box.height*.5;
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+i*12,y:y+i*3}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await mobile.waitForTimeout(250);const after=await mobile.evaluate(()=>window.__ellenDebug.stats().camera);check('touch orbit moves camera',after.some((n,i)=>Math.abs(n-before[i])>.1));
+ const dimensions=await mobile.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,canvas:document.querySelector('#view').clientWidth}));check('390px no horizontal overflow',dimensions.width===dimensions.scroll&&dimensions.canvas===390);await mobile.evaluate(()=>{window.__ellenDebug.seek(.72);window.__ellenDebug.view('back')});await mobile.screenshot({path:'/tmp/ellen-mobile.png',fullPage:true});
+ check('no runtime or console errors',errors.length===0);const report={url,sourceSha256:'ad0b32e1d7fa153dccf6a8d1ced1b2342a8daff0afb615aacae65face957bed8',stats,dimensions,checks,errors,warnings:[...new Set(warnings)]};fs.writeFileSync('/tmp/ellen-model-report.json',JSON.stringify(report,null,2));console.log('ELLEN_ORIGINAL_HOSTED_MODEL_PASS',JSON.stringify(report));await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

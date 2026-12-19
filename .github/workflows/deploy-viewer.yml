@@ -217,6 +217,94 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./viewer
+  ellen-quick:
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ellen:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: viewer/ellen-fbx
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore latest successful complete website and overlay only Ellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/ellen-pages"
+          mkdir -p "$site" "$RUNNER_TEMP/ellen-proof"
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-viewer.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
+          test -n "$run" && test "$run" != null
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" -n verified-complete-pages-site -D "$site"
+          test -s "$site/index.html" && test -s "$site/hollow-pines/index.html" && test -s "$site/construction-preview/index.html"
+          printf 'ELLEN_SITE=%s\n' "$site" >> "$GITHUB_ENV"
+          printf '%s\n' "$run" > "$RUNNER_TEMP/ellen-proof/baseline-run.txt"
+          export ELLEN_SITE="$site"
+          python3 - <<'PY'
+          import os,hashlib,json,shutil
+          from pathlib import Path
+          site=Path(os.environ['ELLEN_SITE']);proof=Path(os.environ['RUNNER_TEMP'])/'ellen-proof'
+          files={str(p.relative_to(site)):hashlib.sha256(p.read_bytes()).hexdigest() for p in site.rglob('*') if p.is_file() and p.relative_to(site).parts[0]!='ellen-fbx'}
+          assert len(files)>1000,'Incomplete site baseline'
+          (proof/'unrelated-before.json').write_text(json.dumps(files,sort_keys=True))
+          shutil.rmtree(site/'ellen-fbx',ignore_errors=True)
+          shutil.copytree('viewer/ellen-fbx',site/'ellen-fbx')
+          print('PRESERVED_BASELINE_FILES',len(files))
+          PY
+      - name: Prepare real browser and Chinese screenshot fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ellen-deps" --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Test the automatically loaded original FBX in desktop and touch Chromium
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/ellen-deps/node_modules"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROME_BIN"
+          python3 -m http.server 8791 --directory "$ELLEN_SITE" > "$RUNNER_TEMP/ellen-proof/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8791/ellen-fbx/ >/dev/null && break; sleep 1; done
+          node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/ | tee "$RUNNER_TEMP/ellen-proof/browser-result.txt"
+          cp /tmp/ellen-desktop.png /tmp/ellen-mobile.png /tmp/ellen-model-report.json "$RUNNER_TEMP/ellen-proof/"
+      - name: Require every unrelated file unchanged and exact source model hash
+        run: |
+          python3 - <<'PY'
+          import os,hashlib,json
+          from pathlib import Path
+          site=Path(os.environ['ELLEN_SITE']);proof=Path(os.environ['RUNNER_TEMP'])/'ellen-proof'
+          before=json.loads((proof/'unrelated-before.json').read_text())
+          after={str(p.relative_to(site)):hashlib.sha256(p.read_bytes()).hexdigest() for p in site.rglob('*') if p.is_file() and p.relative_to(site).parts[0]!='ellen-fbx'}
+          assert before==after,'An unrelated website file changed'
+          data=(site/'ellen-fbx/assets/ellen-assault-aid.fbx').read_bytes()
+          assert len(data)==15018592 and hashlib.sha256(data).hexdigest()=='ad0b32e1d7fa153dccf6a8d1ced1b2342a8daff0afb615aacae65face957bed8'
+          report={'unrelatedFilesUnchanged':len(after),'originalModelHashVerified':True}
+          (proof/'preservation.json').write_text(json.dumps(report,indent=2))
+          print('ELLEN_ISOLATED_SITE_PROOF',report)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ellen-original-model-release-evidence
+          path: ${{ runner.temp }}/ellen-proof/
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - name: Preserve full verified site for the next isolated publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-complete-pages-site
+          path: ${{ env.ELLEN_SITE }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ env.ELLEN_SITE }}
   build:
     needs: route
     if: >-
@@ -226,7 +314,7 @@ jobs:
          needs.route.result == 'success' && needs.route.outputs.mode == 'full')
         ||
         (!(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')) &&
-         (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'werewolf:')))
+         (github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'werewolf:') && !startsWith(github.event.head_commit.message, 'ellen:'))))
       )
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -446,17 +534,18 @@ jobs:
         with:
           path: ./viewer
   deploy:
-    needs: [build, werewolf-quick, hollow-quick]
-    # Exactly one mutually exclusive producer may supply the github-pages artifact.
+    needs: [build, werewolf-quick, hollow-quick, ellen-quick]
+    # Exactly one producer can publish the complete website.
     if: >-
       always() && !cancelled() &&
       (
-        (needs.build.result == 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success')
+        (needs.build.result == 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success' && needs.ellen-quick.result != 'success')
         ||
-        (needs.werewolf-quick.result == 'success' && needs.build.result != 'success' && needs.hollow-quick.result != 'success')
+        (needs.werewolf-quick.result == 'success' && needs.build.result != 'success' && needs.hollow-quick.result != 'success' && needs.ellen-quick.result != 'success')
         ||
-        (needs.hollow-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success')
-
+        (needs.hollow-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success' && needs.ellen-quick.result != 'success')
+        ||
+        (needs.ellen-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success')
       )
     timeout-minutes: 15
     environment:
@@ -468,7 +557,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Verify Ellen viewer is live after Pages deployment
-        if: needs.build.result == 'success'
+        if: needs.build.result == 'success' || needs.ellen-quick.result == 'success'
         run: |
           set -euo pipefail
           url="https://g2066203208-beep.github.io/mc-studio/ellen-fbx/"

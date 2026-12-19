@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           mkdir -p public-evidence
           root='https://g2066203208-beep.github.io/mc-studio/ellen-fbx/'
-          for f in index.html vendor/three.module.js vendor/addons/controls/OrbitControls.js vendor/addons/loaders/FBXLoader.js vendor/addons/curves/NURBSCurve.js vendor/addons/curves/NURBSUtils.js vendor/addons/libs/fflate.module.js; do
+          for f in index.html vendor/three.module.js vendor/addons/controls/OrbitControls.js vendor/addons/loaders/FBXLoader.js vendor/addons/curves/NURBSCurve.js vendor/addons/curves/NURBSUtils.js vendor/addons/libs/fflate.module.js assets/ellen-assault-aid.fbx assets/source.json; do
             curl -fsSL --retry 8 --retry-delay 2 --retry-all-errors --max-time 30 "${root}${f}?rev=$REV" -o /tmp/ellen-public-file
             cmp /tmp/ellen-public-file "viewer/ellen-fbx/$f"
             printf '%s %s\n' "$(sha256sum /tmp/ellen-public-file | cut -d' ' -f1)" "$f" >> public-evidence/verified-assets.txt
@@ -37,11 +37,12 @@ jobs:
       - name: Open the real HTTPS page in desktop and mobile Chromium
         run: |
           set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
           npm install --prefix "$RUNNER_TEMP/ellen-check" --ignore-scripts --no-save --no-package-lock playwright-core@1.56.1
           export NODE_PATH="$RUNNER_TEMP/ellen-check/node_modules"
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           node viewer/ellen-fbx/browser-test.cjs https://g2066203208-beep.github.io/mc-studio/ellen-fbx/ | tee public-evidence/browser-result.txt
-          cp /tmp/ellen-desktop.png /tmp/ellen-mobile.png public-evidence/
+          cp /tmp/ellen-desktop.png /tmp/ellen-mobile.png /tmp/ellen-model-report.json public-evidence/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

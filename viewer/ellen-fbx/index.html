@@ -49,9 +49,9 @@ aside,.stage,.hud,.panel{min-width:0}aside{overflow-x:hidden}select{min-width:0;
 <header><div class="brand">MC STUDIO <small>CHARACTER / ANIMATION INSPECTION LAB</small></div><a href="../">← 返回模型工坊</a></header>
 <aside>
 <h1>Ellen · FBX 检视器</h1>
-<p class="muted">加载上传的原始角色 FBX，查看真实网格、材质、骨骼和动画。文件在浏览器本地解析，不会上传到网站。</p>
+<p class="muted">打开即加载你提供的原始 Ellen FBX、内嵌贴图与攻击动画。也可选择其他本地 FBX；本地选择的文件不会上传。</p>
 <div class="section"><div class="label">01 / 导入模型</div>
-<button class="primary full" id="choose">选择 FBX 文件</button>
+<button class="primary full" id="choose">选择其他本地 FBX</button>
 <input id="file" type="file" accept=".fbx,application/octet-stream">
 <div class="drop" id="drop">也可以把 <b>.fbx</b> 文件拖到这里<br>Avatar_Female_Size02_Ellen_Ani_Attack_AssaultAid.fbx</div>
 </div>
@@ -73,13 +73,13 @@ aside,.stage,.hud,.panel{min-width:0}aside{overflow-x:hidden}select{min-width:0;
 <div class="stats"><div class="stat"><b id="meshCount">—</b><span>网格对象</span></div><div class="stat"><b id="vertexCount">—</b><span>顶点数量</span></div><div class="stat"><b id="boneCount">—</b><span>骨骼数量</span></div><div class="stat"><b id="animCount">—</b><span>动画片段</span></div></div>
 </div>
 <div class="section"><div class="label">05 / 场景对象树</div><div id="parts"><div class="muted" style="padding:10px">载入后显示模型层级。</div></div></div>
-<div class="section"><div class="label">加载与验证状态</div><div id="status">等待导入 FBX。</div><p class="muted" style="margin-top:8px">提示：若模型依赖外部贴图，请把贴图文件与 FBX 放在同一文件夹并使用支持贴图路径的原始 FBX。当前预览器不会伪造缺失材质。</p></div>
+<div class="section"><div class="label">加载与验证状态</div><div id="status">正在加载原始 Ellen FBX…</div><p class="muted" style="margin-top:8px">提示：若模型依赖外部贴图，请把贴图文件与 FBX 放在同一文件夹并使用支持贴图路径的原始 FBX。当前预览器不会伪造缺失材质。</p></div>
 </aside>
 <main class="stage" id="stage">
 <canvas id="view"></canvas>
 <div class="hud"><div class="panel"><b id="modelName">ELLEN / MODEL LAB</b><span id="modelInfo">等待载入角色资产</span></div><div class="toolbar"><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="back">BACK</button><button id="frame">适配模型</button></div></div>
 <div class="bottom"><div class="panel">鼠标左键旋转 · 滚轮缩放 · 右键平移<br>移动设备支持单指旋转与双指缩放</div><div class="panel" id="animInfo">动画：未载入</div></div>
-<div id="overlay"><div class="welcome"><h2>角色模型检视工作台</h2><p>这里将直接展示你上传的 Ellen FBX 原模型。选择文件后，模型会出现在中央视窗；可旋转检查身体比例、头发、武器和骨骼，并逐个播放动画片段。</p><button class="primary" id="choose2">导入 Ellen FBX</button></div></div>
+<div id="overlay"><div class="welcome"><h2>角色模型检视工作台</h2><p>正在加载网站内置的原始 Ellen FBX 与贴图。完成后自动播放攻击动作；加载失败时仍可选择本地文件。</p><button class="primary" id="choose2">导入 Ellen FBX</button></div></div>
 </main>
 </div>
 <script type="module">
@@ -130,6 +130,21 @@ $('aux').onchange=()=>root?.traverse(o=>{if(o.userData.auxiliary)o.visible=$('au
 function view(v){if(!root)return;const b=assetBounds(root),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),m=(Math.max(s.x,s.y,s.z)||2)*Math.max(1,1/camera.aspect);const d={front:[0,0,m*2.2],side:[m*2.2,0,0],back:[0,0,-m*2.2],top:[0,m*2.2,0],iso:[m*1.35,m*.82,m*1.7]}[v];camera.position.set(c.x+d[0],c.y+d[1],c.z+d[2]);controls.target.copy(c);controls.update()}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('frame').onclick=()=>root&&frameObject(root);
 const resize=()=>{const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(root)frameObject(root)};new ResizeObserver(resize).observe(stage);resize();
-function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),0.05);if(mixer&&playing)mixer.update(dt);followActor();controls.update();renderer.render(scene,camera)}tick();window.__ellenViewerReady=true;window.__ellenDebug={stats:()=>({time:active?.time||0,duration:active?.getClip().duration||0,playing,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,camera:camera.position.toArray(),target:controls.target.toArray(),skeletonVisible:!!skeletonHelper,wire:materials.every(m=>m.wireframe),model:window.__ellenModel}),seek:t=>{playing=false;if(active){active.paused=false;mixer.setTime(t);active.paused=true;root.updateMatrixWorld(true);followActor()}},view};
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),0.05);if(mixer&&playing)mixer.update(dt);followActor();controls.update();renderer.render(scene,camera)}tick();window.__ellenViewerReady=true;window.__ellenDebug={stats:()=>({time:active?.time||0,duration:active?.getClip().duration||0,playing,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,camera:camera.position.toArray(),target:controls.target.toArray(),skeletonVisible:!!skeletonHelper,wire:materials.every(m=>m.wireframe),texturesReady:materials.filter(m=>m.map).length>0&&materials.filter(m=>m.map).every(m=>m.map.image?.complete&&m.map.image.width>0),model:window.__ellenModel}),seek:t=>{playing=false;if(active){active.paused=false;mixer.setTime(t);active.paused=true;root.updateMatrixWorld(true);followActor()}},view};
+
+// Exact user-provided source; no substitute or regenerated geometry.
+if(!new URLSearchParams(location.search).has('local')){
+ say('正在加载网站内置的原始 Ellen FBX…');
+ loader.load('./assets/ellen-assault-aid.fbx',obj=>{
+  install(obj,'Avatar_Female_Size02_Ellen_Ani_Attack_AssaultAid.fbx');
+  $('overlay').classList.add('hidden');
+ },event=>{
+  const progress=event.total?Math.round(event.loaded/event.total*100)+'%':(event.loaded/1048576).toFixed(1)+' MB';
+  say('正在加载原始 FBX：'+progress);
+ },error=>{
+  console.error(error);say('自动加载失败，请点击按钮选择本地 FBX。');
+  $('overlay').classList.remove('hidden');
+ });
+}
 </script>
 </body></html>
