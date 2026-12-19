@@ -37,3 +37,5 @@ def metal(x,y):
     return tuple(c+n for c in rgb)+(255,)
 
 png("assets/realwalkers/textures/entity/undead/sealed_armor.png", 32, metal)
+
+png("assets/realwalkers/textures/entity/lineage/pigment.png", 32, lambda x,y: (255,255,255,255))

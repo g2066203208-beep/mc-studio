@@ -21,6 +21,7 @@ public final class WalkerPlayerView extends AbstractClientPlayer {
    static final ResourceLocation STEVE = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
    private static final PlayerSkin SKIN = new PlayerSkin(STEVE, null, null, null, Model.WIDE, true);
    private Walker source;
+   CharacterLineage lineage(){return source==null?CharacterLineage.UNSET:source.lineage();}
    private ResourceLocation nativeEtfSkin;
    private float greetingPartialTick;
    private final GreetingClient greeting = new GreetingClient();
