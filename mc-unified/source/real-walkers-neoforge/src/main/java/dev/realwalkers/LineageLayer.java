@@ -104,7 +104,8 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                     draw(ps,v,light,solid(0x78a362),"leaf");ps.popPose();
                 }
             }
-            case MECHANICAL -> LineageMechanicalModel.render(model,actor,ps,src,light,age);
+            // Hold the rejected badge and sockets until the new mechanical look is reviewed.
+            case MECHANICAL -> {}
             default -> {}
         }
     }
