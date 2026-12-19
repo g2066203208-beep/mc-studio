@@ -436,9 +436,9 @@ jobs:
       (
         (needs.build.result == 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success')
         ||
-        (needs.werewolf-quick.result == 'success' && needs.build.result != 'success' && needs.hollow-quick.result != 'success' && needs.ellen-quick.result != 'success')
+        (needs.werewolf-quick.result == 'success' && needs.build.result != 'success' && needs.hollow-quick.result != 'success')
         ||
-        (needs.hollow-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success' && needs.ellen-quick.result != 'success')
+        (needs.hollow-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success')
 
       )
     timeout-minutes: 15
