@@ -1,0 +1,121 @@
+{
+  "url": "http://127.0.0.1:8791/ellen-fbx/",
+  "sourceSha256": "ad0b32e1d7fa153dccf6a8d1ced1b2342a8daff0afb615aacae65face957bed8",
+  "stats": {
+    "time": 0.1636000000000349,
+    "duration": 1.0166666507720947,
+    "playing": true,
+    "triangles": 28727,
+    "drawCalls": 5,
+    "camera": [
+      198.70120862354324,
+      182.06920139182188,
+      1436.2648211922447
+    ],
+    "target": [
+      -19.02503432773071,
+      49.82066863623335,
+      1162.0910337721218
+    ],
+    "skeletonVisible": false,
+    "wire": false,
+    "texturesReady": true,
+    "model": {
+      "name": "Avatar_Female_Size02_Ellen_Ani_Attack_AssaultAid.fbx",
+      "meshes": 7,
+      "verts": 90153,
+      "bones": 270,
+      "clips": [
+        {
+          "name": "Take 001",
+          "duration": 1.0166666507720947
+        }
+      ]
+    }
+  },
+  "dimensions": {
+    "width": 390,
+    "scroll": 390,
+    "canvas": 390
+  },
+  "checks": [
+    {
+      "name": "HTTP 200",
+      "passed": true
+    },
+    {
+      "name": "original seven meshes and 270 bones",
+      "passed": true
+    },
+    {
+      "name": "source animation duration",
+      "passed": true
+    },
+    {
+      "name": "rendered original triangles",
+      "passed": true
+    },
+    {
+      "name": "embedded textures decoded",
+      "passed": true
+    },
+    {
+      "name": "no import overlay",
+      "passed": true
+    },
+    {
+      "name": "pause holds source time",
+      "passed": true
+    },
+    {
+      "name": "resume advances source time",
+      "passed": true
+    },
+    {
+      "name": "hierarchy focus without exception",
+      "passed": true
+    },
+    {
+      "name": "wire enabled",
+      "passed": true
+    },
+    {
+      "name": "wire disabled",
+      "passed": true
+    },
+    {
+      "name": "bones enabled",
+      "passed": true
+    },
+    {
+      "name": "bones disabled",
+      "passed": true
+    },
+    {
+      "name": "HTTP 200",
+      "passed": true
+    },
+    {
+      "name": "touch pause",
+      "passed": true
+    },
+    {
+      "name": "touch orbit moves camera",
+      "passed": true
+    },
+    {
+      "name": "390px no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "no runtime or console errors",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "[]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.",
+    "THREE.FBXLoader: %s map is not supported in three.js, skipping texture. 3dsMax|Parameters|base_color_map",
+    "THREE.FBXLoader: unknown material type \"%s\". Defaulting to MeshPhongMaterial. unknown"
+  ]
+}

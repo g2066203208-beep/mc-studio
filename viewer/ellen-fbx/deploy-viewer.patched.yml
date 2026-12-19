@@ -1,0 +1,705 @@
+name: Deploy MC Studio 3D Model Viewer
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'viewer/**'
+      - 'assets/living-skin-corpus/**'
+      - 'scripts/prepare-blueprint-site.sh'
+      - 'scripts/build-nbt-library.mjs'
+      - 'projects/minecraft-buildings/**'
+      - '.github/workflows/deploy-viewer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: "pages-model-viewer"
+  cancel-in-progress: ${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')) }}
+jobs:
+  route:
+    # No checkout: classify the fixed push against the last actually deployed site.
+    # Failure/skip has no full-build fallback. Only an explicit safe full decision can use build.
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mode: ${{ steps.route.outputs.mode }}
+      target: ${{ steps.route.outputs.target }}
+      baseline_run: ${{ steps.route.outputs.baseline_run }}
+      artifact_id: ${{ steps.route.outputs.artifact_id }}
+    steps:
+      - name: Bootstrap fixed helper and classify release
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p viewer/hollow-pines/scripts "$RUNNER_TEMP/hollow-release-route"
+          gh api --hostname github.com --method GET -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/viewer/hollow-pines/scripts/isolated-pages.py?ref=$GITHUB_SHA" > viewer/hollow-pines/scripts/isolated-pages.py
+          test -s viewer/hollow-pines/scripts/isolated-pages.py
+          python3 -B viewer/hollow-pines/scripts/isolated-pages.py route --repository "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --output "$RUNNER_TEMP/hollow-release-route/route.json" --github-output "$GITHUB_OUTPUT"
+      - name: Preserve fixed release decision for the isolated job
+        if: steps.route.outputs.mode == 'quick'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollow-release-route-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hollow-release-route/route.json
+          if-no-files-found: error
+          retention-days: 30
+  hollow-quick:
+    needs: route
+    if: needs.route.result == 'success' && needs.route.outputs.mode == 'quick'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Set isolated release paths from the runner environment
+        run: |
+          set -euo pipefail
+          printf 'HOLLOW_STAGE=%s\nHOLLOW_PINES_QA=%s\n' "$RUNNER_TEMP/hollow-pages" "$RUNNER_TEMP/hollow-pines-qa" >> "$GITHUB_ENV"
+      - name: Read this run's fixed release decision
+        uses: actions/download-artifact@v4
+        with:
+          name: hollow-release-route-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hollow-release-route
+      - name: Restore verified Pages bytes and overlay only fixed Hollow Pines sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p viewer/hollow-pines/scripts
+          gh api --hostname github.com --method GET -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/viewer/hollow-pines/scripts/isolated-pages.py?ref=$GITHUB_SHA" > viewer/hollow-pines/scripts/isolated-pages.py
+          test -s viewer/hollow-pines/scripts/isolated-pages.py
+          python3 -B viewer/hollow-pines/scripts/isolated-pages.py prepare --route "$RUNNER_TEMP/hollow-release-route/route.json" --staging "$HOLLOW_STAGE"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and test the complete fixed game
+        run: |
+          set -euo pipefail
+          game="$HOLLOW_STAGE/site/hollow-pines"
+          python3 -B "$game/tests/isolated-pages.test.py"
+          npm ci --prefix "$game" --ignore-scripts --no-audit --no-fund
+          npm run build --prefix "$game"
+          for module in shared.js network.js client.js render.js world3d.js audio.js pixel-pipeline.js; do node --check "$game/$module"; done
+          npm test --prefix "$game"
+      - name: Run actual desktop, two-thumb, multiplayer and rendered-motion checks
+        run: |
+          set -euo pipefail
+          game="$HOLLOW_STAGE/site/hollow-pines"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          npm install --prefix "$game" --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          mkdir -p "$HOLLOW_PINES_QA"
+          "$CHROME_BIN" --version > "$HOLLOW_PINES_QA/chromium-version.txt"
+          python3 -m http.server 8772 --directory "$HOLLOW_STAGE/site" >"$RUNNER_TEMP/hollow-pines-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8772/hollow-pines/ >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node "$game/tests/browser-smoke.cjs"
+          node "$game/tests/visual-review.cjs"
+      - name: Require complete Hollow Pines evidence before publication
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          qa=Path(os.environ['HOLLOW_PINES_QA'])
+          browser=json.loads((qa/'browser-report.json').read_text())
+          checks=browser.get('checks',[])
+          assert len(checks)>=72 and all(row.get('passed') is True for row in checks), 'Every required browser check must pass'
+          assert not browser.get('errors'), 'Browser errors prevent release'
+          rtc=browser.get('externalWebRTC',{})
+          assert rtc.get('status')=='PASS' and rtc.get('realDataChannel') is True, 'Real WebRTC must pass; INCONCLUSIVE cannot publish'
+          mobile=json.loads((qa/'mobile-controls-report.json').read_text())
+          views=mobile.get('viewports',[])
+          assert len(views)==2 and {v.get('orientation') for v in views}=={'portrait','landscape'}
+          assert all(v.get('passed') is True and not v.get('failure') for v in views), 'Both real touch viewports must pass'
+          visual=json.loads((qa/'visual-review.json').read_text())
+          assert not visual.get('failure') and not visual.get('errors'), 'Visual-review runtime failed'
+          required={'pixel-day.png','pixel-night.png','pixel-day-shadow-diagnostic.png','survivor-closeup.png'}
+          assert required<={item['file'] for item in visual.get('captures',[])}, 'Actual visual captures missing'
+          assert all((qa/name).is_file() and (qa/name).stat().st_size>10000 for name in required)
+          assert {'walk','axe'}<={frame.get('action') for frame in visual.get('motion',[])}, 'Real action captures missing'
+          assert visual.get('motionCoverage',{}).get('walkDistance',0)>25
+          print('HOLLOW_REQUIRED_EVIDENCE_PASS',len(checks),rtc['status'],len(visual['motion']))
+          PY
+      - name: Remove build dependencies and prove every unrelated site byte unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -d "$HOLLOW_STAGE/site/hollow-pines"
+          rm -rf "$HOLLOW_STAGE/site/hollow-pines/node_modules"
+          python3 -B viewer/hollow-pines/scripts/isolated-pages.py verify-manifest --route "$RUNNER_TEMP/hollow-release-route/route.json" --staging "$HOLLOW_STAGE"
+      - name: Preserve browser evidence and immutable-site proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollow-pines-isolated-release-evidence
+          path: |
+            ${{ runner.temp }}/hollow-pines-qa/
+            ${{ runner.temp }}/hollow-pines-http.log
+            ${{ runner.temp }}/hollow-pages/*.json
+            ${{ runner.temp }}/hollow-release-route/route.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Configure verified isolated Pages release
+        uses: actions/configure-pages@v5
+      - name: Upload the single verified complete website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/hollow-pages/site
+  werewolf-quick:
+    # Explicit character-only release, preserving the last verified deployed site byte-for-byte
+    # outside werewolf/. The full build remains the default for all other pushes.
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'werewolf:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Recover the last verified Pages artifact without cloning the large repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/verified-pages viewer
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-viewer.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
+          test -n "$run"
+          test "$run" != null
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" -n github-pages -D /tmp/verified-pages
+          test -s /tmp/verified-pages/artifact.tar
+          tar -xf /tmp/verified-pages/artifact.tar -C viewer
+          for f in index.html minecraft-buildings/index.html living-skin/index.html aero-world/vendor/three.module.js aero-world/vendor/addons/controls/OrbitControls.js; do test -s "viewer/$f"; done
+          echo "RECOVERED_VERIFIED_SITE run=$run"
+          # Preserve unrelated existing public output. Only overlay the character viewer and V3 editable assets.
+          rm -rf viewer/werewolf
+          mkdir -p viewer/werewolf
+          for f in index.html model.mjs viewer.mjs browser-test.cjs warden-v3.html warden-v3-model.zip warden-v4.html; do
+            # curl streams raw bytes without gh's UTF-8 transformation (ZIP is binary).
+            curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/viewer/werewolf/$f?ref=$GITHUB_SHA" -o "viewer/werewolf/$f"
+            test -s "viewer/werewolf/$f"
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check source geometry and real desktop/mobile facial animations
+        run: |
+          set -euo pipefail
+          node --check viewer/werewolf/model.mjs
+          node --check viewer/werewolf/viewer.mjs
+          node -e "import('./viewer/werewolf/model.mjs').then(m=>console.log('WEREWOLF_MODEL',m.parts.length,Object.keys(m.bones).length))"
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          npm install --no-save --no-package-lock playwright-core
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          python3 -m http.server 8768 --directory viewer >/tmp/werewolf-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8768/werewolf/ >/dev/null && break; sleep 1; done
+          node viewer/werewolf/browser-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: werewolf-browser-qa
+          path: werewolf-qa/
+          if-no-files-found: warn
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./viewer
+  ellen-quick:
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ellen:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: viewer/ellen-fbx
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore latest successful complete website and overlay only Ellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/ellen-pages"
+          mkdir -p "$site" "$RUNNER_TEMP/ellen-proof"
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-viewer.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id')"
+          test -n "$run" && test "$run" != null
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" -n verified-complete-pages-site -D "$site"
+          test -s "$site/index.html" && test -s "$site/hollow-pines/index.html" && test -s "$site/construction-preview/index.html"
+          printf 'ELLEN_SITE=%s\n' "$site" >> "$GITHUB_ENV"
+          printf '%s\n' "$run" > "$RUNNER_TEMP/ellen-proof/baseline-run.txt"
+          export ELLEN_SITE="$site"
+          python3 - <<'PY'
+          import os,hashlib,json,shutil
+          from pathlib import Path
+          site=Path(os.environ['ELLEN_SITE']);proof=Path(os.environ['RUNNER_TEMP'])/'ellen-proof'
+          files={str(p.relative_to(site)):hashlib.sha256(p.read_bytes()).hexdigest() for p in site.rglob('*') if p.is_file() and p.relative_to(site).parts[0]!='ellen-fbx'}
+          assert len(files)>1000,'Incomplete site baseline'
+          (proof/'unrelated-before.json').write_text(json.dumps(files,sort_keys=True))
+          shutil.rmtree(site/'ellen-fbx',ignore_errors=True)
+          shutil.copytree('viewer/ellen-fbx',site/'ellen-fbx')
+          print('PRESERVED_BASELINE_FILES',len(files))
+          PY
+      - name: Prepare real browser and Chinese screenshot fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ellen-deps" --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Test the automatically loaded original FBX in desktop and touch Chromium
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/ellen-deps/node_modules"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROME_BIN"
+          python3 -m http.server 8791 --directory "$ELLEN_SITE" > "$RUNNER_TEMP/ellen-proof/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8791/ellen-fbx/ >/dev/null && break; sleep 1; done
+          node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/ | tee "$RUNNER_TEMP/ellen-proof/browser-result.txt"
+          cp /tmp/ellen-desktop.png /tmp/ellen-mobile.png /tmp/ellen-model-report.json "$RUNNER_TEMP/ellen-proof/"
+      - name: Require every unrelated file unchanged and exact source model hash
+        run: |
+          python3 - <<'PY'
+          import os,hashlib,json
+          from pathlib import Path
+          site=Path(os.environ['ELLEN_SITE']);proof=Path(os.environ['RUNNER_TEMP'])/'ellen-proof'
+          before=json.loads((proof/'unrelated-before.json').read_text())
+          after={str(p.relative_to(site)):hashlib.sha256(p.read_bytes()).hexdigest() for p in site.rglob('*') if p.is_file() and p.relative_to(site).parts[0]!='ellen-fbx'}
+          assert before==after,'An unrelated website file changed'
+          data=(site/'ellen-fbx/assets/ellen-assault-aid.fbx').read_bytes()
+          assert len(data)==15018592 and hashlib.sha256(data).hexdigest()=='ad0b32e1d7fa153dccf6a8d1ced1b2342a8daff0afb615aacae65face957bed8'
+          report={'unrelatedFilesUnchanged':len(after),'originalModelHashVerified':True}
+          (proof/'preservation.json').write_text(json.dumps(report,indent=2))
+          print('ELLEN_ISOLATED_SITE_PROOF',report)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ellen-original-model-release-evidence
+          path: ${{ runner.temp }}/ellen-proof/
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - name: Preserve full verified site for the next isolated publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-complete-pages-site
+          path: ${{ env.ELLEN_SITE }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ env.ELLEN_SITE }}
+  build:
+    needs: route
+    if: >-
+      always() && !cancelled() &&
+      (
+        (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:') &&
+         needs.route.result == 'success' && needs.route.outputs.mode == 'full')
+        ||
+        (!(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'hollow-pines:')) &&
+         (github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'werewolf:') && !startsWith(github.event.head_commit.message, 'ellen:'))))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout viewer
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Restore last successful generated non-skin site when unchanged
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/reuse-pages-site.sh
+      - name: Validate interactive 3D viewer JavaScript
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          page=Path('viewer/index.html').read_text(encoding='utf-8')
+          match=re.search(r'<script type="module">([\s\S]*?)</script>',page)
+          assert match, 'No module script in viewer/index.html'
+          Path('/tmp/mts-viewer-check.mjs').write_text(match.group(1),encoding='utf-8')
+          PY
+          node --check /tmp/mts-viewer-check.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chinese screenshot fonts
+        if: steps.reuse.outputs.reused != 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Prepare all original mod assets and test same-origin 3D
+        if: steps.reuse.outputs.reused != 'true'
+        run: bash scripts/prepare-blueprint-site.sh
+      - name: Publish clean Minecraft blueprints route
+        if: steps.reuse.outputs.reused != 'true'
+        run: |
+          mkdir -p viewer/minecraft-buildings
+          cp viewer/aero-world/workspace.html viewer/minecraft-buildings/index.html
+          cp viewer/aero-world/{workspace.css,workspace.js,mesh-worker.js,preview-session.js,structure-render-plan.mjs,support-library.js,special-blocks.js,prepared-models.js,nbt-reader.mjs,showroom-resources.js,voxel-editor.js,structure-editor.mjs} viewer/minecraft-buildings/
+          cp -r viewer/aero-world/{blueprints,showroom-images,prepared,vendor} viewer/minecraft-buildings/
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          rev=os.environ['GITHUB_SHA'][:12]
+          for p in (Path('viewer/minecraft-buildings/index.html'),Path('viewer/construction-preview/index.html')):
+              s=p.read_text().replace('href="./workspace.css"',f'href="./workspace.css?v={rev}"').replace('src="./workspace.js"',f'src="./workspace.js?v={rev}"')
+              assert f'workspace.css?v={rev}' in s and f'workspace.js?v={rev}' in s
+              p.write_text(s)
+          PY
+          cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/builder.html
+          cp viewer/minecraft-buildings/index.html viewer/minecraft-buildings/nbt-view.html
+          printf '%s' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../minecraft-buildings/"><title>我的世界建筑蓝图库</title><a href="../minecraft-buildings/">进入建筑蓝图库</a></html>' > viewer/aero-world/builder.html
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Pillow for Living Skin fixture import before first Python use
+        run: python3 -m pip install --user pillow
+      - name: Generate actual Java Living Skin animation frames
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/living-skin-src /tmp/living-skin-classes
+          for cls in SkinCore ContinuousEye AutoEyes ManualEyes SurfaceMotion CorpusEyes; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/b6b9c0559430da2c5eb201820f8207ee3eb55348/mods/living-skin/src/main/java/dev/reme/livingskin/$cls.java" -o "/tmp/living-skin-src/$cls.java"
+          done
+          mkdir -p /tmp/living-skin-res/assets/reme_livingskin/corpus
+          for name in batches.txt batch-001.tsv batch-002.tsv batch-003.tsv; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/b6b9c0559430da2c5eb201820f8207ee3eb55348/mods/living-skin/src/main/resources/assets/reme_livingskin/corpus/$name" -o "/tmp/living-skin-res/assets/reme_livingskin/corpus/$name"
+          done
+          javac -d /tmp/living-skin-classes /tmp/living-skin-src/*.java viewer/living-skin/Generate.java viewer/living-skin/CorpusPreview.java viewer/living-skin/ExpandCorpus.java
+          python3 viewer/living-skin/import-fixture.py /tmp/living-skin-fixture.zip
+          java -cp /tmp/living-skin-res:/tmp/living-skin-classes CorpusPreview /tmp/living-skin-fixture.zip /tmp/living-skin-fixture-preview.zip
+          java -Xmx512m -cp /tmp/living-skin-classes Generate viewer/living-skin/data
+          node --check viewer/living-skin/viewer.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: living-skin-real-client-evidence
+          run-id: 48368665321
+          github-token: ${{ github.token }}
+          path: /tmp/living-skin-evidence
+      - name: Publish actual Minecraft screenshots
+        run: python3 viewer/living-skin/evidence.py /tmp/living-skin-evidence viewer/living-skin/evidence
+      - name: Assemble and verify all 2985 authorized public skins
+        run: python3 viewer/living-skin/publish-corpus.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build audited full-corpus review from the known successful 213-skin snapshot
+        run: |
+          set -euo pipefail
+          cp viewer/living-skin/reviewed-eyes.tsv /tmp/current-reviewed-eyes.tsv
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/g2066203208-beep/mc-studio/c2e9b74c4fea31837e79b1a6110c26fc36b7af08/viewer/living-skin/reviewed-eyes.tsv" -o viewer/living-skin/reviewed-eyes.tsv
+          java -Xmx1g -cp /tmp/living-skin-res:/tmp/living-skin-classes ExpandCorpus
+          python3 -m pip install numpy pillow
+          python3 viewer/living-skin/prepare-review.py viewer/living-skin/data/corpus-v1 living-skin-qa viewer/living-skin/data/review-v3 /tmp/living-skin-full-review
+          cp /tmp/current-reviewed-eyes.tsv viewer/living-skin/reviewed-eyes.tsv
+      - name: Expand verified production with current explicit annotations
+        run: java -Xmx1g -cp /tmp/living-skin-res:/tmp/living-skin-classes ExpandCorpus
+      - name: Verify real motion of every eye patch and prepare internal review sheets
+        run: java viewer/living-skin/AnimationGate.java
+      - name: Install browser test dependency if site assets were reused
+        if: steps.reuse.outputs.reused == 'true'
+        run: npm install --no-save --no-package-lock playwright-core
+      - name: Verify Living Skin browser animation and all six 3D avatars
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8766 --directory viewer >/tmp/living-skin-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:8766/living-skin/ >/dev/null; then break; fi; sleep 1; done
+          node viewer/living-skin/browser-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-skin-browser-qa
+          path: living-skin-qa/
+          if-no-files-found: warn
+      - name: Verify Werewolf facial animation and desktop/mobile rendering
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright-core
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          python3 -m http.server 8768 --directory viewer >/tmp/werewolf-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8768/werewolf/ >/dev/null && break; sleep 1; done
+          node viewer/werewolf/browser-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: werewolf-browser-qa
+          path: werewolf-qa/
+          if-no-files-found: warn
+      - name: Verify Ellen FBX viewer in real Chromium and WebGL
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          python3 -m http.server 8791 --directory viewer >/tmp/ellen-viewer-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8791/ellen-fbx/ >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node viewer/ellen-fbx/browser-test.cjs http://127.0.0.1:8791/ellen-fbx/
+      - name: Preserve Ellen browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ellen-browser-evidence
+          path: /tmp/ellen-*.png
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Prepare pinned Hollow Pines 3D runtime and licensed surface maps
+        run: |
+          set -euo pipefail
+          npm ci --prefix viewer/hollow-pines --ignore-scripts --no-audit --no-fund
+          npm run build --prefix viewer/hollow-pines
+          rm -rf viewer/hollow-pines/node_modules
+      - name: Validate Hollow Pines survival simulation and room protocol
+        run: |
+          set -euo pipefail
+          for module in shared.js network.js client.js render.js world3d.js audio.js; do node --check "viewer/hollow-pines/$module"; done
+          node viewer/hollow-pines/tests/sim.test.mjs
+          node viewer/hollow-pines/tests/network.test.mjs
+          node viewer/hollow-pines/tests/client-demo.test.mjs
+          node viewer/hollow-pines/tests/world3d-geometry.test.mjs
+          node viewer/hollow-pines/tests/audio-graph.test.mjs
+      - name: Verify Hollow Pines 3D, touch, procedural seed and real WebRTC gameplay
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          python3 -m http.server 8772 --directory viewer >/tmp/hollow-pines-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8772/hollow-pines/ >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node viewer/hollow-pines/tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hollow-pines-browser-qa
+          path: hollow-pines-qa/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Preserve downloadable complete blueprint library and QA screenshots
+        if: steps.reuse.outputs.reused != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-buildings-tested-site
+          path: |
+            viewer/minecraft-buildings/
+            showroom-qa/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve full verified site for incremental publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-complete-pages-site
+          path: ./viewer
+          retention-days: 30
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Upload static viewer website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./viewer
+  deploy:
+    needs: [build, werewolf-quick, hollow-quick, ellen-quick]
+    # Exactly one producer can publish the complete website.
+    if: >-
+      always() && !cancelled() &&
+      (
+        (needs.build.result == 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success' && needs.ellen-quick.result != 'success')
+        ||
+        (needs.werewolf-quick.result == 'success' && needs.build.result != 'success' && needs.hollow-quick.result != 'success' && needs.ellen-quick.result != 'success')
+        ||
+        (needs.hollow-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success' && needs.ellen-quick.result != 'success')
+        ||
+        (needs.ellen-quick.result == 'success' && needs.build.result != 'success' && needs.werewolf-quick.result != 'success' && needs.hollow-quick.result != 'success')
+      )
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify Ellen viewer is live after Pages deployment
+        if: needs.build.result == 'success' || needs.ellen-quick.result == 'success'
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/ellen-fbx/"
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "$url?rev=$GITHUB_SHA" -o /tmp/ellen-live.html
+          grep -Fq 'Ellen · FBX 检视器' /tmp/ellen-live.html
+          grep -Fq 'FBXLoader' /tmp/ellen-live.html
+          echo "ELLEN_PAGES_HTTP_200_AND_SOURCE_VERIFIED $url"
+      - name: Verify live armor assembly route
+        if: needs.build.result == 'success'
+        run: |
+          set -euo pipefail
+          root="https://g2066203208-beep.github.io/mc-studio/"
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors "${root}armor-assembly/?rev=$GITHUB_SHA" -o /tmp/armor-live.html
+          grep -Fq '盔甲装配工坊' /tmp/armor-live.html
+          curl -fsSL --retry 5 --retry-all-errors "${root}armor-assembly/app.mjs?rev=$GITHUB_SHA" -o /tmp/armor-live.mjs
+          grep -Fq 'parseLibrary' /tmp/armor-live.mjs
+          curl -fsSL --retry 5 --retry-all-errors "${root}?rev=$GITHUB_SHA" -o /tmp/studio-root-live.html
+          grep -Fq 'href="armor-assembly/"' /tmp/studio-root-live.html
+      - name: Check public site and real NBT response
+        if: needs.build.result == 'success'
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/minecraft-buildings/"
+          curl --fail --location --retry 5 --retry-all-errors --max-time 25 "$url" -o /tmp/blueprint-index.html
+          grep -q '建筑蓝图库' /tmp/blueprint-index.html
+          grep -q '我的支持库' /tmp/blueprint-index.html
+          curl -fsSL --retry 5 --retry-all-errors "${url}workspace.js?v=${GITHUB_SHA:0:12}" -o /tmp/live-workspace.js
+          grep -Fq 'creativeStart' /tmp/live-workspace.js
+          grep -Fq "controls.mouseButtons.LEFT=THREE.MOUSE.ROTATE" /tmp/live-workspace.js
+          grep -Fq "workspace.js?v=${GITHUB_SHA:0:12}" /tmp/blueprint-index.html
+          echo "LIVE_CREATIVE_AND_WORLD_ORBIT_SOURCE_VERIFIED"
+
+          curl --fail --location --max-time 25 "${url}support-library.js" -o /tmp/support-library.js
+          grep -q 'indexedDB' /tmp/support-library.js
+          curl --fail --location --max-time 25 "${url}blueprints/catalog.json" -o /tmp/gallery-catalog.json
+          python3 -c 'import json; a=json.load(open("/tmp/gallery-catalog.json")); assert a and all(r["id"]!="townscape" for r in a)'
+          curl --fail --location --max-time 25 "${url}showroom-images/cottage-0.webp" -o /tmp/cover.webp
+          file /tmp/cover.webp
+          curl --fail --location --max-time 45 "${url}prepared/models.json" -o /tmp/models.json
+          python3 -c 'import json; p=json.load(open("/tmp/models.json")); assert p["schema"]==1 and p["models"] and p["textures"] and all(k.startswith("minecraft:") for k in p["models"])'
+          ! grep -q '返回游戏' /tmp/blueprint-index.html
+          ! grep -Eq 'id="(like|save|share|commentOpen|chatOpen)"' /tmp/blueprint-index.html
+          preview="https://g2066203208-beep.github.io/mc-studio/construction-preview/"
+          curl -fsSL --retry 5 --retry-all-errors "$preview" -o /tmp/preview.html
+          grep -q 'data-preview="true"' /tmp/preview.html
+          curl -fsSL --retry 5 --retry-all-errors "${preview}revision.json" -o /tmp/preview-revision.json
+          curl -fsSL --retry 5 --retry-all-errors "${preview}residence.nbt" -o /tmp/preview-residence.nbt
+          python3 -c 'import hashlib,json; assert hashlib.sha256(open("/tmp/preview-residence.nbt","rb").read()).hexdigest()==json.load(open("/tmp/preview-revision.json"))["sha256"]'
+          curl -fsSL --retry 5 --retry-all-errors "${url}workspace.css?v=${GITHUB_SHA:0:12}" -o /tmp/live-ui.css
+          grep -q 'V7: solid raised pixel controls' /tmp/live-ui.css
+          grep -q "workspace.css?v=${GITHUB_SHA:0:12}" /tmp/preview.html
+          curl -fsSL --retry 5 --retry-all-errors "${preview}catalog.json" -o /tmp/construction-catalog.json
+          curl -fsSL --retry 5 --retry-all-errors "${preview}store.nbt" -o /tmp/store.nbt
+          python3 -c 'import hashlib,json; rows=json.load(open("/tmp/construction-catalog.json")); assert {r["id"] for r in rows}>={"residence","modern_convenience_store"}; store=next(r for r in rows if r["id"]=="modern_convenience_store"); assert hashlib.sha256(open("/tmp/store.nbt","rb").read()).hexdigest()==store["revision"]; print("LIVE_CONSTRUCTION_CATALOG",[(r["id"],r["count"]) for r in rows])'
+          echo "PUBLIC_BLUEPRINT_SITE_HTTP_VERIFIED $url UI_VERSION=${GITHUB_SHA:0:12}"
+
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/" -o /tmp/living-skin-live.html
+          grep -q 'Living Skin' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/skin-0.png" -o /tmp/skin-0.png
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/evidence/real-client.gif" -o /tmp/real-client.gif
+          file /tmp/skin-0.png /tmp/real-client.gif
+          grep -q 'id="corpusFile"' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors 'https://g2066203208-beep.github.io/mc-studio/living-skin/viewer.mjs?v=v11' -o /tmp/live-skin-viewer.mjs
+          grep -q 'LS-CORPUS-1' /tmp/live-skin-viewer.mjs
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-alpha10.zip" -o /tmp/public-skin-corpus.zip
+          echo "cb6e196cbf224b15a27f7de004ad82bcbe1e820fdae66e56ebf3a488c509d424  /tmp/public-skin-corpus.zip" | sha256sum -c -
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/manifest.tsv" -o /tmp/live-skin-manifest.tsv
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/skin/2984.png" -o /tmp/live-last-skin.png
+          python3 -c 'import zipfile; z=zipfile.ZipFile("/tmp/public-skin-corpus.zip"); old=z.read("manifest.tsv").decode().splitlines(); new=open("/tmp/live-skin-manifest.tsv").read().splitlines(); assert len(old)==len(new)==2986; assert all(a.split("\t")[:2]==b.split("\t")[:2] for a,b in zip(old,new)); assert all(a==b for a,b in zip(old[1:],new[1:]) if a.split("\t")[3] and a.split("\t")[0]!="2861"); assert new[2862].split("\t")==["2861","wide","reviewed:pupilless:2861","9,12,2,1;13,12,2,1"]; assert open("/tmp/live-last-skin.png","rb").read()==z.read("skin/2984.png")'
+          grep -q 'gallery.mjs?v=gallery3' /tmp/living-skin-live.html
+          grep -q 'feed.mjs?v=11' /tmp/living-skin-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.mjs?v=11" -o /tmp/live-feed.mjs
+          grep -q 'living-skin-favorites-corpus-v1.txt' /tmp/live-feed.mjs
+          grep -q 'No skin navigation listeners on the 3D canvas' /tmp/live-feed.mjs
+          grep -q 'Right-thumb vertical swipe' /tmp/live-feed.mjs
+          grep -q 'Full verified list' /tmp/live-feed.mjs
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/feed.css?v=10" -o /tmp/live-feed.css
+          grep -q 'Full-bleed feed' /tmp/live-feed.css
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/animated-ready.tsv" -o /tmp/live-animated.tsv
+          test "$(wc -l < /tmp/live-animated.tsv)" -ge 179
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/corpus-v1/production.json" -o /tmp/live-production.json
+          cat /tmp/live-production.json
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/review-v3/production.json" -o /tmp/live-review.json
+          python3 -c 'import json; a=json.load(open("/tmp/live-review.json")); assert a["source"]==2985 and a["visible_and_technical_pass"]>=2000 and a["review_required"]; print("LIVE_FULL_REVIEW",a)'
+          for corpus in corpus-v1 review-v3; do
+            curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/${corpus}/manifest.tsv?rev=${GITHUB_SHA}" -o "/tmp/${corpus}-2861.tsv"
+            for patch in 0 1; do
+              curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/living-skin/data/${corpus}/patch/2861/${patch}.png?rev=${GITHUB_SHA}" -o "/tmp/${corpus}-2861-${patch}.png"
+            done
+          done
+          python3 - <<'PY'
+          import pathlib,struct
+          for corpus in ('corpus-v1','review-v3'):
+              row=pathlib.Path(f'/tmp/{corpus}-2861.tsv').read_text().splitlines()[2862].split('\t')
+              assert row[0]=='2861' and row[3]=='9,12,2,1;13,12,2,1',row
+              for j in (0,1):
+                  data=pathlib.Path(f'/tmp/{corpus}-2861-{j}.png').read_bytes()
+                  assert data[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',data[16:24])==(120,64)
+          for j in (0,1):
+              assert pathlib.Path(f'/tmp/corpus-v1-2861-{j}.png').read_bytes()==pathlib.Path(f'/tmp/review-v3-2861-{j}.png').read_bytes()
+          print('LIVE_2861_PUPILLESS_BOTH_CATALOGS_VERIFIED')
+          PY
+          echo "LIVING_SKIN_PUBLIC_HTTP_VERIFIED"
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/?v=${GITHUB_SHA}" -o /tmp/werewolf-live.html
+          grep -q "viewer.mjs?v=6" /tmp/werewolf-live.html
+          curl -fsSL --retry 5 --retry-all-errors "https://g2066203208-beep.github.io/mc-studio/werewolf/viewer.mjs?v=6" -o /tmp/werewolf-live.mjs
+          grep -q "drawEyes" /tmp/werewolf-live.mjs
+          echo "WEREWOLF_PUBLIC_HTTP_VERIFIED"
+      - name: Verify public Werewolf route after actual Pages deployment
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/werewolf/"
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "${url}?rev=$GITHUB_SHA" -o /tmp/werewolf-public.html
+          grep -Fq 'viewer.mjs?v=6' /tmp/werewolf-public.html
+          curl -fsSL --retry 5 --retry-all-errors "${url}model.mjs?rev=$GITHUB_SHA" -o /tmp/werewolf-public-model.mjs
+          curl -fsSL --retry 5 --retry-all-errors "${url}viewer.mjs?rev=$GITHUB_SHA" -o /tmp/werewolf-public-viewer.mjs
+          grep -q 'function drawEyes' /tmp/werewolf-public-viewer.mjs
+          node --check /tmp/werewolf-public-model.mjs
+          node --check /tmp/werewolf-public-viewer.mjs
+          curl -fsSL --retry 5 --retry-all-errors "${url}warden-v3.html?rev=$GITHUB_SHA" -o /tmp/warden-v3-public.html
+          grep -Fq "window.modelTriangles" /tmp/warden-v3-public.html
+          curl -fsSL --retry 5 --retry-all-errors "${url}warden-v3-model.zip?rev=$GITHUB_SHA" -o /tmp/warden-v3-public.zip
+          unzip -t /tmp/warden-v3-public.zip
+          echo "WARDEN_V3_PUBLIC_HTTP_VERIFIED $url"
+          curl -fsSL --retry 5 --retry-all-errors "${url}warden-v4.html?rev=$GITHUB_SHA" -o /tmp/warden-v4-public.html
+          grep -Fq "坚守者娘 · V4" /tmp/warden-v4-public.html
+          grep -Fq "window.modelTriangles" /tmp/warden-v4-public.html
+          echo "WARDEN_V4_PUBLIC_HTTP_VERIFIED $url"
+          echo "WEREWOLF_PUBLIC_HTTP_VERIFIED $url"
+      - name: Verify the isolated Hollow Pines revision actually reached Pages
+        if: needs.hollow-quick.result == 'success'
+        run: |
+          set -euo pipefail
+          url="https://g2066203208-beep.github.io/mc-studio/hollow-pines/"
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "$url?rev=$GITHUB_SHA" -o /tmp/hollow-public.html
+          curl -fsSL --retry 12 --retry-delay 3 --retry-all-errors --max-time 25 "$url""build-info.json?rev=$GITHUB_SHA" -o /tmp/hollow-build-info.json
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          sha=os.environ['GITHUB_SHA'];info=json.loads(Path('/tmp/hollow-build-info.json').read_text())
+          assert info.get('commit')==sha and info.get('releaseId')==sha[:12], 'Pages serves a different game revision'
+          html=Path('/tmp/hollow-public.html').read_text()
+          assert 'client.js?v='+sha[:12] in html and 'style.css?v='+sha[:12] in html
+          print('HOLLOW_ISOLATED_PUBLIC_REVISION_VERIFIED',sha)
+          PY

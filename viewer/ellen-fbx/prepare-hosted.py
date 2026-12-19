@@ -39,7 +39,7 @@ Ellen-only releases restore the latest successful complete site artifact, overla
 ''')
 p=Path('.github/workflows/deploy-viewer.yml');s=p.read_text()
 assert '  ellen-quick:' not in s
-quick='''  ellen-quick:
+quick=r'''  ellen-quick:
     if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ellen:')
     runs-on: ubuntu-latest
     timeout-minutes: 15
