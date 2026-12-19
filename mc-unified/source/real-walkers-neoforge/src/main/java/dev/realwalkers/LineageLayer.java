@@ -15,7 +15,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Authored silhouette attachments, kept separate from skins and divine effects. */
+/** Lineages decorate the shared vanilla Steve-compatible humanoid.
+ * Use native pivots and small traits; never replace the base body, skin or animation rig. */
 final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> extends RenderLayer<E,M> {
     private static final RenderType MAT=RenderType.entityTranslucent(
         ResourceLocation.fromNamespaceAndPath("realwalkers","textures/entity/lineage/pigment.png"));
@@ -103,7 +104,7 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                     draw(ps,v,light,solid(0x78a362),"leaf");ps.popPose();
                 }
             }
-            case MECHANICAL -> LineageMechanicalModel.render(model,ps,src,light,age);
+            case MECHANICAL -> LineageMechanicalModel.render(model,actor,ps,src,light,age);
             default -> {}
         }
     }
