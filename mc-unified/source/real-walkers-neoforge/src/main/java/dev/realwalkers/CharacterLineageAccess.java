@@ -36,6 +36,7 @@ public final class CharacterLineageAccess {
         return CharacterLineage.UNSET;
     }
     static void applyScale(LivingEntity actor,CharacterLineage value){
+        LineageTraits.apply(actor,value);
         var scale=actor.getAttribute(Attributes.SCALE);
         if(scale==null)return;
         var last=scale.getModifier(SIZE);
