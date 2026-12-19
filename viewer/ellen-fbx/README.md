@@ -1,11 +1,7 @@
-# Ellen FBX Viewer
+# Ellen FBX viewer
 
-Hosted route: https://g2066203208-beep.github.io/mc-studio/ellen-fbx/
+Pinned Three.js 0.160.0 is served same-origin. The user FBX is loaded locally, not yet stored publicly.
 
-Open the page and choose the original `Avatar_Female_Size02_Ellen_Ani_Attack_AssaultAid.fbx` from your device. The FBX is parsed locally in the browser and is not uploaded to this repository.
+Recovery: fix missing Playwright executablePath, object-tree focus, preserve selected wireframe/speed/loop state on import, scale the ground to the asset, and keep screenshot evidence. The full Pages pipeline remains authoritative. A full verified-site artifact is retained for future route-only releases.
 
-The page provides orbit/zoom, front/side/back/top views, object hierarchy, mesh/vertex/bone counts, skeleton helper, wireframe display, and animation clip playback controls.
-
-The Pages workflow has a dedicated isolated `ellen:` release path. It restores the last verified complete Pages artifact, overlays only this viewer route, runs a Chromium/WebGL smoke test, deploys, and verifies the public route returns HTTP 200.
-
-The smoke test verifies the viewer shell and WebGL startup. It does not certify the user's FBX animation or skinning quality; those require loading and visually inspecting the supplied asset.
+The focused browser check verifies WebGL startup and desktop/mobile layout, not the original FBX. Actual source-file playback must be verified separately.
