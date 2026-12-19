@@ -124,6 +124,12 @@ public final class GodoneOriginScreen extends Screen {
         private final GodoneOrigin.Choice draft;
         private final Consumer<GodoneOrigin.Choice> submit;
         private CharacterLineage selected=CharacterLineage.UNSET;
+        private static final int PAGE_SIZE=15;
+        private static final List<CharacterLineage> CATALOG=java.util.Arrays.stream(CharacterLineage.values())
+            .filter(v->v!=CharacterLineage.OUTWORLDER).toList();
+        private int page;
+        private int pages(){return (CATALOG.size()+PAGE_SIZE-1)/PAGE_SIZE;}
+        private void turn(int delta){page=Math.clamp(page+delta,0,pages()-1);rebuildWidgets();}
         private final long opened=System.nanoTime();
         LineageScreen(Screen back,GodoneOrigin.Choice draft,Consumer<GodoneOrigin.Choice> submit){
             super(Component.literal("Godone · 选择种族"));
@@ -133,14 +139,17 @@ public final class GodoneOriginScreen extends Screen {
             int panel=Math.min(480,width-16), x=(width-panel)/2, columns=5, gap=3;
             int w=(panel-(columns-1)*gap)/columns, h=Math.clamp((height-61)/3,14,31);
             int y=Math.max(24,(height-3*h-2*gap)/2-4), i=0;
-            for(var v:CharacterLineage.values()){
-                if(v==CharacterLineage.OUTWORLDER)continue;
+            for(var v:CATALOG.subList(page*PAGE_SIZE,Math.min(CATALOG.size(),(page+1)*PAGE_SIZE))){
                 var button=new Pixel(x+(i%columns)*(w+gap),y+(i/columns)*(h+gap),w,h,
                    v==CharacterLineage.UNSET?"保持原样":v.title(),v,()->selected=v);
                 addRenderableWidget(button);i++;
             }
-            addRenderableWidget(new Pixel(x,height-21,Math.min(91,panel/2),16,"返回",null,this::onClose));
-            addRenderableWidget(new Pixel(x+panel-Math.min(91,panel/2),height-21,Math.min(91,panel/2),16,"确认开局",null,
+            int bottom=height-21, w2=Math.clamp((panel-62)/4,29,82), mid=width/2;
+            var prev=addRenderableWidget(new Pixel(mid-27-w2,bottom,w2,16,"上一页",null,()->turn(-1)));
+            var next=addRenderableWidget(new Pixel(mid+27,bottom,w2,16,"下一页",null,()->turn(1)));
+            prev.active=page>0;next.active=page+1<pages();
+            addRenderableWidget(new Pixel(x,bottom,w2,16,"返回",null,this::onClose));
+            addRenderableWidget(new Pixel(x+panel-w2,bottom,w2,16,"确认开局",null,
                 ()->submit.accept(draft.withLineage(selected))));
         }
         @Override public void onClose(){if(minecraft!=null)minecraft.setScreen(back);}
@@ -148,7 +157,8 @@ public final class GodoneOriginScreen extends Screen {
         @Override public void render(GuiGraphics g,int x,int y,float t){
             GodoneOriginArt.hall(g,width,height,(System.nanoTime()-opened)/1e9,x,y);
             g.drawCenteredString(font,"选择种族",width/2,5,CREAM);
-            g.drawCenteredString(font,"保留已选信仰和出身",width/2,17,MUTED);
+            g.drawCenteredString(font,"种族不改信仰 · "+(selected==CharacterLineage.UNSET?"保持原样":selected.title()),width/2,17,MUTED);
+            g.drawCenteredString(font,(page+1)+"/"+pages(),width/2,height-17,MUTED);
             super.render(g,x,y,t);
         }
         private final class Pixel extends AbstractButton{
@@ -163,7 +173,7 @@ public final class GodoneOriginScreen extends Screen {
                 boolean on=value==selected;
                 g.fillGradient(x,y,x+w,y+h,on?0xff67432e:0xff372831,0xff231a22);
                 frame(g,x,y,x+w,y+h,on?0xffefd09a:isHoveredOrFocused()?0xffc7a274:0xff805c48,0xff654a39);
-                g.drawCenteredString(font,font.plainSubstrByWidth(getMessage().getString(),w-4),x+w/2,y+(h-8)/2,CREAM);
+                g.drawCenteredString(font,font.plainSubstrByWidth(getMessage().getString(),w-4),x+w/2,y+(h-8)/2,active?CREAM:MUTED);
             }
         }
     }

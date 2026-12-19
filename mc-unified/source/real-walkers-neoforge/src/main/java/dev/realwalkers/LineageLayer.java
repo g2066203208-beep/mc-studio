@@ -28,14 +28,11 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
         var mesh=new MeshDefinition();var root=mesh.getRoot();
         box(root,"ear",-1,-3,-.75f,2,3,1.5f);box(root,"inner",-.62f,-2.15f,-.81f,1.24f,1.7f,.25f);
         box(root,"rabbit",-1,-5.9f,-.72f,2,5.9f,1.44f);box(root,"ri",-.62f,-5,-.78f,1.24f,4.6f,.27f);
-        box(root,"eartip",-.61f,-3.9f,-.50f,1.22f,1.35f,1);box(root,"fang",-.32f,0,-.3f,.64f,1.2f,.65f);
-        box(root,"tusk",-.45f,-1.8f,-.4f,.9f,2,1.1f);box(root,"muzzle",-2.1f,-2,-2,4.2f,2.2f,2.5f);
+        box(root,"eartip",-.61f,-3.9f,-.50f,1.22f,1.35f,1);
         box(root,"tail",-.93f,0,-.92f,1.86f,3.3f,1.84f);box(root,"tip",-1.31f,0,-1,2.62f,2.9f,2);
         box(root,"roundtail",-1.2f,-1.2f,-1.1f,2.4f,2.4f,2.2f);
         box(root,"wing",0,-.75f,-.27f,5.8f,2,.54f);box(root,"vein",0,0,-.35f,5.7f,.25f,.68f);
         box(root,"branch",-.65f,-4.6f,-.55f,1.3f,4.6f,1.1f);box(root,"leaf",-.75f,-.45f,-.18f,2.7f,.9f,.36f);
-        box(root,"rim",-1.9f,-1.9f,-.9f,3.8f,3.8f,.9f);box(root,"heart",-1.1f,-1.1f,-1.3f,2.2f,2.2f,.55f);
-        box(root,"strap",-.45f,-.9f,-.45f,.9f,1.8f,.9f);
         return LayerDefinition.create(mesh,32,32).bakeRoot();
     }
     private static void draw(PoseStack ps,VertexConsumer v,int light,int tone,String name){
@@ -63,12 +60,12 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
         if(lineage==CharacterLineage.UNSET||lineage==CharacterLineage.OUTWORLDER||actor.isInvisible())return;
         var model=getParentModel();var v=src.getBuffer(MAT);
         switch(lineage){
-            case CATFOLK,BEASTFOLK,WEREWOLF,RABBITFOLK,ELF,GOBLIN,GNOME -> {
+            case CATFOLK,BEASTFOLK,RABBITFOLK,ELF,GNOME -> {
                 int tint=switch(lineage){
-                    case WEREWOLF->0x615c6c;case RABBITFOLK->0xe6d8cf;case ELF->0xcda887;
-                    case GOBLIN->0x8c9856;case GNOME->0xda9a84;case BEASTFOLK->0xbe9472;default->0xcb996f;
+                    case RABBITFOLK->0xe6d8cf;case ELF->0xcda887;
+                    case GNOME->0xda9a84;case BEASTFOLK->0xbe9472;default->0xcb996f;
                 };
-                boolean side=lineage==CharacterLineage.ELF||lineage==CharacterLineage.GOBLIN||lineage==CharacterLineage.GNOME;
+                boolean side=lineage==CharacterLineage.ELF||lineage==CharacterLineage.GNOME;
                 boolean rabbit=lineage==CharacterLineage.RABBITFOLK;
                 for(int dir:new int[]{-1,1}){
                     at(ps,model.head,dir*(side?4:2.7f),side?-4:-7.6f,side?.3f:.35f);
@@ -87,22 +84,17 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                     else{
                         draw(ps,v,light,solid(tint),"tail");
                         ps.translate(0,3.15f/16,0);ps.mulPose(Axis.XP.rotationDegrees(33));
-                        draw(ps,v,light,solid(lineage==CharacterLineage.WEREWOLF?0x433e4d:0xe1bc93),
+                        draw(ps,v,light,solid(0xe1bc93),
                             lineage==CharacterLineage.CATFOLK?"tail":"tip");
                     }
                     ps.popPose();
                 }
-                if(lineage==CharacterLineage.WEREWOLF){
-                    at(ps,model.head,0,-1.3f,-4);draw(ps,v,light,solid(0x806d6b),"muzzle");ps.popPose();
-                }
             }
-            case VAMPIRE,ORC -> {
-                for(int dir:new int[]{-1,1}){
-                    at(ps,model.head,dir*(lineage==CharacterLineage.ORC?2:1.1f),lineage==CharacterLineage.ORC?-.45f:-1.55f,-4.05f);
-                    draw(ps,v,light,solid(0xfff2dc),lineage==CharacterLineage.ORC?"tusk":"fang");ps.popPose();
-                }
-            }
+            case WEREWOLF,VAMPIRE -> LineageNightModels.render(lineage,model,ps,src,light,age);
+            case DWARF,ORC,GOBLIN -> LineageEarthModels.render(lineage,model,ps,src,light,age);
             case FAIRY -> wings(ps,v,light,model,age,false);
+            case FOXFOLK,DEERFOLK,BEARFOLK,MOUSEFOLK,GOATFOLK,OWLFOLK,OTTERFOLK,LIZARDFOLK,FROGFOLK,MUSHROOMFOLK,STONEFOLK,MOTHFOLK ->
+                LineageWildModels.render(lineage,model,ps,src,light,age);
             case TREEFOLK -> {
                 for(int dir:new int[]{-1,1}){
                     at(ps,model.head,dir*2.6f,-7.5f,.5f);ps.mulPose(Axis.ZP.rotationDegrees(dir*19));
@@ -110,16 +102,7 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                     draw(ps,v,light,solid(0x78a362),"leaf");ps.popPose();
                 }
             }
-            case DWARF -> {
-                for(int dir:new int[]{-1,1}){
-                    at(ps,model.head,dir*1.55f,-.3f,-4.05f);
-                    draw(ps,v,light,solid(0x917171),"strap");ps.popPose();
-                }
-            }
-            case MECHANICAL -> {
-                at(ps,model.body,0,5,-2.6f);draw(ps,v,light,solid(0x706b58),"rim");
-                draw(ps,v,0xf000f0,solid(0x79e0c3),"heart");ps.popPose();
-            }
+            case MECHANICAL -> LineageMechanicalModel.render(model,ps,src,light,age);
             default -> {}
         }
     }
