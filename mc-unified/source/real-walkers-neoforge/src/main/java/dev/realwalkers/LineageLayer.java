@@ -90,7 +90,8 @@ final class LineageLayer<E extends LivingEntity,M extends HumanoidModel<E>> exte
                 }
             }
             case WEREWOLF,VAMPIRE -> LineageNightModels.render(lineage,model,ps,src,light,age);
-            case DWARF,ORC,GOBLIN -> LineageEarthModels.render(lineage,model,ps,src,light,age);
+            case DWARF -> HearthDwarfRig.render(model,actor,ps,src,light,age,phase,power);
+            case ORC,GOBLIN -> LineageEarthModels.render(lineage,model,ps,src,light,age);
             case FAIRY -> FairyLeafWings.render(model,actor,ps,src,light,age,power);
             case FOXFOLK -> FoxSoftRig.render(model,ps,src,light,age,phase,power,headYaw,actor.isCrouching());
             case DEERFOLK,BEARFOLK,MOUSEFOLK,GOATFOLK,OWLFOLK,OTTERFOLK,LIZARDFOLK,FROGFOLK,MUSHROOMFOLK,STONEFOLK,MOTHFOLK ->

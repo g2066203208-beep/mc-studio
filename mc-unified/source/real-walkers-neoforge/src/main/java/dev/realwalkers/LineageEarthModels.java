@@ -28,14 +28,6 @@ final class LineageEarthModels {
         var mesh = new MeshDefinition();
         var root = mesh.getRoot();
 
-        box(root, "dwarf_brow", -1.58f, -.72f, -.54f, 3.16f, .72f, .70f);
-        box(root, "dwarf_beard", -3.52f, -.18f, -1.5f, 7.04f, 1.72f, 1.94f);
-        box(root, "dwarf_beard_mid", -2.67f, 1.12f, -1.42f, 5.34f, 1.35f, 1.73f);
-        box(root, "dwarf_beard_tip", -1.63f, 2.12f, -1.26f, 3.26f, 1.1f, 1.43f);
-        box(root, "dwarf_braid", -.48f, .16f, -.48f, .96f, 2.96f, .96f);
-        box(root, "dwarf_binding", -.56f, 2.30f, -.56f, 1.12f, .45f, 1.12f);
-        box(root, "dwarf_shoulder", -1.5f, -.44f, -2.22f, 3f, 2.33f, 4.44f);
-
         box(root, "orc_jaw", -3.86f, -.17f, -1.58f, 7.72f, 1.93f, 2.50f);
         box(root, "orc_chin", -2.74f, 1.22f, -1.79f, 5.48f, .92f, 1.97f);
         box(root, "orc_cheek", -1.34f, -.47f, -.52f, 2.68f, 1.39f, 1.19f);
@@ -73,35 +65,9 @@ final class LineageEarthModels {
                        MultiBufferSource buffers, int light, float age) {
         var out = buffers.getBuffer(PIGMENT);
         switch (lineage) {
-            case DWARF -> dwarf(model, ps, out, light, age);
             case ORC -> orc(model, ps, out, light);
             case GOBLIN -> goblin(model, ps, out, light, age);
             default -> {}
-        }
-    }
-
-    private static void dwarf(HumanoidModel<?> model, PoseStack ps, VertexConsumer out, int light, float age) {
-        // The brow sits above the ordinary visible skin eyes. Three beard tiers narrow toward the chest.
-        for (int s : new int[]{-1, 1}) {
-            at(ps, model.head, s * 1.93f, -5.46f, -4.05f);
-            ps.mulPose(Axis.ZP.rotationDegrees(-s * 9));
-            draw(ps, out, light, 0x54342e, "dwarf_brow");
-            ps.popPose();
-        }
-        at(ps, model.head, 0, -.22f, -3.73f);
-        draw(ps, out, light, 0x624035, "dwarf_beard");
-        draw(ps, out, light, 0x805540, "dwarf_beard_mid");
-        draw(ps, out, light, 0x52352c, "dwarf_beard_tip");
-        ps.popPose();
-        for (int s : new int[]{-1, 1}) {
-            at(ps, model.head, s * 1.82f, .42f, -5.05f);
-            ps.mulPose(Axis.ZP.rotationDegrees(s * (12 + 2f * Mth.sin(age * .13f))));
-            draw(ps, out, light, 0x9b6949, "dwarf_braid");
-            draw(ps, out, light, 0xc09a5d, "dwarf_binding");
-            ps.popPose();
-            at(ps, s < 0 ? model.rightArm : model.leftArm, s * .86f, 0, 0);
-            draw(ps, out, light, 0x6d584e, "dwarf_shoulder");
-            ps.popPose();
         }
     }
 
